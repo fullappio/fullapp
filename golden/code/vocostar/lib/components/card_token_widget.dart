@@ -103,7 +103,7 @@ class _CardTokenWidgetState extends State<CardTokenWidget> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text((widget.price ?? ''),
-                            style: FlutterFlowTheme.of(context).headlineMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0),
+                            style: FlutterFlowTheme.of(context).headlineMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w400),
                           ),
                         ],
                       ),

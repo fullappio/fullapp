@@ -92,7 +92,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                         ),
                     ),
                     if ((widget.job ?? false))
-                    Lottie.asset('vocostar.media/voiceanim_16ddc3493e6dd8f6.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
+                    Lottie.asset('assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
                   ],
                 ),
             ),
@@ -124,11 +124,15 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text((widget.name ?? ''),
-                                        style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0, fontWeight: FontWeight.w600),
+                                      Flexible(flex: 1, child:
+                                        Text((widget.name ?? ''),
+                                          style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0, fontWeight: FontWeight.w600),
+                                        ),
                                       ),
-                                      Text('[createdAt]',
-                                        style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 13.0),
+                                      Flexible(flex: 1, child:
+                                        Text('[createdAt]',
+                                          style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 13.0),
+                                        ),
                                       ),
                                     ],
                                   ),

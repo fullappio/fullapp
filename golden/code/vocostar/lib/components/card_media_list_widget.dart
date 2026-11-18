@@ -83,7 +83,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                         fit: BoxFit.cover,
                       )),
                     ),
-                    Lottie.asset('vocostar.media/voiceanim_16ddc3493e6dd8f6.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
+                    Lottie.asset('assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
                   ],
                 ),
             ),

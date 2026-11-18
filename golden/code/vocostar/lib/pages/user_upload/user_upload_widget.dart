@@ -133,19 +133,21 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
               ),
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 50.0, 0.0, 0.0), child:
-              Lottie.asset('vocostar.media/process_80e4fe6bf9964172.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
+              Lottie.asset('assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
             ),
             Text('The time depends on your internet speed',
               style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0),
             ),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.transparent,
+            Flexible(flex: 1, child:
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.transparent,
+                ),
+                padding: EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
+                alignment: AlignmentDirectional(-1.0, -1.0),
+                child:
+                  LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, barRadius: Radius.circular(15.0), padding: EdgeInsets.zero),
               ),
-              padding: EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
-              alignment: AlignmentDirectional(-1.0, -1.0),
-              child:
-                LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, barRadius: Radius.circular(15.0), padding: EdgeInsets.zero),
             ),
           ],
         ),

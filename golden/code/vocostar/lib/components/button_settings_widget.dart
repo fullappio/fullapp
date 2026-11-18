@@ -7,6 +7,7 @@ import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/services.dart';
 
 class ButtonSettingsWidget extends StatefulWidget {
@@ -59,7 +60,7 @@ class _ButtonSettingsWidgetState extends State<ButtonSettingsWidget> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child:
-                Icon(Icons.settings_sharp, color: FlutterFlowTheme.of(context).primaryText, size: 24.0),
+                Icon((<String, IconData>{'input_rounded': Icons.input_rounded, 'fas:language:f1ab': FontAwesomeIcons.language.data, 'fas:solidFileAlt:f15c': FontAwesomeIcons.solidFileAlt.data, 'privacy_tip_outlined': Icons.privacy_tip_outlined, 'support_agent': Icons.support_agent, 'settings_sharp': Icons.settings_sharp}[(widget.firstIcon ?? '')] ?? Icons.settings_sharp), color: FlutterFlowTheme.of(context).primaryText, size: 24.0),
               ),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                 Text((widget.text ?? ''),
@@ -68,7 +69,7 @@ class _ButtonSettingsWidgetState extends State<ButtonSettingsWidget> {
               ),
               Expanded(flex: 1, child:
                 Align(alignment: AlignmentDirectional(0.9, 0.0), child:
-                  Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).primaryText, size: 18.0),
+                  Icon((<String, IconData>{'arrow_forward_ios_rounded': Icons.arrow_forward_ios_rounded}[(widget.lastIcon ?? '')] ?? Icons.arrow_forward_ios), color: FlutterFlowTheme.of(context).primaryText, size: 18.0),
                 ),
               ),
             ],

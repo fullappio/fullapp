@@ -57,7 +57,15 @@ flutter:
   config:
     enable-swift-package-manager: true
   assets:
+    - assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf
+    - assets/files/rl_f_q_b6_q0k_h_2f73ed773e039a8a_59b9e7d22f2bcc5a.json
+    - assets/files/ff_c_j_u_seivx_bd277489815e7299_3d26331bab0c82b8.json
     - assets/images/logo_icon_34b3e37a6047eb77_334a812e2363e295.png
     - assets/images/logo_vocostar_f3c93ff6012d42d2_f8bc764f50c53894.png
+    - assets/files/m_sen_v2c_l_gf_0097144a4eed579d_b7ac5bdbb7c868b6.json
     - assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json
     - assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json
+  fonts:
+    - family: "MyFlutterApp"
+      fonts:
+        - asset: assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf

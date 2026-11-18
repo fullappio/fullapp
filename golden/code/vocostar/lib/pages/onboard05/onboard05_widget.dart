@@ -124,11 +124,11 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
               [
                 FFAnimatedWidget(id: '374', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
                   Align(alignment: AlignmentDirectional(0.0, 0.0), child:
-                    Lottie.asset('vocostar.media/ffCJUSeivx_bd277489815e7299.json', width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true),
+                    Lottie.asset('assets/files/ff_c_j_u_seivx_bd277489815e7299_3d26331bab0c82b8.json', width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true),
                   ),
                 ),
                 Align(alignment: AlignmentDirectional(0.0, 0.0), child:
-                  Lottie.asset('vocostar.media/mSenV2cLGf_0097144a4eed579d.json', width: MediaQuery.sizeOf(context).width * 0.70, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true, repeat: false),
+                  Lottie.asset('assets/files/m_sen_v2c_l_gf_0097144a4eed579d_b7ac5bdbb7c868b6.json', width: MediaQuery.sizeOf(context).width * 0.70, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true, repeat: false),
                 ),
               ][0],
             ),
@@ -152,7 +152,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
             ),
             FFAnimatedWidget(id: '390', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
               [
-                Lottie.asset('vocostar.media/RlFQB6Q0kH_2f73ed773e039a8a.json', width: 150.0, height: 30.0, fit: BoxFit.contain, animate: true),
+                Lottie.asset('assets/files/rl_f_q_b6_q0k_h_2f73ed773e039a8a_59b9e7d22f2bcc5a.json', width: 150.0, height: 30.0, fit: BoxFit.contain, animate: true),
                 Container(
                   width: 1.0,
                   height: 1.0,
@@ -162,8 +162,8 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
                 ),
               ][0],
             ),
-            FFAnimatedWidget(id: '392', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
-              Expanded(flex: 1, child:
+            Expanded(flex: 1, child:
+              FFAnimatedWidget(id: '392', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
                   Column(
                     mainAxisSize: MainAxisSize.max,

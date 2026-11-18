@@ -140,36 +140,38 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Container(
-                            width: MediaQuery.sizeOf(context).width * 1.00,
-                            height: 40.0,
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
-                            ),
-                            alignment: AlignmentDirectional(-1.0, -1.0),
-                            child:
-                              ListView(
-                                padding: EdgeInsets.fromLTRB(0, 0, 40.0, 0),
-                                primary: false,
-                                shrinkWrap: true,
-                                scrollDirection: Axis.horizontal,
-                                children: <Widget>[
-                                  FFButtonWidget(
-                                    onPressed: () async {
-                                    },
-                                    text: '[appCategory item -> name_language]',
-                                    options: FFButtonOptions(
-                                      iconPadding: EdgeInsets.all(0.0),
-                                      height: 35.0,
-                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
-                                      elevation: 0.0,
-                                      borderRadius: BorderRadius.circular(8.0),
-                                    ),
-                                  ),
-                                ].divide(SizedBox(width: 7.0)),
+                          Flexible(flex: 1, child:
+                            Container(
+                              width: MediaQuery.sizeOf(context).width * 1.00,
+                              height: 40.0,
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
                               ),
+                              alignment: AlignmentDirectional(-1.0, -1.0),
+                              child:
+                                ListView(
+                                  padding: EdgeInsets.fromLTRB(0, 0, 40.0, 0),
+                                  primary: false,
+                                  shrinkWrap: true,
+                                  scrollDirection: Axis.horizontal,
+                                  children: <Widget>[
+                                    FFButtonWidget(
+                                      onPressed: () async {
+                                      },
+                                      text: '[appCategory item -> name_language]',
+                                      options: FFButtonOptions(
+                                        iconPadding: EdgeInsets.all(0.0),
+                                        height: 35.0,
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
+                                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
+                                        elevation: 0.0,
+                                        borderRadius: BorderRadius.circular(8.0),
+                                      ),
+                                    ),
+                                  ].divide(SizedBox(width: 7.0)),
+                                ),
+                            ),
                           ),
                         ],
                       ),

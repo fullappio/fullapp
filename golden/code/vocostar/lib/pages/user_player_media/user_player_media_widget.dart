@@ -133,40 +133,38 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
             Stack(
               alignment: AlignmentDirectional(-1.0, -1.0),
               children: <Widget>[
-                Expanded(flex: 1, child:
-                  Container(
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: MediaQuery.sizeOf(context).height * 1.00,
-                    child: Stack(
-                      children: [
-                        PageView(
-                          controller: _ffPageControllers['304'] ??= PageController(initialPage: 0),
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            Container(
-                              width: MediaQuery.sizeOf(context).width * 1.00,
-                              height: MediaQuery.sizeOf(context).height * 1.00,
-                              child:
-                                Stack(
-                                  alignment: AlignmentDirectional(-1.0, -1.0),
-                                  children: <Widget>[
-                                    Align(alignment: AlignmentDirectional(0.0, 0.0), child:
-                                      Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-                                        custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
-                                          onPlayStateChanged: null,
-                                          onProgressUpdate: null,
-                                          onPositionUpdate: null,
-                                          onTotalUpdate: null,
-                                        ),
+                Container(
+                  width: MediaQuery.sizeOf(context).width * 1.00,
+                  height: MediaQuery.sizeOf(context).height * 1.00,
+                  child: Stack(
+                    children: [
+                      PageView(
+                        controller: _ffPageControllers['304'] ??= PageController(initialPage: 0),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          Container(
+                            width: MediaQuery.sizeOf(context).width * 1.00,
+                            height: MediaQuery.sizeOf(context).height * 1.00,
+                            child:
+                              Stack(
+                                alignment: AlignmentDirectional(-1.0, -1.0),
+                                children: <Widget>[
+                                  Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                                    Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
+                                      custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
+                                        onPlayStateChanged: null,
+                                        onProgressUpdate: null,
+                                        onPositionUpdate: null,
+                                        onTotalUpdate: null,
                                       ),
                                     ),
-                                  ],
-                                ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                                  ),
+                                ],
+                              ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 Container(

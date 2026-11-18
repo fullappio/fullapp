@@ -152,34 +152,36 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
                 ),
               ],
             ),
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-              Column(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(flex: 1, child:
-                    Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                      FFButtonWidget(
-                        onPressed: () async {
-                          context.pushNamed(Onboard02Widget.routeName);
-                        },
-                        text: 'Continue',
-                        options: FFButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 1.00,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                          color: FlutterFlowTheme.of(context).tertiary,
-                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
-                          elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+            Flexible(flex: 1, child:
+              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(flex: 1, child:
+                      Align(alignment: AlignmentDirectional(0.0, 1.0), child:
+                        FFButtonWidget(
+                          onPressed: () async {
+                            context.pushNamed(Onboard02Widget.routeName);
+                          },
+                          text: 'Continue',
+                          options: FFButtonOptions(
+                            iconPadding: EdgeInsets.all(0.0),
+                            width: MediaQuery.sizeOf(context).width * 1.00,
+                            height: 60.0,
+                            padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                            color: FlutterFlowTheme.of(context).tertiary,
+                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
+                            elevation: 0.0,
+                            borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                            borderRadius: BorderRadius.circular(10.0),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

@@ -84,38 +84,50 @@ safeSetState(() { _ffValues['242'] = v; });
                   ),
                 ],
               ),
-              ButtonSettingsWidget(text: 'Audio Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
-              ButtonSettingsWidget(text: 'Audio HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
-              ButtonSettingsWidget(text: 'Video Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
-              ButtonSettingsWidget(text: 'Video HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
-              ButtonSettingsWidget(text: 'Video SD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              Flexible(flex: 1, child:
+                ButtonSettingsWidget(text: 'Audio Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ),
+              Flexible(flex: 1, child:
+                ButtonSettingsWidget(text: 'Audio HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ),
+              Flexible(flex: 1, child:
+                ButtonSettingsWidget(text: 'Video Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ),
+              Flexible(flex: 1, child:
+                ButtonSettingsWidget(text: 'Video HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ),
+              Flexible(flex: 1, child:
+                ButtonSettingsWidget(text: 'Video SD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ),
               Text('Generate the same AI voice change with a different voice',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
               ),
-              Container(
-                width: MediaQuery.sizeOf(context).width * 1.00,
-                height: 100.0,
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                ),
-                alignment: AlignmentDirectional(-1.0, -1.0),
-                child:
-                  ListView(
-                    padding: EdgeInsets.zero,
-                    primary: false,
-                    shrinkWrap: true,
-                    scrollDirection: Axis.horizontal,
-                    children: (() {
-                      final items252 = ((FFAppState().appVocals) as List? ?? const []);
-                      return List<Widget>.generate(items252.length, (vocalIndex) {
-                        // ignore: unused_local_variable
-                        final vocal = items252[vocalIndex];
-                        return [
-                          CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
-                        ].first;
-                      });
-                    })().divide(SizedBox(width: 10.0)),
+              Flexible(flex: 1, child:
+                Container(
+                  width: MediaQuery.sizeOf(context).width * 1.00,
+                  height: 100.0,
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
                   ),
+                  alignment: AlignmentDirectional(-1.0, -1.0),
+                  child:
+                    ListView(
+                      padding: EdgeInsets.zero,
+                      primary: false,
+                      shrinkWrap: true,
+                      scrollDirection: Axis.horizontal,
+                      children: (() {
+                        final items252 = ((FFAppState().appVocals) as List? ?? const []);
+                        return List<Widget>.generate(items252.length, (vocalIndex) {
+                          // ignore: unused_local_variable
+                          final vocal = items252[vocalIndex];
+                          return [
+                            CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
+                          ].first;
+                        });
+                      })().divide(SizedBox(width: 10.0)),
+                    ),
+                ),
               ),
             ].divide(SizedBox(height: 10.0)).addToStart(SizedBox(height: 15.0)),
           ),

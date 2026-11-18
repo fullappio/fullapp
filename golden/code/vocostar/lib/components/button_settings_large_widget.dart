@@ -84,7 +84,7 @@ class _ButtonSettingsLargeWidgetState extends State<ButtonSettingsLargeWidget> {
                   onPressed: () async {
                   },
                   text: (widget.textButton ?? ''),
-                  icon: Icon(Icons.add, size: 24.0),
+                  icon: Icon((<String, IconData>{'custom:MyFlutterApp:e801:crownn': IconData(0xe801, fontFamily: 'MyFlutterApp')}[(widget.icon ?? '')] ?? Icons.add), size: 24.0),
                   options: FFButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: MediaQuery.sizeOf(context).width * 1.00,
