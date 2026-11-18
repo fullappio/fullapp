@@ -1,0 +1,24 @@
+# Projets de test
+
+Les projets enregistrés qui servent aux portes : T5 (`golden/export.sh`, le code généré), le banc des pages
+(`golden/pages/`), et des tests unitaires. Ce sont de vrais projets de l'éditeur (format 5), enregistrés tels quels.
+
+## Les médias d'un projet vivent avec lui
+
+Une image (ou un fichier : Lottie, Rive, vidéo, base SQLite) importée dans un projet est copiée dans le dossier
+`<projet>.media/` à côté du fichier du projet (`media::storage_dir`, `media::import_file`). Pour lire un média,
+l'application (éditeur, canevas, export, ligne de commande avec `--project`) le cherche (`media::local_path`) :
+
+1. un chemin absolu tel quel, s'il existe ;
+2. un chemin relatif à partir du dossier du fichier du projet, sinon du dossier courant ;
+3. par son nom de fichier dans le dossier `.media` du projet : un chemin absolu d'un autre ordinateur, ou de l'ancien
+   nom du projet (`/Users/…/my_ai_app-…-5.media/x.png`), retrouve le fichier quand le projet a été déplacé ou copié
+   avec son dossier `.media`.
+
+Rien d'autre : pas d'ancien dossier d'export (`~/FlowCraft Projects/<paquet>/assets/images/`, que l'export réécrit et
+qui n'appartient pas au projet), pas de recherche sur le disque. Un média introuvable est une erreur de l'export
+(« Image unavailable ») et l'app montre l'erreur de Flutter.
+
+Ici, les médias sont dans `ai_small.media/` et `medica.media/`, désignés par un chemin relatif au projet
+(`medica.media/doctor_lea_1d7c830b55cbb775.jpg`) : les portes donnent le même résultat sur toutes les machines. Le nom
+du fichier exporté se calcule sur ce chemin (`media::export_path`), donc ne dépend pas non plus de la machine.

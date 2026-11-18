@@ -3,7 +3,7 @@
   "device": "iPhone 18 Pro",
   "page": "BookingPage",
   "route": "BookingPage",
-  "missing_pictures": ["assets/images/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30_ae1ffef61bdeeec0.jpg","assets/images/doctor_lea_1d7c830b55cbb775.jpg","assets/images/doctor_martin_ec38a7b666397cc0.jpg","assets/images/doctor_sarah_647eff7260592840.jpg","assets/images/wellness_a6459cc6770c4c02.jpg"],
+  "missing_pictures": [],
   "errors": [],
   "overflows": [],
   "absent": [1076,1075,1059,1058,104,102,101,103,1060,1061,1062,1039,1038,1036,1037,1043,1042,1040,1041,1047,1046,1044,1045,1051,1050,1048,1049,1057,1056,1052,1053,1055,1054,1063,1064,124,123,119,118,120,121,122,1065,1069,1068,1066,1067,1070,1074,1072,1071,1073,1082,1081,1079,1080,1085,1084,112,107,106,110,108,109,111],

@@ -41,8 +41,10 @@ Le banc exporte une copie de chaque projet (`src/pages_bench.rs`, `keyed` puis `
 
 La liste de ce qui a été changé est imprimée à l'export et à la fin de `pages.md`.
 
-Les images d'un projet qui ne sont pas sur le disque sont laissées absentes : l'app montre alors l'erreur de Flutter
-(`Unable to load asset: "…"`), le canevas la même. Le réseau est factice des deux côtés : toute adresse sert
+Les images des projets viennent du dépôt : `golden/projects/<projet>.media/`, désignées dans le projet par un chemin
+relatif au fichier du projet (`medica.media/doctor_lea_….jpg`), que l'application résout partout (`media::local_path`,
+voir `golden/projects/README.md`). Seul le logo de vocostar manque vraiment (un chemin d'import FlutterFlow sans
+fichier) : l'app montre l'erreur de Flutter (`Unable to load asset: "…"`), le canevas la même. Le réseau est factice des deux côtés : toute adresse sert
 `images/standin.png` (600 × 400 ; `media::set_test_network_fallback`, `_BenchHttpOverrides`), une adresse sans hôte
 est refusée comme dart:io la refuse. Polices : Inter et Inter Tight de toutes les graisses (les fichiers de
 google_fonts 6.3.3, ceux du canevas), Twemoji pour les emoji, la police de test pour le reste (comme T6).
@@ -158,6 +160,8 @@ débordements de l'en-tête de vocostar (logo absent).
 
 ## À refaire sur le Mac
 
-Les images `refs/**/*.png` sont faites sous Linux : à refaire sur le Mac (`golden/pages/run.sh`), comme les nouvelles
-références de T6. Les `.json` (boîtes, erreurs) valent pour les deux, sauf le chemin du dossier courant dans l'erreur
-Lottie de vocostar (UserUpload, onboard05 : `Uri.base` est le dossier de l'app de test), qui ne change que l'image.
+Les images `refs/**/*.png` sont faites sous Linux : à refaire sur le Mac (`golden/pages/run.sh`). Les `.json` (boîtes,
+erreurs, `missing_pictures`) ne dépendent plus de la machine : les médias des projets sont dans le dépôt (jusqu’au
+18/11, 7 images n'existaient que sur le Mac, sous des chemins absolus ou dans un ancien dossier d'export). Il ne reste
+que le bruit des décimales de texte (≤ 0,005 dp) et, dans l'image seulement, le chemin du dossier courant de l'erreur
+Lottie de vocostar (UserUpload, onboard05 : `Uri.base` est le dossier de l'app de test).
