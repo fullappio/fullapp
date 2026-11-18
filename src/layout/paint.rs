@@ -321,7 +321,8 @@ enum Frame {
 }
 
 /// What a captured layer does to its tessellated shapes, when Skia can't draw the layer (it holds a widget's own
-/// painting, an icon, a picture or a hint): the egui backend's stand-ins for the layers Skia draws exactly.
+/// painting, a picture not decoded yet, a `custom:` icon without its font or a hint): the egui backend's stand-ins
+/// for the layers Skia draws exactly.
 enum Shading {
     None,
     /// `ColorFiltered`: the matrix on each vertex's colour (exact for flat shapes and glyphs; a picture's texture keeps

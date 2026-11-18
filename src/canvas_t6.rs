@@ -1091,6 +1091,10 @@ mod tests {
                 n.animations[0].settings.original_units = true;
                 n
             })),
+            // The blur over an icon's glyph and over a picture (in its rounded ClipRRect), drawn by Skia like the rest.
+            c("paint", "blur_icon", s, centred(animated(Node::new(Kind::Icon).with(|p| { *p.icon_size_mut() = 48.0; *p.color_mut() = ColorRef::theme("Primary"); }), Effect::Blur, &[]))),
+            c("paint", "blur_image", s, centred(animated(Node::new(Kind::Image).with(|p| { *p.image_path_mut() = WIDE.into(); p.width = 120.0; p.height = 80.0; *p.radius_mut() = 12.0; }),
+                Effect::Blur, &[("endX", 3.0), ("endY", 3.0)]))),
         ]
     }
 

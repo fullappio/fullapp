@@ -2,15 +2,17 @@
 //! or oval clip, an opacity layer, a shader mask, a blur or a colour filter, with what is inside, painted the way
 //! Flutter's engine paints them (`TransformLayer` with its perspective, `ClipRRectLayer` anti-aliased, `OpacityLayer` =
 //! `saveLayer` with an alpha, `ShaderMaskLayer`, `ImageFilterLayer` and `ColorFilterLayer` = `saveLayer` with the filter,
-//! `BoxDecoration`'s shadows blurred by sigma, the text by `ui.Paragraph.paint`), into an egui texture laid on the
-//! screen's pixels. Textures are kept by what was drawn (ops, zoom, sub-pixel position) and dropped after 120 frames
-//! unused, like the text's.
+//! `BoxDecoration`'s shadows blurred by sigma, the text by `ui.Paragraph.paint`, an icon's glyph as `Icon`'s
+//! `RichText`, a picture as `paintImage` in its `ClipRRect`), into an egui texture laid on the screen's pixels.
+//! Textures are kept by what was drawn (ops, zoom, sub-pixel position) and dropped after 120 frames unused, like the
+//! text's.
 
 use super::geom::Rect;
 use super::paint::{is_pop, is_push, Op};
 use super::text::TextLines;
 use super::tree::{apply3, concat3, to3, BoxShadow, GradientKind, MaskBlend, ShaderGradient};
 use crate::text_engine::skia::SkiaLines;
+use skia_safe::textlayout::{FontCollection, TypefaceFontProvider};
 use skia_safe::{
     AlphaType, BlendMode, BlurStyle, ClipOp, Color, ColorType, ImageInfo, MaskFilter, Matrix, Paint, Point, RRect, Shader, TileMode, Vector,
 };
@@ -20,15 +22,21 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+/// A layer's pictures by source: their decoded pixels (unpremultiplied RGBA, at most 2048 px a side) and their own
+/// size (`media::pixels`).
+pub type Pictures = HashMap<String, (Arc<image::RgbaImage>, [usize; 2])>;
+
 /// The largest layer (pixels); a larger one is cut to the visible part of the screen.
 const LAYER_LIMIT: f64 = (16 << 20) as f64;
 
 /// Whether Skia draws every op of the layer (a widget's own painting, the editor's hints and the overflow band are
-/// egui's).
-fn drawable(ops: &[Op]) -> bool {
+/// egui's, and so are a picture not decoded yet and the letter of a `custom:` icon whose font isn't loaded).
+pub fn drawable(ops: &[Op], pictures: &Pictures) -> bool {
     ops.iter().all(|op| match op {
         Op::Shadow { .. } | Op::Fill { .. } | Op::Gradient { .. } | Op::Border { .. } | Op::Path { .. } => true,
         Op::Text { lines, .. } => lines.as_any().downcast_ref::<SkiaLines>().is_some(),
+        Op::Glyph { icon, .. } => crate::icon_picker::glyph_font(icon).is_some(),
+        Op::Image { source, .. } => pictures.contains_key(source),
         op => is_push(op) || is_pop(op),
     })
 }
@@ -75,7 +83,12 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 let grow = shadow.spread_radius + 3.0 * sigma(shadow.blur_radius) + 1.0;
                 Some(Rect::new(rect.x + shadow.dx - grow, rect.y + shadow.dy - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow))
             }
-            Op::Fill { rect, .. } | Op::Gradient { rect, .. } | Op::Border { rect, .. } => Some(*rect),
+            Op::Fill { rect, .. } | Op::Gradient { rect, .. } | Op::Border { rect, .. } | Op::Image { rect, .. } => Some(*rect),
+            // A glyph may stand out of its em square (a wide Font Awesome icon, an overhang).
+            Op::Glyph { rect, size, .. } => {
+                let (w, h) = (rect.w.max(2.0 * size), rect.h.max(2.0 * size));
+                Some(Rect::new(rect.x + rect.w / 2.0 - w / 2.0, rect.y + rect.h / 2.0 - h / 2.0, w, h))
+            }
             Op::Path { path, paint } => path.bounds().map(|r| {
                 let g = paint.outset();
                 Rect::new(r.x - g, r.y - g, r.w + 2.0 * g, r.h + 2.0 * g)
@@ -87,7 +100,8 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 .map(|[x, y, w, h]| Rect::new(origin.x + x, origin.y + y, w, h)),
             Op::ClipPush(rect) | Op::ClipRRect { rect, .. } => {
                 stack.push((m, clip, grow));
-                let c = moved(m, *rect);
+                // What it keeps is still spread by the blurs around it.
+                let c = moved(m, Rect::new(rect.x - grow, rect.y - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow));
                 clip = Some(clip.map_or(c, |k| intersect(k, c)));
                 None
             }
@@ -152,8 +166,9 @@ fn hash_gradient(h: &mut DefaultHasher, g: &ShaderGradient) {
     g.transform.map(|t| (t.ratio.to_bits(), t.angle.to_bits(), t.scale.to_bits())).hash(h);
 }
 
-/// A fingerprint of what the ops draw (a paragraph by its address: the cache keeps it alive).
-fn fingerprint(ops: &[Op], h: &mut DefaultHasher) {
+/// A fingerprint of what the ops draw (a paragraph and a picture's pixels by their address: the cache keeps them
+/// alive).
+fn fingerprint(ops: &[Op], pictures: &Pictures, h: &mut DefaultHasher) {
     for op in ops {
         std::mem::discriminant(op).hash(h);
         match op {
@@ -187,6 +202,15 @@ fn fingerprint(ops: &[Op], h: &mut DefaultHasher) {
             }
             Op::Path { path, paint } => {
                 format!("{path:?}{paint:?}").hash(h);
+            }
+            Op::Glyph { rect, icon, size, color } => {
+                hash_rect(h, rect);
+                (icon, size.to_bits(), color).hash(h);
+            }
+            Op::Image { rect, source, fit, radius } => {
+                hash_rect(h, rect);
+                (source, std::mem::discriminant(fit), radius.to_bits()).hash(h);
+                pictures.get(source).map(|(p, size)| (Arc::as_ptr(p) as usize, size)).hash(h);
             }
             Op::ClipPush(rect) => hash_rect(h, rect),
             Op::ClipRRect { rect, radius, oval } => {
@@ -344,8 +368,118 @@ fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
     p
 }
 
-/// Paints the ops on a canvas whose units are the root's dp.
-pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
+/// The typefaces of the icon fonts (by family and file) in the collection their glyphs are shaped with.
+struct IconFonts {
+    provider: TypefaceFontProvider,
+    collection: FontCollection,
+    families: Vec<(String, usize)>,
+}
+
+thread_local! {
+    static ICON_FONTS: RefCell<Option<IconFonts>> = const { RefCell::new(None) };
+    /// The pictures as Skia images, by their pixels' address (kept alive here), the most recently used last.
+    static IMAGES: RefCell<Vec<(Arc<image::RgbaImage>, skia_safe::Image)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `Icon`'s glyph (widgets/icon.dart): a `RichText` of the code point in the icon's font at `fontSize: size`,
+/// `height: 1.0`, `TextLeadingDistribution.even` (SkParagraph, with the settings Flutter imposes: hinting off, no
+/// rounding hack), at most `size` wide, centred in the icon's `SizedBox(size, size)` (`rect`'s centre).
+fn draw_glyph(canvas: &skia_safe::Canvas, rect: &Rect, icon: &str, size: f64, color: u32) {
+    use skia_safe::textlayout::{ParagraphBuilder, ParagraphStyle, TextStyle};
+    let Some((family, bytes)) = crate::icon_picker::glyph_font(icon) else { return };
+    let ch = crate::icon_picker::glyph(icon);
+    let Some(collection) = ICON_FONTS.with(|f| {
+        let mut f = f.borrow_mut();
+        let fonts = f.get_or_insert_with(|| {
+            let provider = TypefaceFontProvider::new();
+            let mut collection = FontCollection::new();
+            collection.set_asset_font_manager(skia_safe::FontMgr::from(provider.clone()));
+            collection.disable_font_fallback();
+            IconFonts { provider, collection, families: Vec::new() }
+        });
+        let key = (family.clone(), bytes.as_ptr() as usize);
+        if !fonts.families.contains(&key) {
+            let tf = skia_safe::FontMgr::new().new_from_data(bytes, None)?;
+            fonts.provider.register_typeface(tf, Some(family.as_str()));
+            fonts.collection.clear_caches();
+            fonts.families.retain(|(f, _)| *f != family);
+            fonts.families.push(key);
+        }
+        Some(fonts.collection.clone())
+    }) else {
+        return;
+    };
+    let mut ts = TextStyle::new();
+    ts.set_color(Color::new(color));
+    ts.set_font_size(size as f32);
+    ts.set_font_families(&[family.as_str()]);
+    ts.set_font_style(skia_safe::FontStyle::normal());
+    ts.set_height(1.0);
+    ts.set_height_override(true);
+    ts.set_half_leading(true);
+    let mut style = ParagraphStyle::new();
+    style.set_text_style(&ts);
+    style.turn_hinting_off();
+    style.set_apply_rounding_hack(false);
+    let mut b = ParagraphBuilder::new(&style, collection);
+    b.push_style(&ts);
+    b.add_text(ch.to_string());
+    b.pop();
+    let mut para = b.build();
+    para.layout(size as f32);
+    let (w, h) = ((para.max_intrinsic_width() as f64).min(size), (para.height() as f64).min(size));
+    para.paint(canvas, (((rect.x + rect.w / 2.0) - w / 2.0) as f32, ((rect.y + rect.h / 2.0) - h / 2.0) as f32));
+}
+
+/// A picture as a Skia image (made once for its pixels).
+fn sk_image(pixels: &Arc<image::RgbaImage>) -> Option<skia_safe::Image> {
+    IMAGES.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(k) = cache.iter().position(|(p, _)| Arc::ptr_eq(p, pixels)) {
+            let e = cache.remove(k);
+            let image = e.1.clone();
+            cache.push(e);
+            return Some(image);
+        }
+        let (w, h) = (pixels.width() as i32, pixels.height() as i32);
+        let info = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
+        let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(pixels.as_raw()), w as usize * 4)?;
+        if cache.len() >= 32 {
+            cache.remove(0);
+        }
+        cache.push((pixels.clone(), image.clone()));
+        Some(image)
+    })
+}
+
+/// A picture in `rect` as the app draws it: `paintImage` (BoxFit, centred, `FilterQuality.medium`: bilinear and
+/// mipmaps, not anti-aliased) inside the `ClipRRect` of its corners (anti-aliased), the same fitting and corners as
+/// the egui backend (`media::paint`).
+fn draw_picture(canvas: &skia_safe::Canvas, rect: &Rect, fit: crate::model::ImageFit, radius: f64, picture: &(Arc<image::RgbaImage>, [usize; 2])) {
+    if rect.w <= 0.0 || rect.h <= 0.0 {
+        return;
+    }
+    let (pixels, size) = picture;
+    let Some(image) = sk_image(pixels) else { return };
+    let rc = egui::Rect::from_min_size(egui::pos2(rect.x as f32, rect.y as f32), egui::vec2(rect.w as f32, rect.h as f32));
+    let (dest, uv) = crate::media::image_rect(rc, egui::vec2(size[0] as f32, size[1] as f32), fit);
+    if dest.width() <= 0.0 || dest.height() <= 0.0 {
+        return;
+    }
+    let (pw, ph) = (pixels.width() as f32, pixels.height() as f32);
+    let src = skia_safe::Rect::from_ltrb(uv.min.x * pw, uv.min.y * ph, uv.max.x * pw, uv.max.y * ph);
+    let dst = skia_safe::Rect::from_ltrb(dest.min.x, dest.min.y, dest.max.x, dest.max.y);
+    let radius = if radius.is_finite() { radius } else { rect.w.min(rect.h) / 2.0 };
+    let radius = radius.max(0.0).min(rect.w.min(rect.h) / 2.0);
+    canvas.save();
+    canvas.clip_rrect(rrect(rect, [radius; 4]), ClipOp::Intersect, true);
+    let sampling = skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::Linear);
+    canvas.draw_image_rect_with_sampling_options(&image, Some((&src, skia_safe::canvas::SrcRectConstraint::Fast)), dst, sampling, &Paint::default());
+    canvas.restore();
+}
+
+/// Paints the ops on a canvas whose units are the root's dp, the pictures' pixels from `pictures`.
+pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures) {
     let mut masks: Vec<(Rect, ShaderGradient, MaskBlend)> = Vec::new();
     for op in ops {
         match op {
@@ -422,6 +556,12 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
             Op::Path { path, paint } => {
                 canvas.draw_path(&sk_path(path), &sk_paint(paint));
             }
+            Op::Glyph { rect, icon, size, color } => draw_glyph(canvas, rect, icon, *size, *color),
+            Op::Image { rect, source, fit, radius } => {
+                if let Some(p) = pictures.get(source) {
+                    draw_picture(canvas, rect, *fit, *radius, p);
+                }
+            }
             Op::ClipPush(rect) => {
                 canvas.save();
                 canvas.clip_rect(sk_rect(rect), ClipOp::Intersect, false);
@@ -492,13 +632,18 @@ pub struct LayerRaster {
 
 /// The ops drawn into `w × h` pixels, the root's dp `p` landing on pixel `off + k × p`.
 pub fn raster(ops: &[Op], k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
+    raster_with(ops, &Pictures::new(), k, off, w, h)
+}
+
+/// [`raster`] with the layer's pictures.
+pub fn raster_with(ops: &[Op], pictures: &Pictures, k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
     let info = ImageInfo::new((w as i32, h as i32), ColorType::RGBA8888, AlphaType::Premul, None);
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
     canvas.translate((off.0 as f32, off.1 as f32));
     canvas.scale((k as f32, k as f32));
-    draw(canvas, ops);
+    draw(canvas, ops, pictures);
     let mut rgba = vec![0u8; w * h * 4];
     surface.read_pixels(&info, &mut rgba, w * 4, (0, 0)).then_some(LayerRaster { w, h, rgba })
 }
@@ -506,6 +651,8 @@ pub fn raster(ops: &[Op], k: f64, off: (f64, f64), w: usize, h: usize) -> Option
 struct Cached {
     /// Keeps the paragraphs (and so the addresses in the key) alive.
     _lines: Vec<Arc<dyn TextLines>>,
+    /// Keeps the pictures' pixels (and so their addresses in the key) alive.
+    _pictures: Vec<Arc<image::RgbaImage>>,
     texture: egui::TextureHandle,
     used: u64,
 }
@@ -517,11 +664,21 @@ thread_local! {
 /// Draws a layer (`ops` from its push to its pop) with Skia into a texture, laid on the screen's pixels; false when
 /// Skia can't draw one of its ops (the egui backend then captures it).
 pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) -> bool {
-    if !drawable(ops) {
+    let ctx = painter.ctx();
+    let mut pictures = Pictures::new();
+    for op in ops {
+        if let Op::Image { source, .. } = op {
+            if !pictures.contains_key(source) {
+                // Not decoded yet (or not readable): egui's, which loads it.
+                let Some(p) = crate::media::pixels(ctx, source) else { return false };
+                pictures.insert(source.clone(), p);
+            }
+        }
+    }
+    if !drawable(ops, &pictures) {
         return false;
     }
     let Some(b) = bounds(ops) else { return true };
-    let ctx = painter.ctx();
     let ppp = ctx.pixels_per_point() as f64;
     let k = s as f64 * ppp;
     // The bounds in the screen's pixels, whole pixels.
@@ -551,7 +708,7 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
         (w, h) = (((w as f64 * f).ceil() as usize).clamp(1, max_side), ((h as f64 * f).ceil() as usize).clamp(1, max_side));
     }
     let mut hasher = DefaultHasher::new();
-    fingerprint(ops, &mut hasher);
+    fingerprint(ops, &pictures, &mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), w, h).hash(&mut hasher);
     let key = (super::text::app::context_token(ctx), hasher.finish());
     let pass = ctx.cumulative_pass_nr();
@@ -562,11 +719,12 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
             return Some(c.texture.clone());
         }
         t.retain(|k, c| k.0 != key.0 || c.used + 120 >= pass);
-        let r = raster(ops, k, off, w, h)?;
+        let r = raster_with(ops, &pictures, k, off, w, h)?;
         let image = egui::ColorImage::from_rgba_premultiplied([r.w, r.h], &r.rgba);
         let texture = ctx.load_texture(format!("layer-{}", key.1), image, egui::TextureOptions::LINEAR);
         let lines = ops.iter().filter_map(|op| if let Op::Text { lines, .. } = op { Some(lines.clone()) } else { None }).collect();
-        t.insert(key, Cached { _lines: lines, texture: texture.clone(), used: pass });
+        let kept = pictures.values().map(|(p, _)| p.clone()).collect();
+        t.insert(key, Cached { _lines: lines, _pictures: kept, texture: texture.clone(), used: pass });
         Some(texture)
     });
     let Some(texture) = texture else { return false };

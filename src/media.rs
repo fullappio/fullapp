@@ -283,8 +283,29 @@ fn cache(ctx: &Context) -> Cache {
     })
 }
 
+/// The decoded pixels of each picture `load` made a texture of (the texture's: unpremultiplied RGBA, at most 2048 px a
+/// side) with its own size: what Skia draws a layer's picture from (`layout::paint_skia`).
+type Pixels = Arc<Mutex<HashMap<String, (Arc<image::RgbaImage>, [usize; 2])>>>;
+
+fn pixel_cache(ctx: &Context) -> Pixels {
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Pixels>(egui::Id::new("project_image_pixels")).clone())
+}
+
+/// The pixels of `source` and its own size, once `load` has it `Ready`.
+pub fn pixels(ctx: &Context, source: &str) -> Option<(Arc<image::RgbaImage>, [usize; 2])> {
+    pixel_cache(ctx).lock().unwrap().get(source).cloned()
+}
+
+/// Tests: the pixels [`pixels`] gives for `source` (with [`preset`]'s `Ready`).
+#[cfg(test)]
+pub fn preset_pixels(ctx: &Context, source: &str, pixels: image::RgbaImage) {
+    let size = [pixels.width() as usize, pixels.height() as usize];
+    pixel_cache(ctx).lock().unwrap().insert(source.into(), (Arc::new(pixels), size));
+}
+
 pub fn forget(ctx: &Context, source: &str) {
     cache(ctx).lock().unwrap().remove(source);
+    pixel_cache(ctx).lock().unwrap().remove(source);
 }
 
 /// Tests: what `load` gives for `source` from now on, without reading or downloading it (a panel drawn headless
@@ -374,21 +395,27 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
                 .map(|(s, _)| s.clone())
             {
                 entries.remove(&oldest);
+                pixel_cache(ctx).lock().unwrap().remove(&oldest);
             }
         }
         entries.insert(source.into(), (Instant::now(), ImageState::Loading));
     }
     let finish =
-        |bytes: Result<Vec<u8>, String>, ctx: &Context| match bytes.and_then(|b| decode(&b)) {
+        |bytes: Result<Vec<u8>, String>, ctx: &Context, source: &str| match bytes.and_then(|b| decode(&b)) {
             Ok(pixels) => {
                 let original = [pixels.width() as usize, pixels.height() as usize];
-                let pixels = image::DynamicImage::ImageRgba8(pixels)
-                    .thumbnail(2048, 2048)
-                    .into_rgba8();
+                // Only a larger picture is scaled down: `thumbnail` resamples even one that fits (a level darker,
+                // its edges a pixel off).
+                let pixels = if pixels.width() > 2048 || pixels.height() > 2048 {
+                    image::DynamicImage::ImageRgba8(pixels).thumbnail(2048, 2048).into_rgba8()
+                } else {
+                    pixels
+                };
                 let image = ColorImage::from_rgba_unmultiplied(
                     [pixels.width() as usize, pixels.height() as usize],
                     pixels.as_raw(),
                 );
+                pixel_cache(ctx).lock().unwrap().insert(source.to_string(), (Arc::new(pixels), original));
                 ImageState::Ready(
                     ctx.load_texture("project-image", image, egui::TextureOptions::LINEAR),
                     original,
@@ -399,7 +426,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
     if let Some(file) = test_network_file(source) {
         // The bench's network answers 404 for what it doesn't serve.
         set_http_status(source, (!file.is_file()).then_some(404));
-        let state = finish(std::fs::read(&file).map_err(|e| e.to_string()), ctx);
+        let state = finish(std::fs::read(&file).map_err(|e| e.to_string()), ctx, source);
         cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
         return state;
     }
@@ -442,7 +469,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
                         Err("Could not download image. Check the URL and try again.".into())
                     }
                 });
-            let state = finish(result, &ctx);
+            let state = finish(result, &ctx, &source);
             cache
                 .lock()
                 .unwrap()
@@ -454,7 +481,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         std::thread::spawn(move || { fetch(); });
         ImageState::Loading
     } else {
-        let state = finish(read_file(Path::new(source)), ctx);
+        let state = finish(read_file(Path::new(source)), ctx, source);
         cache
             .lock()
             .unwrap()

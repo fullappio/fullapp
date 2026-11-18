@@ -64,7 +64,10 @@ were deleted.
   video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested).
 - **Drawn since 18/11.** The Blur, Saturate, Shimmer and Tint animation effects and the flips' and tilt's
   perspective with its depth (`layout/anim.rs`, painted by Skia: `ImageFiltered`, `ColorFiltered`, a `srcATop`
-  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them;
+  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them, icons and
+  pictures included (the glyph as `Icon`'s `RichText`, the picture as `paintImage` in its `ClipRRect`: the blur is
+  exact; only a widget's own painting, a picture still loading and a `custom:` icon without its font keep egui's
+  stand-in, 16 faint copies);
   data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
   `pumpAndSettle`); a Rive file's artboard as rive 0.13.20 first shows it (`src/rive_paint.rs`, a port of the Dart
   runtime's drawing, nothing while the file loads); the Swipeable Stack's dragged card in the preview (moved and
