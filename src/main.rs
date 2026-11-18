@@ -64,6 +64,7 @@ mod animations_ui;
 mod custom_editor;
 mod render_check;
 mod canvas_t6;
+mod pages_bench;
 mod yaml_edit;
 mod refactor;
 mod inspector_export;
@@ -107,6 +108,10 @@ mod theme_presets;
 mod text_engine;
 mod theme_widgets;
 mod test_pilot;
+#[cfg(test)]
+mod fuzz_tests;
+#[cfg(test)]
+mod panel_monkey_tests;
 mod versions;
 mod sources;
 mod custom;
@@ -242,6 +247,12 @@ mod interface_scale_tests {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // A project read from a file (--project, --base, --layout-dump's): its media are found from it (media::local_path).
+    for flag in ["--project", "--base", "--layout-dump"] {
+        if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
+            media::set_project_file(Some(std::path::Path::new(f)));
+        }
+    }
     // Exercise the same compiler and local server used by the native preview.
     if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
         audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");

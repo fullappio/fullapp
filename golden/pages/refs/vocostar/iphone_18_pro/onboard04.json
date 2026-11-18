@@ -1,0 +1,31 @@
+{
+  "project": "vocostar",
+  "device": "iPhone 18 Pro",
+  "page": "onboard04",
+  "route": "Onboard04",
+  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 1922, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 1923, "kind": "ComponentRef", "rect": [0.0, 110.0, 402.0, 40.0]},
+    {"id": 2115, "kind": "Container", "rect": [0.0, 110.0, 402.0, 40.0]},
+    {"id": 2116, "kind": "Container", "rect": [0.0, 110.0, 402.0, 40.0]},
+    {"id": 2117, "kind": "Column", "rect": [0.0, 110.0, 402.0, 40.0]},
+    {"id": 2118, "kind": "Row", "rect": [0.0, 115.0, 402.0, 30.0]},
+    {"id": 2119, "kind": "Column", "rect": [20.099999999999994, 115.0, 361.79999999999995, 30.0]},
+    {"id": 2120, "kind": "Container", "rect": [20.099999999999994, 115.0, 361.79999999999995, 30.0]},
+    {"id": 2121, "kind": "ProgressBar", "rect": [20.099999999999994, 124.0, 361.79999999999995, 12.0]},
+    {"id": 1924, "kind": "Stack", "rect": [0.0, 150.0, 402.0, 594.0]},
+    {"id": 1925, "kind": "Container", "rect": [0.0, 150.0, 402.0, 594.0]},
+    {"id": 1926, "kind": "Image", "rect": [51.0, 347.0, 300.0, 200.0]},
+    {"id": 1927, "kind": "Column", "rect": [0.0, 150.0, 207.0568084716797, 594.0]},
+    {"id": 1928, "kind": "Text", "rect": [15.0, 600.0, 177.0568084716797, 46.0]},
+    {"id": 1929, "kind": "Text", "rect": [15.0, 661.0, 87.20454406738281, 23.0]},
+    {"id": 1930, "kind": "Column", "rect": [0.0, 744.0, 402.0, 110.0]},
+    {"id": 1931, "kind": "Button", "rect": [15.0, 744.0, 372.0, 40.0]},
+    {"id": 1932, "kind": "Button", "rect": [15.0, 794.0, 372.0, 60.0]}
+  ]
+}

@@ -227,6 +227,21 @@ pub fn nav_pages(p: &Project) -> Vec<&Page> {
     pages
 }
 
+/// The nav bar's height above the system's inset (dp). The default style is the export's Material
+/// `BottomNavigationBar` (codegen `navigation_bar_code`), which doesn't take Nav Bar Height: `kBottomNavigationBarHeight`
+/// (56), or its tiles when they are taller (`_BottomNavigationTile`: the label's size above the icon, the label's
+/// line below it, hidden or not). The other styles are a Container of Nav Bar Height.
+pub fn nav_bar_height(p: &Project) -> f32 {
+    // A Custom Nav Bar Component without its component falls back to the default bar (the canvas then draws this).
+    if matches!(get(p, "navbar.style", "Flutter Default Nav Bar").as_str(), "Flutter Default Nav Bar" | "Custom Nav Bar Component") {
+        let icon = number(p, "navbar.icon_size", 24.0, 10.0, 48.0);
+        let font = number(p, "navbar.label_size", 12.0, 8.0, 24.0);
+        // The label's line: the platform font's (Roboto, San Francisco) height, ≈ 1.17 of its size.
+        return (icon + font + font * 1.17).max(56.0);
+    }
+    number(p, "navbar.height", 60.0, 48.0, 120.0)
+}
+
 pub fn paint_nav(
     painter: &egui::Painter,
     bar: Rect,
@@ -859,6 +874,21 @@ pub(crate) fn tour_preview(
 mod tests {
     use super::*;
     use crate::audit::ui_test::click;
+
+    /// The default bar is the export's Material BottomNavigationBar, 56 dp whatever Nav Bar Height says (the page
+    /// bench's « My App »: the canvas drew 60); the drawn styles are a Container of Nav Bar Height.
+    #[test]
+    fn the_default_nav_bar_is_materials_height() {
+        let mut p = Project::blank("Nav");
+        assert_eq!(nav_bar_height(&p), 56.0);
+        p.settings.insert("navbar.height".into(), "72".into());
+        assert_eq!(nav_bar_height(&p), 56.0);
+        // Taller tiles grow it: the label's size above the icon, its line below.
+        p.settings.insert("navbar.icon_size".into(), "40".into());
+        assert!((nav_bar_height(&p) - (40.0 + 12.0 + 12.0 * 1.17)).abs() < 1e-3);
+        p.settings.insert("navbar.style".into(), "Google Nav Bar".into());
+        assert_eq!(nav_bar_height(&p), 72.0);
+    }
 
     #[test]
     fn original_walkthrough_rules_validate_names_pages_and_step_targets() {

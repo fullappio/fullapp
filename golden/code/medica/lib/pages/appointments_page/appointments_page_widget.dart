@@ -692,7 +692,7 @@ class _AppointmentsPageWidgetState extends State<AppointmentsPageWidget> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Container(width: 58.0, height: 58.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                          child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                                          child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0_5cd7e4f0e4fbe494.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                         ),
                                         Expanded(flex: 1, child:
                                           Column(

@@ -155,7 +155,10 @@ fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
 /// A custom widget naming no widget of the custom code. crate::custom::project_errors checks it with the project's
 /// other custom code (its messages are sorted), so it stays there rather than in the kind's rules.
 pub fn missing_definition(project: &Project, n: &Node) -> Option<String> {
-    (n.kind == Kind::CustomWidget && crate::custom::find(project, "Widgets", n.props.custom_name()).is_none()).then(|| format!("Custom widget '{}' has no definition", n.props.custom_name()))
+    (n.kind == Kind::CustomWidget && crate::custom::find(project, "Widgets", n.props.custom_name()).is_none()).then(|| match n.props.custom_name().as_str() {
+        "" => "Custom widget has no definition selected: choose one of the project's custom widgets".to_string(),
+        name => format!("Custom widget '{name}' has no definition"),
+    })
 }
 
 /// Enforce Width and Height without a width or a height (original inspector messages at 0x4090bd0, 0x3e82300 and

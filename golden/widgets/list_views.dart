@@ -369,6 +369,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 itemCount: items9811.length,
                 separatorBuilder: (_, __) => SizedBox(height: 8.0),
                 itemBuilder: (context, itemIndex) {
+                  // ignore: unused_local_variable
                   final item = items9811[itemIndex];
                   return [
                     Text('Hello World',
@@ -438,6 +439,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                       scrollDirection: Axis.vertical,
                       itemCount: items9813.length,
                       itemBuilder: (context, itemIndex) {
+                        // ignore: unused_local_variable
                         final item = items9813[itemIndex];
                         return [
                           Text('Hello World',
@@ -465,6 +467,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 children: (() {
                   final items9814 = ((FFAppState().items) as List? ?? const []);
                   return List<Widget>.generate(items9814.length, (itemIndex) {
+                    // ignore: unused_local_variable
                     final item = items9814[itemIndex];
                     return [
                       Text('Hello World',
@@ -488,6 +491,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 children: (() {
                   final items9815 = ((FFAppState().items) as List? ?? const []);
                   return List<Widget>.generate(items9815.length, (itemIndex) {
+                    // ignore: unused_local_variable
                     final item = items9815[itemIndex];
                     return [
                       Text('Hello World',
@@ -588,6 +592,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 children: (() {
                   final items9817 = ((FFAppState().items) as List? ?? const []);
                   return List<Widget>.generate(items9817.length, (itemIndex) {
+                    // ignore: unused_local_variable
                     final item = items9817[itemIndex];
                     return [
                       Text('Hello World',

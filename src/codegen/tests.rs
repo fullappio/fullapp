@@ -339,3 +339,82 @@ fn every_widget_exports_balanced_dart() {
         }
     }
 }
+
+/// The projects whose export is compiled with Flutter (pub get, analyze, build web) besides golden/projects/: each
+/// project template, every page template, and every widget as a new one (`widgets::template`, golden/templates/), one
+/// page each. `FLOWCRAFT_FLUTTER_OUT=<folder> cargo test flutter_check_projects -- --ignored` writes them as JSON.
+#[test]
+#[ignore = "writes projects for flutter analyze and build (FLOWCRAFT_FLUTTER_OUT)"]
+fn flutter_check_projects() {
+    let out = std::path::PathBuf::from(std::env::var("FLOWCRAFT_FLUTTER_OUT").expect("FLOWCRAFT_FLUTTER_OUT=<folder>"));
+    std::fs::create_dir_all(&out).unwrap();
+    let write = |name: &str, p: &Project| std::fs::write(out.join(format!("{name}.json")), crate::model::project_to_json(p)).unwrap();
+    for t in PROJECT_TEMPLATES {
+        write(&format!("template_{}", t.to_lowercase().replace(' ', "_")), &project_from_template(t, "Test App"));
+    }
+    let mut pages = Project::blank("Page Templates");
+    pages.pages.clear();
+    for t in crate::model::PAGE_TEMPLATES {
+        pages.pages.push(crate::model::page_from_template(t, &format!("{}Page", t.replace(' ', ""))));
+    }
+    pages.initial_page = pages.pages[0].id;
+    write("page_templates", &pages);
+    let mut widgets = Project::blank("Widget Templates");
+    widgets.pages.clear();
+    // Those a new one of which is an error of the project, rightly (no custom widget, component or AdMob key chosen, a
+    // span outside a RichText, a paginated table without generated rows): kitchen_sink has them set up.
+    let needs_setup = [Kind::CustomWidget, Kind::ComponentRef, Kind::AdBanner, Kind::RichTextSpan, Kind::PaginatedDataTable];
+    for spec in crate::widgets::ALL.iter().filter(|s| !needs_setup.contains(&s.kind)) {
+        let mut page = crate::model::Page::new(&format!("{:?}Page", spec.kind));
+        page.root.children.push(crate::widgets::template(spec.kind));
+        widgets.pages.push(page);
+    }
+    widgets.initial_page = widgets.pages[0].id;
+    write("widget_templates", &widgets);
+}
+
+/// An action's output that nothing reads was an unused_local_variable warning in the app (golden/projects/
+/// online_actions.json: 28 of them): it is declared with an ignore comment; an output read later, or a variable only
+/// assigned, is told apart from a read one.
+#[test]
+fn unread_action_outputs_are_not_analyzer_warnings() {
+    let flow = "final rows = await NotesTable().queryRows();\nfinal used = await load();\nprint(used);\n  String? audio;\n  audio = await record();\nbool ok = false;\nif (ok == true) {}\nreturn done;\n";
+    assert_eq!(
+        action_code::unread_outputs_allowed(flow),
+        "// ignore: unused_local_variable\nfinal rows = await NotesTable().queryRows();\nfinal used = await load();\nprint(used);\n  // ignore: unused_local_variable\n  String? audio;\n  audio = await record();\nbool ok = false;\nif (ok == true) {}\nreturn done;\n"
+    );
+    assert_eq!(action_code::unread_outputs_allowed("context.safePop();\n"), "context.safePop();\n");
+    // A lambda's parameter of the same name before it, a member of the same name after it: not reads.
+    assert_eq!(
+        action_code::unread_outputs_allowed("await t.delete(matchingRows: (rows) => rows.eq('id', 2));\nfinal rows = await t.query();\nString paymentId = '';\nif (response.paymentId == null) {}\npaymentId = response.paymentId ?? '';\n"),
+        "await t.delete(matchingRows: (rows) => rows.eq('id', 2));\n// ignore: unused_local_variable\nfinal rows = await t.query();\n// ignore: unused_local_variable\nString paymentId = '';\nif (response.paymentId == null) {}\npaymentId = response.paymentId ?? '';\n"
+    );
+    // A lambda's parameter of the same name after it (Razorpay's `(paymentId) => …`): not a read either.
+    assert!(action_code::unread_outputs_allowed("String paymentId = '';\nawait pay(onReceivedResponse: (paymentId) => other = paymentId,);\n").starts_with("// ignore: unused_local_variable\n"));
+}
+
+/// A component parameter of a data type (Dart `dynamic`) was declared `final dynamic? output;`, an
+/// unnecessary_question_mark warning (golden/projects/vocostar.json, CardMediaList).
+#[test]
+fn a_dynamic_parameter_is_not_declared_nullable_twice() {
+    assert_eq!(page::nullable("dynamic"), "dynamic");
+    assert_eq!(page::nullable("String"), "String?");
+    let mut p = Project::blank("Params");
+    let mut root = Node::new(Kind::Column);
+    root.inspector.component_parameters.push(Variable::new("output", VarType::DataType, ""));
+    root.inspector.component_parameters.push(Variable::new("name", VarType::String, ""));
+    p.components.push(Component { id: new_id(), name: "Card".into(), root });
+    let file = all_files(&p).into_iter().find(|f| f.path == "lib/components/card_widget.dart").expect("the component's file");
+    assert!(file.text.contains("  final dynamic output;\n") && file.text.contains("  final String? name;\n"), "{}", file.text);
+}
+
+/// An older file's Navigate To (Action::NavigateTo) whose page was deleted went to `HomePageWidget`, which doesn't
+/// compile in a project without a HomePage; it is the catalogue's comment for a Navigate To without a page.
+#[test]
+fn a_navigate_to_a_deleted_page_compiles() {
+    let mut p = Project::blank("Gone");
+    p.pages[0].name = "Start".into();
+    p.pages[0].on_load = vec![Action::NavigateTo { page: 987_654 }];
+    let page = page_file(&p, &p.pages[0]).text;
+    assert!(page.contains("// Navigate To: no page selected") && !page.contains("HomePageWidget"), "{page}");
+}

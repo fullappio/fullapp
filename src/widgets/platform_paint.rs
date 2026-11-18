@@ -85,7 +85,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     fit: crate::codegen::fit_dart(&ws::text(p, n.kind, "fit")),
                 };
                 // The export's path: the stored label of an old project while no Path is typed (animation.rs `path`).
-                let source = if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().clone() } else { path };
+                let source = if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().to_string() } else { path };
                 let elapsed = (r.preview || preview_animations).then_some(run);
                 if crate::rive_paint::paint(&painter, rect, s, &source, &spec, elapsed) { painter.ctx().request_repaint(); }
             }

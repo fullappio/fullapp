@@ -263,6 +263,21 @@ impl crate::layout::prim::CustomBox for LottieBox {
     }
 }
 
+/// The error a Lottie file that can't be loaded shows in the app (`ErrorWidget(error)`): package:http's for a web
+/// address that answered an error; for another path through `Lottie.network`, dart:io's refusal of the file address
+/// `Uri.base.resolve(path)` gives (the app's directory on a phone is `/`; VocoStar's imported « projects/…/process.json
+/// »); through `Lottie.asset`, the asset bundle's.
+fn lottie_error(p: &WidgetProps, kind: Kind, path: &str) -> String {
+    if path.starts_with("http") {
+        format!("ClientException: Request to {path} failed with status 404: Not Found., uri={path}")
+    } else if constructor(p, kind) == "network" {
+        let uri = if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") };
+        format!("Invalid argument(s): No host specified in URI {uri}")
+    } else {
+        format!("Unable to load asset: \"{path}\".\nThe asset does not exist or has empty data.")
+    }
+}
+
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Lottie.network(…, width:, height:)`
 /// (or in `FFLottieAnimation`'s builder, the same box), the animation reserved.
 pub fn build_lottie(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
@@ -273,11 +288,7 @@ pub fn build_lottie(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout:
     // error `package:http`'s (`readBytes`: the status of the answer).
     let path = cx.rt.resolve(&path(p, n.kind));
     if cx.preview() && crate::lottie::load(&cx.ctx, &path).is_none() && crate::lottie::failed(&path) {
-        let message = if path.starts_with("http") {
-            format!("ClientException: Request to {path} failed with status 404: Not Found., uri={path}")
-        } else {
-            format!("Unable to load asset: \"{path}\".")
-        };
+        let message = lottie_error(p, n.kind, &path);
         let painter = reserved::error_painter(cx, message);
         let b = compose::leaf(&mut cx.tree, crate::layout::prim::LeafRule::Biggest);
         cx.special.insert(b, crate::layout::build::Special::Sketch(painter));
@@ -302,6 +313,18 @@ pub fn build_rive(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
 
 #[cfg(test)]
 mod tests {
+    /// VocoStar's UserUpload: a Lottie.network of an imported relative path fails in the app as dart:io refuses the
+    /// file address, not as a missing asset.
+    #[test]
+    fn a_lottie_error_is_the_apps() {
+        let mut n = crate::model::Node::new(crate::model::Kind::LottieAnimation);
+        let path = "projects/p/assets/k/process.json";
+        assert_eq!(super::lottie_error(&n.props, n.kind, path), format!("Invalid argument(s): No host specified in URI file:///{path}"));
+        n.props.spec.insert("source".into(), "Asset".into());
+        assert!(super::lottie_error(&n.props, n.kind, "assets/a.json").starts_with("Unable to load asset: \"assets/a.json\".\n"));
+        assert!(super::lottie_error(&n.props, n.kind, "https://x.test/a.json").starts_with("ClientException: Request to https://x.test/a.json failed"));
+    }
+
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
 

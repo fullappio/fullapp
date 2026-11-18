@@ -223,7 +223,7 @@ fn fetch(source: &str) -> Result<Vec<u8>, String> {
             .map_err(|e| format!("Download unavailable: {e}"))?;
         if o.status.success() && o.stdout.len() as u64 <= MAX_BYTES { Ok(o.stdout) } else { Err("Could not download the Rive file. Check the path.".into()) }
     } else {
-        std::fs::read(source).map_err(|_| "Rive file not found.".to_string())
+        std::fs::read(crate::media::local_path(source)).map_err(|_| "Rive file not found.".to_string())
     }
 }
 

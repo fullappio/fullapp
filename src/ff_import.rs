@@ -76,7 +76,8 @@ pub fn unzip(b: &[u8]) -> Result<BTreeMap<String, String>, String> {
         let data = b.get(start..start + size).ok_or_else(not_zip)?;
         let bytes = match method {
             0 => data.to_vec(),
-            8 => miniz_oxide::inflate::decompress_to_vec(data).map_err(|_| format!("Couldn't unpack {name}."))?,
+            // At most 256 MB a file: a damaged (or hostile) archive could unpack to more than the memory there is.
+            8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, 256 << 20).map_err(|_| format!("Couldn't unpack {name}."))?,
             m => return Err(format!("{name} is packed in a way this app can't read (method {m}).")),
         };
         out.insert(name, String::from_utf8_lossy(&bytes).to_string());

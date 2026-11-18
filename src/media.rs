@@ -47,6 +47,60 @@ pub fn name(source: &str) -> String {
     filename
 }
 
+/// The project file the open project was read from or saved to (the editor's `FlowApp::path`, the command line's
+/// `--project`): its media are found from it ([`local_path`]).
+static PROJECT_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Records where the open project lives (none: a new project not saved yet).
+pub fn set_project_file(file: Option<&Path>) {
+    let mut current = PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner());
+    if current.as_deref() != file {
+        *current = file.map(Path::to_path_buf);
+    }
+}
+
+pub fn project_file() -> Option<PathBuf> {
+    PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The file of a project's own media `source` on this computer. A project's media live with it: an imported file is
+/// copied into `<project>.media/` beside the project file ([`storage_dir`], [`import_file`]), and a path is read
+///
+/// 1. an absolute path as it is, when that file exists;
+/// 2. a relative path from the project file's folder (`medica.media/doctor_lea_….jpg`: the test projects of
+///    golden/projects/, a project moved with its `.media` folder), else from the working folder (as before);
+/// 3. by its file name in the project's `.media` folder (an absolute path written on another computer, or into the
+///    `.media` folder of the project's old name: `/Users/…/my_ai_app-…-5.media/x.png`).
+///
+/// Nothing else: not an old export folder (`~/FlowCraft Projects/<package>/assets/images/`, which the code generator
+/// rewrites), nor a search of the disk. Not found: the path as it is (the caller reports it missing).
+pub fn local_path(source: &str) -> PathBuf {
+    local_path_in(source, project_file())
+}
+
+/// [`local_path`] for the project of `file`.
+pub fn local_path_in(source: &str, file: Option<PathBuf>) -> PathBuf {
+    let path = Path::new(source.trim());
+    if is_remote(source) || (path.is_absolute() && path.exists()) {
+        return path.to_path_buf();
+    }
+    if path.is_relative() {
+        if let Some(beside) = file.as_ref().map(|f| f.parent().unwrap_or(Path::new("")).join(path)).filter(|p| p.exists()) {
+            return beside;
+        }
+        if path.exists() {
+            return path.to_path_buf();
+        }
+    }
+    if let (Some(file), Some(name)) = (file, path.file_name()) {
+        let own = storage_dir(Some(&file)).join(name);
+        if own.exists() {
+            return own;
+        }
+    }
+    path.to_path_buf()
+}
+
 pub fn storage_dir(project_file: Option<&Path>) -> PathBuf {
     project_file
         .map(|p| p.with_extension("media"))
@@ -234,7 +288,7 @@ pub fn export_files(project: &Project) -> std::io::Result<Vec<(String, Vec<u8>)>
         .into_iter()
         .map(|source| {
             let load = || -> Result<Vec<u8>, String> {
-                let bytes = read_file(Path::new(&source))?;
+                let bytes = read_file(&local_path(&source))?;
                 if asset_kind(&source) != AssetKind::Image { return Ok(bytes); }
                 let pixels = decode(&bytes)?;
                 let format = image::guess_format(&bytes).ok();
@@ -434,8 +488,17 @@ pub fn set_test_network(dir: Option<std::path::PathBuf>) {
     *TEST_NETWORK.lock().unwrap() = dir;
 }
 
-/// The file the bench serves for `source` while its network is on: the file of one of its addresses, a path that
-/// doesn't exist for any other web address (the Flutter test answers 404).
+/// The picture the bench's network serves for every other address, when set (the page bench, golden/pages/: the
+/// projects' photos, picsum.photos…, are one stand-in picture in the canvas as in the Flutter test).
+static TEST_NETWORK_FALLBACK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+pub fn set_test_network_fallback(file: Option<std::path::PathBuf>) {
+    *TEST_NETWORK_FALLBACK.lock().unwrap() = file;
+}
+
+/// The file the bench serves for `source` while its network is on: the file of one of its addresses, for any other
+/// web address the stand-in picture when there is one, else a path that doesn't exist (the Flutter test answers 404).
 pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     if !(source.starts_with("http://") || source.starts_with("https://")) {
         return None;
@@ -443,7 +506,7 @@ pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     let dir = TEST_NETWORK.lock().ok()?.clone()?;
     Some(match source.strip_prefix("https://t6.flowcraft.test/") {
         Some(rest) => dir.join(rest),
-        None => dir.join("not-served"),
+        None => TEST_NETWORK_FALLBACK.lock().ok().and_then(|f| f.clone()).unwrap_or_else(|| dir.join("not-served")),
     })
 }
 
@@ -471,11 +534,16 @@ pub fn preset_status(source: &str, status: Option<u16>) {
 }
 
 /// The text of a picture's load error as the app's `Image` shows it in debug (`_debugBuildErrorWidget`: `'$error'`):
-/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status, else the canvas's error.
+/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status; for a picture of the
+/// project that can't be read, the error of `Image.asset` without its asset (`PlatformAssetBundle.load`: the export
+/// can't copy it), `Unable to load asset: "<exported path>".` and `The asset does not exist or has empty data.` on a
+/// second line (the `FlutterError`'s two parts; VocoStar's logo, medica's photos); else the canvas's
+/// error.
 pub fn error_text(source: &str, error: &str) -> String {
     let status = HTTP_STATUS.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(source).copied()));
     match status {
         Some(code) => format!("HTTP request failed, statusCode: {code}, {source}"),
+        None if !source.trim().is_empty() && !is_remote(source) => format!("Unable to load asset: \"{}\".\nThe asset does not exist or has empty data.", export_path(source)),
         None => error.to_string(),
     }
 }
@@ -592,7 +660,7 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         std::thread::spawn(move || { fetch(); });
         ImageState::Loading
     } else {
-        let state = finish(read_file(Path::new(source)), ctx, source);
+        let state = finish(read_file(&local_path(source)), ctx, source);
         cache
             .lock()
             .unwrap()
@@ -1014,6 +1082,24 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
 
 #[cfg(test)]
 mod tests {
+    /// A project's media live with it: a path relative to the project file, or an absolute path of another computer
+    /// (or of the project's old `.media` folder) found by its name in the project's own `.media` folder.
+    #[test]
+    fn media_are_found_beside_the_project() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-media-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("shop.media")).unwrap();
+        std::fs::write(dir.join("shop.media/logo_0123456789abcdef.png"), b"png").unwrap();
+        let file = Some(dir.join("shop.json"));
+        let own = dir.join("shop.media/logo_0123456789abcdef.png");
+        assert_eq!(super::local_path_in("shop.media/logo_0123456789abcdef.png", file.clone()), own);
+        assert_eq!(super::local_path_in("/Users/someone/Library/old-name.media/logo_0123456789abcdef.png", file.clone()), own);
+        // Without the project's file, or not there: the path as it is (reported missing).
+        assert_eq!(super::local_path_in("shop.media/logo_0123456789abcdef.png", None), std::path::PathBuf::from("shop.media/logo_0123456789abcdef.png"));
+        assert_eq!(super::local_path_in("assets/images/other.png", file), std::path::PathBuf::from("assets/images/other.png"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]

@@ -1,0 +1,27 @@
+{
+  "project": "vocostar",
+  "device": "iPhone 18 Pro",
+  "page": "onboard01",
+  "route": "Onboard01",
+  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "errors": ["RenderFlex children have non-zero flex but incoming height constraints are unbounded.","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderFlex relayoutBoundary=up4 NEEDS-PAINT NEEDS-COMPOSITING-BITS-UPDATE","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderPadding relayoutBoundary=up3 NEEDS-PAINT NEEDS-COMPOSITING-BITS-UPDATE","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderFlex relayoutBoundary=up2 NEEDS-PAINT NEEDS-COMPOSITING-BITS-UPDATE","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderPadding relayoutBoundary=up1 NEEDS-PAINT NEEDS-COMPOSITING-BITS-UPDATE","'package:flutter/src/rendering/object.dart': Failed assertion: line 5696 pos 14: '!childSemantics.renderObject._needsLayout': is not true."],
+  "overflows": [],
+  "absent": [1708,1716,1717],
+  "repeated": [],
+  "boxes": [
+    {"id": 1709, "kind": "ComponentRef", "rect": [0.0, 0.0, 402.0, 40.0]},
+    {"id": 2115, "kind": "Container", "rect": [0.0, 0.0, 402.0, 40.0]},
+    {"id": 2116, "kind": "Container", "rect": [0.0, 0.0, 402.0, 40.0]},
+    {"id": 2117, "kind": "Column", "rect": [0.0, 0.0, 402.0, 40.0]},
+    {"id": 2118, "kind": "Row", "rect": [0.0, 5.0, 402.0, 30.0]},
+    {"id": 2119, "kind": "Column", "rect": [20.099999999999994, 5.0, 361.79999999999995, 30.0]},
+    {"id": 2120, "kind": "Container", "rect": [20.099999999999994, 5.0, 361.79999999999995, 30.0]},
+    {"id": 2121, "kind": "ProgressBar", "rect": [20.099999999999994, 14.0, 361.79999999999995, 12.0]},
+    {"id": 1710, "kind": "Stack", "rect": [0.0, 0.0, 402.0, 534.0]},
+    {"id": 1711, "kind": "Container", "rect": [0.0, 0.0, 402.0, 200.0]},
+    {"id": 1712, "kind": "Image", "rect": [51.0, 0.0, 300.0, 200.0]},
+    {"id": 1713, "kind": "Column", "rect": [0.0, 0.0, 207.0568084716797, 534.0]},
+    {"id": 1714, "kind": "Text", "rect": [15.0, 450.0, 177.0568084716797, 46.0]},
+    {"id": 1715, "kind": "Text", "rect": [15.0, 511.0, 87.20454406738281, 23.0]}
+  ]
+}

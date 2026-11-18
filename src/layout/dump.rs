@@ -35,6 +35,25 @@ pub fn rows(cx: &BuildCx, offset: (f64, f64)) -> Vec<Row> {
     out
 }
 
+/// What Flutter reports for each Row, Column or Flex that overflows (`DebugOverflowIndicatorMixin._reportOverflow`, when
+/// it paints): « A RenderFlex overflowed by 20 pixels on the right. », one per overflow band of the display list (the
+/// page bench compares them with the app's).
+pub fn overflows(list: &super::paint::DisplayList) -> Vec<String> {
+    // `_formatPixels`.
+    let pixels = |v: f64| if v > 10.0 { format!("{v:.0}") } else if v > 1.0 { format!("{v:.1}") } else {
+        // `toStringAsPrecision(3)`.
+        let decimals = (2 - v.log10().floor() as i32).max(0) as usize;
+        format!("{v:.decimals$}")
+    };
+    list.ops.iter().filter_map(|op| match op {
+        super::paint::Op::OverflowBand { axis, amount, .. } => {
+            let side = if *axis == super::geom::Axis::Horizontal { "right" } else { "bottom" };
+            Some(format!("A RenderFlex overflowed by {} pixels on the {side}.", pixels(*amount)))
+        }
+        _ => None,
+    }).collect()
+}
+
 pub fn to_json(rows: &[Row]) -> String {
     serde_json::to_string_pretty(&Value::Array(rows.iter().map(Row::json).collect())).unwrap_or_default()
 }

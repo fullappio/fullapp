@@ -1,2 +1,2 @@
-export failed: Column: Select an existing data source.
-Barcode: Select an existing data source.
+export failed: HomePage › Column #4: Select an existing data source.
+HomePage › Barcode #124: Select an existing data source.

@@ -50,6 +50,20 @@ pub fn page_root_template(kind: Kind) -> Value {
     t
 }
 
+/// An enum's value as serde writes it (`{"Theme": "Primary"}`, `{"Hex": "#123456"}`): an object whose keys are
+/// variants' names, not fields.
+fn is_variant(v: &Value) -> bool {
+    v.as_object().is_some_and(|o| !o.is_empty() && o.keys().all(|k| k.starts_with(|c: char| c.is_ascii_uppercase())))
+}
+
+/// Whether the field `key`, `a` in one widget and `b` in the other, is one value, compared and copied whole: a colour
+/// field (WHOLE_FIELDS), or any enum's value. Merged field by field, a colour of another variant than the template's
+/// (Hex for a Theme default: a Checkbox's check colour, a TabBar's indicator…) was saved `{"Hex": …, "Theme": ""}`,
+/// and the project no longer opened ("invalid value: map, expected map with a single key").
+pub(crate) fn taken_whole(key: &str, a: &Value, b: &Value) -> bool {
+    WHOLE_FIELDS.contains(&key) || is_variant(a) || is_variant(b)
+}
+
 /// Fill what an object is missing from a template (recursively for objects); lists and values are kept.
 pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
     if let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) {
@@ -58,7 +72,18 @@ pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
                 None => {
                     o.insert(k.clone(), tv.clone());
                 }
-                Some(cur) if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) => fill_missing(cur, tv),
+                Some(cur) if cur.is_object() && tv.is_object() && !taken_whole(k, cur, tv) => fill_missing(cur, tv),
+                // A file saved by an earlier build with an enum merged as above: its other variant is the template's,
+                // said empty ("" or null); the variant chosen stays.
+                Some(cur) if is_variant(tv) && cur.as_object().is_some_and(|o| o.len() > 1) => {
+                    if let Some(o) = cur.as_object_mut() {
+                        for variant in tv.as_object().into_iter().flat_map(|t| t.keys()) {
+                            if o.len() > 1 && o.get(variant).is_some_and(|x| x.is_null() || x == "" || x == &serde_json::json!({}) || x == &serde_json::json!([])) {
+                                o.remove(variant);
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -84,7 +109,7 @@ pub(crate) fn strip_defaults(v: &mut Value, template: &Value) {
     o.retain(|k, cur| t.get(k) != Some(cur));
     for (k, cur) in o.iter_mut() {
         if let Some(tv) = t.get(k) {
-            if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) {
+            if cur.is_object() && tv.is_object() && !taken_whole(k, cur, tv) {
                 strip_defaults(cur, tv)
             }
         }
@@ -210,6 +235,31 @@ mod tests {
     use super::*;
     use crate::model::{project_from_json, project_to_json, Node, Project, PROJECT_FORMAT};
 
+    /// A colour of another kind than the template's (a hex Check Color where a new Checkbox has a theme colour) was
+    /// merged field by field: saved `{"Hex": …, "Theme": ""}`, the project no longer opened ("invalid value: map,
+    /// expected map with a single key"; ~30 colours of the registry: a TabBar's indicator, a Switch's track…). It is
+    /// saved whole, and a file an earlier build saved that way opens with the colour chosen.
+    #[test]
+    fn a_colour_of_another_kind_than_the_new_widgets_saves_and_opens() {
+        let mut p = Project::blank("Colours");
+        let mut check = Node::new(Kind::Checkbox);
+        let spec = crate::widgets::spec(Kind::Checkbox).unwrap();
+        let prop = spec.props.iter().find(|p| p.name == "checkColor").unwrap();
+        assert!((prop.get)(&check.props).as_str().is_some_and(|c| !c.starts_with('#')), "a new Checkbox's check colour is the theme's");
+        (prop.set)(&mut check.props, serde_json::json!("#123456")).unwrap();
+        p.pages[0].root.children.push(check.clone());
+        let saved = project_to_json(&p);
+        let opened = project_from_json(&saved).expect("the project opens");
+        assert_eq!((prop.get)(&opened.pages[0].root.children[0].props), serde_json::json!("#123456"));
+        // As an earlier build saved it.
+        let mut v: Value = serde_json::from_str(&saved).unwrap();
+        let color = v.pointer_mut("/pages/0/root/children/0/props/form/check_color").expect("saved apart from the template's");
+        assert_eq!(color.as_object().map(|o| o.len()), Some(1), "{color}");
+        color.as_object_mut().unwrap().insert("Theme".into(), Value::String(String::new()));
+        let opened = project_from_json(&v.to_string()).expect("the earlier file opens");
+        assert_eq!((prop.get)(&opened.pages[0].root.children[0].props), serde_json::json!("#123456"));
+    }
+
     /// A template as golden/templates/ keeps it: node ids (its own, its children's) at 0, since they are never compared.
     fn pinned(kind: Kind) -> Value {
         fn zero_ids(v: &mut Value) {
@@ -310,7 +360,7 @@ mod tests {
 
     fn test_projects() -> Vec<(String, Project)> {
         let mut out = vec![("kitchen_sink".to_string(), crate::codegen::kitchen_sink())];
-        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|f| f.path()).collect();
+        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
         files.sort();
         for f in files {
             // The fixtures are format-1 files: reading them is the upgrade.

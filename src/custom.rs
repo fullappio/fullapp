@@ -463,19 +463,21 @@ pub fn project_errors(project: &Project) -> Vec<String> {
             }
         });
     }
-    for root in project
+    for (owner, root) in project
         .pages
         .iter()
-        .map(|p| &p.root)
-        .chain(project.components.iter().map(|c| &c.root))
+        .map(|p| (&p.name, &p.root))
+        .chain(project.components.iter().map(|c| (&c.name, &c.root)))
     {
         root.walk(&mut |n| {
-            // A Custom Widget without a definition or a size (crate::widgets::custom_widget).
+            // A Custom Widget without a definition or a size (crate::widgets::custom_widget), said with where it is:
+            // its name alone was empty for a new one (": Dimensions not specified…").
+            let at = format!("{owner} › {} #{}", n.display_name(), n.id);
             if let Some(error) = crate::widgets::custom_widget::missing_definition(project, n) {
-                errors.push(error);
+                errors.push(format!("{at}: {error}"));
             }
             if let Some(error) = crate::widgets::custom_widget::dimension_error(n) {
-                errors.push(format!("{}: {error}", n.name));
+                errors.push(format!("{at}: {error}"));
             }
             errors.extend(value_errors(n.props.text(), project));
             for v in n.props.custom_args().values() {
@@ -1113,7 +1115,7 @@ mod tests {
         assert_eq!(syntax_error("var s = 'open;\n").as_deref(), Some("line 1: a string isn't closed on its line"));
         let mut found = vec![];
         let mut projects = vec![crate::codegen::kitchen_sink()];
-        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
         }
         for p in &projects {

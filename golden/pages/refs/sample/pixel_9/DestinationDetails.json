@@ -1,0 +1,29 @@
+{
+  "project": "sample",
+  "device": "Pixel 9",
+  "page": "DestinationDetails",
+  "route": "DestinationDetails",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 236, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 237, "kind": "Stack", "rect": [0.0, 54.0, 411.0, 340.0]},
+    {"id": 239, "kind": "Image", "rect": [0.0, 54.0, 411.0, 340.0]},
+    {"id": 243, "kind": "Row", "rect": [0.0, 54.0, 411.0, 88.0]},
+    {"id": 240, "kind": "IconButton", "rect": [16.0, 102.0, 40.0, 40.0]},
+    {"id": 241, "kind": "Spacer", "rect": [56.0, 122.0, 299.0, 0.0]},
+    {"id": 242, "kind": "IconButton", "rect": [355.0, 102.0, 40.0, 40.0]},
+    {"id": 252, "kind": "Column", "rect": [0.0, 394.0, 411.0, 288.0]},
+    {"id": 246, "kind": "Row", "rect": [20.0, 414.0, 371.0, 40.0]},
+    {"id": 244, "kind": "Text", "rect": [20.0, 414.0, 315.4375, 40.0]},
+    {"id": 245, "kind": "Badge", "rect": [335.4375, 414.5, 55.5625, 39.0]},
+    {"id": 247, "kind": "Text", "rect": [20.0, 464.0, 371.0, 26.0]},
+    {"id": 248, "kind": "RatingBar", "rect": [20.0, 500.0, 371.0, 24.0]},
+    {"id": 249, "kind": "Text", "rect": [20.0, 534.0, 371.0, 20.0]},
+    {"id": 250, "kind": "Text", "rect": [20.0, 564.0, 371.0, 40.0]},
+    {"id": 251, "kind": "Button", "rect": [20.0, 614.0, 371.0, 48.0]}
+  ]
+}
