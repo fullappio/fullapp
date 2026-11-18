@@ -204,6 +204,15 @@ impl Scene<'_> {
         self.children[mesh].iter().rev().copied().find(|c| self.pose.kind(*c) == Some(SKIN))
     }
 
+    /// An image's size (`Image.width` / `height`): its decoded image's, else its asset's.
+    pub(super) fn image_size(&self, id: usize) -> Option<(f64, f64)> {
+        let asset = self.pose.board.assets.referenced(self.pose.uint(id, 206, -1))?;
+        match asset.image() {
+            Some(i) => Some((i.width() as f64, i.height() as f64)),
+            None => Some((num_of(&asset.props, 208, 0.0), num_of(&asset.props, 207, 0.0))),
+        }
+    }
+
     /// `Image.draw`.
     pub(super) fn draw_image(&self, canvas: &skia_safe::Canvas, id: usize) {
         let Some(asset) = self.pose.board.assets.referenced(self.pose.uint(id, 206, -1)) else { return };

@@ -35,6 +35,7 @@
 
 mod constraints;
 mod images;
+mod layout;
 mod machine;
 mod nested;
 mod text;
@@ -99,6 +100,7 @@ const KEYFRAME_STRING: u64 = 142;
 const SOLO: u64 = 147;
 const KEYFRAME_CALLBACK: u64 = 171;
 const ELASTIC: u64 = 174;
+const CUBIC_INTERPOLATOR_COMPONENT: u64 = 163;
 const LAYOUT_COMPONENT: u64 = 409;
 const MESH: u64 = 109;
 const KEYFRAME_UINT: u64 = 450;
@@ -728,7 +730,9 @@ impl<'a> Pose<'a> {
             let period = self.num(id, 407, 1.0);
             return elastic(self.uint(id, 405, 1), self.num(id, 406, 1.0), if period == 0.0 { 0.5 } else { period }, f);
         }
-        let (x1, y1, x2, y2) = (self.num(id, 63, 0.42), self.num(id, 64, 0.0), self.num(id, 65, 0.58), self.num(id, 66, 1.0));
+        // CubicEaseInterpolator's keys, or CubicInterpolatorComponent's.
+        let k = if kind == CUBIC_INTERPOLATOR_COMPONENT { 337 } else { 63 };
+        let (x1, y1, x2, y2) = (self.num(id, k, 0.42), self.num(id, k + 1, 0.0), self.num(id, k + 2, 0.58), self.num(id, k + 3, 1.0));
         // `CubicEase.make`: linear when the handles lie on the diagonal.
         if x1 == y1 && x2 == y2 {
             return f;
@@ -939,6 +943,11 @@ struct Scene<'a> {
 
 impl<'a> Scene<'a> {
     fn build(pose: Pose<'a>) -> Self {
+        Self::build_placed(pose, None)
+    }
+
+    /// The scene of a pose, its layouts at the bounds a layout pass gave them.
+    fn build_placed(pose: Pose<'a>, placed: Option<&layout::Placed>) -> Self {
         let n = pose.board.objects.len();
         let is_component = |k: Option<u64>| k.is_some_and(|k| COMPONENTS.contains(&k));
         // `onAddedDirty`: `parent = context.resolve(parentId)`, a ContainerComponent; children in id order.
@@ -1013,6 +1022,10 @@ impl<'a> Scene<'a> {
         for v in scene.shape_paths.values_mut() {
             v.sort_unstable();
         }
+        if let Some(placed) = placed {
+            scene.layout = placed.bounds.clone();
+            scene.layout_sizes = placed.text_sizes.clone();
+        }
         // updateComponents: the transforms (with their constraints) and the follow paths' world paths in the order of
         // the dependencies; a collapsed component isn't updated.
         for node in scene.dependency_order() {
@@ -1061,8 +1074,9 @@ impl<'a> Scene<'a> {
         }
         let parent = self.parent[id];
         if kind == LAYOUT_COMPONENT {
-            // Placed by Yoga in the app: left where its parent is.
-            self.world[id] = parent.filter(|p| self.is_world_transform(*p)).map_or(IDENTITY, |p| self.world[p]);
+            // LayoutComponent.update: its parent's world × its position from the layout pass.
+            let (left, top) = self.layout.get(&id).map_or((0.0, 0.0), |b| (b.0, b.1));
+            self.world[id] = stm(mul(self.parent_world(id), [1.0, 0.0, 0.0, 1.0, st(left), st(top)]));
             self.opacity[id] = self.pose.num(id, 18, 1.0);
             return;
         }
@@ -1843,6 +1857,36 @@ fn pose_at<'a>(board: &'a Board, controllers: &[Controller], shown: f64) -> (Pos
     (apply_joysticks(pose), playing)
 }
 
+/// `pose_at` with the values a layout sets first (`controlSize`, before the controllers apply).
+fn pose_at_scaled<'a>(board: &'a Board, controllers: &[Controller], shown: f64, writes: &[(usize, u64, f64)]) -> (Pose<'a>, bool) {
+    let mut pose = Pose::new(board);
+    for &(id, key, v) in writes {
+        if let Some(vals) = pose.vals.get_mut(id) {
+            vals.insert(key, Prop::Double(v as f32));
+        }
+    }
+    let mut playing = false;
+    for c in controllers {
+        let Animation::Linear(l) = &board.animations[c.animation] else { continue };
+        let (time, going) = local_time(l, shown, c.one_shot);
+        playing |= going;
+        pose.apply(l, time);
+    }
+    (apply_joysticks(pose), playing)
+}
+
+/// Each nested artboard's mounted artboard's size (`originalArtboardWidth` / `Height`).
+fn nested_sizes(riv: &Riv, pose: &Pose) -> HashMap<usize, (f64, f64)> {
+    nested::nested_artboards(pose)
+        .into_iter()
+        .filter_map(|id| {
+            let b = riv.boards.get(usize::try_from(pose.uint(id, 197, -1)).ok()?)?;
+            let o = b.objects.first()?.as_ref()?;
+            Some((id, (num_of(&o.props, 7, 0.0), num_of(&o.props, 8, 0.0))))
+        })
+        .collect()
+}
+
 /// Artboard.advanceInternal: the joysticks after the controllers, before the update when none has a handle
 /// (`canPreApplyJoysticks`), else after it, each one with a handle after another update.
 fn apply_joysticks(mut pose: Pose) -> Pose {
@@ -1876,10 +1920,33 @@ fn apply_joysticks(mut pose: Pose) -> Pose {
 fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
     let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
     let (pose, playing) = pose_at(board, controllers, shown);
+    // The layout pass of the last frame reads the values of the frame before (the file's at the first frame); the
+    // scales it gives images and nested artboards are set before the controllers apply.
+    let placed = layout::has_layout(&pose).then(|| {
+        // The values the pass of frame k reads: the file's at the first frame, else the frame before's.
+        let values = |k: usize, writes: &[(usize, u64, f64)]| -> Pose {
+            if k == 0 {
+                let mut p = Pose::new(board);
+                for &(id, key, v) in writes {
+                    if let Some(vals) = p.vals.get_mut(id) {
+                        vals.insert(key, Prop::Double(v as f32));
+                    }
+                }
+                p
+            } else {
+                pose_at_scaled(board, controllers, frames[..k - 1].iter().sum(), writes).0
+            }
+        };
+        layout::simulate(frames, &values, &|p| nested_sizes(riv, p))
+    });
+    let (pose, playing) = match &placed {
+        Some(placed) if !placed.writes.is_empty() => pose_at_scaled(board, controllers, shown, &placed.writes),
+        _ => (pose, playing),
+    };
     let first_opacity = if shown == 0.0 { pose.num(0, 18, 1.0) } else { pose_at(board, controllers, 0.0).0.num(0, 18, 1.0) };
     let ids = nested::nested_artboards(&pose);
     if ids.is_empty() {
-        let mut scene = Scene::build(pose);
+        let mut scene = Scene::build_placed(pose, placed.as_ref());
         scene.fill_opacity = Some(first_opacity);
         return (scene, playing);
     }
@@ -1892,7 +1959,7 @@ fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames:
         }
         t += dt;
     }
-    let mut scene = Scene::build(pose);
+    let mut scene = Scene::build_placed(pose, placed.as_ref());
     scene.fill_opacity = Some(first_opacity);
     for (id, m) in &mounted {
         let inner = m.scene(&scene, *id);

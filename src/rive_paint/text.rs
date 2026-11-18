@@ -48,6 +48,17 @@ mod hb {
         pub end: c_uint,
     }
     #[repr(C)]
+    pub struct hb_ot_var_axis_info_t {
+        pub axis_index: c_uint,
+        pub tag: hb_tag_t,
+        pub name_id: c_uint,
+        pub flags: u32,
+        pub min_value: f32,
+        pub default_value: f32,
+        pub max_value: f32,
+        pub reserved: c_uint,
+    }
+    #[repr(C)]
     pub struct hb_variation_t {
         pub tag: hb_tag_t,
         pub value: f32,
@@ -68,6 +79,9 @@ mod hb {
         pub fn hb_font_set_scale(font: *mut c_void, x: i32, y: i32);
         pub fn hb_font_get_h_extents(font: *mut c_void, extents: *mut hb_font_extents_t) -> i32;
         pub fn hb_font_set_variations(font: *mut c_void, variations: *const hb_variation_t, len: c_uint);
+        pub fn hb_font_get_face(font: *mut c_void) -> *mut c_void;
+        pub fn hb_ot_var_get_axis_count(face: *mut c_void) -> c_uint;
+        pub fn hb_ot_var_get_axis_infos(face: *mut c_void, start: c_uint, count: *mut c_uint, infos: *mut hb_ot_var_axis_info_t) -> c_uint;
         pub fn hb_draw_funcs_create() -> *mut c_void;
         pub fn hb_draw_funcs_set_move_to_func(f: *mut c_void, func: MoveTo, user_data: *mut c_void, destroy: *mut c_void);
         pub fn hb_draw_funcs_set_line_to_func(f: *mut c_void, func: MoveTo, user_data: *mut c_void, destroy: *mut c_void);
@@ -230,6 +244,26 @@ impl HbFont {
             hb::hb_font_set_variations(font, vars.as_ptr(), vars.len() as u32);
             Self::wrap(font, axis, fv, feats)
         }
+    }
+
+    /// `getAxisValue`: the value set, else the face's default for the axis, else 0.
+    pub(super) fn axis_value(&self, axis: u32) -> f32 {
+        if let Some(v) = self.axis_values.iter().find(|a| a.0 == axis) {
+            return v.1;
+        }
+        unsafe {
+            let face = hb::hb_font_get_face(self.font);
+            let count = hb::hb_ot_var_get_axis_count(face);
+            for i in 0..count {
+                let mut n = 1u32;
+                let mut info = hb::hb_ot_var_axis_info_t { axis_index: 0, tag: 0, name_id: 0, flags: 0, min_value: 0.0, default_value: 0.0, max_value: 0.0, reserved: 0 };
+                hb::hb_ot_var_get_axis_infos(face, i, &mut n, &mut info);
+                if info.tag == axis {
+                    return info.default_value;
+                }
+            }
+        }
+        0.0
     }
 
     /// `getPath` as `Font.getUiPath` keeps it: the outline in em units, y down.
@@ -1114,9 +1148,50 @@ impl Scene<'_> {
         let origin_baseline = p.uint(id, 377, 0) == 1;
         let paragraph_spacing = p.num(id, 371, 0.0);
         let (origin_x, origin_y) = (p.num(id, 366, 0.0), p.num(id, 367, 0.0));
-        let shape = shape_text(&units, &runs);
         let break_width = if effective_sizing == 0 { -1.0 } else { width as f32 };
+        // computeShape: with modifier groups, their coverage (from a first shape when a group needs one: shape
+        // modifiers, ranges in lines), then the runs their shape modifiers change.
+        let group_ids = self.modifier_groups(id);
+        let precompute = group_ids.iter().any(|g| self.group_needs_shape(*g));
+        let mut groups: Vec<Group> = vec![];
+        let mut lookup = None;
+        if precompute {
+            let s0 = shape_text(&units, &runs);
+            let l0 = break_paragraphs(&s0, break_width, align, wrap);
+            let lk = GlyphLookup::from_shape(&s0, units.len());
+            groups = group_ids.iter().map(|&g| Group { id: g, coverage: self.group_coverage(id, g, &units, &s0, &l0, &lk) }).collect();
+            lookup = Some(lk);
+        }
+        let runs: Vec<TextRun> = if group_ids.is_empty() {
+            runs
+        } else {
+            let mut r: Vec<(TextRun, Vec<(u32, f64)>)> = runs.into_iter().map(|r| (r, vec![])).collect();
+            for g in &groups {
+                r = self.apply_shape_modifiers(id, g, r);
+            }
+            r.into_iter().map(|x| x.0).collect()
+        };
+        let shape = shape_text(&units, &runs);
         let lines = break_paragraphs(&shape, break_width, align, wrap);
+        if !precompute && !group_ids.is_empty() {
+            let lk = GlyphLookup::from_shape(&shape, units.len());
+            groups = group_ids.iter().map(|&g| Group { id: g, coverage: self.group_coverage(id, g, &units, &shape, &lines, &lk) }).collect();
+            lookup = Some(lk);
+        }
+        // glyphCoverage: the mean coverage of the code units of a glyph.
+        let glyph_coverage = |g: &Group, glyph: &LineGlyph| -> f64 {
+            let index = glyph.run.text_indices[glyph.index] as usize;
+            let count = lookup.as_ref().map_or(1, |l| l.count(index));
+            let at = |i: usize| g.coverage.get(i.min(g.coverage.len().saturating_sub(1))).copied().unwrap_or(0.0) as f64;
+            if count == 1 {
+                return at(index);
+            }
+            let mut c = at(index);
+            for i in 1..count {
+                c += at(index + i);
+            }
+            c / count as f64
+        };
         let mut y = 0.0f64;
         let mut min_y = 0.0f64;
         let mut ellipsis_line: i64 = -1;
@@ -1217,10 +1292,25 @@ impl Scene<'_> {
                     let glyph = run.font.glyph_path(run.glyphs[g.index]);
                     let (ox, oy) = run.offsets[g.index];
                     let scale = run.size;
-                    let m = Matrix::new_all(scale, 0.0, (x + ox as f64) as f32, 0.0, scale, (y + line.baseline as f64 + oy as f64) as f32, 0.0, 0.0, 1.0);
+                    let m = if groups.is_empty() {
+                        Matrix::new_all(scale, 0.0, (x + ox as f64) as f32, 0.0, scale, (y + line.baseline as f64 + oy as f64) as f32, 0.0, 0.0, 1.0)
+                    } else {
+                        // Scaled about the glyph's centre, each group's transform by its coverage, then placed.
+                        let center = run.advances[g.index] as f64 / 2.0;
+                        let mut t = stm([scale as f64, 0.0, 0.0, scale as f64, -center, 0.0]);
+                        for group in &groups {
+                            t = self.group_transform(group.id, glyph_coverage(group, &g), t);
+                        }
+                        sk_matrix(stm(mul([1.0, 0.0, 0.0, 1.0, center + x + ox as f64, y + line.baseline as f64 + oy as f64], t)))
+                    };
                     let render = glyph.with_transform(&m);
                     if let Some(style) = text_runs.get(run.style as usize).and_then(|r| self.run_style(*r)) {
-                        let opacity = 1.0f64;
+                        let mut opacity = 1.0f64;
+                        for group in &groups {
+                            if self.pose.uint(group.id, 335, 0) & 32 != 0 {
+                                opacity = self.group_opacity(group.id, opacity, glyph_coverage(group, &g));
+                            }
+                        }
                         if draw_line {
                             let at = match styles.iter().position(|s| s.0 == style) {
                                 Some(i) => i,
@@ -1288,6 +1378,49 @@ impl Scene<'_> {
         })
     }
 
+    /// `Text._measure(maxSize)`: the size the text takes laid out within `max` (its runs without modifiers).
+    pub(super) fn text_measure(&self, id: usize, max: (f64, f64)) -> Option<(f64, f64)> {
+        let (units, runs) = self.styled(id)?;
+        let p = &self.pose;
+        let sizing = p.uint(id, 284, 0);
+        let (width, height) = (p.num(id, 285, 0.0), p.num(id, 286, 0.0));
+        let shape = shape_text(&units, &runs);
+        let lines = break_paragraphs(&shape, max.0.min(if sizing == 0 { -1.0 } else { width }) as f32, p.uint(id, 281, 0) as u8, p.uint(id, 683, 0) as u8);
+        let paragraph_spacing = p.num(id, 371, 0.0);
+        let (mut y, mut computed_height, mut min_y, mut max_width) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        let mut ellipsis_line: i64 = -1;
+        if p.uint(id, 377, 0) == 1 {
+            if let Some(l) = lines.first().and_then(|l| l.first()) {
+                y -= l.baseline as f64;
+                min_y = y;
+            }
+        }
+        let want_ellipsis = p.uint(id, 287, 0) == 3 && sizing == 2 && p.uint(id, 685, 0) == 0;
+        'outer: for (pi, pl) in lines.iter().enumerate() {
+            for line in pl {
+                max_width = max_width.max(line.width(&shape[pi]));
+                if want_ellipsis && y + line.bottom as f64 > max.1 {
+                    if ellipsis_line == -1 {
+                        computed_height = y + line.bottom as f64;
+                    }
+                    break 'outer;
+                }
+                ellipsis_line += 1;
+                computed_height = y + line.bottom as f64;
+            }
+            if let Some(l) = pl.last() {
+                y += l.bottom as f64;
+            }
+            y += paragraph_spacing;
+        }
+        let (bw, bh) = match sizing {
+            0 => (max_width, min_y.max(computed_height) - min_y),
+            1 => (width, min_y.max(computed_height) - min_y),
+            _ => (width, height),
+        };
+        Some((max.0.min(bw.ceil()), max.1.min(bh.ceil())))
+    }
+
     /// The size a layout gives a text (`controlSize`), when it is in one.
     fn text_size_override(&self, id: usize) -> Option<(f64, f64)> {
         self.layout_sizes.get(&id).copied()
@@ -1326,5 +1459,334 @@ impl Scene<'_> {
             }
         }
         canvas.restore();
+    }
+}
+
+const TEXT_MODIFIER_GROUP: u64 = 159;
+const TEXT_MODIFIER_RANGE: u64 = 158;
+const TEXT_VARIATION_MODIFIER: u64 = 162;
+
+/// `GlyphLookup`: the glyph each code unit belongs to.
+struct GlyphLookup(Vec<i64>);
+
+impl GlyphLookup {
+    fn from_shape(shape: &[Paragraph], count: usize) -> Self {
+        let mut indices = vec![0i64; count + 1];
+        let (mut glyph, mut last) = (0i64, 0usize);
+        for p in shape {
+            for run in &p.runs {
+                for &t in &run.text_indices {
+                    let t = t as usize;
+                    for j in last..t.min(count) {
+                        indices[j] = glyph - 1;
+                    }
+                    last = t;
+                    glyph += 1;
+                }
+            }
+        }
+        for i in last..count {
+            indices[i] = glyph - 1;
+        }
+        indices[count] = if count == 0 { 0 } else { indices[count - 1] + 1 };
+        GlyphLookup(indices)
+    }
+    fn count(&self, index: usize) -> usize {
+        let Some(&value) = self.0.get(index) else { return 1 };
+        let mut i = index;
+        let mut n = 1;
+        loop {
+            i += 1;
+            if i < self.0.len() && self.0[i] == value {
+                n += 1;
+            } else {
+                return n;
+            }
+        }
+    }
+}
+
+/// `RangeMapper`: each unit's first code unit and length.
+struct RangeMapper {
+    indices: Vec<usize>,
+    lengths: Vec<usize>,
+}
+
+impl RangeMapper {
+    fn from_words(text: &[u32], start: usize, end: usize) -> Option<Self> {
+        if text.is_empty() {
+            return None;
+        }
+        let (mut indices, mut lengths) = (vec![], vec![]);
+        let mut want_white_space = false;
+        let (mut count, mut from) = (0usize, 0usize);
+        let push = |from: usize, count: usize, indices: &mut Vec<usize>, lengths: &mut Vec<usize>| {
+            let to = from + count;
+            if to > start && end > from {
+                let actual = start.max(from);
+                let selected = end.min(to) as i64 - actual as i64;
+                if selected > 0 {
+                    indices.push(actual);
+                    lengths.push(selected as usize);
+                }
+            }
+        };
+        for (index, &unit) in text.iter().enumerate() {
+            if want_white_space == is_white_space(unit) {
+                if !want_white_space {
+                    from = index;
+                } else {
+                    push(from, count, &mut indices, &mut lengths);
+                    count = 0;
+                }
+                want_white_space = !want_white_space;
+            }
+            if want_white_space {
+                count += 1;
+            }
+        }
+        if count > 0 {
+            push(from, count, &mut indices, &mut lengths);
+        }
+        indices.push(end);
+        Some(RangeMapper { indices, lengths })
+    }
+
+    fn from_characters(text: &[u32], start: usize, end: usize, lookup: &GlyphLookup, without_spaces: bool) -> Option<Self> {
+        if text.is_empty() {
+            return None;
+        }
+        let (mut indices, mut lengths) = (vec![], vec![]);
+        let mut i = start;
+        while i < end {
+            if without_spaces && is_white_space(text[i]) {
+                i += 1;
+                continue;
+            }
+            let n = lookup.count(i);
+            indices.push(i);
+            lengths.push(n);
+            i += n;
+        }
+        indices.push(end);
+        Some(RangeMapper { indices, lengths })
+    }
+
+    fn from_lines(text: &[u32], start: usize, end: usize, shape: &[Paragraph], lines: &[Vec<GlyphLine>], lookup: &GlyphLookup) -> Option<Self> {
+        if text.is_empty() {
+            return None;
+        }
+        let (mut indices, mut lengths) = (vec![], vec![]);
+        for (pi, pl) in lines.iter().enumerate() {
+            let runs = &shape[pi].runs;
+            for line in pl {
+                let from = runs[line.start_run as usize].text_indices.get(line.start_index as usize).copied().unwrap_or(0) as usize;
+                let end_glyph = (line.end_index as i64 - 1).max(0) as usize;
+                let mut to = runs[line.end_run as usize].text_indices.get(end_glyph).copied().unwrap_or(0) as usize;
+                to += lookup.count(to);
+                if to > start && end > from {
+                    let actual = start.max(from);
+                    let selected = end.min(to) as i64 - actual as i64;
+                    if selected > 0 {
+                        indices.push(actual);
+                        lengths.push(selected as usize);
+                    }
+                }
+            }
+        }
+        indices.push(end);
+        Some(RangeMapper { indices, lengths })
+    }
+}
+
+/// A modifier group's coverage of each code unit (`TextModifierGroup.computeCoverage`).
+struct Group {
+    id: usize,
+    coverage: Vec<f32>,
+}
+
+impl Scene<'_> {
+    fn modifier_groups(&self, text: usize) -> Vec<usize> {
+        self.children[text].iter().copied().filter(|c| self.pose.kind(*c) == Some(TEXT_MODIFIER_GROUP)).collect()
+    }
+
+    fn group_ranges(&self, group: usize) -> Vec<usize> {
+        self.children[group].iter().copied().filter(|c| self.pose.kind(*c) == Some(TEXT_MODIFIER_RANGE)).collect()
+    }
+
+    fn group_variations(&self, group: usize) -> Vec<usize> {
+        self.children[group].iter().copied().filter(|c| self.pose.kind(*c) == Some(TEXT_VARIATION_MODIFIER)).collect()
+    }
+
+    /// `needsShape`: shape modifiers, or a range in lines.
+    fn group_needs_shape(&self, group: usize) -> bool {
+        !self.group_variations(group).is_empty() || self.group_ranges(group).iter().any(|r| self.pose.uint(*r, 316, 0) == 3)
+    }
+
+    /// `computeRangeMap` then `computeCoverage` of a group.
+    fn group_coverage(&self, text: usize, group: usize, units: &[u32], shape: &[Paragraph], lines: &[Vec<GlyphLine>], lookup: &GlyphLookup) -> Vec<f32> {
+        let mut coverage = vec![0.0f32; units.len()];
+        let runs = self.text_runs(text);
+        for r in self.group_ranges(group) {
+            let p = &self.pose;
+            let (mut start, mut end) = (0usize, units.len());
+            // `run`: the TextValueRun it is limited to (`runId`), at its offset among the text's runs.
+            if let Some(run) = usize::try_from(p.uint(r, 378, -1)).ok().filter(|id| p.kind(*id) == Some(TEXT_VALUE_RUN)) {
+                let len = |id: usize| match p.vals.get(id).and_then(|v| v.get(&268)) {
+                    Some(Prop::Str(s)) => s.encode_utf16().count(),
+                    _ => 0,
+                };
+                start = runs.iter().take_while(|x| **x != run).map(|x| len(*x)).sum();
+                end = start + len(run);
+            }
+            let mapper = match p.uint(r, 316, 0) {
+                1 => RangeMapper::from_characters(units, start, end, lookup, true),
+                2 => RangeMapper::from_words(units, start, end),
+                3 => RangeMapper::from_lines(units, start, end, shape, lines, lookup),
+                _ => RangeMapper::from_characters(units, start, end, lookup, false),
+            };
+            let Some(m) = mapper else { continue };
+            let count = m.lengths.len() as f64;
+            let offset = p.num(r, 319, 0.0);
+            let (from, to, ff, ft) = (p.num(r, 327, 0.0) + offset, p.num(r, 336, 1.0) + offset, p.num(r, 317, 0.0) + offset, p.num(r, 318, 1.0) + offset);
+            let (from, to, ff, ft) = if p.uint(r, 325, 0) == 1 { (from, to, ff, ft) } else { (count * from, count * to, count * ff, count * ft) };
+            let interpolator = self.children[r].iter().copied().find(|c| matches!(p.kind(*c), Some(CUBIC_EASE) | Some(CUBIC_VALUE) | Some(ELASTIC) | Some(CUBIC_INTERPOLATOR_COMPONENT)));
+            let transform = |c: f64| match interpolator {
+                Some(i) => match p.kind(i) {
+                    Some(CUBIC_VALUE) => c,
+                    Some(k) => p.ease(k, i, c),
+                    None => c,
+                },
+                None => c,
+            };
+            let coverage_at = |t: f64| -> f64 {
+                if to < from || t < from || t > to {
+                    return 0.0;
+                }
+                if t < ff {
+                    let range = (ff - from).max(0.0);
+                    transform(if range == 0.0 { 1.0 } else { (t - from).max(0.0) / range })
+                } else if t > ft {
+                    let range = (to - ft).max(0.0);
+                    transform(if range == 0.0 { 1.0 } else { 1.0 - ((t - ft) / range).min(1.0) })
+                } else {
+                    1.0
+                }
+            };
+            let strength = p.num(r, 334, 1.0);
+            let mode = p.uint(r, 326, 0);
+            let clamp = p.flag(r, 333, false);
+            for unit in 0..m.lengths.len() {
+                let (length, ci) = (m.lengths[unit], m.indices[unit]);
+                let c = strength * coverage_at(unit as f64 + 0.5);
+                for i in 0..length {
+                    let Some(slot) = coverage.get_mut(ci + i) else { continue };
+                    let mut current = *slot as f64;
+                    match mode {
+                        0 => current += c,
+                        1 => current -= c,
+                        4 => current = current.max(c),
+                        3 => current = current.min(c),
+                        2 => current *= c,
+                        _ => current = (current - c).abs(),
+                    }
+                    *slot = (if clamp { current.clamp(0.0, 1.0) } else { current }) as f32;
+                }
+                if unit < m.indices.len() - 1 {
+                    let next = m.indices[unit + 1];
+                    for i in ci + length..next {
+                        if let Some(slot) = coverage.get_mut(i) {
+                            *slot = 0.0;
+                        }
+                    }
+                }
+            }
+        }
+        coverage
+    }
+
+    /// `applyShapeModifiers`: the runs split where the group's coverage changes, the covered ones with their axis
+    /// variations (`TextVariationModifier.modify`, mixed by the coverage) from the style's font.
+    fn apply_shape_modifiers(&self, text: usize, group: &Group, runs: Vec<(TextRun, Vec<(u32, f64)>)>) -> Vec<(TextRun, Vec<(u32, f64)>)> {
+        let modifiers = self.group_variations(group.id);
+        if modifiers.is_empty() {
+            return runs;
+        }
+        let text_runs = self.text_runs(text);
+        let modify = |run: TextRun, mut vars: Vec<(u32, f64)>, strength: f64| -> (TextRun, Vec<(u32, f64)>) {
+            let Some(font) = text_runs.get(run.style as usize).and_then(|r| self.run_style(*r)).and_then(|s| self.style_font(s)) else { return (run, vars) };
+            for &m in &modifiers {
+                let tag = self.pose.uint(m, 320, 0) as u32;
+                let value = self.pose.num(m, 321, 0.0);
+                let from = vars.iter().find(|v| v.0 == tag).map_or(font.axis_value(tag) as f64, |v| v.1);
+                let v = from * (1.0 - strength) + value * strength;
+                match vars.iter_mut().find(|x| x.0 == tag) {
+                    Some(x) => x.1 = v,
+                    None => vars.push((tag, v)),
+                }
+            }
+            let font = if vars.is_empty() { font } else { font.with_options(&vars.iter().map(|v| (v.0, v.1 as f32)).collect::<Vec<_>>(), &[]) };
+            (TextRun { font, ..run }, vars)
+        };
+        let mut out = vec![];
+        let (mut index, mut extract) = (0usize, 0usize);
+        let mut last = f64::MAX;
+        for (run, vars) in runs {
+            let end = index + run.count as usize;
+            while index < end {
+                let c = group.coverage.get(index).copied().unwrap_or(0.0) as f64;
+                if c != last {
+                    if index != extract {
+                        let part = TextRun { count: (index - extract) as u32, ..run.clone() };
+                        out.push(if last == 0.0 { (part, vars.clone()) } else { modify(part, vars.clone(), last) });
+                    }
+                    last = c;
+                    extract = index;
+                }
+                index += 1;
+            }
+            let part = TextRun { count: (end - extract) as u32, ..run.clone() };
+            out.push(if last == 0.0 { (part, vars.clone()) } else { modify(part, vars.clone(), last) });
+            extract = end;
+        }
+        out
+    }
+
+    /// `TextModifierGroup.transform(t, glyphTransform)`.
+    fn group_transform(&self, g: usize, t: f64, glyph: Mat) -> Mat {
+        let p = &self.pose;
+        let flags = p.uint(g, 335, 0);
+        let (origin, translation, rotation, scale) = (flags & 1 != 0, flags & 4 != 0, flags & 8 != 0, flags & 16 != 0);
+        if t == 0.0 || !(origin || translation || rotation || scale) {
+            return glyph;
+        }
+        let r = if rotation { p.num(g, 332, 0.0) * t } else { 0.0 };
+        let mut m = if r != 0.0 { stm([r.cos(), r.sin(), -r.sin(), r.cos(), 0.0, 0.0]) } else { IDENTITY };
+        if translation {
+            m[4] = st(p.num(g, 322, 0.0) * t);
+            m[5] = st(p.num(g, 323, 0.0) * t);
+        }
+        if scale {
+            let (sx, sy) = ((1.0 - t) + p.num(g, 330, 1.0) * t, (1.0 - t) + p.num(g, 331, 1.0) * t);
+            m = stm([m[0] * sx, m[1] * sx, m[2] * sy, m[3] * sy, m[4], m[5]]);
+        }
+        let mut glyph = glyph;
+        let (ox, oy) = (p.num(g, 328, 0.0), p.num(g, 329, 0.0));
+        if origin {
+            glyph[4] = st(glyph[4] + ox);
+            glyph[5] = st(glyph[5] + oy);
+        }
+        let mut result = stm(mul(m, glyph));
+        if origin {
+            result[4] = st(result[4] - ox);
+            result[5] = st(result[5] - oy);
+        }
+        result
+    }
+
+    /// `computeOpacity`.
+    fn group_opacity(&self, g: usize, current: f64, t: f64) -> f64 {
+        let o = self.pose.num(g, 324, 1.0);
+        if self.pose.uint(g, 335, 0) & 64 != 0 { current * (1.0 - t) + o * t } else { current * o * t }
     }
 }
