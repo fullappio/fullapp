@@ -1233,7 +1233,7 @@ mod tests {
         assert!(!project_errors(&project).is_empty());
         assert!(crate::codegen::export(
             &project,
-            &std::env::temp_dir().join("flowcraft-missing-widget-dimensions")
+            &std::env::temp_dir().join("fullapp-missing-widget-dimensions")
         ).is_err());
         *project.pages[0].root.children[1].props.enforce_custom_widget_dimensions_mut() = false;
         assert!(project_errors(&project).is_empty());
@@ -1362,7 +1362,7 @@ mod tests {
             .any(|s| s.contains("uppercaseMessage")));
         assert!(crate::codegen::export(
             &p,
-            &std::env::temp_dir().join("flowcraft-missing-custom-code")
+            &std::env::temp_dir().join("fullapp-missing-custom-code")
         )
         .is_err());
     }

@@ -6,7 +6,7 @@
 //! theme styles, colours, sizes, paddings, radii, layout and the main settings of each widget are
 //! read; values bound to page state, generated lists or functions show as "[name]", component
 //! parameters stay bound to their parameter, and widget types the rebuild doesn't draw are kept
-//! as a labelled box. Actions aren't read. An archive this build wrote (`flowcraftFormat` in app-details.yaml) is read
+//! as a labelled box. Actions aren't read. An archive this build wrote (`fullappFormat` in app-details.yaml) is read
 //! whole by `project_yaml_read` instead.
 
 use crate::bindings::{Binding, Input, Source};
@@ -438,9 +438,9 @@ fn referenced_assets(files: &BTreeMap<String, String>) -> std::collections::BTre
 /// and fonts even when they aren't beside the archive. Files that can't be fetched are left out.
 fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    if cfg!(test) || std::env::var_os("FLOWCRAFT_NO_ASSET_DOWNLOAD").is_some() { return out; }
+    if cfg!(test) || std::env::var_os("FULLAPP_NO_ASSET_DOWNLOAD").is_some() { return out; }
     let Some(home) = std::env::var_os("HOME") else { return out };
-    let root = Path::new(&home).join("Library/Caches/flowcraft-studio/flutterflow-assets");
+    let root = Path::new(&home).join("Library/Caches/fullapp/flutterflow-assets");
     for path in paths {
         let file = root.join(path);
         if !file.metadata().is_ok_and(|m| m.len() > 0) {
@@ -1495,7 +1495,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
     let files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
     // An archive this build wrote: read back whole, ids and every setting (crate::project_yaml_read).
-    if crate::project_yaml_read::is_flowcraft(&files) {
+    if crate::project_yaml_read::is_fullapp(&files) {
         let project = crate::project_yaml_read::read(&files)?;
         let mut widgets = 0;
         for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) { root.walk(&mut |_| widgets += 1); }

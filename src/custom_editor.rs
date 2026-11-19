@@ -407,7 +407,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
                 });
             });
             ui.add_space(14.0);
-            ui.label(RichText::new(format!("This is the {lower} signature that FlutterFlow Studio expects. You can modify the code freely, but the final {lower} must keep the same name and parameters. If you use other pub.dev packages, include their imports in the code.")).size(13.0).color(Color32::from_rgb(0xC4, 0xC6, 0xCB)));
+            ui.label(RichText::new(format!("This is the {lower} signature that FullApp expects. You can modify the code freely, but the final {lower} must keep the same name and parameters. If you use other pub.dev packages, include their imports in the code.")).size(13.0).color(Color32::from_rgb(0xC4, 0xC6, 0xCB)));
             ui.add_space(14.0);
             let orange = Color32::from_rgb(0xE8, 0x9B, 0x3A);
             egui::Frame::new().fill(orange.gamma_multiply(0.08)).stroke(egui::Stroke::new(1.0, orange.gamma_multiply(0.35))).corner_radius(8).inner_margin(egui::Margin { left: 14, right: 14, top: 11, bottom: 11 }).show(ui, |ui| {
