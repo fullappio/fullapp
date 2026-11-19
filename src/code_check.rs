@@ -551,6 +551,53 @@ mod tests {
         assert_eq!(crate::sources::exported_lines(source)[3], 5);
     }
 
+    /// The texts the editor drew in a frame.
+    fn visible_texts(out: &egui::FullOutput) -> Vec<String> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
+            match shape {
+                egui::Shape::Text(t) => out.push(t.galley.job.text.clone()),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut texts = vec![];
+        out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+        texts
+    }
+
+    /// The editor of custom_sample's action uppercaseMessage, open on `p`, and what it draws after a few frames.
+    fn editor_on(p: Project) -> (egui::Context, crate::app::FlowApp) {
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.open_project(p, None);
+        app.no_save = true;
+        crate::file_editor::open(&mut app, "lib/custom_code/actions/uppercase_message.dart");
+        (ctx, app)
+    }
+
+    fn draw(ctx: &egui::Context, app: &mut crate::app::FlowApp) -> Vec<String> {
+        for _ in 0..3 { crate::audit::ui_test::frame(ctx, app, [1600.0, 1000.0], vec![]); }
+        visible_texts(&crate::audit::ui_test::frame(ctx, app, [1600.0, 1000.0], vec![]))
+    }
+
+    /// Without Flutter the editor says that the check is only partial, and shows the syntax error at its line.
+    #[test]
+    fn without_flutter_the_editor_says_so_and_shows_the_syntax_error() {
+        let mut p = sample_with_a_type_error();
+        let action = p.custom_code.iter_mut().find(|f| f.name == "uppercaseMessage").unwrap();
+        action.source.push_str("\nè\n");
+        let line = action.source.lines().count();
+        let (ctx, mut app) = editor_on(p);
+        request_for_app(&mut app, false, None);
+        assert_eq!(app.code_check.wait(Duration::from_secs(10)), State::NoSdk);
+        let texts = draw(&ctx, &mut app);
+        assert!(texts.iter().any(|t| t == NO_SDK_NOTE), "{texts:?}");
+        assert!(texts.iter().any(|t| *t == format!("Line {line}: « è » isn't Dart outside a string or a comment")), "{texts:?}");
+        // The status bar's analyzer state: not supported here.
+        assert!(texts.iter().any(|t| t == "Code Analyzer Not Supported"), "{texts:?}");
+    }
+
     /// The phase's goal (PLAN_CODE_PROPRE.md, phase 3): a type error in a custom action of custom_sample is found
     /// without Run, by Dart's analyzer, at its line; the second check of the same code isn't run again; the editor's
     /// checker does it off the interface's thread; and the diagnostics, Local Run and the agent see the errors.
@@ -598,6 +645,21 @@ mod tests {
         assert_eq!(checker.state(), State::Running);
         let State::Done { errors: n, .. } = checker.wait(Duration::from_secs(300)) else { panic!("{:?}", checker.state()) };
         assert_eq!(n, errors.len());
+        // The editor shows them at their line, after a save, with no Run.
+        let (ctx, mut app) = editor_on(p.clone());
+        app.local.sdks = vec![crate::localrun::Sdk { path: sdk.clone(), version: crate::localrun::REQUIRED_FLUTTER.into(), source: "test".into() }];
+        app.local.sdk = 0;
+        crate::code_check::request_for_app(&mut app, false, None);
+        let state = app.code_check.wait(Duration::from_secs(300));
+        assert!(matches!(state, State::Done { errors: 2.., .. }), "{state:?}");
+        let texts = draw(&ctx, &mut app);
+        assert!(texts.iter().any(|t| t.starts_with(&format!("Line {line}: Undefined name 'mesage'."))), "{texts:?}");
+        // Local Run stops at once, before any Flutter command.
+        crate::localrun::start_export_for_test(&mut app, &ctx);
+        let task = app.local.export_task.lock().unwrap().clone();
+        assert_eq!(task.code, Some(1));
+        assert!(!task.running && task.lines.iter().any(|l| l.contains("Undefined name 'mesage'")) && task.lines.last().map(String::as_str) == Some(crate::localrun::CUSTOM_CODE_ERRORS), "{:?}", task.lines);
+        let _ = std::fs::remove_dir_all(work_dir(&app.project, &owner_of(&app.project, None)));
         eprintln!("custom_sample: cold {:.1} s, warm {:.1} s", cold.as_secs_f32(), warm.as_secs_f32());
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -34,7 +34,7 @@ pub fn managed_sdk_dir() -> PathBuf {
 
 type Shared<T> = Arc<Mutex<T>>;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Task {
     pub running: bool,
     pub lines: Vec<String>,
@@ -1109,6 +1109,12 @@ fn project_hash(p: &crate::model::Project) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     serde_json::to_string(p).unwrap_or_default().hash(&mut h);
     h.finish()
+}
+
+/// Local Run's export step, as its button starts it (tests of other modules).
+#[cfg(test)]
+pub fn start_export_for_test(app: &mut FlowApp, ctx: &egui::Context) {
+    start_export(app, ctx);
 }
 
 /// Said after the custom code's errors, when Local Run stops on them.
