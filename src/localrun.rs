@@ -1111,11 +1111,23 @@ fn project_hash(p: &crate::model::Project) -> u64 {
     h.finish()
 }
 
+/// Said after the custom code's errors, when Local Run stops on them.
+pub const CUSTOM_CODE_ERRORS: &str = "[CLI ERROR] The custom code doesn't compile: fix it first (Custom Code shows each error at its line).";
+
 /// Code Export: create the Flutter project once (flutter create), write the generated code,
 /// format it (optional), fetch packages and point VS Code at the chosen SDK.
 fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
+    // Custom code Dart's analyzer already found wrong (crate::code_check): stop now, before minutes of build.
+    let known = crate::code_check::known_errors(&app.project);
+    let check_dir = crate::code_check::work_dir(&app.project, &crate::code_check::owner_of(&app.project, app.path.as_deref()));
     let lr = &mut app.local;
     let Some(sdk) = lr.current_sdk().cloned() else { return };
+    if !known.is_empty() {
+        let mut lines: Vec<String> = known.iter().map(|e| format!("[CLI ERROR] {}", e.describe())).collect();
+        lines.push(CUSTOM_CODE_ERRORS.into());
+        *lr.export_task.lock().unwrap() = Task { lines, code: Some(1), running: false };
+        return;
+    }
     let flutter = sdk.path.join("bin/flutter");
     let dart = sdk.path.join("bin/dart");
     let dir = lr.project_dir();
@@ -1143,6 +1155,29 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
         };
         say("Exporting project...".into());
         say(format!("[CLI INFO] Flutter version: {}", sdk.version));
+        // The custom code checked by Dart's analyzer first; not run again when it didn't change since its last check.
+        if crate::code_check::has_dart_code(&project) {
+            say("[CLI INFO] Checking custom code...".into());
+            match crate::code_check::check(&project, Some(&sdk.path), &check_dir, &std::sync::atomic::AtomicBool::new(false), false) {
+                crate::code_check::Outcome::Checked { errors, skipped } if errors.is_empty() => {
+                    say(if skipped { "[CLI INFO] Custom code unchanged since its last check: no errors".into() } else { "[CLI INFO] Custom code checked: no errors".into() });
+                }
+                crate::code_check::Outcome::Checked { errors, .. } => {
+                    for e in &errors {
+                        say(format!("[CLI ERROR] {}", e.describe()));
+                    }
+                    say(CUSTOM_CODE_ERRORS.into());
+                    let mut t = task.lock().unwrap();
+                    t.lines.push("Code export failed (exit code 1)".into());
+                    t.code = Some(1);
+                    t.running = false;
+                    ctx.request_repaint();
+                    return;
+                }
+                crate::code_check::Outcome::Failed(e) => say(format!("[CLI WARN] Custom code couldn't be checked: {e}")),
+                crate::code_check::Outcome::NoSdk | crate::code_check::Outcome::Cancelled => {}
+            }
+        }
         say("[CLI INFO] Exporting code...".into());
         let mut code = 0;
         if !dir.join("pubspec.yaml").exists() || platforms.iter().any(|p| !dir.join(p).exists()) {

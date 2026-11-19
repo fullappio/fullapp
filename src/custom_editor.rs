@@ -212,6 +212,8 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     let mut remove = false;
     let mut duplicate = false;
     let mut toast: Option<String> = None;
+    let check_state = app.code_check.state();
+    let mut recheck = false;
 
     // ---- The settings card.
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_settings", &path)).max_rect(right), |ui| {
@@ -295,15 +297,44 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
             if widget && draft.tab == 1 {
                 icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e145}', "Recompile preview", "recompile");
             } else {
-                icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 104.0, iy), vec2(28.0, 28.0)), '\u{e06c}', "Code analyzer is up and running", "analyzer");
-                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 64.0, iy), vec2(28.0, 28.0)), '\u{e148}', "Restart Dart Code Analyzer", "restart").clicked() { toast = Some("Dart code analyzer restarted".into()); }
+                // What Dart's analyzer said at the last save (crate::code_check), as the original's state icon.
+                let analyzer = match &check_state {
+                    crate::code_check::State::Idle => "Dart's analyzer checks the code when you save it".to_string(),
+                    crate::code_check::State::Running => "Checking the code with Dart's analyzer…".to_string(),
+                    crate::code_check::State::Done { errors: 0, .. } => "Code analyzer: no errors".to_string(),
+                    crate::code_check::State::Done { errors, .. } => format!("Code analyzer: {errors} error{} in the custom code", if *errors == 1 { "" } else { "s" }),
+                    crate::code_check::State::NoSdk => crate::code_check::NO_SDK_NOTE.to_string(),
+                    crate::code_check::State::Failed(e) => format!("The code couldn't be checked: {e}"),
+                };
+                let analyzer_rect = Rect::from_center_size(egui::pos2(bar.right() - 104.0, iy), vec2(28.0, 28.0));
+                if check_state == crate::code_check::State::Running {
+                    egui::Spinner::new().size(14.0).color(FILE_MUTED).paint_at(ui, Rect::from_center_size(analyzer_rect.center(), vec2(14.0, 14.0)));
+                    ui.interact(analyzer_rect, ui.id().with("ce-analyzer-busy"), Sense::hover()).on_hover_text(&analyzer);
+                } else {
+                    icon_button(ui, analyzer_rect, '\u{e06c}', &analyzer, "analyzer");
+                }
+                if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 64.0, iy), vec2(28.0, 28.0)), '\u{e148}', "Restart Dart Code Analyzer", "restart").clicked() { recheck = true; }
                 if icon_button(ui, Rect::from_center_size(egui::pos2(bar.right() - 24.0, iy), vec2(28.0, 28.0)), '\u{e182}', "Format Code (⌘ + Shift + F)", "format").clicked() {
                     draft.file.source = draft.file.source.lines().map(|l| l.trim_end()).collect::<Vec<_>>().join("\n") + "\n";
                 }
             }
             ui.painter().hline(bar.left()..=bar.right(), bar.bottom(), egui::Stroke::new(1.0, FILE_BORDER));
             if draft.tab == 0 {
-                code(ui, &mut draft.file.source, &path);
+                // The errors at their lines: the analyzer's for the saved code (they follow it while it isn't
+                // changed), and the syntax check of what is typed (all there is without Flutter).
+                let mut marks: std::collections::BTreeMap<usize, Vec<String>> = std::collections::BTreeMap::new();
+                if draft.file.source == saved.source {
+                    for (line, errors) in crate::code_check::errors_in(&app.project, &saved.name) {
+                        marks.entry(line).or_default().extend(errors.iter().map(|e| format!("{} ({})", e.message, e.code)));
+                    }
+                }
+                if let Some(error) = crate::custom::syntax_error(&draft.file.source) {
+                    let line = error.strip_prefix("line ").and_then(|r| r.split(':').next()).and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
+                    let message = error.split_once(": ").map(|(_, m)| m.to_string()).unwrap_or(error.clone());
+                    marks.entry(line).or_default().push(message);
+                }
+                let note = (check_state == crate::code_check::State::NoSdk).then_some(crate::code_check::NO_SDK_NOTE);
+                code(ui, &mut draft.file.source, &path, &marks, note);
             } else if widget {
                 preview(ui, &mut toast);
             } else {
@@ -409,6 +440,10 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
 
     // ---- What the buttons asked for.
     if let Some(text) = toast { app.toast(text); }
+    if recheck {
+        crate::code_check::request_for_app(app, true, Some(ui.ctx().clone()));
+        app.toast("Dart code analyzer restarted");
+    }
     if remove {
         app.project.custom_code.remove(index);
         ui.data_mut(|d| d.remove::<Draft>(id));
@@ -446,6 +481,8 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
                 draft.base = file.clone();
                 draft.error = None;
                 app.save();
+                // Dart's analyzer checks it now, off this thread (crate::code_check).
+                crate::code_check::request_for_app(app, false, Some(ui.ctx().clone()));
                 let new_path = crate::sources::source_path(&file);
                 if new_path != path { ui.data_mut(|d| d.remove::<Draft>(id)); ui.data_mut(|d| d.insert_temp(draft_id(&new_path), draft)); crate::file_editor::open(app, &new_path); return; }
             }
@@ -604,23 +641,61 @@ fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
     });
 }
 
-/// The line-numbered editor, 18 pixels a line (orig/08-custom-items/03).
-fn code(ui: &mut Ui, source: &mut String, path: &str) {
+/// The line-numbered editor, 18 pixels a line (orig/08-custom-items/03). `marks`: the errors by line (1-based), whose
+/// numbers are red and whose code is underlined, listed above the code; `note`: why the check is only partial.
+fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, note: Option<&str>) {
+    if !marks.is_empty() || note.is_some() {
+        egui::Frame::new().fill(RED.gamma_multiply(0.08)).inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 3.0;
+            for (line, messages) in marks.iter().take(8) {
+                for m in messages {
+                    ui.label(RichText::new(format!("Line {line}: {m}")).size(12.0).color(RED));
+                }
+            }
+            if marks.len() > 8 { ui.label(RichText::new(format!("… and {} more lines", marks.len() - 8)).size(12.0).color(RED)); }
+            if let Some(note) = note { ui.label(RichText::new(note).size(11.5).color(FILE_MUTED)); }
+        });
+    }
     egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 12, bottom: 12 }).show(ui, |ui| {
         egui::ScrollArea::both().id_salt(("ce-code", path)).auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 let lines = source.lines().count().max(1);
-                let numbers = (1..=lines).map(|n| format!("{n:>3}")).collect::<Vec<_>>().join("\n");
-                let mut job = egui::text::LayoutJob::simple(numbers, FontId::monospace(12.0), FILE_MUTED, f32::INFINITY);
-                job.sections[0].format.line_height = Some(18.0);
-                ui.label(job);
+                let mut job = egui::text::LayoutJob::default();
+                for n in 1..=lines {
+                    let color = if marks.contains_key(&n) { RED } else { FILE_MUTED };
+                    let text = if n == lines { format!("{n:>3}") } else { format!("{n:>3}\n") };
+                    job.append(&text, 0.0, egui::TextFormat { font_id: FontId::monospace(12.0), color, line_height: Some(18.0), ..Default::default() });
+                }
+                let numbers = ui.label(job);
+                if let Some(hover) = ui.ctx().pointer_hover_pos().filter(|p| numbers.rect.contains(*p)) {
+                    let line = ((hover.y - numbers.rect.top()) / 18.0) as usize + 1;
+                    if let Some(messages) = marks.get(&line) {
+                        numbers.on_hover_text(messages.join("\n"));
+                    }
+                }
                 ui.add_space(24.0);
-                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _w: f32| ui.fonts_mut(|f| f.layout_job(crate::file_editor::source_highlight(text.as_str())));
+                let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _w: f32| ui.fonts_mut(|f| f.layout_job(underline_lines(crate::file_editor::source_highlight(text.as_str()), text.as_str(), marks)));
                 ui.add(egui::TextEdit::multiline(source).id(egui::Id::new(("ce-source", path))).code_editor().frame(false).font(FontId::monospace(13.0))
                     .layouter(&mut layouter).desired_width((ui.available_width() - 8.0).max(240.0)).desired_rows(40).margin(egui::Margin::ZERO));
             });
         });
     });
+}
+
+/// Underline the code of the lines that have an error.
+fn underline_lines(mut job: egui::text::LayoutJob, text: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>) -> egui::text::LayoutJob {
+    if marks.is_empty() {
+        return job;
+    }
+    let starts: Vec<usize> = std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).collect();
+    for section in &mut job.sections {
+        let line = starts.partition_point(|s| *s <= section.byte_range.start);
+        if marks.contains_key(&line) && !text[section.byte_range.clone()].trim().is_empty() {
+            section.format.underline = egui::Stroke::new(1.0, RED);
+        }
+    }
+    job
 }
 
 /// Code Copilot (orig/08-custom-items/19): the assistant, a description to generate from, examples.

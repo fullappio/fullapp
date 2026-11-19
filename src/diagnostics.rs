@@ -18,6 +18,9 @@ pub struct Diagnostic {
     pub at: Option<(u64, u64)>,
     /// The export refuses to run while this is there.
     pub blocks_export: bool,
+    /// The file of the app and the line, for an error Dart's analyzer found in the custom code (crate::code_check):
+    /// the line is the one of the custom code's source, as its editor shows it.
+    pub file: Option<(String, usize)>,
 }
 
 /// What stops the export, in groups in the order the export checks them (it reports the first group that has
@@ -68,10 +71,15 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         .into_iter()
         .flatten()
         .chain(missing_media(p))
-        .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true })
-        .chain(crate::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true }))
+        .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true, file: None })
+        .chain(crate::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true, file: None }))
         .collect();
     v.extend(reference_errors(p));
+    // What Dart's analyzer found in the custom code at its last check (crate::code_check): the app won't compile. The
+    // export doesn't refuse it (the code is the person's, as in FlutterFlow); Local Run stops on it.
+    for e in crate::code_check::known_errors(p) {
+        v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at: None, blocks_export: false, file: Some((e.path.clone(), e.line)) });
+    }
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
         if let Some(d) = v.iter_mut().find(|d| d.blocks_export && (d.at.is_none() || d.at == at) && d.message == message) {
@@ -79,12 +87,12 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
             continue;
         }
         let severity = match severity { 2 => Severity::Error, 1 => Severity::Warning, _ => Severity::Suggestion };
-        v.push(Diagnostic { severity, message, at, blocks_export: false });
+        v.push(Diagnostic { severity, message, at, blocks_export: false, file: None });
     }
     // Flutter's constraint errors the app would meet laying a page out (an Expanded in a scrollable Column, a Fill
     // width in a Row…), found before the export (docs/phase5/conception_mise_en_page.md § 3.8).
     for (page, node, message) in crate::layout::diagnose(p) {
-        v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false });
+        v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false, file: None });
     }
     v
 }
@@ -108,7 +116,7 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
                 .then_some("the app depends on a package of this name: choose another in Settings › General")
         });
     if let Some(error) = error {
-        v.push(Diagnostic { severity: Severity::Error, message: format!("Package name « {} »: {error}", p.package_name), at: None, blocks_export: true });
+        v.push(Diagnostic { severity: Severity::Error, message: format!("Package name « {} »: {error}", p.package_name), at: None, blocks_export: true, file: None });
     }
     v
 }
@@ -145,7 +153,7 @@ fn generation_failures(p: &Project) -> Vec<Diagnostic> {
                     format!("Navigate action for {name} set to page that doesn't exist."),
                 _ => return,
             };
-            v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true });
+            v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true, file: None });
         });
     };
     for pg in &p.pages {
@@ -198,7 +206,7 @@ fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
             } else {
                 continue;
             };
-            v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: true });
+            v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: true, file: None });
         }
     };
     check(&mut v, "App State", &p.app_state, None);
@@ -216,7 +224,7 @@ fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
         let dart = crate::codegen::pascal(&d.name);
         if d.name.trim().is_empty() || !types.insert(dart.clone()) {
             let message = if d.name.trim().is_empty() { "Data Types: Name cannot be empty".to_string() } else { format!("Data Types « {} »: Name \"{}\" already in use.", d.name, d.name) };
-            v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true });
+            v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true, file: None });
         }
         check(&mut v, &format!("Data type {} › field", d.name), &d.fields, None);
     }
@@ -232,7 +240,7 @@ fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
         root.walk(&mut |n| {
             if !crate::icon_picker::known(n.props.icon()) {
                 let message = format!("the icon « {} » doesn't exist: choose it again", n.props.icon());
-                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true, file: None });
             }
         });
     }
@@ -252,7 +260,7 @@ fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
                 let checked = matches!(b.source, Source::AppState | Source::Constant | Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState);
                 if checked && crate::bindings::declared(p, b).is_none() {
                     let message = format!("{key} is set from {} « {} », which doesn't exist: choose its variable again", b.source.label(), b.name);
-                    v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+                    v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true, file: None });
                 }
             }
         });
@@ -291,13 +299,13 @@ fn code_expression_errors(p: &Project) -> Vec<Diagnostic> {
     for (owner, root) in owners {
         root.walk(&mut |n| {
             for message in errors(serde_json::to_value(&n.flows).unwrap_or_default()) {
-                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true, file: None });
             }
         });
     }
     for pg in &p.pages {
         for message in errors(serde_json::to_value(&pg.on_load).unwrap_or_default()) {
-            v.push(Diagnostic { severity: Severity::Error, message, at: Some((pg.id, 0)), blocks_export: true });
+            v.push(Diagnostic { severity: Severity::Error, message, at: Some((pg.id, 0)), blocks_export: true, file: None });
         }
     }
     v
