@@ -120,8 +120,6 @@ names! {
     animated_widget,
     credit_card_form,
     checkbox_group,
-    /// Pick Color's dialog.
-    show_color_picker,
 
     // ---------------------------------------------------------------- helper functions and globals
 
@@ -274,7 +272,6 @@ impl Names {
         animated_widget: "FFAnimatedWidget",
         credit_card_form: "FFCreditCardForm",
         checkbox_group: "FFCheckboxGroup",
-        show_color_picker: "showFFColorPicker",
 
         lat_lng_of: "ffLatLngOf",
         format_date: "ffFormatDate",
@@ -454,5 +451,172 @@ pub fn pascal(name: &str) -> String {
     match ch.next() {
         Some(f) => f.to_uppercase().collect::<String>() + ch.as_str(),
         None => "Page".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::{Path, PathBuf};
+
+    /// Names of the table written elsewhere on purpose: (file, name, why).
+    const EXCEPTIONS: &[(&str, &str, &str)] = &[
+        // The import of FlutterFlow projects reads their format, in their names (PLAN_CODE_PROPRE.md).
+        ("src/ff_import.rs", "*", "reads FlutterFlow's project files"),
+        // "Download Project YAMLs" writes FlutterFlow's YAML format: its type names are the format's.
+        ("src/project_yaml.rs", "FFPlace", "a type name of FlutterFlow's YAML format"),
+        ("src/project_yaml.rs", "FFUploadedFile", "a type name of FlutterFlow's YAML format"),
+        // The agents' instructions as they were written before: an old AGENTS.md is recognised by its exact text.
+        ("src/ai_builder.rs", "flutter_flow", "the old instructions, recognised by their exact text"),
+    ];
+
+    fn sources() -> Vec<PathBuf> {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() { walk(&path, out) } else if path.extension().is_some_and(|e| e == "rs" || e == "dart") { out.push(path) }
+            }
+        }
+        let mut out = vec![];
+        walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
+        out.sort();
+        out
+    }
+
+    fn relative(path: &Path) -> String {
+        path.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().to_string_lossy().replace('\\', "/")
+    }
+
+    /// The text of a Rust file's string literals outside comments, tests and `include_str!`/`include_bytes!`, each
+    /// with its line; a test file has none.
+    fn literals(path: &Path, text: &str) -> Vec<(usize, String)> {
+        let name = path.file_name().unwrap().to_string_lossy();
+        if name.ends_with("tests.rs") || relative(path).contains("/tests/") { return vec![]; }
+        let b = text.as_bytes();
+        let line = |i: usize| text[..i].matches('\n').count() + 1;
+        let mut out = vec![];
+        let mut i = 0;
+        // The end of the item after a #[cfg(test)] / #[test]: its braces' end, or its `;`.
+        let item_end = |mut j: usize| -> usize {
+            let mut depth = 0;
+            while j < b.len() {
+                match b[j] {
+                    b'{' => depth += 1,
+                    b'}' => { depth -= 1; if depth == 0 { return j + 1; } }
+                    b';' if depth == 0 => return j + 1,
+                    b'"' => { j += 1; while j < b.len() && b[j] != b'"' { if b[j] == b'\\' { j += 1; } j += 1; } }
+                    b'/' if b.get(j + 1) == Some(&b'/') => { while j < b.len() && b[j] != b'\n' { j += 1; } }
+                    _ => {}
+                }
+                j += 1;
+            }
+            j
+        };
+        while i < b.len() {
+            let rest = &text[i..];
+            if rest.starts_with("#[cfg(test)]") || rest.starts_with("#[test]") {
+                i = item_end(i);
+            } else if rest.starts_with("//") {
+                i += rest.find('\n').unwrap_or(rest.len());
+            } else if rest.starts_with("/*") {
+                i += rest.find("*/").map_or(rest.len(), |e| e + 2);
+            } else if rest.starts_with("include_str!(") || rest.starts_with("include_bytes!(") {
+                i += rest.find(')').unwrap_or(rest.len());
+            } else if b[i] == b'r' && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) && rest[1..].trim_start_matches('#').starts_with('"') {
+                let hashes = rest[1..].len() - rest[1..].trim_start_matches('#').len();
+                let start = i + 2 + hashes;
+                let close = format!("\"{}", "#".repeat(hashes));
+                let end = start + text[start..].find(&close).unwrap();
+                out.push((line(start), text[start..end].to_string()));
+                i = end + close.len();
+            } else if b[i] == b'"' {
+                let mut j = i + 1;
+                while b[j] != b'"' { if b[j] == b'\\' { j += 1; } j += 1; }
+                out.push((line(i), text[i + 1..j].to_string()));
+                i = j + 1;
+            } else if b[i] == b'\'' {
+                // A char literal ('"', '\''), or a lifetime.
+                let close = rest.char_indices().skip(1).take(12).find(|&(k, c)| c == '\'' && !(k == 2 && rest[1..].starts_with('\\'))).map(|(k, _)| k);
+                i += match close { Some(k) if !rest[1..k].contains(' ') || k == 2 => k + 1, _ => 1 };
+            } else {
+                i += text[i..].chars().next().unwrap().len_utf8();
+            }
+        }
+        out
+    }
+
+    /// Where `text` says a name of the table: an identifier that is one (or starts one: `_FFChatState`), a file of the
+    /// table, its support folder in a path.
+    fn names_in(text: &str) -> Vec<&'static str> {
+        let n = Names::FLUTTERFLOW;
+        let skip = [n.page_suffix, n.page_file_suffix, n.component_suffix, n.component_file_suffix, n.support_dir];
+        let mut found = vec![];
+        for field in Names::FIELDS {
+            let name = n.get(field).unwrap();
+            if skip.contains(&name) { continue; }
+            let hit = if name.ends_with(".dart") { text.contains(name) } else {
+                text.match_indices(name).any(|(i, _)| {
+                    let before = text[..i].chars().next_back();
+                    let after = text[i + name.len()..].chars().next();
+                    !before.is_some_and(|c| c.is_ascii_alphanumeric()) && !after.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                })
+            };
+            if hit { found.push(name); }
+        }
+        if ["/", "'", "\""].iter().any(|before| text.contains(&format!("{before}{}/", n.support_dir))) { found.push(n.support_dir); }
+        found
+    }
+
+    /// Every name of the exported code is written in the table only: the generator, its Dart (src/*.dart, the
+    /// helpers held as text) and what describes the exported code say it through `Names`.
+    #[test]
+    fn no_exported_name_is_written_outside_the_table() {
+        let mut found = vec![];
+        for path in sources() {
+            let file = relative(&path);
+            if file == "src/codegen/names.rs" { continue; }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let parts = if file.ends_with(".dart") { vec![(1, text.clone())] } else { literals(&path, &text) };
+            for (line, part) in parts {
+                for name in names_in(&part) {
+                    if EXCEPTIONS.iter().any(|(f, n, _)| *f == file && (*n == "*" || *n == name)) { continue; }
+                    found.push(format!("{file}:{line}: {name}"));
+                }
+            }
+        }
+        assert!(found.is_empty(), "names of the exported code written outside src/codegen/names.rs (say them through Names, or add a justified exception):\n{}", found.join("\n"));
+    }
+
+    /// Every token («field») of the sources names a field of the table.
+    #[test]
+    fn every_token_names_a_field() {
+        let mut unknown = vec![];
+        for path in sources() {
+            let file = relative(&path);
+            if file == "src/codegen/names.rs" { continue; }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let parts = if file.ends_with(".dart") { vec![(1, text.clone())] } else { literals(&path, &text) };
+            for (line, part) in parts {
+                for (i, _) in part.match_indices('«') {
+                    let token = &part[i + '«'.len_utf8()..];
+                    let Some(end) = token.find('»') else { continue };
+                    let field = &token[..end];
+                    if !field.is_empty() && field.chars().all(|c| c.is_ascii_lowercase() || c == '_') && Names::FLUTTERFLOW.get(field).is_none() {
+                        unknown.push(format!("{file}:{line}: «{field}»"));
+                    }
+                }
+            }
+        }
+        assert!(unknown.is_empty(), "tokens that name no field of Names:\n{}", unknown.join("\n"));
+    }
+
+    #[test]
+    fn tokens_are_replaced_and_the_rest_kept() {
+        let n = Names::FLUTTERFLOW;
+        assert_eq!(n.apply("class «app_state» {} «nothing» « text » «"), "class FFAppState {} «nothing» « text » «");
+        assert_eq!(n.apply("import '/«support_dir»/«util_file»';"), "import '/flutter_flow/flutter_flow_util.dart';");
+        assert_eq!(n.page_class("home page"), "HomePageWidget");
+        assert_eq!(n.page_path("Home Page"), "pages/home_page/home_page_widget.dart");
+        assert_eq!(n.component_path("Card"), "components/card_widget.dart");
     }
 }
