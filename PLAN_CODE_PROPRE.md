@@ -482,7 +482,10 @@ pages reste à 100 %.
 - ☑ **4g · Fonctions d'aide** : rangées par sujet dans `lib/core/` (`random.dart`, `dates.dart`, `json.dart`,
   `languages.dart`, `api.dart`, `navigation.dart`, `queries.dart`).
 - ☑ **4h · Fichiers et classes** : `home_page.dart` / `HomePage`, dossier `lib/core/`, noms de la table standard.
-- ☐ 4i · Règles de code des widgets
+- ☑ **4i · Règles de code des widgets** (19/11, branche `code-propre/phase-4-regles`) : `const` partout où Dart
+  l'accepte, `StatelessWidget` pour les 42 pages et composants (sur 81) sans état, gros `build` découpés en widgets
+  privés nommés ou méthodes `_buildX`, état limité à ce qui sert, minuteurs annulés dans `dispose`, `RadioGroup`
+  (détail plus bas).
 
 Précautions :
 
@@ -495,6 +498,11 @@ Précautions :
 
 **Terminé quand :** les 11 projets exportés en style standard compilent (`flutter build web` et `apk`),
 s'affichent comme avant et passent `flutter analyze` avec `flutter_lints` sans aucun avertissement.
+
+**Atteint (19/11, lot 4i)** : `flutter build web` OK sur les 11 projets (`tasks` sans la ligne fautive de son code
+personnalisé) ; banc des pages 110 / 110 images identiques au style FlutterFlow ; aucun avertissement du générateur —
+les 56 qui restent viennent du code personnalisé (VocoStar, `tasks`) ou des médias absents de `--generate` (liste
+par cause dans « Lot 4i »). Non fait : `flutter build apk`.
 
 ### Le socle de la phase 4 (fait le 19/11, branche `code-propre/phase-4-socle`)
 
@@ -790,10 +798,141 @@ Reste (hors de ces lots) :
 - Le code personnalisé qui appelait `FFButtonWidget(…, options: FFButtonOptions(…))` ou `FlutterFlowIconButton(…)` est
   renommé à l'export (`standard::custom_code`) mais `FullButton` n'a plus la même forme : il ne compilerait pas. Aucun
   des 11 projets ne le fait ; la phase 5 (réécriture du code personnalisé) doit le traduire en `ElevatedButton`.
-- RadioButton : `RadioGroup` (Flutter 3.35) remplacerait `FullRadioButton` si la page tenait le choix (lot 4i,
-  `StatelessWidget` / état des pages) ; `Radio.groupValue`, déprécié, reste dans `FullRadioButton`.
+- RadioButton : fait au lot 4i (`RadioGroup` dans `FullRadioButton`, voir plus bas).
 - Les descriptions des widgets données à l'IA (`get_schema`) citent encore `FullButton` pour le bouton en style
   standard (jeton `«button»`) ; elles suivront la bascule (phase 6).
+
+### Lot 4i : règles de code des widgets (fait le 19/11, branche `code-propre/phase-4-regles`)
+
+**D'abord, la fusion des lots 4b-4d et 4e-4g vérifiée.** Le banc des pages ne compilait plus l'app standard depuis la
+fusion (`runApp` sur plusieurs lignes, `l10n.yaml` pas copié : réparé dans `src/pages_bench.rs`). Une fois réparé :
+107 images sur 110 identiques. Les 3 écarts (Pixel : kitchen_sink et rendez_vous HomePage, rendez_vous
+ConfirmationPage) venaient de `AppTheme.light`, un `static final` du lot 4c : un `ThemeData` garde la plate-forme du
+moment où il est fait, celle de l'iPhone passé en premier, et le Pixel dessinait des `Switch.adaptive` et des
+transitions iOS. **Décision :** `static ThemeData get light => ThemeData(…)`, un thème neuf à chaque construction de
+`MaterialApp`, comme le style FlutterFlow l'écrit dans `main.dart`. Ensuite 110 / 110. `golden/widget_parity/` : 46 /
+46 états identiques après la fusion.
+
+**Où ça se branche (décision).** Deux endroits, le canevas ne lisant ni l'un ni l'autre :
+
+- `src/codegen/widget_rules.rs`, appelé par `page_file` / `component_file` en style standard (le fichier d'une page
+  ou d'un composant, avant `standard::finish`) : état, `StatelessWidget`, découpage, `dispose` ;
+- `src/codegen/standard_const.rs`, la dernière étape de `standard::finish` (tout le code sauf le code personnalisé) :
+  `const`, `SizedBox`. Elle tourne sur le code tel que l'export l'écrit (après l'état, le thème et les traductions de
+  Flutter) : `context.appColors.primary` ou `AppLocalizations.of(context)!.title` ne sont pas des constantes.
+
+**`const` (`prefer_const_constructors` et voisines).** Un petit lecteur de jetons Dart (`src/codegen/dart_tokens.rs` :
+identifiants, nombres, chaînes avec leurs interpolations, crochets appariés) ; l'étape met `const` devant
+l'expression constante la plus haute (`const Padding(padding: EdgeInsets.all(8.0), child: Text('a'))`, un `const`
+déjà dedans retiré), devant une liste, un ensemble ou une table donnés en argument (`children: const [Spacer()]`), et
+`final x = <constante>;` devient `const` (pas une liste qu'on pourrait modifier, pas un champ d'instance). Est constant :
+nombre, chaîne sans interpolation, `true` / `false` / `null`, valeur d'énumération, constante statique (`FontWeight.w600`,
+`Icons.home`, `Colors.red`), constructeur constant dont tous les arguments le sont, littéral de constantes. La table
+des constructeurs constants est relevée dans le SDK 3.38.9 et les paquets de l'export (`scripts/const_names.py` →
+`src/codegen/const_names.rs`, 1 519 constructeurs, 827 constantes statiques, 272 énumérations) ; les classes du projet
+(composants, widgets personnalisés, `lib/core/`) sont lues dans l'export lui-même et passent avant le SDK. Une
+déclaration de constructeur garde les `const` de ses valeurs par défaut ; `a ? const A() : B()` reste un ternaire.
+`flutter_lints` 6 n'active plus `prefer_const_constructors` : la mesure ajoute les règles `const` à l'analyse.
+
+**`StatelessWidget`.** Le générateur donne à toute page les mêmes champs d'état (maps de focus, de contrôleurs de page
+et de défilement, signatures, abonnements) et l'écoute des variable services. En standard : un champ que rien ne lit
+part avec sa boucle de `dispose` ; l'écoute (`_variableChanged`) ne reste que si le code lit `variableServices` ou un
+nœud de focus ; la clé du Scaffold seulement si une action ouvre un tiroir ; `initState`, `dispose`, rappel d'après
+l'image vides retirés. Un State qui ne garde plus que `build` (et ses `_buildX`), sans `setState`, `mounted`, `this`,
+devient un `StatelessWidget` : son `build` passe dans le widget, `widget.x` devient `x` (dans le code et les
+interpolations, pas dans un texte ; si un nom `x` est déjà là, la page reste un StatefulWidget). **Décision :** après une
+mise à jour de l'état de l'app, plus de `safeSetState(() {})` en standard : la page est redessinée par les valeurs
+qu'elle sélectionne (`context.select`, lot 4b) — sauf si elle montre un Custom Widget, dont le code peut lire l'état
+lui-même (`AppState.instance`) et ne voit le changement que si la page est redessinée. Résultat : 42 pages et
+composants sur 81 sont des `StatelessWidget` ; les 39 autres ont un vrai état (valeurs de formulaire, variables de
+page, actions au chargement, Custom Widget). `MyApp` devient un `StatelessWidget` à constructeur `const` avec une clé ;
+`NavBarPage` prend `super.key`.
+
+**Les gros `build` découpés.** **Seuil :** un `build` de plus de 60 lignes (`BUILD_LINES`) ; une partie fait au moins
+10 lignes (`PART_LINES`). En standard, `Gen` marque le début du code de chaque widget (`/*@node <id>*/`,
+`Gen::mark_nodes`, retiré ensuite) ; des enfants vers les parents, un widget trop long voit sortir ses plus gros
+enfants jusqu'à tenir. Une partie qui ne lit pas l'état devient une classe privée du fichier, `class _VotreEspaceColumn
+extends StatelessWidget` appelée `const _VotreEspaceColumn()` ; une partie qui lit l'état (champ du State, variable de
+page, `setState`, `widget`) une méthode `Widget _buildPreferencesContainer(BuildContext context)` du State. Une partie qui
+lit un nom du `build` autour (élément d'une liste générée, paramètre d'un builder) reste en place ; un `context` de
+builder est passé tel quel à la méthode. **Noms :** celui du widget dans l'éditeur ; sinon les premiers mots (trois au
+plus, sans accents) du premier texte ou bouton qu'elle contient, suivis du type (`_ParisFranceContainer`) ; sinon le
+type (`_Container2`). Ne sont jamais des parties : un `Tab` (la TabBar mesure ses Tab), un morceau de RichText, un
+en-tête de table (pas des Widget), un emplacement d'enfant de composant. L'étape de l'état sélectionne maintenant dans
+chaque `build` du fichier (`context.select` dans les widgets privés et les `_buildX`). Mesure (81 pages et composants) :
+`build` de plus de 60 lignes 55 → 12, médiane 96 → 35 lignes, 81 → 482 méthodes `build` / `_buildX` ; le plus long
+(221 lignes) est la colonne de kitchen_sink faite d'une centaine de petits widgets, chacun sous le seuil.
+
+**Contrôleurs libérés dans `dispose`.** Relevé sur les 11 projets : les nœuds de focus, contrôleurs de page, de
+défilement, de table, d'Expandable, les signatures et les abonnements étaient déjà libérés. Les contrôleurs de minuteur,
+de pile à balayer, de carte à retourner et de carrousel ne tiennent rien (pas de `dispose`) ; un `RiveAnimation` libère
+lui-même ses contrôleurs. Seul manquait le minuteur d'une action périodique (`periodicTimers['x']`) : il est maintenant
+annulé dans le `dispose` de la page qui le démarre, comme le faisait le modèle de page de FlutterFlow.
+
+**RadioButton (décision : `RadioGroup` dans `FullRadioButton`).** La page garde le choix dans `_values` (par
+`onChanged`), mais le widget garde aussi le sien, pour l'option de départ et le style du texte choisi. Écrire le groupe
+dans la page donnerait une trentaine de lignes par RadioButton (bordure de focus, options d'une variable) pour le même
+rendu. Les `Radio` sont maintenant dans un `RadioGroup<String>` (Flutter 3.35) qui tient le choix ; `Radio.groupValue` et
+`Radio.onChanged`, dépréciés, disparaissent ; un bouton désactivé passe par `Radio.enabled`. `golden/widget_parity/`
+compare l'ancien et le nouveau (`lib/radio_widgets.dart`) : 14 états identiques au pixel (repos, survol, appui, focus,
+choix, changé, désélectionné, désactivé). **Écart voulu**, non comparé : au clavier, le `RadioGroup` donne le focus au
+bouton choisi (l'ancien au premier bouton), la navigation au clavier de Flutter.
+
+**Et `Container` → `SizedBox`** quand il ne donne qu'une taille (`sized_box_for_whitespace`, 36 → 0) : même boîte.
+
+**Comment le rendu a été vérifié (mabzawork) :**
+
+1. *Banc des pages, style standard contre style FlutterFlow* (`PAGES_CODE_STYLE=standard`, `PAGES_REFS`, comme au
+   lot 4e), sur le code final du lot : **110 images sur 110 identiques à l'octet, 109 relevés de boîtes sur 110
+   identiques**. Le 110ᵉ (medica DoctorDetailPage, iPhone) a les mêmes boîtes, les mêmes erreurs et les mêmes
+   débordements ; seul le nombre de fois qu'un débordement de 4,7 px est compté passe de 2 à 3 : le banc
+   (`_overflows`) compte un `RenderFlex` une fois par élément qui le porte, et le widget privé
+   `_InformationsPresenteesARow` ajoute un élément au-dessus du même `Row` (même nœud 475, même position ; vérifié en
+   affichant le créateur de chaque débordement). Rien ne change à l'écran.
+2. *`golden/widget_parity/`* : 60 états sur 60 identiques au pixel (les 46 du lot 4e et les 14 du RadioButton).
+
+**Mesures (Flutter 3.38.9, 11 projets, style standard) :**
+
+| | Avant 4i (fusion 4b-4g, `51fc5a2`) | Après |
+|---|---:|---:|
+| Erreurs (toutes dans le code de l'utilisateur de `tasks`) | 5 | 5 |
+| Avertissements (code de l'utilisateur et médias absents, voir plus bas) | 56 | 56 |
+| Infos (`flutter_lints`) | 266 | 211 |
+| `prefer_const_constructors` (règles `const` ajoutées à l'analyse) | 3 381 | 0 |
+| `prefer_const_literals_to_create_immutables` | 133 | 0 |
+| `prefer_const_declarations` | 9 | 3 (code de l'utilisateur) |
+| `prefer_const_constructors_in_immutables` / `use_key_in_widget_constructors` | 2 / 11 | 0 / 0 |
+| `sized_box_for_whitespace` | 36 | 0 |
+| `StatelessWidget` / `StatefulWidget` (pages et composants) | 0 / 81 | 42 / 39 |
+| `build` de plus de 60 lignes / médiane | 55 / 96 lignes | 12 / 35 lignes |
+| Lignes de Dart générées (hors code personnalisé) | 38 665 | 39 619 |
+| dont pages et composants | 20 527 | 21 511 |
+
+Les lignes en plus viennent des classes des widgets privés (environ 7 lignes chacune : déclaration, constructeur,
+`build`) ; l'état retiré des pages sans état en enlève une quinzaine par page.
+
+**Compilation (`CODE_STYLE=standard golden/build_web.sh`, `flutter build web`, mabzawork, deux autres agents en
+même temps) :** 10 projets sur 11 OK (ai_small 43 s, custom_sample 57 s, kitchen_sink 119 s, medica 42 s,
+online_actions 74 s, rendez_vous 55 s, sample 42 s, tiny 60 s, travel_app 43 s, vocostar 63 s) ; `tasks` échoue sur la
+ligne fautive de son code personnalisé (`è¨olpèok`, phase 1) et compile sans elle (44 s). 10 min 53 s en tout.
+`flutter build apk` n'a pas été lancé (pas de SDK Android utilisé pour ce lot).
+
+**Ce qui reste d'analyse en style standard, par cause.** *Avertissements (56), aucun du générateur :* médias absents
+de `--generate` (`asset_does_not_exist` 15 : ai_small 1, medica 5, online_actions 1, vocostar 8) ; code personnalisé
+de VocoStar (`undefined_hidden_name` 24, `dead_null_aware_expression` 6, `unnecessary_cast` 3,
+`invalid_use_of_protected_member` 2, `invalid_use_of_visible_for_testing_member` 2, `invalid_null_aware_operator`,
+`null_argument_to_non_null_type`, `unused_local_variable`) ; code personnalisé de `tasks` (`dead_code`). *Infos (211)
+:* 38 dans le code personnalisé (`deprecated_member_use` 10, `curly_braces_in_flow_control_structures` 10,
+`avoid_print` 6…) ; celles du générateur, qui ne sont pas des avertissements et restent pour un lot suivant :
+`use_build_context_synchronously` 88 (une action qui lit `context` après un `await` : il faudrait `if (!context.mounted)
+return;`, un changement de comportement à vérifier action par action), `unnecessary_brace_in_string_interps` 29 (URL
+des appels d'API), `deprecated_member_use` 18 (`withOpacity`, `activeColor` du Switch, AdMob, calendrier),
+`non_constant_identifier_names` 13 (noms de variables de VocoStar écrits tels quels), `curly_braces_in_flow_control_structures`
+5 (`queries.dart`), `avoid_init_to_null` 5, et une dizaine d'autres à 1 à 3.
+
+Reste (hors de ce lot) : les infos du générateur ci-dessus ; le banc des pages compte un débordement une fois par
+élément qui porte le `RenderFlex` (un widget privé en ajoute un) : à compter par objet de rendu quand les références
+du Mac seront refaites ; le nom d'une partie sans texte reste son type (`_Container2`).
 
 ### Table des noms : FlutterFlow → standard
 
@@ -1049,3 +1188,14 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   aides par sujet dans `lib/core/`. Rendu : banc des pages des deux styles identique à l'octet (110 / 110), 46 états
   identiques au pixel (`golden/widget_parity/`). Analyse standard : 5 / 56 / 1 069 → 5 / 56 / 1 025 ; T5 FlutterFlow
   identique ; `cargo test` 1274 réussis / 0 échec / 25 ignorés (T4 compris). Restent 4b à 4d et 4i (et ce que dit « Lots 4e, 4f, 4g › Reste »).
+- **Phase 4 · 4i fait, phase 4 terminée** (19/11, branche `code-propre/phase-4-regles`, mabzawork) : fusion 4b-4g
+  vérifiée et réparée (banc des pages du style standard, thème en getters) ; `const` partout où Dart l'accepte
+  (`prefer_const_constructors` 3 381 → 0), 42 pages et composants en `StatelessWidget`, gros `build` découpés
+  (plus de 60 lignes : 55 → 12), état limité à ce qui sert, minuteur d'action périodique annulé dans `dispose`,
+  `RadioGroup`. Style standard : 5 erreurs (code de l'utilisateur de `tasks`), 56 avertissements (tous du code de
+  l'utilisateur ou des médias absents), infos 266 → 211.
+  Rendu : banc des pages standard contre FlutterFlow 110 / 110 images identiques (109 relevés identiques, le 110ᵉ ne
+  diffère que par un débordement compté une fois de plus, voir 4i), 60 / 60 états de `golden/widget_parity/` ;
+  `flutter build web` OK sur les 11 projets (`tasks` sans sa ligne fautive). T5 FlutterFlow identique à l'octet, son
+  analyse inchangée ; `cargo test` 1288 réussis / 0 échec / 25 ignorés (T4 compris). Restent les infos du générateur
+  (`use_build_context_synchronously` 88…, voir « Lot 4i »), `flutter build apk` non lancé, puis les phases 5 et 6.
