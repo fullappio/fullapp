@@ -1463,9 +1463,26 @@ sans parties sorties ni `StatelessWidget`) ; les références `golden/widgets/` 
 
 **Comment le rendu a été vérifié (mabzawork, Linux) :**
 
-{PAGES}
+1. *Banc des pages, l'app d'avant la bascule contre celle d'après* : avant toute modification (`cd13ce4`), le banc a
+   été passé en style standard (`PAGES_CODE_STYLE=standard`) et ses images et relevés de boîtes gardés à part
+   (`PAGES_REFS`, `flutter test --update-goldens`) ; puis repassé sur l'état final, même chose. **110 images et 110
+   relevés de boîtes (et d'erreurs) identiques à l'octet** sur les 11 projets, iPhone et Pixel : ni la bascule, ni la
+   garde `mounted`, ni les corrections d'analyse (Switch, couleurs du calendrier en `withAlpha`, Expandable sans
+   `Container`, structures…) ne changent ce que l'app dessine.
+2. *Le canevas* : le même banc dessine aussi chaque page avec le canevas, qui lisait jusqu'ici le code des widgets avec
+   les noms FlutterFlow (le style par défaut des projets) et les lit maintenant avec les noms standards. **110 images et
+   110 relevés de boîtes du canevas identiques à l'octet**, et le tableau des scores (`pages.md`) identique : le canevas
+   ne change pas.
+3. *`golden/widget_parity/`* : 60 états sur 60 identiques au pixel (inchangé), plus le contrôle négatif et les deux
+   tests de la garde `mounted` (63 tests).
 
-**Compilation :** {BUILD}
+**Compilation** (`golden/build_web.sh`, `flutter build web` en release, mabzawork, le banc T7 tournait en même temps) :
+10 projets sur 11 OK (ai_small 43 s, custom_sample 61 s, kitchen_sink 80 s, medica 41 s, online_actions 105 s,
+rendez_vous 59 s, sample 54 s, tiny 51 s, travel_app 40 s, vocostar 81 s) ; `tasks` échoue seulement sur la ligne
+fautive voulue de son code personnalisé (`è¨olpèok`) et compile sans elle (42 s). 11 min 22 s en tout. Vérification du
+code personnalisé (phase 3) : `a_type_error_in_a_custom_action_is_found_without_run` réussi (7,9 s) ;
+`--check-custom-code … --force` : vocostar 0 erreur (6,1 s), medica 0, custom_sample 0, tasks ses 5 erreurs de la
+ligne 8. `flutter build apk` n'a pas été lancé (pas de SDK Android sur mabzawork).
 
 **Banc T7 :** {T7}
 
