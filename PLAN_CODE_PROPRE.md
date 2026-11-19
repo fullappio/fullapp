@@ -1033,12 +1033,90 @@ main.
 - ☐ La sortie propre est celle par défaut ; les références T5 sont refaites une fois, avec la décision écrite.
 - ☐ L'ancienne sortie et les fichiers `flutter_flow_*.dart` embarqués sont supprimés.
 - ☐ Recherche finale : aucun `FF…`, `ff…`, `FlutterFlow…` ni `flutter_flow…` dans le code exporté des 11 projets.
-- ☐ Le produit : nom du programme, titres de fenêtres, icône, dossier de réglages (avec reprise des réglages
-  existants), noms des outils MCP, textes d'aide, `AGENTS.md`.
-- ☐ Les instructions données à l'IA (`src/dsl/README.md`, modèles de custom code) citent les nouveaux noms.
+- ☑ Le produit : nom du programme, titres de fenêtres, icône, dossier de réglages (avec reprise des réglages
+  existants), noms des outils MCP, textes d'aide, `AGENTS.md` (19/11, branche `code-propre/phase-6-fullapp` : voir
+  « Phase 6, partie produit » ci-dessous).
+- ☐ Les instructions données à l'IA (`src/dsl/README.md`, modèles de custom code) citent les nouveaux noms. Le nom
+  du produit est fait (AGENTS.md, CLAUDE.md, GEMINI.md, `fullapp/README.md`, `dsl/README.md`, FORMATS.md, outils
+  MCP) ; les noms du code personnalisé dans les modèles restent à la phase 5.
 - ☐ Le banc IA (T7) est repassé pour comparer avant et après : réussite, essais, temps, tokens.
 
 **Terminé quand :** la recherche finale ne trouve rien et toutes les portes sont vertes.
+
+### Phase 6, partie produit (faite le 19/11, branche `code-propre/phase-6-fullapp`, mabzawork)
+
+Le logiciel s'appelle **FullApp** (fullapp.dev). Le nom, le site et les dossiers sont dans `src/brand.rs`.
+
+- **Ce que voit la personne** : titre de la fenêtre (`FullApp`), fenêtre de l'agent (`FullApp AI Agent`), aperçu Dart,
+  accueil (page Resources : « Learn FullApp », Documentation → fullapp.dev/docs, Community → fullapp.dev/community,
+  Desktop apps → fullapp.dev ; « Online at fullapp.dev »), les textes où « FlutterFlow Studio » désignait notre
+  logiciel (modèles, widgets intégrés, réglages, déploiement, inspecteur, courbes d'animation, code personnalisé),
+  messages d'erreur (« saved by a newer version of FullApp »), le nom des appels d'outils dans le chat
+  (`FullApp · Add Page`). La marque en haut à gauche de l'éditeur et l'icône par défaut d'un projet étaient la marque
+  de FlutterFlow (`\u{e9ba}` de sa police) : c'est maintenant celle de FullApp (`brand::paint_mark`).
+- **Icône** : l'ancienne montrait le « F » de FlutterFlow (et l'initiale de l'ancien nom) : remplacée. Nouvelle
+  marque : un écran fait de blocs, le premier sur toute la largeur (« Full »), deux tuiles dessous (« App »).
+  `assets/icon/*.svg` → PNG 16 à 1024, `fullapp.icns`, `fullapp.ico`, les quatre icônes du Dock (`assets/dock/`, clair,
+  sombre, bêta) par `cargo test write_the_icons -- --ignored` ; `assets/icon/fullapp.desktop` pour Linux ; icône et
+  `app_id` `fullapp` de la fenêtre sous Linux et Windows. Le dépôt n'a pas de bundle macOS, de DMG ni d'installeur :
+  le jour où il y en aura, ils prennent `fullapp.icns` / `fullapp.ico` et le nom `FullApp`.
+- **Le programme** : paquet et binaire `fullapp` (Cargo.toml, `default-run`) ; golden/*.sh, run.py, agent_pages.py,
+  README des bancs, AGENTS.md, MECHANICS.md, AUDIT.md (commandes) ; variables d'environnement `FLOWCRAFT_*` →
+  `FULLAPP_*` (bancs et tests).
+- **Les données, sans rien perdre** (`brand::migrate_user_data`, au lancement de l'interface, pas pour une capture) :
+
+  | Avant | Après |
+  |---|---|
+  | `~/Library/Application Support/FlowCraft Studio/` (projets sur Mac, SDK Flutter téléchargés, vérifications) | `~/Library/Application Support/FullApp/` |
+  | `~/.flowcraft-studio/` (projets hors Mac) | `~/.fullapp/` |
+  | `~/Library/Caches/flowcraft-studio/` (polices, assets FlutterFlow) | `~/Library/Caches/fullapp/` |
+  | `~/FlowCraft Projects/<paquet>/` (code de Local Run et de l'agent) | `~/FullApp Projects/<paquet>/` |
+  | réglages eframe (`app.ron`) : `Application Support/FlowCraft-Studio`, `~/.local/share/flowcraftstudio`, `%APPDATA%\FlowCraft Studio` | `Application Support/FullApp`, `~/.local/share/fullapp`, `%APPDATA%\FullApp` |
+  | clé `flowcraft.agent_window_decorations` | `fullapp.agent_window_decorations` |
+  | dans un dossier de code : `flowcraft/` (projet de l'agent, `dsl/`, `skills/`) et `.flowcraft/` (`generated.json`, `owner`…) | `fullapp/`, `.fullapp/` |
+  | archive exportée : `flowcraftFormat` | `fullappFormat` (l'ancienne clé est lue) |
+
+  Décisions : un dossier est **déplacé** (pas copié) quand le nouveau n'existe pas ; si les deux existent, ce qui
+  manque au nouveau y est déplacé et rien n'est écrasé (le reste demeure dans l'ancien). Un **lien** du nom ancien
+  vers le nouveau est laissé (Mac, Linux) : un chemin enregistré ailleurs (configuration d'agent, `package_config` de
+  Flutter, réglage de Local Run) marche encore. Les chemins enregistrés dans `app.ron` et `dashboard.json` (projets
+  épinglés) sont réécrits. Un dossier de code est renommé à son premier usage (`brand::migrate_folder` : dossier de
+  Local Run, tour de l'agent, export, serveur MCP) ; un dossier d'agent ancien est lu tel quel par `--check-dart` /
+  `--apply-dart`. FullApp ne range aucune clé dans le trousseau (il y lit seulement celle de Claude Code). Les
+  blocs écrits par une ancienne version dans les fichiers natifs (`FLOWCRAFT FILE SETTINGS`, `<!-- FlowCraft
+  permissions -->`, `# FlowCraft permission handlers`, `<!-- FlowCraft AdMob -->`) sont retirés et remplacés, pas
+  doublés ; un AGENTS.md / CLAUDE.md / GEMINI.md ancien a sa partie retrouvée par ses anciennes lignes, et
+  `.gemini/settings.json` est réécrit. Tests : `brand::tests`, `ai_builder::tests::agent_files_of_the_earlier_name_are_rewritten`,
+  `project_yaml::tests::an_archive_of_the_earlier_name_is_read_back`.
+- **L'IA** : serveur MCP `fullapp` (était `flutterflow_ai`, le nom de celui de FlutterFlow) ; règle par défaut
+  `mcp(fullapp/*)`. Les noms des outils ne portaient pas l'ancien nom (inchangés). **Alias jusqu'à la prochaine
+  version** : une règle enregistrée `mcp(flutterflow_ai/*)` (dans les projets existants, dont `rendez_vous`) autorise
+  `fullapp` ; un appel `mcp__flutterflow_ai__…` est lu comme `fullapp` (`mcp::OLD_SERVER`, `ai_builder::mcp_alias`) ;
+  le binaire `flowcraft-studio` (`src/bin_earlier_name.rs`) lance `fullapp` avec les mêmes arguments, pour une
+  configuration MCP écrite à la main avec l'ancien programme. À retirer à la version suivante.
+- **Le code exporté** : `Names::STANDARD.product` était déjà `FullApp` ; les marqueurs des fichiers natifs disent
+  `FULLAPP FILE SETTINGS` ; la base SQLite copiée sur l'appareil s'appelle `app.db` (était `flowcraft.db` ; copie en
+  lecture seule de `assets/database.db`, rien n'est perdu). Références T5 refaites pour ces deux raisons seulement.
+- **Ce qui garde l'ancien nom** (liste vérifiée par `brand::tests::the_earlier_name_is_only_where_it_must_stay`, qui
+  refuse aussi « FlutterFlow Studio » pour notre logiciel) : `src/brand.rs` (les anciens dossiers à reprendre),
+  `src/bin_earlier_name.rs` (alias), dans `ai_builder.rs` les instructions des anciennes versions (reconnues pour être
+  réécrites), dans `project_settings.rs` / `file_editor.rs` les anciens marqueurs retirés, dans `project_yaml*.rs` la clé
+  `flowcraftFormat` lue, dans `dsl/workspace.rs` l'ancien dossier d'agent lu ; le projet FlutterFlow réel « FlowCraft
+  chasse bugs » (nom de paquet, `model.rs`, `diagnostics.rs`) ; le texte des codes-barres des bancs T6 et des
+  panneaux (`FlowCraft-128`, `FLOWCRAFT-42`), dessiné dans les références faites sur le Mac ; l'historique (plans,
+  rapports, résultats du banc T7). `brand::tests::what_is_written_for_the_person_and_the_agent_has_no_earlier_name`
+  vérifie qu'un dossier de tour d'agent (code exporté dans les deux styles compris) et les références T5 n'ont aucun
+  « FlowCraft ».
+- **Ce que fait la personne sur le Mac** : refaire les captures qui montrent le nom ou la marque : l'audit
+  (`./target/debug/fullapp --audit shots/audit` : marque en haut à gauche de l'éditeur, accueil, page Resources,
+  icône par défaut des projets, titre de fenêtre), `--screenshot`, les captures du banc des panneaux qui montrent la
+  barre du haut, et vérifier l'icône du Dock (clair, sombre). Les références T6 (`golden/canvas/`) et du banc des pages
+  (`golden/pages/`) ne montrent pas le nom du produit : rien à refaire. Au premier lancement de FullApp, ses données
+  sont reprises (message sur la sortie d'erreur) ; vérifier que les projets récents et épinglés s'ouvrent.
+- **Décisions laissées simples** : les liens « Docs » des réglages restent vers docs.flutterflow.io (ils documentent
+  les mêmes fonctions ; fullapp.dev n'a pas encore ces pages) ; la valeur par défaut d'un Barcode reste
+  `https://flutterflow.io/` (celle de l'original ; un ancien projet sans valeur garde son rendu) ; le style d'export
+  « FlutterFlow » garde son nom (il désigne la sortie de l'original, supprimée par la bascule de cette phase).
 
 ---
 
@@ -1051,6 +1129,9 @@ main.
 | `FFFFFF` | C'est une couleur |
 | L'avis de licence de `language_flags.dart` (« modified by FlutterFlow, Inc. ») | Un avis de licence ne se retire pas |
 | Les commentaires qui citent l'original comme source d'une mesure | Ils documentent d'où vient une valeur |
+| Les textes sur les services en ligne de FlutterFlow (compte, serveurs, Dynamic Links, GitHub App, Marketplace, Designer, IA en ligne, « Installed by FlutterFlow Studio ») | Ils désignent le logiciel et les services d'origine, pas notre produit |
+| Les liens « Docs » vers docs.flutterflow.io, la valeur par défaut du Barcode `https://flutterflow.io/` | Voir « Phase 6, partie produit » |
+| `flutterflow_ai`, ancien nom du serveur MCP | Alias jusqu'à la prochaine version |
 
 ## Ordre et risques
 
@@ -1119,3 +1200,13 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   aides par sujet dans `lib/core/`. Rendu : banc des pages des deux styles identique à l'octet (110 / 110), 46 états
   identiques au pixel (`golden/widget_parity/`). Analyse standard : 5 / 56 / 1 069 → 5 / 56 / 1 025 ; T5 FlutterFlow
   identique ; `cargo test` 1274 réussis / 0 échec / 25 ignorés (T4 compris). Restent 4b à 4d et 4i (et ce que dit « Lots 4e, 4f, 4g › Reste »).
+- **Phase 6 · partie produit : faite** (19/11, branche `code-propre/phase-6-fullapp`, mabzawork) : le logiciel
+  s'appelle FullApp (fullapp.dev) partout où la personne et l'agent le lisent ; paquet et binaire `fullapp` (alias
+  `flowcraft-studio`) ; nouvelle icône ; données de l'ancien nom reprises au lancement (déplacées, lien laissé, rien
+  écrasé) ; serveur MCP `fullapp` (alias `flutterflow_ai` jusqu'à la prochaine version). Portes : `cargo test` 1292
+  réussis / 0 échec / 27 ignorés (T4 compris) ; T5 dans les deux styles OK, analyse sans erreur du générateur ni compte
+  en hausse ; références T5 refaites pour deux raisons seulement (marqueurs `FULLAPP FILE SETTINGS`, `app.db`).
+  Vérifié à la main : `flowcraft-studio --check-dart flowcraft/dsl` sur un ancien dossier d'agent, et
+  `flowcraft-studio --mcp-server` qui le renomme en `fullapp/`. À refaire sur le Mac : les captures qui montrent le
+  nom ou la marque (voir « Phase 6, partie produit »). Restent de la phase 6 : la bascule de la sortie, la recherche
+  finale dans le code exporté et le banc T7.
