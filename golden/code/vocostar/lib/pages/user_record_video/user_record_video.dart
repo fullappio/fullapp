@@ -148,7 +148,7 @@ class _RecordContainer extends StatelessWidget {
                   padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
                 ),
-                icon: Icon(FontAwesomeIcons.redoAlt.data, color: context.appColors.secondaryText, size: 16.0),
+                icon: Icon(FontAwesomeIcons.rotateRight.data, color: context.appColors.secondaryText, size: 16.0),
                 loadingColor: context.appColors.secondaryText,
                 child: Text(AppLocalizations.of(context)!.reset, style: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText)),
               )),

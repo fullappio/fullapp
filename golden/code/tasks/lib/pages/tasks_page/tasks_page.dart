@@ -35,6 +35,7 @@ class _TasksPageState extends State<TasksPage> {
     for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       await actions.customAction1(context);
+      if (!mounted) return;
       await actions.customAction1(context);
     });
   }

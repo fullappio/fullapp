@@ -2,6 +2,4 @@
 error expected_token 1
 error illegal_character 3
 error undefined_identifier 1
-info type_literal_in_constant_pattern 1
-info use_build_context_synchronously 1
 warning dead_code 1

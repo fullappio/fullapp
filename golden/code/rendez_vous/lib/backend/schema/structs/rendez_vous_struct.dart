@@ -5,14 +5,13 @@ class RendezVousStruct {
     String? telephone,
     String? email,
     String? service,
-    DateTime? date,
+    this.date,
     String? heure,
     String? notes,
   }) : _nom = nom,
         _telephone = telephone,
         _email = email,
         _service = service,
-        _date = date,
         _heure = heure,
         _notes = notes;
 
@@ -36,10 +35,8 @@ class RendezVousStruct {
   set service(String? val) => _service = val;
   bool hasService() => _service != null;
 
-  DateTime? _date;
-  DateTime? get date => _date;
-  set date(DateTime? val) => _date = val;
-  bool hasDate() => _date != null;
+  DateTime? date;
+  bool hasDate() => date != null;
 
   String? _heure;
   String get heure => _heure ?? '';
@@ -67,7 +64,7 @@ class RendezVousStruct {
         'telephone': _telephone,
         'email': _email,
         'service': _service,
-        'date': _date,
+        'date': date,
         'heure': _heure,
         'notes': _notes,
       };

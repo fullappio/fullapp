@@ -71,7 +71,7 @@ class HeaderMedia extends StatelessWidget {
                     ),
                     alignment: const AlignmentDirectional(1.0, 0.0),
                     child:
-                      Icon(FontAwesomeIcons.solidWindowClose.data, color: const Color(0xFFFFFFFF), size: 24.0),
+                      Icon(FontAwesomeIcons.solidRectangleXmark.data, color: const Color(0xFFFFFFFF), size: 24.0),
                   ),
                 ],
               ),

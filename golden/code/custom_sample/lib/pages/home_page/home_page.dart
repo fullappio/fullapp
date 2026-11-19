@@ -39,7 +39,7 @@ class HomePage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('${functions.greeting('Ada')}',
+              Text(functions.greeting('Ada'),
                 style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               const SizedBox(width: 280.0, height: 90.0, child:
@@ -63,9 +63,10 @@ class _TesterLActionButton extends StatelessWidget {
     return SizedBox(height: 40.0, child: FullButton(
       onPressed: () async {
         final actionResult = await actions.uppercaseMessage(context, 'Test réussi');
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${actionResult}'), duration: const Duration(milliseconds: 4000)),
+          SnackBar(content: Text(actionResult.toString()), duration: const Duration(milliseconds: 4000)),
         );
       },
       style: ElevatedButton.styleFrom(

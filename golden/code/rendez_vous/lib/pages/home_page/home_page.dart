@@ -311,27 +311,25 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildShownWhenThePlaceholder(BuildContext context) {
-    return Container(
-      child: ExpandableNotifier(
-        controller: _expandableControllers['321'] ??= ExpandableController(initialExpanded: false),
-        child: ExpandablePanel(
-          header: Text(AppLocalizations.of(context)!.expandableHeader, style: context.appTextStyles.titleMedium),
-          collapsed: Container(),
-          expanded: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _buildShownWhenTheWrap(context),
-            ],
-          ),
-          theme: const ExpandableThemeData(
-            tapHeaderToExpand: true,
-            tapBodyToExpand: false,
-            tapBodyToCollapse: false,
-            headerAlignment: ExpandablePanelHeaderAlignment.center,
-            hasIcon: true,
-            expandIcon: Icons.expand_more,
-            collapseIcon: Icons.expand_less,
-          ),
+    return ExpandableNotifier(
+      controller: _expandableControllers['321'] ??= ExpandableController(initialExpanded: false),
+      child: ExpandablePanel(
+        header: Text(AppLocalizations.of(context)!.expandableHeader, style: context.appTextStyles.titleMedium),
+        collapsed: Container(),
+        expanded: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _buildShownWhenTheWrap(context),
+          ],
+        ),
+        theme: const ExpandableThemeData(
+          tapHeaderToExpand: true,
+          tapBodyToExpand: false,
+          tapBodyToCollapse: false,
+          headerAlignment: ExpandablePanelHeaderAlignment.center,
+          hasIcon: true,
+          expandIcon: Icons.expand_more,
+          collapseIcon: Icons.expand_less,
         ),
       ),
     );
@@ -382,72 +380,72 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildShownWhenTheConditionalBuilder(BuildContext context) {
     return [
-                                                                                                                Text(AppLocalizations.of(context)!.shownWhenTheCondition,
-                                                                                                                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                                                                                                                ),
-                                                                                                                Form(
-                                                                                                                  key: _formKeys['333'] ??= GlobalKey<FormState>(),
-                                                                                                                  autovalidateMode: AutovalidateMode.disabled,
-                                                                                                                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                                                                                    children: <Widget>[
-                                                                                                                      _buildTextField(context),
-                                                                                                                      TextFormField(
-                                                                                                                        initialValue: (_values['331'] ?? '').toString(),
-                                                                                                                        focusNode: _focus['331'],
-                                                                                                                        onChanged: (v) async {
+                                                                                                              Text(AppLocalizations.of(context)!.shownWhenTheCondition,
+                                                                                                                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                                                                                                              ),
+                                                                                                              Form(
+                                                                                                                key: _formKeys['333'] ??= GlobalKey<FormState>(),
+                                                                                                                autovalidateMode: AutovalidateMode.disabled,
+                                                                                                                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                                                                                  children: <Widget>[
+                                                                                                                    _buildTextField(context),
+                                                                                                                    TextFormField(
+                                                                                                                      initialValue: (_values['331'] ?? '').toString(),
+                                                                                                                      focusNode: _focus['331'],
+                                                                                                                      onChanged: (v) async {
     safeSetState(() { _values['331'] = v; });
     },
-                                                                                                                        obscureText: false,
-                                                                                                                        decoration: InputDecoration(
-                                                                                                                          labelText: AppLocalizations.of(context)!.email,
-                                                                                                                          labelStyle: context.appTextStyles.labelMedium,
-                                                                                                                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                          filled: true,
-                                                                                                                          fillColor: context.appColors.secondaryBackground,
-                                                                                                                        ),
-                                                                                                                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                                                                                                                      obscureText: false,
+                                                                                                                      decoration: InputDecoration(
+                                                                                                                        labelText: AppLocalizations.of(context)!.email,
+                                                                                                                        labelStyle: context.appTextStyles.labelMedium,
+                                                                                                                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                        filled: true,
+                                                                                                                        fillColor: context.appColors.secondaryBackground,
                                                                                                                       ),
-                                                                                                                      SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
-                                                                                                                        onPressed: () async {
-                                                                                                                        },
-                                                                                                                        style: ElevatedButton.styleFrom(
-                                                                                                                          backgroundColor: context.appColors.primary,
-                                                                                                                          foregroundColor: const Color(0xFFFFFFFF),
-                                                                                                                          elevation: 0.0,
-                                                                                                                          padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                                                                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                        ),
-                                                                                                                        child: Text(AppLocalizations.of(context)!.submit, style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))),
-                                                                                                                      )),
-                                                                                                                      ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-                                                                                                                        child:
-                                                                                                                          const SizedBox(),
+                                                                                                                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                                                                                                                    ),
+                                                                                                                    SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
+                                                                                                                      onPressed: () async {
+                                                                                                                      },
+                                                                                                                      style: ElevatedButton.styleFrom(
+                                                                                                                        backgroundColor: context.appColors.primary,
+                                                                                                                        foregroundColor: const Color(0xFFFFFFFF),
+                                                                                                                        elevation: 0.0,
+                                                                                                                        padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                                                                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                                                                                                       ),
-                                                                                                                    ].divide(const SizedBox(height: 12.0)),
-                                                                                                                  ),
+                                                                                                                      child: Text(AppLocalizations.of(context)!.submit, style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))),
+                                                                                                                    )),
+                                                                                                                    ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+                                                                                                                      child:
+                                                                                                                        const SizedBox(),
+                                                                                                                    ),
+                                                                                                                  ].divide(const SizedBox(height: 12.0)),
                                                                                                                 ),
-                                                                                                              ][0];
+                                                                                                              ),
+                                                                                                            ][0];
   }
 
   Widget _buildTextField(BuildContext context) {
     return TextFormField(
-                                                                                                                        initialValue: (_values['330'] ?? '').toString(),
-                                                                                                                        focusNode: _focus['330'],
-                                                                                                                        onChanged: (v) async {
+                                                                                                                      initialValue: (_values['330'] ?? '').toString(),
+                                                                                                                      focusNode: _focus['330'],
+                                                                                                                      onChanged: (v) async {
     safeSetState(() { _values['330'] = v; });
     },
-                                                                                                                        obscureText: false,
-                                                                                                                        decoration: InputDecoration(
-                                                                                                                          labelText: AppLocalizations.of(context)!.name,
-                                                                                                                          labelStyle: context.appTextStyles.labelMedium,
-                                                                                                                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                          filled: true,
-                                                                                                                          fillColor: context.appColors.secondaryBackground,
-                                                                                                                        ),
-                                                                                                                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                                                                                                                      );
+                                                                                                                      obscureText: false,
+                                                                                                                      decoration: InputDecoration(
+                                                                                                                        labelText: AppLocalizations.of(context)!.name,
+                                                                                                                        labelStyle: context.appTextStyles.labelMedium,
+                                                                                                                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                        filled: true,
+                                                                                                                        fillColor: context.appColors.secondaryBackground,
+                                                                                                                      ),
+                                                                                                                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                                                                                                                    );
   }
 
   Widget _buildNamePaginatedDataTable(BuildContext context) {
@@ -484,7 +482,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
       dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-        color: MaterialStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
+        color: WidgetStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
         selected: selected,
         onSelectChanged: onSelectChanged,
         cells: [

@@ -408,7 +408,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  dynamic _authUserData = null;
+  dynamic _authUserData;
   dynamic get authUserData => _authUserData;
   set authUserData(dynamic value) {
     _authUserData = value;
@@ -510,7 +510,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  dynamic _appPaywall = null;
+  dynamic _appPaywall;
   dynamic get appPaywall => _appPaywall;
   set appPaywall(dynamic value) {
     _appPaywall = value;

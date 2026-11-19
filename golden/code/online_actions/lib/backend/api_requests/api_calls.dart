@@ -128,7 +128,7 @@ class ChatStreamCall {
       headers: const {
         'Content-Type': 'application/json',
       },
-      body: '{"prompt": "${prompt}"}',
+      body: '{"prompt": "$prompt"}',
       decodeJson: true,
       cache: false,
       isStreamingApi: true,

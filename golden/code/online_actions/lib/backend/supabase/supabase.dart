@@ -12,7 +12,7 @@ class SupaFlow {
   static User? get currentUser => client.auth.currentUser;
   static Future<void> initialize() async {
     if (projectUrl.isEmpty || publicKey.isEmpty) { throw StateError('Set Supabase URL and public key for this environment.'); }
-    await Supabase.initialize(url: projectUrl, anonKey: publicKey, postgrestOptions: const PostgrestClientOptions(schema: schema));
+    await Supabase.initialize(url: projectUrl, publishableKey: publicKey, postgrestOptions: const PostgrestClientOptions(schema: schema));
   }
   static SupabaseQueryBuilder table(String name) => client.from(name);
   static Future<AuthResponse> signIn(String email, String password) => client.auth.signInWithPassword(email: email, password: password);

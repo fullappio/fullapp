@@ -23,6 +23,7 @@ Future<String?> callAiAgent({
     'responseType': responseType,
   });
   if (response['error'] != null || response['text'] == null) {
+    if (!context.mounted) return null;
     _error(context, response['error'] ?? 'The AI agent did not answer.');
     return null;
   }
@@ -32,6 +33,7 @@ Future<String?> callAiAgent({
 Future<String?> _media(BuildContext context, String function, Map<String, dynamic> input) async {
   final response = await makeCloudCall(function, input);
   if (response['error'] != null || response['url'] == null) {
+    if (!context.mounted) return null;
     _error(context, response['error'] ?? 'The agent did not answer.');
     return null;
   }
@@ -52,6 +54,7 @@ Future<String?> callTtsAgent({required BuildContext context, required String tex
 Future<String?> callSttAgent({required BuildContext context, required String audioUrl}) async {
   final response = await makeCloudCall('transcribeAudio', {'audioUrl': audioUrl});
   if (response['error'] != null || response['text'] == null) {
+    if (!context.mounted) return null;
     _error(context, response['error'] ?? 'The agent did not answer.');
     return null;
   }

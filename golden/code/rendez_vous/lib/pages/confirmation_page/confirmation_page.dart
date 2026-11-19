@@ -60,7 +60,7 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
               _buildSwitchListTile2(context),
               Switch.adaptive(value: (_values['354'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['354'] = v; });
-}, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
               const SizedBox(width: 220.0, height: 100.0, child:
                 custom_widgets.CustomWidget1(width: 220.0, height: 100.0),
               ),

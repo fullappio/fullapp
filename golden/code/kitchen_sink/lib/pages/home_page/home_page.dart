@@ -293,7 +293,7 @@ class _HomePageState extends State<HomePage> {
                       child:
                         SizedBox(),
                     ),
-                    BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: const Color(0x00000000), drawText: true),
+                    BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: const Color(0x00000000), drawText: true),
                     const _Tooltip(),
                     [
                       Container(),
@@ -321,7 +321,7 @@ class _HomePageState extends State<HomePage> {
                     _buildCheckboxListTile2(context),
                     Switch.adaptive(value: (_values['171'] as bool? ?? true), onChanged: (v) async {
     safeSetState(() { _values['171'] = v; });
-    }, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
+    }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
                     _buildSwitchListTile2(context),
                     FullRadioButton(options: ['Option 1', 'Option 2', 'Option 3'].toList(), onChanged: (val) async {
     safeSetState(() { _values['173'] = val; });
@@ -452,26 +452,24 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildExpandable(BuildContext context) {
-    return Container(
-      child: ExpandableNotifier(
-        controller: _expandableControllers['57'] ??= ExpandableController(initialExpanded: false),
-        child: ExpandablePanel(
-          header: Text('Expandable header', style: context.appTextStyles.titleMedium),
-          collapsed: Container(),
-          expanded: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-            ],
-          ),
-          theme: const ExpandableThemeData(
-            tapHeaderToExpand: true,
-            tapBodyToExpand: false,
-            tapBodyToCollapse: false,
-            headerAlignment: ExpandablePanelHeaderAlignment.center,
-            hasIcon: true,
-            expandIcon: Icons.expand_more,
-            collapseIcon: Icons.expand_less,
-          ),
+    return ExpandableNotifier(
+      controller: _expandableControllers['57'] ??= ExpandableController(initialExpanded: false),
+      child: ExpandablePanel(
+        header: Text('Expandable header', style: context.appTextStyles.titleMedium),
+        collapsed: Container(),
+        expanded: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+          ],
+        ),
+        theme: const ExpandableThemeData(
+          tapHeaderToExpand: true,
+          tapBodyToExpand: false,
+          tapBodyToCollapse: false,
+          headerAlignment: ExpandablePanelHeaderAlignment.center,
+          hasIcon: true,
+          expandIcon: Icons.expand_more,
+          collapseIcon: Icons.expand_less,
         ),
       ),
     );
@@ -654,7 +652,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
       dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-        color: MaterialStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
+        color: WidgetStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
         selected: selected,
         onSelectChanged: onSelectChanged,
         cells: [
@@ -697,7 +695,7 @@ class _HomePageState extends State<HomePage> {
             label: 'Delete',
             backgroundColor: context.appColors.error,
             icon: Icons.delete_outline_rounded,
-            onPressed: (_) { print('SlidableActionWidget pressed ...'); },
+            onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
           ),
         ],
       ),
@@ -881,15 +879,19 @@ class _HomePageState extends State<HomePage> {
         final appState = context.read<AppState>();
         // ignore: unused_local_variable
         final apiResult = await ApiClient.call('GET', 'https://', body: '');
+        if (!context.mounted) return;
         context.pushNamed(HomePage.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
         context.safePop();
         await launchURL('https://');
         scaffoldKey.currentState!.openDrawer();
         if (scaffoldKey.currentState!.isDrawerOpen || scaffoldKey.currentState!.isEndDrawerOpen) {
+          if (!context.mounted) return;
           Navigator.pop(context);
         }
+        if (!context.mounted) return;
         await showModalBottomSheet(isScrollControlled: true, isDismissible: true, context: context, builder: (context) => const SheetBody());
         await launchMap(location: const LatLng(48.8566, 2.3522), title: '',);
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Saved!'), duration: Duration(milliseconds: 4000)),
@@ -903,6 +905,7 @@ class _HomePageState extends State<HomePage> {
             actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: const Text('Ok'))],
           ),
         );
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         var confirmDialogResponse = await showDialog<bool>(
           context: context,
@@ -915,11 +918,14 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ) ?? false;
+        if (!context.mounted) return;
         await showDialog(
           context: context,
           builder: (alertDialogContext) => AlertDialog(title: const Text('Info'), content: const Text(''), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: const Text('Ok'))]),
         );
+        if (!context.mounted) return;
         await showDialog(barrierDismissible: true, context: context, builder: (dialogContext) => const Dialog(child: SheetBody()));
+        if (!context.mounted) return;
         Navigator.pop(context);
         // Page View: no page view selected
         // Carousel: no carousel selected
@@ -937,8 +943,10 @@ class _HomePageState extends State<HomePage> {
         pageCount = pageCount + 1;
         safeSetState(() {});
         safeSetState(() {});
+        if (!context.mounted) return;
         setDarkModeSetting(context, ThemeMode.dark);
         await setAppLanguage(context, 'en');
+        if (!context.mounted) return;
         setTextScaleFactorSetting(context, 1.0);
         if (isiOS) { FlutterAppBadger.updateBadgeCount(0); }
         await Future.delayed(const Duration(milliseconds: 1000));
@@ -946,12 +954,14 @@ class _HomePageState extends State<HomePage> {
         HapticFeedback.lightImpact();
         if (!kIsWeb) { await Permission.camera.request(); }
         debugPrint('');
-        SemanticsService.announce('', TextDirection.ltr);
+        if (!context.mounted) return;
+        SemanticsService.sendAnnouncement(View.of(context), '', TextDirection.ltr);
         _eventSubscriptions['Page']?.cancel();
         await launchUrl(Uri(scheme: 'tel', path: '',));
         await launchUrl(Uri(scheme: 'mailto', path: '', query: {'subject': '', 'body': '',}.entries.map((MapEntry<String, String> e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}').join('&'),));
         if (isiOS) { await launchUrl(Uri.parse("sms:${''}&body=${Uri.encodeComponent('')}")); }
         else { await launchUrl(Uri(scheme: 'sms', path: '', queryParameters: const <String, String>{'body': '',},)); }
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final datePicked = await showDatePicker(context: context, initialDate: getCurrentTimestamp, firstDate: DateTime(1900), lastDate: DateTime(2050));
         periodicTimers['periodicAction']?.cancel();
@@ -961,11 +971,11 @@ class _HomePageState extends State<HomePage> {
         final scannedCode = await FlutterBarcodeScanner.scanBarcode('#C62828', 'Cancel', true, ScanMode.QR,);
         // ignore: unused_local_variable
         bool biometricVerified = false;
-        final _localAuth = LocalAuthentication();
-        bool _isBiometricSupported = await _localAuth.isDeviceSupported();
-        bool canCheckBiometrics = await _localAuth.canCheckBiometrics;
-        if (_isBiometricSupported && canCheckBiometrics) {
-          try { biometricVerified = await _localAuth.authenticate(localizedReason: ''); } on PlatformException { biometricVerified = false; }
+        final localAuth = LocalAuthentication();
+        bool isBiometricSupported = await localAuth.isDeviceSupported();
+        bool canCheckBiometrics = await localAuth.canCheckBiometrics;
+        if (isBiometricSupported && canCheckBiometrics) {
+          try { biometricVerified = await localAuth.authenticate(localizedReason: ''); } on PlatformException { biometricVerified = false; }
           safeSetState(() {});
         }
         await downloadFile(filename: 'file.pdf', url: 'https://',);
@@ -975,6 +985,7 @@ class _HomePageState extends State<HomePage> {
         soundPlayer?.stop();
         safeSetState(() { _signatures['']?.clear(); });
         appAudioRecorder ??= AudioRecorder();
+        if (!context.mounted) return;
         await startAudioRecording(context, audioRecorder: appAudioRecorder!,);
         // ignore: unused_local_variable
         String? recordedAudio;
@@ -983,15 +994,16 @@ class _HomePageState extends State<HomePage> {
         // ignore: unused_local_variable
         final currentPageLink = (() {
           final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
-          return '' + uri.path +
-              (uri.hasQuery ? '?${uri.query}' : '') +
-              (uri.hasFragment ? '#${uri.fragment}' : '');
+          return '${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
         })();
+        if (!context.mounted) return;
         await actions.uppercaseMessage(context, 'All widgets');
         functions.greeting('Ada');
+        if (!context.mounted) return;
         await action_blocks.myActionBlock(context,);
         // Execute Callback: onSubmit (a component's callback parameter)
         if ((appState.flag == true) || (appState.count > 1)) {
+          if (!context.mounted) return;
           context.safePop();
         } else if (appState.count == 0) {
           await Future.delayed(const Duration(milliseconds: 10));
@@ -1010,7 +1022,7 @@ class _HomePageState extends State<HomePage> {
         ]);
         try {
           await Future.delayed(const Duration(milliseconds: 1));
-        } catch (e) {
+        } catch (_) {
         }
       },
       style: ElevatedButton.styleFrom(

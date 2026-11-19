@@ -126,7 +126,7 @@ class _FullAdBannerState extends State<FullAdBanner> {
             height: height.toInt(),
             width: width.toInt(),
           )
-        : await AdSize.getAnchoredAdaptiveBannerAdSize(
+        : await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
             Orientation.portrait,
             (width ?? MediaQuery.sizeOf(context).width).truncate(),
           );

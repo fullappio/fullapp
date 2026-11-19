@@ -42,7 +42,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
   String currentMediaName = '';
   String currentMediaImage = 'false';
   String currentMedia = '';
-  dynamic selectMedia = null;
+  dynamic selectMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +107,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
             scrollDirection: Axis.horizontal,
             children:
               (() {
-                final items304 = (((() { final dynamic v_userListVocal = userListVocal; return (v_userListVocal); })()) as List? ?? const []);
+                final items304 = (((() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })()) as List? ?? const []);
                 return List<Widget>.generate(items304.length, (userVocalIndex) {
                   // ignore: unused_local_variable
                   final userVocal = items304[userVocalIndex];
@@ -239,7 +239,7 @@ class _NameRow extends StatelessWidget {
                     ),
                   ),
                   Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                    Icon(FontAwesomeIcons.plusCircle.data, color: context.appColors.primary, size: 24.0),
+                    Icon(FontAwesomeIcons.circlePlus.data, color: context.appColors.primary, size: 24.0),
                   ),
                 ],
               ),

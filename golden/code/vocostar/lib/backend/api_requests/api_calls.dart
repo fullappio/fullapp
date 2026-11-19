@@ -82,10 +82,10 @@ class PostUserVocalsCall {
       method: 'POST',
       url: 'https://api.vocostar.com/users/vocals',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
         'Content-Type': 'application/json',
       },
-      body: '{\n  "refs": "${refs}",\n  "language": "${language}"\n}',
+      body: '{\n  "refs": "$refs",\n  "language": "$language"\n}',
       decodeJson: true,
       cache: false,
     );
@@ -101,9 +101,9 @@ class GetUserMediasCall {
   }) async {
     return ApiManager.makeApiCall(
       method: 'GET',
-      url: 'https://api.vocostar.com/users/medias?media_type=${mediaType}&job=${job}&id=${id}',
+      url: 'https://api.vocostar.com/users/medias?media_type=$mediaType&job=$job&id=$id',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,
@@ -120,9 +120,9 @@ class GetAppBoardCall {
   }) async {
     return ApiManager.makeApiCall(
       method: 'GET',
-      url: 'https://api.vocostar.com/app/board?space=${space}',
+      url: 'https://api.vocostar.com/app/board?space=$space',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,
@@ -142,10 +142,10 @@ class PostUserMediaCall {
       method: 'POST',
       url: 'https://api.vocostar.com/users/medias',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
         'Content-Type': 'application/json',
       },
-      body: '{\n  "vocal_id": "${vocalId}",\n  "vocal_type": "${vocalType}",\n  "media_type": "${mediaType}",\n  "input": ${input}\n}',
+      body: '{\n  "vocal_id": "$vocalId",\n  "vocal_type": "$vocalType",\n  "media_type": "$mediaType",\n  "input": $input\n}',
       decodeJson: true,
       cache: false,
     );
@@ -160,7 +160,7 @@ class AuthLogoutCall {
       method: 'POST',
       url: 'https://api.vocostar.com/auth/logout',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
         'Content-Type': 'application/json',
       },
       body: '{\n  "refresh_token": "",\n  "all": false\n}',
@@ -178,7 +178,7 @@ class GetAppQuestionsCall {
       method: 'GET',
       url: 'https://api.vocostar.com/app/questions',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,
@@ -194,7 +194,7 @@ class GetUserVocalsCall {
       method: 'GET',
       url: 'https://api.vocostar.com/users/vocals',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,
@@ -210,9 +210,9 @@ class GetAppVocalsCall {
   }) async {
     return ApiManager.makeApiCall(
       method: 'GET',
-      url: 'https://api.vocostar.com/app/vocals?is_online=${isOnline}&id=${id}',
+      url: 'https://api.vocostar.com/app/vocals?is_online=$isOnline&id=$id',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,
@@ -230,9 +230,9 @@ class GetAppCategoriesCall {
   }) async {
     return ApiManager.makeApiCall(
       method: 'GET',
-      url: 'https://api.vocostar.com/app/categories?question_name=${questionName}&app_page=${appPage}',
+      url: 'https://api.vocostar.com/app/categories?question_name=$questionName&app_page=$appPage',
       headers: {
-        'Authorization': 'Bearer ${bearerAuth}',
+        'Authorization': 'Bearer $bearerAuth',
       },
       decodeJson: true,
       cache: false,

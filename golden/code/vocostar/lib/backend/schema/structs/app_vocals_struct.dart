@@ -14,7 +14,7 @@ class AppVocalsStruct {
     String? audioUnlock,
     String? audioAudio,
     String? audioText,
-    DateTime? createdAt,
+    this.createdAt,
   }) : _id = id,
         _name = name,
         _displayName = displayName,
@@ -27,8 +27,7 @@ class AppVocalsStruct {
         _audioVideo = audioVideo,
         _audioUnlock = audioUnlock,
         _audioAudio = audioAudio,
-        _audioText = audioText,
-        _createdAt = createdAt;
+        _audioText = audioText;
 
   String? _id;
   String get id => _id ?? '';
@@ -95,10 +94,8 @@ class AppVocalsStruct {
   set audioText(String? val) => _audioText = val;
   bool hasAudioText() => _audioText != null;
 
-  DateTime? _createdAt;
-  DateTime? get createdAt => _createdAt;
-  set createdAt(DateTime? val) => _createdAt = val;
-  bool hasCreatedAt() => _createdAt != null;
+  DateTime? createdAt;
+  bool hasCreatedAt() => createdAt != null;
 
 
   static AppVocalsStruct fromMap(Map<String, dynamic> data) => AppVocalsStruct(
@@ -132,7 +129,7 @@ class AppVocalsStruct {
         'audio_unlock': _audioUnlock,
         'audio_audio': _audioAudio,
         'audio_text': _audioText,
-        'created_at': _createdAt,
+        'created_at': createdAt,
       };
 
   dynamic operator [](String key) => toMap()[key];

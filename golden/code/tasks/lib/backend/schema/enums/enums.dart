@@ -15,10 +15,8 @@ extension EnumListExtensions<T extends Enum> on Iterable<T> {
 }
 
 T? deserializeEnum<T>(String? value) {
-  switch (T) {
-    case (Status1):
-      return Status1.values.deserialize(value) as T?;
-    default:
-      return null;
+  if (T == Status1) {
+    return Status1.values.deserialize(value) as T?;
   }
+  return null;
 }

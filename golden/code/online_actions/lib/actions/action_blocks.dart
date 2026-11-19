@@ -7,7 +7,7 @@ Future onChunk(BuildContext context, {dynamic data}) async {
 }
 
 Future onStreamError(BuildContext context, {dynamic data}) async {
-  debugPrint('Stream error: ${data}');
+  debugPrint('Stream error: $data');
 }
 
 Future onStreamClosed(BuildContext context, {dynamic data}) async {

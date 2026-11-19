@@ -33,7 +33,7 @@ class _ActionsPageState extends State<ActionsPage> {
     for (final node in _focus.values) { node.dispose(); }
     super.dispose();
   }
-  dynamic currentOwner = null;
+  dynamic currentOwner;
 
   @override
   void initState() {
@@ -176,6 +176,7 @@ class _ActionsPageState extends State<ActionsPage> {
         {
         final user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);
         if (user == null) { return; }
+        if (!context.mounted) return;
         context.goNamed(HomePage.routeName);
         }
         {
@@ -183,25 +184,32 @@ class _ActionsPageState extends State<ActionsPage> {
         final user = await authManager.createAccountWithEmail(context, 'ada@example.com', 'secret',);
         if (user == null) { return; }
         }
-        if ('ada@example.com'.isEmpty) { showSnackbar(context, 'Email required!',); return; }
+        if ('ada@example.com'.isEmpty) { if (!context.mounted) return; showSnackbar(context, 'Email required!',); return; }
+        if (!context.mounted) return;
         await authManager.resetPassword(email: 'ada@example.com', context: context,);
         {
         const phoneNumberVal = '+33600000000';
-        if (phoneNumberVal.isEmpty || !phoneNumberVal.startsWith('+')) { showSnackbar(context, 'Phone Number is required and has to start with +.',); return; }
-        await authManager.beginPhoneAuth(context: context, phoneNumber: phoneNumberVal, onCodeSent: (context) async { context.goNamed(ActionsPage.routeName); },);
+        if (phoneNumberVal.isEmpty || !phoneNumberVal.startsWith('+')) { if (!context.mounted) return; showSnackbar(context, 'Phone Number is required and has to start with +.',); return; }
+        if (!context.mounted) return;
+        await authManager.beginPhoneAuth(context: context, phoneNumber: phoneNumberVal, onCodeSent: (context) async { if (!context.mounted) return; context.goNamed(ActionsPage.routeName); },);
         }
         {
         const smsCodeVal = '123456';
-        if (smsCodeVal.isEmpty) { showSnackbar(context, 'Enter SMS verification code.',); return; }
+        if (smsCodeVal.isEmpty) { if (!context.mounted) return; showSnackbar(context, 'Enter SMS verification code.',); return; }
+        if (!context.mounted) return;
         final phoneVerifiedUser = await authManager.verifySmsCode(context: context, smsCode: smsCodeVal,);
         if (phoneVerifiedUser == null) { return; }
+        if (!context.mounted) return;
         context.goNamed(HomePage.routeName);
         }
         await authManager.updateEmail(email: 'new@example.com', context: context,);
         safeSetState(() {});
+        if (!context.mounted) return;
         await authManager.updatePassword(newPassword: 'newsecret', context: context,);
+        if (!context.mounted) return;
         await authManager.deleteUser(context);
         await authManager.signOut();
+        if (!context.mounted) return;
         context.goNamed(HomePage.routeName);
       },
       style: ElevatedButton.styleFrom(
@@ -226,11 +234,14 @@ class _ActionsPageState extends State<ActionsPage> {
         safeSetState(() { _values['9401'] = 'Typed'; _values['9401#'] = ((_values['9401#'] as int?) ?? 0) + 1; });
         safeSetState(() { _values.remove('9401'); _values['9401#'] = ((_values['9401#'] as int?) ?? 0) + 1; _values.remove('9402'); });
         safeSetState(() { _values['9402'] = <String>['One', 'Two']; });
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final colorPicked = await showFFColorPicker(context, currentColor: const Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: context.appColors.primaryText, secondaryTextColor: context.appColors.secondaryText, backgroundColor: context.appColors.secondaryBackground, primaryButtonBackgroundColor: context.appColors.primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
+        if (!context.mounted) return;
         walkthroughControllers['intro'] = createIntroWalkthrough(context);
         walkthroughControllers['intro']?.show(context: context);
         await moveGoogleMap('9404', const LatLng(48.8566, 2.3522), zoom: 12.0,);
+        if (!context.mounted) return;
         setTextScaleFactorSetting(context, 1.2);
         if (isiOS) { FlutterAppBadger.updateBadgeCount(3); }
       },
@@ -253,16 +264,19 @@ class _ActionsPageState extends State<ActionsPage> {
         logFirebaseEvent('button_clicked');
         String uploadedFileUrl = '';
         {
+        if (!context.mounted) return;
         final selectedMedia = await selectMediaWithSourceBottomSheet(context: context, allowPhoto: true, allowVideo: false,);
         if (selectedMedia != null && selectedMedia.every((m) => validateFileFormat(m.storagePath, context))) {
+          if (!context.mounted) return;
           showUploadMessage(context, 'Uploading file...', showLoading: true,);
           var downloadUrls = <String>[];
-          try { downloadUrls = (await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList(); } finally { ScaffoldMessenger.of(context).hideCurrentSnackBar(); }
-          if (downloadUrls.length == selectedMedia.length) { uploadedFileUrl = downloadUrls.first; safeSetState(() => uploadedFileUrls['uploadedFileUrl'] = uploadedFileUrl); showUploadMessage(context, 'Success!',); } else { showUploadMessage(context, 'Failed to upload data',); return; }
+          try { downloadUrls = (await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList(); } finally { if (context.mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar(); }
+          if (downloadUrls.length == selectedMedia.length) { uploadedFileUrl = downloadUrls.first; safeSetState(() => uploadedFileUrls['uploadedFileUrl'] = uploadedFileUrl); if (!context.mounted) return; showUploadMessage(context, 'Success!',); } else { if (!context.mounted) return; showUploadMessage(context, 'Failed to upload data',); return; }
         }
         }
         safeSetState(() { uploadedFileUrls.clear(); });
         appAudioRecorder ??= AudioRecorder();
+        if (!context.mounted) return;
         await startAudioRecording(context, audioRecorder: appAudioRecorder!,);
         // ignore: unused_local_variable
         String? recordedAudio;
@@ -396,20 +410,22 @@ class _IntegrationsButton extends StatelessWidget {
         String paymentId = '';
         {
         final paymentResponse = await processStripePayment(context, amount: 1000.0, currency: 'usd', customerEmail: 'ada@example.com', description: '', allowGooglePay: false, allowApplePay: false, themeStyle: ThemeMode.system,);
-        if (paymentResponse.paymentId == null && paymentResponse.errorMessage != null) { showSnackbar(context, 'Error: ${paymentResponse.errorMessage}',); }
+        if (paymentResponse.paymentId == null && paymentResponse.errorMessage != null) { if (!context.mounted) return; showSnackbar(context, 'Error: ${paymentResponse.errorMessage}',); }
         paymentId = paymentResponse.paymentId ?? '';
         }
         // ignore: unused_local_variable
         String transactionId = '';
         {
-        if (kIsWeb) { showSnackbar(context, 'Payments not yet supported on web.'); return; }
+        if (kIsWeb) { if (!context.mounted) return; showSnackbar(context, 'Payments not yet supported on web.'); return; }
         const transacAmount = 10.0;
         final dropInRequest = BraintreeDropInRequest(cardEnabled: true, clientToken: braintreeClientToken(), collectDeviceData: true, paypalRequest: BraintreePayPalRequest(amount: transacAmount.toString(), currencyCode: 'USD', displayName: 'Payment',),);
         final dropInResult = await BraintreeDropIn.start(dropInRequest);
         if (dropInResult == null) { return; }
+        if (!context.mounted) return;
         showSnackbar(context, 'Processing payment...', duration: 10,);
         final paymentResponse = await processBraintreePayment(transacAmount, dropInResult.paymentMethodNonce.nonce, dropInResult.deviceData,);
-        if (paymentResponse.errorMessage != null) { showSnackbar(context, 'Error: ${paymentResponse.errorMessage}'); return; }
+        if (paymentResponse.errorMessage != null) { if (!context.mounted) return; showSnackbar(context, 'Error: ${paymentResponse.errorMessage}'); return; }
+        if (!context.mounted) return;
         showSnackbar(context, 'Success!');
         transactionId = paymentResponse.transactionId!;
         }
@@ -421,16 +437,22 @@ class _IntegrationsButton extends StatelessWidget {
         admob.loadInterstitialAd('ca-app-pub-1/2', 'ca-app-pub-1/2', true,);
         final interstitialAdSuccess = await admob.showInterstitialAd();
         if (!interstitialAdSuccess) { debugPrint('The interstitial ad could not be shown.'); }
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final geminiResponse = await geminiGenerateText(context, 'Hello',);
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final agentResponse = await callAiAgent(context: context, prompt: 'Hello', threadId: 'default', agentCloudFunctionName: 'aiAgentHelper', provider: 'OPENAI', responseType: 'TEXT',);
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final generatedImage = await callImageGenAgent(context: context, prompt: 'A cat',) ?? '';
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final generatedVideo = await callVideoGenAgent(context: context, prompt: 'A cat',) ?? '';
+        if (!context.mounted) return;
         final result = await callTtsAgent(context: context, text: 'Hello',) ?? '';
         if (result.isNotEmpty) { final ttsPlayer = AudioPlayer(); await ttsPlayer.setUrl(result); await ttsPlayer.play(); }
+        if (!context.mounted) return;
         // ignore: unused_local_variable
         final transcript = await callSttAgent(context: context, audioUrl: 'https://example.com/audio.m4a',) ?? '';
       },

@@ -32,6 +32,7 @@ Future<String?> geminiGenerateText(
     return response.text;
   } catch (e) {
     if (context.mounted) {
+      if (!context.mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
     return null;
@@ -50,6 +51,7 @@ Future<String?> geminiCountTokens(
     return response.totalTokens.toString();
   } catch (e) {
     if (context.mounted) {
+      if (!context.mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
     return null;

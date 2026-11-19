@@ -65,7 +65,7 @@ class _MenuBottomState extends State<MenuBottom> {
                     children: <Widget>[
                       Switch.adaptive(value: (_values['242'] as bool? ?? true), onChanged: (v) async {
     safeSetState(() { _values['242'] = v; });
-    }, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
+    }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
                       Expanded(flex: 1, child:
                         ButtonSettings(text: AppLocalizations.of(context)!.settings, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
                       ),

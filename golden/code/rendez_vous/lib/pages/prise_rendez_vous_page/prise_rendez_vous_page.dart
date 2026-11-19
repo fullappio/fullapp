@@ -286,7 +286,7 @@ safeSetState(() { _values['581'] = c; });
         ),
       ],
       dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-        color: MaterialStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
+        color: WidgetStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
         selected: selected,
         onSelectChanged: onSelectChanged,
         cells: [

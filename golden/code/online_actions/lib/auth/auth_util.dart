@@ -33,6 +33,7 @@ class FirebaseAuthManager {
       }
       return user;
     } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return null;
       _error(context, e);
       return null;
     }
@@ -69,6 +70,7 @@ class FirebaseAuthManager {
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
     } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
       _error(context, e);
       return;
     }
@@ -80,6 +82,7 @@ class FirebaseAuthManager {
     try {
       await FirebaseAuth.instance.currentUser?.verifyBeforeUpdateEmail(email);
     } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
       _error(context, e);
     }
   }
@@ -88,6 +91,7 @@ class FirebaseAuthManager {
     try {
       await FirebaseAuth.instance.currentUser?.updatePassword(newPassword);
     } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
       _error(context, e);
       return;
     }
@@ -99,6 +103,7 @@ class FirebaseAuthManager {
     try {
       await FirebaseAuth.instance.currentUser?.delete();
     } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
       _error(context, e);
     }
   }
