@@ -966,6 +966,25 @@ main.
 
 **Terminé quand :** VocoStar, avec ses custom actions, est exporté en style standard, compile et tourne.
 
+### Mesures et preuves (mabzawork, Flutter 3.38.9, deux autres agents compilaient en même temps)
+
+- VocoStar (format 5) ouvert : **36 fichiers sur 37 réécrits, 284 changements** — `FFAppState()` → `AppState.instance`
+  (107), `FFAppConstants` → `AppConstants` (20), `FlutterFlowTheme.of(…)` → `context.appColors` / `appTextStyles` /
+  `AppThemeNames` (20), imports `/flutter_flow/` → `/core/` (137) ; **aucun nom restant** (aucun diagnostic) ; relu
+  après enregistrement, le projet garde ses custom actions avec les nouveaux noms et ne réécrit plus rien
+  (`an_older_project_opens_with_the_standard_names_once`). medica : DemoField (`FFAppState()`), aucun reste.
+- T5 : **les deux styles identiques à l'octet** à leurs références, sans les refaire (la réécriture standard donne le
+  même code que la réécriture à l'export ; la réécriture inverse redonne exactement l'ancien code), analyse sans
+  erreur du générateur ni compte en hausse.
+- `CODE_STYLE=standard golden/build_web.sh` : vocostar OK (101 s), custom_sample OK (53 s), tasks échoue seulement sur
+  sa ligne fautive volontaire et compile sans elle (50 s).
+- Vérification de la phase 3 (`--check-custom-code … --code-style standard|flutterflow --force`) : vocostar 0
+  erreur (10,5 s à froid / 6,5 s), custom_sample 0, medica 0, tasks ses 5 erreurs de la ligne 8 seulement, dans les
+  deux styles ; `a_type_error_in_a_custom_action_is_found_without_run` réussi.
+- Bouton : un projet d'essai (tiny + un widget avec deux `FFButtonWidget`) — le bouton sans `await` devient un
+  `ElevatedButton.icon` avec son style et compile (`flutter analyze` : 0 erreur, standard et FlutterFlow) ; celui
+  dont la roue peut se voir reste et a son diagnostic (en standard il ne compile pas, comme avant la phase).
+
 ### Comment la réécriture décide (décisions, 19/11, branche `code-propre/phase-5-code-perso`)
 
 **Où.** `codegen::custom_rewrite` : `to_standard` (FlutterFlow → standard, avec la liste de ce qui change),
@@ -1020,6 +1039,10 @@ main.
   « View Boilerplate », les imports d'une fonction) prennent la table standard quel que soit le style. L'IA lit les
   noms à écrire dans `get_project` (« Custom code … is standard Flutter whatever the style: … ») et dans
   `flowcraft/README.md` (`custom_code[]`).
+- **L'autre Dart que l'utilisateur édite** : la section `main()` de `lib/main.dart` déverrouillée dans le File
+  Explorer suit la même règle (réécrite à l'ouverture, redite en noms FlutterFlow par l'export FlutterFlow, ses
+  restes dans les diagnostics, l'instantané pris au déverrouillage en noms standards). Les autres fichiers du File
+  Explorer (manifestes, Gradle, plist, Swift, Kotlin) ne sont pas du Dart de l'app.
 - **Lignes des erreurs d'analyse** (phase 3) : en style standard, l'export retire les imports inutiles et en ajoute
   (lots 4a, 4f-4g), et la ligne d'une erreur ne tombait plus sur la bonne ligne de l'éditeur. `sources::line_origins`
   retrouve chaque ligne exportée dans le code du projet.
@@ -1112,3 +1135,10 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   aides par sujet dans `lib/core/`. Rendu : banc des pages des deux styles identique à l'octet (110 / 110), 46 états
   identiques au pixel (`golden/widget_parity/`). Analyse standard : 5 / 56 / 1 069 → 5 / 56 / 1 025 ; T5 FlutterFlow
   identique ; `cargo test` 1274 réussis / 0 échec / 25 ignorés (T4 compris). Restent 4b à 4d et 4i (et ce que dit « Lots 4e, 4f, 4g › Reste »).
+- **Phase 5 · Le code personnalisé suit : terminée** (19/11, branche `code-propre/phase-5-code-perso`, mabzawork) : le
+  code personnalisé (et `main()` déverrouillé) est réécrit en noms et formes standards à l'ouverture d'un ancien
+  projet (format 6) et à l'import FlutterFlow, montré une fois avec Annuler ; ce qui n'est pas certain reste et devient
+  un diagnostic situé ; l'export FlutterFlow redit les noms de FlutterFlow (exact) ; modèles et instructions de l'IA
+  en noms standards. VocoStar : 36 fichiers, 284 changements, aucun reste ; `flutter build web` standard OK sur
+  vocostar et custom_sample (tasks : sa seule ligne fautive). Portes : `cargo test` 1289 réussis / 0 échec /
+  25 ignorés ; T5 identique dans les deux styles sans refaire de référence ; vérification de la phase 3 sans erreur.
