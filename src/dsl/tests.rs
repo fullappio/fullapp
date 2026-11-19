@@ -670,3 +670,45 @@ fn widget_values_and_animations_through_the_commands() {
     assert!(ok && report.contains("Nothing to apply"), "{report}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Flutter's forms (PLAN_CODE_PROPRE.md, phase 0) read as the format's: the same page either way.
+#[test]
+fn flutter_forms_read_as_the_format() {
+    let mut p = small_project();
+    p.app_state = vec![crate::model::Variable::new("count", crate::model::VarType::Integer, "0"), crate::model::Variable::new("dark", crate::model::VarType::Boolean, "false")];
+    let mut target = Page::new("Details");
+    target.id = 77;
+    p.pages.push(target);
+    let page = |widgets: &str| {
+        let text = format!("Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [{widgets}]))");
+        let (page, _) = page_from_dart(&text, &p, Some(12)).unwrap_or_else(|e| panic!("{widgets}\n{}", errors_text(&e)));
+        page
+    };
+    let same = |flutter: &str, format: &str| {
+        let (a, b) = (page(flutter), page(format));
+        assert!(a == b, "{flutter}\n{}\n---\n{format}\n{}", page_to_dart(&p, &a), page_to_dart(&p, &b));
+    };
+    same("Text('Hi', id: 1, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red))", "Text(id: 1, text: 'Hi', fontSize: 18, fontWeight: 700, color: '#F44336')");
+    same("Text('Hi', id: 1, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center)", "Text(id: 1, text: 'Hi', themeStyle: 'Title Large', textAlign: 'center')");
+    same("Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', padding: [16, 0, 16, 0])");
+    same("Center(child: Icon(Icons.home, id: 1, color: Theme.of(context).colorScheme.primary))", "Icon(id: 1, icon: 'home', color: 'Primary', spec: {'align_self': '0,0'})");
+    same("Expanded(flex: 2, child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', flex: 2)");
+    same("SizedBox(width: 120, child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', width: 120, width_mode: 'Fixed')");
+    same("Container(id: 1, color: Color(0x80FF0000), padding: EdgeInsets.all(8), child: Text('Hi', id: 2))", "Container(id: 1, fillColor: '#80FF0000', padding: [8, 8, 8, 8], children: [Text(id: 2, text: 'Hi')])");
+    same("FilledButton(id: 5, onPressed: () => context.pushNamed('Details'), child: Text('Go'))", "Button(id: 5, text: 'Go', flows: [{'trigger': 'OnTap', 'actions': [{'NavigateTo': {'page': 77}}]}])");
+    same("TextButton(id: 5, onPressed: () { context.read<AppState>().count++; context.pop(); }, child: Text('Go'))",
+        "Button(id: 5, text: 'Go', fillColor: null, color: 'Primary', flows: [{'trigger': 'OnTap', 'actions': [{'UpdateAppState': {'variable': 'count', 'op': 'Increment', 'value': '1'}}, 'NavigateBack']}])");
+    same("Switch(id: 5, value: context.watch<AppState>().dark, onChanged: (v) => context.read<AppState>().dark = v)",
+        "Switch(id: 5, bindings: {'checked': {'source': 'AppState', 'name': 'dark'}}, flows: [{'trigger': 'OnToggledOn', 'actions': [{'UpdateAppState': {'variable': 'dark', 'op': 'Set', 'value': 'true'}}]}, {'trigger': 'OnToggledOff', 'actions': [{'UpdateAppState': {'variable': 'dark', 'op': 'Set', 'value': 'false'}}]}])");
+    same("GestureDetector(onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved!'))), child: Text('Hi', id: 1))",
+        "Text(id: 1, text: 'Hi', flows: [{'trigger': 'OnTap', 'actions': [{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}]}])");
+    // What the builder can't keep is said where it is, with what to write.
+    let errors = |widgets: &str| {
+        let text = format!("Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [{widgets}]))");
+        page_from_dart(&text, &p, Some(12)).err().map(|e| errors_text(&e)).unwrap_or_default()
+    };
+    assert!(errors("Text(count > 0 ? 'Some' : 'None')").contains("a condition (a ? b : c)"));
+    assert!(errors("FilledButton(onPressed: () => context.pushNamed('Nowhere'), child: Text('Go'))").contains("no page is named 'Nowhere'"));
+    assert!(errors("FilledButton(onPressed: () { if (true) context.pop(); }, child: Text('Go'))").contains("`if` in an action"));
+    assert!(errors("FilledButton(onPressed: () => context.read<AppState>().cuont = 1, child: Text('Go'))").contains("did you mean count?"));
+}
