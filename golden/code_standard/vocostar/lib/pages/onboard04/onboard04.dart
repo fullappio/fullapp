@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard05/onboard05.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 /// Notifications
 class Onboard04 extends StatefulWidget {
@@ -55,8 +54,6 @@ class _Onboard04State extends State<Onboard04> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -70,7 +67,7 @@ class _Onboard04State extends State<Onboard04> {
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
           iconTheme: IconThemeData(color: Color(0xFF000000)),
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -106,11 +103,11 @@ class _Onboard04State extends State<Onboard04> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(AppLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
+                        Text(AppLocalizations.of(context)!.x,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
+                        Text(AppLocalizations.of(context)!.x,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                         ),
                       ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                     ),
@@ -128,16 +125,16 @@ class _Onboard04State extends State<Onboard04> {
                     onPressed: () async {
                       context.pushNamed(Onboard05.routeName);
                     },
-                    text: AppLocalizations.of(context).getText('txt_a09c121fddea4dc5', fallback: 'Maybe Later', variables: {}),
+                    text: AppLocalizations.of(context)!.maybeLater,
                     options: FullButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
                       width: MediaQuery.sizeOf(context).width * 1.00,
                       height: 40.0,
                       padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                      color: AppTheme.of(context).secondaryBackground,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText, fontSize: 18.0),
+                      color: context.appColors.secondaryBackground,
+                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 18.0),
                       elevation: 0.0,
-                      borderSide: BorderSide(color: AppTheme.of(context).accent1, width: 1.0),
+                      borderSide: BorderSide(color: context.appColors.accent1, width: 1.0),
                       borderRadius: BorderRadius.circular(10.0),
                     ),
                   ),
@@ -145,15 +142,15 @@ class _Onboard04State extends State<Onboard04> {
                     onPressed: () async {
                       context.pushNamed(Onboard05.routeName);
                     },
-                    text: AppLocalizations.of(context).getText('txt_f0561c87ea5f069e', fallback: 'Enable Notifications', variables: {}),
+                    text: AppLocalizations.of(context)!.enableNotifications,
                     icon: Icon(FontAwesomeIcons.solidBell.data, size: 24.0),
                     options: FullButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
                       width: MediaQuery.sizeOf(context).width * 1.00,
                       height: 60.0,
                       padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                      color: AppTheme.of(context).primary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0),
+                      color: context.appColors.primary,
+                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0),
                       elevation: 0.0,
                       borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
                       borderRadius: BorderRadius.circular(10.0),

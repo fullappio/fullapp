@@ -40,9 +40,9 @@ class _ButtonSettingsState extends State<ButtonSettings> {
       width: double.infinity,
       height: 50.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
         borderRadius: BorderRadius.circular(10.0),
-        border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 1.0)),
+        border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 1.0)),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
       child:
@@ -53,16 +53,16 @@ class _ButtonSettingsState extends State<ButtonSettings> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child:
-                Icon((<String, IconData>{'input_rounded': Icons.input_rounded, 'fas:language:f1ab': FontAwesomeIcons.language.data, 'fas:solidFileAlt:f15c': FontAwesomeIcons.solidFileAlt.data, 'privacy_tip_outlined': Icons.privacy_tip_outlined, 'support_agent': Icons.support_agent, 'settings_sharp': Icons.settings_sharp}[(widget.firstIcon ?? '')] ?? Icons.settings_sharp), color: AppTheme.of(context).primaryText, size: 24.0),
+                Icon((<String, IconData>{'input_rounded': Icons.input_rounded, 'fas:language:f1ab': FontAwesomeIcons.language.data, 'fas:solidFileAlt:f15c': FontAwesomeIcons.solidFileAlt.data, 'privacy_tip_outlined': Icons.privacy_tip_outlined, 'support_agent': Icons.support_agent, 'settings_sharp': Icons.settings_sharp}[(widget.firstIcon ?? '')] ?? Icons.settings_sharp), color: context.appColors.primaryText, size: 24.0),
               ),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                 Text((widget.text ?? ''),
-                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
+                  style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
                 ),
               ),
               Expanded(flex: 1, child:
                 Align(alignment: AlignmentDirectional(0.9, 0.0), child:
-                  Icon((<String, IconData>{'arrow_forward_ios_rounded': Icons.arrow_forward_ios_rounded}[(widget.lastIcon ?? '')] ?? Icons.arrow_forward_ios), color: AppTheme.of(context).primaryText, size: 18.0),
+                  Icon((<String, IconData>{'arrow_forward_ios_rounded': Icons.arrow_forward_ios_rounded}[(widget.lastIcon ?? '')] ?? Icons.arrow_forward_ios), color: context.appColors.primaryText, size: 18.0),
                 ),
               ),
             ],

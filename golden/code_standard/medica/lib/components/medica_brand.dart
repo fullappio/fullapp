@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class MedicaBrand extends StatefulWidget {
@@ -48,8 +49,8 @@ class _MedicaBrandState extends State<MedicaBrand> {
           child:
             Icon(Icons.add_rounded, color: Color(0xFFFFFFFF), size: 25.0),
         ),
-        Text(AppLocalizations.of(context).getText('txt_d6112e7f7e9aead7', fallback: 'médica', variables: {}),
-          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 28.0, fontWeight: FontWeight.w600),
+        Text(AppLocalizations.of(context)!.medica,
+          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 28.0, fontWeight: FontWeight.w600),
         ),
       ].divide(SizedBox(width: 10.0)),
     );

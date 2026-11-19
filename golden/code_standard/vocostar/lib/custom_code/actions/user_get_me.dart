@@ -69,15 +69,15 @@ Future<bool> userGetMe(String? bearerToken) async {
         customCategories: extractList(data['customCategories']),
       );
 
-      AppState().authUserData = userStruct;
-      AppState().userVocals = extractList(data['customVocals']);
-      AppState().userCategories = extractList(data['customCategories']);
-      AppState().userCredits = safeInt(data['credits']);
-      AppState().userPremium = safeBool(data['premium']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
+      AppState.instance.userCredits = safeInt(data['credits']);
+      AppState.instance.userPremium = safeBool(data['premium']);
 
       debugPrint(
         '[GetMe] ✅ userId=${safeStr(data['userId'])} '
-        'vocals=${AppState().userVocals.length} '
+        'vocals=${AppState.instance.userVocals.length} '
         'credits=${safeInt(data['credits'])}',
       );
       return true;

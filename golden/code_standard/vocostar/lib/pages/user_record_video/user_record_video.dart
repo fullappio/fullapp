@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_media.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserRecordVideo extends StatefulWidget {
   const UserRecordVideo({super.key, this.vocalName, this.vocalAuVi, this.vocalImage, this.vocalType, this.vocalID, this.vocalAuUn, this.vocalAuAu, this.vocalAuTx});
@@ -66,8 +65,6 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -77,11 +74,11 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
           iconTheme: IconThemeData(color: Color(0xFFFFFFFF)),
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -106,7 +103,7 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                     ),
                   ),
                 ),
-                HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context).getText('txt_c36a8b51a75fc34c', fallback: 'video', variables: {}), vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+                HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.video2, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -141,16 +138,16 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                                               FullButton(
                                                 onPressed: () async {
                                                 },
-                                                text: AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
+                                                text: AppLocalizations.of(context)!.record,
                                                 icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
                                                 options: FullButtonOptions(
-                                                  iconColor: AppTheme.of(context).error,
+                                                  iconColor: context.appColors.error,
                                                   iconPadding: EdgeInsets.all(0.0),
                                                   width: MediaQuery.sizeOf(context).width * 1.00,
                                                   height: 60.0,
                                                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                  color: AppTheme.of(context).primary,
-                                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                                  color: context.appColors.primary,
+                                                  textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                                   elevation: 0.0,
                                                   borderRadius: BorderRadius.circular(10.0),
                                                 ),
@@ -158,15 +155,15 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                                               FullButton(
                                                 onPressed: () async {
                                                 },
-                                                text: AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
+                                                text: AppLocalizations.of(context)!.stop,
                                                 icon: Icon(Icons.stop, size: 24.0),
                                                 options: FullButtonOptions(
                                                   iconPadding: EdgeInsets.all(0.0),
                                                   width: MediaQuery.sizeOf(context).width * 1.00,
                                                   height: 60.0,
                                                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                  color: AppTheme.of(context).secondaryBackground,
-                                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryText),
+                                                  color: context.appColors.secondaryBackground,
+                                                  textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText),
                                                   elevation: 0.0,
                                                   borderRadius: BorderRadius.circular(10.0),
                                                 ),
@@ -175,12 +172,12 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                                           ),
                                           Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 0.0, 0.0), child:
                                             FullIconButton(
-                                              borderColor: AppTheme.of(context).secondaryBackground,
+                                              borderColor: context.appColors.secondaryBackground,
                                               borderWidth: 1.0,
                                               borderRadius: 10.0,
                                               buttonSize: 60.0,
-                                              fillColor: AppTheme.of(context).secondaryBackground,
-                                              icon: Icon(Icons.flip_camera_android_rounded, color: AppTheme.of(context).primaryText, size: 30.0),
+                                              fillColor: context.appColors.secondaryBackground,
+                                              icon: Icon(Icons.flip_camera_android_rounded, color: context.appColors.primaryText, size: 30.0),
                                               onPressed: () async {
                                                 await Future.delayed(const Duration(milliseconds: 500));
                                               },
@@ -199,16 +196,16 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                                         onPressed: () async {
                                           await Future.delayed(const Duration(milliseconds: 600));
                                         },
-                                        text: AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
+                                        text: AppLocalizations.of(context)!.reset,
                                         icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
                                         options: FullButtonOptions(
-                                          iconColor: AppTheme.of(context).secondaryText,
+                                          iconColor: context.appColors.secondaryText,
                                           iconPadding: EdgeInsets.all(0.0),
                                           width: 160.0,
                                           height: 60.0,
                                           padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                          color: AppTheme.of(context).secondaryBackground,
-                                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText),
+                                          color: context.appColors.secondaryBackground,
+                                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText),
                                           elevation: 0.0,
                                           borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
                                           borderRadius: BorderRadius.circular(10.0),
@@ -218,16 +215,16 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
                                         FullButton(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}),
+                                          text: AppLocalizations.of(context)!.generate2,
                                           icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
                                           options: FullButtonOptions(
-                                            iconColor: AppTheme.of(context).alternate,
+                                            iconColor: context.appColors.alternate,
                                             iconPadding: EdgeInsets.all(0.0),
                                             width: 160.0,
                                             height: 60.0,
                                             padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).primary,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                            color: context.appColors.primary,
+                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                             elevation: 0.0,
                                             borderRadius: BorderRadius.circular(10.0),
                                           ),

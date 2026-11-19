@@ -1,9 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class SavedPage extends StatefulWidget {
   const SavedPage({super.key});
@@ -46,8 +44,6 @@ class _SavedPageState extends State<SavedPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -55,11 +51,11 @@ class _SavedPageState extends State<SavedPage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('SavedPage', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('SavedPage', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -76,7 +72,7 @@ class _SavedPageState extends State<SavedPage> {
             children: <Widget>[
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 2.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 child:
@@ -94,16 +90,16 @@ class _SavedPageState extends State<SavedPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text('Item 1',
-                                  style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                  style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                 ),
                                 Text('A short description',
-                                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                 ),
                               ].divide(SizedBox(height: 4.0)),
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                        Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                       ],
                     ),
                   ),
@@ -115,7 +111,7 @@ class _SavedPageState extends State<SavedPage> {
               )),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 2.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 child:
@@ -138,23 +134,23 @@ class _SavedPageState extends State<SavedPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text('Item 2',
-                                  style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                  style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                 ),
                                 Text('A short description',
-                                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                 ),
                               ].divide(SizedBox(height: 4.0)),
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                        Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                       ],
                     ),
                   ),
               ),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 2.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 child:
@@ -177,23 +173,23 @@ class _SavedPageState extends State<SavedPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text('Item 3',
-                                  style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                  style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                 ),
                                 Text('A short description',
-                                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                 ),
                               ].divide(SizedBox(height: 4.0)),
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                        Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                       ],
                     ),
                   ),
               ),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 2.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 child:
@@ -216,23 +212,23 @@ class _SavedPageState extends State<SavedPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text('Item 4',
-                                  style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                  style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                 ),
                                 Text('A short description',
-                                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                 ),
                               ].divide(SizedBox(height: 4.0)),
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                        Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                       ],
                     ),
                   ),
               ),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 2.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 child:
@@ -255,16 +251,16 @@ class _SavedPageState extends State<SavedPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text('Item 5',
-                                  style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                  style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                 ),
                                 Text('A short description',
-                                  style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                  style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                 ),
                               ].divide(SizedBox(height: 4.0)),
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                        Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                       ],
                     ),
                   ),

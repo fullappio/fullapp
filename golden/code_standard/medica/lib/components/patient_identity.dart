@@ -1,6 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/app_state.dart';
+import 'package:provider/provider.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class PatientIdentity extends StatefulWidget {
@@ -32,6 +34,8 @@ class _PatientIdentityState extends State<PatientIdentity> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final patientName = context.select<AppState, String>((s) => s.patientName);
+
     return
     Row(
       mainAxisSize: MainAxisSize.max,
@@ -47,8 +51,8 @@ class _PatientIdentityState extends State<PatientIdentity> {
           ),
           alignment: AlignmentDirectional(0.0, 0.0),
           child:
-            Text(AppLocalizations.of(context).getText('txt_090f3207b5a6b762', fallback: 'CD', variables: {}),
-              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
+            Text(AppLocalizations.of(context)!.cd,
+              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
             ),
         ),
         Column(
@@ -56,11 +60,11 @@ class _PatientIdentityState extends State<PatientIdentity> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(AppLocalizations.of(context).getText('txt_ebb5b16c3f2c8201', fallback: '${AppState().patientName}', variables: {'patientName': (AppState().patientName).toString()}),
-              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 13.0, fontWeight: FontWeight.w600),
+            Text(AppLocalizations.of(context)!.patientName(patientName.toString()),
+              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 13.0, fontWeight: FontWeight.w600),
             ),
-            Text(AppLocalizations.of(context).getText('txt_9470975a2210931b', fallback: 'Espace patient', variables: {}),
-              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+            Text(AppLocalizations.of(context)!.espacePatient,
+              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
             ),
           ].divide(SizedBox(height: 3.0)),
         ),

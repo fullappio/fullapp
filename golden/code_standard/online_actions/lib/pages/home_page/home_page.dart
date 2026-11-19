@@ -1,12 +1,10 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/actions/action_blocks.dart' as action_blocks;
 import '/pages/chat_room/chat_room.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -53,8 +51,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -62,11 +58,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -79,7 +75,7 @@ class _HomePageState extends State<HomePage> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ClipRect(child: Signature(controller: _signatures['9201'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppTheme.of(context).primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
+            ClipRect(child: Signature(controller: _signatures['9201'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
             FullButton(
               onPressed: () async {
                 AddNumbersCloudFunctionCallResponse sum;
@@ -122,8 +118,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -144,8 +140,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -177,8 +173,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -192,8 +188,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -213,8 +209,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -232,8 +228,8 @@ class _HomePageState extends State<HomePage> {
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),

@@ -51,7 +51,7 @@ class _TasksPageState extends State<TasksPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final doneCount = context.select<AppState, int>((s) => s.doneCount);
 
     return GestureDetector(
       onTap: () {
@@ -60,11 +60,11 @@ class _TasksPageState extends State<TasksPage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('My Tasks', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('My Tasks', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -78,8 +78,8 @@ class _TasksPageState extends State<TasksPage> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('${AppState().doneCount} done today',
-                style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+              Text('$doneCount done today',
+                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
               ),
               Material(color: Colors.transparent, child:
               CheckboxListTile(
@@ -87,11 +87,11 @@ class _TasksPageState extends State<TasksPage> {
                 onChanged: (v) async {
 safeSetState(() { _values['119'] = v; });
 },
-                title: Text('Buy groceries', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text('Today', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                activeColor: AppTheme.of(context).primary,
-                checkColor: AppTheme.of(context).info,
-                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                title: Text('Buy groceries', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text('Today', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                activeColor: context.appColors.primary,
+                checkColor: context.appColors.info,
+                side: BorderSide(width: 2, color: context.appColors.alternate),
                 visualDensity: VisualDensity.compact,
                 dense: false,
                 controlAffinity: ListTileControlAffinity.trailing,
@@ -103,11 +103,11 @@ safeSetState(() { _values['119'] = v; });
                 onChanged: (v) async {
 safeSetState(() { _values['120'] = v; });
 },
-                title: Text('Call the plumber', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text('Tomorrow', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                activeColor: AppTheme.of(context).primary,
-                checkColor: AppTheme.of(context).info,
-                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                title: Text('Call the plumber', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text('Tomorrow', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                activeColor: context.appColors.primary,
+                checkColor: context.appColors.info,
+                side: BorderSide(width: 2, color: context.appColors.alternate),
                 visualDensity: VisualDensity.compact,
                 dense: false,
                 controlAffinity: ListTileControlAffinity.trailing,
@@ -118,19 +118,20 @@ safeSetState(() { _values['120'] = v; });
                 onChanged: (v) async {
 safeSetState(() { _values['121'] = v; });
 },
-                title: Text('Plan weekend', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text('Friday', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                activeColor: AppTheme.of(context).primary,
-                checkColor: AppTheme.of(context).info,
-                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                title: Text('Plan weekend', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text('Friday', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                activeColor: context.appColors.primary,
+                checkColor: context.appColors.info,
+                side: BorderSide(width: 2, color: context.appColors.alternate),
                 visualDensity: VisualDensity.compact,
                 dense: false,
                 controlAffinity: ListTileControlAffinity.trailing,
               )),
               FullButton(
                 onPressed: () async {
+                  final appState = context.read<AppState>();
                   context.pushNamed(TasksPage.routeName);
-                  AppState().doneCount = 0;
+                  appState.doneCount = 0;
                   safeSetState(() {});
                 },
                 text: 'Mark one done',
@@ -139,8 +140,8 @@ safeSetState(() { _values['121'] = v; });
                   width: double.infinity,
                   height: 48.0,
                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                  color: context.appColors.primary,
+                  textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                   elevation: 0.0,
                   borderRadius: BorderRadius.circular(12.0),
                 ),
@@ -152,17 +153,17 @@ safeSetState(() { _values['1641'] = val; });
 },
                 width: 200.0,
                 hintText: 'Please select...',
-                fillColor: AppTheme.of(context).secondaryBackground,
-                borderColor: AppTheme.of(context).alternate,
+                fillColor: context.appColors.secondaryBackground,
+                borderColor: context.appColors.alternate,
                 borderRadius: 8.0,
                 elevation: 2.0,
                 borderWidth: 0.0,
                 margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               Text('Hello World',
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               Column(
                 mainAxisSize: MainAxisSize.max,
@@ -180,19 +181,19 @@ safeSetState(() { _values['1639'] = v; });
                 obscureText: false,
                 decoration: InputDecoration(
                   labelText: 'Label here...',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               Container(
                 width: 100.0,
                 height: 100.0,
                 decoration: BoxDecoration(
-                  color: AppTheme.of(context).secondaryBackground,
+                  color: context.appColors.secondaryBackground,
                 ),
               ),
             ].divide(SizedBox(height: 8.0)),

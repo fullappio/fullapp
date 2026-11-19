@@ -4,6 +4,8 @@ import '/components/button_settings_large.dart';
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/app_state.dart';
+import 'package:provider/provider.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class MenuBottom extends StatefulWidget {
@@ -49,11 +51,14 @@ class _MenuBottomState extends State<MenuBottom> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final userCredits = context.select<AppState, int>((s) => s.userCredits);
+    final appVocals = context.select<AppState, List<dynamic>>((s) => s.appVocals);
+
     return
     Container(
       width: MediaQuery.sizeOf(context).width * 1.00,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).primaryBackground,
+        color: context.appColors.primaryBackground,
         boxShadow: [BoxShadow(blurRadius: 15.0, color: Color(0x33000000), offset: Offset(0.0, 5.0))],
         borderRadius: BorderRadius.circular(10.0),
       ),
@@ -65,7 +70,7 @@ class _MenuBottomState extends State<MenuBottom> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              ButtonSettingsLarge(textButton: AppLocalizations.of(context).getText('txt_801dbf3053a1f9e2', fallback: 'Upgrade plan', variables: {}), showLeft: true, textLeft: AppLocalizations.of(context).getText('txt_dbec36be4fdb5ac9', fallback: 'Remaining Credits : ', variables: {}), icon: 'custom:MyFlutterApp:e801:crownn', textRight: (AppState().userCredits).toString()),
+              ButtonSettingsLarge(textButton: AppLocalizations.of(context)!.upgradePlan, showLeft: true, textLeft: AppLocalizations.of(context)!.remainingCredits, icon: 'custom:MyFlutterApp:e801:crownn', textRight: (userCredits).toString()),
               Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -73,29 +78,29 @@ class _MenuBottomState extends State<MenuBottom> {
                 children: <Widget>[
                   Switch.adaptive(value: (_values['242'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['242'] = v; });
-}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
                   Expanded(flex: 1, child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_9d8b8aa2b404c2c8', fallback: 'Settings', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.settings, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                 ],
               ),
               Flexible(flex: 1, child:
-                ButtonSettings(text: AppLocalizations.of(context).getText('txt_601e64a0f149481e', fallback: 'Audio Source', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettings(text: AppLocalizations.of(context)!.audioSource, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettings(text: AppLocalizations.of(context).getText('txt_7477f6ebbf033d37', fallback: 'Audio HD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettings(text: AppLocalizations.of(context)!.audioHd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettings(text: AppLocalizations.of(context).getText('txt_d7a8a4dddb221301', fallback: 'Video Source', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettings(text: AppLocalizations.of(context)!.videoSource, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettings(text: AppLocalizations.of(context).getText('txt_f85b1268aa0aea00', fallback: 'Video HD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettings(text: AppLocalizations.of(context)!.videoHd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettings(text: AppLocalizations.of(context).getText('txt_f8807468aa2aacc3', fallback: 'Video SD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettings(text: AppLocalizations.of(context)!.videoSd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
-              Text(AppLocalizations.of(context).getText('txt_05d340d5ab9891a7', fallback: 'Generate the same AI voice change with a different voice', variables: {}),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+              Text(AppLocalizations.of(context)!.generateTheSameAi,
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
               ),
               Flexible(flex: 1, child:
                 Container(
@@ -112,7 +117,7 @@ safeSetState(() { _values['242'] = v; });
                       shrinkWrap: true,
                       scrollDirection: Axis.horizontal,
                       children: (() {
-                        final items252 = ((AppState().appVocals) as List? ?? const []);
+                        final items252 = ((appVocals) as List? ?? const []);
                         return List<Widget>.generate(items252.length, (vocalIndex) {
                           final vocal = items252[vocalIndex];
                           return [

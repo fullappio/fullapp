@@ -53,8 +53,6 @@ class _ActionsPageState extends State<ActionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -62,7 +60,7 @@ class _ActionsPageState extends State<ActionsPage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         body: SafeArea(
           top: true,
           child:
@@ -81,15 +79,15 @@ safeSetState(() { _values['9401'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: AppTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: context.appTextStyles.labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: AppTheme.of(context).secondaryBackground,
+                fillColor: context.appColors.secondaryBackground,
               ),
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
-            FullCheckboxGroup(options: ['One', 'Two'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary), uncheckedTextStyle: AppTheme.of(context).bodyMedium, activeColor: AppTheme.of(context).primary, checkboxBorderColor: AppTheme.of(context).secondaryText, checkColor: AppTheme.of(context).info, onChanged: (vals) => safeSetState(() { _values['9402'] = vals; })),
+            FullCheckboxGroup(options: ['One', 'Two'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['9402'] = vals; })),
             Expanded(flex: 1, child:
               DefaultTabController(
                 length: 3,
@@ -100,11 +98,11 @@ safeSetState(() { _values['9401'] = v; });
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -174,7 +172,7 @@ safeSetState(() { _values['9401'] = v; });
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ].divide(SizedBox(height: 8.0)),
               ),
@@ -193,8 +191,8 @@ safeSetState(() { _values['9401'] = v; });
                   iconPadding: EdgeInsets.all(0.0),
                   height: 40.0,
                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                  color: context.appColors.primary,
+                  textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                   elevation: 0.0,
                   borderRadius: BorderRadius.circular(8.0),
                 ),
@@ -214,29 +212,30 @@ safeSetState(() { _values['9401'] = v; });
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
             ),
             FullButton(
               onPressed: () async {
+                final appState = context.read<AppState>();
                 // ignore: unused_local_variable
                 final sqliteResult = await sqliteRead('SELECT * FROM items', []);
                 safeSetState(() { refreshBackendRequest('9405'); });
                 // ignore: unused_local_variable
                 final algoliaResults = await algoliaSearch(index: 'items', term: 'apple', maxResults: 20,).onError((_, __) => []);
                 // ignore: unused_local_variable
-                final searchResults = TextSearch(AppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
+                final searchResults = TextSearch(appState.tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
               },
               text: 'Search',
               options: FullButtonOptions(
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -279,8 +278,8 @@ safeSetState(() { _values['9401'] = v; });
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -295,7 +294,7 @@ safeSetState(() { _values['9401'] = v; });
                 safeSetState(() { _values.remove('9401'); _values['9401#'] = ((_values['9401#'] as int?) ?? 0) + 1; _values.remove('9402'); });
                 safeSetState(() { _values['9402'] = <String>['One', 'Two']; });
                 // ignore: unused_local_variable
-                final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: AppTheme.of(context).primaryText, secondaryTextColor: AppTheme.of(context).secondaryText, backgroundColor: AppTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: AppTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
+                final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: context.appColors.primaryText, secondaryTextColor: context.appColors.secondaryText, backgroundColor: context.appColors.secondaryBackground, primaryButtonBackgroundColor: context.appColors.primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
                 walkthroughControllers['intro'] = createIntroWalkthrough(context);
                 walkthroughControllers['intro']?.show(context: context);
                 await moveGoogleMap('9404', LatLng(48.8566, 2.3522), zoom: 12.0,);
@@ -307,8 +306,8 @@ safeSetState(() { _values['9401'] = v; });
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -341,8 +340,8 @@ safeSetState(() { _values['9401'] = v; });
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -396,8 +395,8 @@ safeSetState(() { _values['9401'] = v; });
                 iconPadding: EdgeInsets.all(0.0),
                 height: 40.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                color: context.appColors.primary,
+                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                 elevation: 0.0,
                 borderRadius: BorderRadius.circular(8.0),
               ),

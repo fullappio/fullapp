@@ -99,9 +99,9 @@ Future<bool> userUpdateMe(
         customCategories: extractList(data['customCategories']),
       );
 
-      AppState().authUserData = userStruct;
-      AppState().userVocals = extractList(data['customVocals']);
-      AppState().userCategories = extractList(data['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
 
       debugPrint('[UserMe] ✅ Mis à jour — ${body.keys.join(', ')}');
       return true;

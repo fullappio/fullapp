@@ -2,13 +2,9 @@
 error expected_token 1
 error illegal_character 3
 error undefined_identifier 1
-info annotate_overrides 32
 info curly_braces_in_flow_control_structures 1
 info deprecated_member_use 4
-info overridden_fields 32
-info prefer_final_fields 1
 info type_literal_in_constant_pattern 1
-info unnecessary_getters_setters 1
 info use_build_context_synchronously 1
 info use_key_in_widget_constructors 1
 warning dead_code 1

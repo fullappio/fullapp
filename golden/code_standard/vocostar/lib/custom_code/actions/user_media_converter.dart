@@ -118,9 +118,9 @@ Future<String?> userMediaConverter(
         customCategories: extractList(data['customCategories']),
       );
 
-      AppState().authUserData = userStruct;
-      AppState().userVocals = extractList(data['customVocals']);
-      AppState().userCategories = extractList(data['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
 
       debugPrint('[CONVERTER] 💳 Crédits restants: ${userStruct.credits}');
     }

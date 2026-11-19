@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserPlayerMedia extends StatefulWidget {
   const UserPlayerMedia({super.key, this.nameV, this.vocalID, this.imageV, this.mediaID, this.imageUrl, this.mediaType, this.mediaIndex});
@@ -68,8 +67,6 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -81,7 +78,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 4.0,
@@ -171,8 +168,8 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                                 mainAxisAlignment: MainAxisAlignment.start,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
-                                  Text(AppLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
-                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 20.0, fontWeight: FontWeight.w600),
+                                  Text(AppLocalizations.of(context)!.name2,
+                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 20.0, fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
@@ -196,7 +193,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                                         ),
                                       ),
                                       Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                                        Icon(FontAwesomeIcons.plusCircle.data, color: AppTheme.of(context).primary, size: 24.0),
+                                        Icon(FontAwesomeIcons.plusCircle.data, color: context.appColors.primary, size: 24.0),
                                       ),
                                     ],
                                   ),
@@ -230,11 +227,11 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
-                              Text(AppLocalizations.of(context).getText('txt_c1611c0558728a2a', fallback: 'Position', variables: {}),
-                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              Text(AppLocalizations.of(context)!.position,
+                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                               ),
-                              Text(AppLocalizations.of(context).getText('txt_7e904338f58cb482', fallback: '[timeTotal]', variables: {}),
-                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              Text(AppLocalizations.of(context)!.timeTotal,
+                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                               ),
                             ],
                           ),
@@ -251,7 +248,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                                 borderRadius: 50.0,
                                 buttonSize: 60.0,
                                 fillColor: Color(0xFFFFFFFF),
-                                icon: Icon(Icons.stop_sharp, color: AppTheme.of(context).alternate, size: 40.0),
+                                icon: Icon(Icons.stop_sharp, color: context.appColors.alternate, size: 40.0),
                                 onPressed: () async {
                                 },
                               ),
@@ -259,7 +256,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                                 borderRadius: 50.0,
                                 buttonSize: 60.0,
                                 fillColor: Color(0xFFFFFFFF),
-                                icon: Icon(Icons.play_arrow, color: AppTheme.of(context).alternate, size: 40.0),
+                                icon: Icon(Icons.play_arrow, color: context.appColors.alternate, size: 40.0),
                                 onPressed: () async {
                                 },
                               ),

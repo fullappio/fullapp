@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserSignAccount extends StatefulWidget {
   const UserSignAccount({super.key});
@@ -50,8 +49,6 @@ class _UserSignAccountState extends State<UserSignAccount> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -59,11 +56,11 @@ class _UserSignAccountState extends State<UserSignAccount> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -91,8 +88,8 @@ class _UserSignAccountState extends State<UserSignAccount> {
                     child:
                       Align(alignment: AlignmentDirectional(0.0, -1.0), child:
                         Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
-                          Text(AppLocalizations.of(context).getText('txt_e2c6909e5f0c47a8', fallback: 'Sign in account', variables: {}),
-                            style: AppTheme.of(context).displaySmall.override(color: AppTheme.of(context).primaryText, fontSize: 32.0),
+                          Text(AppLocalizations.of(context)!.signInAccount,
+                            style: context.appTextStyles.displaySmall.override(color: context.appColors.primaryText, fontSize: 32.0),
                           ),
                         ),
                       ),
@@ -102,9 +99,9 @@ class _UserSignAccountState extends State<UserSignAccount> {
                   width: double.infinity,
                   constraints: BoxConstraints(maxWidth: 560.0),
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     borderRadius: BorderRadius.circular(10.0),
-                    border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                    border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
                   ),
                   padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0),
                   alignment: AlignmentDirectional(-1.0, -1.0),
@@ -121,17 +118,17 @@ class _UserSignAccountState extends State<UserSignAccount> {
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
+                                text: AppLocalizations.of(context)!.continueWithApple,
                                 icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
                                 options: FullButtonOptions(
                                   iconPadding: EdgeInsets.all(0.0),
                                   width: double.infinity,
                                   height: 60.0,
                                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: AppTheme.of(context).primary,
-                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                  color: context.appColors.primary,
+                                  textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
+                                  borderSide: BorderSide(color: context.appColors.primary, width: 1.0),
                                   borderRadius: BorderRadius.circular(12.0),
                                 ),
                               ),
@@ -140,15 +137,15 @@ class _UserSignAccountState extends State<UserSignAccount> {
                               onPressed: () async {
                                 context.pushNamed(UserVocals.routeName);
                               },
-                              text: AppLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
+                              text: AppLocalizations.of(context)!.continueWithGoogle,
                               icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
                               options: FullButtonOptions(
                                 iconPadding: EdgeInsets.all(0.0),
                                 width: double.infinity,
                                 height: 60.0,
                                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                color: AppTheme.of(context).primary,
-                                textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                color: context.appColors.primary,
+                                textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                 elevation: 0.0,
                                 borderSide: BorderSide(color: Color(0xFF000000), width: 1.0),
                                 borderRadius: BorderRadius.circular(12.0),

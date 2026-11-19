@@ -42,9 +42,9 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
       width: double.infinity,
       height: 120.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
         borderRadius: BorderRadius.circular(10.0),
-        border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 1.0)),
+        border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 1.0)),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
       child:
@@ -63,12 +63,12 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
                     Expanded(flex: 1, child:
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                         Text((widget.textLeft ?? ''),
-                          style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
+                          style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
                     Text((widget.textRight ?? ''),
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w600),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -84,8 +84,8 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
                     width: MediaQuery.sizeOf(context).width * 1.00,
                     height: 60.0,
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).primary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                    color: context.appColors.primary,
+                    textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(10.0),
                   ),

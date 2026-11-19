@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class PrivacyNote extends StatefulWidget {
@@ -38,8 +39,8 @@ class _PrivacyNoteState extends State<PrivacyNote> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Icon(Icons.lock_outline_rounded, color: Color(0xFF7B8882), size: 13.0),
-        Text(AppLocalizations.of(context).getText('txt_c903791ce4bc90bf', fallback: 'Votre santé mérite toute notre attention.', variables: {}),
-          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+        Text(AppLocalizations.of(context)!.votreSanteMeriteToute,
+          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
         ),
       ].divide(SizedBox(width: 7.0)),
     );

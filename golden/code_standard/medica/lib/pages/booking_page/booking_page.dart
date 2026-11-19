@@ -15,6 +15,7 @@ import '/pages/appointments_page/appointments_page.dart';
 import '/pages/health_record_page/health_record_page.dart';
 import '/pages/messages_page/messages_page.dart';
 import '/pages/profile_page/profile_page.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +62,14 @@ class _BookingPageState extends State<BookingPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final selectedDoctor = context.select<AppState, String>((s) => s.selectedDoctor);
+    final selectedSpecialty = context.select<AppState, String>((s) => s.selectedSpecialty);
+    final selectedPrice = context.select<AppState, String>((s) => s.selectedPrice);
+    final consultationMode = context.select<AppState, String>((s) => s.consultationMode);
+    final selectedDate = context.select<AppState, String>((s) => s.selectedDate);
+    final selectedTime = context.select<AppState, String>((s) => s.selectedTime);
+    final selectedAddress = context.select<AppState, String>((s) => s.selectedAddress);
+    final patientName = context.select<AppState, String>((s) => s.patientName);
 
     return GestureDetector(
       onTap: () {
@@ -111,8 +119,8 @@ class _BookingPageState extends State<BookingPage> {
                       ),
                     ),
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(14.0, 0.0, 0.0, 5.0), child:
-                      Text(AppLocalizations.of(context).getText('txt_d3452dd9fa08061e', fallback: 'VOTRE ESPACE', variables: {}),
-                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
+                      Text(AppLocalizations.of(context)!.votreEspace,
+                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Column(
@@ -140,8 +148,8 @@ class _BookingPageState extends State<BookingPage> {
                                 children: <Widget>[
                                   Icon(Icons.space_dashboard_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.accueil,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -168,8 +176,8 @@ class _BookingPageState extends State<BookingPage> {
                                 children: <Widget>[
                                   Icon(Icons.search_rounded, color: Color(0xFF245C49), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_64c2fc1ad97325d7', fallback: 'Trouver un médecin', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.trouverUnMedecin,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -196,8 +204,8 @@ class _BookingPageState extends State<BookingPage> {
                                 children: <Widget>[
                                   Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.mesRendezVous,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -224,8 +232,8 @@ class _BookingPageState extends State<BookingPage> {
                                 children: <Widget>[
                                   Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_a6ec1011a988841a', fallback: 'Dossier médical', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.dossierMedical,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -252,8 +260,8 @@ class _BookingPageState extends State<BookingPage> {
                                 children: <Widget>[
                                   Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_bdeedc1c60306b35', fallback: 'Messages', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.messages,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                   Container(
@@ -264,8 +272,8 @@ class _BookingPageState extends State<BookingPage> {
                                     padding: EdgeInsets.all(4.0),
                                     alignment: AlignmentDirectional(-1.0, -1.0),
                                     child:
-                                      Text(AppLocalizations.of(context).getText('txt_af63ac4c86019afc', fallback: '1', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.text1,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
                                       ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -301,8 +309,8 @@ class _BookingPageState extends State<BookingPage> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
                               Icon(Icons.settings_outlined, color: Color(0xFF7B8882), size: 20.0),
-                              Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                              Text(AppLocalizations.of(context)!.monProfil,
+                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                               ),
                             ].divide(SizedBox(width: 12.0)),
                           ),
@@ -325,8 +333,8 @@ class _BookingPageState extends State<BookingPage> {
                           child:
                             Icon(Icons.favorite_border_rounded, color: Color(0xFF245C49), size: 22.0),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_10096c05bd266a4c', fallback: 'Prenez soin de vous.', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
+                        Text(AppLocalizations.of(context)!.prenezSoinDeVous,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
                         ),
                       ].divide(SizedBox(width: 7.0)),
                     ),
@@ -353,8 +361,8 @@ class _BookingPageState extends State<BookingPage> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_3b2b8e62d458bc42', fallback: 'Mon espace santé', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                          Text(AppLocalizations.of(context)!.monEspaceSante,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                           ),
                           Spacer(flex: 1),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
@@ -371,8 +379,8 @@ class _BookingPageState extends State<BookingPage> {
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
                                   Icon(Icons.place_outlined, color: Color(0xFF7B8882), size: 17.0),
-                                  Text(AppLocalizations.of(context).getText('txt_1c20bf2f3b78a59f', fallback: 'Paris, France', variables: {}),
-                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                  Text(AppLocalizations.of(context)!.parisFrance,
+                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                   ),
                                 ].divide(SizedBox(width: 6.0)),
                               ),
@@ -386,8 +394,8 @@ class _BookingPageState extends State<BookingPage> {
                               await showDialog(
                                 context: context,
                                 builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                  content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
+                                  title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                  content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
                                   actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
                                 ),
                               );
@@ -437,8 +445,8 @@ class _BookingPageState extends State<BookingPage> {
                                     context.pushNamed(DoctorDetailPage.routeName);
                                   },
                                   child:
-                                  Text(AppLocalizations.of(context).getText('txt_21631f9c84ece3c8', fallback: '←  Retour au profil', variables: {}),
-                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                  Text(AppLocalizations.of(context)!.retourAuProfil,
+                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                                 Column(
@@ -457,14 +465,14 @@ class _BookingPageState extends State<BookingPage> {
                                             mainAxisAlignment: MainAxisAlignment.start,
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: <Widget>[
-                                              Text(AppLocalizations.of(context).getText('txt_5c52dcc34e87b28e', fallback: 'RÉSERVATION', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.reservation,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_5ebe120020561e59', fallback: 'Votre prochain rendez-vous', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.votreProchainRendezVous,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_c8dfa1a39dbd195d', fallback: 'Choisissez les modalités qui vous conviennent.', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                              Text(AppLocalizations.of(context)!.choisissezLesModalitesQui,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                               ),
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
@@ -515,11 +523,11 @@ class _BookingPageState extends State<BookingPage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_d32d3957b7dddfbf', fallback: '${AppState().selectedDoctor}', variables: {'selectedDoctor': (AppState().selectedDoctor).toString()}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 19.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.selectedDoctor(selectedDoctor.toString()),
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 19.0, fontWeight: FontWeight.w600),
                                                   ),
-                                                  Text(AppLocalizations.of(context).getText('txt_bb2aa614ce7c3b91', fallback: '${AppState().selectedSpecialty} · ${AppState().selectedPrice}', variables: {'selectedPrice': (AppState().selectedPrice).toString(), 'selectedSpecialty': (AppState().selectedSpecialty).toString()}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                                  Text(AppLocalizations.of(context)!.selectedSpecialtySelectedPrice(selectedPrice.toString(), selectedSpecialty.toString()),
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                                   ),
                                                 ].divide(SizedBox(height: 6.0)),
                                               ),
@@ -537,8 +545,8 @@ class _BookingPageState extends State<BookingPage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_298cb892155aae0b', fallback: '1. Le type de consultation', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.text1LeTypeDe,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
@@ -552,36 +560,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().consultationMode, 'Au cabinet'))
+                                                if (functions.sameValue(consultationMode, 'Au cabinet'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().consultationMode = 'Au cabinet';
+                                                    final appState = context.read<AppState>();
+                                                    appState.consultationMode = 'Au cabinet';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_069dd5809f80cb6f', fallback: 'Au cabinet', variables: {}),
+                                                  text: AppLocalizations.of(context)!.auCabinet,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().consultationMode, 'Au cabinet'))
+                                                if (functions.differentValue(consultationMode, 'Au cabinet'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().consultationMode = 'Au cabinet';
+                                                    final appState = context.read<AppState>();
+                                                    appState.consultationMode = 'Au cabinet';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_069dd5809f80cb6f', fallback: 'Au cabinet', variables: {}),
+                                                  text: AppLocalizations.of(context)!.auCabinet,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -594,36 +604,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().consultationMode, 'En vidéo'))
+                                                if (functions.sameValue(consultationMode, 'En vidéo'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().consultationMode = 'En vidéo';
+                                                    final appState = context.read<AppState>();
+                                                    appState.consultationMode = 'En vidéo';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_2fff85e13f4caaaa', fallback: 'En vidéo', variables: {}),
+                                                  text: AppLocalizations.of(context)!.enVideo,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().consultationMode, 'En vidéo'))
+                                                if (functions.differentValue(consultationMode, 'En vidéo'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().consultationMode = 'En vidéo';
+                                                    final appState = context.read<AppState>();
+                                                    appState.consultationMode = 'En vidéo';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_2fff85e13f4caaaa', fallback: 'En vidéo', variables: {}),
+                                                  text: AppLocalizations.of(context)!.enVideo,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -644,8 +656,8 @@ class _BookingPageState extends State<BookingPage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_25f12834f3f333c8', fallback: '2. La date', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.text2LaDate,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
@@ -659,36 +671,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedDate, 'Mercredi 11 novembre 2026'))
+                                                if (functions.sameValue(selectedDate, 'Mercredi 11 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Mercredi 11 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Mercredi 11 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_b5eea95d5bc112ea', fallback: 'Mer. 11 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.mer11Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedDate, 'Mercredi 11 novembre 2026'))
+                                                if (functions.differentValue(selectedDate, 'Mercredi 11 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Mercredi 11 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Mercredi 11 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_b5eea95d5bc112ea', fallback: 'Mer. 11 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.mer11Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -701,37 +715,39 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedDate, 'Jeudi 12 novembre 2026'))
+                                                if (functions.sameValue(selectedDate, 'Jeudi 12 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Jeudi 12 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Jeudi 12 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_0219fd07882e26b1', fallback: 'Jeu. 12 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.jeu12Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedDate, 'Jeudi 12 novembre 2026'))
+                                                if (functions.differentValue(selectedDate, 'Jeudi 12 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Jeudi 12 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Jeudi 12 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_0219fd07882e26b1', fallback: 'Jeu. 12 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.jeu12Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     width: 100.0,
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 5.5,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(34.0),
@@ -744,36 +760,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedDate, 'Vendredi 13 novembre 2026'))
+                                                if (functions.sameValue(selectedDate, 'Vendredi 13 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Vendredi 13 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Vendredi 13 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_93261aa9f9720e3f', fallback: 'Ven. 13 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.ven13Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedDate, 'Vendredi 13 novembre 2026'))
+                                                if (functions.differentValue(selectedDate, 'Vendredi 13 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Vendredi 13 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Vendredi 13 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_93261aa9f9720e3f', fallback: 'Ven. 13 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.ven13Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -786,36 +804,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedDate, 'Lundi 16 novembre 2026'))
+                                                if (functions.sameValue(selectedDate, 'Lundi 16 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Lundi 16 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Lundi 16 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_83a8029056f83190', fallback: 'Lun. 16 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.lun16Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedDate, 'Lundi 16 novembre 2026'))
+                                                if (functions.differentValue(selectedDate, 'Lundi 16 novembre 2026'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedDate = 'Lundi 16 novembre 2026';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedDate = 'Lundi 16 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_83a8029056f83190', fallback: 'Lun. 16 nov.', variables: {}),
+                                                  text: AppLocalizations.of(context)!.lun16Nov,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -836,8 +856,8 @@ class _BookingPageState extends State<BookingPage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_aad5b4f703185d0b', fallback: '3. Le créneau', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.text3LeCreneau,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
@@ -851,36 +871,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '09:00'))
+                                                if (functions.sameValue(selectedTime, '09:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '09:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '09:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_24579260b47062c8', fallback: '09:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text0900,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '09:00'))
+                                                if (functions.differentValue(selectedTime, '09:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '09:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '09:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_24579260b47062c8', fallback: '09:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text0900,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -893,36 +915,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '09:30'))
+                                                if (functions.sameValue(selectedTime, '09:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '09:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '09:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_24620460b4797903', fallback: '09:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text0930,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '09:30'))
+                                                if (functions.differentValue(selectedTime, '09:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '09:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '09:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_24620460b4797903', fallback: '09:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text0930,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -935,36 +959,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '10:30'))
+                                                if (functions.sameValue(selectedTime, '10:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '10:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '10:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_d97fc0768ad55c41', fallback: '10:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1030,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '10:30'))
+                                                if (functions.differentValue(selectedTime, '10:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '10:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '10:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_d97fc0768ad55c41', fallback: '10:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1030,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -977,36 +1003,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '11:00'))
+                                                if (functions.sameValue(selectedTime, '11:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '11:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '11:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_6c07067f6a6d69ef', fallback: '11:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1100,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '11:00'))
+                                                if (functions.differentValue(selectedTime, '11:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '11:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '11:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_6c07067f6a6d69ef', fallback: '11:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1100,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -1019,36 +1047,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '14:00'))
+                                                if (functions.sameValue(selectedTime, '14:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '14:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '14:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_e576665581966736', fallback: '14:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1400,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '14:00'))
+                                                if (functions.differentValue(selectedTime, '14:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '14:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '14:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_e576665581966736', fallback: '14:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1400,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -1061,36 +1091,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '15:30'))
+                                                if (functions.sameValue(selectedTime, '15:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '15:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '15:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_77f0345e61231ea0', fallback: '15:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1530,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '15:30'))
+                                                if (functions.differentValue(selectedTime, '15:30'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '15:30';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '15:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_77f0345e61231ea0', fallback: '15:30', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1530,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -1103,36 +1135,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '16:00'))
+                                                if (functions.sameValue(selectedTime, '16:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '16:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '16:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_d866b264e06197cc', fallback: '16:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1600,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '16:00'))
+                                                if (functions.differentValue(selectedTime, '16:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '16:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '16:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_d866b264e06197cc', fallback: '16:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1600,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -1145,36 +1179,38 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                if (functions.sameValue(AppState().selectedTime, '17:00'))
+                                                if (functions.sameValue(selectedTime, '17:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '17:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '17:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_2458ba6d97a20a59', fallback: '17:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1700,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFF245C49),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                                     elevation: 0.0,
                                                     borderRadius: BorderRadius.circular(10.0),
                                                   ),
                                                 ),
-                                                if (functions.differentValue(AppState().selectedTime, '17:00'))
+                                                if (functions.differentValue(selectedTime, '17:00'))
                                                 FullButton(
                                                   onPressed: () async {
-                                                    AppState().selectedTime = '17:00';
+                                                    final appState = context.read<AppState>();
+                                                    appState.selectedTime = '17:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context).getText('txt_2458ba6d97a20a59', fallback: '17:00', variables: {}),
+                                                  text: AppLocalizations.of(context)!.text1700,
                                                   options: FullButtonOptions(
                                                     iconPadding: EdgeInsets.all(0.0),
                                                     height: 44.0,
                                                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                                     color: Color(0xFFFFFFFF),
-                                                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
                                                     elevation: 0.0,
                                                     borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
                                                     borderRadius: BorderRadius.circular(10.0),
@@ -1197,14 +1233,14 @@ class _BookingPageState extends State<BookingPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                Text(AppLocalizations.of(context).getText('txt_62dcba3af8739e28', fallback: 'Votre sélection', variables: {}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                                Text(AppLocalizations.of(context)!.votreSelection,
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
                                                 ),
-                                                Text(AppLocalizations.of(context).getText('txt_4d8b52c6518ef0b5', fallback: '${AppState().selectedDate} à ${AppState().selectedTime}', variables: {'selectedDate': (AppState().selectedDate).toString(), 'selectedTime': (AppState().selectedTime).toString()}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
+                                                Text(AppLocalizations.of(context)!.selectedDateASelectedTime(selectedDate.toString(), selectedTime.toString()),
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
                                                 ),
-                                                Text(AppLocalizations.of(context).getText('txt_d53164b40b39457d', fallback: '${AppState().consultationMode} · ${AppState().selectedAddress}', variables: {'consultationMode': (AppState().consultationMode).toString(), 'selectedAddress': (AppState().selectedAddress).toString()}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                                Text(AppLocalizations.of(context)!.consultationModeSelectedAddress(consultationMode.toString(), selectedAddress.toString()),
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                                 ),
                                               ].divide(SizedBox(height: 9.0)),
                                             ),
@@ -1216,42 +1252,43 @@ class _BookingPageState extends State<BookingPage> {
                                           children: <Widget>[
                                             Icon(Icons.person_outline_rounded, color: Color(0xFF245C49), size: 20.0),
                                             Expanded(flex: 1, child:
-                                              Text(AppLocalizations.of(context).getText('txt_141e724eb4466e61', fallback: 'Pour ${AppState().patientName}', variables: {'patientName': (AppState().patientName).toString()}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.pour(patientName.toString()),
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
                                               ),
                                             ),
                                           ].divide(SizedBox(width: 10.0)),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_dc04fbaf8ba983c1', fallback: 'La confirmation enregistre ce rendez-vous sur cet appareil. Aucun cabinet médical ne sera contacté.', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                        Text(AppLocalizations.of(context)!.laConfirmationEnregistreCe,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                         ),
                                         FullButton(
                                           onPressed: () async {
-                                            AppState().bookedDoctor = functions.identityValue(AppState().selectedDoctor);
+                                            final appState = context.read<AppState>();
+                                            appState.bookedDoctor = functions.identityValue(appState.selectedDoctor);
                                             safeSetState(() {});
-                                            AppState().bookedSpecialty = functions.identityValue(AppState().selectedSpecialty);
+                                            appState.bookedSpecialty = functions.identityValue(appState.selectedSpecialty);
                                             safeSetState(() {});
-                                            AppState().bookedDate = functions.identityValue(AppState().selectedDate);
+                                            appState.bookedDate = functions.identityValue(appState.selectedDate);
                                             safeSetState(() {});
-                                            AppState().bookedTime = functions.identityValue(AppState().selectedTime);
+                                            appState.bookedTime = functions.identityValue(appState.selectedTime);
                                             safeSetState(() {});
-                                            AppState().bookedMode = functions.identityValue(AppState().consultationMode);
+                                            appState.bookedMode = functions.identityValue(appState.consultationMode);
                                             safeSetState(() {});
-                                            AppState().bookedAddress = functions.identityValue(AppState().selectedAddress);
+                                            appState.bookedAddress = functions.identityValue(appState.selectedAddress);
                                             safeSetState(() {});
-                                            AppState().bookedPrice = functions.identityValue(AppState().selectedPrice);
+                                            appState.bookedPrice = functions.identityValue(appState.selectedPrice);
                                             safeSetState(() {});
-                                            AppState().hasBooking = true;
+                                            appState.hasBooking = true;
                                             safeSetState(() {});
-                                            if (AppState().editingAppointment == true) {
-                                              AppState().defaultAppointment = false;
+                                            if (appState.editingAppointment == true) {
+                                              appState.defaultAppointment = false;
                                               safeSetState(() {});
                                             }
-                                            AppState().editingAppointment = false;
+                                            appState.editingAppointment = false;
                                             safeSetState(() {});
                                             context.pushNamed(ConfirmationPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_5dd951c28f067d5f', fallback: 'Confirmer le rendez-vous', variables: {}),
+                                          text: AppLocalizations.of(context)!.confirmerLeRendezVous,
                                           icon: Icon(Icons.check_rounded, size: 24.0),
                                           options: FullButtonOptions(
                                             iconPadding: EdgeInsets.all(0.0),
@@ -1259,7 +1296,7 @@ class _BookingPageState extends State<BookingPage> {
                                             height: 44.0,
                                             padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                             color: Color(0xFF245C49),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                             elevation: 0.0,
                                             borderRadius: BorderRadius.circular(10.0),
                                           ),
@@ -1314,8 +1351,8 @@ class _BookingPageState extends State<BookingPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.home_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.accueil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1342,8 +1379,8 @@ class _BookingPageState extends State<BookingPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.search_rounded, color: Color(0xFF245C49), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a9c9e2f5edf08684', fallback: 'Médecins', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.medecins,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1370,8 +1407,8 @@ class _BookingPageState extends State<BookingPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a062b219ff0c8b6f', fallback: 'RDV', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.rdv,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1398,8 +1435,8 @@ class _BookingPageState extends State<BookingPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_2f697540e39c2b0a', fallback: 'Dossier', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.dossier,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1426,8 +1463,8 @@ class _BookingPageState extends State<BookingPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.person_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a02d94fa5282edbf', fallback: 'Profil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.profil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),

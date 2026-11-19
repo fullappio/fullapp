@@ -1,11 +1,10 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/app_state.dart';
 import '/components/button_language.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class SettingsLanguage extends StatefulWidget {
   const SettingsLanguage({super.key});
@@ -48,8 +47,6 @@ class _SettingsLanguageState extends State<SettingsLanguage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -57,11 +54,11 @@ class _SettingsLanguageState extends State<SettingsLanguage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -88,49 +85,49 @@ class _SettingsLanguageState extends State<SettingsLanguage> {
                       await setAppLanguage(context, 'en');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_4caed5b7a7e5d89b', fallback: 'English', variables: {}), textUp: AppLocalizations.of(context).getText('txt_4caed5b7a7e5d89b', fallback: 'English', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.english, textUp: AppLocalizations.of(context)!.english),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'es');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_3e84f6c8e798ab63', fallback: 'Espanol', variables: {}), textUp: AppLocalizations.of(context).getText('txt_8ecfdf9c54faf2b1', fallback: 'Español', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.espanol, textUp: AppLocalizations.of(context)!.espanol2),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'fr');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_75a27f43413e02c5', fallback: 'French', variables: {}), textUp: AppLocalizations.of(context).getText('txt_d927ee610628dc33', fallback: 'Français', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.french, textUp: AppLocalizations.of(context)!.francais),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'de');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_63e71d20d1eaca93', fallback: 'German', variables: {}), textUp: AppLocalizations.of(context).getText('txt_20f54720bc79dfe3', fallback: 'Deutsch', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.german, textUp: AppLocalizations.of(context)!.deutsch),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'pt');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_cf932840a69dbb7c', fallback: 'Portuguese', variables: {}), textUp: AppLocalizations.of(context).getText('txt_44d76c429c878cc9', fallback: 'Português', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.portuguese, textUp: AppLocalizations.of(context)!.portugues),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'ko');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_94d61907ee22a8c1', fallback: 'Korean', variables: {}), textUp: AppLocalizations.of(context).getText('txt_83f6e478ddc07548', fallback: '한국인', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.korean, textUp: AppLocalizations.of(context)!.text3),
                   ),
                   InkWell(
                     onTap: () async {
                       await setAppLanguage(context, 'ja');
                     },
                     child:
-                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context).getText('txt_6fb266bc89ae9dd4', fallback: 'Japonese', variables: {}), textUp: AppLocalizations.of(context).getText('txt_ee9ee2b5c854ef87', fallback: '日本語', variables: {})),
+                    ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.japonese, textUp: AppLocalizations.of(context)!.text4),
                   ),
                 ].divide(SizedBox(height: 10.0)),
               ),

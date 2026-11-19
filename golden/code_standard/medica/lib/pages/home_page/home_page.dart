@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/components/privacy_note.dart';
 import '/components/patient_help.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 /// Accueil
 class HomePage extends StatefulWidget {
@@ -54,8 +53,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -74,8 +71,8 @@ class _HomePageState extends State<HomePage> {
           children: <Widget>[
             PatientHelp(),
             PrivacyNote(),
-            Text(AppLocalizations.of(context).getText('txt_3d58dee72d4e0c27', fallback: 'Hello World', variables: {}),
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+            Text(AppLocalizations.of(context)!.helloWorld,
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
             Column(
               mainAxisSize: MainAxisSize.max,
@@ -90,13 +87,13 @@ class _HomePageState extends State<HomePage> {
                     FullButton(
                       onPressed: () async {
                       },
-                      text: AppLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),
+                      text: AppLocalizations.of(context)!.button,
                       options: FullButtonOptions(
                         iconPadding: EdgeInsets.all(0.0),
                         height: 40.0,
                         padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: AppTheme.of(context).primary,
-                        textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                        color: context.appColors.primary,
+                        textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                         elevation: 0.0,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
@@ -110,7 +107,7 @@ class _HomePageState extends State<HomePage> {
                       width: 100.0,
                       height: 100.0,
                       decoration: BoxDecoration(
-                        color: AppTheme.of(context).secondaryBackground,
+                        color: context.appColors.secondaryBackground,
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
@@ -136,8 +133,8 @@ class _HomePageState extends State<HomePage> {
               height: 200.0,
               fit: BoxFit.cover,
             )),
-            Text(AppLocalizations.of(context).getText('txt_3d58dee72d4e0c27', fallback: 'Hello World', variables: {}),
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+            Text(AppLocalizations.of(context)!.helloWorld,
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
             Column(
               mainAxisSize: MainAxisSize.max,

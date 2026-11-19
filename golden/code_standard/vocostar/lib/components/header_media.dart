@@ -1,6 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -53,7 +54,7 @@ class _HeaderMediaState extends State<HeaderMedia> {
           width: MediaQuery.sizeOf(context).width * 1.00,
           height: 60.0,
           decoration: BoxDecoration(
-            color: AppTheme.of(context).alternate,
+            color: context.appColors.alternate,
           ),
           alignment: AlignmentDirectional(-1.0, -1.0),
           child:
@@ -103,7 +104,7 @@ class _HeaderMediaState extends State<HeaderMedia> {
                     children: <Widget>[
                       Text((widget.vocalName ?? 'name'),
                         textAlign: TextAlign.center,
-                        style: AppTheme.of(context).headlineSmall.override(color: Color(0xFFFFFFFF), fontSize: 18.0),
+                        style: context.appTextStyles.headlineSmall.override(color: Color(0xFFFFFFFF), fontSize: 18.0),
                       ),
                     ],
                   ),
@@ -131,7 +132,7 @@ class _HeaderMediaState extends State<HeaderMedia> {
           width: MediaQuery.sizeOf(context).width * 0.80,
           height: 45.0,
           decoration: BoxDecoration(
-            color: AppTheme.of(context).secondaryBackground,
+            color: context.appColors.secondaryBackground,
             borderRadius: BorderRadius.circular(10.0),
           ),
           padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
@@ -145,14 +146,14 @@ class _HeaderMediaState extends State<HeaderMedia> {
                 FullButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context).getText('txt_85186a61e0d55bac', fallback: 'Video', variables: {}),
+                  text: AppLocalizations.of(context)!.video,
                   options: FullButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,
                     height: 35.0,
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'video') ? AppTheme.of(context).primary : AppTheme.of(context).secondaryBackground),
-                    textStyle: AppTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? AppTheme.of(context).alternate : AppTheme.of(context).secondaryText), fontSize: 14.0),
+                    color: (((widget.menu ?? 'video') == 'video') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(10.0),
                   ),
@@ -160,14 +161,14 @@ class _HeaderMediaState extends State<HeaderMedia> {
                 FullButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context).getText('txt_08e6bd98452e6bb9', fallback: 'Audio', variables: {}),
+                  text: AppLocalizations.of(context)!.audio,
                   options: FullButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,
                     height: 35.0,
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'audio') ? AppTheme.of(context).primary : AppTheme.of(context).secondaryBackground),
-                    textStyle: AppTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? AppTheme.of(context).alternate : AppTheme.of(context).secondaryText), fontSize: 14.0),
+                    color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(10.0),
                   ),
@@ -175,14 +176,14 @@ class _HeaderMediaState extends State<HeaderMedia> {
                 FullButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context).getText('txt_2492f5fb1b05b45e', fallback: 'Text', variables: {}),
+                  text: AppLocalizations.of(context)!.text2,
                   options: FullButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,
                     height: 35.0,
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'text') ? AppTheme.of(context).primary : AppTheme.of(context).secondaryBackground),
-                    textStyle: AppTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? AppTheme.of(context).alternate : AppTheme.of(context).secondaryText), fontSize: 14.0),
+                    color: (((widget.menu ?? 'video') == 'text') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(10.0),
                   ),
@@ -205,7 +206,7 @@ class _HeaderMediaState extends State<HeaderMedia> {
                   Align(alignment: AlignmentDirectional(0.0, 0.0), child:
                     Container(
                       decoration: BoxDecoration(
-                        color: AppTheme.of(context).primary,
+                        color: context.appColors.primary,
                         borderRadius: BorderRadius.circular(100.0),
                       ),
                       alignment: AlignmentDirectional(-1.0, -1.0),
@@ -225,13 +226,13 @@ class _HeaderMediaState extends State<HeaderMedia> {
                     text: '',
                     icon: Icon(Icons.play_arrow, size: 40.0),
                     options: FullButtonOptions(
-                      iconColor: AppTheme.of(context).alternate,
+                      iconColor: context.appColors.alternate,
                       iconPadding: EdgeInsets.all(0.0),
                       width: 100.0,
                       height: 40.0,
                       padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).primary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 16.0),
+                      color: context.appColors.primary,
+                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 16.0),
                       elevation: 0.0,
                       borderRadius: BorderRadius.circular(10.0),
                     ),

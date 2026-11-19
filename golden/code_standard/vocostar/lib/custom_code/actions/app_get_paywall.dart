@@ -42,7 +42,7 @@ Future<AppPaywallStruct?> appGetPaywall(String bearerAuth) async {
 
       // Assign to AppState (if appWall state exists)
       try {
-        AppState().appWall = struct.appWall;
+        AppState.instance.appWall = struct.appWall;
       } catch (_) {}
 
       return struct;

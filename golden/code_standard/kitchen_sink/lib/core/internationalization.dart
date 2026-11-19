@@ -1,110 +1,76 @@
-import 'dart:convert';
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-// Original generator template, App ARM64 0x45bbde0 (key at 0x45bbeb5).
-const _kLocaleStorageKey = '__locale_key__';
-
-class AppLocalizations {
-  AppLocalizations(this.locale);
-  final Locale locale;
+/// The app's language, which the app can change while it runs (Set App Language, a Language Selector).
+///
+/// The texts themselves are Flutter's localizations: `flutter gen-l10n` makes `AppLocalizations`
+/// (lib/l10n/app_localizations.dart) from the .arb files of lib/l10n/, and a widget reads one with
+/// `AppLocalizations.of(context)!.hello`.
+abstract final class AppLanguage {
+  /// The project's default language.
   static const defaultCode = 'en';
-  static final Map<String, dynamic> _catalog = jsonDecode('{"en":{"txt_0312976fe9da5951":"Button","txt_07d38007b49acdd1":", ","txt_0bcf244d67e407c2":"Expandable header","txt_0f0202c2780ce439":"Subtitle","txt_1c524cbff63c52a0":"Select Location","txt_1c9bbc2f71cbc400":"In order to stream a video, this app requires permission to access the camera.","txt_2063a9d17c280fe5":"Info","txt_22c30018047cf2df":"50%","txt_26273c258ddde0e1":"Select...","txt_268ecd1cef45a9a8":"Are you sure?","txt_2ceb11be2290bb1b":"Cancel","txt_3ca5029ac693b7d5":"HomePage","txt_3d58dee72d4e0c27":"Hello World","txt_3d66648413e57b96":"This app requires access to your photo library to pick pictures.","txt_422eedcc902aa1e8":"Edit Column 3","txt_422eeecc902aa39b":"Edit Column 2","txt_422eefcc902aa54e":"Edit Column 1","txt_432c79116878088e":", unlike plain text.","txt_4f522727851577e0":"Item 2","txt_4f52282785157993":"Item 3","txt_4f522a2785157cf9":"Item 1","txt_57e1992de1077b80":"This app requires permissions to record audio.","txt_5e0082de787e0365":"# Header 1\\n## Header 2\\n### Header 3\\n\\n*This text will be italic*\\n\\n**This text will be bold**","txt_666973b7f5d01698":"Front","txt_682511a6ccfc208e":", and ","txt_75d83fc3f0cfab40":"Header","txt_8ac5bd1190a37aa4":"Page Title","txt_9571e1041fbab355":"Label here...","txt_99f110d27e30b289":"Title","txt_af0f1565450c9aba":"italics","txt_af63ac4c86019afc":"1","txt_b3d4f79d9d8b71e5":"Submit","txt_b6372d0575d2999f":"underline","txt_b85774dc5d18ff0f":"Confirm","txt_c16e00a7a8b2fde2":"Back","txt_cb9d8d82dc6a6857":"Option 1","txt_cb9d8e82dc6a6a0a":"Option 2","txt_cb9d8f82dc6a6bbd":"Option 3","txt_cd32ea9bc6b26ff6":"bold","txt_d1f44f1a8bc20e67":"Email","txt_e14769c289d22dcc":"Edit Header 2","txt_e1476ac289d22f7f":"Edit Header 3","txt_e1476cc289d232e5":"Edit Header 1","txt_e240a335b3a7d81a":"Message...","txt_e5a8a25ed5bc6b1b":"RichText allows for various styles and features to be customized within one set of text, such as ","txt_ef49aec68fd1dc66":"Name"}}');
-  static const List<String> _languageCodes = ["en"];
+
+  /// The project's languages, in its order (Settings › Languages).
+  static const List<String> codes = ['en'];
+
+  /// The language chosen in the app; null: the device's.
   static final localeNotifier = ValueNotifier<Locale?>(null);
-  static late SharedPreferences _prefs;
-  static List<String> languages() => List.of(_languageCodes);
-  String get languageCode => locale.toString();
-  String? get languageShortCode => _languagesWithShortCode.contains(languageCode) ? '${languageCode}_short' : null;
-  int get languageIndex => languages().contains(languageCode) ? languages().indexOf(languageCode) : 0;
-  String getVariableText({String? enText = ''}) => [enText][languageIndex] ?? '';
-  // Preserve the exact set found at App ARM64 0x3f7a4a0, including 'gr'.
-  static const Set<String> _languagesWithShortCode = {
-    'ar', 'az', 'ca', 'cs', 'da', 'de', 'dv', 'en', 'es', 'et',
-    'fi', 'fr', 'gr', 'he', 'hi', 'hu', 'it', 'km', 'ku', 'mn',
-    'ms', 'no', 'pt', 'ro', 'ru', 'rw', 'sv', 'th', 'uk', 'vi',
-  };
-  static Future<bool> storeLocale(String locale) => _prefs.setString(_kLocaleStorageKey, locale);
-  static Locale? getStoredLocale() {
-    final locale = _prefs.getString(_kLocaleStorageKey);
-    return locale != null && locale.isNotEmpty ? createLocale(locale) : null;
-  }
+
+  static List<Locale> get supportedLocales => codes.map(parseLocale).toList();
+
+  /// `pt_BR` as a Locale.
   static Locale parseLocale(String code) {
     final parts = code.replaceAll('-', '_').split('_');
     return Locale.fromSubtags(languageCode: parts[0], scriptCode: parts.length > 1 && parts[1].length == 4 ? parts[1] : null, countryCode: parts.length > 1 && parts.last.length != 4 ? parts.last : null);
   }
-  static List<Locale> get supportedLocales => languages().map(parseLocale).toList();
+
+  /// The project's language for `locale`: the same one, else one of its language, else the default.
   static String resolveCode(Locale? locale) {
     final code = locale?.toString() ?? defaultCode;
-    if (_catalog.containsKey(code)) return code;
-    return languages().firstWhere((key) => key.split('_').first == locale?.languageCode, orElse: () => defaultCode);
+    if (codes.contains(code)) return code;
+    return codes.firstWhere((key) => key.split('_').first == locale?.languageCode, orElse: () => defaultCode);
   }
+
+  /// The language at start (main.dart).
   static Future<void> initialize() async {
-    _prefs = await SharedPreferences.getInstance();
     localeNotifier.value = null;
   }
-  static AppLocalizations of(BuildContext context) => Localizations.of<AppLocalizations>(context, AppLocalizations) ?? AppLocalizations(parseLocale(defaultCode));
-  static const delegate = AppLocalizationsDelegate();
-  String getText(String key, {String fallback = '', Map<String, String> variables = const {}}) {
-    String text = (_catalog[locale.toString()]?[key] ?? fallback).toString();
-    for (final entry in variables.entries) { text = text.replaceAll(RegExp(r'\{\{\s*' + RegExp.escape(entry.key) + r'\s*\}\}'), entry.value); }
-    return text;
-  }
 }
 
+/// Changes the app's language (Set App Language, a Language Selector).
 Future<void> setAppLanguage(BuildContext context, String language) async {
-  final code = AppLocalizations.resolveCode(AppLocalizations.parseLocale(language));
-  AppLocalizations.localeNotifier.value = AppLocalizations.parseLocale(code);
+  final code = AppLanguage.resolveCode(AppLanguage.parseLocale(language));
+  AppLanguage.localeNotifier.value = AppLanguage.parseLocale(code);
 }
 
-// Original public helper at App ARM64 0x3f7a4a0. The rebuild's parseLocale
-// above additionally supports region tags for its language selector.
-Locale createLocale(String language) => language.contains('_')
-    ? Locale.fromSubtags(languageCode: language.split('_').first, scriptCode: language.split('_').last)
-    : Locale(language);
-
-// Framework controls fall back to English when a selected app language has no SDK translation.
+// Flutter's own texts (a date picker's, a text field's menu) in English when it has none in the app's language.
 class FallbackMaterialLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
   const FallbackMaterialLocalizationsDelegate();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<MaterialLocalizations> load(Locale locale) => GlobalMaterialLocalizations.delegate.load(GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FallbackMaterialLocalizationsDelegate old) => false;
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<MaterialLocalizations> load(Locale locale) => GlobalMaterialLocalizations.delegate.load(GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(FallbackMaterialLocalizationsDelegate old) => false;
 }
+
 class FallbackCupertinoLocalizationsDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
   const FallbackCupertinoLocalizationsDelegate();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<CupertinoLocalizations> load(Locale locale) => GlobalCupertinoLocalizations.delegate.load(GlobalCupertinoLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FallbackCupertinoLocalizationsDelegate old) => false;
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<CupertinoLocalizations> load(Locale locale) => GlobalCupertinoLocalizations.delegate.load(GlobalCupertinoLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(FallbackCupertinoLocalizationsDelegate old) => false;
 }
+
 class FallbackWidgetsLocalizationsDelegate extends LocalizationsDelegate<WidgetsLocalizations> {
   const FallbackWidgetsLocalizationsDelegate();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<WidgetsLocalizations> load(Locale locale) => GlobalWidgetsLocalizations.delegate.load(GlobalWidgetsLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FallbackWidgetsLocalizationsDelegate old) => false;
-}
-// Original public delegate APIs and support check, App ARM64 0x3f7a4a0.
-bool _isSupportedLocale(Locale locale) {
-  final language = locale.toString();
-  return AppLocalizations.languages().contains(language.endsWith('_') ? language.substring(0, language.length - 1) : language);
-}
-class FallbackMaterialLocalizationDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const FallbackMaterialLocalizationDelegate();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<MaterialLocalizations> load(Locale locale) => SynchronousFuture<MaterialLocalizations>(const DefaultMaterialLocalizations());
-  @override bool shouldReload(FallbackMaterialLocalizationDelegate old) => false;
-}
-class FallbackCupertinoLocalizationDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
-  const FallbackCupertinoLocalizationDelegate();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<CupertinoLocalizations> load(Locale locale) => SynchronousFuture<CupertinoLocalizations>(const DefaultCupertinoLocalizations());
-  @override bool shouldReload(FallbackCupertinoLocalizationDelegate old) => false;
-}
-class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
-  const AppLocalizationsDelegate();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<AppLocalizations> load(Locale locale) => SynchronousFuture<AppLocalizations>(AppLocalizations(locale));
-  @override bool shouldReload(AppLocalizationsDelegate old) => false;
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) => GlobalWidgetsLocalizations.delegate.load(GlobalWidgetsLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(FallbackWidgetsLocalizationsDelegate old) => false;
 }

@@ -49,7 +49,7 @@ class _DestinationDetailsState extends State<DestinationDetails> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final favoriteCount = context.select<AppState, int>((s) => s.favoriteCount);
 
     return GestureDetector(
       onTap: () {
@@ -58,7 +58,7 @@ class _DestinationDetailsState extends State<DestinationDetails> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         body: SafeArea(
           top: true,
           child:
@@ -88,7 +88,7 @@ class _DestinationDetailsState extends State<DestinationDetails> {
                             borderRadius: 8.0,
                             buttonSize: 40.0,
                             fillColor: Color(0x50000000),
-                            icon: Icon(Icons.arrow_back, color: AppTheme.of(context).info, size: 24.0),
+                            icon: Icon(Icons.arrow_back, color: context.appColors.info, size: 24.0),
                             onPressed: () async {
                               context.safePop();
                             },
@@ -98,9 +98,10 @@ class _DestinationDetailsState extends State<DestinationDetails> {
                             borderRadius: 8.0,
                             buttonSize: 40.0,
                             fillColor: Color(0x50000000),
-                            icon: Icon(Icons.favorite_border, color: AppTheme.of(context).info, size: 24.0),
+                            icon: Icon(Icons.favorite_border, color: context.appColors.info, size: 24.0),
                             onPressed: () async {
-                              AppState().favoriteCount = AppState().favoriteCount + 1;
+                              final appState = context.read<AppState>();
+                              appState.favoriteCount = appState.favoriteCount + 1;
                               safeSetState(() {});
                             },
                           ),
@@ -123,27 +124,28 @@ class _DestinationDetailsState extends State<DestinationDetails> {
                     children: <Widget>[
                       Expanded(flex: 1, child:
                         Text('Alpine lodge',
-                          style: AppTheme.of(context).headlineMedium.override(color: AppTheme.of(context).primaryText),
+                          style: context.appTextStyles.headlineMedium.override(color: context.appColors.primaryText),
                         ),
                       ),
-                      badges.Badge(badgeContent: Text('\$220', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: AppTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
+                      badges.Badge(badgeContent: Text('\$220', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: context.appColors.primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
                     ],
                   ),
                   Text('5 night stay',
-                    style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                   ),
                   RatingBar.builder(onRatingUpdate: (v) async {
 safeSetState(() { _values['48'] = v; });
-}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: AppTheme.of(context).primary), direction: Axis.horizontal, initialRating: ((_values['48'] as num?)?.toDouble() ?? 4), unratedColor: AppTheme.of(context).accent1, itemCount: 5, itemSize: 24.0, glowColor: AppTheme.of(context).primary,),
+}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: context.appColors.primary), direction: Axis.horizontal, initialRating: ((_values['48'] as num?)?.toDouble() ?? 4), unratedColor: context.appColors.accent1, itemCount: 5, itemSize: 24.0, glowColor: context.appColors.primary,),
                   Text('Description',
-                    style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                    style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                   ),
-                  Text('Wake up to quiet hills, walk the trails and come back to a warm fire. Saved ${AppState().favoriteCount} times.',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  Text('Wake up to quiet hills, walk the trails and come back to a warm fire. Saved $favoriteCount times.',
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   FullButton(
                     onPressed: () async {
-                      AppState().isBooked = true;
+                      final appState = context.read<AppState>();
+                      appState.isBooked = true;
                       safeSetState(() {});
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -156,8 +158,8 @@ safeSetState(() { _values['48'] = v; });
                       width: double.infinity,
                       height: 48.0,
                       padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).primary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                      color: context.appColors.primary,
+                      textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                       elevation: 0.0,
                       borderRadius: BorderRadius.circular(12.0),
                     ),

@@ -64,9 +64,9 @@ class _TextAreaState extends State<TextArea> {
 
     // Récupération du style de corps de texte par défaut de ton thème FF
     // Cela garantit que la famille de police ET le lissage sont identiques.
-    TextStyle baseStyle = AppTheme.of(context).bodyMedium.override(
-          fontFamily: AppTheme.of(context).bodyMediumFamily,
-          color: widget.fontColor ?? AppTheme.of(context).primaryText,
+    TextStyle baseStyle = context.appTextStyles.bodyMedium.override(
+          fontFamily: AppThemeNames.of(context).bodyMediumFamily,
+          color: widget.fontColor ?? context.appColors.primaryText,
           fontSize: widget.fontSize,
           useGoogleFonts:
               true, // Force le chargement correct si tu utilises Google Fonts

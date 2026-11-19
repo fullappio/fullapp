@@ -36,7 +36,7 @@ class _Component1State extends State<Component1> {
       width: 200.0,
       height: 100.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
         borderRadius: BorderRadius.circular(12.0),
       ),
     );

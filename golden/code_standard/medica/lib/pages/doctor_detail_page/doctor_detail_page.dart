@@ -15,6 +15,7 @@ import '/pages/appointments_page/appointments_page.dart';
 import '/pages/health_record_page/health_record_page.dart';
 import '/pages/messages_page/messages_page.dart';
 import '/pages/profile_page/profile_page.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +62,13 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final selectedDoctor = context.select<AppState, String>((s) => s.selectedDoctor);
+    final selectedSpecialty = context.select<AppState, String>((s) => s.selectedSpecialty);
+    final selectedRating = context.select<AppState, String>((s) => s.selectedRating);
+    final selectedBio = context.select<AppState, String>((s) => s.selectedBio);
+    final selectedExperience = context.select<AppState, String>((s) => s.selectedExperience);
+    final selectedAddress = context.select<AppState, String>((s) => s.selectedAddress);
+    final selectedPrice = context.select<AppState, String>((s) => s.selectedPrice);
 
     return GestureDetector(
       onTap: () {
@@ -112,8 +119,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                         ),
                       ),
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(14.0, 0.0, 0.0, 5.0), child:
-                        Text(AppLocalizations.of(context).getText('txt_d3452dd9fa08061e', fallback: 'VOTRE ESPACE', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
+                        Text(AppLocalizations.of(context)!.votreEspace,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
                         ),
                       ),
                       Column(
@@ -141,8 +148,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   children: <Widget>[
                                     Icon(Icons.space_dashboard_outlined, color: Color(0xFF7B8882), size: 20.0),
                                     Expanded(flex: 1, child:
-                                      Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                      Text(AppLocalizations.of(context)!.accueil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                       ),
                                     ),
                                   ].divide(SizedBox(width: 12.0)),
@@ -169,8 +176,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   children: <Widget>[
                                     Icon(Icons.search_rounded, color: Color(0xFF245C49), size: 20.0),
                                     Expanded(flex: 1, child:
-                                      Text(AppLocalizations.of(context).getText('txt_64c2fc1ad97325d7', fallback: 'Trouver un médecin', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.trouverUnMedecin,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
                                       ),
                                     ),
                                   ].divide(SizedBox(width: 12.0)),
@@ -197,8 +204,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   children: <Widget>[
                                     Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
                                     Expanded(flex: 1, child:
-                                      Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                      Text(AppLocalizations.of(context)!.mesRendezVous,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                       ),
                                     ),
                                   ].divide(SizedBox(width: 12.0)),
@@ -225,8 +232,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   children: <Widget>[
                                     Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
                                     Expanded(flex: 1, child:
-                                      Text(AppLocalizations.of(context).getText('txt_a6ec1011a988841a', fallback: 'Dossier médical', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                      Text(AppLocalizations.of(context)!.dossierMedical,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                       ),
                                     ),
                                   ].divide(SizedBox(width: 12.0)),
@@ -253,8 +260,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   children: <Widget>[
                                     Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
                                     Expanded(flex: 1, child:
-                                      Text(AppLocalizations.of(context).getText('txt_bdeedc1c60306b35', fallback: 'Messages', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                      Text(AppLocalizations.of(context)!.messages,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                       ),
                                     ),
                                     Container(
@@ -265,8 +272,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       padding: EdgeInsets.all(4.0),
                                       alignment: AlignmentDirectional(-1.0, -1.0),
                                       child:
-                                        Text(AppLocalizations.of(context).getText('txt_af63ac4c86019afc', fallback: '1', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.text1,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
                                         ),
                                     ),
                                   ].divide(SizedBox(width: 12.0)),
@@ -302,8 +309,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: <Widget>[
                                 Icon(Icons.settings_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                Text(AppLocalizations.of(context)!.monProfil,
+                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                 ),
                               ].divide(SizedBox(width: 12.0)),
                             ),
@@ -326,8 +333,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                             child:
                               Icon(Icons.favorite_border_rounded, color: Color(0xFF245C49), size: 22.0),
                           ),
-                          Text(AppLocalizations.of(context).getText('txt_10096c05bd266a4c', fallback: 'Prenez soin de vous.', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
+                          Text(AppLocalizations.of(context)!.prenezSoinDeVous,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
                           ),
                         ].divide(SizedBox(width: 7.0)),
                       ),
@@ -354,8 +361,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                           mainAxisAlignment: MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: <Widget>[
-                            Text(AppLocalizations.of(context).getText('txt_3b2b8e62d458bc42', fallback: 'Mon espace santé', variables: {}),
-                              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                            Text(AppLocalizations.of(context)!.monEspaceSante,
+                              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                             ),
                             Spacer(flex: 1),
                             if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
@@ -372,8 +379,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: <Widget>[
                                     Icon(Icons.place_outlined, color: Color(0xFF7B8882), size: 17.0),
-                                    Text(AppLocalizations.of(context).getText('txt_1c20bf2f3b78a59f', fallback: 'Paris, France', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                    Text(AppLocalizations.of(context)!.parisFrance,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                     ),
                                   ].divide(SizedBox(width: 6.0)),
                                 ),
@@ -387,8 +394,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                 await showDialog(
                                   context: context,
                                   builder: (alertDialogContext) => AlertDialog(
-                                    title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                    content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
                                     actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
                                   ),
                                 );
@@ -438,8 +445,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       context.pushNamed(DoctorsPage.routeName);
                                     },
                                     child:
-                                    Text(AppLocalizations.of(context).getText('txt_48ec2bb5cb31b921', fallback: '←  Retour aux médecins', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.retourAuxMedecins,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 12.0, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                   Column(
@@ -458,14 +465,14 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                Text(AppLocalizations.of(context).getText('txt_52900d20b57c06ba', fallback: 'VOTRE PRATICIEN', variables: {}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                                Text(AppLocalizations.of(context)!.votrePraticien,
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
                                                 ),
-                                                Text(AppLocalizations.of(context).getText('txt_07ff49f64a52cfb9', fallback: 'Un accompagnement en confiance', variables: {}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
+                                                Text(AppLocalizations.of(context)!.unAccompagnementEnConfiance,
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
                                                 ),
-                                                Text(AppLocalizations.of(context).getText('txt_efdeff9dc252a6d7', fallback: 'Découvrez votre médecin et choisissez votre consultation.', variables: {}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                                Text(AppLocalizations.of(context)!.decouvrezVotreMedecinEt,
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                                 ),
                                               ].divide(SizedBox(height: 7.0)),
                                             ),
@@ -502,15 +509,15 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                               Stack(
                                                 alignment: AlignmentDirectional(-1.0, -1.0),
                                                 children: <Widget>[
-                                                  if (functions.sameValue(AppState().selectedDoctor, 'Dr Léa Bernard'))
+                                                  if (functions.sameValue(selectedDoctor, 'Dr Léa Bernard'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
                                                     child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775_35dd1506b5d2d7ff.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
-                                                  if (functions.sameValue(AppState().selectedDoctor, 'Dr Thomas Martin'))
+                                                  if (functions.sameValue(selectedDoctor, 'Dr Thomas Martin'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
                                                     child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0_5cd7e4f0e4fbe494.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
-                                                  if (functions.sameValue(AppState().selectedDoctor, 'Dr Sarah Moreau'))
+                                                  if (functions.sameValue(selectedDoctor, 'Dr Sarah Moreau'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
                                                     child: Image.asset('assets/images/doctor_sarah_647eff7260592840_9c2160524ad59cb5.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
@@ -530,15 +537,15 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                       padding: EdgeInsets.all(7.0),
                                                       alignment: AlignmentDirectional(-1.0, -1.0),
                                                       child:
-                                                        Text(AppLocalizations.of(context).getText('txt_595cadaebe494c14', fallback: 'PROFIL DE DÉMONSTRATION', variables: {}),
-                                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                                        Text(AppLocalizations.of(context)!.profilDeDemonstration,
+                                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                                         ),
                                                     ),
-                                                    Text(AppLocalizations.of(context).getText('txt_d32d3957b7dddfbf', fallback: '${AppState().selectedDoctor}', variables: {'selectedDoctor': (AppState().selectedDoctor).toString()}),
-                                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 26.0, fontWeight: FontWeight.w600),
+                                                    Text(AppLocalizations.of(context)!.selectedDoctor(selectedDoctor.toString()),
+                                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 26.0, fontWeight: FontWeight.w600),
                                                     ),
-                                                    Text(AppLocalizations.of(context).getText('txt_f01d9cf1fa535d88', fallback: '${AppState().selectedSpecialty}', variables: {'selectedSpecialty': (AppState().selectedSpecialty).toString()}),
-                                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 16.0),
+                                                    Text(AppLocalizations.of(context)!.selectedSpecialty(selectedSpecialty.toString()),
+                                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 16.0),
                                                     ),
                                                     Row(
                                                       mainAxisSize: MainAxisSize.max,
@@ -546,8 +553,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                       crossAxisAlignment: CrossAxisAlignment.center,
                                                       children: <Widget>[
                                                         Icon(Icons.star_rounded, color: Color(0xFFD7A447), size: 16.0),
-                                                        Text(AppLocalizations.of(context).getText('txt_89d7bc346f89c2f9', fallback: '${AppState().selectedRating} · Avis patients fictifs', variables: {'selectedRating': (AppState().selectedRating).toString()}),
-                                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                                        Text(AppLocalizations.of(context)!.avisPatientsFictifs(selectedRating.toString()),
+                                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                                         ),
                                                       ].divide(SizedBox(width: 5.0)),
                                                     ),
@@ -567,8 +574,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                 padding: EdgeInsets.all(7.0),
                                                 alignment: AlignmentDirectional(-1.0, -1.0),
                                                 child:
-                                                  Text(AppLocalizations.of(context).getText('txt_e30e060e0197e3ee', fallback: 'Conventionné secteur 1', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.conventionneSecteur1,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                                   ),
                                               ),
                                               Container(
@@ -579,8 +586,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                 padding: EdgeInsets.all(7.0),
                                                 alignment: AlignmentDirectional(-1.0, -1.0),
                                                 child:
-                                                  Text(AppLocalizations.of(context).getText('txt_c330a55ba830f31c', fallback: 'Carte Vitale acceptée', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.carteVitaleAcceptee,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                                   ),
                                               ),
                                               Container(
@@ -591,17 +598,17 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                 padding: EdgeInsets.all(7.0),
                                                 alignment: AlignmentDirectional(-1.0, -1.0),
                                                 child:
-                                                  Text(AppLocalizations.of(context).getText('txt_dbad6f12cf6662f1', fallback: 'Français · Anglais', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.francaisAnglais,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                                   ),
                                               ),
                                             ],
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_536d5cfc801af9ad', fallback: 'À propos', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 20.0, fontWeight: FontWeight.w600),
+                                          Text(AppLocalizations.of(context)!.aPropos,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 20.0, fontWeight: FontWeight.w600),
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_395f38b002a33dfa', fallback: '${AppState().selectedBio}', variables: {'selectedBio': (AppState().selectedBio).toString()}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 15.0),
+                                          Text(AppLocalizations.of(context)!.selectedBio(selectedBio.toString()),
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 15.0),
                                           ),
                                           Row(
                                             mainAxisSize: MainAxisSize.max,
@@ -624,19 +631,19 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_e8cb956c6be6c34a', fallback: '${AppState().selectedExperience} d’expérience', variables: {'selectedExperience': (AppState().selectedExperience).toString()}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.dExperience(selectedExperience.toString()),
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
                                                   ),
-                                                  Text(AppLocalizations.of(context).getText('txt_98be4e766412831c', fallback: 'Informations présentées à titre d’illustration', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+                                                  Text(AppLocalizations.of(context)!.informationsPresenteesATitre,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
                                             ].divide(SizedBox(width: 12.0)),
                                           ),
                                           Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
-                                          Text(AppLocalizations.of(context).getText('txt_972a800907c701be', fallback: 'Le cabinet', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 20.0, fontWeight: FontWeight.w600),
+                                          Text(AppLocalizations.of(context)!.leCabinet,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 20.0, fontWeight: FontWeight.w600),
                                           ),
                                           Row(
                                             mainAxisSize: MainAxisSize.max,
@@ -645,26 +652,27 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                             children: <Widget>[
                                               Icon(Icons.place_outlined, color: Color(0xFF245C49), size: 20.0),
                                               Expanded(flex: 1, child:
-                                                Text(AppLocalizations.of(context).getText('txt_244101be682abc98', fallback: '${AppState().selectedAddress}', variables: {'selectedAddress': (AppState().selectedAddress).toString()}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 14.0),
+                                                Text(AppLocalizations.of(context)!.selectedAddress(selectedAddress.toString()),
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 14.0),
                                                 ),
                                               ),
                                             ].divide(SizedBox(width: 9.0)),
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_26ea15a49228cac5', fallback: 'Consultation : ${AppState().selectedPrice} · Paiement sur place', variables: {'selectedPrice': (AppState().selectedPrice).toString()}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                          Text(AppLocalizations.of(context)!.consultationPaiementSurPlace(selectedPrice.toString()),
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                           ),
                                           FullButton(
                                             onPressed: () async {
-                                              AppState().editingAppointment = false;
+                                              final appState = context.read<AppState>();
+                                              appState.editingAppointment = false;
                                               safeSetState(() {});
-                                              AppState().selectedDate = 'Mercredi 11 novembre 2026';
+                                              appState.selectedDate = 'Mercredi 11 novembre 2026';
                                               safeSetState(() {});
-                                              AppState().selectedTime = '09:00';
+                                              appState.selectedTime = '09:00';
                                               safeSetState(() {});
                                               context.pushNamed(BookingPage.routeName);
                                             },
-                                            text: AppLocalizations.of(context).getText('txt_68d131c0f1559107', fallback: 'Choisir un créneau', variables: {}),
+                                            text: AppLocalizations.of(context)!.choisirUnCreneau,
                                             icon: Icon(Icons.calendar_today_outlined, size: 24.0),
                                             options: FullButtonOptions(
                                               iconPadding: EdgeInsets.all(0.0),
@@ -672,7 +680,7 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                               height: 44.0,
                                               padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                               color: Color(0xFF245C49),
-                                              textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                              textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
                                               elevation: 0.0,
                                               borderRadius: BorderRadius.circular(10.0),
                                             ),
@@ -728,8 +736,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Icon(Icons.home_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                        Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                        Text(AppLocalizations.of(context)!.accueil,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                         ),
                                       ].divide(SizedBox(height: 4.0)),
                                     ),
@@ -756,8 +764,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Icon(Icons.search_rounded, color: Color(0xFF245C49), size: 20.0),
-                                        Text(AppLocalizations.of(context).getText('txt_a9c9e2f5edf08684', fallback: 'Médecins', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.medecins,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
                                         ),
                                       ].divide(SizedBox(height: 4.0)),
                                     ),
@@ -784,8 +792,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                        Text(AppLocalizations.of(context).getText('txt_a062b219ff0c8b6f', fallback: 'RDV', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                        Text(AppLocalizations.of(context)!.rdv,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                         ),
                                       ].divide(SizedBox(height: 4.0)),
                                     ),
@@ -812,8 +820,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                        Text(AppLocalizations.of(context).getText('txt_2f697540e39c2b0a', fallback: 'Dossier', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                        Text(AppLocalizations.of(context)!.dossier,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                         ),
                                       ].divide(SizedBox(height: 4.0)),
                                     ),
@@ -840,8 +848,8 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Icon(Icons.person_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
-                                        Text(AppLocalizations.of(context).getText('txt_a02d94fa5282edbf', fallback: 'Profil', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                        Text(AppLocalizations.of(context)!.profil,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                         ),
                                       ].divide(SizedBox(height: 4.0)),
                                     ),

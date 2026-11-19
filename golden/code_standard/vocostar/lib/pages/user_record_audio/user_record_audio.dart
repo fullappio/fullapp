@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_media.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserRecordAudio extends StatefulWidget {
   const UserRecordAudio({super.key, this.vocalName, this.vocalType, this.vocalImage, this.vocalID, this.vocalAuTx, this.vocalAuAu, this.vocalAuUn, this.vocalAuVi});
@@ -68,8 +67,6 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -77,11 +74,11 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(1.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -95,14 +92,14 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context).getText('txt_ed4dde8cf0d45559', fallback: 'audio', variables: {}), vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+            HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.audio2, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               height: 120.0,
               decoration: BoxDecoration(
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 borderRadius: BorderRadius.circular(10.0),
-                border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
               ),
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0),
               alignment: AlignmentDirectional(-1.0, -1.0),
@@ -146,16 +143,16 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                         FullButton(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
+                                          text: AppLocalizations.of(context)!.record,
                                           icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
                                           options: FullButtonOptions(
-                                            iconColor: AppTheme.of(context).error,
+                                            iconColor: context.appColors.error,
                                             iconPadding: EdgeInsets.all(0.0),
                                             width: MediaQuery.sizeOf(context).width * 1.00,
                                             height: 60.0,
                                             padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).primary,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                            color: context.appColors.primary,
+                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                             elevation: 0.0,
                                             borderRadius: BorderRadius.circular(10.0),
                                           ),
@@ -163,15 +160,15 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                         FullButton(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
+                                          text: AppLocalizations.of(context)!.stop,
                                           icon: Icon(Icons.stop_sharp, size: 26.0),
                                           options: FullButtonOptions(
                                             iconPadding: EdgeInsets.all(0.0),
                                             width: MediaQuery.sizeOf(context).width * 1.00,
                                             height: 60.0,
                                             padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).primaryText,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground),
+                                            color: context.appColors.primaryText,
+                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground),
                                             elevation: 0.0,
                                             borderRadius: BorderRadius.circular(10.0),
                                           ),
@@ -189,18 +186,18 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                       onPressed: () async {
                                         await Future.delayed(const Duration(milliseconds: 600));
                                       },
-                                      text: AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
+                                      text: AppLocalizations.of(context)!.reset,
                                       icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
                                       options: FullButtonOptions(
-                                        iconColor: AppTheme.of(context).secondaryText,
+                                        iconColor: context.appColors.secondaryText,
                                         iconPadding: EdgeInsets.all(0.0),
                                         width: 160.0,
                                         height: 60.0,
                                         padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: AppTheme.of(context).secondaryBackground,
-                                        textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText),
+                                        color: context.appColors.secondaryBackground,
+                                        textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText),
                                         elevation: 0.0,
-                                        borderSide: BorderSide(color: AppTheme.of(context).secondaryBackground, width: 1.0),
+                                        borderSide: BorderSide(color: context.appColors.secondaryBackground, width: 1.0),
                                         borderRadius: BorderRadius.circular(10.0),
                                       ),
                                     ),
@@ -208,16 +205,16 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                       FullButton(
                                         onPressed: () async {
                                         },
-                                        text: AppLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}),
+                                        text: AppLocalizations.of(context)!.generate2,
                                         icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
                                         options: FullButtonOptions(
-                                          iconColor: AppTheme.of(context).alternate,
+                                          iconColor: context.appColors.alternate,
                                           iconPadding: EdgeInsets.all(0.0),
                                           width: 160.0,
                                           height: 60.0,
                                           padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                          color: AppTheme.of(context).primary,
-                                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                          color: context.appColors.primary,
+                                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                                           elevation: 0.0,
                                           borderRadius: BorderRadius.circular(10.0),
                                         ),

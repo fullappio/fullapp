@@ -52,7 +52,8 @@ class _UserLibraryState extends State<UserLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final appMenu = context.select<AppState, List<dynamic>>((s) => s.appMenu);
+    final appUserMedias = context.select<AppState, List<dynamic>>((s) => s.appUserMedias);
 
     return GestureDetector(
       onTap: () {
@@ -61,11 +62,11 @@ class _UserLibraryState extends State<UserLibrary> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -95,7 +96,7 @@ class _UserLibraryState extends State<UserLibrary> {
                   shrinkWrap: true,
                   scrollDirection: Axis.horizontal,
                   children: (() {
-                    final items560 = (((() { final dynamic v_appMenu = AppState().appMenu; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
+                    final items560 = (((() { final dynamic v_appMenu = appMenu; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
                     return List<Widget>.generate(items560.length, (menuIndex) {
                       final menu = items560[menuIndex];
                       return [
@@ -108,8 +109,8 @@ class _UserLibraryState extends State<UserLibrary> {
                               iconPadding: EdgeInsets.all(0.0),
                               height: 40.0,
                               padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              color: AppTheme.of(context).secondaryBackground,
-                              textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText, fontSize: 14.0),
+                              color: context.appColors.secondaryBackground,
+                              textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 14.0),
                               elevation: 0.0,
                               borderRadius: BorderRadius.circular(10.0),
                             ),
@@ -141,7 +142,7 @@ class _UserLibraryState extends State<UserLibrary> {
                               shrinkWrap: true,
                               scrollDirection: Axis.vertical,
                               children: (() {
-                                final items563 = (((() { final dynamic v_appUserMedias = AppState().appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                                final items563 = (((() { final dynamic v_appUserMedias = appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
                                 return List<Widget>.generate(items563.length, (getUserMediaIndex) {
                                   final getUserMedia = items563[getUserMediaIndex];
                                   return [

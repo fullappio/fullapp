@@ -1,13 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/card_clone_list.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserClone extends StatefulWidget {
   const UserClone({super.key});
@@ -62,8 +61,6 @@ class _UserCloneState extends State<UserClone> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -71,11 +68,11 @@ class _UserCloneState extends State<UserClone> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -95,9 +92,9 @@ class _UserCloneState extends State<UserClone> {
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               decoration: BoxDecoration(
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 borderRadius: BorderRadius.circular(10.0),
-                border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
               ),
               padding: EdgeInsets.all(10.0),
               alignment: AlignmentDirectional(-1.0, -1.0),
@@ -108,12 +105,12 @@ class _UserCloneState extends State<UserClone> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(AppLocalizations.of(context).getText('txt_fea8af66010f0fb7', fallback: 'Clone Your Voice', variables: {}),
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0, fontWeight: FontWeight.w600),
+                      Text(AppLocalizations.of(context)!.cloneYourVoice,
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0, fontWeight: FontWeight.w600),
                       ),
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                        Text(AppLocalizations.of(context).getText('txt_8e5a41ace9214ae0', fallback: 'For a hyper-realistic AI clone, record clear speech in a quiet environment without background noise.', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 12.0),
+                        Text(AppLocalizations.of(context)!.forAHyperRealistic,
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 12.0),
                         ),
                       ),
                     ],
@@ -122,9 +119,9 @@ class _UserCloneState extends State<UserClone> {
             ),
             Container(
               decoration: BoxDecoration(
-                color: AppTheme.of(context).primaryBackground,
+                color: context.appColors.primaryBackground,
                 borderRadius: BorderRadius.circular(10.0),
-                border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
               ),
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 10.0),
               alignment: AlignmentDirectional(-1.0, -1.0),
@@ -142,16 +139,16 @@ class _UserCloneState extends State<UserClone> {
                 FullButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
+                  text: AppLocalizations.of(context)!.record,
                   icon: Icon(Icons.fiber_manual_record_rounded, size: 24.0),
                   options: FullButtonOptions(
-                    iconColor: AppTheme.of(context).error,
+                    iconColor: context.appColors.error,
                     iconPadding: EdgeInsets.all(0.0),
                     width: MediaQuery.sizeOf(context).width * 1.00,
                     height: 60.0,
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).tertiary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                    color: context.appColors.tertiary,
+                    textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                     elevation: 0.0,
                     borderRadius: BorderRadius.circular(8.0),
                   ),
@@ -166,15 +163,15 @@ class _UserCloneState extends State<UserClone> {
                         FullButton(
                           onPressed: () async {
                           },
-                          text: AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
+                          text: AppLocalizations.of(context)!.stop,
                           icon: Icon(Icons.stop_sharp, size: 24.0),
                           options: FullButtonOptions(
                             iconPadding: EdgeInsets.all(0.0),
                             width: MediaQuery.sizeOf(context).width * 1.00,
                             height: 60.0,
                             padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                            color: AppTheme.of(context).primaryText,
-                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground),
+                            color: context.appColors.primaryText,
+                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground),
                             elevation: 0.0,
                             borderRadius: BorderRadius.circular(8.0),
                           ),
@@ -191,14 +188,14 @@ class _UserCloneState extends State<UserClone> {
                         onPressed: () async {
                           await Future.delayed(const Duration(milliseconds: 600));
                         },
-                        text: AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
+                        text: AppLocalizations.of(context)!.reset,
                         options: FullButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
                           width: MediaQuery.sizeOf(context).width * 0.45,
                           height: 60.0,
                           padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).secondaryBackground,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryText),
+                          color: context.appColors.secondaryBackground,
+                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText),
                           elevation: 0.0,
                           borderRadius: BorderRadius.circular(10.0),
                         ),
@@ -206,15 +203,15 @@ class _UserCloneState extends State<UserClone> {
                       FullButton(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_5e2654fb8587f442', fallback: 'Clone', variables: {}),
+                        text: AppLocalizations.of(context)!.clone,
                         icon: Icon(Icons.auto_awesome, size: 24.0),
                         options: FullButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
                           width: MediaQuery.sizeOf(context).width * 0.45,
                           height: 60.0,
                           padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).primary,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                          color: context.appColors.primary,
+                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
                           elevation: 0.0,
                           borderRadius: BorderRadius.circular(10.0),
                         ),
@@ -254,7 +251,7 @@ class _UserCloneState extends State<UserClone> {
                                   return List<Widget>.generate(items424.length, (userCloneIndex) {
                                     final userClone = items424[userCloneIndex];
                                     return [
-                                      CardCloneList(vocalType: AppLocalizations.of(context).getText('txt_dc548b3c9c97b99a', fallback: '[vocalType]', variables: {}), name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
+                                      CardCloneList(vocalType: AppLocalizations.of(context)!.vocalType, name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
                                     ].first;
                                   });
                                 })().divide(SizedBox(height: 10.0)),

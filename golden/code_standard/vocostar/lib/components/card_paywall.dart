@@ -45,9 +45,9 @@ class _CardPaywallState extends State<CardPaywall> {
       width: MediaQuery.sizeOf(context).width * 1.00,
       height: 90.0,
       decoration: BoxDecoration(
-        color: (((widget.selected ?? false) == true) ? Color(0xFFFFF1CB) : AppTheme.of(context).secondaryBackground),
+        color: (((widget.selected ?? false) == true) ? Color(0xFFFFF1CB) : context.appColors.secondaryBackground),
         borderRadius: BorderRadius.circular(10.0),
-        border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).primaryBackground, width: 2.0)),
+        border: Border.fromBorderSide(BorderSide(color: context.appColors.primaryBackground, width: 2.0)),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
       child:
@@ -64,7 +64,7 @@ class _CardPaywallState extends State<CardPaywall> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text((widget.title ?? ''),
-                      style: AppTheme.of(context).titleMedium.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 18.0),
+                      style: context.appTextStyles.titleMedium.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 18.0),
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.max,
@@ -72,10 +72,10 @@ class _CardPaywallState extends State<CardPaywall> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                         Text((widget.number ?? ''),
-                          style: AppTheme.of(context).bodySmall.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0),
+                          style: context.appTextStyles.bodySmall.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0),
                         ),
                         Text((widget.credits ?? ''),
-                          style: AppTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0),
+                          style: context.appTextStyles.bodyMedium.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0),
                         ),
                       ].divide(SizedBox(width: 4.0)),
                     ),
@@ -85,13 +85,13 @@ class _CardPaywallState extends State<CardPaywall> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                         Text((widget.sub1 ?? ''),
-                          style: AppTheme.of(context).bodySmall.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0),
+                          style: context.appTextStyles.bodySmall.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0),
                         ),
                         Text((widget.sub2 ?? ''),
-                          style: AppTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0),
+                          style: context.appTextStyles.bodyMedium.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0),
                         ),
                         Text((widget.sub3 ?? ''),
-                          style: AppTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0),
+                          style: context.appTextStyles.bodyMedium.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0),
                         ),
                       ].divide(SizedBox(width: 4.0)),
                     ),
@@ -113,13 +113,13 @@ class _CardPaywallState extends State<CardPaywall> {
                           Container(
                             height: 30.0,
                             decoration: BoxDecoration(
-                              color: (((widget.selected ?? false) == true) ? AppTheme.of(context).tertiary : AppTheme.of(context).primaryBackground),
+                              color: (((widget.selected ?? false) == true) ? context.appColors.tertiary : context.appColors.primaryBackground),
                               borderRadius: BorderRadius.circular(10.0),
                             ),
                             alignment: AlignmentDirectional(0.0, 0.0),
                             child:
                               Text((widget.textBadge ?? ''),
-                                style: AppTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryText), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                style: context.appTextStyles.bodyMedium.override(color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryText), fontSize: 12.0, fontWeight: FontWeight.w600),
                               ),
                           ),
                         ),
@@ -130,12 +130,12 @@ class _CardPaywallState extends State<CardPaywall> {
                               width: 25.0,
                               height: 25.0,
                               decoration: BoxDecoration(
-                                color: (((widget.selected ?? false) == true) ? AppTheme.of(context).alternate : AppTheme.of(context).primaryBackground),
+                                color: (((widget.selected ?? false) == true) ? context.appColors.alternate : context.appColors.primaryBackground),
                                 borderRadius: BorderRadius.circular(24.0),
-                                border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).primaryBackground, width: 3.0)),
+                                border: Border.fromBorderSide(BorderSide(color: context.appColors.primaryBackground, width: 3.0)),
                               ),
                             ),
-                            Icon(Icons.check_circle, color: AppTheme.of(context).tertiary, size: 25.0),
+                            Icon(Icons.check_circle, color: context.appColors.tertiary, size: 25.0),
                           ],
                         ),
                       ].divide(SizedBox(width: 10.0)),

@@ -3,6 +3,7 @@ import '/core/util.dart';
 import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +55,8 @@ class _Onboard02State extends State<Onboard02> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final appQuestions = context.select<AppState, List<dynamic>>((s) => s.appQuestions);
+    final appReponse = context.select<AppState, List<dynamic>>((s) => s.appReponse);
 
     return GestureDetector(
       onTap: () {
@@ -69,7 +71,7 @@ class _Onboard02State extends State<Onboard02> {
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
           iconTheme: IconThemeData(color: Color(0xFF000000)),
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -95,7 +97,7 @@ class _Onboard02State extends State<Onboard02> {
                       scrollDirection: Axis.horizontal,
                       children:
                         (() {
-                          final items539 = ((AppState().appQuestions) as List? ?? const []);
+                          final items539 = ((appQuestions) as List? ?? const []);
                           return List<Widget>.generate(items539.length, (appQuestionIndex) {
                             final appQuestion = items539[appQuestionIndex];
                             return [
@@ -107,7 +109,7 @@ class _Onboard02State extends State<Onboard02> {
                                   Align(alignment: AlignmentDirectional(-1.0, 0.0), child:
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 50.0), child:
                                       Text((appQuestion['question'])?.toString() ?? '',
-                                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 24.0, fontWeight: FontWeight.w600),
+                                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 24.0, fontWeight: FontWeight.w600),
                                       ),
                                     ),
                                   ),
@@ -119,14 +121,14 @@ class _Onboard02State extends State<Onboard02> {
                                         shrinkWrap: true,
                                         scrollDirection: Axis.vertical,
                                         children: (() {
-                                          final items525 = (((() { final dynamic v_appReponse = AppState().appReponse; final dynamic v_item_PageView_dbwljbn6 = (appQuestion)?.toString() ?? ''; return (((v_appReponse) as List? ?? const []).where((e) => (((((v_item_PageView_dbwljbn6 as dynamic)?['name']).toString() == ((e as dynamic)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
+                                          final items525 = (((() { final dynamic v_appReponse = appReponse; final dynamic v_item_PageView_dbwljbn6 = (appQuestion)?.toString() ?? ''; return (((v_appReponse) as List? ?? const []).where((e) => (((((v_item_PageView_dbwljbn6 as dynamic)?['name']).toString() == ((e as dynamic)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
                                           return List<Widget>.generate(items525.length, (reponseIndex) {
                                             final reponse = items525[reponseIndex];
                                             return [
                                               Container(
                                                 width: MediaQuery.sizeOf(context).width * 1.00,
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme.of(context).secondaryBackground,
+                                                  color: context.appColors.secondaryBackground,
                                                   borderRadius: BorderRadius.circular(10.0),
                                                 ),
                                                 alignment: AlignmentDirectional(-1.0, -1.0),
@@ -153,7 +155,7 @@ class _Onboard02State extends State<Onboard02> {
                                                         ),
                                                         Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
                                                           Text((reponse['name_language'])?.toString() ?? '',
-                                                            style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                                                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
                                                           ),
                                                         ),
                                                       ],
@@ -176,14 +178,14 @@ class _Onboard02State extends State<Onboard02> {
                                           FullButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
+                                            text: AppLocalizations.of(context)!.continueText2,
                                             options: FullButtonOptions(
                                               iconPadding: EdgeInsets.all(0.0),
                                               width: MediaQuery.sizeOf(context).width * 1.00,
                                               height: 60.0,
                                               padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                              color: AppTheme.of(context).primary,
-                                              textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0),
+                                              color: context.appColors.primary,
+                                              textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0),
                                               elevation: 0.0,
                                               borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
                                               borderRadius: BorderRadius.circular(10.0),
@@ -192,14 +194,14 @@ class _Onboard02State extends State<Onboard02> {
                                           FullButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
+                                            text: AppLocalizations.of(context)!.continueText2,
                                             options: FullButtonOptions(
                                               iconPadding: EdgeInsets.all(0.0),
                                               width: MediaQuery.sizeOf(context).width * 1.00,
                                               height: 60.0,
                                               padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                              color: AppTheme.of(context).secondaryBackground,
-                                              textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                                              color: context.appColors.secondaryBackground,
+                                              textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText, fontSize: 18.0),
                                               elevation: 0.0,
                                               borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
                                               borderRadius: BorderRadius.circular(10.0),

@@ -222,13 +222,13 @@ class _CenteredScrollMenuState extends State<CenteredScrollMenu> {
   @override
   Widget build(BuildContext context) {
     final activeColor =
-        widget.activeColor ?? AppTheme.of(context).primary;
+        widget.activeColor ?? context.appColors.primary;
     final inactiveColor = widget.inactiveColor ??
-        AppTheme.of(context).secondaryBackground;
+        context.appColors.secondaryBackground;
     final activeTextColor =
-        widget.activeTextColor ?? AppTheme.of(context).primaryText;
+        widget.activeTextColor ?? context.appColors.primaryText;
     final inactiveTextColor =
-        widget.inactiveTextColor ?? AppTheme.of(context).secondaryText;
+        widget.inactiveTextColor ?? context.appColors.secondaryText;
     final bgColor = widget.backgroundColor ?? Colors.transparent;
     final itemW = widget.itemWidth ?? 70.0;
     final spacing = widget.itemSpacing ?? 10.0;

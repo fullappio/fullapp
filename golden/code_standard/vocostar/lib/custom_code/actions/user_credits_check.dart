@@ -102,9 +102,9 @@ Future<bool> userCreditsCheck(
           customCategories: extractList(userData['customCategories']),
         );
 
-        AppState().authUserData = userStruct;
-        AppState().userVocals = extractList(userData['customVocals']);
-        AppState().userCategories = extractList(userData['customCategories']);
+        AppState.instance.authUserData = userStruct;
+        AppState.instance.userVocals = extractList(userData['customVocals']);
+        AppState.instance.userCategories = extractList(userData['customCategories']);
       }
 
       return creditsDisponible;
