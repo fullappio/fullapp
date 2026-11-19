@@ -5133,7 +5133,7 @@ mod tests {
         // uniforms; no file (exported as its preset).
         let mut w = numbered(Kind::ShaderWrapper, 9010);
         w.props.shader_mut().custom = true;
-        w.props.shader_mut().asset = "/flowcraft-missing/glow.frag".into();
+        w.props.shader_mut().asset = "/fullapp-missing/glow.frag".into();
         w.props.shader_mut().uniforms = vec![0.5, 2.0];
         explicit(w.props.shader_mut());
         w.props.shader_mut().cache = Some(true);
@@ -5141,7 +5141,7 @@ mod tests {
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9011);
         w.props.shader_mut().custom = true;
-        w.props.shader_mut().asset = " /flowcraft-missing/Wave Lines.frag ".into();
+        w.props.shader_mut().asset = " /fullapp-missing/Wave Lines.frag ".into();
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9012);
         w.props.shader_mut().custom = true;
@@ -5189,14 +5189,14 @@ mod tests {
         // (the fill reads neither).
         let mut f = numbered(Kind::ShaderFill, 9027);
         f.props.shader_mut().custom = true;
-        f.props.shader_mut().asset = "/flowcraft-missing/glow.frag".into();
+        f.props.shader_mut().asset = "/fullapp-missing/glow.frag".into();
         f.props.shader_mut().uniforms = vec![1.5];
         f.props.height_mode = SizeMode::Fixed;
         f.props.height = 90.0;
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9028);
         f.props.shader_mut().custom = true;
-        f.props.shader_mut().asset = "/flowcraft-missing/noise.frag".into();
+        f.props.shader_mut().asset = "/fullapp-missing/noise.frag".into();
         f.props.shader_mut().animation_mode = AnimationMode::Implicit;
         f.props.shader_mut().time = 3.0;
         kids.push(f);
@@ -5260,9 +5260,9 @@ mod tests {
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The custom shaders' files are missing (a check of the project's media, not of the shaders).
         let expected = [
-        "2 Wave Lines.frag: Shader unavailable (no file at /flowcraft-missing/Wave Lines.frag) None",
-        "2 glow.frag: Shader unavailable (no file at /flowcraft-missing/glow.frag) None",
-        "2 noise.frag: Shader unavailable (no file at /flowcraft-missing/noise.frag) None",
+        "2 Wave Lines.frag: Shader unavailable (no file at /fullapp-missing/Wave Lines.frag) None",
+        "2 glow.frag: Shader unavailable (no file at /fullapp-missing/glow.frag) None",
+        "2 noise.frag: Shader unavailable (no file at /fullapp-missing/noise.frag) None",
         ];
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = shaders_project();

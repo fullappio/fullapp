@@ -1,6 +1,6 @@
 //! The agent's Dart files (PLAN_MIGRATION.md, phase 6, step 2): every page and component of the project written next
-//! to project.json, `flowcraft/dsl/pages/<name>.dart` and `flowcraft/dsl/components/<name>.dart`, with
-//! `flowcraft/dsl/README.md` (`dsl::README`). They are written at the start of each turn, the same bytes for the same
+//! to project.json, `fullapp/dsl/pages/<name>.dart` and `fullapp/dsl/components/<name>.dart`, with
+//! `fullapp/dsl/README.md` (`dsl::README`). They are written at the start of each turn, the same bytes for the same
 //! project, and the files of pages that no longer exist are removed.
 
 use super::{component_from_dart, component_to_dart, page_from_dart, page_to_dart, DslError};
@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Where the Dart files are, from the folder the agent works in (next to `ai_builder::PROJECT_FILE`).
-pub const DIR: &str = "flowcraft/dsl";
+pub const DIR: &str = "fullapp/dsl";
 
 /// A name as a file name: `HomePage` → `home_page`, `My page 2` → `my_page_2`. ASCII only (a file system may store
 /// other letters in another normal form, and the file would no longer be recognised as ours).
@@ -89,7 +89,7 @@ fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::write(path, text)
 }
 
-/// The `.dart` files under `flowcraft/dsl/pages` and `flowcraft/dsl/components` of `dir`, by path from `dir`.
+/// The `.dart` files under `fullapp/dsl/pages` and `fullapp/dsl/components` of `dir`, by path from `dir`.
 fn dart_files_on_disk(dir: &Path) -> Vec<PathBuf> {
     let mut out = vec![];
     for sub in ["pages", "components"] {
@@ -122,7 +122,7 @@ pub fn write_files(dir: &Path, p: &Project) -> std::io::Result<()> {
 
 /// Bring the Dart files up to date after the project went from `before` to `after` during a turn (an MCP tool, an
 /// applied Dart file): a file the agent hasn't touched (it is still `before`'s text) follows the project, one it is
-/// editing stays as it is. The files in `force` (the ones just applied) are rewritten as FlowCraft writes them, with
+/// editing stays as it is. The files in `force` (the ones just applied) are rewritten as FullApp writes them, with
 /// the ids new widgets were given.
 pub fn refresh(dir: &Path, before: &Project, after: &Project, force: &[PathBuf]) -> std::io::Result<()> {
     let (old, new) = (files(before), files(after));
@@ -155,7 +155,7 @@ pub struct Read {
     /// The id of the page or component it puts in.
     pub id: u64,
     pub warnings: Vec<String>,
-    /// Whether it changes the project: a file as FlowCraft wrote it reads back as the page it was written from.
+    /// Whether it changes the project: a file as FullApp wrote it reads back as the page it was written from.
     pub changed: bool,
 }
 
@@ -273,12 +273,13 @@ pub fn read(p: &Project, text: &str, target: Option<&str>) -> Result<Read, Vec<D
 }
 
 /// The folder holding the project.json the Dart files of `target` belong to: the nearest one up from it (a
-/// `project.json`, or the agent's folder's `flowcraft/project.json`), else the one of the folder the command runs in
+/// `project.json`, or the agent's folder's `fullapp/project.json`), else the one of the folder the command runs in
 /// (`cwd`): a scratch file anywhere is checked against the agent's project.
 fn project_folder(target: &Path, cwd: &Path) -> Option<PathBuf> {
     let start = if target.is_dir() { target.to_path_buf() } else { target.parent().map(Path::to_path_buf).unwrap_or_default() };
     let start = if start.as_os_str().is_empty() { cwd.to_path_buf() } else if start.is_absolute() { start } else { cwd.join(start) };
-    let here = |a: &Path| [a.to_path_buf(), a.join("flowcraft")].into_iter().find(|f| f.join("project.json").is_file());
+    // an agent's folder of the earlier name (flowcraft/) is read too
+    let here = |a: &Path| [a.to_path_buf(), a.join(crate::brand::AGENT_DIR), a.join(crate::brand::old::AGENT_DIR)].into_iter().find(|f| f.join("project.json").is_file());
     start.ancestors().find_map(here).or_else(|| cwd.ancestors().find_map(here))
 }
 
@@ -354,7 +355,7 @@ pub struct Put {
 }
 
 /// The one way Dart is put into the agent's project, for `--check-dart` / `--apply-dart` and the MCP tool
-/// apply_page_dart, so that they refuse the same things: the project.json of `folder` (flowcraft/) read as
+/// apply_page_dart, so that they refuse the same things: the project.json of `folder` (fullapp/) read as
 /// `--check-project` reads it, each text read against it in order and put in as one command, then the diagnostics
 /// of the project they make, the problems of `folder`'s known-issues.txt apart. Nothing is written here. Err: the
 /// project itself can't be read.
@@ -407,11 +408,11 @@ pub fn put(folder: &Path, sources: &[Source]) -> Result<Put, String> {
 }
 
 /// `--check-dart` (`apply` false) and `--apply-dart`: the Dart files of `target` (a file, or a folder such as
-/// flowcraft/dsl) put into the project.json next to them (`put`, shared with the MCP tool apply_page_dart).
+/// fullapp/dsl) put into the project.json next to them (`put`, shared with the MCP tool apply_page_dart).
 /// Whether all is well, and the report.
 ///
-/// Checking writes nothing. Applying writes the project into project.json (format 2), where FlowCraft picks it up and
-/// merges it into the builder like any change of the agent's, and rewrites the files applied as FlowCraft writes
+/// Checking writes nothing. Applying writes the project into project.json (format 2), where FullApp picks it up and
+/// merges it into the builder like any change of the agent's, and rewrites the files applied as FullApp writes
 /// them (new widgets have their ids); on any problem, in a file or in the project, nothing is written.
 pub fn check(target: &Path, apply: bool) -> (bool, String) {
     check_in(target, apply, &std::env::current_dir().unwrap_or_default())
@@ -420,7 +421,7 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
 /// `check`, run in the folder `cwd` (where a scratch file's project is looked for when none is above it).
 pub fn check_in(target: &Path, apply: bool, cwd: &Path) -> (bool, String) {
     let Some(folder) = project_folder(target, cwd) else {
-        return (false, format!("ERROR: no project.json found next to {} or in the folder the command runs in (the Dart files are in flowcraft/dsl/, next to flowcraft/project.json)", target.display()));
+        return (false, format!("ERROR: no project.json found next to {} or in the folder the command runs in (the Dart files are in fullapp/dsl/, next to fullapp/project.json)", target.display()));
     };
     let project_file = folder.join("project.json");
     let files = dart_files(target);
@@ -458,8 +459,8 @@ pub fn check_in(target: &Path, apply: bool, cwd: &Path) -> (bool, String) {
             if let Err(e) = std::fs::write(&project_file, crate::model::project_to_json(&p)) {
                 return (false, format!("{out}\nERROR: {} can't be written: {e}", project_file.display()));
             }
-            out.push_str(&format!("\nApplied to {}: FlowCraft brings it into the builder (merged with the person's changes).", project_file.display()));
-            // The files applied, as FlowCraft writes them (at their page's file: a new or renamed page's file
+            out.push_str(&format!("\nApplied to {}: FullApp brings it into the builder (merged with the person's changes).", project_file.display()));
+            // The files applied, as FullApp writes them (at their page's file: a new or renamed page's file
             // takes its name); the others follow when the agent hasn't touched them.
             let agent_dir = folder.parent().unwrap_or(Path::new("."));
             if agent_dir.join(DIR).is_dir() {
@@ -477,7 +478,7 @@ pub fn check_in(target: &Path, apply: bool, cwd: &Path) -> (bool, String) {
                     force.push(rel);
                 }
                 let _ = refresh(agent_dir, &start, &p, &force);
-                out.push_str("\nThe files applied are rewritten as FlowCraft reads them: new widgets have their ids.");
+                out.push_str("\nThe files applied are rewritten as FullApp reads them: new widgets have their ids.");
             }
         }
     }
@@ -490,12 +491,12 @@ mod tests {
     use crate::model::{Kind, Node, Page};
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("flowcraft-dsl-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-dsl-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
 
-    /// Every file under `dir/flowcraft/dsl`, with its bytes.
+    /// Every file under `dir/fullapp/dsl`, with its bytes.
     fn tree(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         fn walk(base: &Path, d: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
             for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
@@ -531,10 +532,10 @@ mod tests {
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         let first = tree(&dir);
         let names: Vec<String> = first.keys().map(|k| k.display().to_string()).collect();
-        assert_eq!(names, ["flowcraft/dsl/FORMATS.md", "flowcraft/dsl/README.md", "flowcraft/dsl/components/component1.dart", "flowcraft/dsl/pages/page2.dart", "flowcraft/dsl/pages/tasks_page.dart"]);
-        assert_eq!(first[Path::new("flowcraft/dsl/README.md")], crate::dsl::README.as_bytes());
-        assert_eq!(first[Path::new("flowcraft/dsl/FORMATS.md")], crate::dsl::formats::all().as_bytes());
-        assert!(String::from_utf8_lossy(&first[Path::new("flowcraft/dsl/pages/tasks_page.dart")]).starts_with("// FlowCraft page \"TasksPage\""));
+        assert_eq!(names, ["fullapp/dsl/FORMATS.md", "fullapp/dsl/README.md", "fullapp/dsl/components/component1.dart", "fullapp/dsl/pages/page2.dart", "fullapp/dsl/pages/tasks_page.dart"]);
+        assert_eq!(first[Path::new("fullapp/dsl/README.md")], crate::dsl::README.as_bytes());
+        assert_eq!(first[Path::new("fullapp/dsl/FORMATS.md")], crate::dsl::formats::all().as_bytes());
+        assert!(String::from_utf8_lossy(&first[Path::new("fullapp/dsl/pages/tasks_page.dart")]).starts_with("// FullApp page \"TasksPage\""));
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         assert!(tree(&dir) == first, "written twice, other bytes");
         // A file left by a page that is gone (deleted in the builder, or a file the agent never applied) is removed;
@@ -543,8 +544,8 @@ mod tests {
         p.pages.retain(|pg| pg.name != "Page2");
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         let after = tree(&dir);
-        assert!(!after.contains_key(Path::new("flowcraft/dsl/pages/page2.dart")) && after.contains_key(Path::new("flowcraft/dsl/pages/tasks_page.dart")));
-        assert!(after.contains_key(Path::new("flowcraft/dsl/pages/notes.txt")));
+        assert!(!after.contains_key(Path::new("fullapp/dsl/pages/page2.dart")) && after.contains_key(Path::new("fullapp/dsl/pages/tasks_page.dart")));
+        assert!(after.contains_key(Path::new("fullapp/dsl/pages/notes.txt")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -567,7 +568,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&home).unwrap(), page_to_dart(&after, &after.pages[0]));
         assert_eq!(std::fs::read_to_string(&second).unwrap(), "// being edited");
         assert!(dir.join(file_of(&after, after.pages[2].id).unwrap()).exists());
-        // Forced: the file just applied is written as FlowCraft writes it.
+        // Forced: the file just applied is written as FullApp writes it.
         refresh(&dir, &before, &after, &[file_of(&after, after.pages[1].id).unwrap()]).unwrap();
         assert_eq!(std::fs::read_to_string(&second).unwrap(), page_to_dart(&after, &after.pages[1]));
         let _ = std::fs::remove_dir_all(&dir);
@@ -582,7 +583,7 @@ mod tests {
 
     /// The agent's way without MCP, end to end: the workspace of a test project; the agent changes a Text and adds a
     /// widget with a typo; the check says where, and nothing is written; fixed, it is applied into project.json, and
-    /// FlowCraft merges that with what the person changed meanwhile.
+    /// FullApp merges that with what the person changed meanwhile.
     #[test]
     fn an_edited_dart_page_is_checked_applied_and_merged() {
         let dir = scratch("e2e");
@@ -625,7 +626,7 @@ mod tests {
         let added = &tasks.root.children[0];
         assert!(added.kind == Kind::Text && added.props.text() == "Added by the agent" && added.id != 0);
         assert!(incoming.pages.iter().filter(|pg| pg.id != page.id).eq(p.pages.iter().filter(|pg| pg.id != page.id)), "another page changed");
-        // The file applied is now as FlowCraft writes it, with the new widget's id.
+        // The file applied is now as FullApp writes it, with the new widget's id.
         assert_eq!(std::fs::read_to_string(&file).unwrap(), page_to_dart(&incoming, tasks));
         assert!(std::fs::read_to_string(&file).unwrap().contains(&format!("Text('Added by the agent', id: {})", added.id)));
         let mut person = p.clone();
@@ -662,7 +663,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// --check-dart on a scratch file outside flowcraft/dsl (T7 bench: refused, "no project.json found next to …"):
+    /// --check-dart on a scratch file outside fullapp/dsl (T7 bench: refused, "no project.json found next to …"):
     /// checked against the agent's project, found above it or in the folder the command runs in; nothing written.
     #[test]
     fn a_scratch_file_is_checked_against_the_agent_s_project() {
@@ -670,7 +671,7 @@ mod tests {
         crate::ai_builder::write_project_file(&dir, &Project::blank("Scratch")).unwrap();
         let saved = std::fs::read(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap();
         let page = "Page(name: 'Try', root: Column(children: [Text(text: 'x')]))";
-        // In a folder of the agent's own (its project is flowcraft/project.json above it).
+        // In a folder of the agent's own (its project is fullapp/project.json above it).
         std::fs::create_dir_all(dir.join("scratch")).unwrap();
         std::fs::write(dir.join("scratch/try.dart"), page).unwrap();
         let (ok, report) = check_in(&dir.join("scratch/try.dart"), false, Path::new("/"));

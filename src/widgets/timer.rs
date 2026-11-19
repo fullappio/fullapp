@@ -205,14 +205,14 @@ mod tests {
         assert!(widgets.contains("class FlutterFlowTimerController {") && widgets.contains("textAlign: widget.textAlign, overflow: widget.overflow"), "{widgets}");
     }
 
-    /// T2 of the specialised widgets' fixes (batch 4): `FLOWCRAFT_T2_OUT=<file.json> cargo test specialised_fixes_t2_project
+    /// T2 of the specialised widgets' fixes (batch 4): `FULLAPP_T2_OUT=<file.json> cargo test specialised_fixes_t2_project
     /// -- --ignored` writes a project with every export change (variables on the ⚙, the widget actions on their
     /// controllers, the helpers' new settings), to export and analyze with Flutter.
     #[test]
-    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
+    #[ignore = "writes a project for flutter analyze (FULLAPP_T2_OUT)"]
     fn specialised_fixes_t2_project() {
         use crate::model::{Action, ActionFlow, Component, SizeMode, Trigger, VarType, Variable};
-        let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
+        let out = std::env::var("FULLAPP_T2_OUT").expect("FULLAPP_T2_OUT=<file.json>");
         let mut p = Project::blank("Specialised Fixes");
         for (name, ty, value) in [("value", VarType::Double, "4"), ("count", VarType::Integer, "3"), ("flag", VarType::Boolean, "true"), ("name", VarType::String, "https://example.com/a.json"),
             ("tint", VarType::Color, "#FF5722"), ("photo", VarType::ImagePath, "https://example.com/v.png")] {

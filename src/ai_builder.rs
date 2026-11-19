@@ -464,7 +464,7 @@ pub fn setting(p: &crate::model::Project, key: &str, default: &str) -> String {
 /// What "Accept edits" lets the agent do without asking: edit files, read the project and run the usual Flutter
 /// development commands. Anything else stops the turn and the panel offers "Allow and continue".
 pub const DEV_TOOLS: [&str; 23] = [
-    "mcp__flutterflow_ai", "Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "LS", "TodoWrite", "NotebookEdit", "WebFetch", "WebSearch",
+    "mcp__fullapp", "Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "LS", "TodoWrite", "NotebookEdit", "WebFetch", "WebSearch",
     "Bash(flutter:*)", "Bash(dart:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(find:*)", "Bash(mkdir:*)",
     "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(pod:*)",
 ];
@@ -482,14 +482,14 @@ pub fn mode_label(mode: &str) -> &'static str {
 
 /// The original's Permission Rules (0x4113160, agent_permission_rules_io.dart 0x3d28a20): "Rules are action(target).
 /// For example: command(git), command(npm run (build|lint|test)), write_file(src/), read_url(google.com),
-/// mcp(flutterflow_ai/*). Deny wins over ask, and ask over allow. Anything unlisted defaults to ask, which a panel
+/// mcp(fullapp/*). Deny wins over ask, and ask over allow. Anything unlisted defaults to ask, which a panel
 /// turn cannot answer, so allow what the agent should be able to run." (0x3d48360)
-pub const RULES_HELP: &str = "Rules are action(target).\n\nFor example: command(git), command(npm run (build|lint|test)), write_file(src/), read_url(google.com), mcp(flutterflow_ai/*).\n\nDeny wins over ask, and ask over allow. Anything unlisted defaults to ask, which a panel turn cannot answer, so allow what the agent should be able to run.";
+pub const RULES_HELP: &str = "Rules are action(target).\n\nFor example: command(git), command(npm run (build|lint|test)), write_file(src/), read_url(google.com), mcp(fullapp/*).\n\nDeny wins over ask, and ask over allow. Anything unlisted defaults to ask, which a panel turn cannot answer, so allow what the agent should be able to run.";
 
 /// Allowed by default: the Flutter development commands.
 pub const DEFAULT_ALLOW: [&str; 28] = [
     // the original pre-approves its own MCP server for the workspace (0x3d3ff20, 0x4118ec0)
-    "mcp(flutterflow_ai/*)",
+    "mcp(fullapp/*)",
     "command(flutter)", "command(dart)", "command(ls)", "command(cat)", "command(grep)", "command(find)", "command(mkdir)",
     "command(head)", "command(tail)", "command(wc)", "command(pod)", "command(cd)", "command(pwd)", "command(echo)",
     "command(sed)", "command(which)", "command(sort)", "command(uniq)", "command(diff)", "command(test)", "command(true)",
@@ -519,7 +519,8 @@ pub fn to_claude(rule: &str) -> Option<String> {
         "command" => format!("Bash({target}:*)"),
         "write_file" => format!("Edit({}**)", target),
         "read_url" => format!("WebFetch(domain:{target})"),
-        "mcp" => format!("mcp__{}", target.trim_end_matches("/*").replace('/', "__")),
+        // a rule saved with the server's earlier name allows the server of today (mcp::OLD_SERVER)
+        "mcp" => format!("mcp__{}", mcp_alias(target.trim_end_matches("/*")).replace('/', "__")),
         // already in Claude's syntax (Bash(npm:*), WebFetch(domain:x)…)
         _ => rule.trim().to_string(),
     })
@@ -596,12 +597,22 @@ pub fn asks_permission(text: &str) -> bool {
     ["permission", "approve", "approval", "allow me", "grant", "authoriz", "autoris"].iter().any(|w| t.contains(w))
 }
 
+/// An MCP rule's target with the server's earlier name (`flutterflow_ai`, `flutterflow_ai/add_page`) said with
+/// today's (`fullapp`…); any other target as it is.
+pub fn mcp_alias(target: &str) -> String {
+    match target.strip_prefix(crate::mcp::OLD_SERVER) {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", crate::mcp::SERVER),
+        _ => target.to_string(),
+    }
+}
+
 /// The project tool behind an agent's tool name, as the original reads it:
-/// `^(?:mcp_+)?flutterflow_ai_+([A-Za-z0-9_.-]+)$` (0x3fcf5d0). `mcp__flutterflow_ai__add_page` → `add_page`.
+/// `^(?:mcp_+)?flutterflow_ai_+([A-Za-z0-9_.-]+)$` (0x3fcf5d0), with this server's name, `fullapp`, or its earlier
+/// one. `mcp__fullapp__add_page` → `add_page`.
 pub fn flutterflow_tool(name: &str) -> Option<String> {
     let rest = name.trim_start_matches("mcp").trim_start_matches('_');
     let rest = if name.starts_with("mcp_") { rest } else { name };
-    let tail = rest.strip_prefix(crate::mcp::SERVER)?;
+    let tail = rest.strip_prefix(crate::mcp::SERVER).or_else(|| rest.strip_prefix(crate::mcp::OLD_SERVER))?;
     if !tail.starts_with('_') {
         return None;
     }
@@ -925,11 +936,11 @@ pub fn project_dir(app: &FlowApp) -> PathBuf {
     }
 }
 
-/// The builder's project as the agent edits it: flowcraft/project.json in the code folder. FlutterFlow's agent edits
+/// The builder's project as the agent edits it: fullapp/project.json in the code folder. FlutterFlow's agent edits
 /// the project through FlutterFlow's own tools ("Chat with a coding agent that edits this FlutterFlow Studio project
 /// through the FlutterFlow MCP tools.", 0x3f75360), so what it builds shows up in the editor; here the agent edits
-/// the same project as a file, and FlowCraft loads it back after each turn.
-pub const PROJECT_FILE: &str = "flowcraft/project.json";
+/// the same project as a file, and FullApp loads it back after each turn.
+pub const PROJECT_FILE: &str = "fullapp/project.json";
 
 pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<String> {
     let text = crate::model::project_to_json(p);
@@ -939,15 +950,15 @@ pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<Strin
     // The problems the project has before the agent starts: --check-project tells them apart from new ones.
     std::fs::write(path.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(p)).ok()?;
     record_media_project(&path);
-    std::fs::write(dir.join("flowcraft/README.md"), PROJECT_README).ok()?;
-    // Its pages and components as Dart files (flowcraft/dsl/), which the agent edits and applies with --apply-dart.
+    std::fs::write(dir.join("fullapp/README.md"), PROJECT_README).ok()?;
+    // Its pages and components as Dart files (fullapp/dsl/), which the agent edits and applies with --apply-dart.
     crate::dsl::workspace::write_files(dir, p).ok()?;
     Some(crate::localrun::podfile_hash(text.as_bytes()))
 }
 
 const PROJECT_README: &str = "# project.json\n\n\
-This is the FlowCraft builder's project: every page, component, widget, app state value, data type and setting the\n\
-person sees in the builder. Edit it to build what they ask, then FlowCraft loads it back into the builder and\n\
+This is the FullApp builder's project: every page, component, widget, app state value, data type and setting the\n\
+person sees in the builder. Edit it to build what they ask, then FullApp loads it back into the builder and\n\
 regenerates the Flutter code under lib/ from it.\n\n\
 - `pages[]`: `id`, `name`, `route` (\"/myPage\"), `root` (the page's widget tree). `initial_page` is the start page id.\n\
 - A widget: `{ \"id\": 0, \"kind\": \"Column\", \"name\": \"\", \"props\": { ... }, \"children\": [ ... ] }`. `kind` is a\n\
@@ -955,7 +966,7 @@ regenerates the Flutter code under lib/ from it.\n\n\
   IconButton, TextField, Checkbox, Switch, DropDown, ChoiceChips, Calendar, ListTile, Divider, Spacer…). Copy the\n\
   shape of an existing widget of the same kind; props you leave out get their defaults. Each widget in the file lists\n\
   only what differs from a new widget of its kind (and always its `id`, `kind` and `children`).\n\
-- Use `\"id\": 0` for new pages and widgets: FlowCraft gives them unique ids.\n\
+- Use `\"id\": 0` for new pages and widgets: FullApp gives them unique ids.\n\
 - Colours: `{\"Theme\": \"Primary\"}` (a theme colour name from `theme`), `{\"Custom\": [r, g, b, a]}` or `{\"Hex\": \"#FF5722\"}`.\n\
   In the props of a Text (and the kinds get_schema describes), a colour is simply \"Primary\" or \"#FF5722\".\n\
 - Keep what is there: change or add, don't rebuild the project from scratch.\n\
@@ -1221,7 +1232,7 @@ pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_iss
     }
     if !warned_before.is_empty() {
         let n = warned_before.len();
-        out.push_str(&format!("\n{n} warning{} already there before this change, not listed (flowcraft/known-issues.txt)", if n == 1 { "" } else { "s" }));
+        out.push_str(&format!("\n{n} warning{} already there before this change, not listed (fullapp/known-issues.txt)", if n == 1 { "" } else { "s" }));
     }
     if !before.is_empty() {
         out.push_str(&format!("\nAlready there before this change (leave them unless the person asks):\n{}", before.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n")));
@@ -1402,7 +1413,8 @@ pub fn write_agent_files(dir: &Path, names: &crate::codegen::Names, project_name
 }
 
 /// The instructions as written before pages and components were Dart files: a file still holding them (with the
-/// person's own lines after them, maybe) is ours to update.
+/// person's own lines after them, maybe) is ours to update. They name the product as it was then (FlowCraft
+/// Studio): the text is only compared with an earlier file, never written.
 fn agents_before_dart(project_name: &str, exe: &str, sdk: &str, described: &str) -> String {
     format!(
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
@@ -1416,9 +1428,9 @@ the builder, so build what they ask *in the builder's project*:\n\n\
   set_props rather than replace_widget. A prop that doesn't exist is refused.\n\
 - The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\
   value, theirs is kept and yours is saved in Versions.\n\
-- Without those tools, edit `{PROJECT_FILE}` (the same project as a file; see flowcraft/README.md).\n\
+- Without those tools, edit `flowcraft/project.json` (the same project as a file; see flowcraft/README.md).\n\
 - Add to the existing project; never replace or remove what's there unless asked.\n\
-- Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
+- Check it before you finish: `\"{exe}\" --check-project flowcraft/project.json` (or get_diagnostics). It prints OK or each\n\
   problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
 - Don't write screens in Dart and don't edit generated files (lib/main.dart, lib/pages/, lib/app_state.dart,\n\
   lib/flutter_flow/, pubspec.yaml): they're rewritten from project.json. Only logic the builder can't express goes in\n\
@@ -1432,45 +1444,49 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     )
 }
 
-/// The lines around FlowCraft's part of AGENTS.md / CLAUDE.md / GEMINI.md.
-const AGENTS_START: &str = "<!-- FlowCraft writes this part before each message; add your own notes after its end line -->";
-const AGENTS_END: &str = "<!-- end of FlowCraft's part -->";
+/// The lines around FullApp's part of AGENTS.md / CLAUDE.md / GEMINI.md.
+const AGENTS_START: &str = "<!-- FullApp writes this part before each message; add your own notes after its end line -->";
+const AGENTS_END: &str = "<!-- end of FullApp's part -->";
+/// The same lines as written under the product's earlier name: a file of an earlier version has its part found again.
+const OLD_AGENTS_LINES: (&str, &str) = ("<!-- FlowCraft writes this part before each message; add your own notes after its end line -->", "<!-- end of FlowCraft's part -->");
 
-/// `old` with FlowCraft's part replaced by `block`, when it has one.
+/// `old` with FullApp's part replaced by `block`, when it has one (or the part of the earlier name).
 fn replace_block(old: &str, block: &str) -> Option<String> {
-    let start = old.find(AGENTS_START)?;
-    let end = old[start..].find(AGENTS_END)? + start + AGENTS_END.len();
-    let end = if old[end..].starts_with('\n') { end + 1 } else { end };
-    Some(format!("{}{block}{}", &old[..start], &old[end..]))
+    [(AGENTS_START, AGENTS_END), OLD_AGENTS_LINES].into_iter().find_map(|(first, last)| {
+        let start = old.find(first)?;
+        let end = old[start..].find(last)? + start + last.len();
+        let end = if old[end..].starts_with('\n') { end + 1 } else { end };
+        Some(format!("{}{block}{}", &old[..start], &old[end..]))
+    })
 }
 
 /// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
 pub fn write_agent_files_for(dir: &Path, names: &crate::codegen::Names, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
     let mut written = vec![];
     let sdk = match flutter {
-        Some((root, v)) => format!("- Use Flutter {v}, the SDK FlowCraft's Local Run uses: {}/bin/flutter. It is first on PATH here, so plain\n  `flutter` and `dart` are that one. Don't look for or use another Flutter.\n", root.display()),
+        Some((root, v)) => format!("- Use Flutter {v}, the SDK FullApp's Local Run uses: {}/bin/flutter. It is first on PATH here, so plain\n  `flutter` and `dart` are that one. Don't look for or use another Flutter.\n", root.display()),
         None => String::new(),
     };
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "flowcraft-studio".into());
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "fullapp".into());
     let described = crate::widgets::described_kinds();
     let deprecated = crate::mcp::DEPRECATED.join(", ");
     let agents = format!(
-        "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
+        "# {project_name}\n\nThis Flutter app is built in FullApp, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
-- **Pages and components are Dart files** in `flowcraft/dsl/`: `pages/<page>.dart` and `components/<component>.dart`.\n\
+- **Pages and components are Dart files** in `fullapp/dsl/`: `pages/<page>.dart` and `components/<component>.dart`.\n\
   Write them as ordinary Flutter: `final loginPage = Page(name: 'LoginPage', route: '/login', root: Scaffold(appBar:\n\
   AppBar(title: Text('Log in')), body: Column(children: [TextField(…), FilledButton(onPressed: () =>\n\
-  context.pushNamed('HomePage'), child: Text('Go'))])));`. FlowCraft reads the tree back into the builder;\n\
-  flowcraft/dsl/README.md says the few differences from Flutter (read it once). The builder's widgets also have\n\
+  context.pushNamed('HomePage'), child: Text('Go'))])));`. FullApp reads the tree back into the builder;\n\
+  fullapp/dsl/README.md says the few differences from Flutter (read it once). The builder's widgets also have\n\
   props of their own: get_schema <Kind> lists them for {described}.\n\
   Keep the `id` of every widget you keep; a new widget has none. A new page is a new file in pages/.\n\
-- **Check, then apply** what you edited: `\"{exe}\" --check-dart flowcraft/dsl` reads every file and prints each\n\
+- **Check, then apply** what you edited: `\"{exe}\" --check-dart fullapp/dsl` reads every file and prints each\n\
   problem with its file:line:column, widget and fix, then the project's diagnostics; it writes nothing.\n\
-  `\"{exe}\" --apply-dart flowcraft/dsl` does the same checks and, when nothing is wrong, puts the pages into the\n\
+  `\"{exe}\" --apply-dart fullapp/dsl` does the same checks and, when nothing is wrong, puts the pages into the\n\
   builder (one file works too). Nothing is applied while a problem remains: a mistake in a file, or an error the\n\
   change leaves in the project (those listed as already there don't count). The files applied are rewritten with\n\
-  the ids FlowCraft gave new widgets.\n\
-- With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
+  the ids FullApp gave new widgets.\n\
+- With the `fullapp` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
   apply_page_dart replaces it with your edited text in one step, after the same checks as --apply-dart (or refuses\n\
   it and changes nothing, saying every problem); check_page_dart checks a text the same way and writes nothing.\n\
   On a big page, read and send only what you change: get_page_dart with outline: true lists the widgets and their\n\
@@ -1481,10 +1497,10 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - **Actions** are callbacks of ordinary calls (`onPressed: () => context.pushNamed('Details')`, a SnackBar,\n\
   `context.read<AppState>().count++`, `http.get(…)`, `actions.myAction()`…: the list is in dsl/README.md). Only the\n\
   builder's other actions, conditions, lists built from data, animations, page params/state and component\n\
-  parameters need flowcraft/dsl/FORMATS.md; read just the part you need (MCP: get_formats with its topic). An\n\
+  parameters need fullapp/dsl/FORMATS.md; read just the part you need (MCP: get_formats with its topic). An\n\
   action reads a widget's value (a TextField's text, a Switch's state…) as `{{{{widget:<its name>}}}}`.\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
-  create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages ({deprecated})\n\
+  create_data_type) or edit `{PROJECT_FILE}` (see fullapp/README.md). The JSON tools for pages ({deprecated})\n\
   are deprecated: use the Dart.\n\
 - Deleting a file doesn't delete its page: use delete_page. The files are written again from the builder before each\n\
   message: apply your edits before you finish.\n\
@@ -1500,11 +1516,11 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
 - Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
 - For builder-only edits, use the checks above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
-- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .flowcraft/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
-- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n",
+- FullApp writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .fullapp/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
+- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FullApp when ready. Finish after applying and checking the project.\n",
         support_dir = names.support_dir,
     );
-    // FlowCraft's part of the file, between two lines it finds again: rewritten before each message, the person's
+    // FullApp's part of the file, between two lines it finds again: rewritten before each message, the person's
     // own lines around it kept.
     let block = format!("{AGENTS_START}\n{agents}{AGENTS_END}\n");
     let previous = agents_before_dart(project_name, &exe, &sdk, &described);
@@ -1525,20 +1541,21 @@ the builder, so build what they ask *in the builder's project*:\n\n\
         let old = std::fs::read_to_string(&p).unwrap_or_default();
         let stale = old.contains("flutter analyze --no-pub lib 2>&1 | tail -n 20") || old.contains("then `flutter analyze` after every change");
         // our own files (not edited by the person) follow the current instructions and SDK
-        let ours = old.contains("This Flutter app was generated by FlowCraft Studio") || old.contains("\"Bash(flutter:*)\"");
+        // (the earlier versions' texts say the product's earlier name; an agent's settings file names our MCP server)
+        let ours = old.contains("This Flutter app was generated by FlowCraft Studio") || old.contains("\"Bash(flutter:*)\"") || old.contains("\"--mcp-server\"");
         // Migrate only the obsolete paragraphs in our earlier instruction files,
         // retaining any project-specific instructions the person added.
         let legacy = old.contains("This Flutter app is built in FlowCraft Studio") && old.contains("- Run the app with `flutter run`.");
         let text = if legacy {
             old.replace("- Run `flutter pub get` once. When you have finished your changes, run `flutter analyze` once and fix what it\n  reports. Don't ask for permission: editing files and running flutter/dart commands in this folder is allowed.",
                 "- For builder-only edits, validate with --check-project above; skip Flutter installs and builds. Only run flutter pub get and flutter analyze once if custom Dart code or dependencies changed. Apply a first useful builder change early, then refine it.")
-                .replace("- Run the app with `flutter run`.", "- Never start flutter run, a server, a watcher or another persistent command in an AI turn. Use Preview or Local Run in FlowCraft after generation. Finish after applying and checking the project.")
+                .replace("- Run the app with `flutter run`.", "- Never start flutter run, a server, a watcher or another persistent command in an AI turn. Use Preview or Local Run in FullApp after generation. Finish after applying and checking the project.")
         } else if let Some(updated) = replace_block(&old, &block) {
             updated
         } else if let Some(rest) = old.strip_prefix(&previous) {
             format!("{block}{rest}")
         } else { text };
-        let current = old.contains(AGENTS_START) || old.starts_with(&previous);
+        let current = old.contains(AGENTS_START) || old.contains(OLD_AGENTS_LINES.0) || old.starts_with(&previous);
         if !p.exists() || stale || legacy || ((ours || current) && old != text) {
             if let Some(parent) = p.parent() {
                 let _ = std::fs::create_dir_all(parent);
@@ -1630,7 +1647,7 @@ pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str, ex
     let contract = if mode == "plan" {
         "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
     } else {
-        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of flowcraft/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
+        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of fullapp/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or fullapp/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = crate::skills::agent_context(project)?;
     let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
@@ -1642,7 +1659,7 @@ pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str, ex
 pub fn export_note(export: &Result<TurnExport, String>) -> Option<String> {
     let e = export.as_ref().err()?;
     let first: String = e.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(300).collect();
-    Some(format!("Note: FlowCraft couldn't export the code at the start of this turn ({first}), so lib/ and pubspec.yaml are missing or out of date: don't read or search them. Work on the builder's project (flowcraft/dsl/, flowcraft/project.json, the MCP tools); its problems, already there before your turn, are in flowcraft/known-issues.txt."))
+    Some(format!("Note: FullApp couldn't export the code at the start of this turn ({first}), so lib/ and pubspec.yaml are missing or out of date: don't read or search them. Work on the builder's project (fullapp/dsl/, fullapp/project.json, the MCP tools); its problems, already there before your turn, are in fullapp/known-issues.txt."))
 }
 
 /// The code exported for a turn (`prepare_turn`).
@@ -1660,19 +1677,20 @@ pub struct TurnExport {
 pub struct Prepared {
     /// The code exported, or why the project can't be exported.
     pub export: Result<TurnExport, String>,
-    /// The hash of flowcraft/project.json as written (the watcher compares the agent's file with it).
+    /// The hash of fullapp/project.json as written (the watcher compares the agent's file with it).
     pub project_hash: String,
     /// The instruction and settings files written (AGENTS.md…).
     pub written: Vec<String>,
 }
 
 /// The agent's folder `dir` for one turn on `project`, as every turn prepares it: the code brought up to date with
-/// the builder (files someone changed are kept), flowcraft/project.json with known-issues.txt and the Dart files of
-/// flowcraft/dsl/, then AGENTS.md / CLAUDE.md / GEMINI.md and the agents' settings (`flutter`: the SDK named in
+/// the builder (files someone changed are kept), fullapp/project.json with known-issues.txt and the Dart files of
+/// fullapp/dsl/, then AGENTS.md / CLAUDE.md / GEMINI.md and the agents' settings (`flutter`: the SDK named in
 /// them). A project that can't be exported (errors that block the export) still gets its turn: the agent works on
 /// the builder's project, not on the code, and may be asked to fix exactly those errors. Err: project.json can't
 /// be written.
 pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option<(&Path, &str)>) -> Result<Prepared, String> {
+    crate::brand::migrate_folder(dir);
     let first = !dir.join("pubspec.yaml").exists();
     let before = snapshot(dir);
     let export = crate::codegen::export_report(project, dir).map_err(|e| e.to_string()).map(|(files, kept)| {
@@ -1727,7 +1745,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
                 }
             }
         }
-        // The agent still works on the builder's project (flowcraft/): it may well be asked to fix these errors.
+        // The agent still works on the builder's project (fullapp/): it may well be asked to fix these errors.
         Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
     if app.ai.turns == 0 {
@@ -1921,7 +1939,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
             c.push(line(Role::Info, format!("Changed {} file{}: {}. Run it with Local Run to try it.", changed.len(), if changed.len() == 1 { "" } else { "s" }, changed.join(", "))));
         }
         if require_changes && code == Some(0) && !cancelled && !timeout && observed_hash == written_hash {
-            c.push(line(Role::Error, format!("The agent finished without applying changes to the editable builder project. Ask it to use flutterflow_ai tools or {PROJECT_FILE}; Dart-only files do not create pages in the builder.")));
+            c.push(line(Role::Error, format!("The agent finished without applying changes to the editable builder project. Ask it to use the fullapp tools or {PROJECT_FILE}; Dart-only files do not create pages in the builder.")));
         }
         *running.lock().unwrap() = false;
         if chime {
@@ -2180,7 +2198,7 @@ fn tool_title(line: &Line) -> String {
     }
     if let Some(name) = flutterflow_tool(&tool.name) {
         let argument = line.text.strip_prefix(&format!("✦ {name}")).unwrap_or("").trim();
-        return format!("FlutterFlow · {} {}", words(&name), argument).trim_end().into();
+        return format!("{} · {} {}", crate::brand::NAME, words(&name), argument).trim_end().into();
     }
     if let Some(name) = tool.name.strip_prefix("mcp__") {
         if let Some((server, name)) = name.split_once("__") {
@@ -2317,7 +2335,7 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
             for f in &app.ai.kept {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(f).monospace().size(11.5));
-                    if ui.small_button("Lock").on_hover_text("Locking will overwrite the file with the version generated by FlowCraft Studio.").clicked() {
+                    if ui.small_button("Lock").on_hover_text("Locking will overwrite the file with the version generated by FullApp.").clicked() {
                         lock = Some(f.clone());
                     }
                 });
@@ -2431,7 +2449,7 @@ pub fn chat_panel(app: &mut FlowApp, ui: &mut Ui) {
 fn paste_image(app: &mut FlowApp) -> bool {
     use crate::clipboard::read_clipboard_image;
     let Some(image) = read_clipboard_image() else { return false };
-    match crate::clipboard::attachment(image, &project_dir(app).join(".flowcraft/attachments")) {
+    match crate::clipboard::attachment(image, &project_dir(app).join(".fullapp/attachments")) {
         Ok(path) => app.ai.attach(format!("[Attached image at {}]", serde_json::json!(path.to_string_lossy())), false),
         Err(error) => {
             app.ai.chat.lock().unwrap().push(line(Role::Error, format!("Couldn't attach clipboard image: {error}")));
@@ -2889,7 +2907,11 @@ mod tests {
         assert_eq!(to_claude("command(git)").as_deref(), Some("Bash(git:*)"));
         assert_eq!(to_claude("write_file(src/)").as_deref(), Some("Edit(src/**)"));
         assert_eq!(to_claude("read_url(google.com)").as_deref(), Some("WebFetch(domain:google.com)"));
-        assert_eq!(to_claude("mcp(flutterflow_ai/*)").as_deref(), Some("mcp__flutterflow_ai"));
+        assert_eq!(to_claude("mcp(fullapp/*)").as_deref(), Some("mcp__fullapp"));
+        // a rule saved with the server's earlier name allows today's server (alias until the next version)
+        assert_eq!(to_claude("mcp(flutterflow_ai/*)").as_deref(), Some("mcp__fullapp"));
+        assert_eq!(to_claude("mcp(flutterflow_ai/add_page)").as_deref(), Some("mcp__fullapp__add_page"));
+        assert_eq!(to_claude("mcp(flutterflow_aix/*)").as_deref(), Some("mcp__flutterflow_aix"));
         assert_eq!(to_gemini("command(flutterflow)").as_deref(), Some("run_shell_command(flutterflow)"));
         let mut proj = crate::model::Project::blank("Demo");
         proj.settings.insert("ai.rules.allow".into(), "command(git)\ncommand(npm)\ncommand(flutter)".into());
@@ -2911,6 +2933,7 @@ mod tests {
         assert!(r.contains(&"command(flutter)".to_string()) && r.contains(&"command(npm)".to_string()));
         assert!(asks_permission("Could you approve running flutter pub get?"));
         // tool names as the agents report them (Claude, Gemini) all read back to the project operation
+        assert_eq!(flutterflow_tool("mcp__fullapp__add_page").as_deref(), Some("add_page"));
         assert_eq!(flutterflow_tool("mcp__flutterflow_ai__add_page").as_deref(), Some("add_page"));
         assert_eq!(flutterflow_tool("flutterflow_ai__insert_widget").as_deref(), Some("insert_widget"));
         assert_eq!(flutterflow_tool("mcp_flutterflow_ai_get_project").as_deref(), Some("get_project"));
@@ -2949,7 +2972,7 @@ mod tests {
 
     #[test]
     fn live_import_waits_for_a_complete_valid_project() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-partial-project-{}", crate::model::new_id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-partial-project-{}", crate::model::new_id()));
         let project = crate::model::Project::blank("Partial edit");
         let mut observed = write_project_file(&dir, &project).unwrap();
         let pending = Shared::default();
@@ -2965,11 +2988,30 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// AGENTS.md / CLAUDE.md written before pages were Dart files get the new instructions, the person's notes kept;
-    /// FlowCraft's part, found again by its lines, follows FlowCraft and nothing else changes.
+    /// The files of an agent's folder written under the product's earlier name: AGENTS.md has its part found again
+    /// by its earlier lines and rewritten (the person's notes kept), Gemini's settings name the server of today.
     #[test]
-    fn instructions_follow_flowcraft_and_keep_the_persons_notes() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-instructions-{}", std::process::id()));
+    fn agent_files_of_the_earlier_name_are_rewritten() {
+        let dir = std::env::temp_dir().join(format!("fullapp-earlier-agent-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".gemini")).unwrap();
+        std::fs::write(dir.join("AGENTS.md"), format!("Notes before.\n{}\nold text: flowcraft/dsl\n{}\nKeep French labels.\n", OLD_AGENTS_LINES.0, OLD_AGENTS_LINES.1)).unwrap();
+        std::fs::write(dir.join(".gemini/settings.json"), r#"{"mcpServers":{"flutterflow_ai":{"command":"/x/flowcraft-studio","args":["--mcp-server","/d"],"trust":true}}}"#).unwrap();
+        let project = crate::model::Project::blank("Demo");
+        write_agent_files(&dir, crate::codegen::Names::of(&project), "Demo");
+        let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+        assert!(agents.starts_with(&format!("Notes before.\n{AGENTS_START}\n")) && agents.ends_with(&format!("{AGENTS_END}\nKeep French labels.\n")), "{agents}");
+        assert!(!agents.to_lowercase().contains("flowcraft") && agents.contains("fullapp/dsl"), "{agents}");
+        let gemini = std::fs::read_to_string(dir.join(".gemini/settings.json")).unwrap();
+        assert!(gemini.contains("\"fullapp\"") && !gemini.contains("flutterflow_ai") && !gemini.contains("flowcraft"), "{gemini}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// AGENTS.md / CLAUDE.md written before pages were Dart files get the new instructions, the person's notes kept;
+    /// FullApp's part, found again by its lines, follows FullApp and nothing else changes.
+    #[test]
+    fn instructions_follow_fullapp_and_keep_the_persons_notes() {
+        let dir = std::env::temp_dir().join(format!("fullapp-instructions-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let exe = std::env::current_exe().unwrap().display().to_string();
@@ -2980,14 +3022,14 @@ mod tests {
         assert!(written.contains(&"AGENTS.md".to_string()) && written.contains(&"CLAUDE.md".to_string()), "{written:?}");
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.starts_with(AGENTS_START) && agents.ends_with(&format!("{AGENTS_END}\n\nKeep French labels.\n")), "{agents}");
-        assert!(agents.contains("**Pages and components are Dart files** in `flowcraft/dsl/`") && agents.contains("--check-dart flowcraft/dsl") && agents.contains("--apply-dart flowcraft/dsl") && agents.contains("get_page_dart"));
+        assert!(agents.contains("**Pages and components are Dart files** in `fullapp/dsl/`") && agents.contains("--check-dart fullapp/dsl") && agents.contains("--apply-dart fullapp/dsl") && agents.contains("get_page_dart"));
         assert!(!agents.contains("**Use the `flutterflow_ai` MCP tools**"));
         let block = &agents[..agents.find("\nKeep French labels.").unwrap()];
         for name in ["CLAUDE.md", "GEMINI.md"] {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
         }
         assert!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo").is_empty());
-        // Notes before FlowCraft's part stay too when the part is rewritten.
+        // Notes before FullApp's part stay too when the part is rewritten.
         std::fs::write(dir.join("AGENTS.md"), format!("My notes first.\n{}", agents.replace("apply your edits before you finish", "old words"))).unwrap();
         assert_eq!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo"), ["AGENTS.md"]);
         assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), format!("My notes first.\n{agents}"));
@@ -3031,7 +3073,7 @@ mod check_tests {
     use super::*;
 
     fn agent_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("flowcraft-check-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-check-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
@@ -3050,7 +3092,7 @@ mod check_tests {
         assert!(report.contains("HomePage › Text #") && report.contains("\"fontsize\" doesn't exist and was ignored; did you mean \"font_size\"?"), "{report}");
     }
 
-    /// The agent's flowcraft/project.json is saved in format 2 (compact widgets) and loads back as the same project,
+    /// The agent's fullapp/project.json is saved in format 2 (compact widgets) and loads back as the same project,
     /// for every test project.
     #[test]
     fn the_agent_project_file_loads_back_the_same() {
@@ -3084,9 +3126,9 @@ mod check_tests {
         // The turn's message says that lib/ is missing or stale, and why (T7 bench: the agent searched lib/).
         let note = export_note(&prepared.export).expect("a note");
         let prompt = turn_prompt(&p, "Fix the errors", "edit", Some(&note)).unwrap();
-        assert!(note.starts_with("Note: FlowCraft couldn't export the code at the start of this turn (") && note.contains("lib/ and pubspec.yaml are missing or out of date"), "{note}");
+        assert!(note.starts_with("Note: FullApp couldn't export the code at the start of this turn (") && note.contains("lib/ and pubspec.yaml are missing or out of date"), "{note}");
         assert!(prompt.contains(&note) && prompt.ends_with("User request\n\nFix the errors"), "{prompt}");
-        assert!(!turn_prompt(&p, "x", "edit", None).unwrap().contains("Note: FlowCraft"));
+        assert!(!turn_prompt(&p, "x", "edit", None).unwrap().contains("Note: FullApp"));
         let e = prepared.export.err().expect("ai_small doesn't export");
         assert!(e.contains("Collection not set in backend query for Column"), "{e}");
         let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
@@ -3137,7 +3179,7 @@ mod check_tests {
     /// A project file that isn't there was said "project.json isn't valid JSON".
     #[test]
     fn a_missing_project_file_is_said_missing() {
-        let file = std::env::temp_dir().join(format!("flowcraft-missing-{}/nope.json", std::process::id()));
+        let file = std::env::temp_dir().join(format!("fullapp-missing-{}/nope.json", std::process::id()));
         let (ok, report) = check_report(&file);
         assert!(!ok && report.starts_with("ERROR: can't read ") && report.contains("nope.json"), "{report}");
     }

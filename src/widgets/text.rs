@@ -162,7 +162,7 @@ fn animation(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
                     let value = (*curve != "Unset").then(|| curve.to_string());
                     ui.selectable_value(&mut animation.curve, value, *curve);
                 }
-            }).response.on_hover_text("Curves dictate how the animation behaves over the specified duration. FlutterFlow Studio only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html");
+            }).response.on_hover_text("Curves dictate how the animation behaves over the specified duration. FullApp only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html");
         });
     }
 }

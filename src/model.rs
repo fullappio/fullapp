@@ -2916,7 +2916,7 @@ pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
 pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> {
     let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     if format > PROJECT_FORMAT as u64 {
-        return Err(format!("This project was saved by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
+        return Err(format!("This project was saved by a newer version of FullApp (format {format}; this one reads up to {PROJECT_FORMAT})."));
     }
     // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
     // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
@@ -3673,7 +3673,7 @@ mod format_tests {
     fn a_newer_format_is_refused_with_a_message() {
         let mut v = serde_json::to_value(Project::blank("New")).unwrap();
         v["format_version"] = (PROJECT_FORMAT + 1).into();
-        assert!(project_from_value(v).unwrap_err().contains("newer FlowCraft Studio"));
+        assert!(project_from_value(v).unwrap_err().contains("newer version of FullApp"));
     }
 }
 

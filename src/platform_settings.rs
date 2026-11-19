@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("macos/Runner/Release.entitlements")).unwrap(), before);
         // a key someone turned off is turned back on
         std::fs::write(dir.join("macos/Runner/Release.entitlements"), format!("{head}\t<key>com.apple.security.network.client</key>\n\t<false/>\n</dict>\n</plist>\n")).unwrap();
-        let _ = std::fs::remove_file(dir.join(".flowcraft/generated.json"));
+        let _ = std::fs::remove_file(dir.join(".fullapp/generated.json"));
         assert!(patch(&project, &dir).unwrap().is_empty());
         let text = std::fs::read_to_string(dir.join("macos/Runner/Release.entitlements")).unwrap();
         assert!(text.contains("<key>com.apple.security.network.client</key>\n\t<true/>") && !text.contains("<false/>"), "{text}");

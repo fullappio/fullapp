@@ -1808,7 +1808,7 @@ pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {
         });
         for error in additional_errors(node.kind, &node.inspector.additional_properties) { ui.colored_label(RED, error); }
         ui.add_space(4.0);
-        ui.label(RichText::new("... stands for the properties set in FlutterFlow Studio. Add extra properties on the highlighted lines.").color(MUTED).size(11.5));
+        ui.label(RichText::new("... stands for the properties set in FullApp. Add extra properties on the highlighted lines.").color(MUTED).size(11.5));
     });
 }
 

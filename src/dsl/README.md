@@ -1,11 +1,11 @@
 # Pages in Dart
 
-Each page of the FlowCraft project is a Dart file (`flowcraft/dsl/pages/<page>.dart`), each component too
-(`flowcraft/dsl/components/<component>.dart`). Write them in ordinary Flutter: FlowCraft reads the widget tree back
+Each page of the FullApp project is a Dart file (`fullapp/dsl/pages/<page>.dart`), each component too
+(`fullapp/dsl/components/<component>.dart`). Write them in ordinary Flutter: FullApp reads the widget tree back
 into the builder, then generates the app from it. Only what differs from Flutter is below.
 
 ```dart
-// FlowCraft page "HomePage" — edit it, then check it (see dsl/README.md).
+// FullApp page "HomePage" — edit it, then check it (see dsl/README.md).
 final homePage = Page(
   id: 12,
   name: 'HomePage',
@@ -35,7 +35,7 @@ final homePage = Page(
   something is a button over the body. A page without an app bar is `root: Column(…)` (or `Scaffold(body: …)`).
 - A new page is a new file in `pages/` (no `id`). App state, data types, the theme and the settings stay in
   project.json / the MCP tools.
-- Check, then apply: `--check-dart flowcraft/dsl`, `--apply-dart flowcraft/dsl` (commands in AGENTS.md), or the MCP
+- Check, then apply: `--check-dart fullapp/dsl`, `--apply-dart fullapp/dsl` (commands in AGENTS.md), or the MCP
   tools check_page_dart / apply_page_dart. Nothing is applied while a problem remains. To try a form, check a scratch
   file (`--check-dart` takes any file; check_page_dart writes nothing); never add test pages to the project.
 - A big page can be read and sent one part at a time: get_page_dart with `outline: true` (the widgets and their

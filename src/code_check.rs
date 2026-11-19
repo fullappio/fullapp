@@ -6,7 +6,7 @@
 //! changed, then `dart analyze`, which ends with the check: nothing stays in memory. Only the errors in lib/custom_code/
 //! are kept, and those the custom code makes elsewhere (a line that names one of its actions, functions or widgets).
 //! A check whose fingerprint (the generated code but the pages and components, and the SDK) is the one of the last
-//! check isn't run again: its errors are read back from the work folder (`.flowcraft/check.json`).
+//! check isn't run again: its errors are read back from the work folder (`.fullapp/check.json`).
 //!
 //! The errors known for a project's custom code (`known_errors`) join the project's diagnostics
 //! (`diagnostics::of_project`), the custom code editor shows them at their line, Local Run stops on them, and the
@@ -110,7 +110,7 @@ pub fn known_errors(p: &Project) -> Vec<CodeError> {
 
 /// Where the work folders of the checks are kept, next to the projects of the editor.
 fn root() -> PathBuf {
-    crate::app::projects_dir().parent().map(|d| d.join("analysis")).unwrap_or_else(|| std::env::temp_dir().join("flowcraft-analysis"))
+    crate::app::projects_dir().parent().map(|d| d.join("analysis")).unwrap_or_else(|| std::env::temp_dir().join("fullapp-analysis"))
 }
 
 /// The work folder of a project, kept from one check to the next. `owner` tells two projects of one package name apart:
@@ -127,9 +127,9 @@ pub fn owner_of(project: &Project, path: Option<&Path>) -> String {
     path.and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| project.package_name.clone())
 }
 
-/// The owner of the project in an agent's folder (`<folder>/flowcraft/project.json`): the one Local Run recorded.
+/// The owner of the project in an agent's folder (`<folder>/fullapp/project.json`): the one Local Run recorded.
 pub fn owner_of_agent_file(project: &Project, file: &Path) -> String {
-    file.parent().and_then(Path::parent).and_then(|d| std::fs::read_to_string(d.join(".flowcraft/owner")).ok())
+    file.parent().and_then(Path::parent).and_then(|d| std::fs::read_to_string(d.join(".fullapp/owner")).ok())
         .map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| project.package_name.clone())
 }
 
@@ -145,14 +145,14 @@ fn sdk_or(chosen: Option<&Path>, found: impl FnOnce() -> Option<PathBuf>) -> Opt
 
 /// Where the agent's folder records the SDK chosen for Local Run: the check of `--check-project` and get_diagnostics
 /// runs in the agent's processes, which don't see the editor's choice.
-const AGENT_SDK: &str = ".flowcraft/flutter-sdk";
+const AGENT_SDK: &str = ".fullapp/flutter-sdk";
 
 /// Record in the agent's folder `dir` the SDK chosen for Local Run (`None`: nothing chosen, the record goes).
 pub fn record_agent_sdk(dir: &Path, chosen: Option<&Path>) {
     let file = dir.join(AGENT_SDK);
     match chosen {
         Some(sdk) => {
-            let _ = std::fs::create_dir_all(dir.join(".flowcraft"));
+            let _ = std::fs::create_dir_all(dir.join(".fullapp"));
             let _ = std::fs::write(&file, sdk.display().to_string());
         }
         None => {
@@ -161,7 +161,7 @@ pub fn record_agent_sdk(dir: &Path, chosen: Option<&Path>) {
     }
 }
 
-/// The SDK recorded for the project in an agent's folder (`<folder>/flowcraft/project.json`), when it is still one.
+/// The SDK recorded for the project in an agent's folder (`<folder>/fullapp/project.json`), when it is still one.
 fn agent_sdk(file: &Path) -> Option<PathBuf> {
     let recorded = std::fs::read_to_string(file.parent()?.parent()?.join(AGENT_SDK)).ok()?;
     let sdk = PathBuf::from(recorded.trim());
@@ -192,7 +192,7 @@ pub fn check(project: &Project, sdk: Option<&Path>, dir: &Path, cancel: &AtomicB
     let files: Vec<crate::codegen::CodeFile> = crate::codegen::all_files(project).into_iter()
         .filter(|f| f.path.starts_with("lib/") || f.path == "pubspec.yaml" || f.path == "analysis_options.yaml").collect();
     let fingerprint = fingerprint(&files, sdk);
-    let saved_path = dir.join(".flowcraft/check.json");
+    let saved_path = dir.join(".fullapp/check.json");
     let saved: Saved = std::fs::read_to_string(&saved_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     if !force && saved.fingerprint == fingerprint {
         remember(project, &saved.errors);
@@ -200,7 +200,7 @@ pub fn check(project: &Project, sdk: Option<&Path>, dir: &Path, cancel: &AtomicB
     }
     match analyze(project, &files, sdk, dir, cancel) {
         Ok(errors) => {
-            let _ = std::fs::create_dir_all(dir.join(".flowcraft"));
+            let _ = std::fs::create_dir_all(dir.join(".fullapp"));
             let _ = std::fs::write(&saved_path, serde_json::to_string_pretty(&Saved { fingerprint, errors: errors.clone() }).unwrap_or_default());
             remember(project, &errors);
             Outcome::Checked { errors, skipped: false }
@@ -269,12 +269,12 @@ fn last_lines(out: &str) -> String {
 
 /// Mark the folder used now, and remove the work folders not used for 30 days.
 fn touch_and_tidy(dir: &Path) {
-    let _ = std::fs::create_dir_all(dir.join(".flowcraft"));
-    let _ = std::fs::write(dir.join(".flowcraft/used"), crate::app::now_secs_pub().to_string());
+    let _ = std::fs::create_dir_all(dir.join(".fullapp"));
+    let _ = std::fs::write(dir.join(".fullapp/used"), crate::app::now_secs_pub().to_string());
     let Ok(entries) = std::fs::read_dir(root()) else { return };
     let now = crate::app::now_secs_pub();
     for e in entries.flatten() {
-        let used = std::fs::read_to_string(e.path().join(".flowcraft/used")).ok().and_then(|t| t.trim().parse::<u64>().ok());
+        let used = std::fs::read_to_string(e.path().join(".fullapp/used")).ok().and_then(|t| t.trim().parse::<u64>().ok());
         if used.is_some_and(|t| now.saturating_sub(t) > 30 * 24 * 3600) {
             let _ = std::fs::remove_dir_all(e.path());
         }
@@ -530,11 +530,11 @@ mod tests {
     #[test]
     fn without_flutter_only_the_syntax_is_checked_and_it_says_so() {
         let p = sample_with_a_type_error();
-        let dir = std::env::temp_dir().join(format!("flowcraft-check-nosdk-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-check-nosdk-{}", std::process::id()));
         assert_eq!(check(&p, None, &dir, &AtomicBool::new(false), false), Outcome::NoSdk);
         assert!(!dir.exists(), "nothing is written without an SDK");
         // The agent's check gives the note (the unit tests never find an SDK: `sdk`).
-        let file = dir.join("flowcraft/project.json");
+        let file = dir.join("fullapp/project.json");
         let note = check_for_agent(&p, &file).unwrap();
         assert!(note.contains("No Flutter SDK found") && note.contains("needs Flutter"), "{note}");
         // A project without Dart custom code has nothing to check, and no note.
@@ -553,7 +553,7 @@ mod tests {
     fn the_analyzer_output_is_read_and_kept_to_the_custom_code() {
         let p = sample_with_a_type_error();
         let files = crate::codegen::all_files(&p);
-        let dir = std::env::temp_dir().join(format!("flowcraft-check-parse-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-check-parse-{}", std::process::id()));
         let at = |f: &str| format!("{}/{f}", dir.display());
         let out = [
             format!("ERROR|COMPILE_TIME_ERROR|UNDEFINED_IDENTIFIER|{}|6|10|6|Undefined name 'mesage'.", at("lib/custom_code/actions/uppercase_message.dart")),
@@ -686,7 +686,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_check_uses_the_sdk_chosen_for_local_run() {
-        let base = std::env::temp_dir().join(format!("flowcraft-check-chosen-sdk-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("fullapp-check-chosen-sdk-{}", std::process::id()));
         let sdk = fake_sdk(&base.join("my flutter"));
         let calls = || std::fs::read_to_string(sdk.join("calls.log")).unwrap_or_default();
         let from_fake = |p: &Project| known_errors(p).iter().any(|e| e.message == "Undefined name 'fromTheFakeSdk'." && e.source.as_deref() == Some("uppercaseMessage"));
@@ -745,7 +745,7 @@ mod tests {
     fn a_type_error_in_a_custom_action_is_found_without_run() {
         let sdks = crate::localrun::detect_sdks("");
         let sdk = sdks.iter().find(|s| s.version == crate::localrun::REQUIRED_FLUTTER).or(sdks.first()).expect("no Flutter SDK found").path.clone();
-        let dir = std::env::temp_dir().join(format!("flowcraft-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let p = sample_with_a_type_error();
         let began = Instant::now();
@@ -799,7 +799,7 @@ mod tests {
         assert_eq!(task.code, Some(1));
         assert!(!task.running && task.lines.iter().any(|l| l.contains("Undefined name 'mesage'")) && task.lines.last().map(String::as_str) == Some(crate::localrun::CUSTOM_CODE_ERRORS), "{:?}", task.lines);
         // Code not checked yet: Local Run checks it first, and stops before any Flutter command of the build.
-        let export_dir = std::env::temp_dir().join(format!("flowcraft-check-run-{}", std::process::id()));
+        let export_dir = std::env::temp_dir().join(format!("fullapp-check-run-{}", std::process::id()));
         app.local.export_dir = export_dir.display().to_string();
         app.project.custom_code[1].source.push_str("\n// changed\n");
         assert!(known_errors(&app.project).is_empty());

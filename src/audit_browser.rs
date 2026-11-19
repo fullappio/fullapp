@@ -152,7 +152,7 @@ impl Session {
                 let context=crate::skills::agent_context(&project)?;
                 std::fs::write(dir.join("skills-agent-context.txt"),context.as_bytes()).map_err(|e|e.to_string())?;
                 for skill in crate::skills::load(&project)? {
-                    let relative=format!("flowcraft/skills/{}/SKILL.md",skill.name);
+                    let relative=format!("fullapp/skills/{}/SKILL.md",skill.name);
                     let source=std::fs::read_to_string(export.join(&relative)).map_err(|e|e.to_string())?;
                     if !source.contains(&skill.body)||!context.contains(&relative) {return Err("Exported skill or agent pointer is incomplete".into());}
                 }
@@ -1135,7 +1135,7 @@ mod tests {
 
     #[test]
     fn unsaved_startup_references_survive_source_rename_and_history() {
-        let dir=std::env::temp_dir().join(format!("flowcraft-startup-rename-{}",std::process::id()));
+        let dir=std::env::temp_dir().join(format!("fullapp-startup-rename-{}",std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut session=Session::new(&dir);
         for action in [json!({"kind":"files_fixture"}),json!({"kind":"file_select","label":"main.dart"}),
@@ -1177,7 +1177,7 @@ mod tests {
 
     #[test]
     fn deleting_an_action_used_only_by_a_main_draft_preserves_it() {
-        let dir=std::env::temp_dir().join(format!("flowcraft-startup-delete-{}",std::process::id()));
+        let dir=std::env::temp_dir().join(format!("fullapp-startup-delete-{}",std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut session=Session::new(&dir);
         for action in [json!({"kind":"files_fixture"}),json!({"kind":"file_select","label":"main.dart"}),

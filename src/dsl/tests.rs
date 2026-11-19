@@ -103,7 +103,7 @@ fn small_project() -> Project {
     p
 }
 
-const SMALL: &str = "// FlowCraft page \"HomePage\" — edit it, then check it (see dsl/README.md).
+const SMALL: &str = "// FullApp page \"HomePage\" — edit it, then check it (see dsl/README.md).
 final homePage = Page(
   id: 12,
   name: 'HomePage',
@@ -127,7 +127,7 @@ fn a_small_page_is_written_like_flutter() {
     assert!(page_from_dart(&text, &p, Some(12)).unwrap().0 == p.pages[0]);
 }
 
-/// The example of README.md is a page as FlowCraft writes it: read, then written again, the same text.
+/// The example of README.md is a page as FullApp writes it: read, then written again, the same text.
 #[test]
 fn the_readme_example_is_a_page_as_written() {
     let example = README.split("```dart\n").nth(1).and_then(|r| r.split("```").next()).unwrap();
@@ -205,11 +205,11 @@ fn mistakes_are_said_where_they_are() {
     assert_eq!(read_errors("      Text('Hello', id: 56),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text('Hello', 'again', id: 56),"), ["8:21: Text takes one text: Text('Hello', style: …)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hello',\n      Text(id: 57),"), ["10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it"]);
-    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FlowCraft doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
+    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FullApp doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: a variable of the project (app state, page state, a constant) is written {{name}} in the text ('Hello {{name}}'), a computed text is a custom function's; \\$ is a dollar sign"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hi ${context.watch<AppState>().userName}'),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), Vec::<String>::new());
-    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FlowCraft knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FullApp knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:26: Text #56: a computation (+) isn't kept in a page: write the value itself; a value from a variable is a binding, a condition the binding's Conditional source (get_formats('bindings')), a computation a code expression '{{= a + b}}' in an action or a custom function"]);
     assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding has no padding: add padding: EdgeInsets.all(8)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
@@ -313,7 +313,7 @@ fn dart_view_sizes() {
     }
     println!("\n| projet | pages | composants | fichiers Dart | taille | écriture |");
     println!("|---|---|---|---|---|---|");
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-sizes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-sizes-{}", std::process::id()));
     for (name, p) in test_projects() {
         let _ = std::fs::remove_dir_all(&dir);
         let start = std::time::Instant::now();
@@ -453,11 +453,11 @@ fn component_parameters_and_instance_arguments() {
 /// A component and a page using it by name, put in together (the component's file comes first): the agent needs no id.
 #[test]
 fn a_new_component_and_its_instance_are_put_in_together() {
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-component-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-component-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     crate::ai_builder::write_project_file(&dir, &small_project()).unwrap();
     let src = |text: &str| workspace::Source { shown: String::new(), text: Ok(text.to_string()), target: None, widget: None };
-    let put = workspace::put(&dir.join("flowcraft"), &[
+    let put = workspace::put(&dir.join("fullapp"), &[
         src("Component(name: 'Badge', params: [{'name': 'label', 'ty': 'String'}], root: Text(bindings: {'text': {'source': 'ComponentParameter', 'name': 'label'}}))"),
         src("Page(name: 'Badges', root: Column(children: [ComponentRef(component: 'Badge', arguments: {'label': 'New'})]))"),
     ]).unwrap();
@@ -608,7 +608,7 @@ fn one_widget_goes_back_and_forth_alone() {
         page.root.walk(&mut |n| ids.push(n.id));
         for id in ids.into_iter().step_by(7) {
             let text = workspace::widget_text_of(&p, &page.name, &id.to_string()).unwrap();
-            assert!(text.starts_with(&format!("// FlowCraft page \"{}\", widget ", page.name)), "{text}");
+            assert!(text.starts_with(&format!("// FullApp page \"{}\", widget ", page.name)), "{text}");
             let (root, warnings) = widget_from_dart(&text, &p, page.id, &page.root, id, true).unwrap_or_else(|e| panic!("{} #{id}: {}\n{text}", page.name, errors_text(&e)));
             assert!(root == page.root, "{} #{id} changed after Dart and back", page.name);
             assert!(warnings.is_empty(), "{warnings:?}");
@@ -644,7 +644,7 @@ fn one_widget_goes_back_and_forth_alone() {
 /// typed and whose loader spins forever; the file applied is rewritten with the ids, and checks again unchanged.
 #[test]
 fn widget_values_and_animations_through_the_commands() {
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-commands-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-commands-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut p = small_project();
     p.app_state.push(crate::model::Variable::new("userEmail", crate::model::VarType::String, ""));

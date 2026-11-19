@@ -1,13 +1,14 @@
-//! The `flutterflow_ai` MCP server the coding agents use to edit the builder's project, as FlutterFlow does: "Chat
+//! The `fullapp` MCP server the coding agents use to edit the builder's project, as FlutterFlow does: "Chat
 //! with a coding agent that edits this FlutterFlow Studio project through the FlutterFlow MCP tools." (0x3f75360),
-//! "Runs locally on your computer and uses FlutterFlow MCP to interact with your project." (0x3e8f350). The server
-//! is named `flutterflow_ai` (0x427ef60) and pre-approved for the workspace with `mcp(flutterflow_ai/*)` (0x3d3ff20,
-//! 0x4118ec0). Tool names follow the original's project operations (add_page 0x4112b70, insert_widget 0x3de1480,
+//! "Runs locally on your computer and uses FlutterFlow MCP to interact with your project." (0x3e8f350). The original
+//! names its server `flutterflow_ai` (0x427ef60) and pre-approves it for the workspace with `mcp(flutterflow_ai/*)`
+//! (0x3d3ff20, 0x4118ec0); here it is `fullapp` and `mcp(fullapp/*)`, and the earlier name `flutterflow_ai` is still
+//! understood ([`OLD_SERVER`]). Tool names follow the original's project operations (add_page 0x4112b70, insert_widget 0x3de1480,
 //! replace_widget 0x423b8b0, delete_widget 0x40553d0, move_widget 0x3e9da20, delete_page 0x3ee6730,
 //! update_app_state 0x3c56b00, create_data_type 0x3ea0640).
 //!
-//! It runs as `flowcraft-studio --mcp-server <folder>` over stdio (JSON-RPC, one message per line) and edits
-//! <folder>/flowcraft/project.json; FlowCraft loads that file back into the builder after the agent's turn.
+//! It runs as `fullapp --mcp-server <folder>` over stdio (JSON-RPC, one message per line) and edits
+//! <folder>/fullapp/project.json; FullApp loads that file back into the builder after the agent's turn.
 
 use crate::commands::{self, find_mut, root_mut, Command};
 use crate::model::{DataType, Node, Project, VarType, Variable};
@@ -15,7 +16,12 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-pub const SERVER: &str = "flutterflow_ai";
+pub const SERVER: &str = "fullapp";
+
+/// The server's earlier name, kept as an alias until the next version (PLAN_CODE_PROPRE.md, phase 6): a permission
+/// rule `mcp(flutterflow_ai/*)` saved in a project allows `fullapp`'s tools, and a tool call named after it
+/// (`mcp__flutterflow_ai__add_page`) is read as `fullapp`'s.
+pub const OLD_SERVER: &str = "flutterflow_ai";
 
 /// The tools the JSON page editing of before the Dart files had (phase 6, PLAN_MIGRATION.md): kept, but said
 /// deprecated so that agents take the Dart tools. They stay because they are the original FlutterFlow MCP's project
@@ -32,11 +38,11 @@ fn tools() -> Value {
     let old = |instead: &str, what: &str| format!("Deprecated: {instead}. {what}");
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back with apply_page_dart. On a big page, read only what you change: outline: true lists its widgets (kind, id, name, text) without their settings; widget: <id> gives that widget and its children as Dart, to send back with apply_page_dart(page, widget, dart).", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "outline": { "type": "boolean", "description": "Only the tree of the page's widgets: kind, id, name, text" } }, "required": ["page"] } },
+        { "name": "get_page_dart", "description": "One page or component as Dart, the file fullapp/dsl/ has for it (see fullapp/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back with apply_page_dart. On a big page, read only what you change: outline: true lists its widgets (kind, id, name, text) without their settings; widget: <id> gives that widget and its children as Dart, to send back with apply_page_dart(page, widget, dart).", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "outline": { "type": "boolean", "description": "Only the tree of the page's widgets: kind, id, name, text" } }, "required": ["page"] } },
         { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step; with widget, replace only that widget (and its children) by its Dart text (get_page_dart with widget, edited), the rest of the page unchanged. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "dart": dart }, "required": ["page", "dart"] } },
         { "name": "check_page_dart", "description": "Check a page's or component's Dart text (or one widget's, with widget) exactly as apply_page_dart would, and write nothing: the same reading, the same checks of the project it would make, the same report. Use it to try a form you aren't sure of (an action, a binding…) instead of adding a test page to the person's project.", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "dart": dart }, "required": ["dart"] } },
         { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in the Dart.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
-        { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions, a widget's value read by an action; bindings of props to variables; generated (dynamic) children; animations; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as flowcraft/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
+        { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions, a widget's value read by an action; bindings of props to variables; generated (dynamic) children; animations; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as fullapp/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
         { "name": "delete_page", "description": "Delete a page (deleting its Dart file doesn't).", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
@@ -73,7 +79,7 @@ fn load(dir: &Path) -> Result<Project, String> {
     Ok(base)
 }
 
-/// Write the project the tools changed (from `before`): project.json, and the Dart files of flowcraft/dsl/ that
+/// Write the project the tools changed (from `before`): project.json, and the Dart files of fullapp/dsl/ that
 /// follow it (those the agent isn't editing).
 fn save(dir: &Path, before: &Project, p: &Project) -> Result<(), String> {
     std::fs::write(file(dir), crate::model::project_to_json(p)).map_err(|e| e.to_string())?;
@@ -313,12 +319,13 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
 fn call_guarded(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| call(dir, name, a))).unwrap_or_else(|e| {
         let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
-        Err(format!("FlowCraft failed on this call ({why}); nothing was changed. Please report it; try another way meanwhile."))
+        Err(format!("FullApp failed on this call ({why}); nothing was changed. Please report it; try another way meanwhile."))
     })
 }
 
 /// Serve MCP over stdin/stdout until the agent closes it.
 pub fn serve(dir: &Path) {
+    crate::brand::migrate_folder(dir);
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     for l in stdin.lock().lines().map_while(Result::ok) {
@@ -352,8 +359,8 @@ pub fn serve(dir: &Path) {
     }
 }
 
-/// How each agent is told about the server (the original registers it per CLI: "registered flutterflow_ai MCP for
-/// the agy CLI", 0x41c5ff0).
+/// How each agent is told about the server (the original registers its own per CLI: "registered flutterflow_ai MCP
+/// for the agy CLI", 0x41c5ff0).
 pub fn claude_config(exe: &Path, dir: &Path) -> String {
     json!({ "mcpServers": { SERVER: { "command": exe.display().to_string(), "args": ["--mcp-server", dir.display().to_string()] } } }).to_string()
 }
@@ -366,7 +373,7 @@ mod tests {
     /// as meant (a page by its id).
     #[test]
     fn odd_inputs_are_refused_with_a_reason() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-odd-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-odd-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::ai_builder::write_project_file(&dir, &crate::model::Project::blank("Odd")).unwrap();
         let before = std::fs::read_to_string(file(&dir)).unwrap();
@@ -409,7 +416,7 @@ mod tests {
     #[test]
     fn tools_edit_the_project() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp");
-        std::fs::create_dir_all(dir.join("flowcraft")).unwrap();
+        std::fs::create_dir_all(dir.join("fullapp")).unwrap();
         let p = crate::codegen::kitchen_sink();
         // The agent's copy is a compact file (format 2 and later): the tools read it and write it the same way.
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
@@ -464,7 +471,7 @@ mod tests {
     #[test]
     fn inserted_widgets_are_completed_from_their_own_kind() {
         use crate::model::Kind;
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-own-kind-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-own-kind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::ai_builder::write_project_file(&dir, &crate::codegen::kitchen_sink()).unwrap();
         call(&dir, "add_page", &json!({ "name": "Own", "root": { "kind": "Column" } })).unwrap();
@@ -498,7 +505,7 @@ mod tests {
     /// builder takes as one change: one undo).
     #[test]
     fn pages_go_back_and_forth_as_dart() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-dart-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-dart-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
@@ -532,7 +539,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&dsl_file).unwrap(), crate::dsl::page_to_dart(&after, changed));
         // A component, and a new page.
         let component = call(&dir, "get_page_dart", &json!({ "page": "Component1" })).unwrap();
-        assert!(component.starts_with("// FlowCraft component \"Component1\""), "{component}");
+        assert!(component.starts_with("// FullApp component \"Component1\""), "{component}");
         assert!(call(&dir, "apply_page_dart", &json!({ "page": "Component1", "dart": component })).unwrap().starts_with("Nothing to change"));
         let out = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": "Page(name: 'Login', root: Column(children: [Text(text: 'Hi')]))" })).unwrap();
         assert!(out.starts_with("Added page Login (id "), "{out}");
@@ -546,13 +553,13 @@ mod tests {
     /// nor the Dart files; an error listed in known-issues.txt (there before the turn) doesn't block.
     #[test]
     fn apply_page_dart_refuses_new_project_errors_like_apply_dart() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-strict-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-strict-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut p = Project::blank("Strict");
         // The person's error, there before the turn: known-issues.txt lists it.
         p.pages[0].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
-        let known = std::fs::read_to_string(dir.join("flowcraft").join(crate::ai_builder::KNOWN_ISSUES_FILE)).unwrap();
+        let known = std::fs::read_to_string(dir.join("fullapp").join(crate::ai_builder::KNOWN_ISSUES_FILE)).unwrap();
         assert!(known.contains("Navigate action for HomePage set to page that doesn't exist."), "{known}");
         // It doesn't block a page that adds nothing wrong.
         let out = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": "Page(name: 'Login', root: Column(children: [Text(text: 'Hi')]))" })).unwrap();
@@ -589,7 +596,7 @@ mod tests {
     /// its forms in pages it added to the person's project). The same refusals; a good text is said and not applied.
     #[test]
     fn check_page_dart_checks_like_apply_and_writes_nothing() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::ai_builder::write_project_file(&dir, &Project::blank("Check")).unwrap();
         let dsl = dir.join(crate::dsl::workspace::DIR);
@@ -618,7 +625,7 @@ mod tests {
     /// listed last, said deprecated.
     #[test]
     fn one_widget_of_a_page_goes_back_and_forth() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-widget-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-mcp-widget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/medica.json").unwrap()).unwrap();
         p.app_state.push(Variable::new("lastSearch", VarType::String, ""));

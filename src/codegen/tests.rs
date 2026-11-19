@@ -213,13 +213,13 @@ fn scaffold_edge_masks_export_without_losing_independent_mode_or_old_projects() 
 fn edited_files_are_kept() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/keep");
     std::fs::create_dir_all(&dir).unwrap();
-    let _ = std::fs::write(dir.join(".flowcraft-reset"), "");
-    std::fs::create_dir_all(dir.join(".flowcraft")).unwrap();
-    std::fs::write(dir.join(".flowcraft/generated.json"), "{}").unwrap();
+    let _ = std::fs::write(dir.join(".fullapp-reset"), "");
+    std::fs::create_dir_all(dir.join(".fullapp")).unwrap();
+    std::fs::write(dir.join(".fullapp/generated.json"), "{}").unwrap();
     let v1 = vec![CodeFile { path: "lib/a.dart".into(), text: "one".into() }];
     assert_eq!(write_generated(&dir, &v1).unwrap(), (1, vec![]));
     assert!(lock_file(&kitchen_sink(), &dir, "lib/nope.dart").is_err());
-    // FlowCraft's own update goes through
+    // FullApp's own update goes through
     let v2 = vec![CodeFile { path: "lib/a.dart".into(), text: "two".into() }];
     assert_eq!(write_generated(&dir, &v2).unwrap(), (1, vec![]));
     // someone edits the file: the next export keeps it
@@ -236,7 +236,7 @@ fn hand_edits_of_generated_code_are_errors() {
     let kept = ["lib/pages/home/home_widget.dart", "pubspec.yaml", "android/app/src/main/AndroidManifest.xml", "assets/images/a.png"].map(String::from);
     let errors = hand_edit_errors(&kept);
     assert_eq!(errors.len(), 2);
-    assert!(errors[0].starts_with("lib/pages/home/home_widget.dart was changed outside FlowCraft"));
+    assert!(errors[0].starts_with("lib/pages/home/home_widget.dart was changed outside FullApp"));
     assert!(errors.iter().all(|e| e.contains("lib/custom_code/") && e.contains("Lock")));
     assert!(hand_edit_errors(&[]).is_empty());
 }
@@ -342,11 +342,11 @@ fn every_widget_exports_balanced_dart() {
 
 /// The projects whose export is compiled with Flutter (pub get, analyze, build web) besides golden/projects/: each
 /// project template, every page template, and every widget as a new one (`widgets::template`, golden/templates/), one
-/// page each. `FLOWCRAFT_FLUTTER_OUT=<folder> cargo test flutter_check_projects -- --ignored` writes them as JSON.
+/// page each. `FULLAPP_FLUTTER_OUT=<folder> cargo test flutter_check_projects -- --ignored` writes them as JSON.
 #[test]
-#[ignore = "writes projects for flutter analyze and build (FLOWCRAFT_FLUTTER_OUT)"]
+#[ignore = "writes projects for flutter analyze and build (FULLAPP_FLUTTER_OUT)"]
 fn flutter_check_projects() {
-    let out = std::path::PathBuf::from(std::env::var("FLOWCRAFT_FLUTTER_OUT").expect("FLOWCRAFT_FLUTTER_OUT=<folder>"));
+    let out = std::path::PathBuf::from(std::env::var("FULLAPP_FLUTTER_OUT").expect("FULLAPP_FLUTTER_OUT=<folder>"));
     std::fs::create_dir_all(&out).unwrap();
     let write = |name: &str, p: &Project| std::fs::write(out.join(format!("{name}.json")), crate::model::project_to_json(p)).unwrap();
     for t in PROJECT_TEMPLATES {

@@ -926,21 +926,21 @@ impl<'a> Lower<'a> {
             ExprKind::Name(n) => match material_color(n) {
                 Some(c) => Some(hex_text(c)),
                 None => {
-                    self.error(e.pos, format!("{n} isn't a colour FlowCraft knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"));
+                    self.error(e.pos, format!("{n} isn't a colour FullApp knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"));
                     None
                 }
             },
             ExprKind::Call(_) => match self.color_call(e) {
                 Some(c) => Some(c),
                 None => {
-                    self.error(e.pos, "this colour isn't one FlowCraft can keep: write Colors.<name>, Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary) or .withOpacity(x) on one of those");
+                    self.error(e.pos, "this colour isn't one FullApp can keep: write Colors.<name>, Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary) or .withOpacity(x) on one of those");
                     None
                 }
             },
             ExprKind::Member(..) => match self.theme_member_color(e) {
                 Some(c) => Some(c),
                 None => {
-                    self.error(e.pos, format!("{} isn't a theme colour FlowCraft has: the theme colours are colorScheme.primary, secondary, tertiary, error, surface, onSurface, onPrimary, outline… or a name ('Primary Text')", expr_text(e).unwrap_or_default()));
+                    self.error(e.pos, format!("{} isn't a theme colour FullApp has: the theme colours are colorScheme.primary, secondary, tertiary, error, surface, onSurface, onPrimary, outline… or a name ('Primary Text')", expr_text(e).unwrap_or_default()));
                     None
                 }
             },
@@ -3050,7 +3050,7 @@ impl<'a> Lower<'a> {
                     Some(t) => format!("{t}.{name}(…)"),
                     None => format!("{name}(…)"),
                 };
-                self.error(pos, format!("{shown} isn't an action FlowCraft knows: {ACTION_CALLS}"));
+                self.error(pos, format!("{shown} isn't an action FullApp knows: {ACTION_CALLS}"));
                 None
             }
         }

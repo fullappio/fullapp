@@ -1,6 +1,7 @@
-//! FlowCraft Studio: an offline visual builder for Flutter apps.
+//! FullApp: an offline visual builder for Flutter apps.
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
+mod brand;
 mod status_rules;
 mod code_expr;
 mod code_check;
@@ -366,7 +367,7 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
     let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1)).map(PathBuf::from);
-    // --mcp-server <folder>: the flutterflow_ai MCP server the coding agents edit the project with (stdio).
+    // --mcp-server <folder>: the fullapp MCP server the coding agents edit the project with (stdio).
     if let Some(d) = args.iter().position(|a| a == "--mcp-server").and_then(|i| args.get(i + 1)) {
         mcp::serve(std::path::Path::new(d));
         return Ok(());
@@ -405,9 +406,9 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
-    // --check-dart <file or folder>: the agent's Dart pages (flowcraft/dsl/) read against the project.json next to
+    // --check-dart <file or folder>: the agent's Dart pages (fullapp/dsl/) read against the project.json next to
     // them, and the diagnostics of the project they make; nothing written. --apply-dart: the same, then written into
-    // project.json, where FlowCraft picks it up (dsl::workspace::check).
+    // project.json, where FullApp picks it up (dsl::workspace::check).
     for (flag, apply) in [("--check-dart", false), ("--apply-dart", true)] {
         if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
             let (ok, report) = dsl::workspace::check(std::path::Path::new(f), apply);
@@ -417,7 +418,7 @@ fn main() -> eframe::Result<()> {
         }
     }
     // --prepare-agent <folder> --project <file.json> [--request <text>]: a new folder prepared exactly as an AI Builder
-    // turn prepares it (ai_builder::prepare_turn: the code, flowcraft/project.json, known-issues.txt, flowcraft/dsl/,
+    // turn prepares it (ai_builder::prepare_turn: the code, fullapp/project.json, known-issues.txt, fullapp/dsl/,
     // AGENTS.md / CLAUDE.md, the agents' settings), for the T7 bench (golden/agent_bench/). Prints JSON: the folder,
     // the message the turn sends for --request (ai_builder::turn_prompt), Claude Code's MCP config, this program.
     // --collect-agent <folder> --base <file.json> [--out <file.json>]: the project the agent left there, read as the
@@ -568,5 +569,12 @@ fn main() -> eframe::Result<()> {
         persist_window: screenshot.is_none(),
         ..Default::default()
     };
-    eframe::run_native("FlowCraft Studio", options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
+    // The earlier name's data (projects, settings, SDKs, caches, code folders) is moved under the new name, before
+    // eframe reads its settings; not for a capture, which leaves the person's data alone.
+    if screenshot.is_none() {
+        for line in brand::migrate_user_data() {
+            eprintln!("{line}");
+        }
+    }
+    eframe::run_native(brand::APP_ID, options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
 }

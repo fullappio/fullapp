@@ -2723,7 +2723,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                 ui.set_min_width(220.0);
                 let item = |ui: &mut Ui, glyph: char, label: &str, color: Color32| ui.add(egui::Button::new(RichText::new(format!("{glyph}")).family(egui::FontFamily::Name("lucide-light".into())).color(color)).frame(false)).union(ui.add(egui::Button::new(RichText::new(label).color(color)).frame(false)));
                 ui.horizontal(|ui| if item(ui, '\u{e09e}', "Copy Action", TEXT).clicked() { copy = true; ui.close(); });
-                ui.horizontal(|ui| { if item(ui, '\u{e412}', "Copy AI Selector", TEXT).clicked() { copy = true; ui.close(); } ui.label(lucide_rich('\u{e0f9}', 12.0, MUTED)).on_hover_text("Copies a reference the FlutterFlow AI can use to find this action."); });
+                ui.horizontal(|ui| { if item(ui, '\u{e412}', "Copy AI Selector", TEXT).clicked() { copy = true; ui.close(); } ui.label(lucide_rich('\u{e0f9}', 12.0, MUTED)).on_hover_text("Copies a reference FullApp's AI agent can use to find this action."); });
                 ui.horizontal(|ui| if item(ui, '\u{e14e}', "Cut Action", TEXT).clicked() { cut = true; ui.close(); });
                 ui.horizontal(|ui| if item(ui, '\u{e051}', "Disable Action", TEXT).clicked() { disable = true; ui.close(); });
                 ui.separator();
@@ -3615,12 +3615,12 @@ mod tests {
         assert_eq!(list_update("[1,2]", VarType::Integer, StateOp::AddToList, "3", ""), "[1,2,3]");
     }
 
-    /// T2 for the list operations: `FLOWCRAFT_T2_OUT=<file.json> cargo test list_operations_t2_project -- --ignored`
+    /// T2 for the list operations: `FULLAPP_T2_OUT=<file.json> cargo test list_operations_t2_project -- --ignored`
     /// writes their project, to export and analyze with Flutter.
     #[test]
-    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
+    #[ignore = "writes a project for flutter analyze (FULLAPP_T2_OUT)"]
     fn list_operations_t2_project() {
-        let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
+        let out = std::env::var("FULLAPP_T2_OUT").expect("FULLAPP_T2_OUT=<file.json>");
         std::fs::write(out, crate::model::project_to_json(&list_operations_project())).unwrap();
     }
 

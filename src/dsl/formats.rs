@@ -5,7 +5,7 @@
 //!
 //! Every list here comes from the model (the enums' variants, the action catalogue, a new page's fields), and each
 //! example is a value of the model written as the Dart reader reads it: tests check that every variant has its entry
-//! and that every example reads back. Served by the MCP tool `get_formats`, written to `flowcraft/dsl/FORMATS.md`, and
+//! and that every example reads back. Served by the MCP tool `get_formats`, written to `fullapp/dsl/FORMATS.md`, and
 //! summed up in `dsl/README.md`.
 
 use crate::actions::{ActionDef, P};
@@ -48,7 +48,7 @@ pub fn index() -> String {
     out
 }
 
-/// Every topic, as `flowcraft/dsl/FORMATS.md` holds them.
+/// Every topic, as `fullapp/dsl/FORMATS.md` holds them.
 pub fn all() -> String {
     let mut out = String::from("# Formats\n\nWhat isn't a widget prop, as the Dart files write it (widget props: get_schema; the files: README.md).\nThe MCP tool get_formats gives each part (topics: ");
     out.push_str(&TOPICS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", "));
@@ -321,7 +321,7 @@ pub fn bindings() -> String {
     out.push_str("A widget's `bindings` sets props from variables: a map from the prop's binding key to where its value comes from. get_schema gives each prop's key as \"bindable\" (text, color, visible…); the prop's own value stays as the fallback.\n\n```dart\n");
     out.push_str(&format!("Text(text: 'Guest', bindings: {{'text': {}}})\n", dart_of(&Binding::new(Source::AppState, "userName"))));
     out.push_str(&format!("Container(bindings: {{'visible': {}}})\n```\n\n", binding_example()));
-    out.push_str("A binding: source and name, then as needed:\n- page: PageState / PageParameter: the page's id; ComponentState / ComponentParameter: the component's id; DynamicItem: the id of the widget generating the children (left out, FlowCraft sets it to the nearest one with that variable).\n- ty: the value's type when it isn't text, e.g. 'Integer' for a DynamicItem or WidgetState number.\n- operation: on a list or JSON value: 'Number of Items', 'Is Set and Not Empty', 'First Item', 'Last Item', 'Item at Index' (args: {'index': input}), 'Get JSON Field' (args: {'path': input}), 'To String'.\n");
+    out.push_str("A binding: source and name, then as needed:\n- page: PageState / PageParameter: the page's id; ComponentState / ComponentParameter: the component's id; DynamicItem: the id of the widget generating the children (left out, FullApp sets it to the nearest one with that variable).\n- ty: the value's type when it isn't text, e.g. 'Integer' for a DynamicItem or WidgetState number.\n- operation: on a list or JSON value: 'Number of Items', 'Is Set and Not Empty', 'First Item', 'Last Item', 'Item at Index' (args: {'index': input}), 'Get JSON Field' (args: {'path': input}), 'To String'.\n");
     out.push_str(&format!("- args: inputs by name. An input is `{}`: ty, the value as text, and variable (null, or a binding instead of the value).\n\n", input_example()));
     out.push_str("Sources (name is):\n");
     let named: [(Source, &str); 12] = [

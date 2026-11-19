@@ -155,7 +155,7 @@ fn compact_variables(list: &mut Value) {
 
 fn file(project: &Project, what: &str, name: &str, constructor: &str, args: Vec<(String, Item)>) -> String {
     let shown = name.replace(['\n', '\r'], " ");
-    let mut out = format!("// FlowCraft {what} \"{shown}\" — edit it, then check it (see dsl/README.md).\n");
+    let mut out = format!("// FullApp {what} \"{shown}\" — edit it, then check it (see dsl/README.md).\n");
     let lead = format!("final {} = ", variable_name(name, what));
     out.push_str(&lead);
     out.push_str(&call_multiline(constructor, &args, 0, project));
@@ -425,7 +425,7 @@ pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bo
         true => crate::ai_builder::compact_page_root_dart(node),
         false => crate::ai_builder::compact_node_dart(node),
     };
-    format!("// FlowCraft {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
+    format!("// FullApp {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
 }
 
 /// Read one widget written in Dart (`widget_to_dart`, edited) in place of the widget `id` of `root` (the root of the
@@ -903,7 +903,7 @@ impl<'a> Reader<'a> {
             ExprKind::Call(c) => {
                 let what = match serde_json::from_value::<Kind>(json!(c.name)) {
                     Ok(_) if c.target.is_none() => format!("a widget ({}) can only be in children: […], child: or root:", c.name),
-                    _ => format!("{} isn't a value FlowCraft keeps here: write the value itself (a text, a number, a colour Colors.x, EdgeInsets.all(8)…); computed values are a custom function's", flutter::expr_text(e).map(|t| short(&t)).unwrap_or_else(|| format!("{}(…)", c.name))),
+                    _ => format!("{} isn't a value FullApp keeps here: write the value itself (a text, a number, a colour Colors.x, EdgeInsets.all(8)…); computed values are a custom function's", flutter::expr_text(e).map(|t| short(&t)).unwrap_or_else(|| format!("{}(…)", c.name))),
                 };
                 self.error(e.pos, widget, what);
                 return None;
@@ -913,12 +913,12 @@ impl<'a> Reader<'a> {
                     Some((_, last)) if last.chars().next().is_some_and(char::is_lowercase) => format!(" (maybe '{last}')"),
                     _ => String::new(),
                 };
-                self.error(e.pos, widget, format!("{n} is a Dart variable or constant FlowCraft doesn't know here: write the value itself{hint}; a variable of the project is a binding (get_formats('bindings'))"));
+                self.error(e.pos, widget, format!("{n} is a Dart variable or constant FullApp doesn't know here: write the value itself{hint}; a variable of the project is a binding (get_formats('bindings'))"));
                 return None;
             }
             ExprKind::Member(..) => {
                 let t = flutter::expr_text(e).unwrap_or_default();
-                self.error(e.pos, widget, format!("{} isn't a value FlowCraft knows here: write the value itself; a variable of the project is a binding (get_formats('bindings'))", short(&t)));
+                self.error(e.pos, widget, format!("{} isn't a value FullApp knows here: write the value itself; a variable of the project is a binding (get_formats('bindings'))", short(&t)));
                 return None;
             }
             ExprKind::Closure(_) => {

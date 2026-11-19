@@ -101,7 +101,7 @@ pub fn load(ctx: &egui::Context, source: &str) -> Option<Arc<Anim>> {
     if source.is_empty() { return None; }
     let mut entries = cache().lock().ok()?;
     if let Some(hit) = entries.get(source) { return hit.clone(); }
-    if source.starts_with("http") && std::env::var_os("FLOWCRAFT_SYNC_MEDIA").is_none() && crate::media::test_network_file(source).is_none() {
+    if source.starts_with("http") && std::env::var_os("FULLAPP_SYNC_MEDIA").is_none() && crate::media::test_network_file(source).is_none() {
         entries.insert(source.into(), None);
         let (source, ctx) = (source.to_owned(), ctx.clone());
         std::thread::spawn(move || {

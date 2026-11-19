@@ -270,7 +270,7 @@ fn right_setup(name: &str, app: &mut FlowApp) {
     app.right = crate::app::RightTab::Properties;
     // The original's widget captures (right/live/*-0.png, 1500x1346) had its right panel
     // starting at x 1188: 318 px with this panel's margins.
-    if RIGHT_WIDGETS.iter().any(|(n, _)| *n == name) && std::env::var("FLOWCRAFT_PARITY_LIVE").is_ok() { app.right_panel_width = Some(318.0); }
+    if RIGHT_WIDGETS.iter().any(|(n, _)| *n == name) && std::env::var("FULLAPP_PARITY_LIVE").is_ok() { app.right_panel_width = Some(318.0); }
     if name == "R-page" { app.selected = None; return; }
     // The page's other tabs (right/pagetabs/page-*).
     if let Some(tab) = match name { "R-page-actions" => Some(crate::app::RightTab::Actions), n if n.starts_with("R-page-backend") => Some(crate::app::RightTab::BackendQuery),

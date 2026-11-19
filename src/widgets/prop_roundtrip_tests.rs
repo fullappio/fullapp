@@ -80,7 +80,7 @@ pub(super) fn report() -> Vec<String> {
             .collect()
     };
     let mut out = vec![];
-    let only = std::env::var("FLOWCRAFT_PROP_KINDS").unwrap_or_default();
+    let only = std::env::var("FULLAPP_PROP_KINDS").unwrap_or_default();
     for spec in ALL.iter().filter(|s| only.is_empty() || only.split(',').any(|k| k == format!("{:?}", s.kind))) {
         let all = instances(spec.kind, &seeds, 2);
         let base: Vec<String> = all.iter().map(|(p, id)| owner_code(p, *id)).collect();
@@ -221,7 +221,7 @@ fn every_setting_reads_back_and_survives_saving() {
 #[test]
 #[ignore = "exploration (--nocapture)"]
 fn print_prop_help() {
-    let wanted = std::env::var("FLOWCRAFT_PROPS").unwrap_or_default();
+    let wanted = std::env::var("FULLAPP_PROPS").unwrap_or_default();
     for spec in ALL {
         for prop in spec.props {
             let key = format!("{:?}.{}", spec.kind, prop.name);

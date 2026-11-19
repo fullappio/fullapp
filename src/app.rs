@@ -308,12 +308,7 @@ pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String
 }
 
 pub fn projects_dir() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    let base = if cfg!(target_os = "macos") {
-        PathBuf::from(home).join("Library/Application Support/FlowCraft Studio/projects")
-    } else {
-        PathBuf::from(home).join(".flowcraft-studio/projects")
-    };
+    let base = crate::brand::data_dir().join("projects");
     let _ = std::fs::create_dir_all(&base);
     base
 }
@@ -1825,10 +1820,12 @@ impl FlowApp {
             ui.add_space(8.0 + crate::native_window::title_bar_inset(ui.ctx()));
             // FlutterFlowHomeButton (0x1cd1ad8): the mark leaves the project for the dashboard
             // (closure 0x1cd20e8 → exitProject 0x18bb3d4); hovering swaps it for its filled
-            // form (setState closure 0x16a05b4), shown here brighter.
-            let home = ui.add(egui::Label::new(RichText::new("\u{e9ba}").color(ACCENT_HI).font(FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())))).sense(egui::Sense::click()));
+            // form (setState closure 0x16a05b4), shown here brighter. The mark is FullApp's, in the
+            // original's 23-point square.
+            let (rect, home) = ui.allocate_exact_size(egui::vec2(23.0, 23.0), egui::Sense::click());
+            let (color, accent) = if home.hovered() { (Color32::WHITE, Color32::WHITE) } else { (ACCENT_HI, Color32::from_rgb(0x67, 0xe8, 0xf9)) };
+            crate::brand::paint_mark(ui.painter(), rect.shrink(2.0), color, accent);
             if home.hovered() {
-                ui.painter().text(home.rect.center(), egui::Align2::CENTER_CENTER, "\u{e9ba}", FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())), Color32::WHITE);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             if home.clicked() {

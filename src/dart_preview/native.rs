@@ -33,7 +33,7 @@ impl Window {
             let controller: Retained<AnyObject> = msg_send![&configuration, userContentController];
             let script_class = AnyClass::get(c"WKUserScript").ok_or("WebKit is unavailable.")?;
             let allocated: Allocated<AnyObject> = msg_send![script_class, alloc];
-            let source = ns_string!("window.__flowcraftPreview = true; window.addEventListener('flutter-first-frame', function () { document.documentElement.dataset.flowcraftReady = 'true'; });");
+            let source = ns_string!("window.__fullappPreview = true; window.addEventListener('flutter-first-frame', function () { document.documentElement.dataset.fullappReady = 'true'; });");
             let script: Retained<AnyObject> = msg_send![allocated, initWithSource: source, injectionTime: USER_SCRIPT_INJECTION_TIME, forMainFrameOnly: USER_SCRIPT_MAIN_FRAME_ONLY];
             let _: () = msg_send![&controller, addUserScript: &*script];
             let rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(430.0, 820.0));
@@ -55,7 +55,7 @@ impl Window {
                 false,
             );
             window.setReleasedWhenClosed(false);
-            window.setTitle(ns_string!("Dart Preview — FlowCraft Studio"));
+            window.setTitle(ns_string!("Dart Preview — FullApp"));
             window.setOpaque(false);
             window.setBackgroundColor(Some(&NSColor::clearColor()));
             // Original 0x10000aa44..0x10000ac50 backs both views with clear,

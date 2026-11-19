@@ -4,7 +4,7 @@
 //! the diagnostics, the generated code, saving it, the agent's Dart pages read back. A damaged file may be refused
 //! with a message; nothing may panic.
 //!
-//! `FLOWCRAFT_FUZZ_ROUNDS=<n>` runs more mutants per project (10 by default, a short run: 150 was run once without a
+//! `FULLAPP_FUZZ_ROUNDS=<n>` runs more mutants per project (10 by default, a short run: 150 was run once without a
 //! panic, ~25 min).
 
 use crate::model::Project;
@@ -187,7 +187,7 @@ fn fuzz(rounds: usize) -> Vec<String> {
 
 #[test]
 fn damaged_project_files_never_panic() {
-    let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(10);
+    let rounds = std::env::var("FULLAPP_FUZZ_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(10);
     let failures = fuzz(rounds);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
@@ -199,7 +199,7 @@ const TOKENS: &[&str] = &["(", ")", "[", "]", "{", "}", "'", "\"", ",", ":", ";"
 /// error with its place, never a panic.
 #[test]
 fn damaged_dart_pages_never_panic() {
-    let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 10;
+    let rounds = std::env::var("FULLAPP_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 10;
     let mut failures = vec![];
     let _quiet = crate::fuzz_tests::QuietPanics::here();
     for (name, seed) in seeds() {
@@ -246,7 +246,7 @@ const YAML_TOKENS: &[&str] = &[": ", "- ", "\n  ", "\n", "key: ", "inputValue: "
 /// it gives goes through the rest like any other.
 #[test]
 fn damaged_flutterflow_archives_never_panic() {
-    let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 2;
+    let rounds = std::env::var("FULLAPP_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 2;
     let mut failures = vec![];
     let _quiet = crate::fuzz_tests::QuietPanics::here();
     let sources = [crate::codegen::kitchen_sink(), crate::model::project_from_template("Travel App", "My App"), crate::online_actions::sample_project()];

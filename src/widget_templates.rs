@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn saved_blocks_keep_their_children_and_get_unique_names() {
-        let path = std::env::temp_dir().join(format!("flowcraft-templates-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("fullapp-templates-{}.json", std::process::id()));
         let _ = std::fs::write(&path, "[]");
         let mut row = Node::new(Kind::Row);
         row.children.push(Node::new(Kind::Icon));

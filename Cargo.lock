@@ -1087,34 +1087,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 
 [[package]]
-name = "flowcraft-studio"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "cc",
- "eframe",
- "egui",
- "image",
- "miniz_oxide 0.8.9",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pulldown-cmark",
- "raw-window-handle",
- "regex",
- "resvg",
- "rfd",
- "roxmltree",
- "serde",
- "serde_ignored",
- "serde_json",
- "sha1",
- "sha2",
- "skia-safe",
- "yaml-rust2",
-]
-
-[[package]]
 name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1160,6 +1132,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "fullapp"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "cc",
+ "eframe",
+ "egui",
+ "image",
+ "miniz_oxide 0.8.9",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pulldown-cmark",
+ "raw-window-handle",
+ "regex",
+ "resvg",
+ "rfd",
+ "roxmltree",
+ "serde",
+ "serde_ignored",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "skia-safe",
+ "yaml-rust2",
 ]
 
 [[package]]

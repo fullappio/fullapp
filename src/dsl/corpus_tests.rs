@@ -85,7 +85,7 @@ fn flutter_corpus() {
     }
 }
 
-/// A page read from Flutter, written by FlowCraft and read again, is the same page, written the same.
+/// A page read from Flutter, written by FullApp and read again, is the same page, written the same.
 #[test]
 fn flutter_pages_go_back_and_forth() {
     let p = corpus_project();
@@ -99,7 +99,7 @@ fn flutter_pages_go_back_and_forth() {
         assert!(back == page, "{}: changed when written and read again\n{written}", f.display());
         assert!(warnings.is_empty(), "{}: {warnings:?}", f.display());
         assert_eq!(page_to_dart(&p, &back), written, "{}", f.display());
-        // What FlowCraft writes is Flutter's forms: no '#RRGGBB' colour, no choice as a string.
+        // What FullApp writes is Flutter's forms: no '#RRGGBB' colour, no choice as a string.
         assert!(!written.contains("mainAxisAlignment: '") && !written.contains("color: '#"), "{}\n{written}", f.display());
         n += 1;
     }
@@ -108,11 +108,11 @@ fn flutter_pages_go_back_and_forth() {
 
 
 /// The corpus's project as a project file, for an agent to write pages against it (golden/dsl_flutter/README.md,
-/// « Pages écrites par un agent »): `FLOWCRAFT_CORPUS_PROJECT=<file.json> cargo test write_the_corpus_project --
+/// « Pages écrites par un agent »): `FULLAPP_CORPUS_PROJECT=<file.json> cargo test write_the_corpus_project --
 /// --ignored`.
 #[test]
 #[ignore]
 fn write_the_corpus_project() {
-    let out = std::env::var("FLOWCRAFT_CORPUS_PROJECT").expect("FLOWCRAFT_CORPUS_PROJECT=<file.json>");
+    let out = std::env::var("FULLAPP_CORPUS_PROJECT").expect("FULLAPP_CORPUS_PROJECT=<file.json>");
     std::fs::write(out, crate::model::project_to_json(&corpus_project())).unwrap();
 }

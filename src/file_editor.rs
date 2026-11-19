@@ -151,13 +151,13 @@ fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> St
             }
             continue;
         }
-        let mut block = format!("{}\n", comment(path, &format!("FLOWCRAFT FILE SETTINGS {}", section.kind)));
+        let mut block = format!("{}\n", comment(path, &format!("FULLAPP FILE SETTINGS {}", section.kind)));
         for e in &entries {
             if !e.name.trim().is_empty() { block.push_str(&format!("{}\n", comment(path, e.name.trim()))); }
             block.push_str(e.value.trim_end());
             block.push('\n');
         }
-        block.push_str(&format!("{}\n", comment(path, &format!("END FLOWCRAFT FILE SETTINGS {}", section.kind))));
+        block.push_str(&format!("{}\n", comment(path, &format!("END FULLAPP FILE SETTINGS {}", section.kind))));
         let line_after = |source: &str, needle: &str| source.find(needle).map(|i| source[i..].find('\n').map(|n| i + n + 1).unwrap_or(source.len()));
         let at = match section.kind {
             "activity" => source.find("<activity").and_then(|a| source[a..].find("</activity>").map(|b| a + b)),
@@ -186,11 +186,15 @@ fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> St
     source
 }
 
+/// The name of apply_sections' marker lines, then the one an earlier version wrote (the product's earlier name):
+/// a file exported by it gets its blocks replaced, not doubled.
+const MARKERS: [&str; 2] = ["FULLAPP", "FLOWCRAFT"];
+
 /// Removes the blocks apply_sections wrote, so a re-export of an existing file stays idempotent.
 fn strip_sections(path: &str, mut source: String) -> String {
-    for section in sections(path) {
-        let start = comment(path, &format!("FLOWCRAFT FILE SETTINGS {}", section.kind));
-        let end = comment(path, &format!("END FLOWCRAFT FILE SETTINGS {}", section.kind));
+    for (section, marker) in sections(path).iter().flat_map(|s| MARKERS.map(|m| (s, m))) {
+        let start = comment(path, &format!("{marker} FILE SETTINGS {}", section.kind));
+        let end = comment(path, &format!("END {marker} FILE SETTINGS {}", section.kind));
         while let Some(a) = source.find(&start) {
             let Some(b) = source[a..].find(&end) else { break };
             let mut stop = a + b + end.len();
@@ -805,7 +809,7 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
         };
         let settings=c.files.get(*path).cloned().unwrap_or_default();
         if path.ends_with("MainActivity.kt") {
-            let expected=format!("android/app/src/main/kotlin/com/flowcraft/{}/MainActivity.kt",project.package_name);
+            let expected=format!("android/app/src/main/kotlin/com/fullapp/{}/MainActivity.kt",project.package_name);
             fn find_activity(dir:&std::path::Path,depth:usize,out:&mut Vec<std::path::PathBuf>){
                 if depth==0{return;}
                 if let Ok(entries)=std::fs::read_dir(dir){for entry in entries.flatten(){let path=entry.path();if path.is_dir(){find_activity(&path,depth-1,out);}else if path.file_name().is_some_and(|n|n=="MainActivity.kt"){out.push(path);}}}
@@ -831,9 +835,9 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
         // Remove only this editor's own prior blocks, never user content.
         let settings=with_google_maps(project,path,resolve_variables(project,&settings));
         source=strip_sections(path,source);
-        for block in ["root","application"] {
-            let start=format!("<!-- FLOWCRAFT FILE SETTINGS {block} -->");
-            let end=format!("<!-- END FLOWCRAFT FILE SETTINGS {block} -->");
+        for (block,marker) in ["root","application"].into_iter().flat_map(|b|MARKERS.map(|m|(b,m))) {
+            let start=format!("<!-- {marker} FILE SETTINGS {block} -->");
+            let end=format!("<!-- END {marker} FILE SETTINGS {block} -->");
             if let Some(a)=source.find(&start) { if let Some(b)=source[a..].find(&end) {source.replace_range(a..a+b+end.len(),"");} }
         }
         // General permission settings may have regenerated the same key.
@@ -861,7 +865,7 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
             let entries=settings.entries.iter().filter(|e|!sections(path).iter().any(|s|s.kind==e.kind)).filter(|e|(e.kind=="Metadata")==metadata).map(entry_xml).collect::<String>();
             if entries.is_empty(){continue;}
             let anchor=if metadata {"</application>"}else if path.ends_with(".xml") {"</manifest>"}else{"</dict>"};
-            if let Some(i)=source.rfind(anchor){source.insert_str(i,&format!("<!-- FLOWCRAFT FILE SETTINGS {block} -->\n{entries}<!-- END FLOWCRAFT FILE SETTINGS {block} -->"));}
+            if let Some(i)=source.rfind(anchor){source.insert_str(i,&format!("<!-- FULLAPP FILE SETTINGS {block} -->\n{entries}<!-- END FULLAPP FILE SETTINGS {block} -->"));}
         }
         let source=apply_sections(path,source,&settings);
         Some(CodeFile{path:file.path.clone(),text:substitute(source,path,&settings)})
@@ -893,7 +897,8 @@ pub fn validate_export(files: &[CodeFile]) -> std::io::Result<()> {
     if errors.is_empty(){Ok(())}else{Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,errors.join("\n")))}
 }
 pub fn remember_platforms(dir:&std::path::Path,kept:&[String]) -> std::io::Result<()> {
-    let path=dir.join(".flowcraft/generated.json");
+    crate::brand::migrate_folder(dir);
+    let path=dir.join(".fullapp/generated.json");
     let mut record:BTreeMap<String,String>=std::fs::read_to_string(&path).ok().and_then(|s|serde_json::from_str(&s).ok()).unwrap_or_default();
     for (_,_,relative) in FILES.iter().filter(|f|f.2!=MAIN) {
         if !kept.iter().any(|p|p==relative) {if let Ok(bytes)=std::fs::read(dir.join(relative)){record.insert((*relative).into(),crate::localrun::podfile_hash(&bytes));}}
@@ -1316,7 +1321,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
             ui.heading(format!("{verb} {filename}?"));
             // Original confirmation messages, 0x25b7ec4 / PP+0x179fb8..0x179ff8.
             ui.add(egui::Label::new(if locking {
-                format!("This will overwrite {filename} to the version generated by FlutterFlow Studio.")
+                format!("This will overwrite {filename} to the version generated by FullApp.")
             }else{
                 format!("You will have to fully manage {filename} yourself, which could diverge when adding new integrations.")
             }).wrap());

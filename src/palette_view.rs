@@ -90,8 +90,8 @@ mod tests {
     #[test]
     fn real_editor_selection_survives_save_restart_and_project_switches() {
         let ctx = egui::Context::default();
-        let a = Path::new("/private/tmp/flowcraft-palette-project-a.json");
-        let b = Path::new("/private/tmp/flowcraft-palette-project-b.json");
+        let a = Path::new("/private/tmp/fullapp-palette-project-a.json");
+        let b = Path::new("/private/tmp/fullapp-palette-project-b.json");
         let project = crate::model::Project::blank("Palette preference fixture");
         let mut storage = MemoryStorage::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);

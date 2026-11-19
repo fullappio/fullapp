@@ -848,9 +848,9 @@ pub(crate) mod tests {
             // The bench's network (golden/canvas/test/canvas_test.dart `_T6HttpOverrides`, media::set_test_network):
             // a picture and a Lottie file served from golden/canvas/images/.
             c("media", "network_image", s, col(vec![w(Kind::MediaDisplay, &|p| { p.width_mode = SizeMode::Fixed; p.width = 150.0; p.height_mode = SizeMode::Fixed; p.height = 100.0;
-                spec(p, &[("path", "https://t6.flowcraft.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
-            c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.flowcraft.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
-            c("audio", "default", [360.0, 160.0], col(vec![w(Kind::AudioPlayer, &|p| spec(p, &[("title", "Song"), ("path", "https://t6.flowcraft.test/none.mp3")]))])),
+                spec(p, &[("path", "https://t6.fullapp.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
+            c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.fullapp.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
+            c("audio", "default", [360.0, 160.0], col(vec![w(Kind::AudioPlayer, &|p| spec(p, &[("title", "Song"), ("path", "https://t6.fullapp.test/none.mp3")]))])),
         ]
     }
 
@@ -1146,7 +1146,7 @@ pub(crate) mod tests {
             f(&mut n.props);
             n
         };
-        let missing = "https://t6.flowcraft.test/missing.png";
+        let missing = "https://t6.fullapp.test/missing.png";
         vec![
             c("image", "network_404", s, col(vec![sized(Kind::Image, &|p| *p.image_path_mut() = missing.into())])),
             c("image", "network_404_icon", s, col(vec![sized(Kind::Image, &|p| { *p.image_path_mut() = missing.into(); p.form_mut().error_image = true; })])),

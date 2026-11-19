@@ -245,7 +245,7 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
             });
         }
     });
-    details_section(ui, "Pinned FlutterFlow Studio Version", true, true, &[('\u{e05f}', "Docs", "https://docs.flutterflow.io/")], |ui| {
+    details_section(ui, "Pinned FullApp Version", true, true, &[('\u{e05f}', "Docs", "https://docs.flutterflow.io/")], |ui| {
         ui.label(RichText::new("Pin project to specific version").size(13.0).color(MUTED));
         // The versions come from FlutterFlow's version service; unpinned is the local state.
         egui::ComboBox::from_id_salt("pinned-version").width(284.0).selected_text("Latest Version (Unpinned)").show_ui(ui, |ui| {

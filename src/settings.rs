@@ -139,7 +139,7 @@ pub const SECTIONS: &[Section] = &[
             f("app.android_name", "Android Display Name", F::Text, "", ""),
             f("app.ios_name", "iOS Display Name", F::Text, "", ""),
             f("app.web_name", "Web Display Name", F::Text, "", ""),
-            f("", "Pinned FlutterFlow Studio Version", F::Note, "", ""),
+            f("", "Pinned FullApp Version", F::Note, "", ""),
             f("app.pin_version", "Pin Studio Version", F::Bool, "false", "Keep the project on the selected Studio version."),
             f("app.pinned_version", "Studio Version", F::Text, "current", ""),
             f("", "Initial Page", F::Note, "", ""),

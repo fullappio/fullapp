@@ -206,6 +206,6 @@ mod tests {
     #[test]
     fn which_finds_an_executable_in_the_path() {
         assert!(which("sh").is_some_and(|p| p.ends_with("sh")));
-        assert_eq!(which("no-such-command-flowcraft"), None);
+        assert_eq!(which("no-such-command-fullapp"), None);
     }
 }

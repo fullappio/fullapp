@@ -489,11 +489,11 @@ mod tests {
         (p, list_id)
     }
 
-    /// `reorder_project` written for `flutter analyze` (T2): FLOWCRAFT_T2_OUT=<file.json>, then --export it.
+    /// `reorder_project` written for `flutter analyze` (T2): FULLAPP_T2_OUT=<file.json>, then --export it.
     #[test]
-    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
+    #[ignore = "writes a project for flutter analyze (FULLAPP_T2_OUT)"]
     fn reorder_t2_project() {
-        let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
+        let out = std::env::var("FULLAPP_T2_OUT").expect("FULLAPP_T2_OUT=<file.json>");
         std::fs::write(out, crate::model::project_to_json(&reorder_project().0)).unwrap();
     }
 
