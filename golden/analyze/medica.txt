@@ -1,0 +1,4 @@
+# flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
+info deprecated_member_use 4
+info unnecessary_import 16
+warning asset_does_not_exist 5

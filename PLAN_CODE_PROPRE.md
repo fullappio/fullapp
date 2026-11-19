@@ -104,6 +104,46 @@ et l'IA écrit une page correcte sans avoir lu `FORMATS.md`.
 
 **Terminé quand :** les 11 projets passent `flutter analyze` sans erreur sur mabzawork.
 
+### Comment la porte analyse (décisions)
+
+- `golden/analyze.sh <dossier>` est appelé par `golden/export.sh` après la comparaison du texte (sauf
+  `--no-analyze`) ; `--update` refait aussi les comptes. Il analyse le code de `--generate` (celui de la référence
+  T5), copié à part : `flutter pub get --offline` (pub.dev seulement s'il manque un paquet dans le cache partagé), puis
+  `flutter analyze`. Durée : environ 1 min pour les 11 projets sur mabzawork.
+- Les comptes sont rangés par gravité et par règle dans `golden/analyze/<projet>.txt`, avec la version de Flutter.
+  Un compte qui augmente fait échouer la porte ; un compte qui baisse est signalé (refaire la référence). Avec une
+  autre version de Flutter que celle de la référence, les hausses sont seulement affichées : une nouvelle version
+  ajoute des dépréciations sans que le générateur ait changé.
+- Une erreur hors de `lib/custom_code/` fait toujours échouer la porte. **Décision :** les erreurs du code écrit par
+  l'utilisateur sont comptées comme le reste (elles ne doivent pas augmenter) mais n'arrêtent pas la porte. Le seul
+  cas est `tasks`, dont une custom action contient `è¨olpèok` tapé par erreur : l'export le refuse déjà
+  (`EXPORT_RESULT.txt`), et le générateur ne peut pas réparer le code de l'utilisateur.
+- Le code de `--generate` n'a pas les médias du projet : `asset_does_not_exist` (ai_small, medica, online_actions,
+  vocostar) vient de là, pas d'un défaut de l'export.
+
+### État de départ (avant toute correction, `analysis_options.yaml` d'origine, Flutter 3.38.9)
+
+| Projet | Erreurs | Avertissements | Infos |
+|---|---|---|---|
+| ai_small | 0 | 1 | 8 |
+| custom_sample | 0 | 0 | 7 |
+| kitchen_sink | 0 | 0 | 12 |
+| medica | 0 | 5 | 20 |
+| online_actions | 0 | 1 | 8 |
+| rendez_vous | 0 | 0 | 13 |
+| sample | 0 | 0 | 10 |
+| tasks | 5 (code de l'utilisateur) | 1 | 8 |
+| tiny | 0 | 0 | 8 |
+| travel_app | 0 | 0 | 10 |
+| vocostar | 0 | 62 | 71 |
+| **Total** | **5** | **70** | **175** |
+
+Règles : infos `deprecated_member_use` et `unnecessary_import` partout ; avertissements `asset_does_not_exist`
+(médias absents, voir plus haut), `dead_code` (tasks) et, dans vocostar seulement, `undefined_hidden_name` (33),
+`dead_null_aware_expression` (6), `duplicate_import` (5), `unnecessary_cast` (3),
+`invalid_use_of_protected_member` (2), `invalid_use_of_visible_for_testing_member` (2), `invalid_null_aware_operator`,
+`null_argument_to_non_null_type`, `unused_local_variable`.
+
 ## Phase 2 · Regrouper les noms (sans rien changer au code exporté)
 
 **But :** chaque nom du code exporté est écrit à un seul endroit du générateur, pour pouvoir le changer d'un coup.

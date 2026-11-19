@@ -1,0 +1,13 @@
+# flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
+info deprecated_member_use 20
+info unnecessary_import 51
+warning asset_does_not_exist 8
+warning dead_null_aware_expression 6
+warning duplicate_import 5
+warning invalid_null_aware_operator 1
+warning invalid_use_of_protected_member 2
+warning invalid_use_of_visible_for_testing_member 2
+warning null_argument_to_non_null_type 1
+warning undefined_hidden_name 33
+warning unnecessary_cast 3
+warning unused_local_variable 1
