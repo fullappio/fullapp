@@ -6,6 +6,9 @@ use super::*;
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page);
     file.text = drop_unused_values(file.text);
+    let n = Names::of(project);
+    // The widget code rules of the standard style (lot 4i, crate::codegen::widget_rules).
+    if n.is_standard() { file.text = super::widget_rules::apply(project, &n.page_class(&page.name), file.text); }
     file
 }
 
@@ -179,6 +182,8 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c);
     file.text = drop_unused_values(file.text);
+    let n = Names::of(project);
+    if n.is_standard() { file.text = super::widget_rules::apply(project, &n.component_class(&c.name), file.text); }
     file
 }
 

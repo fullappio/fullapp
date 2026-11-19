@@ -49,7 +49,7 @@ impl Gen<'_> {
                         self.uses_state.set(true);
                     }
                     self.line(ind, &stmt);
-                    if !stmt.starts_with("//") {
+                    if !stmt.starts_with("//") && self.rebuilds_after_app_state() {
                         self.line(ind, "safeSetState(() {});");
                     }
                 }
@@ -69,7 +69,9 @@ impl Gen<'_> {
                         _ => unreachable!("list operations are written by list_update_dart"),
                     };
                     self.line(ind, &stmt);
-                    self.line(ind, "safeSetState(() {});");
+                    if self.rebuilds_after_app_state() {
+                        self.line(ind, "safeSetState(() {});");
+                    }
                 }
                 Action::LaunchUrl { url } => self.line(ind, &format!("await launchURL({});", self.text(url))),
                 Action::Wait { millis } => self.line(ind, &format!("await Future.delayed(const Duration(milliseconds: {millis}));")),

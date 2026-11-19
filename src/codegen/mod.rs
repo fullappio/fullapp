@@ -25,6 +25,7 @@ mod standard_l10n;
 mod support;
 mod theme;
 mod tree;
+mod widget_rules;
 mod write;
 #[cfg(test)]
 pub(crate) mod tests;
