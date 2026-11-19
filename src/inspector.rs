@@ -1925,18 +1925,26 @@ pub fn expand_dynamic(node: &Node, project: &Project, runtime: &crate::render::R
 /// A generated child (or table cell) with the list item's values in place of its
 /// Generated Dynamic Children bindings.
 pub fn bind_item(template: &Node, owner: u64, variable: &str, index: usize, value: &serde_json::Value) -> Node {
+    let item = |binding: &mut Binding| {
+        if binding.source != Source::DynamicItem || binding.page != Some(owner) { return; }
+        let v = if binding.name == format!("{variable}Index") { serde_json::json!(index) }
+        else {
+            let mut v = value;
+            for key in binding.name.split('.').skip(1) { v = v.get(key).unwrap_or(&serde_json::Value::Null); }
+            v.clone()
+        };
+        let ty = binding.ty.unwrap_or(match v { serde_json::Value::Number(_) => VarType::Double, serde_json::Value::Bool(_) => VarType::Boolean, _ => VarType::String });
+        *binding = Binding::new(Source::Sample, "Generated item");
+        binding.args.insert("value".into(), Input::literal(ty, json_text(&v)));
+    };
     let mut child = template.clone();
     child.walk_mut(&mut |n| {
-        for binding in n.props.bindings.values_mut().filter(|b| b.source == Source::DynamicItem && b.page == Some(owner)) {
-            let v = if binding.name == format!("{variable}Index") { serde_json::json!(index) }
-            else {
-                let mut v = value;
-                for key in binding.name.split('.').skip(1) { v = v.get(key).unwrap_or(&serde_json::Value::Null); }
-                v.clone()
-            };
-            let ty = binding.ty.unwrap_or(match v { serde_json::Value::Number(_) => VarType::Double, serde_json::Value::Bool(_) => VarType::Boolean, _ => VarType::String });
-            *binding = Binding::new(Source::Sample, "Generated item");
-            binding.args.insert("value".into(), Input::literal(ty, json_text(&v)));
+        n.props.bindings.values_mut().for_each(item);
+        // The item passed to a component (VocoStar UserLibrary's media cards) and read by a list inside it (onboard02's
+        // answers of each question): each copy gets its own item.
+        n.inspector.component_arguments.values_mut().filter_map(|input| input.variable.as_deref_mut()).for_each(item);
+        if let Some(list) = n.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) {
+            list.args.values_mut().filter_map(|input| input.variable.as_deref_mut()).for_each(item);
         }
     });
     child

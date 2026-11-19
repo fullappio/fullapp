@@ -115,3 +115,56 @@ fn the_page_left_stays_under_the_transition() {
     let out = frame(&ctx, &mut app, SIZE, vec![]);
     assert_eq!(fills(&out, red), 0);
 }
+
+/// Set App Language dans l'aperçu (la page de langues de VocoStar) : les textes traduits passent dans la langue choisie,
+/// comme dans l'app ; ils restaient dans la langue d'affichage. L'éditeur, lui, garde sa langue d'affichage.
+#[test]
+fn set_app_language_switches_the_preview_s_texts() {
+    let ctx = egui::Context::default();
+    let mut text = Node::new(Kind::Text);
+    *text.props.text_mut() = "Hello".into();
+    let mut call = crate::actions::new_call(crate::actions::def("set_app_language").unwrap());
+    call.params.insert("language".into(), "fr".into());
+    let mut button = Node::new(Kind::Button).on_tap(Action::Do(call));
+    *button.props.text_mut() = "Français".into();
+    let id = button.id;
+    let mut app = app_with(&ctx, vec![text, button]);
+    crate::settings::set_rows(&mut app.project, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    crate::settings::set_rows(&mut app.project, "lang.translations", &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
+    let shown = |ctx: &egui::Context| crate::layout::paint::painted_texts(ctx).into_iter().map(|(t, _)| t).collect::<Vec<_>>();
+    preview(&ctx, &mut app);
+    assert!(shown(&ctx).iter().any(|t| t == "Hello"), "{:?}", shown(&ctx));
+    let at = center_of(&ctx, id);
+    click_at(&ctx, &mut app, SIZE, at);
+    for _ in 0..3 { frame(&ctx, &mut app, SIZE, vec![]); }
+    assert_eq!(app.preview.as_ref().unwrap().language.as_deref(), Some("fr"));
+    assert!(shown(&ctx).iter().any(|t| t == "Bonjour") && !shown(&ctx).iter().any(|t| t == "Hello"), "{:?}", shown(&ctx));
+    app.preview = None;
+    for _ in 0..3 { frame(&ctx, &mut app, SIZE, vec![]); }
+    assert!(shown(&ctx).iter().any(|t| t == "Hello"), "l'éditeur revient à la langue d'affichage : {:?}", shown(&ctx));
+}
+
+/// Un texte passé à un composant (les en-têtes et cartes de VocoStar, traduits dans l'original) : le canevas le montre
+/// dans la langue d'affichage, comme l'app (`getText` à l'export).
+#[test]
+fn a_text_passed_to_a_component_shows_in_the_display_language() {
+    let ctx = egui::Context::default();
+    let mut root = Node::new(Kind::Text);
+    root.inspector.component_parameters = vec![Variable::new("title", VarType::String, "")];
+    let mut b = crate::bindings::Binding::new(crate::bindings::Source::ComponentParameter, "title");
+    b.page = Some(77);
+    root.props.bindings.insert("text".into(), b);
+    let mut instance = Node::new(Kind::ComponentRef);
+    *instance.props.component_mut() = 77;
+    instance.inspector.component_arguments.insert("title".into(), crate::bindings::Input::literal(VarType::String, "Hello"));
+    let mut app = app_with(&ctx, vec![instance]);
+    app.project.components.push(Component { id: 77, name: "Card".into(), root });
+    crate::settings::set_rows(&mut app.project, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    crate::settings::set_rows(&mut app.project, "lang.translations", &[vec![crate::localization::key("Hello"), "fr".into(), "Bonjour".into()]]);
+    app.project.settings.insert("lang.preview".into(), "fr".into());
+    for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
+    assert!(shown.iter().any(|t| t == "Bonjour"), "{shown:?}");
+    let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
+    assert!(code.contains("CardWidget(title: FFLocalizations.of(context).getText("), "{code}");
+}

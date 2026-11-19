@@ -36,9 +36,19 @@ pub enum Expr {
     Neg(Box<Expr>),
     Bin(&'static str, Box<Expr>, Box<Expr>),
     Cond(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// A field of a value that isn't a name (`items[0].title`, `e.app_page` inside a lambda is a dotted `Var`).
+    Field(Box<Expr>, String),
+    /// `list.where(e => condition)`: the items for which the condition holds (FlutterFlow's « Filter List Items »).
+    Where(Box<Expr>, String, Box<Expr>),
+    /// `list.contains(value)`.
+    Contains(Box<Expr>, Box<Expr>),
+    /// `list.sortBy(e => key)` / `list.sortByDesc(e => key)` (FlutterFlow's « Sort List Items »).
+    SortBy(Box<Expr>, String, Box<Expr>, bool),
+    /// `list.uniqueBy(e => key)`: the first item of each key, in order (FlutterFlow's « Unique List Items »).
+    UniqueBy(Box<Expr>, String, Box<Expr>),
 }
 
-const OPS: [&str; 22] = ["&&", "||", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "?", ":", "(", ")", "[", "]", ".", ","];
+const OPS: [&str; 23] = ["&&", "||", "==", "=>", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "?", ":", "(", ")", "[", "]", ".", ","];
 
 /// The text after `{{=` of a value that is a code expression (`{{= tasks[i]}}` → `tasks[i]`).
 pub fn of_key(key: &str) -> Option<&str> {
@@ -185,11 +195,36 @@ impl Parser {
             } else if self.eat(".") {
                 match self.peek().cloned() {
                     Some(Tok::Name(n)) if n == "length" => { self.at += 1; e = Expr::Length(Box::new(e)); }
+                    // `.where(e => …)`, `.sortBy(e => …)`, `.sortByDesc(e => …)`: a lambda over the items.
+                    Some(Tok::Name(n)) if matches!(n.as_str(), "where" | "sortBy" | "sortByDesc" | "uniqueBy") && matches!(self.toks.get(self.at + 1), Some(Tok::Op("("))) => {
+                        self.at += 2;
+                        let wrapped = self.eat("(");
+                        let Some(Tok::Name(param)) = self.peek().cloned() else { return Err(format!("expected the item's name in .{n}(…){}", self.found())) };
+                        self.at += 1;
+                        if wrapped { self.expect(")")?; }
+                        self.expect("=>")?;
+                        let body = self.cond()?;
+                        self.expect(")")?;
+                        e = match n.as_str() {
+                            "where" => Expr::Where(Box::new(e), param, Box::new(body)),
+                            "uniqueBy" => Expr::UniqueBy(Box::new(e), param, Box::new(body)),
+                            other => Expr::SortBy(Box::new(e), param, Box::new(body), other == "sortByDesc"),
+                        };
+                    }
+                    Some(Tok::Name(n)) if n == "contains" && matches!(self.toks.get(self.at + 1), Some(Tok::Op("("))) => {
+                        self.at += 2;
+                        let item = self.cond()?;
+                        self.expect(")")?;
+                        e = Expr::Contains(Box::new(e), Box::new(item));
+                    }
                     // A field of a variable (`user.name`), read as `{{user.name}}` is.
-                    Some(Tok::Name(n)) => match e {
-                        Expr::Var(v) => { self.at += 1; e = Expr::Var(format!("{v}.{n}")); }
-                        _ => return Err(format!("only .length can follow a list item or a bracket (found .{n})")),
-                    },
+                    Some(Tok::Name(n)) => {
+                        self.at += 1;
+                        e = match e {
+                            Expr::Var(v) => Expr::Var(format!("{v}.{n}")),
+                            other => Expr::Field(Box::new(other), n),
+                        };
+                    }
                     _ => return Err(format!("expected a name after .{}", self.found())),
                 }
             } else {
@@ -231,6 +266,48 @@ pub fn dart(e: &Expr, name: &dyn Fn(&str) -> String) -> String {
         Expr::Neg(x) => format!("-{}", dart(x, name)),
         Expr::Bin(op, a, b) => format!("({} {op} {})", dart(a, name), dart(b, name)),
         Expr::Cond(c, a, b) => format!("({} ? {} : {})", dart(c, name), dart(a, name), dart(b, name)),
+        // These come from an import's generated lists, written by `dart_dynamic`; here as plain Dart.
+        Expr::Field(x, f) => format!("{}.{f}", dart(x, name)),
+        Expr::Where(l, p, c) => format!("{}.where(({p}) => {}).toList()", dart(l, name), dart(c, name)),
+        Expr::Contains(l, x) => format!("{}.contains({})", dart(l, name), dart(x, name)),
+        Expr::SortBy(..) | Expr::UniqueBy(..) => dart_dynamic(e),
+    }
+}
+
+/// The expression in Dart over JSON-like values (`List<dynamic>` of maps: the app state lists of the export), names
+/// written as they are (local variables): a field is `(x as Map?)?['field']`, comparisons go through text as the
+/// preview's do (`eval`), a condition is true when it reads « true ». An import's generated lists (FlutterFlow's
+/// filtered, sorted, conditional list values) are written so.
+pub fn dart_dynamic(e: &Expr) -> String {
+    let d = dart_dynamic;
+    let truthy = |x: &Expr| format!("(({}).toString() == 'true')", d(x));
+    let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("({acc} as Map?)?[{}]", crate::codegen::state_literal(crate::model::VarType::String, f)));
+    let list = |x: &Expr| format!("(({}) as List? ?? const [])", d(x));
+    match e {
+        Expr::Num(n) => n.clone(),
+        Expr::Str(s) => crate::codegen::state_literal(crate::model::VarType::String, s),
+        Expr::Bool(b) => b.to_string(),
+        Expr::Var(v) => {
+            let (base, path) = v.split_once('.').unwrap_or((v.as_str(), ""));
+            field(base.to_string(), path)
+        }
+        Expr::Field(x, f) => field(d(x), f),
+        Expr::Index(l, i) => format!("{}[({}) as int]", list(l), d(i)),
+        Expr::Length(l) => format!("(({}) as dynamic).length", d(l)),
+        Expr::Not(x) => format!("!{}", truthy(x)),
+        Expr::Neg(x) => format!("-({})", d(x)),
+        Expr::Bin(op @ ("==" | "!="), a, b) => format!("(({}).toString() {op} ({}).toString())", d(a), d(b)),
+        Expr::Bin(op @ ("&&" | "||"), a, b) => format!("({} {op} {})", truthy(a), truthy(b)),
+        Expr::Bin(op @ ("<" | "<=" | ">" | ">="), a, b) => format!("((num.tryParse(({}).toString()) ?? 0) {op} (num.tryParse(({}).toString()) ?? 0))", d(a), d(b)),
+        Expr::Bin(op, a, b) => format!("({} {op} {})", d(a), d(b)),
+        Expr::Cond(c, a, b) => format!("({} ? {} : {})", truthy(c), d(a), d(b)),
+        Expr::Where(l, p, c) => format!("{}.where(({p}) => {}).toList()", list(l), truthy(c)),
+        Expr::Contains(l, x) => format!("{}.map((x) => x.toString()).contains(({}).toString())", list(l), d(x)),
+        Expr::UniqueBy(l, p, k) => format!("(() {{ final seen = <String>{{}}; return {}.where(({p}) => seen.add(({}).toString())).toList(); }})()", list(l), d(k)),
+        Expr::SortBy(l, p, k, desc) => {
+            let (a, b) = if *desc { ("b", "a") } else { ("a", "b") };
+            format!("(List.of({})..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))((({p}) => {})({a}), (({p}) => {})({b}))))", list(l), d(k), d(k))
+        }
     }
 }
 
@@ -271,7 +348,54 @@ fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> 
         Expr::Num(n) => num(n.parse().ok()?)?,
         Expr::Str(s) => Value::String(s.clone()),
         Expr::Bool(b) => Value::Bool(*b),
-        Expr::Var(v) => json(vars.get(v)?),
+        Expr::Var(v) => match vars.get(v) {
+            Some(x) => json(x),
+            // A field of a variable holding JSON (an item of a list in a lambda: `e.title`).
+            None => {
+                let (base, path) = v.split_once('.')?;
+                let mut x = json(vars.get(base)?);
+                for f in path.split('.') { x = x.get(f).cloned().unwrap_or(Value::Null); }
+                x
+            }
+        },
+        Expr::Field(x, f) => value(x, vars)?.get(f).cloned().unwrap_or(Value::Null),
+        Expr::Where(l, p, c) => {
+            let items = value(l, vars)?.as_array()?.clone();
+            let mut kept = vec![];
+            for item in items {
+                let mut scope = vars.clone();
+                scope.insert(p.clone(), item.to_string());
+                if truthy(&value(c, &scope)?) { kept.push(item); }
+            }
+            Value::Array(kept)
+        }
+        Expr::Contains(l, x) => {
+            let wanted = text(&value(x, vars)?);
+            Value::Bool(value(l, vars)?.as_array().is_some_and(|a| a.iter().any(|i| text(i) == wanted)))
+        }
+        Expr::UniqueBy(l, p, k) => {
+            let mut seen = std::collections::BTreeSet::new();
+            let items = value(l, vars)?.as_array()?.clone();
+            Value::Array(items.into_iter().filter(|item| {
+                let mut scope = vars.clone();
+                scope.insert(p.clone(), item.to_string());
+                seen.insert(text(&value(k, &scope).unwrap_or(Value::Null)))
+            }).collect())
+        }
+        Expr::SortBy(l, p, k, desc) => {
+            let items = value(l, vars)?.as_array()?.clone();
+            let mut keyed: Vec<(Value, Value)> = items.into_iter().map(|item| {
+                let mut scope = vars.clone();
+                scope.insert(p.clone(), item.to_string());
+                (value(k, &scope).unwrap_or(Value::Null), item)
+            }).collect();
+            keyed.sort_by(|(a, _), (b, _)| match (number(a), number(b)) {
+                (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
+                _ => text(a).cmp(&text(b)),
+            });
+            if *desc { keyed.reverse(); }
+            Value::Array(keyed.into_iter().map(|(_, i)| i).collect())
+        }
         Expr::Index(l, i) => {
             let list = value(l, vars)?;
             let i = number(&value(i, vars)?)?;
@@ -412,5 +536,26 @@ mod tests {
         assert_eq!(parse("a b").unwrap_err(), "unexpected b");
         assert_eq!(parse("tasks[1").unwrap_err(), "expected ] at the end");
         assert!(error("1 # 2").unwrap().contains("# isn't part of a code expression"));
+    }
+
+    /// FlutterFlow's list operations as the import writes them (VocoStar's generated lists): filtered, sorted, without
+    /// duplicates, chosen by a condition, in the preview and in the exported Dart.
+    #[test]
+    fn list_operations_are_computed_and_written() {
+        let items = r#"[{"id":1,"name":"b","type":"x","tags":["a"]},{"id":2,"name":"a","type":"y","tags":[]},{"id":1,"name":"c","type":"x","tags":["a"]}]"#;
+        let v = vars(&[("items", items), ("menu", "x"), ("mine", "[1]")]);
+        let names = |code: &str| {
+            let out = eval(&parse(code).unwrap(), &v).unwrap();
+            serde_json::from_str::<Vec<serde_json::Value>>(&out).unwrap().iter().map(|i| i["name"].as_str().unwrap().to_string()).collect::<Vec<_>>().join(",")
+        };
+        assert_eq!(names("items.where(e => e.type == menu)"), "b,c");
+        assert_eq!(names("items.sortBy(e => e.name)"), "a,b,c");
+        assert_eq!(names("items.sortByDesc(e => e.name)"), "c,b,a");
+        assert_eq!(names("items.uniqueBy(e => e.id)"), "b,a");
+        assert_eq!(names("items.where(e => mine.contains(e.id))"), "b,c");
+        assert_eq!(names("items.where(e => e.tags.contains('a')).sortBy(e => e.name)"), "b,c");
+        assert_eq!(names("(menu == 'all') ? items : items.where(e => (e.type == menu))"), "b,c");
+        let dart = dart_dynamic(&parse("items.uniqueBy(e => e.id).where(e => mine.contains(e.id)).sortBy(e => e.name)").unwrap());
+        for part in ["seen.add(", ".where((e) =>", ".contains(", "..sort("] { assert!(dart.contains(part), "{dart}"); }
     }
 }

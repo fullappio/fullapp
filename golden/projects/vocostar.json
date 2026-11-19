@@ -1,7 +1,424 @@
 {
   "ai_agents": [],
-  "api_calls": [],
-  "api_groups": [],
+  "api_calls": [
+    {
+      "body": "{\n  \"refs\": \"[refs]\",\n  \"language\": \"[language]\"\n}",
+      "body_type": "JSON",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "POST",
+      "name": "post User Vocals",
+      "private": false,
+      "query": [],
+      "url": "/users/vocals",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "language",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "refs",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [
+        {
+          "key": "userMedia",
+          "value": "$.results"
+        }
+      ],
+      "method": "GET",
+      "name": "get User Medias",
+      "private": false,
+      "query": [
+        {
+          "key": "media_type",
+          "value": "[media_type]"
+        },
+        {
+          "key": "job",
+          "value": "[job]"
+        },
+        {
+          "key": "id",
+          "value": "[id]"
+        }
+      ],
+      "url": "/users/medias",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "media_type",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "job",
+          "test": "",
+          "ty": "Integer"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "id",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "GET",
+      "name": "Get App Board",
+      "private": false,
+      "query": [
+        {
+          "key": "space",
+          "value": "[space]"
+        }
+      ],
+      "url": "/app/board",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "space",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "{\n  \"vocal_id\": \"[vocal_id]\",\n  \"vocal_type\": \"[vocal_type]\",\n  \"media_type\": \"[media_type]\",\n  \"input\": [input]\n}",
+      "body_type": "JSON",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "POST",
+      "name": "post User Media",
+      "private": false,
+      "query": [],
+      "url": "/users/medias",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "vocal_id",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "media_type",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "input",
+          "test": "",
+          "ty": "Json"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "vocal_type",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "{\n  \"refresh_token\": \"\",\n  \"all\": false\n}",
+      "body_type": "JSON",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "POST",
+      "name": "auth Logout",
+      "private": false,
+      "query": [],
+      "url": "/auth/logout",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "GET",
+      "name": "get App Questions",
+      "private": false,
+      "query": [],
+      "url": "/app/questions",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [],
+      "method": "GET",
+      "name": "get User Vocals",
+      "private": false,
+      "query": [],
+      "url": "/users/vocals",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [
+        {
+          "key": "appVocal",
+          "value": "$.results"
+        }
+      ],
+      "method": "GET",
+      "name": "get App Vocals",
+      "private": false,
+      "query": [
+        {
+          "key": "is_online",
+          "value": "[is_online]"
+        },
+        {
+          "key": "id",
+          "value": "[id]"
+        }
+      ],
+      "url": "/app/vocals",
+      "variables": [
+        {
+          "default": "true",
+          "is_list": false,
+          "name": "is_online",
+          "test": "",
+          "ty": "Boolean"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "id",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "body": "",
+      "body_type": "None",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "Vocostar API Gateway",
+      "headers": [
+        {
+          "key": "Authorization",
+          "value": "Bearer [BearerAuth]"
+        }
+      ],
+      "json_paths": [
+        {
+          "key": "appCategory",
+          "value": "$.results"
+        }
+      ],
+      "method": "GET",
+      "name": "get App Categories",
+      "private": false,
+      "query": [
+        {
+          "key": "question_name",
+          "value": "[question_name]"
+        },
+        {
+          "key": "app_page",
+          "value": "[app_page]"
+        }
+      ],
+      "url": "/app/categories",
+      "variables": [
+        {
+          "default": "",
+          "is_list": false,
+          "name": "question_name",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "BearerAuth",
+          "test": "",
+          "ty": "String"
+        },
+        {
+          "default": "",
+          "is_list": false,
+          "name": "app_page",
+          "test": "",
+          "ty": "String"
+        }
+      ]
+    }
+  ],
+  "api_groups": [
+    {
+      "base_url": "https://api.vocostar.com",
+      "headers": [],
+      "name": "Vocostar API Gateway"
+    }
+  ],
   "app_events": [],
   "app_state": [
     {
@@ -5741,6 +6158,46 @@
                                 "source": "ComponentParameter",
                                 "ty": "String"
                               }
+                            },
+                            "vocalAuUn": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "vocal.audio_unlock",
+                                "page": 252,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalID": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "vocal.id",
+                                "page": 252,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
+                            },
+                            "vocalImage": {
+                              "ty": "ImagePath",
+                              "value": "",
+                              "variable": {
+                                "name": "vocal.image",
+                                "page": 252,
+                                "source": "DynamicItem",
+                                "ty": "ImagePath"
+                              }
+                            },
+                            "vocalName": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "vocal.display_name",
+                                "page": 252,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
                             }
                           }
                         },
@@ -8177,7 +8634,7 @@
   "format_version": 5,
   "initial_page": 260,
   "name": "VocoStar",
-  "package_name": "vocostar",
+  "package_name": "voco_star",
   "pages": [
     {
       "app_bar": {
@@ -8244,6 +8701,23 @@
             "children": [
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "en"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 284,
                 "inspector": {
                   "component_arguments": {
@@ -8267,6 +8741,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "es"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 285,
                 "inspector": {
                   "component_arguments": {
@@ -8290,6 +8781,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "fr"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 286,
                 "inspector": {
                   "component_arguments": {
@@ -8313,6 +8821,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "de"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 287,
                 "inspector": {
                   "component_arguments": {
@@ -8336,6 +8861,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "pt"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 288,
                 "inspector": {
                   "component_arguments": {
@@ -8359,6 +8901,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "ko"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 289,
                 "inspector": {
                   "component_arguments": {
@@ -8382,6 +8941,23 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "Do": {
+                          "disabled": false,
+                          "kind": "set_app_language",
+                          "output": "",
+                          "params": {
+                            "language": "ja"
+                          }
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 290,
                 "inspector": {
                   "component_arguments": {
@@ -8592,6 +9168,34 @@
                   }
                 ],
                 "id": 304,
+                "inspector": {
+                  "dynamic": {
+                    "max_items": 0,
+                    "value": {
+                      "args": {
+                        "expression": {
+                          "ty": "String",
+                          "value": "v_userListVocal",
+                          "variable": null
+                        },
+                        "v_userListVocal": {
+                          "ty": "Json",
+                          "value": "",
+                          "variable": {
+                            "name": "userListVocal",
+                            "page": null,
+                            "source": "PageState"
+                          }
+                        }
+                      },
+                      "name": "__code",
+                      "page": null,
+                      "source": "CustomExpression",
+                      "ty": "Json"
+                    },
+                    "variable": "UserVocal"
+                  }
+                },
                 "kind": "PageView",
                 "name": "mediaPlayerSwap",
                 "props": {
@@ -9395,6 +9999,14 @@
                                 "id": 352,
                                 "kind": "Button",
                                 "props": {
+                                  "bindings": {
+                                    "text": {
+                                      "name": "appCategory.name_language",
+                                      "page": 353,
+                                      "source": "DynamicItem",
+                                      "ty": "String"
+                                    }
+                                  },
                                   "color": {
                                     "Theme": "Secondary Text"
                                   },
@@ -9409,6 +10021,41 @@
                             ],
                             "id": 353,
                             "inspector": {
+                              "dynamic": {
+                                "max_items": 0,
+                                "value": {
+                                  "args": {
+                                    "expression": {
+                                      "ty": "String",
+                                      "value": "v_appCategory.where(e => e.app_page.contains(v_page)).sortBy(e => e.menu_index)",
+                                      "variable": null
+                                    },
+                                    "v_appCategory": {
+                                      "ty": "Json",
+                                      "value": "",
+                                      "variable": {
+                                        "name": "appCategory",
+                                        "page": null,
+                                        "source": "AppState"
+                                      }
+                                    },
+                                    "v_page": {
+                                      "ty": "Json",
+                                      "value": "",
+                                      "variable": {
+                                        "name": "page",
+                                        "page": null,
+                                        "source": "PageState"
+                                      }
+                                    }
+                                  },
+                                  "name": "__code",
+                                  "page": null,
+                                  "source": "CustomExpression",
+                                  "ty": "Json"
+                                },
+                                "variable": "appCategory"
+                              },
                               "widget_fields": {
                                 "scrollDirection": {
                                   "ty": "String",
@@ -9457,6 +10104,76 @@
                         "id": 356,
                         "inspector": {
                           "component_arguments": {
+                            "vocalAuAu": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.audio_audio",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalAuTx": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.audio_text",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalAuUn": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.audio_unlock",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalAuVi": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.audio_video",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalID": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.id",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
+                            },
+                            "vocalImage": {
+                              "ty": "ImagePath",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.image",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "ImagePath"
+                              }
+                            },
+                            "vocalName": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "getAppVocaList.display_name",
+                                "page": 357,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
+                            },
                             "vocalType": {
                               "ty": "String",
                               "value": "[vocalType]",
@@ -9471,6 +10188,61 @@
                       }
                     ],
                     "id": 357,
+                    "inspector": {
+                      "dynamic": {
+                        "max_items": 0,
+                        "value": {
+                          "args": {
+                            "expression": {
+                              "ty": "String",
+                              "value": "((v_selectMenu == 'foryou') ? v_appVocals.uniqueBy(e => e.id).where(e => v_userVocals.contains(e.id)).sortBy(e => e.display_name) : ((v_selectMenu == 'all') ? v_appVocals : (((v_selectMenu == 'artists') || (v_selectMenu == 'entertainers') || (v_selectMenu == 'icons') || (v_selectMenu == 'pro') || (v_selectMenu == 'celebrities')) ? v_appVocals.where(e => (e.star_category == v_selectMenu)) : v_appVocals.where(e => (e.language == v_selectLang)))))",
+                              "variable": null
+                            },
+                            "v_appVocals": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "appVocals",
+                                "page": null,
+                                "source": "AppState"
+                              }
+                            },
+                            "v_selectLang": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "selectLang",
+                                "page": null,
+                                "source": "PageState"
+                              }
+                            },
+                            "v_selectMenu": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "selectMenu",
+                                "page": null,
+                                "source": "PageState"
+                              }
+                            },
+                            "v_userVocals": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "userVocals",
+                                "page": null,
+                                "source": "AppState"
+                              }
+                            }
+                          },
+                          "name": "__code",
+                          "page": null,
+                          "source": "CustomExpression",
+                          "ty": "Json"
+                        },
+                        "variable": "getAppVocaList"
+                      }
+                    },
                     "kind": "GridView",
                     "name": "artists",
                     "props": {
@@ -10621,6 +11393,76 @@
                         "id": 423,
                         "inspector": {
                           "component_arguments": {
+                            "audio": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.audio_audio",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "image": {
+                              "ty": "ImagePath",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.image",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "ImagePath"
+                              }
+                            },
+                            "job": {
+                              "ty": "Boolean",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.job",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "Boolean"
+                              }
+                            },
+                            "name": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.display_name",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
+                            },
+                            "progress": {
+                              "ty": "Double",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.progress",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "Double"
+                              }
+                            },
+                            "unaudio": {
+                              "ty": "AudioPath",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.audio_unlock",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "AudioPath"
+                              }
+                            },
+                            "vocalID": {
+                              "ty": "String",
+                              "value": "",
+                              "variable": {
+                                "name": "userClone.id",
+                                "page": 424,
+                                "source": "DynamicItem",
+                                "ty": "String"
+                              }
+                            },
                             "vocalType": {
                               "ty": "String",
                               "value": "[vocalType]",
@@ -10635,6 +11477,18 @@
                       }
                     ],
                     "id": 424,
+                    "inspector": {
+                      "dynamic": {
+                        "max_items": 0,
+                        "value": {
+                          "name": "query425",
+                          "page": 425,
+                          "source": "BackendQuery",
+                          "ty": "Json"
+                        },
+                        "variable": "userClone"
+                      }
+                    },
                     "kind": "ListView",
                     "props": {
                       "list_view": {
@@ -10654,6 +11508,71 @@
                   }
                 ],
                 "id": 425,
+                "inspector": {
+                  "backend": {
+                    "arguments": {},
+                    "cache": {
+                      "enabled": false,
+                      "name": "",
+                      "override_cache": {
+                        "ty": "Boolean",
+                        "value": "false",
+                        "variable": null
+                      },
+                      "scope": "Page Level",
+                      "unique_key": {
+                        "ty": "String",
+                        "value": "",
+                        "variable": null
+                      }
+                    },
+                    "empty": {
+                      "center": true,
+                      "component": 0,
+                      "image": "",
+                      "image_type": "Network",
+                      "kind": "Default",
+                      "padding": 0.0,
+                      "view_in_builder": false,
+                      "width": 100.0
+                    },
+                    "filter_any": false,
+                    "filter_null": false,
+                    "filters": [],
+                    "hide_if_empty": false,
+                    "ignore_empty": false,
+                    "infinite_scroll": false,
+                    "kind": "Api",
+                    "limit": 0,
+                    "listen_for_changes": false,
+                    "loading": {
+                      "center": true,
+                      "component": 0,
+                      "image": "",
+                      "image_type": "Network",
+                      "kind": "Default",
+                      "padding": 0.0,
+                      "view_in_builder": false,
+                      "width": 100.0
+                    },
+                    "orders": [],
+                    "page_size": 25,
+                    "reference": {
+                      "ty": "String",
+                      "value": "",
+                      "variable": null
+                    },
+                    "search": {
+                      "ty": "String",
+                      "value": "",
+                      "variable": null
+                    },
+                    "show_empty": false,
+                    "single": false,
+                    "single_time": false,
+                    "source": "get User Vocals"
+                  }
+                },
                 "kind": "Container",
                 "name": "uservocals",
                 "props": {
@@ -11289,6 +12208,18 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "NavigateTo": {
+                          "page": 261
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 455,
                 "inspector": {
                   "component_arguments": {
@@ -11317,6 +12248,18 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "NavigateTo": {
+                          "page": 257
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 456,
                 "inspector": {
                   "component_arguments": {
@@ -11345,6 +12288,18 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "NavigateTo": {
+                          "page": 271
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 457,
                 "inspector": {
                   "component_arguments": {
@@ -11373,6 +12328,18 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "NavigateTo": {
+                          "page": 263
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 458,
                 "inspector": {
                   "component_arguments": {
@@ -11401,6 +12368,18 @@
               },
               {
                 "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "NavigateTo": {
+                          "page": 274
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
                 "id": 459,
                 "inspector": {
                   "component_arguments": {
@@ -12729,7 +13708,7 @@
                     "kind": "Text",
                     "props": {
                       "bindings": {
-                        "question": {
+                        "text": {
                           "name": "app_question.question",
                           "page": 539,
                           "source": "DynamicItem",
@@ -12763,6 +13742,14 @@
                                     "id": 520,
                                     "kind": "Image",
                                     "props": {
+                                      "bindings": {
+                                        "image_path": {
+                                          "name": "reponse.img",
+                                          "page": 525,
+                                          "source": "DynamicItem",
+                                          "ty": "ImagePath"
+                                        }
+                                      },
                                       "height": 26.0,
                                       "image_fit": "Contain",
                                       "image_path": "",
@@ -12793,6 +13780,14 @@
                                 "id": 522,
                                 "kind": "Text",
                                 "props": {
+                                  "bindings": {
+                                    "text": {
+                                      "name": "reponse.name_language",
+                                      "page": 525,
+                                      "source": "DynamicItem",
+                                      "ty": "String"
+                                    }
+                                  },
                                   "bold": true,
                                   "font_size": 16.0,
                                   "padding": [
@@ -12834,6 +13829,43 @@
                       }
                     ],
                     "id": 525,
+                    "inspector": {
+                      "dynamic": {
+                        "max_items": 0,
+                        "value": {
+                          "args": {
+                            "expression": {
+                              "ty": "String",
+                              "value": "v_appReponse.where(e => (v_item_PageView_dbwljbn6.name == e.question_name))",
+                              "variable": null
+                            },
+                            "v_appReponse": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "appReponse",
+                                "page": null,
+                                "source": "AppState"
+                              }
+                            },
+                            "v_item_PageView_dbwljbn6": {
+                              "ty": "Json",
+                              "value": "",
+                              "variable": {
+                                "name": "app_question",
+                                "page": 539,
+                                "source": "DynamicItem"
+                              }
+                            }
+                          },
+                          "name": "__code",
+                          "page": null,
+                          "source": "CustomExpression",
+                          "ty": "Json"
+                        },
+                        "variable": "reponse"
+                      }
+                    },
                     "kind": "ListView",
                     "props": {
                       "flex": 1,
@@ -13305,6 +14337,14 @@
                     "id": 559,
                     "kind": "Button",
                     "props": {
+                      "bindings": {
+                        "text": {
+                          "name": "menu.name_language",
+                          "page": 560,
+                          "source": "DynamicItem",
+                          "ty": "String"
+                        }
+                      },
                       "color": {
                         "Theme": "Secondary Text"
                       },
@@ -13322,6 +14362,32 @@
                 ],
                 "id": 560,
                 "inspector": {
+                  "dynamic": {
+                    "max_items": 0,
+                    "value": {
+                      "args": {
+                        "expression": {
+                          "ty": "String",
+                          "value": "v_appCategory.where(e => e.app_page.contains(('userLibrary'))).sortBy(e => e.menu_index)",
+                          "variable": null
+                        },
+                        "v_appCategory": {
+                          "ty": "Json",
+                          "value": "",
+                          "variable": {
+                            "name": "appCategory",
+                            "page": null,
+                            "source": "AppState"
+                          }
+                        }
+                      },
+                      "name": "__code",
+                      "page": null,
+                      "source": "CustomExpression",
+                      "ty": "Json"
+                    },
+                    "variable": "menu"
+                  },
                   "widget_fields": {
                     "scrollDirection": {
                       "ty": "String",
@@ -13371,6 +14437,90 @@
                           {
                             "children": [],
                             "id": 562,
+                            "inspector": {
+                              "component_arguments": {
+                                "image": {
+                                  "ty": "ImagePath",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.vocal_image",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "ImagePath"
+                                  }
+                                },
+                                "job": {
+                                  "ty": "Boolean",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.job",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "Boolean"
+                                  }
+                                },
+                                "mediaID": {
+                                  "ty": "String",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.id",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "String"
+                                  }
+                                },
+                                "mediaType": {
+                                  "ty": "String",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.media_type",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "String"
+                                  }
+                                },
+                                "name": {
+                                  "ty": "String",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.vocal_display",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "String"
+                                  }
+                                },
+                                "progress": {
+                                  "ty": "Double",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.progress",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "Double"
+                                  }
+                                },
+                                "vocalID": {
+                                  "ty": "String",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.vocal_id",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "String"
+                                  }
+                                },
+                                "vocalType": {
+                                  "ty": "String",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "getUserMedia.vocal_type",
+                                    "page": 563,
+                                    "source": "DynamicItem",
+                                    "ty": "String"
+                                  }
+                                }
+                              }
+                            },
                             "kind": "ComponentRef",
                             "props": {
                               "component": 13
@@ -13378,6 +14528,43 @@
                           }
                         ],
                         "id": 563,
+                        "inspector": {
+                          "dynamic": {
+                            "max_items": 0,
+                            "value": {
+                              "args": {
+                                "expression": {
+                                  "ty": "String",
+                                  "value": "((v_selectMenu == 'all') ? v_appUserMedias : v_appUserMedias.where(e => (e.media_type == v_selectMenu)))",
+                                  "variable": null
+                                },
+                                "v_appUserMedias": {
+                                  "ty": "Json",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "appUserMedias",
+                                    "page": null,
+                                    "source": "AppState"
+                                  }
+                                },
+                                "v_selectMenu": {
+                                  "ty": "Json",
+                                  "value": "",
+                                  "variable": {
+                                    "name": "selectMenu",
+                                    "page": null,
+                                    "source": "PageState"
+                                  }
+                                }
+                              },
+                              "name": "__code",
+                              "page": null,
+                              "source": "CustomExpression",
+                              "ty": "Json"
+                            },
+                            "variable": "getUserMedia"
+                          }
+                        },
                         "kind": "ListView",
                         "props": {
                           "list_view": {
@@ -13856,6 +15043,14 @@
                             "id": 598,
                             "kind": "Image",
                             "props": {
+                              "bindings": {
+                                "image_path": {
+                                  "name": "appOnBoard.image",
+                                  "page": 613,
+                                  "source": "DynamicItem",
+                                  "ty": "ImagePath"
+                                }
+                              },
                               "height_mode": "Auto",
                               "image_path": "",
                               "spec": {
@@ -13887,6 +15082,14 @@
                             "id": 600,
                             "kind": "Text",
                             "props": {
+                              "bindings": {
+                                "text": {
+                                  "name": "appOnBoard.title",
+                                  "page": 613,
+                                  "source": "DynamicItem",
+                                  "ty": "String"
+                                }
+                              },
                               "bold": true,
                               "color": {
                                 "Custom": [
@@ -13905,6 +15108,14 @@
                             "id": 601,
                             "kind": "Text",
                             "props": {
+                              "bindings": {
+                                "text": {
+                                  "name": "appOnBoard.text",
+                                  "page": 613,
+                                  "source": "DynamicItem",
+                                  "ty": "String"
+                                }
+                              },
                               "color": {
                                 "Custom": [
                                   152,
@@ -14001,6 +15212,34 @@
               }
             ],
             "id": 613,
+            "inspector": {
+              "dynamic": {
+                "max_items": 0,
+                "value": {
+                  "args": {
+                    "expression": {
+                      "ty": "String",
+                      "value": "v_appBoard.where(e => (e.space == 'onboarding')).sortBy(e => e.index)",
+                      "variable": null
+                    },
+                    "v_appBoard": {
+                      "ty": "Json",
+                      "value": "",
+                      "variable": {
+                        "name": "appBoard",
+                        "page": null,
+                        "source": "AppState"
+                      }
+                    }
+                  },
+                  "name": "__code",
+                  "page": null,
+                  "source": "CustomExpression",
+                  "ty": "Json"
+                },
+                "variable": "appOnBoard"
+              }
+            },
             "kind": "PageView",
             "name": "pageboard",
             "props": {
@@ -15044,6 +16283,10 @@
   "schema_folders": [],
   "settings": {
     "deps.custom": "[[\"camera\",\"^0.10.5+9\"],[\"file\",\"^7.0.1\"],[\"flutter_downloader\",\"^1.11.7\"],[\"gallery_saver_plus\",\"^3.2.9\"],[\"share_plus\",\"^10.0.2\"],[\"visibility_detector\",\"^0.4.0+2\"],[\"firebase_storage\",\"^13.6.0\"],[\"audioplayers\",\"^5.2.1\"],[\"infinite_scroll_pagination\",\"^4.0.0\"],[\"record\",\"^4.4.4\"],[\"flutter_secure_storage\",\"^9.2.2\"],[\"app_tracking_transparency\",\"^2.0.6+1\"],[\"image_picker\",\"^1.1.2\"],[\"sign_in_with_apple\",\"^6.1.0\"],[\"device_info_plus\",\"^11.5.0\"],[\"android_id\",\"^0.4.0\"],[\"cached_video_player_plus\",\"^4.1.0\"],[\"connectivity_plus\",\"^6.0.3\"],[\"firebase_messaging\",\"\"],[\"purchases_flutter\",\"^9.13.1\"],[\"purchases_ui_flutter\",\"^9.12.2\"]]",
+    "lang.default": "en",
+    "lang.list": "[[\"en\",\"English\"],[\"fr\",\"French\"],[\"es\",\"Spanish\"],[\"pt\",\"Portuguese\"],[\"de\",\"German\"],[\"ja\",\"Japanese\"],[\"ko\",\"Korean\"]]",
+    "lang.preview": "en",
+    "lang.translations": "[[\"txt_f1868dc19e3917bb\",\"fr\",\"Espagnol\"],[\"txt_f1868dc19e3917bb\",\"es\",\"Español\"],[\"txt_f1868dc19e3917bb\",\"pt\",\"Espanhol\"],[\"txt_f1868dc19e3917bb\",\"de\",\"Spanisch\"],[\"txt_f1868dc19e3917bb\",\"ja\",\"スペイン語\"],[\"txt_f1868dc19e3917bb\",\"ko\",\"스페인 사람\"],[\"txt_ef4999e4b768721f\",\"fr\",\"Politique de confidentialité\"],[\"txt_ef4999e4b768721f\",\"es\",\"Política de privacidad\"],[\"txt_ef4999e4b768721f\",\"pt\",\"Política de Privacidade\"],[\"txt_ef4999e4b768721f\",\"de\",\"Datenschutzrichtlinie\"],[\"txt_ef4999e4b768721f\",\"ja\",\"プライバシーポリシー\"],[\"txt_ef4999e4b768721f\",\"ko\",\"개인정보 보호정책\"],[\"txt_b05d9dcc7254753f\",\"fr\",\"Débloquez des fonctionnalités premium et du contenu exclusif\"],[\"txt_b05d9dcc7254753f\",\"es\",\"Desbloquea funciones premium y contenido exclusivo.\"],[\"txt_b05d9dcc7254753f\",\"pt\",\"Desbloqueie recursos premium e conteúdo exclusivo.\"],[\"txt_b05d9dcc7254753f\",\"de\",\"Schalten Sie Premium-Funktionen und exklusive Inhalte frei\"],[\"txt_b05d9dcc7254753f\",\"ja\",\"プレミアム機能と限定コンテンツをアンロック\"],[\"txt_b05d9dcc7254753f\",\"ko\",\"프리미엄 기능과 독점 콘텐츠를 이용하세요.\"],[\"txt_54d1b2a64667e32e\",\"fr\",\"Caméra\"],[\"txt_54d1b2a64667e32e\",\"es\",\"Cámara\"],[\"txt_54d1b2a64667e32e\",\"pt\",\"Câmera\"],[\"txt_54d1b2a64667e32e\",\"de\",\"Kamera\"],[\"txt_54d1b2a64667e32e\",\"ja\",\"カメラ\"],[\"txt_54d1b2a64667e32e\",\"ko\",\"카메라\"],[\"txt_231029b6c9161c18\",\"fr\",\"intégration\"],[\"txt_231029b6c9161c18\",\"es\",\"incorporación\"],[\"txt_231029b6c9161c18\",\"pt\",\"integração\"],[\"txt_231029b6c9161c18\",\"de\",\"Onboarding\"],[\"txt_231029b6c9161c18\",\"ja\",\"オンボーディング\"],[\"txt_231029b6c9161c18\",\"ko\",\"온보딩\"],[\"txt_fce168264ebfce1f\",\"fr\",\"Si j'annule mon abonnement, serai-je facturé ?\"],[\"txt_fce168264ebfce1f\",\"es\",\"Si cancelo mi suscripción, ¿se me cobrará algo?\"],[\"txt_fce168264ebfce1f\",\"pt\",\"Se eu cancelar minha assinatura, serei cobrado?\"],[\"txt_fce168264ebfce1f\",\"de\",\"Muss ich bezahlen, wenn ich mein Abonnement kündige?\"],[\"txt_fce168264ebfce1f\",\"ja\",\"定期購読を解約した場合、料金は請求されますか？\"],[\"txt_fce168264ebfce1f\",\"ko\",\"구독을 취소하면 요금이 부과되나요?\"],[\"txt_d9ad53251f2330a5\",\"fr\",\"Arrêt\"],[\"txt_d9ad53251f2330a5\",\"es\",\"Detener\"],[\"txt_d9ad53251f2330a5\",\"pt\",\"Parar\"],[\"txt_d9ad53251f2330a5\",\"de\",\"Stoppen\"],[\"txt_d9ad53251f2330a5\",\"ja\",\"停止\"],[\"txt_d9ad53251f2330a5\",\"ko\",\"멈추다\"],[\"txt_5c640cf17ad03b34\",\"fr\",\"Importez vos fichiers audio ou vidéo pour appliquer des effets de modification vocale.\"],[\"txt_5c640cf17ad03b34\",\"es\",\"Importa tus archivos de audio o vídeo para aplicar efectos de cambio de voz.\"],[\"txt_5c640cf17ad03b34\",\"pt\",\"Importe seus arquivos de áudio ou vídeo para aplicar efeitos de mudança de voz.\"],[\"txt_5c640cf17ad03b34\",\"de\",\"Importieren Sie Ihre Audio- oder Videodateien, um Stimmveränderungseffekte anzuwenden.\"],[\"txt_5c640cf17ad03b34\",\"ja\",\"音声ファイルまたは動画ファイルをインポートして、音声変換エフェクトを適用します。\"],[\"txt_5c640cf17ad03b34\",\"ko\",\"음성 또는 비디오 파일을 가져와 음성 변조 효과를 적용하세요.\"],[\"txt_361591019b234231\",\"fr\",\"Faisons de la magie\"],[\"txt_361591019b234231\",\"es\",\"Hagamos magia\"],[\"txt_361591019b234231\",\"pt\",\"Vamos fazer mágica\"],[\"txt_361591019b234231\",\"de\",\"Lasst uns Magie erschaffen.\"],[\"txt_361591019b234231\",\"ja\",\"魔法を起こそう\"],[\"txt_361591019b234231\",\"ko\",\"마법을 부려보자\"],[\"txt_f8807468aa2aacc3\",\"fr\",\"Vidéo SD\"],[\"txt_f8807468aa2aacc3\",\"es\",\"Vídeo SD\"],[\"txt_f8807468aa2aacc3\",\"pt\",\"Vídeo SD\"],[\"txt_f8807468aa2aacc3\",\"de\",\"Video SD\"],[\"txt_f8807468aa2aacc3\",\"ja\",\"ビデオSD\"],[\"txt_f8807468aa2aacc3\",\"ko\",\"비디오 SD\"],[\"txt_7d00063d92ed2821\",\"fr\",\"Supprimer le compte\"],[\"txt_7d00063d92ed2821\",\"es\",\"Eliminar cuenta\"],[\"txt_7d00063d92ed2821\",\"pt\",\"Excluir conta\"],[\"txt_7d00063d92ed2821\",\"de\",\"Konto löschen\"],[\"txt_7d00063d92ed2821\",\"ja\",\"アカウントを削除\"],[\"txt_7d00063d92ed2821\",\"ko\",\"계정 삭제\"],[\"txt_cf00d48fd5953a03\",\"fr\",\"grec\"],[\"txt_cf00d48fd5953a03\",\"es\",\"Griego\"],[\"txt_cf00d48fd5953a03\",\"pt\",\"grego\"],[\"txt_cf00d48fd5953a03\",\"de\",\"griechisch\"],[\"txt_cf00d48fd5953a03\",\"ja\",\"ギリシャ語\"],[\"txt_cf00d48fd5953a03\",\"ko\",\"그리스 사람\"],[\"txt_9d8b8aa2b404c2c8\",\"fr\",\"Paramètres\"],[\"txt_9d8b8aa2b404c2c8\",\"es\",\"Ajustes\"],[\"txt_9d8b8aa2b404c2c8\",\"pt\",\"Configurações\"],[\"txt_9d8b8aa2b404c2c8\",\"de\",\"Einstellungen\"],[\"txt_9d8b8aa2b404c2c8\",\"ja\",\"設定\"],[\"txt_9d8b8aa2b404c2c8\",\"ko\",\"설정\"],[\"txt_ce0d9b58c346a596\",\"fr\",\"Activez les notifications pour rester informé des alertes et activités importantes.\"],[\"txt_ce0d9b58c346a596\",\"es\",\"Activa las notificaciones para mantenerte al día con las alertas y la actividad importantes.\"],[\"txt_ce0d9b58c346a596\",\"pt\",\"Ative as notificações para ficar por dentro de alertas e atividades importantes.\"],[\"txt_ce0d9b58c346a596\",\"de\",\"Aktivieren Sie Benachrichtigungen, um über wichtige Warnungen und Aktivitäten auf dem Laufenden zu bleiben.\"],[\"txt_ce0d9b58c346a596\",\"ja\",\"重要なアラートやアクティビティに関する最新情報を受け取るには、通知を有効にしてください。\"],[\"txt_ce0d9b58c346a596\",\"ko\",\"중요 알림 및 활동 내역을 받아보려면 알림을 활성화하세요.\"],[\"txt_dc338f6f9a15cfb6\",\"fr\",\"Générer\"],[\"txt_dc338f6f9a15cfb6\",\"es\",\"Generar\"],[\"txt_dc338f6f9a15cfb6\",\"pt\",\"Gerar\"],[\"txt_dc338f6f9a15cfb6\",\"de\",\"Erzeugen\"],[\"txt_dc338f6f9a15cfb6\",\"ja\",\"生成する\"],[\"txt_dc338f6f9a15cfb6\",\"ko\",\"생성하다\"],[\"txt_5e2654fb8587f442\",\"fr\",\"Cloner\"],[\"txt_5e2654fb8587f442\",\"es\",\"Clon\"],[\"txt_5e2654fb8587f442\",\"pt\",\"Clone\"],[\"txt_5e2654fb8587f442\",\"de\",\"Klon\"],[\"txt_5e2654fb8587f442\",\"ja\",\"クローン\"],[\"txt_5e2654fb8587f442\",\"ko\",\"클론\"],[\"txt_6abb1cd87fe0114e\",\"fr\",\"Maison\"],[\"txt_6abb1cd87fe0114e\",\"es\",\"Hogar\"],[\"txt_6abb1cd87fe0114e\",\"pt\",\"Lar\"],[\"txt_6abb1cd87fe0114e\",\"de\",\"Heim\"],[\"txt_6abb1cd87fe0114e\",\"ja\",\"家\"],[\"txt_6abb1cd87fe0114e\",\"ko\",\"집\"],[\"txt_39c9cf3ad36d5bf0\",\"fr\",\"IA vocale prête à l'emploi\"],[\"txt_39c9cf3ad36d5bf0\",\"es\",\"Voz con IA lista para usar\"],[\"txt_39c9cf3ad36d5bf0\",\"pt\",\"Voz com IA pronta para usar\"],[\"txt_39c9cf3ad36d5bf0\",\"de\",\"KI-Sprachausgabe sofort einsatzbereit\"],[\"txt_39c9cf3ad36d5bf0\",\"ja\",\"AI音声はすぐに使用可能です\"],[\"txt_39c9cf3ad36d5bf0\",\"ko\",\"AI 음성 바로 사용 가능\"],[\"txt_ca974356724f8230\",\"fr\",\"Se connecter\"],[\"txt_ca974356724f8230\",\"es\",\"Acceso\"],[\"txt_ca974356724f8230\",\"pt\",\"Conecte-se\"],[\"txt_ca974356724f8230\",\"de\",\"Einloggen\"],[\"txt_ca974356724f8230\",\"ja\",\"ログイン\"],[\"txt_ca974356724f8230\",\"ko\",\"로그인\"],[\"txt_03f49e598ffb11cc\",\"fr\",\"polonais\"],[\"txt_03f49e598ffb11cc\",\"es\",\"Polaco\"],[\"txt_03f49e598ffb11cc\",\"pt\",\"polonês\"],[\"txt_03f49e598ffb11cc\",\"de\",\"Polieren\"],[\"txt_03f49e598ffb11cc\",\"ja\",\"研磨\"],[\"txt_03f49e598ffb11cc\",\"ko\",\"광택\"],[\"txt_82c9d9d1daf3793c\",\"fr\",\"Le délai dépend de votre vitesse internet.\"],[\"txt_82c9d9d1daf3793c\",\"es\",\"El tiempo depende de la velocidad de tu conexión a internet.\"],[\"txt_82c9d9d1daf3793c\",\"pt\",\"O tempo depende da sua velocidade de internet.\"],[\"txt_82c9d9d1daf3793c\",\"de\",\"Die Zeit hängt von Ihrer Internetgeschwindigkeit ab.\"],[\"txt_82c9d9d1daf3793c\",\"ja\",\"所要時間はインターネットの速度によって異なります\"],[\"txt_82c9d9d1daf3793c\",\"ko\",\"소요 시간은 인터넷 속도에 따라 다릅니다.\"],[\"txt_bf3f8a57f63f997f\",\"fr\",\"VOTRE VOIX ILLIMITÉE\"],[\"txt_bf3f8a57f63f997f\",\"es\",\"TU VOZ ILIMITADA\"],[\"txt_bf3f8a57f63f997f\",\"pt\",\"SUA VOZ ILIMITADA\"],[\"txt_bf3f8a57f63f997f\",\"de\",\"DEINE STIMME UNBEGRENZT\"],[\"txt_bf3f8a57f63f997f\",\"ja\",\"あなたの声は無限大\"],[\"txt_bf3f8a57f63f997f\",\"ko\",\"당신의 목소리는 무한합니다\"],[\"txt_dbec36be4fdb5ac9\",\"fr\",\"Crédits restants :\"],[\"txt_dbec36be4fdb5ac9\",\"es\",\"Créditos restantes:\"],[\"txt_dbec36be4fdb5ac9\",\"pt\",\"Créditos restantes:\"],[\"txt_dbec36be4fdb5ac9\",\"de\",\"Verbleibende Credits:\"],[\"txt_dbec36be4fdb5ac9\",\"ja\",\"残りのクレジット：\"],[\"txt_dbec36be4fdb5ac9\",\"ko\",\"남은 크레딧:\"],[\"txt_789e15261cbc6cc3\",\"fr\",\"Enregistrez votre voix pour appliquer des effets de modification vocale par IA.\"],[\"txt_789e15261cbc6cc3\",\"es\",\"Graba tu voz para aplicar efectos de modificación de voz mediante IA.\"],[\"txt_789e15261cbc6cc3\",\"pt\",\"Grave sua voz para aplicar efeitos de mudança de voz por IA.\"],[\"txt_789e15261cbc6cc3\",\"de\",\"Nehmen Sie Ihre Stimme auf, um KI-Stimmveränderungseffekte anzuwenden.\"],[\"txt_789e15261cbc6cc3\",\"ja\",\"AIによる音声変換効果を適用するには、あなたの声を録音してください。\"],[\"txt_789e15261cbc6cc3\",\"ko\",\"음성을 녹음하여 AI 음성 변환 효과를 적용해 보세요.\"],[\"txt_7c3121c1d03ef117\",\"fr\",\"Non, vous ne subirez aucun changement si vous décidez d'annuler votre abonnement.\"],[\"txt_7c3121c1d03ef117\",\"es\",\"No, no incurrirá en ningún cambio si decide cancelar su suscripción.\"],[\"txt_7c3121c1d03ef117\",\"pt\",\"Não, você não terá nenhum custo adicional se decidir cancelar sua assinatura.\"],[\"txt_7c3121c1d03ef117\",\"de\",\"Nein, es entstehen Ihnen keine Kosten, wenn Sie Ihr Abonnement kündigen.\"],[\"txt_7c3121c1d03ef117\",\"ja\",\"いいえ、サブスクリプションをキャンセルしても、変更は一切発生しません。\"],[\"txt_7c3121c1d03ef117\",\"ko\",\"아니요, 구독을 취소하셔도 추가 비용은 발생하지 않습니다.\"],[\"txt_8a4ff2bd9c13498c\",\"fr\",\"Enregistrer\"],[\"txt_8a4ff2bd9c13498c\",\"es\",\"Registro\"],[\"txt_8a4ff2bd9c13498c\",\"pt\",\"Registro\"],[\"txt_8a4ff2bd9c13498c\",\"de\",\"Aufzeichnen\"],[\"txt_8a4ff2bd9c13498c\",\"ja\",\"記録\"],[\"txt_8a4ff2bd9c13498c\",\"ko\",\"기록\"],[\"txt_5a95b0e2ff60eae4\",\"fr\",\"Formation sur modèle\"],[\"txt_5a95b0e2ff60eae4\",\"es\",\"Formación de modelos\"],[\"txt_5a95b0e2ff60eae4\",\"pt\",\"Treinamento de modelos\"],[\"txt_5a95b0e2ff60eae4\",\"de\",\"Modelltraining\"],[\"txt_5a95b0e2ff60eae4\",\"ja\",\"モデルトレーニング\"],[\"txt_5a95b0e2ff60eae4\",\"ko\",\"모델 학습\"],[\"txt_f91b0146e84a20ea\",\"fr\",\"Architecture de l'IA\"],[\"txt_f91b0146e84a20ea\",\"es\",\"Arquitectura de IA\"],[\"txt_f91b0146e84a20ea\",\"pt\",\"Arquitetura de IA\"],[\"txt_f91b0146e84a20ea\",\"de\",\"KI-Architektur\"],[\"txt_f91b0146e84a20ea\",\"ja\",\"AIアーキテクチャ\"],[\"txt_f91b0146e84a20ea\",\"ko\",\"AI 아키텍처\"],[\"txt_12c5c05b26c0867e\",\"fr\",\"Traitement par IA\"],[\"txt_12c5c05b26c0867e\",\"es\",\"Procesamiento de IA\"],[\"txt_12c5c05b26c0867e\",\"pt\",\"Processamento de IA\"],[\"txt_12c5c05b26c0867e\",\"de\",\"KI-Verarbeitung\"],[\"txt_12c5c05b26c0867e\",\"ja\",\"AI処理\"],[\"txt_12c5c05b26c0867e\",\"ko\",\"AI 처리\"],[\"txt_94d61907ee22a8c1\",\"fr\",\"coréen\"],[\"txt_94d61907ee22a8c1\",\"es\",\"coreano\"],[\"txt_94d61907ee22a8c1\",\"pt\",\"coreano\"],[\"txt_94d61907ee22a8c1\",\"de\",\"Koreanisch\"],[\"txt_94d61907ee22a8c1\",\"ja\",\"韓国語\"],[\"txt_94d61907ee22a8c1\",\"ko\",\"한국인\"],[\"txt_8e5a41ace9214ae0\",\"fr\",\"Pour obtenir un clone d'IA hyperréaliste, enregistrez une parole claire dans un environnement calme, sans bruit de fond.\"],[\"txt_8e5a41ace9214ae0\",\"es\",\"Para obtener un clon de IA hiperrealista, grabe una voz clara en un entorno silencioso y sin ruido de fondo.\"],[\"txt_8e5a41ace9214ae0\",\"pt\",\"Para criar um clone de IA hiper-realista, grave uma fala clara em um ambiente silencioso, sem ruído de fundo.\"],[\"txt_8e5a41ace9214ae0\",\"de\",\"Für einen hyperrealistischen KI-Klon sollten Sie klare Sprachaufnahmen in einer ruhigen Umgebung ohne Hintergrundgeräusche machen.\"],[\"txt_8e5a41ace9214ae0\",\"ja\",\"超リアルなAIクローンを作成するには、背景雑音のない静かな環境で、明瞭な音声を録音してください。\"],[\"txt_8e5a41ace9214ae0\",\"ko\",\"극도로 사실적인 AI 클론을 만들려면 배경 소음이 없는 조용한 환경에서 또렷한 음성을 녹음하세요.\"],[\"txt_63e71d20d1eaca93\",\"fr\",\"Allemand\"],[\"txt_63e71d20d1eaca93\",\"es\",\"Alemán\"],[\"txt_63e71d20d1eaca93\",\"pt\",\"Alemão\"],[\"txt_63e71d20d1eaca93\",\"de\",\"Deutsch\"],[\"txt_63e71d20d1eaca93\",\"ja\",\"ドイツ語\"],[\"txt_63e71d20d1eaca93\",\"ko\",\"독일 사람\"],[\"txt_3539ec10443ffca5\",\"fr\",\"Vous ne trouvez pas ce que vous cherchez ?\"],[\"txt_3539ec10443ffca5\",\"es\",\"¿No encuentras lo que buscas?\"],[\"txt_3539ec10443ffca5\",\"pt\",\"Não consegue encontrar o que procura?\"],[\"txt_3539ec10443ffca5\",\"de\",\"Sie finden nicht, was Sie suchen?\"],[\"txt_3539ec10443ffca5\",\"ja\",\"お探しのものが見つかりませんか？\"],[\"txt_3539ec10443ffca5\",\"ko\",\"찾으시는 것을 찾을 수 없으신가요?\"],[\"txt_f85b1268aa0aea00\",\"fr\",\"Vidéo HD\"],[\"txt_f85b1268aa0aea00\",\"es\",\"Vídeo HD\"],[\"txt_f85b1268aa0aea00\",\"pt\",\"Vídeo HD\"],[\"txt_f85b1268aa0aea00\",\"de\",\"Video HD\"],[\"txt_f85b1268aa0aea00\",\"ja\",\"ビデオHD\"],[\"txt_f85b1268aa0aea00\",\"ko\",\"HD 비디오\"],[\"txt_09532907b5e074e3\",\"fr\",\"__\"],[\"txt_09532907b5e074e3\",\"es\",\"__\"],[\"txt_09532907b5e074e3\",\"pt\",\"__\"],[\"txt_09532907b5e074e3\",\"de\",\"__\"],[\"txt_09532907b5e074e3\",\"ja\",\"__\"],[\"txt_09532907b5e074e3\",\"ko\",\"__\"],[\"txt_d9c21e5f60d6bdd8\",\"fr\",\"danois\"],[\"txt_d9c21e5f60d6bdd8\",\"es\",\"danés\"],[\"txt_d9c21e5f60d6bdd8\",\"pt\",\"dinamarquês\"],[\"txt_d9c21e5f60d6bdd8\",\"de\",\"dänisch\"],[\"txt_d9c21e5f60d6bdd8\",\"ja\",\"デンマーク語\"],[\"txt_d9c21e5f60d6bdd8\",\"ko\",\"덴마크 말\"],[\"txt_63f245762426d9e6\",\"fr\",\"Choisissez un forfait\"],[\"txt_63f245762426d9e6\",\"es\",\"Seleccione un paquete\"],[\"txt_63f245762426d9e6\",\"pt\",\"Selecione um pacote\"],[\"txt_63f245762426d9e6\",\"de\",\"Wählen Sie ein Paket\"],[\"txt_63f245762426d9e6\",\"ja\",\"パッケージを選択してください\"],[\"txt_63f245762426d9e6\",\"ko\",\"패키지를 선택하세요\"],[\"txt_cf932840a69dbb7c\",\"fr\",\"portugais\"],[\"txt_cf932840a69dbb7c\",\"es\",\"portugués\"],[\"txt_cf932840a69dbb7c\",\"pt\",\"Português\"],[\"txt_cf932840a69dbb7c\",\"de\",\"Portugiesisch\"],[\"txt_cf932840a69dbb7c\",\"ja\",\"ポルトガル語\"],[\"txt_cf932840a69dbb7c\",\"ko\",\"포르투갈 인\"],[\"txt_8669cad2a6e8479f\",\"fr\",\"Soyez assuré que les informations relatives à votre carte de crédit sont protégées par les systèmes sécurisés du magasin. Tous les paiements sont effectués via leur système de paiement sécurisé, garantissant ainsi la sécurité de vos informations.\"],[\"txt_8669cad2a6e8479f\",\"es\",\"Tenga la seguridad de que los datos de su tarjeta de crédito están protegidos por los sistemas de seguridad de la tienda. Todos los pagos se realizan a través de su sistema de pago seguro, lo que garantiza la protección de su información.\"],[\"txt_8669cad2a6e8479f\",\"pt\",\"Fique tranquilo, os dados do seu cartão de crédito estão protegidos pelos sistemas seguros da loja. Todos os pagamentos são processados ​​através do sistema de pagamento seguro da loja, garantindo a segurança das suas informações.\"],[\"txt_8669cad2a6e8479f\",\"de\",\"Sie können sich darauf verlassen, dass Ihre Kreditkartendaten durch die sicheren Systeme des Shops geschützt sind. Alle Zahlungen werden über deren sicheres Zahlungssystem abgewickelt, wodurch die Sicherheit Ihrer Daten gewährleistet wird.\"],[\"txt_8669cad2a6e8479f\",\"ja\",\"お客様のクレジットカード情報は、当店の安全なシステムによって保護されていますのでご安心ください。すべてのお支払いは、当店の安全な決済システムを通じて行われ、お客様の情報の安全性が確保されています。\"],[\"txt_8669cad2a6e8479f\",\"ko\",\"안심하세요. 고객님의 신용카드 정보는 스토어의 안전한 시스템으로 보호됩니다. 모든 결제는 안전한 결제 시스템을 통해 이루어지므로 정보의 안전이 보장됩니다.\"],[\"txt_2492f5fb1b05b45e\",\"fr\",\"Texte\"],[\"txt_2492f5fb1b05b45e\",\"es\",\"Texto\"],[\"txt_2492f5fb1b05b45e\",\"pt\",\"Texto\"],[\"txt_2492f5fb1b05b45e\",\"de\",\"Text\"],[\"txt_2492f5fb1b05b45e\",\"ja\",\"文章\"],[\"txt_2492f5fb1b05b45e\",\"ko\",\"텍스트\"],[\"txt_255857544a9d5ec0\",\"fr\",\"Réinitialiser\"],[\"txt_255857544a9d5ec0\",\"es\",\"Reiniciar\"],[\"txt_255857544a9d5ec0\",\"pt\",\"Reiniciar\"],[\"txt_255857544a9d5ec0\",\"de\",\"Zurücksetzen\"],[\"txt_255857544a9d5ec0\",\"ja\",\"リセット\"],[\"txt_255857544a9d5ec0\",\"ko\",\"다시 놓기\"],[\"txt_244d2dfe446ce013\",\"fr\",\"Capturez l'audio et la vidéo pour appliquer des effets de modification vocale par IA.\"],[\"txt_244d2dfe446ce013\",\"es\",\"Captura audio y vídeo para aplicar efectos de cambio de voz mediante IA.\"],[\"txt_244d2dfe446ce013\",\"pt\",\"Capture áudio e vídeo para aplicar efeitos de mudança de voz por IA.\"],[\"txt_244d2dfe446ce013\",\"de\",\"Nehmen Sie Audio und Video auf, um KI-Stimmveränderungseffekte anzuwenden.\"],[\"txt_244d2dfe446ce013\",\"ja\",\"AIによる音声変換効果を適用するために、音声と動画をキャプチャします。\"],[\"txt_244d2dfe446ce013\",\"ko\",\"오디오와 비디오를 캡처하여 AI 음성 변조 효과를 적용하세요.\"],[\"txt_dd35b688281b6dea\",\"fr\",\"japonais\"],[\"txt_dd35b688281b6dea\",\"es\",\"japonés\"],[\"txt_dd35b688281b6dea\",\"pt\",\"japonês\"],[\"txt_dd35b688281b6dea\",\"de\",\"japanisch\"],[\"txt_dd35b688281b6dea\",\"ja\",\"日本語\"],[\"txt_dd35b688281b6dea\",\"ko\",\"일본어\"],[\"txt_382a2aa3984474dd\",\"fr\",\"Créer\"],[\"txt_382a2aa3984474dd\",\"es\",\"Crear\"],[\"txt_382a2aa3984474dd\",\"pt\",\"Criar\"],[\"txt_382a2aa3984474dd\",\"de\",\"Erstellen\"],[\"txt_382a2aa3984474dd\",\"ja\",\"作成する\"],[\"txt_382a2aa3984474dd\",\"ko\",\"만들다\"],[\"txt_817829bd262b666a\",\"fr\",\"Prêt pour une expérience personnalisée ? Créons votre profil.\"],[\"txt_817829bd262b666a\",\"es\",\"¿Listo para una experiencia personalizada? Vamos a configurar tu perfil.\"],[\"txt_817829bd262b666a\",\"pt\",\"Pronto para uma experiência personalizada? Vamos configurar seu perfil.\"],[\"txt_817829bd262b666a\",\"de\",\"Bereit für ein individuelles Erlebnis? Dann richten wir jetzt Ihr Profil ein.\"],[\"txt_817829bd262b666a\",\"ja\",\"あなただけの特別な体験をしてみませんか？それでは、あなたのプロフィールを設定しましょう。\"],[\"txt_817829bd262b666a\",\"ko\",\"맞춤형 경험을 원하시나요? 프로필을 설정해 봅시다.\"],[\"txt_e0a782a8be8e018b\",\"fr\",\"norvégien\"],[\"txt_e0a782a8be8e018b\",\"es\",\"noruego\"],[\"txt_e0a782a8be8e018b\",\"pt\",\"norueguês\"],[\"txt_e0a782a8be8e018b\",\"de\",\"norwegisch\"],[\"txt_e0a782a8be8e018b\",\"ja\",\"ノルウェー語\"],[\"txt_e0a782a8be8e018b\",\"ko\",\"노르웨이 인\"],[\"txt_ab07cf2bfae8483f\",\"fr\",\"politique de confidentialité\"],[\"txt_ab07cf2bfae8483f\",\"es\",\"política de privacidad\"],[\"txt_ab07cf2bfae8483f\",\"pt\",\"política de Privacidade\"],[\"txt_ab07cf2bfae8483f\",\"de\",\"Datenschutzrichtlinie\"],[\"txt_ab07cf2bfae8483f\",\"ja\",\"プライバシーポリシー\"],[\"txt_ab07cf2bfae8483f\",\"ko\",\"개인정보 보호정책\"],[\"txt_45cb501abd43ba52\",\"fr\",\"Générer\"],[\"txt_45cb501abd43ba52\",\"es\",\"Generar\"],[\"txt_45cb501abd43ba52\",\"pt\",\"Gerar\"],[\"txt_45cb501abd43ba52\",\"de\",\"Erzeugen\"],[\"txt_45cb501abd43ba52\",\"ja\",\"生成する\"],[\"txt_45cb501abd43ba52\",\"ko\",\"생성하다\"],[\"txt_312f2c9bdec33b4a\",\"fr\",\"Continuer\"],[\"txt_312f2c9bdec33b4a\",\"es\",\"Continuar\"],[\"txt_312f2c9bdec33b4a\",\"pt\",\"Continuar\"],[\"txt_312f2c9bdec33b4a\",\"de\",\"Weitermachen\"],[\"txt_312f2c9bdec33b4a\",\"ja\",\"続く\"],[\"txt_312f2c9bdec33b4a\",\"ko\",\"계속하다\"],[\"txt_51a431d68ff7c47b\",\"fr\",\"Continuer avec Google\"],[\"txt_51a431d68ff7c47b\",\"es\",\"Continuar con Google\"],[\"txt_51a431d68ff7c47b\",\"pt\",\"Continuar com o Google\"],[\"txt_51a431d68ff7c47b\",\"de\",\"Mit Google fortfahren\"],[\"txt_51a431d68ff7c47b\",\"ja\",\"Googleで続行\"],[\"txt_51a431d68ff7c47b\",\"ko\",\"Google에서 계속 진행\"],[\"txt_4caed5b7a7e5d89b\",\"fr\",\"Anglais\"],[\"txt_4caed5b7a7e5d89b\",\"es\",\"Inglés\"],[\"txt_4caed5b7a7e5d89b\",\"pt\",\"Inglês\"],[\"txt_4caed5b7a7e5d89b\",\"de\",\"Englisch\"],[\"txt_4caed5b7a7e5d89b\",\"ja\",\"英語\"],[\"txt_4caed5b7a7e5d89b\",\"ko\",\"영어\"],[\"txt_a50f9c537075782a\",\"fr\",\"Comment les paiements sont-ils traités ?\"],[\"txt_a50f9c537075782a\",\"es\",\"¿Cómo se procesan los pagos?\"],[\"txt_a50f9c537075782a\",\"pt\",\"Como os pagamentos são processados?\"],[\"txt_a50f9c537075782a\",\"de\",\"Wie werden die Zahlungen abgewickelt?\"],[\"txt_a50f9c537075782a\",\"ja\",\"支払いはどのように処理されますか？\"],[\"txt_a50f9c537075782a\",\"ko\",\"결제는 어떻게 처리되나요?\"],[\"txt_0f2baa0fa0ce10a9\",\"fr\",\"Foire aux questions\"],[\"txt_0f2baa0fa0ce10a9\",\"es\",\"Preguntas frecuentes\"],[\"txt_0f2baa0fa0ce10a9\",\"pt\",\"Perguntas frequentes\"],[\"txt_0f2baa0fa0ce10a9\",\"de\",\"Häufig gestellte Fragen\"],[\"txt_0f2baa0fa0ce10a9\",\"ja\",\"よくある質問\"],[\"txt_0f2baa0fa0ce10a9\",\"ko\",\"자주 묻는 질문\"],[\"txt_be90de083557ef3e\",\"fr\",\"Swahili\"],[\"txt_be90de083557ef3e\",\"es\",\"swahili\"],[\"txt_be90de083557ef3e\",\"pt\",\"suaíli\"],[\"txt_be90de083557ef3e\",\"de\",\"Suaheli\"],[\"txt_be90de083557ef3e\",\"ja\",\"スワヒリ語\"],[\"txt_be90de083557ef3e\",\"ko\",\"스와힐리어\"],[\"txt_a09c121fddea4dc5\",\"fr\",\"Peut-être plus tard\"],[\"txt_a09c121fddea4dc5\",\"es\",\"Quizás más tarde\"],[\"txt_a09c121fddea4dc5\",\"pt\",\"Talvez mais tarde\"],[\"txt_a09c121fddea4dc5\",\"de\",\"Vielleicht später\"],[\"txt_a09c121fddea4dc5\",\"ja\",\"後で\"],[\"txt_a09c121fddea4dc5\",\"ko\",\"나중에\"],[\"txt_c84410561a2a8073\",\"fr\",\"Créer un compte\"],[\"txt_c84410561a2a8073\",\"es\",\"Crear una cuenta\"],[\"txt_c84410561a2a8073\",\"pt\",\"Criar uma conta\"],[\"txt_c84410561a2a8073\",\"de\",\"Ein Konto erstellen\"],[\"txt_c84410561a2a8073\",\"ja\",\"アカウントを作成する\"],[\"txt_c84410561a2a8073\",\"ko\",\"계정을 만드세요\"],[\"txt_801dbf3053a1f9e2\",\"fr\",\"Plan de mise à niveau\"],[\"txt_801dbf3053a1f9e2\",\"es\",\"Plan de actualización\"],[\"txt_801dbf3053a1f9e2\",\"pt\",\"Plano de atualização\"],[\"txt_801dbf3053a1f9e2\",\"de\",\"Upgrade-Plan\"],[\"txt_801dbf3053a1f9e2\",\"ja\",\"アップグレードプラン\"],[\"txt_801dbf3053a1f9e2\",\"ko\",\"업그레이드 플랜\"],[\"txt_e7bf71510ec1a643\",\"fr\",\"Vous pouvez annuler votre abonnement à tout moment via les paramètres d'abonnement de votre compte utilisateur. Accédez à ces paramètres directement dans l'application ou via l'App Store où vous avez téléchargé VoooStar.\"],[\"txt_e7bf71510ec1a643\",\"es\",\"Puedes cancelar tu suscripción en cualquier momento a través de la configuración de suscripción en tu cuenta de usuario. Accede a esta configuración directamente en la aplicación o a través de la tienda de aplicaciones donde descargaste VoooStar.\"],[\"txt_e7bf71510ec1a643\",\"pt\",\"Você pode cancelar sua assinatura a qualquer momento através das configurações de assinatura em sua conta de usuário. Acesse essas configurações diretamente no aplicativo ou pela loja de aplicativos onde você baixou o VoooStar.\"],[\"txt_e7bf71510ec1a643\",\"de\",\"Sie können Ihr Abonnement jederzeit über die Abonnementeinstellungen in Ihrem Benutzerkonto kündigen. Diese Einstellungen erreichen Sie direkt in der App oder über den App Store, in dem Sie VoooStar heruntergeladen haben.\"],[\"txt_e7bf71510ec1a643\",\"ja\",\"ユーザーアカウントの購読設定から、いつでも購読をキャンセルできます。これらの設定には、アプリ内またはVoooStarをダウンロードしたアプリストアから直接アクセスできます。\"],[\"txt_e7bf71510ec1a643\",\"ko\",\"사용자 계정의 구독 설정에서 언제든지 구독을 취소할 수 있습니다. 앱 내에서 직접 또는 VoooStar를 다운로드한 앱 스토어에서 해당 설정에 액세스할 수 있습니다.\"],[\"txt_0e44968489e076a8\",\"fr\",\"Chinois\"],[\"txt_0e44968489e076a8\",\"es\",\"Chino\"],[\"txt_0e44968489e076a8\",\"pt\",\"chinês\"],[\"txt_0e44968489e076a8\",\"de\",\"chinesisch\"],[\"txt_0e44968489e076a8\",\"ja\",\"中国\"],[\"txt_0e44968489e076a8\",\"ko\",\"중국인\"],[\"txt_98375e36530caf04\",\"fr\",\"Photothèque\"],[\"txt_98375e36530caf04\",\"es\",\"Biblioteca fotográfica\"],[\"txt_98375e36530caf04\",\"pt\",\"Biblioteca de fotos\"],[\"txt_98375e36530caf04\",\"de\",\"Fotobibliothek\"],[\"txt_98375e36530caf04\",\"ja\",\"写真ライブラリ\"],[\"txt_98375e36530caf04\",\"ko\",\"사진 라이브러리\"],[\"txt_856595d29ee32d94\",\"fr\",\"Bonjour ! Comment pouvons-nous vous aider aujourd'hui ?\"],[\"txt_856595d29ee32d94\",\"es\",\"¡Hola! ¿En qué podemos ayudarle hoy?\"],[\"txt_856595d29ee32d94\",\"pt\",\"Olá! Como podemos te ajudar hoje?\"],[\"txt_856595d29ee32d94\",\"de\",\"Hallo! Wie können wir Ihnen heute helfen?\"],[\"txt_856595d29ee32d94\",\"ja\",\"こんにちは！本日はどのようなご用件でしょうか？\"],[\"txt_856595d29ee32d94\",\"ko\",\"안녕하세요! 오늘 무엇을 도와드릴까요?\"],[\"txt_95d56e58f816d211\",\"fr\",\"Néerlandais\"],[\"txt_95d56e58f816d211\",\"es\",\"Holandés\"],[\"txt_95d56e58f816d211\",\"pt\",\"Holandês\"],[\"txt_95d56e58f816d211\",\"de\",\"Niederländisch\"],[\"txt_95d56e58f816d211\",\"ja\",\"オランダ語\"],[\"txt_95d56e58f816d211\",\"ko\",\"네덜란드 사람\"],[\"txt_d8bb09f23d25d567\",\"fr\",\"langue...\"],[\"txt_d8bb09f23d25d567\",\"es\",\"idioma...\"],[\"txt_d8bb09f23d25d567\",\"pt\",\"linguagem...\"],[\"txt_d8bb09f23d25d567\",\"de\",\"Sprache...\"],[\"txt_d8bb09f23d25d567\",\"ja\",\"言語...\"],[\"txt_d8bb09f23d25d567\",\"ko\",\"언어...\"],[\"txt_601e64a0f149481e\",\"fr\",\"Source audio\"],[\"txt_601e64a0f149481e\",\"es\",\"Fuente de audio\"],[\"txt_601e64a0f149481e\",\"pt\",\"Fonte de áudio\"],[\"txt_601e64a0f149481e\",\"de\",\"Audioquelle\"],[\"txt_601e64a0f149481e\",\"ja\",\"音声ソース\"],[\"txt_601e64a0f149481e\",\"ko\",\"오디오 소스\"],[\"txt_d7a8a4dddb221301\",\"fr\",\"Source vidéo\"],[\"txt_d7a8a4dddb221301\",\"es\",\"Fuente del video\"],[\"txt_d7a8a4dddb221301\",\"pt\",\"Fonte do vídeo\"],[\"txt_d7a8a4dddb221301\",\"de\",\"Videoquelle\"],[\"txt_d7a8a4dddb221301\",\"ja\",\"動画ソース\"],[\"txt_d7a8a4dddb221301\",\"ko\",\"영상 소스\"],[\"txt_d48cc52117f4d68b\",\"fr\",\"italien\"],[\"txt_d48cc52117f4d68b\",\"es\",\"italiano\"],[\"txt_d48cc52117f4d68b\",\"pt\",\"italiano\"],[\"txt_d48cc52117f4d68b\",\"de\",\"Italienisch\"],[\"txt_d48cc52117f4d68b\",\"ja\",\"イタリア語\"],[\"txt_d48cc52117f4d68b\",\"ko\",\"이탈리아 사람\"],[\"txt_ae185e6af80ec81e\",\"fr\",\"suédois\"],[\"txt_ae185e6af80ec81e\",\"es\",\"sueco\"],[\"txt_ae185e6af80ec81e\",\"pt\",\"sueco\"],[\"txt_ae185e6af80ec81e\",\"de\",\"Schwedisch\"],[\"txt_ae185e6af80ec81e\",\"ja\",\"スウェーデン語\"],[\"txt_ae185e6af80ec81e\",\"ko\",\"스웨덴어\"],[\"txt_81ecf2d4386b8e84\",\"fr\",\"Continuer\"],[\"txt_81ecf2d4386b8e84\",\"es\",\"Continuar\"],[\"txt_81ecf2d4386b8e84\",\"pt\",\"Continuar\"],[\"txt_81ecf2d4386b8e84\",\"de\",\"Weitermachen\"],[\"txt_81ecf2d4386b8e84\",\"ja\",\"続く\"],[\"txt_81ecf2d4386b8e84\",\"ko\",\"계속하다\"],[\"txt_9d2d00982edafabb\",\"fr\",\"turc\"],[\"txt_9d2d00982edafabb\",\"es\",\"turco\"],[\"txt_9d2d00982edafabb\",\"pt\",\"turco\"],[\"txt_9d2d00982edafabb\",\"de\",\"Türkisch\"],[\"txt_9d2d00982edafabb\",\"ja\",\"トルコ語\"],[\"txt_9d2d00982edafabb\",\"ko\",\"터키어\"],[\"txt_b884fa76bfc55429\",\"fr\",\"arabe\"],[\"txt_b884fa76bfc55429\",\"es\",\"árabe\"],[\"txt_b884fa76bfc55429\",\"pt\",\"árabe\"],[\"txt_b884fa76bfc55429\",\"de\",\"Arabisch\"],[\"txt_b884fa76bfc55429\",\"ja\",\"アラビア語\"],[\"txt_b884fa76bfc55429\",\"ko\",\"아라비아 말\"],[\"txt_635294187a8510e6\",\"fr\",\"TRAITEMENT\"],[\"txt_635294187a8510e6\",\"es\",\"TRATAMIENTO\"],[\"txt_635294187a8510e6\",\"pt\",\"PROCESSAMENTO\"],[\"txt_635294187a8510e6\",\"de\",\"VERARBEITUNG\"],[\"txt_635294187a8510e6\",\"ja\",\"処理\"],[\"txt_635294187a8510e6\",\"ko\",\"처리 중\"],[\"txt_4de430b40c94e903\",\"fr\",\"Résoudre\"],[\"txt_4de430b40c94e903\",\"es\",\"Resolver\"],[\"txt_4de430b40c94e903\",\"pt\",\"Resolver\"],[\"txt_4de430b40c94e903\",\"de\",\"Lösen\"],[\"txt_4de430b40c94e903\",\"ja\",\"解決する\"],[\"txt_4de430b40c94e903\",\"ko\",\"해결하다\"],[\"txt_ffa721bb6aa3128d\",\"fr\",\"Recherche...\"],[\"txt_ffa721bb6aa3128d\",\"es\",\"Buscar...\"],[\"txt_ffa721bb6aa3128d\",\"pt\",\"Procurar...\"],[\"txt_ffa721bb6aa3128d\",\"de\",\"Suchen...\"],[\"txt_ffa721bb6aa3128d\",\"ja\",\"検索...\"],[\"txt_ffa721bb6aa3128d\",\"ko\",\"찾다...\"],[\"txt_df7b3f29f38ae8ec\",\"fr\",\"Traitement des performances\"],[\"txt_df7b3f29f38ae8ec\",\"es\",\"Procesamiento del rendimiento\"],[\"txt_df7b3f29f38ae8ec\",\"pt\",\"Processamento de desempenho\"],[\"txt_df7b3f29f38ae8ec\",\"de\",\"Leistungsverarbeitung\"],[\"txt_df7b3f29f38ae8ec\",\"ja\",\"パフォーマンス処理\"],[\"txt_df7b3f29f38ae8ec\",\"ko\",\"성능 처리\"],[\"txt_eadeb3a807d7478a\",\"fr\",\"En ligne\"],[\"txt_eadeb3a807d7478a\",\"es\",\"En línea\"],[\"txt_eadeb3a807d7478a\",\"pt\",\"On-line\"],[\"txt_eadeb3a807d7478a\",\"de\",\"Online\"],[\"txt_eadeb3a807d7478a\",\"ja\",\"オンライン\"],[\"txt_eadeb3a807d7478a\",\"ko\",\"온라인\"],[\"txt_6fb266bc89ae9dd4\",\"fr\",\"japonais\"],[\"txt_6fb266bc89ae9dd4\",\"es\",\"japonés\"],[\"txt_6fb266bc89ae9dd4\",\"pt\",\"Japonês\"],[\"txt_6fb266bc89ae9dd4\",\"de\",\"Japanisch\"],[\"txt_6fb266bc89ae9dd4\",\"ja\",\"日本語\"],[\"txt_6fb266bc89ae9dd4\",\"ko\",\"일본어\"],[\"txt_703559715c99573a\",\"fr\",\"Saisissez le texte à transformer en parole\"],[\"txt_703559715c99573a\",\"es\",\"Introduce el texto que deseas convertir en voz.\"],[\"txt_703559715c99573a\",\"pt\",\"Digite o texto que deseja transformar em fala.\"],[\"txt_703559715c99573a\",\"de\",\"Geben Sie den Text ein, der in Sprache umgewandelt werden soll.\"],[\"txt_703559715c99573a\",\"ja\",\"音声に変換するテキストを入力してください\"],[\"txt_703559715c99573a\",\"ko\",\"음성으로 변환할 텍스트를 입력하세요.\"],[\"txt_5eaee60bc1bf5897\",\"fr\",\"Saisissez votre message...\"],[\"txt_5eaee60bc1bf5897\",\"es\",\"Escribe tu mensaje...\"],[\"txt_5eaee60bc1bf5897\",\"pt\",\"Digite sua mensagem...\"],[\"txt_5eaee60bc1bf5897\",\"de\",\"Geben Sie Ihre Nachricht ein...\"],[\"txt_5eaee60bc1bf5897\",\"ja\",\"メッセージを入力してください...\"],[\"txt_5eaee60bc1bf5897\",\"ko\",\"메시지를 입력하세요...\"],[\"txt_8c3fbe096dee6a1e\",\"fr\",\"Mes informations de carte de crédit sont-elles protégées ?\"],[\"txt_8c3fbe096dee6a1e\",\"es\",\"¿Se mantienen seguros los datos de mi tarjeta de crédito?\"],[\"txt_8c3fbe096dee6a1e\",\"pt\",\"Os dados do meu cartão de crédito estão seguros?\"],[\"txt_8c3fbe096dee6a1e\",\"de\",\"Werden meine Kreditkartendaten sicher aufbewahrt?\"],[\"txt_8c3fbe096dee6a1e\",\"ja\",\"私のクレジットカード情報は安全に保管されていますか？\"],[\"txt_8c3fbe096dee6a1e\",\"ko\",\"내 신용카드 정보는 안전하게 보관되나요?\"],[\"txt_05d340d5ab9891a7\",\"fr\",\"Générer le même changement de voix IA avec une voix différente\"],[\"txt_05d340d5ab9891a7\",\"es\",\"Genera el mismo cambio de voz de IA con una voz diferente.\"],[\"txt_05d340d5ab9891a7\",\"pt\",\"Gere a mesma mudança de voz por IA com uma voz diferente.\"],[\"txt_05d340d5ab9891a7\",\"de\",\"Erzeugen Sie die gleiche KI-Stimmveränderung mit einer anderen Stimme\"],[\"txt_05d340d5ab9891a7\",\"ja\",\"同じAI音声変換を別の声で生成する\"],[\"txt_05d340d5ab9891a7\",\"ko\",\"다른 목소리로 동일한 AI 음성 변환을 생성합니다.\"],[\"txt_3736464cf8d6fa08\",\"fr\",\"Soutien\"],[\"txt_3736464cf8d6fa08\",\"es\",\"Apoyo\"],[\"txt_3736464cf8d6fa08\",\"pt\",\"Apoiar\"],[\"txt_3736464cf8d6fa08\",\"de\",\"Unterstützung\"],[\"txt_3736464cf8d6fa08\",\"ja\",\"サポート\"],[\"txt_3736464cf8d6fa08\",\"ko\",\"지원하다\"],[\"txt_75a27f43413e02c5\",\"fr\",\"Français\"],[\"txt_75a27f43413e02c5\",\"es\",\"Francés\"],[\"txt_75a27f43413e02c5\",\"pt\",\"Francês\"],[\"txt_75a27f43413e02c5\",\"de\",\"Französisch\"],[\"txt_75a27f43413e02c5\",\"ja\",\"フランス語\"],[\"txt_75a27f43413e02c5\",\"ko\",\"프랑스 국민\"],[\"txt_e2c6909e5f0c47a8\",\"fr\",\"Se connecter à mon compte\"],[\"txt_e2c6909e5f0c47a8\",\"es\",\"Iniciar sesión en la cuenta\"],[\"txt_e2c6909e5f0c47a8\",\"pt\",\"Faça login na conta\"],[\"txt_e2c6909e5f0c47a8\",\"de\",\"Anmelden\"],[\"txt_e2c6909e5f0c47a8\",\"ja\",\"アカウントにログイン\"],[\"txt_e2c6909e5f0c47a8\",\"ko\",\"로그인 계정\"],[\"txt_205b3e04ad286caa\",\"fr\",\"Vous avez déjà un compte ?\"],[\"txt_205b3e04ad286caa\",\"es\",\"¿Ya tienes una cuenta?\"],[\"txt_205b3e04ad286caa\",\"pt\",\"Já tem uma conta?\"],[\"txt_205b3e04ad286caa\",\"de\",\"Sie haben bereits ein Konto?\"],[\"txt_205b3e04ad286caa\",\"ja\",\"既にアカウントをお持ちですか？\"],[\"txt_205b3e04ad286caa\",\"ko\",\"이미 계정이 있으신가요?\"],[\"txt_85186a61e0d55bac\",\"fr\",\"Vidéo\"],[\"txt_85186a61e0d55bac\",\"es\",\"Video\"],[\"txt_85186a61e0d55bac\",\"pt\",\"Vídeo\"],[\"txt_85186a61e0d55bac\",\"de\",\"Video\"],[\"txt_85186a61e0d55bac\",\"ja\",\"ビデオ\"],[\"txt_85186a61e0d55bac\",\"ko\",\"동영상\"],[\"txt_04fd9f045d3f913f\",\"fr\",\"L'assistance est en train de rédiger...\"],[\"txt_04fd9f045d3f913f\",\"es\",\"El soporte está escribiendo...\"],[\"txt_04fd9f045d3f913f\",\"pt\",\"A equipe de suporte está digitando...\"],[\"txt_04fd9f045d3f913f\",\"de\",\"Der Support tippt gerade...\"],[\"txt_04fd9f045d3f913f\",\"ja\",\"サポートが入力中です...\"],[\"txt_04fd9f045d3f913f\",\"ko\",\"지원 담당자가 입력 중입니다...\"],[\"txt_5273182be44be9e0\",\"fr\",\"VOTRE SOLDE : 1 250\"],[\"txt_5273182be44be9e0\",\"es\",\"TU SALDO: 1.250\"],[\"txt_5273182be44be9e0\",\"pt\",\"SEU SALDO: 1.250\"],[\"txt_5273182be44be9e0\",\"de\",\"IHR STAND: 1.250\"],[\"txt_5273182be44be9e0\",\"ja\",\"残高：1,250\"],[\"txt_5273182be44be9e0\",\"ko\",\"잔액: 1,250\"],[\"txt_c7eb080b96e244df\",\"fr\",\"malais\"],[\"txt_c7eb080b96e244df\",\"es\",\"malayo\"],[\"txt_c7eb080b96e244df\",\"pt\",\"malaio\"],[\"txt_c7eb080b96e244df\",\"de\",\"malaiisch\"],[\"txt_c7eb080b96e244df\",\"ja\",\"マレー語\"],[\"txt_c7eb080b96e244df\",\"ko\",\"말레이 사람\"],[\"txt_e5cc64e2da5362a2\",\"fr\",\"Bénéficiez d'une expérience personnalisée avec un contenu adapté à votre style vocal d'IA.\"],[\"txt_e5cc64e2da5362a2\",\"es\",\"Obtén una experiencia personalizada con contenido adaptado a tu estilo de voz de IA.\"],[\"txt_e5cc64e2da5362a2\",\"pt\",\"Tenha uma experiência personalizada com conteúdo adaptado ao seu estilo de voz de IA.\"],[\"txt_e5cc64e2da5362a2\",\"de\",\"Erhalten Sie ein personalisiertes Erlebnis mit Inhalten, die auf Ihren KI-Sprachstil zugeschnitten sind.\"],[\"txt_e5cc64e2da5362a2\",\"ja\",\"あなたのAI音声スタイルに合わせたコンテンツで、パーソナライズされた体験をお楽しみください。\"],[\"txt_e5cc64e2da5362a2\",\"ko\",\"사용자의 AI 음성 스타일에 맞춰 맞춤 제작된 콘텐츠로 개인화된 경험을 누리세요.\"],[\"txt_7477f6ebbf033d37\",\"fr\",\"Audio HD\"],[\"txt_7477f6ebbf033d37\",\"es\",\"Audio HD\"],[\"txt_7477f6ebbf033d37\",\"pt\",\"Áudio HD\"],[\"txt_7477f6ebbf033d37\",\"de\",\"Audio HD\"],[\"txt_7477f6ebbf033d37\",\"ja\",\"オーディオHD\"],[\"txt_7477f6ebbf033d37\",\"ko\",\"오디오 HD\"],[\"txt_051c6946dbac44cf\",\"fr\",\"Comment puis-je annuler mon abonnement ?\"],[\"txt_051c6946dbac44cf\",\"es\",\"¿Cómo cancelo mi suscripción?\"],[\"txt_051c6946dbac44cf\",\"pt\",\"Como faço para cancelar minha assinatura?\"],[\"txt_051c6946dbac44cf\",\"de\",\"Wie kann ich mein Abonnement kündigen?\"],[\"txt_051c6946dbac44cf\",\"ja\",\"定期購読を解約するにはどうすればよいですか？\"],[\"txt_051c6946dbac44cf\",\"ko\",\"구독을 취소하려면 어떻게 해야 하나요?\"],[\"txt_15361efa1eef6aee\",\"fr\",\"Commencer\"],[\"txt_15361efa1eef6aee\",\"es\",\"Comience\"],[\"txt_15361efa1eef6aee\",\"pt\",\"Comece agora\"],[\"txt_15361efa1eef6aee\",\"de\",\"Los geht's\"],[\"txt_15361efa1eef6aee\",\"ja\",\"さあ始めましょう\"],[\"txt_15361efa1eef6aee\",\"ko\",\"시작하기\"],[\"txt_a30c12014e955946\",\"fr\",\"russe\"],[\"txt_a30c12014e955946\",\"es\",\"ruso\"],[\"txt_a30c12014e955946\",\"pt\",\"russo\"],[\"txt_a30c12014e955946\",\"de\",\"Russisch\"],[\"txt_a30c12014e955946\",\"ja\",\"ロシア\"],[\"txt_a30c12014e955946\",\"ko\",\"러시아인\"],[\"txt_7611ae363fb3ad11\",\"fr\",\"Vos créations apparaîtront ici.\"],[\"txt_7611ae363fb3ad11\",\"es\",\"Tus creaciones aparecerán aquí.\"],[\"txt_7611ae363fb3ad11\",\"pt\",\"Suas criações aparecerão aqui.\"],[\"txt_7611ae363fb3ad11\",\"de\",\"Ihre Kreationen werden hier erscheinen.\"],[\"txt_7611ae363fb3ad11\",\"ja\",\"あなたの作品はここに表示されます。\"],[\"txt_7611ae363fb3ad11\",\"ko\",\"여러분이 만든 작품들이 여기에 표시됩니다.\"],[\"txt_63d040e37887f17e\",\"fr\",\"Aujourd'hui\"],[\"txt_63d040e37887f17e\",\"es\",\"Hoy\"],[\"txt_63d040e37887f17e\",\"pt\",\"Hoje\"],[\"txt_63d040e37887f17e\",\"de\",\"Heute\"],[\"txt_63d040e37887f17e\",\"ja\",\"今日\"],[\"txt_63d040e37887f17e\",\"ko\",\"오늘\"],[\"txt_fea8af66010f0fb7\",\"fr\",\"Clonez votre voix\"],[\"txt_fea8af66010f0fb7\",\"es\",\"Clona tu voz\"],[\"txt_fea8af66010f0fb7\",\"pt\",\"Clone sua voz\"],[\"txt_fea8af66010f0fb7\",\"de\",\"Klonen Sie Ihre Stimme\"],[\"txt_fea8af66010f0fb7\",\"ja\",\"自分の声をクローンする\"],[\"txt_fea8af66010f0fb7\",\"ko\",\"당신의 목소리를 복제하세요\"],[\"txt_05b5a4358c87c0f4\",\"fr\",\"Continuez avec Apple\"],[\"txt_05b5a4358c87c0f4\",\"es\",\"Continuar con Apple\"],[\"txt_05b5a4358c87c0f4\",\"pt\",\"Continue com a Apple\"],[\"txt_05b5a4358c87c0f4\",\"de\",\"Weiter mit Apple\"],[\"txt_05b5a4358c87c0f4\",\"ja\",\"Appleで続行\"],[\"txt_05b5a4358c87c0f4\",\"ko\",\"Apple에서 계속 진행하세요\"],[\"txt_1d707488ea5b1812\",\"fr\",\"Conditions d'utilisation\"],[\"txt_1d707488ea5b1812\",\"es\",\"Condiciones de servicio\"],[\"txt_1d707488ea5b1812\",\"pt\",\"Termos de Serviço\"],[\"txt_1d707488ea5b1812\",\"de\",\"Nutzungsbedingungen\"],[\"txt_1d707488ea5b1812\",\"ja\",\"利用規約\"],[\"txt_1d707488ea5b1812\",\"ko\",\"서비스 약관\"],[\"txt_08e6bd98452e6bb9\",\"fr\",\"Audio\"],[\"txt_08e6bd98452e6bb9\",\"es\",\"Audio\"],[\"txt_08e6bd98452e6bb9\",\"pt\",\"Áudio\"],[\"txt_08e6bd98452e6bb9\",\"de\",\"Audio\"],[\"txt_08e6bd98452e6bb9\",\"ja\",\"オーディオ\"],[\"txt_08e6bd98452e6bb9\",\"ko\",\"오디오\"],[\"txt_c98b103772de63f4\",\"fr\",\"finlandais\"],[\"txt_c98b103772de63f4\",\"es\",\"finlandés\"],[\"txt_c98b103772de63f4\",\"pt\",\"finlandês\"],[\"txt_c98b103772de63f4\",\"de\",\"finnisch\"],[\"txt_c98b103772de63f4\",\"ja\",\"フィンランド語\"],[\"txt_c98b103772de63f4\",\"ko\",\"핀란드어\"],[\"txt_e24c974413f3f66a\",\"fr\",\"MEILLEUR RAPPORT QUALITÉ-PRIX\"],[\"txt_e24c974413f3f66a\",\"es\",\"LA MEJOR RELACIÓN CALIDAD-PRECIO\"],[\"txt_e24c974413f3f66a\",\"pt\",\"MELHOR CUSTO-BENEFÍCIO\"],[\"txt_e24c974413f3f66a\",\"de\",\"BESTES PREIS-LEISTUNGS-VERHÄLTNIS\"],[\"txt_e24c974413f3f66a\",\"ja\",\"最高の価値\"],[\"txt_e24c974413f3f66a\",\"ko\",\"최고의 가성비\"],[\"txt_ecfc86f71872e232\",\"fr\",\"Obtenez plus de crédits\"],[\"txt_ecfc86f71872e232\",\"es\",\"Obtén más créditos\"],[\"txt_ecfc86f71872e232\",\"pt\",\"Obtenha mais créditos\"],[\"txt_ecfc86f71872e232\",\"de\",\"Mehr Guthaben erhalten\"],[\"txt_ecfc86f71872e232\",\"ja\",\"クレジットをもっと獲得しよう\"],[\"txt_ecfc86f71872e232\",\"ko\",\"크레딧 더 받기\"],[\"txt_321c03399a143242\",\"fr\",\"Créer un compte\"],[\"txt_321c03399a143242\",\"es\",\"Crear una cuenta\"],[\"txt_321c03399a143242\",\"pt\",\"Criar uma conta\"],[\"txt_321c03399a143242\",\"de\",\"Benutzerkonto erstellen\"],[\"txt_321c03399a143242\",\"ja\",\"アカウントを作成する\"],[\"txt_321c03399a143242\",\"ko\",\"계정 생성\"],[\"txt_81353fe8cbd1341d\",\"fr\",\"Les paiements sont traités via vos comptes App Store, où vous avez déjà enregistré vos informations de paiement.\"],[\"txt_81353fe8cbd1341d\",\"es\",\"Los pagos se procesan a través de tus cuentas de App Store, donde ya has registrado tus datos de pago.\"],[\"txt_81353fe8cbd1341d\",\"pt\",\"Os pagamentos são processados ​​através das suas contas da App Store, onde você já registrou seus dados de pagamento.\"],[\"txt_81353fe8cbd1341d\",\"de\",\"Die Zahlungen werden über Ihre App-Store-Konten abgewickelt, wo Sie Ihre Zahlungsdaten bereits registriert haben.\"],[\"txt_81353fe8cbd1341d\",\"ja\",\"お支払いは、お客様が既に支払い情報を登録済みのApp Storeアカウントを通じて処理されます。\"],[\"txt_81353fe8cbd1341d\",\"ko\",\"결제는 이미 결제 정보를 등록해 놓으신 앱스토어 계정을 통해 처리됩니다.\"],[\"txt_0312976fe9da5951\",\"fr\",\"Bouton\"],[\"txt_0312976fe9da5951\",\"es\",\"Botón\"],[\"txt_0312976fe9da5951\",\"pt\",\"Botão\"],[\"txt_0312976fe9da5951\",\"de\",\"Taste\"],[\"txt_0312976fe9da5951\",\"ja\",\"ボタン\"],[\"txt_0312976fe9da5951\",\"ko\",\"단추\"],[\"txt_6b61f8abf89586be\",\"fr\",\"hébreu\"],[\"txt_6b61f8abf89586be\",\"es\",\"hebreo\"],[\"txt_6b61f8abf89586be\",\"pt\",\"hebraico\"],[\"txt_6b61f8abf89586be\",\"de\",\"hebräisch\"],[\"txt_6b61f8abf89586be\",\"ja\",\"ヘブライ語\"],[\"txt_6b61f8abf89586be\",\"ko\",\"헤브라이 사람\"],[\"txt_c0672135930a14f0\",\"fr\",\"Bibliothèque\"],[\"txt_c0672135930a14f0\",\"es\",\"Biblioteca\"],[\"txt_c0672135930a14f0\",\"pt\",\"Biblioteca\"],[\"txt_c0672135930a14f0\",\"de\",\"Bibliothek\"],[\"txt_c0672135930a14f0\",\"ja\",\"図書館\"],[\"txt_c0672135930a14f0\",\"ko\",\"도서관\"],[\"txt_f0561c87ea5f069e\",\"fr\",\"Activer les notifications\"],[\"txt_f0561c87ea5f069e\",\"es\",\"Habilitar notificaciones\"],[\"txt_f0561c87ea5f069e\",\"pt\",\"Ativar notificações\"],[\"txt_f0561c87ea5f069e\",\"de\",\"Benachrichtigungen aktivieren\"],[\"txt_f0561c87ea5f069e\",\"ja\",\"通知を有効にする\"],[\"txt_f0561c87ea5f069e\",\"ko\",\"알림 활성화\"],[\"txt_3e84f6c8e798ab63\",\"fr\",\"Espagnol\"],[\"txt_3e84f6c8e798ab63\",\"es\",\"Español\"],[\"txt_3e84f6c8e798ab63\",\"pt\",\"Espanhol\"],[\"txt_3e84f6c8e798ab63\",\"de\",\"Spanisch\"],[\"txt_3e84f6c8e798ab63\",\"ja\",\"スペイン語\"],[\"txt_3e84f6c8e798ab63\",\"ko\",\"스페인어\"],[\"txt_5b4abc92ede53bc7\",\"fr\",\"Hier\"],[\"txt_5b4abc92ede53bc7\",\"es\",\"Ayer\"],[\"txt_5b4abc92ede53bc7\",\"pt\",\"Ontem\"],[\"txt_5b4abc92ede53bc7\",\"de\",\"Gestern\"],[\"txt_5b4abc92ede53bc7\",\"ja\",\"昨日\"],[\"txt_5b4abc92ede53bc7\",\"ko\",\"어제\"],[\"txt_b6b268120592dc53\",\"fr\",\"hindi\"],[\"txt_b6b268120592dc53\",\"es\",\"hindi\"],[\"txt_b6b268120592dc53\",\"pt\",\"hindi\"],[\"txt_b6b268120592dc53\",\"de\",\"Hindi\"],[\"txt_b6b268120592dc53\",\"ja\",\"ヒンディー語\"],[\"txt_b6b268120592dc53\",\"ko\",\"힌디 어\"],[\"txt_efcf950b3cc4fc3b\",\"fr\",\"Langue\"],[\"txt_efcf950b3cc4fc3b\",\"es\",\"Idioma\"],[\"txt_efcf950b3cc4fc3b\",\"pt\",\"Linguagem\"],[\"txt_efcf950b3cc4fc3b\",\"de\",\"Sprache\"],[\"txt_efcf950b3cc4fc3b\",\"ja\",\"言語\"],[\"txt_efcf950b3cc4fc3b\",\"ko\",\"언어\"],[\"txt_cae799b026a32126\",\"fr\",\"Conditions d'utilisation\"],[\"txt_cae799b026a32126\",\"es\",\"Condiciones de uso\"],[\"txt_cae799b026a32126\",\"pt\",\"Termos de uso\"],[\"txt_cae799b026a32126\",\"de\",\"Nutzungsbedingungen\"],[\"txt_cae799b026a32126\",\"ja\",\"利用規約\"],[\"txt_cae799b026a32126\",\"ko\",\"이용약관\"],[\"txt_7328861264685b69\",\"fr\",\"Transformez votre voix en celle de n'importe quelle célébrité ou personnage. Clonez-la. Générez du contenu HD. En quelques secondes.\"],[\"txt_7328861264685b69\",\"es\",\"Transforma tu voz en la de cualquier celebridad o personaje. Clónala. Genera contenido en alta definición. En segundos.\"],[\"txt_7328861264685b69\",\"pt\",\"Transforme sua voz na de qualquer celebridade ou personagem. Clone-a. Gere conteúdo em HD. Em segundos.\"],[\"txt_7328861264685b69\",\"de\",\"Verwandle deine Stimme in die Stimme eines beliebigen Prominenten oder einer beliebigen Figur. Klon sie. Erstelle HD-Inhalte. In Sekundenschnelle.\"],[\"txt_7328861264685b69\",\"ja\",\"あなたの声をあらゆる有名人やキャラクターの声に変身させましょう。クローンを作成したり、HDコンテンツを生成したりできます。わずか数秒で。\"],[\"txt_7328861264685b69\",\"ko\",\"당신의 목소리를 어떤 유명인이나 캐릭터로든 바꿔보세요. 복제도 가능하고, 고화질 콘텐츠를 제작할 수도 있습니다. 단 몇 초 만에!\"]]",
     "navbar.background": "#EEEEEE",
     "navbar.button_margin": "10",
     "navbar.button_radius": "8",

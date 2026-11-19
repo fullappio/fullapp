@@ -768,6 +768,10 @@ fn input_value(input: &Input, p: Option<&Project>, rt: &Runtime, viewport: Vec2,
     if let Some(b) = &input.variable { evaluate(b, p, rt, viewport, dark) } else { Some(rt.resolve(&input.value)) }
 }
 
+/// The name of a Custom Code Expression binding written in `code_expr` (its `expression` argument), its other arguments
+/// the variables it reads: an import's generated list (FlutterFlow's filtered, sorted or conditional list values).
+pub const CODE: &str = "__code";
+
 pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, dark: bool) -> Option<String> {
     let arg = |key: &str| b.args.get(key).and_then(|v| input_value(v, p, rt, viewport, dark));
     let num = |key: &str, default: f64| arg(key).and_then(|v| v.parse::<f64>().ok()).unwrap_or(default);
@@ -854,13 +858,20 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
             "Current Route Path" => p.and_then(|p| p.pages.iter().find(|p| b.page == Some(p.id)).or_else(|| p.pages.first()).map(|p| p.route.clone())),
             _ => rt.constants.get(&format!("global.{}", b.name)).cloned(),
         },
-        Source::Internationalization => p.map(|p| crate::settings::get(p, "lang.preview", &crate::settings::get(p, "lang.default", "en"))),
+        Source::Internationalization => p.map(crate::localization::shown_language),
         Source::RemoteConfig => rt.constants.get(&format!("remote.{}", b.name)).cloned().or_else(|| p.and_then(|p| p.remote_config.iter().find(|v| v.name == b.name).map(|v| v.default.clone()))),
         Source::RevenueCat => rt.constants.get(&format!("revenuecat.{}", b.name)).cloned(),
         Source::Random => random_value(b, rt),
         Source::InlineFunction | Source::CustomExpression => {
             if b.name == "__comparison" {
                 return expression(&format!("left {} right", arg("operator")?), &BTreeMap::from([("left".into(), arg("left")?), ("right".into(), arg("right")?)]));
+            }
+            if b.name == CODE {
+                // A code expression over variables (an import's generated list: `code_expr`), each argument a variable.
+                let source = b.args.get("expression").map(|v| v.value.clone())?;
+                let vars: std::collections::HashMap<String, String> = b.args.iter().filter(|(k, _)| k.as_str() != "expression")
+                    .map(|(k, v)| (k.clone(), input_value(v, p, rt, viewport, dark).unwrap_or_default())).collect();
+                return crate::code_expr::parse(&source).ok().and_then(|e| crate::code_expr::eval(&e, &vars));
             }
             let vars: BTreeMap<_, _> = b.args.iter().filter(|(k, _)| k.as_str() != "expression").filter_map(|(k, v)| input_value(v, p, rt, viewport, dark).map(|value| (k.clone(), value))).collect();
             expression(arg("expression")?.as_str(), &vars)
@@ -1023,6 +1034,12 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         Source::CustomFunction => {
             let args = project.custom_code.iter().find(|f| f.category == "Functions" && f.name == b.name).map(|f| f.parameters.iter().map(|p| arg(&p.name)).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             format!("functions.{}({args})", b.name)
+        }
+        Source::InlineFunction | Source::CustomExpression if b.name == CODE => {
+            let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
+            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {key} = {};", literal(value, project))).collect::<Vec<_>>().join(" ");
+            let code = crate::code_expr::parse(source).map(|e| crate::code_expr::dart_dynamic(&e)).unwrap_or_else(|_| "null".into());
+            format!("(() {{ {declarations} return ({code}); }})()")
         }
         Source::InlineFunction | Source::CustomExpression => {
             if b.name == "__comparison" {

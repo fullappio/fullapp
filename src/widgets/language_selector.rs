@@ -188,7 +188,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let (width, height) = reserved::dims(cx, p);
     let codes = crate::localization::codes(cx.project);
     let default = crate::settings::get(cx.project, "lang.default", "en").replace('-', "_");
-    let preview = crate::settings::get(cx.project, "lang.preview", &default).replace('-', "_");
+    let preview = crate::localization::shown_language(cx.project).replace('-', "_");
     // The language picked in the preview's menu (`RtVal.sel`, an index of `codes`), else the Display Language.
     let picked = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).filter(|_| cx.preview()).and_then(|i| codes.get(i).cloned());
     let code = picked.or_else(|| [preview, default].into_iter().find(|c| codes.contains(c))).unwrap_or_else(|| codes[0].clone());

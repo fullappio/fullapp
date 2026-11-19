@@ -193,6 +193,9 @@ pub struct Preview {
     pub menu_search: String,
     /// A Tooltip showing: its widget and when it hides.
     pub tooltip: Option<(u64, f64)>,
+    /// The app's language once Set App Language or a Language Selector changed it (the app's `setAppLanguage`); the
+    /// translated texts follow it (`localization::set_running_language`).
+    pub language: Option<String>,
 }
 
 pub struct NewProjectDialog {
@@ -1525,6 +1528,7 @@ impl FlowApp {
             from: None,
             next_nav: None,
             reorder: None,
+            language: None,
         };
         if let Some(p) = self.project.page(first) {
             pv.queue.extend(p.on_load.iter().cloned());
@@ -2331,6 +2335,7 @@ impl FlowApp {
             self.shortcuts(ctx);
         }
         self.run_preview_actions(ctx);
+        crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
 
         // Import completed generations even when the person has returned to the home page.
         let imported = crate::ai_builder::apply_pending(self);

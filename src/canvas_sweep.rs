@@ -656,8 +656,18 @@ fn the_real_vocostar_exports_dart_that_compiles() {
     let animated_inside = |code: &str| code.lines().collect::<Vec<_>>().windows(2).any(|w| w[0].contains("FFAnimatedWidget(") && w[1].trim_start().starts_with("Expanded("));
     assert!(!animated_inside(&onboard), "{onboard}");
     // The FAQ headers in their own style: Display Small, 16, Secondary Text, w400, 10 above and below.
-    assert!(support.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text('How do I cancel my subscription ?', style: FlutterFlowTheme.of(context).displaySmall.override("), "{support}");
+    assert!(support.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_051c6946dbac44cf', fallback: 'How do I cancel my subscription ?', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override("), "{support}");
     assert!(support.contains("fontSize: 16.0") && support.contains("fontWeight: FontWeight.w400"));
+    // Its 7 languages, the texts translated (« Débloquez… » in French for the paywall), Set App Language on each row of the
+    // language page, the icons passed by name left untranslated.
+    let arb = |code: &str| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&file(&format!("l10n/app_{code}.arb"))).unwrap();
+    let key = crate::localization::key("Unlock premium features and exclusive content");
+    assert_eq!(arb("fr")[&key], "Débloquez des fonctionnalités premium et du contenu exclusif");
+    assert_eq!(arb("ko")[&key], "프리미엄 기능과 독점 콘텐츠를 이용하세요.");
+    for code in ["en", "es", "pt", "de", "ja"] { assert!(arb(code).contains_key(&key), "{code}"); }
+    let languages = file("settings_language_widget.dart");
+    for code in ["en", "fr", "es", "pt", "de", "ja", "ko"] { assert!(languages.contains(&format!("await setAppLanguage(context, '{code}');")), "{code}\n{languages}"); }
+    assert!(!arb("en").values().any(|v| v == "fas:language:f1ab"));
 }
 
 /// Un « Expanded » importé sous une ListView n'est plus écrit (Flutter : « Incorrect use of ParentDataWidget ») ; dans

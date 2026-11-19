@@ -2177,6 +2177,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                         } else {
                             v.sel = Some(*i);
                             picked = true;
+                            // A Language Selector sets the app's language (`setAppLanguage` in its onChanged).
+                            if k == Kind::LanguageSelector { pv.language = crate::localization::codes(&app.project).get(*i).cloned(); }
                         }
                         for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected) {
                             pv.queue.extend(f.actions.clone());

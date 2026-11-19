@@ -65,8 +65,18 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
                     | PlacePicker
                     | ChatPage
                     | ChatPreview
+                    | ProgressBar
             ) {
                 add(props.text(), format!("{location} / text"));
+            }
+            // A text passed to a component (VocoStar's headers and cards: translated in the original).
+            // Not an icon's name passed as text (VocoStar's ButtonSettings: « fas:language:f1ab », read by an Icon).
+            if node.kind == ComponentRef {
+                for (name, input) in &node.inspector.component_arguments {
+                    if input.variable.is_none() && input.ty == VarType::String && !names_an_icon(p, node.props.component(), name) {
+                        add(&input.value, format!("{location} / {name}"));
+                    }
+                }
             }
             if matches!(
                 node.kind,
@@ -107,6 +117,16 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
         }
     }
     found.into_values().collect()
+}
+
+/// Whether a component's parameter gives an icon (a widget of the component binds an icon to it).
+fn names_an_icon(p: &Project, component: u64, parameter: &str) -> bool {
+    let Some(c) = p.component(component) else { return false };
+    let mut found = false;
+    c.root.walk(&mut |n| {
+        found |= n.props.bindings.iter().any(|(key, b)| key.contains("icon") && b.source == crate::bindings::Source::ComponentParameter && b.name == parameter);
+    });
+    found
 }
 
 /// Unique placeholders, with whitespace normalized to match the generated runtime.
@@ -254,9 +274,24 @@ pub fn set_translation(p: &mut Project, key: &str, locale: &str, value: String) 
     crate::settings::set_rows(p, "lang.translations", &rows);
 }
 
+thread_local! {
+    static RUNNING: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The language the running preview switched to (Set App Language, a Language Selector), None outside it: the
+/// canvas shows its texts in it rather than in the Display Language.
+pub fn set_running_language(code: Option<String>) { RUNNING.with(|r| *r.borrow_mut() = code); }
+
+/// The language the canvas shows: the running preview's, else the Display Language, else the primary one.
+pub fn shown_language(p: &Project) -> String {
+    RUNNING.with(|r| r.borrow().clone()).unwrap_or_else(|| {
+        let default = crate::settings::get(p, "lang.default", "en");
+        crate::settings::get(p, "lang.preview", &default)
+    })
+}
+
 pub fn preview_text(p: &Project, text: &str) -> String {
-    let default = crate::settings::get(p, "lang.default", "en");
-    let locale = crate::settings::get(p, "lang.preview", &default);
+    let locale = shown_language(p);
     let source = SourceText {
         key: key(text),
         text: text.into(),

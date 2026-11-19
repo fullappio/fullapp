@@ -183,6 +183,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
                     format!("({}).toString()", crate::inspector::input_dart(input, project)),
                 Some(_) => crate::inspector::input_dart(input, project),
                 None if v.is_list => list_literal(v.ty, &input.value),
+                // A text: in the app's language (FFLocalizations) when the project is translated.
+                None if v.ty == VarType::String => crate::localization::expression(project, &input.value),
                 None => state_literal(v.ty, &input.value),
             }
         } else {
@@ -269,7 +271,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let value = n.inspector.component_arguments.get(&parameter.name)
             .and_then(|input| match &input.variable {
                 Some(_) if !cx.preview() && input.value.starts_with('[') && input.value.ends_with(']') => Some(input.value.clone()),
-                Some(binding) => crate::variable_sources::evaluate(binding, Some(project), cx.rt, cx.viewport(), cx.dark),
+                Some(binding) => {
+                    let value = crate::variable_sources::evaluate(binding, Some(project), cx.rt, cx.viewport(), cx.dark);
+                    // App state never set: the app's initial value (0 for a number), as for a widget's own bindings
+                    // (`BuildCx::resolved`): VocoStar's credits passed to ButtonSettingsLarge showed nothing.
+                    let unset = value.as_deref().is_none_or(|v| v.trim().is_empty());
+                    match project.app_state.iter().find(|v| v.name == binding.name) {
+                        Some(variable) if cx.preview() && unset && binding.source == crate::bindings::Source::AppState && binding.operation.is_empty() => Some(crate::render::initial_value(variable)),
+                        _ => value,
+                    }
+                }
                 None => Some(cx.rt.resolve(&input.value)),
             })
             .unwrap_or_else(|| parameter.default.clone());
