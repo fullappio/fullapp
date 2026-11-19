@@ -6,6 +6,7 @@
 //! - the outermost constant expression only (`const Padding(padding: EdgeInsets.all(8.0), child: Text('a'))`), a
 //!   `const` already inside it removed (`unnecessary_const`);
 //! - a list, set or map literal given as an argument of a constructor (`children: const [Spacer()]`);
+//! - a `Container` that only gives a size is a `SizedBox` (`sized_box_for_whitespace`, `sized_boxes`);
 //! - what is constant: numbers, strings without interpolation, `true`, `false`, `null`, enum values, static constants
 //!   (`FontWeight.w600`, `Icons.home`, `Colors.red`), constant constructors (`const_names.rs`, Flutter's and the
 //!   packages', then the project's own classes read from the export), literals of constants. Anything else (a
@@ -366,11 +367,30 @@ pub(crate) fn constants(known: &Known, src: &str) -> String {
     out
 }
 
+/// A `Container` that only gives a size (`width`, `height`, `child`, `key`) is a `SizedBox`
+/// (`sized_box_for_whitespace`): the same box, as Flutter lays out both (`BoxConstraints.tightFor`).
+pub(crate) fn sized_boxes(src: &str) -> String {
+    let t = tokens(src);
+    let mut out = String::with_capacity(src.len());
+    let mut at = 0;
+    for k in 0..t.toks.len() {
+        if t.ident(k) != Some("Container") || !t.is(k + 1, b'(') || (k > 0 && t.is(k - 1, b'.')) { continue; }
+        let items = t.items(k + 1);
+        let labels: Vec<&str> = items.iter().filter_map(|&(a, _)| t.ident(a).filter(|_| t.is(a + 1, b':'))).collect();
+        if labels.len() != items.len() || !labels.iter().any(|l| matches!(*l, "width" | "height")) || !labels.iter().all(|l| matches!(*l, "width" | "height" | "child" | "key")) { continue; }
+        out.push_str(&src[at..t.toks[k].start]);
+        out.push_str("SizedBox");
+        at = t.toks[k].end;
+    }
+    out.push_str(&src[at..]);
+    out
+}
+
 /// The step of `standard::finish`: every Dart file but the custom code and the translations gen-l10n makes.
 pub(crate) fn finish(files: &mut [CodeFile]) {
     let known = Known::of(files);
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
-        file.text = constants(&known, &file.text);
+        file.text = constants(&known, &sized_boxes(&file.text));
     }
 }
 
@@ -402,6 +422,12 @@ mod tests {
         assert_eq!(run("class T { const T({this.d = const Duration(seconds: 1)}); }"), "class T { const T({this.d = const Duration(seconds: 1)}); }");
         assert_eq!(run("f(d: c ? const Duration(minutes: 30) : Duration(seconds: 4))"), "f(d: c ? const Duration(minutes: 30) : const Duration(seconds: 4))");
         assert_eq!(run("W(effects: [<String, dynamic>{'a': 0, 'b': -1.0}], y: z)"), "W(effects: const [<String, dynamic>{'a': 0, 'b': -1.0}], y: z)");
+    }
+
+    #[test]
+    fn a_container_that_only_gives_a_size_is_a_sized_box() {
+        assert_eq!(sized_boxes("Container(width: 2.0, height: h, child: Container(color: c, child: x))"), "SizedBox(width: 2.0, height: h, child: Container(color: c, child: x))");
+        assert_eq!(sized_boxes("Container(child: x)"), "Container(child: x)");
     }
 
     #[test]
