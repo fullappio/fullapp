@@ -314,8 +314,15 @@ fn errors_of(project: &Project, files: &[crate::codegen::CodeFile], dir: &Path, 
         let path = relative.to_string_lossy().replace('\\', "/");
         let (Ok(line), Ok(column)) = (fields[4].parse::<usize>(), fields[5].parse::<usize>()) else { continue };
         let (source, shown) = match sources.get(&path) {
-            // The editor's line: the export leaves out some imports (`sources::exported_source`).
-            Some(f) => (Some(f.name.clone()), crate::sources::exported_lines(crate::codegen::Names::of(project), &f.source).get(line.wrapping_sub(1)).copied().unwrap_or(line)),
+            // The editor's line: the export leaves out or adds some imports (`sources::line_origins`).
+            Some(f) => {
+                let code = crate::sources::code_in_style(&crate::codegen::custom_rewrite::Rewriter::new(project), project, &f.source);
+                let origins = match texts.get(path.as_str()) {
+                    Some(exported) => crate::sources::line_origins(&code, exported),
+                    None => crate::sources::exported_lines(crate::codegen::Names::of(project), &code),
+                };
+                (Some(f.name.clone()), origins.get(line.wrapping_sub(1)).copied().unwrap_or(line))
+            }
             None if path.starts_with("lib/custom_code/") => (None, line),
             None => {
                 let text = texts.get(path.as_str()).and_then(|t| t.lines().nth(line.wrapping_sub(1))).unwrap_or("");
@@ -577,6 +584,11 @@ mod tests {
         let exported = crate::sources::exported_source(&crate::codegen::Names::FLUTTERFLOW, source);
         assert_eq!(exported.lines().nth(3), Some("  x;"));
         assert_eq!(crate::sources::exported_lines(&crate::codegen::Names::FLUTTERFLOW, source)[3], 5);
+        assert_eq!(crate::sources::line_origins(source, &exported)[3], 5);
+        // The standard style removes an unused import, adds one and says a line another way (codegen::standard).
+        let code = "import '/core/util.dart';\nimport '/core/app_theme.dart';\nimport 'package:flutter/material.dart';\n\nvoid f(BuildContext context) {\n  final s = AppState();\n  x;\n}\n";
+        let exported = "import 'package:flutter/material.dart';\nimport '/core/dates.dart';\n\nvoid f(BuildContext context) {\n  final s = AppState.instance;\n  x;\n}\n";
+        assert_eq!(crate::sources::line_origins(code, exported), vec![3, 3, 4, 5, 6, 7, 8]);
     }
 
     /// The texts the editor drew in a frame.

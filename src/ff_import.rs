@@ -30,6 +30,17 @@ pub struct Report {
     /// the rebuild doesn't model faithfully yet).
     pub actions: usize,
     pub actions_skipped: usize,
+    /// The custom code files rewritten with the standard names (codegen::custom_rewrite), with their changes; the
+    /// project keeps them too (`Project::code_rewrites`, shown when it is opened, with Undo).
+    pub code_rewrites: Vec<(String, Vec<String>)>,
+}
+
+impl Report {
+    /// « ; custom code in the standard names: 34 files (FFAppState() → AppState.instance…) » for the import's message.
+    pub fn code_summary(&self) -> String {
+        if self.code_rewrites.is_empty() { return String::new(); }
+        format!("; custom code said with the standard names in {} file{}", self.code_rewrites.len(), if self.code_rewrites.len() == 1 { "" } else { "s" })
+    }
 }
 
 // ---------------------------------------------------------------- the archive
@@ -1496,10 +1507,14 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     let files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
     // An archive this build wrote: read back whole, ids and every setting (crate::project_yaml_read).
     if crate::project_yaml_read::is_flowcraft(&files) {
-        let project = crate::project_yaml_read::read(&files)?;
+        let mut project = crate::project_yaml_read::read(&files)?;
         let mut widgets = 0;
         for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) { root.walk(&mut |_| widgets += 1); }
-        let report = Report { app_name: project.name.clone(), pages: project.pages.len(), components: project.components.len(), widgets, ..Default::default() };
+        // An archive written before the custom code said the standard names: as an older project file (format 6).
+        let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
+        let report = Report { app_name: project.name.clone(), pages: project.pages.len(), components: project.components.len(), widgets,
+            code_rewrites: rewritten.iter().map(|r| (r.name.clone(), r.changes.clone())).collect(), ..Default::default() };
+        project.code_rewrites.extend(rewritten);
         return Ok((project, report));
     }
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
@@ -1799,6 +1814,11 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     }
     icon_fonts(&mut project, &reader.assets);
     text_fonts(&mut project, &reader.assets);
+    // FlutterFlow's names in the custom code: the standard ones (PLAN_CODE_PROPRE.md phase 5), said in the report and
+    // kept in the project to be shown when it is opened (with Undo).
+    let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
+    reader.report.code_rewrites = rewritten.iter().map(|r| (r.name.clone(), r.changes.clone())).collect();
+    project.code_rewrites = rewritten;
     Ok((project, reader.report))
 }
 

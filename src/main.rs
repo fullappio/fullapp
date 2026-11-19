@@ -336,6 +336,7 @@ fn main() -> eframe::Result<()> {
                 if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
                 println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped);
                 if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
             }
             Err(e) => { eprintln!("{}: {e}", archive.display()); std::process::exit(1); }
         }
@@ -354,6 +355,7 @@ fn main() -> eframe::Result<()> {
                         println!("{}: {} — {} pages, {} components, {} widgets, {} values shown as [name], {} actions ({} left out){}", path.display(), r.app_name, r.pages, r.components, r.widgets, r.placeholders, r.actions, r.actions_skipped,
                             if save { format!(", {added} templates added") } else { String::new() });
                         if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                        for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
                     }
                     Err(e) => { eprintln!("{}: {e}", path.display()); std::process::exit(1); }
                 }

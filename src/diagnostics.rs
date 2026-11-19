@@ -80,6 +80,10 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
     for e in crate::code_check::known_errors(p) {
         v.push(Diagnostic { severity: Severity::Error, message: e.describe(), at: None, blocks_export: false, file: Some((e.path.clone(), e.line)) });
     }
+    // FlutterFlow's names left in the custom code (codegen::custom_rewrite): what to write instead, at its line.
+    for (_, path, line, message) in crate::codegen::custom_rewrite::project_leftovers(p) {
+        v.push(Diagnostic { severity: Severity::Warning, message: format!("{path}:{line}: {message}"), at: None, blocks_export: false, file: Some((path, line)) });
+    }
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
         if let Some(d) = v.iter_mut().find(|d| d.blocks_export && (d.at.is_none() || d.at == at) && d.message == message) {

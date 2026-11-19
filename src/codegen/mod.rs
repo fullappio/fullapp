@@ -6,6 +6,7 @@
 use crate::model::*;
 
 mod action_code;
+pub mod custom_rewrite;
 mod app_state;
 mod expr;
 mod files;

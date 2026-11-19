@@ -301,6 +301,9 @@ pub struct FlowApp {
     pub code_check: crate::code_check::Checker,
     pub versions: crate::versions::VersionsUi,
     pub page_overview: crate::page_overview::PageOverview,
+    /// The custom code the project's opening rewrote with the standard names (codegen::custom_rewrite): shown once
+    /// (dialogs::code_rewrites), Undo puts the old code back.
+    pub code_rewrite_notice: Vec<crate::codegen::custom_rewrite::Rewritten>,
 }
 
 pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String> {
@@ -488,6 +491,7 @@ impl FlowApp {
             code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
+            code_rewrite_notice: vec![],
         };
         if app.screenshot.is_some() {
             // A fixed, offline scene: the sample project open in the builder.
@@ -795,6 +799,8 @@ impl FlowApp {
         crate::extra::upgrade_data_tables(&mut p);
         crate::extra::upgrade_slidable_tiles(&mut p);
         crate::extra::sync_child_slots(&mut p);
+        // The custom code rewritten with the standard names (an older project, an import): said once, undoable.
+        let rewritten = std::mem::take(&mut p.code_rewrites);
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
         self.project = p;
         self.sync_status = crate::status_rules::SyncStatus::Synced;
@@ -814,6 +820,17 @@ impl FlowApp {
         self.story = Default::default();
         self.page_overview.close_for_project_change();
         self.view = View::Editor;
+        self.code_rewrite_notice.clear();
+        if !rewritten.is_empty() {
+            let mut before = self.project.clone();
+            for r in &rewritten {
+                if let Some(f) = before.custom_code.iter_mut().find(|f| f.name == r.name && f.category == r.category) { f.source = r.before.clone(); }
+            }
+            self.undo.push(before);
+            // Saved without the notice: shown once.
+            self.dirty_at = Some(self.time);
+            self.code_rewrite_notice = rewritten;
+        }
     }
 
     pub fn toast(&mut self, msg: impl Into<String>) {
@@ -2441,6 +2458,7 @@ impl FlowApp {
             }
         }
         crate::dialogs::new_project(self, ctx);
+        crate::dialogs::code_rewrites(self, ctx);
         crate::dart_preview::window(self, ctx);
         self.toasts_ui(ctx);
         crate::home_ai_progress::show(self, ctx);

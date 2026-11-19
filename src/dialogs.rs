@@ -373,6 +373,39 @@ pub fn logs(app: &mut FlowApp, ctx: &egui::Context) {
     app.show_logs = open;
 }
 
+/// The custom code the project's opening (or its import from FlutterFlow) said with the standard names
+/// (codegen::custom_rewrite): what changed, file by file, shown once; Undo puts the old code back.
+pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
+    if app.code_rewrite_notice.is_empty() || app.view != View::Editor {
+        return;
+    }
+    let (mut keep, mut undo) = (false, false);
+    egui::Modal::new(egui::Id::new("code-rewrites")).show(ctx, |ui| {
+        ui.set_width(620.0);
+        ui.label(RichText::new("Custom code updated to the standard names").size(18.0).strong());
+        ui.add_space(6.0);
+        let n = app.code_rewrite_notice.len();
+        ui.label(format!("{n} custom code file{} used FlutterFlow's names. {} now standard Flutter: AppState.instance, context.appColors, context.appTextStyles, AppLocalizations, /core/ imports. Strings and comments are unchanged. A call that couldn't be rewritten for certain is listed in the diagnostics with what to write.",
+            if n == 1 { "" } else { "s" }, if n == 1 { "It is" } else { "They are" }));
+        ui.add_space(8.0);
+        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            for r in &app.code_rewrite_notice {
+                ui.label(RichText::new(format!("{} ({})", r.name, r.category)).strong());
+                for change in &r.changes {
+                    ui.label(RichText::new(format!("    {change}")).monospace().color(MUTED));
+                }
+            }
+        });
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            if ui.button("Keep the new names").clicked() { keep = true; }
+            if ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
+        });
+    });
+    if undo { app.do_undo(); }
+    if keep || undo { app.code_rewrite_notice.clear(); }
+}
+
 // ---------------------------------------------------------------- code viewer
 
 const KEYWORDS: &[&str] = &[

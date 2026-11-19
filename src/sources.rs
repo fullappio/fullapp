@@ -647,21 +647,49 @@ fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
     ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:google_fonts/") || l.starts_with("import 'package:timeago/")
 }
 /// For each line of `exported_source(names, source)`, the line of `source` it comes from (1-based): an error the
-/// analyzer finds in the exported file is shown at its line in the editor.
+/// analyzer finds in the exported file is shown at its line in the editor. `source` is the code in the export's style
+/// (`code_in_style`, which keeps the lines).
 pub fn exported_lines(names: &crate::codegen::Names, source: &str) -> Vec<usize> {
     source.split_inclusive('\n').enumerate().filter(|(_, line)| !unresolved_import(names, line)).map(|(i, _)| i + 1).collect()
+}
+
+/// For each line of `exported` (the custom code file as the export wrote it, 1-based), the line of `code` (the file in
+/// the export's style, `code_in_style`) it comes from: the export leaves out some imports, the standard style removes
+/// the unused ones, adds those of the files it splits and says some lines another way (codegen::standard). A line
+/// found again within the next lines is that one; one that isn't is a line added (when the next one is the line
+/// expected) or said another way.
+pub fn line_origins(code: &str, exported: &str) -> Vec<usize> {
+    let code: Vec<&str> = code.lines().map(str::trim).collect();
+    let exported: Vec<&str> = exported.lines().map(str::trim).collect();
+    let mut out = Vec::with_capacity(exported.len());
+    let mut next = 0;
+    for (i, line) in exported.iter().enumerate() {
+        let window = &code[next.min(code.len())..(next + 60).min(code.len())];
+        match window.iter().position(|c| c == line) {
+            Some(k) => { out.push(next + k + 1); next += k + 1; }
+            None if exported.get(i + 1).is_some_and(|after| code.get(next) == Some(after)) => out.push(next.max(1)),
+            None => { out.push((next + 1).min(code.len().max(1))); next += 1; }
+        }
+    }
+    out
+}
+
+/// A custom code file's Dart in the export's code style, line for line: the project's custom code says the standard
+/// names (codegen::custom_rewrite); FlutterFlow's style says its own names again, the standard style says what is left
+/// over in its names (`codegen::standard::custom_code`).
+pub fn code_in_style(rewriter: &crate::codegen::custom_rewrite::Rewriter, project: &Project, source: &str) -> String {
+    if crate::codegen::Names::of(project).is_standard() { crate::codegen::standard::custom_code(project, source) } else { rewriter.to_flutterflow(source) }
 }
 
 pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
     use crate::codegen::CodeFile;
     let mut files = vec![];
+    let rewriter = crate::codegen::custom_rewrite::Rewriter::new(project);
     for file in project.custom_code.iter().filter(|f| f.category != crate::online_actions::EDGE) {
         if exportable(file, &project.custom_code) {
-            files.push(CodeFile {
-                path: source_path(file),
-                // Written with FlutterFlow's names: in the standard style, said with its names first.
-                text: exported_source(crate::codegen::Names::of(project), &crate::codegen::standard::custom_code(project, &file.source)),
-            });
+            // A Cloud Function is JavaScript: as it is.
+            let text = if crate::codegen::custom_rewrite::is_dart(file) { code_in_style(&rewriter, project, &file.source) } else { file.source.clone() };
+            files.push(CodeFile { path: source_path(file), text: exported_source(crate::codegen::Names::of(project), &text) });
         }
     }
     for category in ["Functions", "Widgets"] {
