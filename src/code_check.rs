@@ -10,8 +10,10 @@
 //!
 //! The errors known for a project's custom code (`known_errors`) join the project's diagnostics
 //! (`diagnostics::of_project`), the custom code editor shows them at their line, Local Run stops on them, and the
-//! agent's check (`ai_builder::check_report`, the MCP tool get_diagnostics) lists them. Without a Flutter SDK, only
-//! `custom::syntax_error` checks the code (`NO_SDK_NOTE` says so).
+//! agent's check (`ai_builder::check_report`, the MCP tool get_diagnostics) lists them; clicked in the status bar, one
+//! opens its custom code at its line (`file_editor::open_at`). The SDK is the one chosen for Local Run, else the one
+//! found on this computer (`sdk`). Without a Flutter SDK, only `custom::syntax_error` checks the code (`NO_SDK_NOTE`
+//! says so).
 
 use crate::model::Project;
 use crate::sources::SourceFile;
@@ -131,13 +133,39 @@ pub fn owner_of_agent_file(project: &Project, file: &Path) -> String {
         .map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| project.package_name.clone())
 }
 
-/// The Flutter SDK a check uses: Local Run's choice, else the one found on this computer. None in the unit tests, so
-/// that they never start Flutter (the tests that do give the SDK themselves).
-pub fn sdk(chosen: Option<&Path>, custom: &str) -> Option<PathBuf> {
-    if cfg!(test) {
-        return chosen.map(Path::to_path_buf);
+/// The Flutter SDK a check uses: the one the person chose for Local Run (`LocalRun::chosen_sdk`), else the one found
+/// on this computer. The unit tests find none, so that they never start Flutter (the tests that do give the SDK).
+pub fn sdk(chosen: Option<&Path>) -> Option<PathBuf> {
+    sdk_or(chosen, || if cfg!(test) { None } else { crate::ai_builder::detected_flutter().map(|(p, _)| p) })
+}
+
+fn sdk_or(chosen: Option<&Path>, found: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    chosen.map(Path::to_path_buf).or_else(found)
+}
+
+/// Where the agent's folder records the SDK chosen for Local Run: the check of `--check-project` and get_diagnostics
+/// runs in the agent's processes, which don't see the editor's choice.
+const AGENT_SDK: &str = ".flowcraft/flutter-sdk";
+
+/// Record in the agent's folder `dir` the SDK chosen for Local Run (`None`: nothing chosen, the record goes).
+pub fn record_agent_sdk(dir: &Path, chosen: Option<&Path>) {
+    let file = dir.join(AGENT_SDK);
+    match chosen {
+        Some(sdk) => {
+            let _ = std::fs::create_dir_all(dir.join(".flowcraft"));
+            let _ = std::fs::write(&file, sdk.display().to_string());
+        }
+        None => {
+            let _ = std::fs::remove_file(&file);
+        }
     }
-    chosen.map(Path::to_path_buf).or_else(|| crate::ai_builder::detected_flutter(custom).map(|(p, _)| p))
+}
+
+/// The SDK recorded for the project in an agent's folder (`<folder>/flowcraft/project.json`), when it is still one.
+fn agent_sdk(file: &Path) -> Option<PathBuf> {
+    let recorded = std::fs::read_to_string(file.parent()?.parent()?.join(AGENT_SDK)).ok()?;
+    let sdk = PathBuf::from(recorded.trim());
+    (!recorded.trim().is_empty() && sdk.join("bin/flutter").exists()).then_some(sdk)
 }
 
 /// One check at a time in this process (the editor's, Local Run's and the agent's share a work folder).
@@ -456,7 +484,7 @@ impl Checker {
 
 /// Check the editor's project after its custom code was saved (`force`: the analyzer's restart button).
 pub fn request_for_app(app: &mut crate::app::FlowApp, force: bool, ctx: Option<egui::Context>) {
-    let sdk = sdk(app.local.current_sdk().map(|s| s.path.as_path()), &app.local.custom_sdk);
+    let sdk = sdk(app.local.chosen_sdk().map(|s| s.path).as_deref());
     let dir = work_dir(&app.project, &owner_of(&app.project, app.path.as_deref()));
     app.code_check.request(&app.project, sdk, dir, force, ctx);
 }
@@ -467,7 +495,7 @@ pub fn check_for_agent(project: &Project, file: &Path) -> Option<String> {
     if !has_dart_code(project) {
         return None;
     }
-    let sdk = sdk(None, "");
+    let sdk = sdk(agent_sdk(file).as_deref());
     let dir = work_dir(project, &owner_of_agent_file(project, file));
     match check(project, sdk.as_deref(), &dir, &AtomicBool::new(false), false) {
         Outcome::Checked { .. } | Outcome::Cancelled => None,
@@ -596,6 +624,117 @@ mod tests {
         assert!(texts.iter().any(|t| *t == format!("Line {line}: « è » isn't Dart outside a string or a comment")), "{texts:?}");
         // The status bar's analyzer state: not supported here.
         assert!(texts.iter().any(|t| t == "Code Analyzer Not Supported"), "{texts:?}");
+    }
+
+    /// An error of Dart's analyzer clicked in the status bar's list opens its custom code's editor, at its line, as
+    /// the other diagnostics open their widget.
+    #[test]
+    fn clicking_an_analyzer_error_opens_the_custom_code_at_its_line() {
+        let mut p = crate::custom::sample_project();
+        p.package_name = "click_to_line".into();
+        let action = p.custom_code.iter().find(|f| f.name == "uppercaseMessage").unwrap();
+        let path = crate::sources::source_path(action);
+        let line = action.source.lines().position(|l| l.contains("toUpperCase")).unwrap() + 1;
+        assert!(line > 1);
+        let error = CodeError { path: path.clone(), source: Some("uppercaseMessage".into()), line, column: 10, message: "Undefined name 'mesage'.".into(), code: "undefined_identifier".into() };
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.open_project(p, None);
+        app.no_save = true;
+        remember(&app.project, std::slice::from_ref(&error));
+        assert!(!crate::file_editor::active(&app));
+        let size = [1600.0, 1000.0];
+        let errors = crate::diagnostics::of_project(&app.project).iter().filter(|d| d.severity == crate::diagnostics::Severity::Error).count();
+        crate::audit::ui_test::click(&ctx, &mut app, size, &crate::status_rules::issue_label(errors, "Error", "Errors"));
+        crate::audit::ui_test::click(&ctx, &mut app, size, &error.describe());
+        assert!(crate::file_editor::active(&app));
+        assert_eq!(app.file_editor.path.as_deref(), Some(path.as_str()));
+        for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]); }
+        assert!(app.file_editor.goto_line.is_none(), "the line was shown");
+        // The cursor is at the start of that line, in the code shown.
+        let source = &app.project.custom_code.iter().find(|f| f.name == "uppercaseMessage").unwrap().source;
+        let state = egui::TextEdit::load_state(&ctx, egui::Id::new(("ce-source", path.as_str()))).expect("the code editor is drawn");
+        let at = state.cursor.char_range().expect("a cursor").primary.index;
+        assert_eq!(at, crate::custom_editor::line_start(source, line));
+        assert_eq!(source.chars().take(at).filter(|c| *c == '\n').count() + 1, line);
+        // An error of another file (the custom code broke a page) opens no editor.
+        assert!(!crate::file_editor::open_at(&mut app, "lib/pages/home_page.dart", 3));
+    }
+
+    /// A fake Flutter SDK (`bin/flutter` and `bin/dart` that log their call, its `dart analyze` an error of its own),
+    /// version 3.0.0: not the one Local Run prefers when it finds an SDK by itself.
+    #[cfg(unix)]
+    fn fake_sdk(root: &Path) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::remove_dir_all(root);
+        std::fs::create_dir_all(root.join("bin")).unwrap();
+        std::fs::write(root.join("version"), "3.0.0\n").unwrap();
+        let log = root.join("calls.log");
+        let flutter = format!("#!/bin/sh\necho \"flutter $*\" >> '{}'\nexit 0\n", log.display());
+        let dart = format!("#!/bin/sh\necho \"dart $*\" >> '{}'\necho \"ERROR|COMPILE_TIME_ERROR|UNDEFINED_IDENTIFIER|$(pwd -P)/lib/custom_code/actions/uppercase_message.dart|3|5|6|Undefined name 'fromTheFakeSdk'.\"\nexit 3\n", log.display());
+        for (name, text) in [("flutter", flutter), ("dart", dart)] {
+            std::fs::write(root.join("bin").join(name), text).unwrap();
+            std::fs::set_permissions(root.join("bin").join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        root.to_path_buf()
+    }
+
+    /// The check takes the SDK chosen for Local Run (a custom folder) — the editor's and the agent's (get_diagnostics,
+    /// --check-project, in other processes) — and only otherwise the one found on this computer. No real SDK: a fake
+    /// one, whose analyzer gives an error only it gives.
+    #[cfg(unix)]
+    #[test]
+    fn the_check_uses_the_sdk_chosen_for_local_run() {
+        let base = std::env::temp_dir().join(format!("flowcraft-check-chosen-sdk-{}", std::process::id()));
+        let sdk = fake_sdk(&base.join("my flutter"));
+        let calls = || std::fs::read_to_string(sdk.join("calls.log")).unwrap_or_default();
+        let from_fake = |p: &Project| known_errors(p).iter().any(|e| e.message == "Undefined name 'fromTheFakeSdk'." && e.source.as_deref() == Some("uppercaseMessage"));
+        // The choice first; the SDK found only without one.
+        let found = PathBuf::from("/found/flutter");
+        assert_eq!(sdk_or(Some(&sdk), || Some(found.clone())), Some(sdk.clone()));
+        assert_eq!(sdk_or(None, || Some(found.clone())), Some(found.clone()));
+        // Local Run's choice: the custom folder, and still it once the SDKs are detected (a real 3.47.8 may be found).
+        let mut local = crate::localrun::LocalRun { custom_sdk: sdk.display().to_string(), ..Default::default() };
+        assert_eq!(local.chosen_sdk().map(|s| s.path), Some(sdk.clone()));
+        local.refresh_detection();
+        assert_eq!(local.chosen_sdk().map(|s| (s.path, s.version)), Some((sdk.clone(), "3.0.0".into())));
+        assert_eq!(local.current_sdk().map(|s| s.path.clone()), Some(sdk.clone()), "Local Run builds with it");
+        // A folder that isn't an SDK: none chosen.
+        let none = crate::localrun::LocalRun { custom_sdk: base.join("missing").display().to_string(), ..Default::default() };
+        assert!(none.chosen_sdk().is_none());
+
+        let mut p = crate::custom::sample_project();
+        p.package_name = "chosen_sdk_check".into();
+        let work = work_dir(&p, &owner_of(&p, None));
+        let _ = std::fs::remove_dir_all(&work);
+        // The agent's folder, written before any check (its known-issues.txt: the errors already there).
+        let folder = base.join("agent");
+        assert!(crate::ai_builder::write_project_file(&folder, &p).is_some());
+        let file = folder.join(crate::ai_builder::PROJECT_FILE);
+        // The editor's check, after a save.
+        let (_ctx, mut app) = editor_on(p.clone());
+        app.local.custom_sdk = sdk.display().to_string();
+        app.local.refresh_detection();
+        request_for_app(&mut app, false, None);
+        let state = app.code_check.wait(Duration::from_secs(60));
+        assert!(matches!(state, State::Done { errors: 1, skipped: false, .. }), "{state:?}");
+        assert!(from_fake(&app.project), "{:?}", known_errors(&app.project));
+        assert!(calls().contains("dart analyze --format=machine ."), "{}", calls());
+        // The agent's check, in the agent's folder, which records the choice.
+        let _ = std::fs::remove_dir_all(&work);
+        std::fs::write(sdk.join("calls.log"), "").unwrap();
+        crate::code_check::record_agent_sdk(&folder, Some(&sdk));
+        let (ok, report) = crate::ai_builder::check_report(&file);
+        assert!(!ok && report.contains("Undefined name 'fromTheFakeSdk'."), "{report}");
+        assert!(calls().contains("dart analyze"), "{}", calls());
+        // Nothing chosen: the one found on this computer (none in the unit tests).
+        crate::code_check::record_agent_sdk(&folder, None);
+        assert!(agent_sdk(&file).is_none());
+        let (_, report) = crate::ai_builder::check_report(&file);
+        assert!(report.contains(NO_SDK_NOTE), "{report}");
+        let _ = std::fs::remove_dir_all(&work);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// The phase's goal (PLAN_CODE_PROPRE.md, phase 3): a type error in a custom action of custom_sample is found

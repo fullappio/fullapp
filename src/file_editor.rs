@@ -84,6 +84,9 @@ pub struct EditorState {
     pub references: bool,
     /// The file whose Save was refused: its problems are listed until it saves.
     pub save_attempted: Option<String>,
+    /// The line the custom code editor of this file shows, its cursor on it, at its next frame (`open_at`: a
+    /// diagnostic of Dart's analyzer clicked).
+    pub goto_line: Option<(String, usize)>,
 }
 
 /// One section of a file's settings in the original (rubriques20261114/orig/03-custom-code):
@@ -272,6 +275,17 @@ pub fn open(app: &mut FlowApp, path: &str) {
     } else { return; }
     app.file_editor.path = Some(path.into());
     app.left = LeftTab::Pages;
+}
+/// Open the custom code file at `path` (lib/custom_code/…, as `sources::source_path` names it) at `line` of its
+/// source, as its editor numbers it: where a diagnostic of Dart's analyzer (`code_check`) is clicked. False when no
+/// custom code has that path (an error the custom code makes in another file).
+pub fn open_at(app: &mut FlowApp, path: &str, line: usize) -> bool {
+    if !app.project.custom_code.iter().any(|f| crate::sources::source_path(f) == path) {
+        return false;
+    }
+    open(app, path);
+    app.file_editor.goto_line = Some((path.to_string(), line.max(1)));
+    true
 }
 pub fn close(app: &mut FlowApp) { app.file_editor.path = None; app.file_editor.lock_confirmation = None; }
 

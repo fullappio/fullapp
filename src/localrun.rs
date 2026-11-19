@@ -904,17 +904,31 @@ impl LocalRun {
         self.sdks.get(self.sdk)
     }
 
+    /// The Flutter SDK Local Run builds with, as the person set it up: the custom folder of Setup until the SDKs are
+    /// detected again, else the one of its list (the custom folder first: `refresh_detection`). None before any setup:
+    /// the custom code's check and the agent then take the one found on this computer
+    /// (`ai_builder::detected_flutter`).
+    pub fn chosen_sdk(&self) -> Option<Sdk> {
+        let custom = Path::new(self.custom_sdk.trim());
+        if !self.detected && !self.custom_sdk.trim().is_empty() && custom.join("bin/flutter").exists() {
+            let version = sdk_version(custom).unwrap_or_else(|| "unknown".into());
+            return Some(Sdk { path: custom.to_path_buf(), version, source: "Custom path".into() });
+        }
+        self.current_sdk().cloned()
+    }
+
     fn flutter(&self) -> Option<PathBuf> {
         self.current_sdk().map(|s| s.path.join("bin/flutter"))
     }
 
     pub fn refresh_detection(&mut self) {
         self.sdks = detect_sdks(&self.custom_sdk);
-        // prefer the version generated code targets, then the newest
+        // the custom folder the person chose, else the version generated code targets, then the newest
         self.sdk = self
             .sdks
             .iter()
-            .position(|s| s.version == REQUIRED_FLUTTER)
+            .position(|s| s.source == "Custom path")
+            .or_else(|| self.sdks.iter().position(|s| s.version == REQUIRED_FLUTTER))
             .or_else(|| (0..self.sdks.len()).max_by_key(|i| parse_ver(&self.sdks[*i].version)))
             .unwrap_or(0);
         self.prereqs = prereqs();
