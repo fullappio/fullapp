@@ -16,3 +16,8 @@ chacun `groupValue` et `onChanged` (dépréciés). `lib/radio_widgets.dart` : l'
 (`NewRadioButton`), copiés de `lib/core/widgets/full_radio_button.dart`. Comparés au repos, au survol, à l'appui, au
 focus, choix fait, changé, désélectionné et désactivé : identiques. Un écart voulu, non comparé : au clavier, le
 `RadioGroup` donne le focus au bouton choisi, l'ancien au premier bouton (navigation au clavier de Flutter).
+
+Phase 6 : l'export met `if (!context.mounted) return;` après un `await`, avant de relire `context`
+(`use_build_context_synchronously`, src/codegen/standard_mounted.rs). `test/mounted_guard_test.dart` vérifie ce que
+la garde change : une action dont la page a été fermée pendant qu'elle attendait lève, sans la garde, « Looking up a
+deactivated widget's ancestor is unsafe » ; avec la garde, elle s'arrête là, sans erreur.
