@@ -1,13 +1,11 @@
 # flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
 info avoid_print 1
 info avoid_unnecessary_containers 1
-info deprecated_member_use 8
+info deprecated_member_use 6
 info empty_catches 1
 info no_leading_underscores_for_local_identifiers 2
 info prefer_interpolation_to_compose_strings 1
-info sized_box_for_whitespace 3
 info type_literal_in_constant_pattern 1
 info unnecessary_brace_in_string_interps 2
 info unnecessary_import 1
 info use_build_context_synchronously 27
-info use_key_in_widget_constructors 1

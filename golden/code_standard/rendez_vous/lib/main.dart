@@ -17,17 +17,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -39,18 +36,18 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'My App',
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => HomePage(),
-        HomePage.routeName: (context) => HomePage(),
-        ConfirmationPage.routeName: (context) => ConfirmationPage(),
-        MesRendezVousPage.routeName: (context) => MesRendezVousPage(),
-        PriseRendezVousPage.routeName: (context) => PriseRendezVousPage(),
+        '/': (context) => const HomePage(),
+        HomePage.routeName: (context) => const HomePage(),
+        ConfirmationPage.routeName: (context) => const ConfirmationPage(),
+        MesRendezVousPage.routeName: (context) => const MesRendezVousPage(),
+        PriseRendezVousPage.routeName: (context) => const PriseRendezVousPage(),
       },
       ),
       ),

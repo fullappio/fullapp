@@ -1,46 +1,13 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
-class SavedPage extends StatefulWidget {
+class SavedPage extends StatelessWidget {
   const SavedPage({super.key});
 
 
   static String routeName = 'SavedPage';
   static String routePath = '/savedPage';
-
-  @override
-  State<SavedPage> createState() => _SavedPageState();
-}
-
-class _SavedPageState extends State<SavedPage> {
-  final scaffoldKey = GlobalKey<ScaffoldState>();
-
-  final Map<String, FocusNode> _focus = {};
-  final Map<String, dynamic> _signatures = {};
-  final Map<String, dynamic> _eventSubscriptions = {};
-  final Map<String, PageController> _pageControllers = {};
-  final Map<String, ScrollController> _scrollControllers = {};
-  void _variableChanged() { if (mounted) setState(() {}); }
-  @override
-  void dispose() {
-    variableServices.removeListener(_variableChanged);
-    for (final node in _focus.values) { node.dispose(); }
-    for (final signature in _signatures.values) { signature.dispose(); }
-    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _pageControllers.values) { controller.dispose(); }
-    for (final controller in _scrollControllers.values) { controller.dispose(); }
-    super.dispose();
-  }
-  @override
-  void initState() {
-    super.initState();
-    variableServices.addListener(_variableChanged);
-    for (final node in _focus.values) { node.addListener(_variableChanged); }
-    SchedulerBinding.instance.addPostFrameCallback((_) async {
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,216 +17,260 @@ class _SavedPageState extends State<SavedPage> {
         FocusManager.instance.primaryFocus?.unfocus();
       },
       child: Scaffold(
-        key: scaffoldKey,
         backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
           backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('SavedPage', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
-          actions: [],
+          title: Text('SavedPage', style: context.appTextStyles.headlineMedium.override(color: const Color(0xFFFFFFFF), fontSize: 22.0)),
+          actions: const [],
           centerTitle: false,
           elevation: 2.0,
         ),
         body: SafeArea(
           top: true,
           child:
-        Padding(padding: EdgeInsets.all(16.0), child:
+        Padding(padding: const EdgeInsets.all(16.0), child:
           ListView(
             padding: EdgeInsets.zero,
             primary: false,
             shrinkWrap: true,
             scrollDirection: Axis.vertical,
             children: <Widget>[
-              Card(
-                clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: context.appColors.secondaryBackground,
-                elevation: 0.0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                child:
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/68/600',
-                        width: 64.0,
-                        height: 64.0,
-                        fit: BoxFit.cover,
-                      )),
-                      Expanded(flex: 1, child:
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Item 1',
-                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
-                              ),
-                              Text('A short description',
-                                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
-                    ],
-                  ),
-              ),
-              Card(
-                clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: context.appColors.secondaryBackground,
-                elevation: 0.0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                child:
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/76/600',
-                        width: 64.0,
-                        height: 64.0,
-                        fit: BoxFit.cover,
-                      )),
-                      Expanded(flex: 1, child:
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Item 2',
-                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
-                              ),
-                              Text('A short description',
-                                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
-                    ],
-                  ),
-              ),
-              Card(
-                clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: context.appColors.secondaryBackground,
-                elevation: 0.0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                child:
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/84/600',
-                        width: 64.0,
-                        height: 64.0,
-                        fit: BoxFit.cover,
-                      )),
-                      Expanded(flex: 1, child:
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Item 3',
-                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
-                              ),
-                              Text('A short description',
-                                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
-                    ],
-                  ),
-              ),
-              Card(
-                clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: context.appColors.secondaryBackground,
-                elevation: 0.0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                child:
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/92/600',
-                        width: 64.0,
-                        height: 64.0,
-                        fit: BoxFit.cover,
-                      )),
-                      Expanded(flex: 1, child:
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Item 4',
-                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
-                              ),
-                              Text('A short description',
-                                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
-                    ],
-                  ),
-              ),
-              Card(
-                clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: context.appColors.secondaryBackground,
-                elevation: 0.0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
-                child:
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/100/600',
-                        width: 64.0,
-                        height: 64.0,
-                        fit: BoxFit.cover,
-                      )),
-                      Expanded(flex: 1, child:
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Item 5',
-                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
-                              ),
-                              Text('A short description',
-                                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
-                    ],
-                  ),
-              ),
-            ].divide(SizedBox(height: 12.0)),
+              const _Item1Card(),
+              const _Item2Card(),
+              const _Item3Card(),
+              const _Item4Card(),
+              const _Item5Card(),
+            ].divide(const SizedBox(height: 12.0)),
           ),
         ),
         ),
       ),
+    );
+  }
+}
+
+class _Item1Card extends StatelessWidget {
+  const _Item1Card();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
+      color: context.appColors.secondaryBackground,
+      elevation: 0.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/68/600',
+              width: 64.0,
+              height: 64.0,
+              fit: BoxFit.cover,
+            )),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Item 1',
+                      style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
+                    ),
+                    Text('A short description',
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                    ),
+                  ].divide(const SizedBox(height: 4.0)),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _Item2Card extends StatelessWidget {
+  const _Item2Card();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
+      color: context.appColors.secondaryBackground,
+      elevation: 0.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/76/600',
+              width: 64.0,
+              height: 64.0,
+              fit: BoxFit.cover,
+            )),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Item 2',
+                      style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
+                    ),
+                    Text('A short description',
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                    ),
+                  ].divide(const SizedBox(height: 4.0)),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _Item3Card extends StatelessWidget {
+  const _Item3Card();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
+      color: context.appColors.secondaryBackground,
+      elevation: 0.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/84/600',
+              width: 64.0,
+              height: 64.0,
+              fit: BoxFit.cover,
+            )),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Item 3',
+                      style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
+                    ),
+                    Text('A short description',
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                    ),
+                  ].divide(const SizedBox(height: 4.0)),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _Item4Card extends StatelessWidget {
+  const _Item4Card();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
+      color: context.appColors.secondaryBackground,
+      elevation: 0.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/92/600',
+              width: 64.0,
+              height: 64.0,
+              fit: BoxFit.cover,
+            )),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Item 4',
+                      style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
+                    ),
+                    Text('A short description',
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                    ),
+                  ].divide(const SizedBox(height: 4.0)),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
+          ],
+        ),
+    );
+  }
+}
+
+class _Item5Card extends StatelessWidget {
+  const _Item5Card();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAliasWithSaveLayer,
+      color: context.appColors.secondaryBackground,
+      elevation: 0.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child:
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/100/600',
+              width: 64.0,
+              height: 64.0,
+              fit: BoxFit.cover,
+            )),
+            Expanded(flex: 1, child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Item 5',
+                      style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
+                    ),
+                    Text('A short description',
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
+                    ),
+                  ].divide(const SizedBox(height: 4.0)),
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, color: context.appColors.primaryText, size: 24.0),
+          ],
+        ),
     );
   }
 }

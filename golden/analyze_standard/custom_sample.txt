@@ -1,6 +1,4 @@
 # flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
-info sized_box_for_whitespace 1
 info unnecessary_brace_in_string_interps 1
 info unnecessary_string_interpolations 2
 info use_build_context_synchronously 2
-info use_key_in_widget_constructors 1

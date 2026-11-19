@@ -21,17 +21,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -43,7 +40,7 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => factor == null ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(factor)), child: child!)),
       title: 'Online Actions',
       themeMode: mode,
@@ -51,10 +48,10 @@ class _MyAppState extends State<MyApp> {
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => HomePage(),
-        HomePage.routeName: (context) => HomePage(),
-        ChatRoom.routeName: (context) => ChatRoom(),
-        ActionsPage.routeName: (context) => ActionsPage(),
+        '/': (context) => const HomePage(),
+        HomePage.routeName: (context) => const HomePage(),
+        ChatRoom.routeName: (context) => const ChatRoom(),
+        ActionsPage.routeName: (context) => const ActionsPage(),
       },
       ),
       ),

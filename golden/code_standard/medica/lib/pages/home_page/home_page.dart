@@ -1,5 +1,4 @@
 import '/core/app_theme.dart';
-import '/core/util.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/components/privacy_note.dart';
 import '/components/patient_help.dart';
@@ -21,29 +20,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final scaffoldKey = GlobalKey<ScaffoldState>();
-
-  final Map<String, FocusNode> _focus = {};
-  final Map<String, dynamic> _signatures = {};
-  final Map<String, dynamic> _eventSubscriptions = {};
-  final Map<String, PageController> _pageControllers = {};
-  final Map<String, ScrollController> _scrollControllers = {};
-  void _variableChanged() { if (mounted) setState(() {}); }
-  @override
-  void dispose() {
-    variableServices.removeListener(_variableChanged);
-    for (final node in _focus.values) { node.dispose(); }
-    for (final signature in _signatures.values) { signature.dispose(); }
-    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _pageControllers.values) { controller.dispose(); }
-    for (final controller in _scrollControllers.values) { controller.dispose(); }
-    super.dispose();
-  }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_variableChanged);
-    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       functions.sameValueCopy1('', '');
       functions.sameValueCopy1('', '');
@@ -58,8 +37,7 @@ class _HomePageState extends State<HomePage> {
         FocusManager.instance.primaryFocus?.unfocus();
       },
       child: Scaffold(
-        key: scaffoldKey,
-        backgroundColor: Color(0xFFF6F8F7),
+        backgroundColor: const Color(0xFFF6F8F7),
         body: SafeArea(
           top: true,
           child:
@@ -68,57 +46,13 @@ class _HomePageState extends State<HomePage> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            PatientHelp(),
-            PrivacyNote(),
+            const PatientHelp(),
+            const PrivacyNote(),
             Text(AppLocalizations.of(context)!.helloWorld,
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    SizedBox(height: 40.0, child: ElevatedButton(
-                      onPressed: () async {
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: context.appColors.primary,
-                        foregroundColor: Color(0xFFFFFFFF),
-                        elevation: 0.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                      ),
-                      child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
-                    )),
-                    ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                      width: 300.0,
-                      height: 200.0,
-                      fit: BoxFit.cover,
-                    )),
-                    Container(
-                      width: 100.0,
-                      height: 100.0,
-                      decoration: BoxDecoration(
-                        color: context.appColors.secondaryBackground,
-                      ),
-                      alignment: AlignmentDirectional(0.0, 0.0),
-                      child:
-                        ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                          width: 300.0,
-                          height: 200.0,
-                          fit: BoxFit.cover,
-                        )),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Column(
+            const _ButtonColumn(),
+            const Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,24 +67,86 @@ class _HomePageState extends State<HomePage> {
             Text(AppLocalizations.of(context)!.helloWorld,
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                  ],
-                ),
-              ],
-            ),
+            const _Column2(),
           ],
         ),
         ),
       ),
+    );
+  }
+}
+
+class _ButtonColumn extends StatelessWidget {
+  const _ButtonColumn();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            SizedBox(height: 40.0, child: ElevatedButton(
+              onPressed: () async {
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: const Color(0xFFFFFFFF),
+                elevation: 0.0,
+                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+              ),
+              child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))),
+            )),
+            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+              width: 300.0,
+              height: 200.0,
+              fit: BoxFit.cover,
+            )),
+            Container(
+              width: 100.0,
+              height: 100.0,
+              decoration: BoxDecoration(
+                color: context.appColors.secondaryBackground,
+              ),
+              alignment: const AlignmentDirectional(0.0, 0.0),
+              child:
+                ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+                  width: 300.0,
+                  height: 200.0,
+                  fit: BoxFit.cover,
+                )),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Column2 extends StatelessWidget {
+  const _Column2();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+          ],
+        ),
+      ],
     );
   }
 }

@@ -22,17 +22,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -44,23 +41,23 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'médica · Votre espace santé',
       themeMode: ThemeMode.light,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => HomePage(),
-        HomePage.routeName: (context) => HomePage(),
-        DoctorsPage.routeName: (context) => DoctorsPage(),
-        DoctorDetailPage.routeName: (context) => DoctorDetailPage(),
-        BookingPage.routeName: (context) => BookingPage(),
-        ConfirmationPage.routeName: (context) => ConfirmationPage(),
-        AppointmentsPage.routeName: (context) => AppointmentsPage(),
-        HealthRecordPage.routeName: (context) => HealthRecordPage(),
-        MessagesPage.routeName: (context) => MessagesPage(),
-        ProfilePage.routeName: (context) => ProfilePage(),
+        '/': (context) => const HomePage(),
+        HomePage.routeName: (context) => const HomePage(),
+        DoctorsPage.routeName: (context) => const DoctorsPage(),
+        DoctorDetailPage.routeName: (context) => const DoctorDetailPage(),
+        BookingPage.routeName: (context) => const BookingPage(),
+        ConfirmationPage.routeName: (context) => const ConfirmationPage(),
+        AppointmentsPage.routeName: (context) => const AppointmentsPage(),
+        HealthRecordPage.routeName: (context) => const HealthRecordPage(),
+        MessagesPage.routeName: (context) => const MessagesPage(),
+        ProfilePage.routeName: (context) => const ProfilePage(),
       },
       ),
       ),

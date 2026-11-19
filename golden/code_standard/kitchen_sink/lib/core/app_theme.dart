@@ -7,8 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 /// sets no colour or style of its own. The project's colours and text styles are theme extensions, read from the
 /// theme of the mode the app is in: `context.appColors.primary`, `context.appTextStyles.bodyMedium`.
 abstract final class AppTheme {
-  static final ThemeData light = ThemeData(brightness: Brightness.light, extensions: [AppColors.light, AppTextStyles.light]);
-  static final ThemeData dark = ThemeData(brightness: Brightness.dark, extensions: [AppColors.dark, AppTextStyles.dark]);
+  static ThemeData get light => ThemeData(brightness: Brightness.light, extensions: [AppColors.light, AppTextStyles.light]);
+  static ThemeData get dark => ThemeData(brightness: Brightness.dark, extensions: [AppColors.dark, AppTextStyles.dark]);
 }
 
 /// The project's colours and text styles in the theme around a widget.

@@ -7,5 +7,4 @@ info prefer_interpolation_to_compose_strings 2
 info unnecessary_brace_in_string_interps 3
 info unnecessary_string_interpolations 1
 info use_build_context_synchronously 58
-info use_key_in_widget_constructors 1
 warning asset_does_not_exist 1

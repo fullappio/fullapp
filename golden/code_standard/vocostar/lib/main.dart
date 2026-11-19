@@ -36,17 +36,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -58,37 +55,37 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'VocoStar',
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: UserVocals.routeName,
       routes: {
-        '/': (context) => NavBarPage(initialPage: 'UserVocals'),
-        SettingsLanguage.routeName: (context) => SettingsLanguage(),
-        UserPlayerMedia.routeName: (context) => UserPlayerMedia(),
-        Onboard01.routeName: (context) => Onboard01(),
-        UserVocals.routeName: (context) => NavBarPage(initialPage: 'UserVocals'),
-        UserLinkAccount.routeName: (context) => UserLinkAccount(),
-        Onboard05.routeName: (context) => Onboard05(),
-        PrivacyPolicy.routeName: (context) => PrivacyPolicy(),
-        UserClone.routeName: (context) => NavBarPage(initialPage: 'UserClone'),
-        UserRecordAudio.routeName: (context) => UserRecordAudio(),
-        SettingsUser.routeName: (context) => SettingsUser(),
-        UserRecordText.routeName: (context) => UserRecordText(),
-        UserRecordVideo.routeName: (context) => UserRecordVideo(),
-        Index.routeName: (context) => Index(),
-        Onboard02.routeName: (context) => Onboard02(),
-        TermsOfUse.routeName: (context) => TermsOfUse(),
-        SettingsTicket.routeName: (context) => SettingsTicket(),
-        UserLibrary.routeName: (context) => NavBarPage(initialPage: 'UserLibrary'),
-        SettingsSupport.routeName: (context) => SettingsSupport(),
-        Onboard00.routeName: (context) => Onboard00(),
-        Onboard03.routeName: (context) => Onboard03(),
-        UserSignAccount.routeName: (context) => UserSignAccount(),
-        UserUpload.routeName: (context) => UserUpload(),
-        Onboard04.routeName: (context) => Onboard04(),
+        '/': (context) => const NavBarPage(initialPage: 'UserVocals'),
+        SettingsLanguage.routeName: (context) => const SettingsLanguage(),
+        UserPlayerMedia.routeName: (context) => const UserPlayerMedia(),
+        Onboard01.routeName: (context) => const Onboard01(),
+        UserVocals.routeName: (context) => const NavBarPage(initialPage: 'UserVocals'),
+        UserLinkAccount.routeName: (context) => const UserLinkAccount(),
+        Onboard05.routeName: (context) => const Onboard05(),
+        PrivacyPolicy.routeName: (context) => const PrivacyPolicy(),
+        UserClone.routeName: (context) => const NavBarPage(initialPage: 'UserClone'),
+        UserRecordAudio.routeName: (context) => const UserRecordAudio(),
+        SettingsUser.routeName: (context) => const SettingsUser(),
+        UserRecordText.routeName: (context) => const UserRecordText(),
+        UserRecordVideo.routeName: (context) => const UserRecordVideo(),
+        Index.routeName: (context) => const Index(),
+        Onboard02.routeName: (context) => const Onboard02(),
+        TermsOfUse.routeName: (context) => const TermsOfUse(),
+        SettingsTicket.routeName: (context) => const SettingsTicket(),
+        UserLibrary.routeName: (context) => const NavBarPage(initialPage: 'UserLibrary'),
+        SettingsSupport.routeName: (context) => const SettingsSupport(),
+        Onboard00.routeName: (context) => const Onboard00(),
+        Onboard03.routeName: (context) => const Onboard03(),
+        UserSignAccount.routeName: (context) => const UserSignAccount(),
+        UserUpload.routeName: (context) => const UserUpload(),
+        Onboard04.routeName: (context) => const Onboard04(),
       },
       ),
       ),
@@ -97,12 +94,12 @@ class _MyAppState extends State<MyApp> {
 }
 
 class NavBarPage extends StatefulWidget {
-  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);
+  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});
   final String? initialPage;
   final bool disableResizeToAvoidBottomInset;
 
   @override
-  _NavBarPageState createState() => _NavBarPageState();
+  State<NavBarPage> createState() => _NavBarPageState();
 }
 
 class _NavBarPageState extends State<NavBarPage> {
@@ -111,21 +108,21 @@ class _NavBarPageState extends State<NavBarPage> {
   @override
   Widget build(BuildContext context) {
     final tabs = {
-      'UserClone': UserClone(),
-      'UserVocals': UserVocals(),
-      'UserLibrary': UserLibrary(),
+      'UserClone': const UserClone(),
+      'UserVocals': const UserVocals(),
+      'UserLibrary': const UserLibrary(),
     };
     return Scaffold(
       resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
       body: tabs[_currentPageName],
       bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? SafeArea(top: false, child: Container(
         height: 77.0,
-        margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),
-        decoration: BoxDecoration(color: Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: Offset(0, -0.0))]),
+        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+        decoration: BoxDecoration(color: const Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: const Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: const Offset(0, -0.0))]),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
-Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserVocals'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserVocals' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.graphic_eq, size: 26.0, color: (_currentPageName == 'UserVocals' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
-Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserLibrary'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserLibrary' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.folder_rounded, size: 26.0, color: (_currentPageName == 'UserLibrary' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserVocals'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserVocals' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.graphic_eq, size: 26.0, color: (_currentPageName == 'UserVocals' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserLibrary'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserLibrary' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.folder_rounded, size: 26.0, color: (_currentPageName == 'UserLibrary' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
         ]),
       )) : null,
     );

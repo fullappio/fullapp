@@ -32,7 +32,13 @@ class _FullRadioButtonState extends State<FullRadioButton> {
   late String? value = widget.initialValue;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => RadioGroup<String>(
+        groupValue: value,
+        onChanged: (v) {
+          setState(() => value = v);
+          widget.onChanged?.call(v);
+        },
+        child: Padding(
         padding: widget.margin,
         child: Wrap(
           direction: widget.direction,
@@ -42,14 +48,10 @@ class _FullRadioButtonState extends State<FullRadioButton> {
           children: widget.options.map((o) {
             Widget radio = Radio<String>(
               value: o,
-              groupValue: value,
+              enabled: !widget.isDisabled,
               activeColor: widget.radioButtonColor,
               fillColor: widget.inactiveRadioButtonColor == null ? null : WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? widget.radioButtonColor : widget.inactiveRadioButtonColor),
               toggleable: widget.toggleable,
-              onChanged: widget.isDisabled ? null : (v) {
-                setState(() => value = v);
-                widget.onChanged?.call(v);
-              },
             );
             final label = Text(o, style: o == value && widget.selectedTextStyle != null ? widget.selectedTextStyle : widget.textStyle);
             Widget row(Widget r) => SizedBox(
@@ -61,6 +63,7 @@ class _FullRadioButtonState extends State<FullRadioButton> {
             Widget outline(Widget child) => _RadioFocusOutline(border: widget.focusBorder!, borderRadius: widget.focusBorderRadius, padding: widget.focusBorderPadding, child: child);
             return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));
           }).toList(),
+        ),
         ),
       );
 }

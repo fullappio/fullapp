@@ -17,17 +17,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -39,18 +36,18 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'My App',
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => HomePage(),
-        HomePage.routeName: (context) => HomePage(),
-        SavedPage.routeName: (context) => SavedPage(),
-        ProfilePage.routeName: (context) => ProfilePage(),
-        DestinationDetails.routeName: (context) => DestinationDetails(),
+        '/': (context) => const HomePage(),
+        HomePage.routeName: (context) => const HomePage(),
+        SavedPage.routeName: (context) => const SavedPage(),
+        ProfilePage.routeName: (context) => const ProfilePage(),
+        DestinationDetails.routeName: (context) => const DestinationDetails(),
       },
       ),
       ),

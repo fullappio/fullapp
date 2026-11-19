@@ -1,7 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 class Page2 extends StatefulWidget {
   const Page2({super.key});
@@ -15,32 +14,21 @@ class Page2 extends StatefulWidget {
 }
 
 class _Page2State extends State<Page2> {
-  final scaffoldKey = GlobalKey<ScaffoldState>();
-
   final Map<String, dynamic> _values = {'131': '', '132': ''};
   final Map<String, FocusNode> _focus = {'131': FocusNode(), '132': FocusNode()};
-  final Map<String, dynamic> _signatures = {};
-  final Map<String, dynamic> _eventSubscriptions = {};
-  final Map<String, PageController> _pageControllers = {};
-  final Map<String, ScrollController> _scrollControllers = {};
   void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
     variableServices.removeListener(_variableChanged);
     for (final node in _focus.values) { node.dispose(); }
-    for (final signature in _signatures.values) { signature.dispose(); }
-    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _pageControllers.values) { controller.dispose(); }
-    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+
   @override
   void initState() {
     super.initState();
     variableServices.addListener(_variableChanged);
     for (final node in _focus.values) { node.addListener(_variableChanged); }
-    SchedulerBinding.instance.addPostFrameCallback((_) async {
-    });
   }
 
   @override
@@ -51,12 +39,11 @@ class _Page2State extends State<Page2> {
         FocusManager.instance.primaryFocus?.unfocus();
       },
       child: Scaffold(
-        key: scaffoldKey,
         backgroundColor: context.appColors.primaryBackground,
         body: SafeArea(
           top: true,
           child:
-        Padding(padding: EdgeInsetsDirectional.fromSTEB(24.0, 80.0, 24.0, 24.0), child:
+        Padding(padding: const EdgeInsetsDirectional.fromSTEB(24.0, 80.0, 24.0, 24.0), child:
           Column(
             mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.start,
@@ -68,65 +55,73 @@ class _Page2State extends State<Page2> {
               Text('Sign in to continue.',
                 style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
               ),
-              TextFormField(
-                initialValue: (_values['131'] ?? '').toString(),
-                focusNode: _focus['131'],
-                onChanged: (v) async {
-safeSetState(() { _values['131'] = v; });
-},
-                obscureText: false,
-                decoration: InputDecoration(
-                  labelText: 'Email',
-                  labelStyle: context.appTextStyles.labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  filled: true,
-                  fillColor: context.appColors.secondaryBackground,
-                ),
-                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-              ),
-              TextFormField(
-                initialValue: (_values['132'] ?? '').toString(),
-                focusNode: _focus['132'],
-                onChanged: (v) async {
-safeSetState(() { _values['132'] = v; });
-},
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  labelStyle: context.appTextStyles.labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  filled: true,
-                  fillColor: context.appColors.secondaryBackground,
-                ),
-                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-              ),
+              _buildTextField(context),
+              _buildTextField2(context),
               SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
                 onPressed: () async {
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Signed in'), duration: Duration(milliseconds: 3000)),
+                    const SnackBar(content: Text('Signed in'), duration: Duration(milliseconds: 3000)),
                   );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: context.appColors.primary,
-                  foregroundColor: Color(0xFFFFFFFF),
+                  foregroundColor: const Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-                child: Text('Sign In', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                child: Text('Sign In', style: context.appTextStyles.titleSmall.override(color: const Color(0xFFFFFFFF))),
               )),
               Text('Forgot password?',
                 textAlign: TextAlign.center,
                 style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
               ),
-            ].divide(SizedBox(height: 16.0)),
+            ].divide(const SizedBox(height: 16.0)),
           ),
         ),
         ),
       ),
     );
+  }
+
+  Widget _buildTextField(BuildContext context) {
+    return TextFormField(
+                    initialValue: (_values['131'] ?? '').toString(),
+                    focusNode: _focus['131'],
+                    onChanged: (v) async {
+    safeSetState(() { _values['131'] = v; });
+    },
+                    obscureText: false,
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      labelStyle: context.appTextStyles.labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      filled: true,
+                      fillColor: context.appColors.secondaryBackground,
+                    ),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  );
+  }
+
+  Widget _buildTextField2(BuildContext context) {
+    return TextFormField(
+                    initialValue: (_values['132'] ?? '').toString(),
+                    focusNode: _focus['132'],
+                    onChanged: (v) async {
+    safeSetState(() { _values['132'] = v; });
+    },
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      labelStyle: context.appTextStyles.labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      filled: true,
+                      fillColor: context.appColors.secondaryBackground,
+                    ),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  );
   }
 }

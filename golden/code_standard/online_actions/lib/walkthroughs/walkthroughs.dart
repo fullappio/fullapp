@@ -19,12 +19,12 @@ TutorialCoachMark createIntroWalkthrough(BuildContext context) => TutorialCoachM
         contents: [
           TargetContent(
             align: ContentAlign.bottom,
-            builder: (context, controller) => Column(
+            builder: (context, controller) => const Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Firestore', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                Text('Writes items.', style: const TextStyle(color: Colors.white)),
+                Text('Firestore', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                Text('Writes items.', style: TextStyle(color: Colors.white)),
               ],
             ),
           ),

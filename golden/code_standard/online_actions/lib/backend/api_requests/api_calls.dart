@@ -125,7 +125,7 @@ class ChatStreamCall {
     return ApiManager.makeApiCall(
       method: 'POST',
       url: 'https://example.com/chat/stream',
-      headers: {
+      headers: const {
         'Content-Type': 'application/json',
       },
       body: '{"prompt": "${prompt}"}',
@@ -141,7 +141,7 @@ class GetNotesCall {
     return ApiManager.makeApiCall(
       method: 'GET',
       url: 'https://example.com/notes',
-      headers: {
+      headers: const {
       },
       decodeJson: true,
       cache: false,

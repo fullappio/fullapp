@@ -17,17 +17,14 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider.value(value: AppState.instance)],
-      child: MyApp(),
+      child: const MyApp(),
     ),
   );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
@@ -39,18 +36,18 @@ class _MyAppState extends State<MyApp> {
       navigatorObservers: [routeObserver],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
-      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'My App',
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => NavBarPage(initialPage: 'HomePage'),
-        HomePage.routeName: (context) => NavBarPage(initialPage: 'HomePage'),
-        SavedPage.routeName: (context) => NavBarPage(initialPage: 'SavedPage'),
-        ProfilePage.routeName: (context) => NavBarPage(initialPage: 'ProfilePage'),
-        DestinationDetails.routeName: (context) => DestinationDetails(),
+        '/': (context) => const NavBarPage(initialPage: 'HomePage'),
+        HomePage.routeName: (context) => const NavBarPage(initialPage: 'HomePage'),
+        SavedPage.routeName: (context) => const NavBarPage(initialPage: 'SavedPage'),
+        ProfilePage.routeName: (context) => const NavBarPage(initialPage: 'ProfilePage'),
+        DestinationDetails.routeName: (context) => const DestinationDetails(),
       },
       ),
       ),
@@ -59,12 +56,12 @@ class _MyAppState extends State<MyApp> {
 }
 
 class NavBarPage extends StatefulWidget {
-  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);
+  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});
   final String? initialPage;
   final bool disableResizeToAvoidBottomInset;
 
   @override
-  _NavBarPageState createState() => _NavBarPageState();
+  State<NavBarPage> createState() => _NavBarPageState();
 }
 
 class _NavBarPageState extends State<NavBarPage> {
@@ -73,14 +70,14 @@ class _NavBarPageState extends State<NavBarPage> {
   @override
   Widget build(BuildContext context) {
     final tabs = {
-      'HomePage': HomePage(),
-      'SavedPage': SavedPage(),
-      'ProfilePage': ProfilePage(),
+      'HomePage': const HomePage(),
+      'SavedPage': const SavedPage(),
+      'ProfilePage': const ProfilePage(),
     };
     return Scaffold(
       resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
       body: tabs[_currentPageName],
-      bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? BottomNavigationBar(type: BottomNavigationBarType.fixed, currentIndex: ['HomePage', 'SavedPage', 'ProfilePage'].indexOf(_currentPageName).clamp(0, 2), onTap: (index) => safeSetState(() => _currentPageName = ['HomePage', 'SavedPage', 'ProfilePage'][index]), backgroundColor: Color(0xFFF1F4F8), selectedItemColor: Color(0xFF4B39EF), unselectedItemColor: Color(0xFF57636C), showSelectedLabels: false, showUnselectedLabels: false, iconSize: 24.0, selectedFontSize: 12.0, unselectedFontSize: 12.0, elevation: 0.0, items: [BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'), BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Saved'), BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile')]) : null,
+      bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? BottomNavigationBar(type: BottomNavigationBarType.fixed, currentIndex: ['HomePage', 'SavedPage', 'ProfilePage'].indexOf(_currentPageName).clamp(0, 2), onTap: (index) => safeSetState(() => _currentPageName = ['HomePage', 'SavedPage', 'ProfilePage'][index]), backgroundColor: const Color(0xFFF1F4F8), selectedItemColor: const Color(0xFF4B39EF), unselectedItemColor: const Color(0xFF57636C), showSelectedLabels: false, showUnselectedLabels: false, iconSize: 24.0, selectedFontSize: 12.0, unselectedFontSize: 12.0, elevation: 0.0, items: const [BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'), BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Saved'), BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile')]) : null,
     );
   }
 }
