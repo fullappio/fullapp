@@ -337,8 +337,9 @@ pub fn expression(p: &Project, text: &str) -> String {
     }
     let Some(name) = names_of(&texts).remove(&key(text)) else { return literal() };
     let placeholders = standard_placeholders(text);
+    let getter = format!("{}.of(context)!.{name}", n.localizations);
     if placeholders.is_empty() {
-        return format!("{}.of(context)!.{name}", n.localizations);
+        return getter;
     }
     let args: Vec<String> = placeholders.iter().map(|(variable, _)| {
         let value = crate::custom::value_dart(&format!("{{{{{variable}}}}}"), &Default::default(), p);
@@ -347,7 +348,8 @@ pub fn expression(p: &Project, text: &str) -> String {
     // The arguments are in the order of the placeholders (their names'); a build selects the values the text names in
     // the order the text names them (crate::codegen::state_access::read_order).
     let order = crate::codegen::read_order(&crate::custom::string_dart(text, p));
-    format!("{order}{}.of(context)!.{name}({})", n.localizations, args.join(", "))
+    let call = args.into_iter().fold(crate::dart::Call::new(&getter), crate::dart::Call::inline);
+    order + &call.flat()
 }
 
 /// A value as a text argument: `value.toString()`, in parentheses unless it is a name (`user.name.toString()`).

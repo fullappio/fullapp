@@ -1,7 +1,11 @@
-//! The passes over the whole export (PLAN_CODE_PROPRE.md phases 4 and 6), run by `all_files` after every file is
-//! written (`finish`): the widgets of FullApp go to a file each and the helpers to a file by subject
-//! (lots 4f, 4g: `split_support`), and each Dart file keeps only the imports it uses (lot 4a). The custom code written for
-//! FlutterFlow's names says the standard ones (`custom_code`, called by crate::sources when it exports the code).
+//! The passes over the whole export (PLAN_CODE_PROPRE.md phases 4, 6 and 6c), run by `all_files` after every file is
+//! written (`finish`). The generator writes each expression as it is exported; these passes work on whole files: the
+//! widgets of FullApp go to a file each and the helpers to a file by subject (lots 4f, 4g: `split_support`), each Dart
+//! file imports what it uses (Provider, gen-l10n's texts) and keeps only the imports it uses (lot 4a), the theme file
+//! gets `AppThemeNames` when some code reads it. Three passes need the finished code: the `context.mounted` guard after
+//! an `await` (`standard_mounted`), the lints' small forms (`standard_lints`) and `const` (`standard_const`). The
+//! person's custom code written with FlutterFlow's names says the standard ones (`custom_code`, called by
+//! crate::sources when it exports the code), and its theme and texts Flutter's (`standard_theme`, `standard_l10n`).
 //!
 //! The passes read the Dart word by word (`parts`): a string's text and a comment are never changed (an
 //! interpolation, `${…}` or `$name`, is code).

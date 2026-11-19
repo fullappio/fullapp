@@ -13,12 +13,13 @@
 //! step 6 → 7, crate::model). `Names::FLUTTERFLOW` is only read: by the rewrite of the custom code written with
 //! FlutterFlow's names (crate::codegen::custom_rewrite) and by the import of FlutterFlow's projects (crate::ff_import).
 //!
-//! Where the generator writes a shape that Flutter says another way, the shape it writes is the one the canvas reads
-//! in the widgets' code (crate::layout::style, crate::layout::forms): `AppState().x`, `AppTheme.of(context).x`,
-//! `AppLocalizations.of(context).getText(…)`. A step of
-//! `codegen::standard::finish`, run over every file of the export, says them as Flutter does (`standard_state`,
-//! `standard_theme`, `standard_l10n`, the imports, `const`). A comment of the exported code names
-//! the product `«product»`.
+//! The generator writes the code as it is exported (phase 6c): the app state (`appState.x`, `AppState.instance.x`, a
+//! build's selected values: crate::codegen::state_access), the theme (`context.appColors.primary`), the texts
+//! (`AppLocalizations.of(context)!.title`), the State classes' fields (`_values`). The canvas reads that code
+//! (crate::layout::style, crate::layout::forms). The passes of `codegen::standard::finish` arrange whole files
+//! (imports, the support files by subject) and add what needs the finished code (`const`, the `context.mounted`
+//! guard); the person's custom code written with FlutterFlow's forms is said in Flutter's there. A comment of the
+//! exported code names the product `«product»`.
 
 /// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's
 /// value is read and dropped when it is opened (crate::model, format step 6 → 7).
