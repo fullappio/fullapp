@@ -3,6 +3,7 @@
 #
 #   golden/export.sh            compare ; code de sortie 1 s'il y a une différence
 #   golden/export.sh --update   remplace la référence (seulement pour un changement voulu, avec sa raison)
+#   golden/export.sh --no-analyze   sans l'analyse Dart (golden/analyze.sh), par exemple sans SDK Flutter
 #
 # Pour chaque projet, la référence golden/code/<projet>/ contient :
 #   - le code produit par le générateur (--generate : codegen::all_files, même si le projet a des erreurs) ;
@@ -13,11 +14,22 @@
 # chemin absolu de /Users/… qui n'existe que sur le Mac) : sur un autre système, EXPORT_RESULT.<os>.txt (os = linux…),
 # gardé seulement s'il diffère de celui de macOS, remplace EXPORT_RESULT.txt dans la comparaison. --update sur un
 # autre système n'écrit que ces fichiers-là pour les résultats d'export.
+#
+# Ensuite, golden/analyze.sh lance `flutter analyze` sur le code généré : une erreur dans le code du générateur fait
+# échouer la porte, et les comptes d'avertissements et d'infos (golden/analyze/<projet>.txt) ne doivent pas augmenter.
+# --update refait aussi ces comptes.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 UPDATE=0
-[[ "${1:-}" == "--update" ]] && UPDATE=1
+ANALYZE=1
+for arg in "$@"; do
+  case "$arg" in
+    --update) UPDATE=1 ;;
+    --no-analyze) ANALYZE=0 ;;
+    *) echo "option inconnue : $arg"; exit 2 ;;
+  esac
+done
 
 cargo build --quiet 2>/dev/null || cargo build
 BIN=target/debug/flowcraft-studio
@@ -67,6 +79,7 @@ if (( UPDATE )); then
   mkdir -p golden/code
   cp -R "$OUT"/. golden/code/
   echo "Référence mise à jour : $(find golden/code -type f | wc -l | tr -d ' ') fichiers."
+  if (( ANALYZE )); then golden/analyze.sh "$OUT" --update; fi
   exit 0
 fi
 
@@ -82,6 +95,7 @@ fi
 
 if diff -r -x 'EXPORT_RESULT.*.txt' "$EXPECTED" "$OUT" > "$OUT.diff"; then
   echo "T5 OK : le code généré et les résultats d'export sont identiques à la référence."
+  if (( ANALYZE )); then golden/analyze.sh "$OUT"; fi
 else
   echo "T5 ÉCHEC : différences avec la référence :"
   head -200 "$OUT.diff"

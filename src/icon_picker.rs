@@ -307,7 +307,9 @@ pub fn font(value: &str, size: f32) -> FontId {
 
 /// The Dart expression of an icon value in the exported app. No icon is `null` (`Icon(null)` draws an empty square
 /// of its size, as the canvas does); `Icons.` alone didn't compile (an Icon whose icon was cleared, VocoStar's Header
-/// once its unknown « crownn » was taken out).
+/// once its unknown « crownn » was taken out). A custom font's icon is a `const IconData`: a release build (`flutter
+/// build web`, `apk`) shakes the icon fonts and stops on any non-constant `IconData(…)` (VocoStar's Header and
+/// ButtonSettingsLarge, seen with golden/build_web.sh).
 pub fn dart(value: &str) -> String {
     let value = &*canonical(value);
     if value.trim().is_empty() { return "null".into(); }
@@ -315,7 +317,7 @@ pub fn dart(value: &str) -> String {
     // its icons in FaIconData: Icon() takes the IconData inside.
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{name}.data"); }
     if let Some((name, _)) = brand_parts(value) { return format!("FontAwesomeIcons.{name}.data"); }
-    if let Some((family, code, _)) = custom_parts(value) { return format!("IconData(0x{code:x}, fontFamily: '{}')", family.replace('\'', "\\'")); }
+    if let Some((family, code, _)) = custom_parts(value) { return format!("const IconData(0x{code:x}, fontFamily: '{}')", family.replace('\'', "\\'")); }
     format!("Icons.{value}")
 }
 
@@ -588,7 +590,7 @@ mod tests {
         assert_eq!(dart("fa:house"), "FontAwesomeIcons.house.data");
         assert_eq!(label("fa:solidAddressBook"), "Address Book");
         assert_eq!(glyph("fa:house"), '\u{f015}');
-        assert_eq!(dart("custom:MyIcons:e800:rocket"), "IconData(0xe800, fontFamily: 'MyIcons')");
+        assert_eq!(dart("custom:MyIcons:e800:rocket"), "const IconData(0xe800, fontFamily: 'MyIcons')");
         assert!(fa_icons().iter().all(|r| !r.0.is_empty()));
     }
 }

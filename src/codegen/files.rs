@@ -131,9 +131,9 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     // The packages the image and icon code uses.
     v.iter_mut().for_each(crate::widgets::support::package_imports);
     v.push(pubspec(project));
-    // the original writes exactly this (0x3d57ce0): generated pages import more than each one uses. It also replaces
-    // the `include: package:flutter_lints/...` that `flutter create` writes, which points at a package the
-    // project doesn't depend on.
-    v.push(CodeFile { path: "analysis_options.yaml".into(), text: "analyzer:\n  errors:\n    unused_import: ignore\n".into() });
+    // The official rules, as `flutter create` writes them (PLAN_CODE_PROPRE.md, phase 1); flutter_lints is in the
+    // dev_dependencies. The original wrote `unused_import: ignore` instead (0x3d57ce0): the unused imports are now
+    // reported, the list of what phase 4 cleans.
+    v.push(CodeFile { path: "analysis_options.yaml".into(), text: "include: package:flutter_lints/flutter.yaml\n".into() });
     v
 }
