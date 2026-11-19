@@ -65,15 +65,29 @@ fn rewrite(project: &Project, src: &str) -> (String, bool) {
     (out, by_name)
 }
 
+/// Whether the code of `src` (not a string's text or a comment) says the word `name`.
+fn text_uses(src: &str, name: &str) -> bool {
+    src.contains(name) && parts(src).into_iter().any(|(r, p)| {
+        let text = &src[r];
+        matches!(p, Part::Code | Part::Interpolation) && text.match_indices(name).any(|(i, _)| {
+            let b = text.as_bytes();
+            (i == 0 || !ident_char(b[i - 1])) && !b.get(i + name.len()).is_some_and(|&c| ident_char(c))
+        })
+    })
+}
+
 /// The standard style's theme over the export (a step of `standard::finish`).
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
     let n = Names::of(project);
     let theme_path = format!("lib/{}", n.support(n.theme_file));
     let mut by_name = false;
+    let class = format!("{}Names", n.theme);
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && f.path != theme_path) {
         let (text, needs) = rewrite(project, &file.text);
         file.text = text;
-        by_name |= needs;
+        // The custom code says `AppThemeNames.of(context)` itself (codegen::custom_rewrite).
+        let named = text_uses(&file.text, &class);
+        by_name |= needs || named;
     }
     if by_name {
         if let Some(theme) = files.iter_mut().find(|f| f.path == theme_path) {

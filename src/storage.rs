@@ -162,7 +162,7 @@ pub fn compact_node(n: &crate::model::Node) -> Value {
     v
 }
 
-/// A saved widget tree brought back whole, in place: each widget gets from its template what it left out. FlowCraft
+/// A saved widget tree brought back whole, in place: each widget gets from its template what it left out. FullApp
 /// always writes `id` and `children`; a widget written without them (by hand, or by the agent) gets a new id and a
 /// new widget's children (StaggeredView's photos), with new ids: the template's are never reused.
 pub fn expand_tree(v: &mut Value) -> Result<(), String> {
@@ -420,7 +420,7 @@ mod tests {
         let later = saved.replace(&format!("\"format_version\": {PROJECT_FORMAT}"), &format!("\"format_version\": {}", PROJECT_FORMAT + 1));
         assert_eq!(
             project_from_json(&later).unwrap_err(),
-            format!("This project was saved by a newer FlowCraft Studio (format {}; this one reads up to {PROJECT_FORMAT}).", PROJECT_FORMAT + 1)
+            format!("This project was saved by a newer version of FullApp (format {}; this one reads up to {PROJECT_FORMAT}).", PROJECT_FORMAT + 1)
         );
     }
 

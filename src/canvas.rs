@@ -803,9 +803,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
             app.canvas_scroll = (app.canvas_scroll - dy).clamp(0.0, max);
         }
     }
-    // FLOWCRAFT_LAYOUT_DUMP=<file>: every widget's box in screen dp, to measure a rebuild against
+    // FULLAPP_LAYOUT_DUMP=<file>: every widget's box in screen dp, to measure a rebuild against
     // the original's captures instead of guessing.
-    if let Ok(path) = std::env::var("FLOWCRAFT_LAYOUT_DUMP") {
+    if let Ok(path) = std::env::var("FULLAPP_LAYOUT_DUMP") {
         let rows: Vec<_> = out.placed.iter().map(|p| {
             let r = p.rect.translate(-screen_rect.min.to_vec2()) / s;
             serde_json::json!([p.id, p.kind.label(), p.depth, (r.min.x * 10.0).round() / 10.0, (r.min.y * 10.0).round() / 10.0, (r.width() * 10.0).round() / 10.0, (r.height() * 10.0).round() / 10.0])

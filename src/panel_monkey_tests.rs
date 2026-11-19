@@ -5,7 +5,7 @@
 //! again and generate its code, and no frame may panic. (The controls are those egui lists with their kind when its
 //! debug option `show_interactive_widgets` is on, in debug builds: egui's accessibility output isn't built here.)
 //!
-//! `FLOWCRAFT_MONKEY_STEPS=<n>`: more changes per widget (4 by default; 12 was run once: 1008 changes, no problem).
+//! `FULLAPP_MONKEY_STEPS=<n>`: more changes per widget (4 by default; 12 was run once: 1008 changes, no problem).
 
 use crate::app::{Editing, FlowApp, RightTab};
 use egui::{Context, Event, Key, Modifiers, Pos2, Rect, WidgetType as Role};
@@ -141,7 +141,7 @@ fn drive(project: &crate::model::Project, kind: crate::model::Kind, id: u64, pag
 
 #[test]
 fn the_properties_panel_survives_odd_input_on_every_widget() {
-    let steps = std::env::var("FLOWCRAFT_MONKEY_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(4);
+    let steps = std::env::var("FULLAPP_MONKEY_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(4);
     let p = crate::codegen::kitchen_sink();
     let mut seen = std::collections::HashSet::new();
     let mut targets = vec![];
@@ -158,7 +158,7 @@ fn the_properties_panel_survives_odd_input_on_every_widget() {
     }
     // The test reaches the panels: most widgets have fields to change.
     let kinds: std::collections::HashSet<&str> = done.iter().map(|d| d.split(':').next().unwrap_or("")).collect();
-    if std::env::var_os("FLOWCRAFT_MONKEY_SHOW").is_some() { println!("{} changes on {} of {count} widgets:\n{}", done.len(), kinds.len(), done.join("\n")); }
+    if std::env::var_os("FULLAPP_MONKEY_SHOW").is_some() { println!("{} changes on {} of {count} widgets:\n{}", done.len(), kinds.len(), done.join("\n")); }
     assert!(kinds.len() * 2 > count, "only {} of {count} widgets' panels were reached", kinds.len());
     assert!(failures.is_empty(), "{} problems:\n{}", failures.len(), failures.join("\n"));
 }
@@ -169,7 +169,7 @@ fn the_properties_panel_survives_odd_input_on_every_widget() {
 #[test]
 fn every_left_tab_survives_odd_input() {
     use crate::app::LeftTab;
-    let steps = std::env::var("FLOWCRAFT_MONKEY_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(4) * 2;
+    let steps = std::env::var("FULLAPP_MONKEY_STEPS").ok().and_then(|n| n.parse().ok()).unwrap_or(4) * 2;
     let mut p = crate::codegen::kitchen_sink();
     crate::schema::fill_sample(&mut p);
     let tabs = [LeftTab::Palette, LeftTab::Pages, LeftTab::Search, LeftTab::Components, LeftTab::DataTypes, LeftTab::Firestore, LeftTab::CloudFunctions,

@@ -77,18 +77,39 @@ pub fn page_to_dart(project: &Project, page: &Page) -> String {
     for k in ["params", "state"] {
         if let Some(x) = v.get_mut(k) { compact_variables(x); }
     }
+    // The settings a Scaffold says are written as one (`root: Scaffold(appBar: AppBar(…), body: …)`), when the page
+    // reads back the same from it; else under the names of project.json (`app_bar: {…}`), as before.
+    let fields = v.as_object().cloned().unwrap_or_default();
+    let mut rest = fields.clone();
+    let scaffold = flutter::show_scaffold(&mut rest);
+    if !scaffold.is_empty() {
+        let text = page_text(project, page, &rest, scaffold);
+        if page_from_dart(&text, project, Some(page.id)).is_ok_and(|(back, _)| back == *page) {
+            return text;
+        }
+    }
+    page_text(project, page, &fields, vec![])
+}
+
+/// A page's file: its fields (those that differ from a new page's), then its root, in a `Scaffold` with `scaffold`'s
+/// arguments when there are some.
+fn page_text(project: &Project, page: &Page, fields: &serde_json::Map<String, Value>, scaffold: Vec<(String, String)>) -> String {
     let mut args: Vec<(String, Item)> = vec![
         ("id".into(), Item::Value(json!(page.id))),
         ("name".into(), Item::Value(json!(page.name))),
         ("route".into(), Item::Value(json!(page.route))),
     ];
-    for (k, x) in v.as_object().into_iter().flatten() {
+    for (k, x) in fields {
         if !["id", "name", "route"].contains(&k.as_str()) {
             args.push((k.clone(), Item::Value(x.clone())));
         }
     }
     // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
-    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root_dart(&page.root))));
+    let root = crate::ai_builder::compact_page_root_dart(&page.root);
+    args.push(("root".into(), match scaffold.is_empty() {
+        true => Item::Widget(root),
+        false => Item::Scaffold(scaffold, root),
+    }));
     file(project, "page", &page.name, "Page", args)
 }
 
@@ -117,6 +138,8 @@ enum Item {
     Value(Value),
     /// A widget's JSON as `compact_node` gives it.
     Widget(Value),
+    /// A page's `Scaffold(…)`: its arguments as Dart code, then its body (the page's root).
+    Scaffold(Vec<(String, String)>, Value),
 }
 
 /// A component's own fields kept in its root's inspector, and the argument of `Component(…)` each is written as.
@@ -132,7 +155,7 @@ fn compact_variables(list: &mut Value) {
 
 fn file(project: &Project, what: &str, name: &str, constructor: &str, args: Vec<(String, Item)>) -> String {
     let shown = name.replace(['\n', '\r'], " ");
-    let mut out = format!("// FlowCraft {what} \"{shown}\" — edit it, then check it (see dsl/README.md).\n");
+    let mut out = format!("// FullApp {what} \"{shown}\" — edit it, then check it (see dsl/README.md).\n");
     let lead = format!("final {} = ", variable_name(name, what));
     out.push_str(&lead);
     out.push_str(&call_multiline(constructor, &args, 0, project));
@@ -167,6 +190,14 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &P
         let text = match item {
             Item::Value(v) => value(v, level + 1, lead),
             Item::Widget(w) => widget(w, level + 1, lead, project, k == "root" && name == "Page"),
+            Item::Scaffold(settings, body) => {
+                let mut out = "Scaffold(\n".to_string();
+                for (a, code) in settings {
+                    out.push_str(&format!("{}{a}: {},\n", pad(level + 2), code.replace('\n', &format!("\n{}", pad(level + 2)))));
+                }
+                out.push_str(&format!("{}body: {},\n", pad(level + 2), widget(body, level + 2, (level + 2) * 2 + 6, project, true)));
+                out + &pad(level + 1) + ")"
+            }
         };
         out.push_str(&format!("{}{k}: {text},\n", pad(level + 1)));
     }
@@ -394,7 +425,7 @@ pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bo
         true => crate::ai_builder::compact_page_root_dart(node),
         false => crate::ai_builder::compact_node_dart(node),
     };
-    format!("// FlowCraft {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
+    format!("// FullApp {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
 }
 
 /// Read one widget written in Dart (`widget_to_dart`, edited) in place of the widget `id` of `root` (the root of the
@@ -872,7 +903,7 @@ impl<'a> Reader<'a> {
             ExprKind::Call(c) => {
                 let what = match serde_json::from_value::<Kind>(json!(c.name)) {
                     Ok(_) if c.target.is_none() => format!("a widget ({}) can only be in children: […], child: or root:", c.name),
-                    _ => format!("{} isn't a value FlowCraft keeps here: write the value itself (a text, a number, a colour Colors.x, EdgeInsets.all(8)…); computed values are a custom function's", flutter::expr_text(e).map(|t| short(&t)).unwrap_or_else(|| format!("{}(…)", c.name))),
+                    _ => format!("{} isn't a value FullApp keeps here: write the value itself (a text, a number, a colour Colors.x, EdgeInsets.all(8)…); computed values are a custom function's", flutter::expr_text(e).map(|t| short(&t)).unwrap_or_else(|| format!("{}(…)", c.name))),
                 };
                 self.error(e.pos, widget, what);
                 return None;
@@ -882,12 +913,12 @@ impl<'a> Reader<'a> {
                     Some((_, last)) if last.chars().next().is_some_and(char::is_lowercase) => format!(" (maybe '{last}')"),
                     _ => String::new(),
                 };
-                self.error(e.pos, widget, format!("{n} is a Dart variable or constant FlowCraft doesn't know here: write the value itself{hint}; a variable of the project is a binding (get_formats('bindings'))"));
+                self.error(e.pos, widget, format!("{n} is a Dart variable or constant FullApp doesn't know here: write the value itself{hint}; a variable of the project is a binding (get_formats('bindings'))"));
                 return None;
             }
             ExprKind::Member(..) => {
                 let t = flutter::expr_text(e).unwrap_or_default();
-                self.error(e.pos, widget, format!("{} isn't a value FlowCraft knows here: write the value itself; a variable of the project is a binding (get_formats('bindings'))", short(&t)));
+                self.error(e.pos, widget, format!("{} isn't a value FullApp knows here: write the value itself; a variable of the project is a binding (get_formats('bindings'))", short(&t)));
                 return None;
             }
             ExprKind::Closure(_) => {

@@ -203,8 +203,8 @@ static STARTERS: std::sync::OnceLock<Vec<Item>> = std::sync::OnceLock::new();
 pub fn built_in() -> &'static [Item] {
     STARTERS.get_or_init(|| {
         let item = |kind, name: &str, description: &str, content| Item { id: format!("{BUILT_IN}:{}:{name}", ItemKind::label(kind)), name: name.into(), kind, source: BUILT_IN.into(), group: BUILT_IN.into(), description: description.into(), content, components: vec![], theme: None };
-        let mut all: Vec<Item> = PROJECT_TEMPLATES.iter().filter(|t| **t != "Blank").map(|t| item(ItemKind::App, t, "A starter app that comes with FlutterFlow Studio.", Content::Project(project_from_template(t, t)))).collect();
-        all.extend(PAGE_TEMPLATES.iter().filter(|t| **t != "Blank").map(|t| item(ItemKind::Page, t, "A page template that comes with FlutterFlow Studio.", Content::Page(page_from_template(t, t)))));
+        let mut all: Vec<Item> = PROJECT_TEMPLATES.iter().filter(|t| **t != "Blank").map(|t| item(ItemKind::App, t, "A starter app that comes with FullApp.", Content::Project(project_from_template(t, t)))).collect();
+        all.extend(PAGE_TEMPLATES.iter().filter(|t| **t != "Blank").map(|t| item(ItemKind::Page, t, "A page template that comes with FullApp.", Content::Page(page_from_template(t, t)))));
         all
     })
 }
@@ -375,7 +375,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("flowcraft-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

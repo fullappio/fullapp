@@ -271,7 +271,9 @@ pub fn new_original(project: &Project, category: &str) -> SourceFile {
     let name = std::iter::once(base.to_string()).chain((2..).map(|i| format!("{base}{i}"))).find(|n| !taken(n)).unwrap();
     let mut file = SourceFile { name, category: category.into(), return_type: if category == "Functions" { "String".into() } else { "void".into() },
         return_nullable: category == "Functions", include_context: false, ..Default::default() };
-    let names = crate::codegen::Names::of(project);
+    // The custom code says the standard names whatever the export's style (codegen::custom_rewrite: FlutterFlow's style
+    // says its own names again when it exports).
+    let names = &crate::codegen::Names::STANDARD;
     file.source = if category == "Functions" { String::new() } else { original_template(names, category) };
     if category == "Functions" { managed_function(names, &mut file); }
     file
@@ -1233,7 +1235,7 @@ mod tests {
         assert!(!project_errors(&project).is_empty());
         assert!(crate::codegen::export(
             &project,
-            &std::env::temp_dir().join("flowcraft-missing-widget-dimensions")
+            &std::env::temp_dir().join("fullapp-missing-widget-dimensions")
         ).is_err());
         *project.pages[0].root.children[1].props.enforce_custom_widget_dimensions_mut() = false;
         assert!(project_errors(&project).is_empty());
@@ -1362,7 +1364,7 @@ mod tests {
             .any(|s| s.contains("uppercaseMessage")));
         assert!(crate::codegen::export(
             &p,
-            &std::env::temp_dir().join("flowcraft-missing-custom-code")
+            &std::env::temp_dir().join("fullapp-missing-custom-code")
         )
         .is_err());
     }

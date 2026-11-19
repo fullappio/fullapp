@@ -34,9 +34,14 @@ pub const MIN_WINDOW_SIZE: [f64; 2] = [
 pub fn viewport() -> egui::ViewportBuilder {
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size(DEFAULT_WINDOW_SIZE)
-        .with_title("FlutterFlow Studio");
+        .with_title(crate::brand::NAME)
+        // the name the taskbar groups the window under (Linux: the .desktop file's StartupWMClass)
+        .with_app_id("fullapp");
     // macOS receives the exact frame constraint in update(). An inner-size
     // constraint would add native title-bar height when unified chrome is off.
+    // The taskbar's icon on Linux and Windows (on a Mac, the Dock's follows the appearance: desktop_theme).
+    #[cfg(not(target_os = "macos"))]
+    let viewport = viewport.with_icon(std::sync::Arc::new(eframe::icon_data::from_png_bytes(crate::brand::WINDOW_ICON).unwrap_or_default()));
     #[cfg(not(target_os = "macos"))]
     let viewport = viewport.with_min_inner_size([
         MIN_WINDOW_SIZE[0] as f32, MIN_WINDOW_SIZE[1] as f32,

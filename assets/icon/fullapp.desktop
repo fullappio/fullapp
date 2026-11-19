@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FullApp
+GenericName=Flutter app builder
+Comment=Build Flutter apps visually
+Exec=fullapp
+Icon=fullapp
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=fullapp

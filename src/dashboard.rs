@@ -502,10 +502,10 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     }
 }
 
-/// The project's icon: the original falls back to a FlutterFlow tile (ProjectIcon 0x2898e6c).
+/// The project's icon: the original falls back to a tile of its own mark (ProjectIcon 0x2898e6c), here FullApp's.
 fn project_icon(ui: &Ui, r: Rect) {
     ui.painter().rect_filled(r, 8, Color32::BLACK);
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, "\u{e9ba}", FontId::new(r.height() * 0.62, egui::FontFamily::Name("flutterflow-icons".into())), Color32::from_rgb(0xc9, 0xc4, 0xff));
+    crate::brand::paint_mark(ui.painter(), r.shrink(r.width() * 0.24), Color32::from_rgb(0xc9, 0xc4, 0xff), Color32::from_rgb(0x67, 0xe8, 0xf9));
 }
 
 /// The owner and where the project lives ("Personal", ProjectSharingLabel 0x289995c).
@@ -613,7 +613,7 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 Ok(done) => {
                     let r = done.report;
                     app.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
-                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }));
+                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }) + &r.code_summary());
                     app.dashboard.template_source = 1;
                 }
                 Err(e) => app.toast(e),
@@ -735,7 +735,7 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
 fn resources_page(ui: &mut Ui, p: Palette) {
     let full = ui.max_rect();
     let (area, _) = ui.allocate_exact_size(vec2(full.width(), 730.0), Sense::hover());
-    page_header(ui, area, "Resources", "Learn FlutterFlow Studio, get help, and see what shipped.", p);
+    page_header(ui, area, "Resources", "Learn FullApp, get help, and see what shipped.", p);
     // Tabs: "Resources" selected, underlined; the rule spans the page.
     let left = area.left() + 32.0;
     let right = area.right() - 32.0;
@@ -743,19 +743,19 @@ fn resources_page(ui: &mut Ui, p: Palette) {
     ui.painter().text(pos2(left + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Resources", FontId::proportional(15.0), p.text);
     let changelog = Rect::from_min_size(pos2(left + tab_w, area.top() + 182.0), vec2(100.0, 32.0));
     ui.painter().text(pos2(changelog.left() + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Changelog", FontId::proportional(15.0), p.muted);
-    let _ = ui.interact(changelog, egui::Id::new("dashboard_changelog"), Sense::hover()).on_hover_text("Online in FlutterFlow");
+    let _ = ui.interact(changelog, egui::Id::new("dashboard_changelog"), Sense::hover()).on_hover_text("Online at fullapp.dev");
     ui.painter().line_segment([pos2(left, area.top() + 218.5), pos2(right, area.top() + 218.5)], Stroke::new(1.0, p.selected));
     ui.painter().line_segment([pos2(left, area.top() + 217.0), pos2(left + tab_w, area.top() + 217.0)], Stroke::new(2.0, p.text));
     let groups: [(&str, f32, [(char, &str, &str, &str, Option<&str>); 3]); 2] = [
         ("Learn", 251.0, [
-            (glyph::BOOK, "Docs", "Documentation", "Every feature, searchable, with examples and FAQs.", Some("https://docs.flutterflow.io/")),
-            (glyph::COURSE, "Course", "FlutterFlow Studio University", "Beginner to production-ready, one free course.", None),
+            (glyph::BOOK, "Docs", "Documentation", "Every feature, searchable, with examples and FAQs.", Some("https://fullapp.dev/docs")),
+            (glyph::COURSE, "Course", "FullApp University", "Beginner to production-ready, one free course.", None),
             (glyph::VIDEO, "Videos", "Video tutorials", "Official and community playlists on YouTube.", None),
         ]),
         ("Help and tools", 499.0, [
             (glyph::SUPPORT, "Support", "Help Center", "Troubleshooting guides and ways to reach us.", None),
-            (glyph::FORUM, "Community", "Community forum", "Ask questions and learn from other builders.", Some("https://community.flutterflow.io/")),
-            (glyph::DESKTOP, "Download", "Desktop apps", "FlutterFlow Studio for Mac and Windows.", None),
+            (glyph::FORUM, "Community", "Community forum", "Ask questions and learn from other builders.", Some("https://fullapp.dev/community")),
+            (glyph::DESKTOP, "Download", "Desktop apps", "FullApp for Mac, Windows and Linux.", Some(crate::brand::SITE)),
         ]),
     ];
     let card_w = (right - left - 32.0) / 3.0;
@@ -779,7 +779,7 @@ fn resources_page(ui: &mut Ui, p: Palette) {
             if let Some(url) = url {
                 if resp.on_hover_text("Open in your browser").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
             } else {
-                let _ = resp.on_hover_text("Online in FlutterFlow");
+                let _ = resp.on_hover_text("Online at fullapp.dev");
             }
         }
     }

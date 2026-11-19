@@ -215,7 +215,7 @@ pub fn setup_window(app: &mut FlowApp, ctx: &egui::Context) {
 
 fn request(kind: Generation, prompt: &str, images: &[PathBuf]) -> String {
     let images = images.iter().map(|path| format!("\n[Attached image at {}]", serde_json::json!(path.to_string_lossy()))).collect::<String>();
-    format!("{}\n\nPerson's request:\n{}{images}\n\nApply the result to the editable builder project using flutterflow_ai tools or flowcraft/project.json. Check the project before finishing and summarize what you created.", kind.instruction(), prompt.trim())
+    format!("{}\n\nPerson's request:\n{}{images}\n\nApply the result to the editable builder project using the fullapp tools or fullapp/project.json. Check the project before finishing and summarize what you created.", kind.instruction(), prompt.trim())
 }
 
 fn start(app: &mut FlowApp, ctx: &egui::Context) {
@@ -323,7 +323,7 @@ mod tests {
         let (ctx, mut app) = dashboard();
         app.home_ai.kind = Generation::Page;
         app.home_ai.prompt = "Create my profile".into();
-        app.home_ai.target = Some(PathBuf::from("/no-such-flowcraft-project.json"));
+        app.home_ai.target = Some(PathBuf::from("/no-such-fullapp-project.json"));
         let before = app.project.clone();
         app.ai.status.lock().unwrap()[0].path = Some(PathBuf::from("/not-executed"));
         app.ai.status.lock().unwrap()[0].signed_in = Some(false);
@@ -360,7 +360,7 @@ mod tests {
         use crate::clipboard::ClipboardImage;
         let (ctx, mut app) = dashboard();
         let before = app.project.clone();
-        let root = std::env::temp_dir().join(format!("flowcraft-home-image-{}-{}", std::process::id(), new_id()));
+        let root = std::env::temp_dir().join(format!("fullapp-home-image-{}-{}", std::process::id(), new_id()));
         let bytes = vec![137, 80, 78, 71, 13, 10, 26, 10];
         app.home_ai.prompt = "Build an app using this reference".into();
         attach_image(&mut app, ClipboardImage::Png(bytes.clone()), &root);
@@ -393,7 +393,7 @@ mod tests {
     fn generation_without_builder_edits_reports_a_retryable_error() {
         use std::{os::unix::fs::PermissionsExt, time::{Duration, Instant}};
         let (ctx, mut app) = dashboard();
-        let root = std::env::temp_dir().join(format!("flowcraft-no-edit-ai-{}", new_id()));
+        let root = std::env::temp_dir().join(format!("fullapp-no-edit-ai-{}", new_id()));
         std::fs::create_dir_all(&root).unwrap();
         let agent = root.join("fixture-agent");
         std::fs::write(&agent, "#!/bin/sh\nexit 0\n").unwrap();
@@ -413,7 +413,7 @@ mod tests {
     fn generation_updates_builder_before_exit_and_stop_releases_child_pipes() {
         use std::{os::unix::fs::PermissionsExt, time::{Duration, Instant}};
         let (ctx, mut app) = dashboard();
-        let root = std::env::temp_dir().join(format!("flowcraft-live-ai-{}-{}", std::process::id(), new_id()));
+        let root = std::env::temp_dir().join(format!("fullapp-live-ai-{}-{}", std::process::id(), new_id()));
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("project.json");
         let project = Project::blank("Live generation");
@@ -423,7 +423,7 @@ mod tests {
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
         let agent = root.join("fixture-agent");
         // A child inheriting both pipes reproduces an agent waiting on a long-running command.
-        std::fs::write(&agent, "#!/bin/sh\ncp ../generated.json flowcraft/project.json\nsleep 60 &\nprintf '%s' $! > descendant.pid\nwait\n").unwrap();
+        std::fs::write(&agent, "#!/bin/sh\ncp ../generated.json fullapp/project.json\nsleep 60 &\nprintf '%s' $! > descendant.pid\nwait\n").unwrap();
         std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
         app.home_ai.kind = Generation::Content;
         app.home_ai.prompt = "Add visible content".into();
@@ -484,7 +484,7 @@ mod tests {
     fn home_generation_runs_agent_imports_changes_and_supports_undo() {
         use std::{os::unix::fs::PermissionsExt, time::{Duration, Instant}};
         let (ctx, mut app) = dashboard();
-        let root = std::env::temp_dir().join(format!("flowcraft-home-ai-{}-{}", std::process::id(), new_id()));
+        let root = std::env::temp_dir().join(format!("fullapp-home-ai-{}-{}", std::process::id(), new_id()));
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("project.json");
         let project = project_from_template("Travel App", "Existing travel app");
@@ -494,7 +494,7 @@ mod tests {
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
         // A local transport fixture, not a real AI call. It records the request and edits the builder project.
         let agent = root.join("fixture-agent");
-        std::fs::write(&agent, "#!/bin/sh\nprintf '%s\\n' \"$@\" > received-args.txt\nwhile [ ! -f release-agent ]; do sleep 0.01; done\ncp ../generated.json flowcraft/project.json\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Applied French copy\"}]}}'\n").unwrap();
+        std::fs::write(&agent, "#!/bin/sh\nprintf '%s\\n' \"$@\" > received-args.txt\nwhile [ ! -f release-agent ]; do sleep 0.01; done\ncp ../generated.json fullapp/project.json\nprintf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Applied French copy\"}]}}'\n").unwrap();
         std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
         app.home_ai.kind = Generation::Content;
         app.home_ai.prompt = "Write French travel copy".into();

@@ -165,6 +165,10 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         match capture(&path, &app.project, "Before restore", false) {
             Ok(()) => {
                 app.project = snapshot.project;
+                // A version saved before the custom code said the standard names was rewritten when read: said once
+                // (Edit › Undo undoes the restore).
+                app.code_rewrite_notice = std::mem::take(&mut app.project.code_rewrites);
+                app.code_rewrite_undo = false;
                 bump_ids(&app.project);
                 app.fix_editing();
                 app.preview = None;
@@ -185,7 +189,7 @@ mod tests {
     use super::*;
     #[test]
     fn snapshots_preserve_previous_data_and_can_restore_after_reopening() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-history-{}-{}", std::process::id(), new_id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-history-{}-{}", std::process::id(), new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("project.json");
         let original = Project::blank("Before");
@@ -211,7 +215,7 @@ mod tests {
     /// saved by an earlier build (format 1, whole widgets) still reads.
     #[test]
     fn snapshots_are_saved_compact_and_older_ones_still_read() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-history-format-{}-{}", std::process::id(), new_id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-history-format-{}-{}", std::process::id(), new_id()));
         let path = dir.join("project.json");
         let p = crate::codegen::kitchen_sink();
         capture(&path, &p, "Compact", false).unwrap();
@@ -231,7 +235,7 @@ mod tests {
 
     #[test]
     fn restore_button_backs_up_the_current_project_and_can_be_undone() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-history-ui-{}-{}", std::process::id(), new_id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-history-ui-{}-{}", std::process::id(), new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("project.json");
         let ctx = egui::Context::default();
@@ -252,7 +256,7 @@ mod tests {
 
     #[test]
     fn failed_save_is_reported_and_keeps_the_original_file() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-save-error-{}-{}", std::process::id(), new_id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-save-error-{}-{}", std::process::id(), new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("project.json");
         let p = Project::blank("Keep this");

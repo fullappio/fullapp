@@ -453,7 +453,7 @@ fn palette(app: &mut FlowApp, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.x = 4.0;
         // Tooltips from panels/01-palette/hover.json.
         for (index, (glyph, label)) in [
-            ('\u{ef37}', "Built-in FlutterFlow Studio widgets"), ('\u{e915}', "Components and custom widgets defined in this project"),
+            ('\u{ef37}', "Built-in FullApp widgets"), ('\u{e915}', "Components and custom widgets defined in this project"),
             ('\u{e207}', "Template widgets"), ('\u{e59f}', "Theme widgets"),
         ].into_iter().enumerate() {
             let response = if index == 0 {
@@ -532,7 +532,7 @@ fn palette(app: &mut FlowApp, ui: &mut Ui) {
         }
         if tab == 2 {
             // The original's widget templates come from FlutterFlow's servers (panels/01-palette/05).
-            ui.vertical_centered(|ui| ui.label(RichText::new("FlutterFlow Studio Templates").color(TEXT).size(13.0)));
+            ui.vertical_centered(|ui| ui.label(RichText::new("FullApp Templates").color(TEXT).size(13.0)));
             ui.add_space(6.0);
             // The local marketplace's widget blocks and components, each inserted with a click
             // (with the components it uses).
@@ -1854,7 +1854,7 @@ pub fn widget_menu(app: &mut FlowApp, ui: &mut Ui, id: u64) {
         ui.close();
     }
     row(ui, '\u{ef04}', "Get Bug Report Code", None, false).on_hover_text("Bug report codes come from FlutterFlow's servers.");
-    if row(ui, '\u{e190}', "Copy AI Selector (⌘+L)", Some("Copy a selector that FlutterFlow AI can paste into a prompt to target this widget"), true).clicked() {
+    if row(ui, '\u{e190}', "Copy AI Selector (⌘+L)", Some("Copy a selector that FullApp's AI agent can paste into a prompt to target this widget"), true).clicked() {
         ui.ctx().copy_text(ai_selector(app, &node));
         ui.close();
     }

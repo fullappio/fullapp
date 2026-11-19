@@ -44,7 +44,7 @@ thread_local! {
 }
 
 /// The family the pinned emoji fonts are registered under (`fonts::NOTO_COLOR_EMOJI`, `fonts::TWEMOJI_COLR`).
-const PINNED_EMOJI_FAMILY: &str = "FlowCraft Emoji";
+const PINNED_EMOJI_FAMILY: &str = "FullApp Emoji";
 
 /// The engine of this thread (it caches shaped paragraphs and fonts; SkParagraph objects stay on their thread).
 pub fn engine() -> Rc<AppTextEngine> {

@@ -11,7 +11,7 @@ fn agent_chat_fixture(working: bool, failed: bool) -> Vec<crate::ai_builder::Lin
         line(Role::Agent, "Je vais vérifier les App States, les types de données et Firebase, puis raccorder les éléments manquants.")];
     for i in 0..20 {
         let event = serde_json::json!({"type":"item.completed","item":{"type":"command_execution","id":format!("shell-{i}"),
-            "command":format!("rtk read flowcraft/project-{i}.json"),"aggregated_output":"Project inspection complete.","exit_code":0}});
+            "command":format!("rtk read fullapp/project-{i}.json"),"aggregated_output":"Project inspection complete.","exit_code":0}});
         append_lines(&mut chat, parse(Agent::Codex, &event.to_string()), false);
     }
     for (i, tool) in ["live_status", "live_pending_pushes", "get_active_project", "local_run_status"].iter().enumerate() {
@@ -22,7 +22,7 @@ fn agent_chat_fixture(working: bool, failed: bool) -> Vec<crate::ai_builder::Lin
     chat.push(line(Role::Agent, "Le projet contient actuellement les écrans. Je vais créer les modèles et les relier aux écrans et aux actions de sauvegarde."));
     for i in 0..14 {
         let event = serde_json::json!({"type":if working && i == 13 {"item.started"}else{"item.completed"},
-            "item":{"type":"command_execution","id":format!("edit-{i}"),"command":format!("rtk read flowcraft/model-{i}.json"),
+            "item":{"type":"command_execution","id":format!("edit-{i}"),"command":format!("rtk read fullapp/model-{i}.json"),
                 "aggregated_output":if failed && i == 13 {"Unable to read the project file."} else {"Model checked."},
                 "exit_code":if failed && i == 13 {1}else{0}}});
         append_lines(&mut chat, parse(Agent::Codex, &event.to_string()), false);
@@ -282,7 +282,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // field, a date range); not an original screen.
     cases.push(("Preview-Open-Widgets".into(), LeftTab::Pages, None));
     // Verification fixture: a FlutterFlow "Download Project YAMLs" archive read back (the one
-    // named by FLOWCRAFT_FF_ARCHIVE, else the rebuild's own export of the Travel App), each page.
+    // named by FULLAPP_FF_ARCHIVE, else the rebuild's own export of the Travel App), each page.
     for i in 0..4 { cases.push((format!("Imported-FlutterFlow-{i}"), LeftTab::Pages, None)); }
     cases.extend(["Native-Preview-Zoom-Quarter", "Native-Preview-Zoom-Default", "Native-Preview-Zoom-Double"]
         .into_iter().map(|name| (name.into(), LeftTab::Pages, None)));
@@ -1011,32 +1011,32 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 app.start_preview();
             }
             if let Some(i) = name.strip_prefix("Imported-FlutterFlow-").and_then(|s| s.parse::<usize>().ok()) {
-                let archive = std::env::var("FLOWCRAFT_FF_ARCHIVE").ok();
+                let archive = std::env::var("FULLAPP_FF_ARCHIVE").ok();
                 let files = match &archive {
                     Some(path) => crate::ff_import::read_archive(std::path::Path::new(path)).unwrap_or_default(),
                     None => crate::ff_import::unzip(&crate::project_yaml::zip(&crate::project_yaml::files(&crate::model::project_from_template("Travel App", "Travel App")))).unwrap_or_default(),
                 };
                 if let Ok((project, _)) = crate::ff_import::project_from_at(&files, archive.as_deref().map(std::path::Path::new)) {
                     let page = project.pages.get(i * project.pages.len().max(1) / 4).map(|p| p.id);
-                    // FLOWCRAFT_FF_SHOW names a page or component to open instead.
-                    let shown = std::env::var("FLOWCRAFT_FF_SHOW").ok();
+                    // FULLAPP_FF_SHOW names a page or component to open instead.
+                    let shown = std::env::var("FULLAPP_FF_SHOW").ok();
                     let named_page = shown.as_ref().and_then(|n| project.pages.iter().find(|p| &p.name == n)).map(|p| p.id);
                     let named_component = shown.as_ref().and_then(|n| project.components.iter().find(|c| &c.name == n)).map(|c| c.id);
                     app.open_project(project, None);
-                    // FLOWCRAFT_FF_DEVICE picks the device the original's capture used (e.g. Pixel 9).
-                    if let Some(i) = std::env::var("FLOWCRAFT_FF_DEVICE").ok().and_then(|d| crate::screen::DEVICES.iter().position(|x| x.name == d)) { app.device = i; }
-                    // FLOWCRAFT_FF_FRAME=off matches captures taken with the device frame hidden.
-                    if std::env::var("FLOWCRAFT_FF_FRAME").is_ok_and(|v| v == "off") { app.canvas_frame = false; }
-                    // FLOWCRAFT_FF_SAFE=off matches captures taken with the canvas safe area off.
-                    if std::env::var("FLOWCRAFT_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas_safe_area = false; }
-                    // FLOWCRAFT_FF_TAB=media opens the imported project's Media Assets instead.
-                    if std::env::var("FLOWCRAFT_FF_TAB").is_ok_and(|v| v == "media") { app.left = crate::app::LeftTab::Media; }
+                    // FULLAPP_FF_DEVICE picks the device the original's capture used (e.g. Pixel 9).
+                    if let Some(i) = std::env::var("FULLAPP_FF_DEVICE").ok().and_then(|d| crate::screen::DEVICES.iter().position(|x| x.name == d)) { app.device = i; }
+                    // FULLAPP_FF_FRAME=off matches captures taken with the device frame hidden.
+                    if std::env::var("FULLAPP_FF_FRAME").is_ok_and(|v| v == "off") { app.canvas_frame = false; }
+                    // FULLAPP_FF_SAFE=off matches captures taken with the canvas safe area off.
+                    if std::env::var("FULLAPP_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas_safe_area = false; }
+                    // FULLAPP_FF_TAB=media opens the imported project's Media Assets instead.
+                    if std::env::var("FULLAPP_FF_TAB").is_ok_and(|v| v == "media") { app.left = crate::app::LeftTab::Media; }
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
-                    // FLOWCRAFT_WIDGET_TEST=<palette label>: that widget as the palette adds it, alone
+                    // FULLAPP_WIDGET_TEST=<palette label>: that widget as the palette adds it, alone
                     // in a new blank page (app bar, Column), nothing selected, as the original's
                     // WidgetsTest page shows one dropped widget (rebuild-after/22-widget-captures).
-                    if let Ok(label) = std::env::var("FLOWCRAFT_WIDGET_TEST") {
+                    if let Ok(label) = std::env::var("FULLAPP_WIDGET_TEST") {
                         use crate::model::*;
                         let kinds: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
                         if let Some(kind) = kinds.into_iter().find(|k| k.label() == label || format!("{k:?}") == label) {

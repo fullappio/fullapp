@@ -373,7 +373,7 @@ fn mobile(p: &mut Project, ui: &mut Ui) {
     ui.add_space(4.0);
     if store_header(ui, "app-store", "App Store", "deployment/apple-app-store-deployment/", "Deploy to App Store") {
         crate::settings_ui::card_with(ui, "app-store-connect", Some('\u{e0fd}'), "App Store Connect", Some(true),
-            "The API key FlutterFlow Studio uses to upload builds to App Store Connect.", |ui| { crate::settings_ui::not_set_up(ui); }, |ui| {
+            "The API key FullApp uses to upload builds to App Store Connect.", |ui| { crate::settings_ui::not_set_up(ui); }, |ui| {
                 ui.add_space(6.0);
                 pair(ui, p,
                     |p, ui| scoped_text(p, ui, "deploy.asc_issuer", "Issuer ID", ""),
@@ -395,10 +395,10 @@ fn mobile(p: &mut Project, ui: &mut Ui) {
     page_rule(ui);
     ui.add_space(4.0);
     if store_header(ui, "play-store", "Google Play Store", "deployment/google-playstore-deployment/", "Deploy to Play Store") {
-        crate::settings_ui::banner(ui, '\u{e0f9}', ACCENT_HI, "Make sure the package name matches in FlutterFlow Studio and the Google Play Console.", |_| {});
+        crate::settings_ui::banner(ui, '\u{e0f9}', ACCENT_HI, "Make sure the package name matches in FullApp and the Google Play Console.", |_| {});
         ui.add_space(2.0);
         crate::settings_ui::card_with(ui, "google-play-console", Some('\u{e0fd}'), "Google Play Console", Some(true),
-            "Where to publish and the service account FlutterFlow Studio uses to upload builds.", |ui| { crate::settings_ui::not_set_up(ui); }, |ui| {
+            "Where to publish and the service account FullApp uses to upload builds.", |ui| { crate::settings_ui::not_set_up(ui); }, |ui| {
                 ui.add_space(6.0);
                 pair(ui, p,
                     |p, ui| { let key = project_settings::connection_key(p, "deploy.track"); choice(p, ui, &key, "Google Play Track", "Unset", &["internal", "alpha", "beta", "production"]); },
@@ -450,7 +450,7 @@ fn web(app: &mut FlowApp, ui: &mut Ui) {
         ui.add_space(8.0);
     }
     let p = &mut app.project;
-    crate::settings_ui::card(ui, "web-site", "Site", Some(true), "Host your web app with FlutterFlow Studio and test it easily.", |_| {}, |ui| {
+    crate::settings_ui::card(ui, "web-site", "Site", Some(true), "Host your web app with FullApp and test it easily.", |_| {}, |ui| {
         ui.add_space(6.0);
         pair(ui, p, |p, ui| {
             let key = project_settings::connection_key(p, "web.subdomain");

@@ -456,11 +456,14 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
             continue;
         };
         let before = source.clone();
-        let start = "<!-- FlowCraft permissions -->";
-        let end = "<!-- /FlowCraft permissions -->";
-        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-            if b >= a {
-                source.replace_range(a..b + end.len(), "");
+        let start = "<!-- FullApp permissions -->";
+        let end = "<!-- /FullApp permissions -->";
+        // and the block an earlier version wrote, under the product's earlier name
+        for (start, end) in [(start, end), ("<!-- FlowCraft permissions -->", "<!-- /FlowCraft permissions -->")] {
+            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+                if b >= a {
+                    source.replace_range(a..b + end.len(), "");
+                }
             }
         }
         // Remove values managed by the earlier exporter, so disabling an old preset also works.
@@ -514,11 +517,14 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
     let podfile = dir.join("ios/Podfile");
     if let Ok(mut source) = std::fs::read_to_string(&podfile) {
         let before = source.clone();
-        let start = "# FlowCraft permission handlers";
-        let end = "# /FlowCraft permission handlers";
-        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-            let a = source[..a].rfind('\n').unwrap_or(a);
-            source.replace_range(a..b + end.len(), "");
+        let start = "# FullApp permission handlers";
+        let end = "# /FullApp permission handlers";
+        // and the block an earlier version wrote, under the product's earlier name
+        for (start, end) in [(start, end), ("# FlowCraft permission handlers", "# /FlowCraft permission handlers")] {
+            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+                let a = source[..a].rfind('\n').unwrap_or(a);
+                source.replace_range(a..b + end.len(), "");
+            }
         }
         let macros: Vec<_> = perms
             .iter()
@@ -581,7 +587,7 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
 pub fn patch_admob(p: &Project, dir: &Path) -> Vec<String> {
     let banner = crate::widgets::embed::uses_ad_banner(p);
     let key = |k: &str| Some(get(p, k, "").trim().to_string()).filter(|v| banner && !v.is_empty());
-    let (start, end) = ("<!-- FlowCraft AdMob -->", "<!-- /FlowCraft AdMob -->");
+    let (start, end) = ("<!-- FullApp AdMob -->", "<!-- /FullApp AdMob -->");
     let mut log = vec![];
     for (relative, value, ios) in [
         ("android/app/src/main/AndroidManifest.xml", key("admob.android_app"), false),
@@ -592,10 +598,13 @@ pub fn patch_admob(p: &Project, dir: &Path) -> Vec<String> {
         let before = source.clone();
         // The block's lines, from the start of its first to the end of its last.
         let line_start = |s: &str, at: usize| s[..at].rfind('\n').map_or(0, |i| i + 1);
-        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-            if b >= a {
-                let b = b + end.len() + usize::from(source[b + end.len()..].starts_with('\n'));
-                source.replace_range(line_start(&source, a)..b, "");
+        // and the block an earlier version wrote, under the product's earlier name
+        for (start, end) in [(start, end), ("<!-- FlowCraft AdMob -->", "<!-- /FlowCraft AdMob -->")] {
+            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+                if b >= a {
+                    let b = b + end.len() + usize::from(source[b + end.len()..].starts_with('\n'));
+                    source.replace_range(line_start(&source, a)..b, "");
+                }
             }
         }
         if let Some(value) = value {

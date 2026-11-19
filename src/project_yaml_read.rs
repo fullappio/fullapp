@@ -1,5 +1,5 @@
 //! Reading back an archive this build's « Download Project YAMLs » wrote (crate::project_yaml, marked with
-//! `flowcraftFormat` in app-details.yaml): the same project, ids included (the 8-character keys are made from them,
+//! `fullappFormat` in app-details.yaml): the same project, ids included (the 8-character keys are made from them,
 //! `project_yaml::id_of_key`). Each widget is gathered back as the agent's compact view (its settings under their
 //! names, `ai_builder::compact_node`) and completed as the agent's are (`ai_builder::fix_node`). An archive of the
 //! original goes through `ff_import`, which knows its own defaults.
@@ -19,8 +19,14 @@ fn yaml(files: &BTreeMap<String, String>, path: &str) -> Option<Value> {
 }
 
 /// The archive was written by this build (app-details.yaml says its format).
-pub fn is_flowcraft(files: &BTreeMap<String, String>) -> bool {
-    yaml(files, "app-details.yaml").is_some_and(|d| d.get(FORMAT_KEY).is_some())
+pub fn is_fullapp(files: &BTreeMap<String, String>) -> bool {
+    yaml(files, "app-details.yaml").is_some_and(|d| format_of(&d).is_some())
+}
+
+/// The format an archive of this build was written in: `fullappFormat`, or `flowcraftFormat` in an archive written
+/// under the product's earlier name.
+fn format_of(details: &Value) -> Option<&Value> {
+    details.get(FORMAT_KEY).or_else(|| details.get(crate::project_yaml::OLD_FORMAT_KEY))
 }
 
 /// "PRIMARY_TEXT" → the theme's colour of that name ("Primary Text"), else the words.
@@ -215,9 +221,9 @@ fn folder(files: &BTreeMap<String, String>, folder: &str) -> Vec<(String, Value)
 /// The project an archive of this build holds.
 pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
     let details = yaml(files, "app-details.yaml").ok_or("This archive has no app-details.yaml.")?;
-    let format = details.get(FORMAT_KEY).and_then(Value::as_u64).unwrap_or(1);
+    let format = format_of(&details).and_then(Value::as_u64).unwrap_or(1);
     if format > PROJECT_FORMAT as u64 {
-        return Err(format!("This archive was written by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
+        return Err(format!("This archive was written by a newer version of FullApp (format {format}; this one reads up to {PROJECT_FORMAT})."));
     }
     let name = details.get("name").and_then(Value::as_str).unwrap_or("Imported app").to_string();
     let mut p = serde_json::to_value(Project::blank(&name)).map_err(|e| e.to_string())?;

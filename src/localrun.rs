@@ -27,9 +27,9 @@ pub fn sdk_archive_url(version: &str) -> String {
     }
 }
 
-/// Folder where FlowCraft keeps SDKs it downloads.
+/// Folder where FullApp keeps SDKs it downloads.
 pub fn managed_sdk_dir() -> PathBuf {
-    home().join("Library/Application Support/FlowCraft Studio")
+    crate::brand::sdk_dir()
 }
 
 type Shared<T> = Arc<Mutex<T>>;
@@ -221,22 +221,23 @@ fn sdk_version(root: &Path) -> Option<String> {
     std::fs::read_to_string(root.join("version")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
-/// The folder a project's Flutter code goes to: ~/FlowCraft Projects/<package>, unless another project already uses
+/// The folder a project's Flutter code goes to: ~/FullApp Projects/<package>, unless another project already uses
 /// it (two projects named "my_app" would otherwise share one folder and mix their code); then <package>-<project id>.
-/// The owner is recorded in .flowcraft/owner.
+/// The owner is recorded in .fullapp/owner.
 pub fn project_folder(project: &crate::model::Project, path: Option<&Path>) -> PathBuf {
     let me = path.and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| project.package_name.clone());
-    let root = home().join("FlowCraft Projects");
+    let root = crate::brand::code_root();
     let base = root.join(&project.package_name);
-    let owner = |d: &Path| std::fs::read_to_string(d.join(".flowcraft/owner")).ok().map(|s| s.trim().to_string());
+    // a folder of the earlier name gets its own folders renamed before its owner is read
+    let owner = |d: &Path| { crate::brand::migrate_folder(d); std::fs::read_to_string(d.join(".fullapp/owner")).ok().map(|s| s.trim().to_string()) };
     let dir = match owner(&base) {
         Some(o) if o == me => base,
         None if !base.exists() => base,
         _ => root.join(format!("{}-{}", project.package_name, me.trim_start_matches(&format!("{}-", project.package_name)))),
     };
     if owner(&dir).is_none() {
-        let _ = std::fs::create_dir_all(dir.join(".flowcraft"));
-        let _ = std::fs::write(dir.join(".flowcraft/owner"), &me);
+        let _ = std::fs::create_dir_all(dir.join(".fullapp"));
+        let _ = std::fs::write(dir.join(".fullapp/owner"), &me);
     }
     dir
 }
@@ -261,7 +262,7 @@ pub fn detect_sdks(custom: &str) -> Vec<Sdk> {
     if let Ok(rd) = std::fs::read_dir(managed_sdk_dir()) {
         for e in rd.flatten() {
             if e.file_name().to_string_lossy().starts_with("flutter_") {
-                cands.push((e.path().join("flutter"), "Downloaded by FlowCraft"));
+                cands.push((e.path().join("flutter"), "Downloaded by FullApp"));
             }
         }
     }
@@ -1075,7 +1076,7 @@ pub fn podfile_hash(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
-/// Write the generated files; files changed since FlowCraft last wrote them are kept (see codegen::write_generated)
+/// Write the generated files; files changed since FullApp last wrote them are kept (see codegen::write_generated)
 /// and reported at the next Code Export: "[CLI ERROR] …" for generated code (codegen::hand_edit_errors), "[CLI WARN]
 /// Kept your changes in …" for the others.
 fn write_files(dir: &Path, files: &[crate::codegen::CodeFile], project: &crate::model::Project) -> std::io::Result<usize> {
@@ -1206,7 +1207,7 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
                 &task,
                 &ctx,
                 &flutter,
-                &["create".into(), "--org".into(), "com.flowcraft".into(), "--project-name".into(), package.clone(), "--platforms".into(), platforms.join(","), ".".into()],
+                &["create".into(), "--org".into(), "com.fullapp".into(), "--project-name".into(), package.clone(), "--platforms".into(), platforms.join(","), ".".into()],
                 Some(&dir),
                 &path,
             );
@@ -1222,7 +1223,7 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
                     // Generated code changed by hand is an error (the file is kept, never overwritten); a changed
                     // platform file or image stays a notice (codegen::hand_edit_errors).
                     for k in kept_exports.iter().filter(|k| !crate::codegen::is_generated_code(k)) {
-                        say(format!("[CLI WARN] Kept your changes in {k} (changed since FlowCraft wrote it)"));
+                        say(format!("[CLI WARN] Kept your changes in {k} (changed since FullApp wrote it)"));
                     }
                     for e in crate::codegen::hand_edit_errors(&kept_exports) {
                         say(format!("[CLI ERROR] {e}"));
@@ -1638,7 +1639,7 @@ pub fn tick(app: &mut FlowApp, ctx: &egui::Context) {
     });
 }
 
-/// Download a Flutter SDK the way the original does, into FlowCraft's own folder.
+/// Download a Flutter SDK the way the original does, into FullApp's own folder.
 fn start_download(lr: &mut LocalRun, ctx: &egui::Context) {
     let version = lr.download_version.trim().to_string();
     let url = sdk_archive_url(&version);
@@ -2016,7 +2017,7 @@ fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
     if !dl_lines.is_empty() {
         task_log(ui, "download_log", &dl_lines, 140.0);
     }
-    if dl_code == Some(0) && !lr.sdks.iter().any(|s| s.source == "Downloaded by FlowCraft") {
+    if dl_code == Some(0) && !lr.sdks.iter().any(|s| s.source == "Downloaded by FullApp") {
         lr.refresh_detection();
     }
     ui.add_space(10.0);
@@ -3449,7 +3450,7 @@ mod tests {
 
     /// Local Run for real, as its Export step runs (`start_export`: flutter create, the generated code, pub get) with
     /// the machine's Flutter SDK, then the app built for the web and Android (`flutter build web`, `flutter build apk
-    /// --debug`). `FLOWCRAFT_LOCAL_RUN_DIR` keeps the folder (to serve build/web and see the app start).
+    /// --debug`). `FULLAPP_LOCAL_RUN_DIR` keeps the folder (to serve build/web and see the app start).
     #[test]
     #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
     fn local_run_exports_and_builds_the_app() {
@@ -3460,8 +3461,8 @@ mod tests {
         app.local.sdks = detect_sdks("");
         assert!(!app.local.sdks.is_empty(), "no Flutter SDK found");
         app.local.sdk = 0;
-        let dir = std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").map(PathBuf::from)
-            .unwrap_or_else(|_| std::env::temp_dir().join(format!("flowcraft-local-run-{}", std::process::id())));
+        let dir = std::env::var("FULLAPP_LOCAL_RUN_DIR").map(PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir().join(format!("fullapp-local-run-{}", std::process::id())));
         let _ = std::fs::remove_dir_all(&dir);
         app.local.export_dir = dir.display().to_string();
         start_export(&mut app, &ctx);
@@ -3478,7 +3479,7 @@ mod tests {
             let out = Command::new(&flutter).args(args).current_dir(&dir).env("PATH", &path).output().unwrap();
             assert!(out.status.success(), "flutter {args:?}:\n{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         }
-        if std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").is_err() { let _ = std::fs::remove_dir_all(&dir); }
+        if std::env::var("FULLAPP_LOCAL_RUN_DIR").is_err() { let _ = std::fs::remove_dir_all(&dir); }
     }
 
     #[test]

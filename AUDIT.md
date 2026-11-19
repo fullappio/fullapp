@@ -248,8 +248,8 @@ with the missing original gallery.
 ## Repeat
 cargo build
 cargo test
-./target/debug/flowcraft-studio --audit shots/audit
-./target/debug/flowcraft-studio --screenshot shots/native.png
+./target/debug/fullapp --audit shots/audit
+./target/debug/fullapp --screenshot shots/native.png
 
 ## Supplied visual report — 2026-11-09
 

@@ -103,7 +103,7 @@ fn small_project() -> Project {
     p
 }
 
-const SMALL: &str = "// FlowCraft page \"HomePage\" — edit it, then check it (see dsl/README.md).
+const SMALL: &str = "// FullApp page \"HomePage\" — edit it, then check it (see dsl/README.md).
 final homePage = Page(
   id: 12,
   name: 'HomePage',
@@ -127,7 +127,7 @@ fn a_small_page_is_written_like_flutter() {
     assert!(page_from_dart(&text, &p, Some(12)).unwrap().0 == p.pages[0]);
 }
 
-/// The example of README.md is a page as FlowCraft writes it: read, then written again, the same text.
+/// The example of README.md is a page as FullApp writes it: read, then written again, the same text.
 #[test]
 fn the_readme_example_is_a_page_as_written() {
     let example = README.split("```dart\n").nth(1).and_then(|r| r.split("```").next()).unwrap();
@@ -205,11 +205,11 @@ fn mistakes_are_said_where_they_are() {
     assert_eq!(read_errors("      Text('Hello', id: 56),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text('Hello', 'again', id: 56),"), ["8:21: Text takes one text: Text('Hello', style: …)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hello',\n      Text(id: 57),"), ["10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it"]);
-    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FlowCraft doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
+    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FullApp doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: a variable of the project (app state, page state, a constant) is written {{name}} in the text ('Hello {{name}}'), a computed text is a custom function's; \\$ is a dollar sign"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hi ${context.watch<AppState>().userName}'),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), Vec::<String>::new());
-    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FlowCraft knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FullApp knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:26: Text #56: a computation (+) isn't kept in a page: write the value itself; a value from a variable is a binding, a condition the binding's Conditional source (get_formats('bindings')), a computation a code expression '{{= a + b}}' in an action or a custom function"]);
     assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding has no padding: add padding: EdgeInsets.all(8)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
@@ -313,7 +313,7 @@ fn dart_view_sizes() {
     }
     println!("\n| projet | pages | composants | fichiers Dart | taille | écriture |");
     println!("|---|---|---|---|---|---|");
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-sizes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-sizes-{}", std::process::id()));
     for (name, p) in test_projects() {
         let _ = std::fs::remove_dir_all(&dir);
         let start = std::time::Instant::now();
@@ -453,11 +453,11 @@ fn component_parameters_and_instance_arguments() {
 /// A component and a page using it by name, put in together (the component's file comes first): the agent needs no id.
 #[test]
 fn a_new_component_and_its_instance_are_put_in_together() {
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-component-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-component-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     crate::ai_builder::write_project_file(&dir, &small_project()).unwrap();
     let src = |text: &str| workspace::Source { shown: String::new(), text: Ok(text.to_string()), target: None, widget: None };
-    let put = workspace::put(&dir.join("flowcraft"), &[
+    let put = workspace::put(&dir.join("fullapp"), &[
         src("Component(name: 'Badge', params: [{'name': 'label', 'ty': 'String'}], root: Text(bindings: {'text': {'source': 'ComponentParameter', 'name': 'label'}}))"),
         src("Page(name: 'Badges', root: Column(children: [ComponentRef(component: 'Badge', arguments: {'label': 'New'})]))"),
     ]).unwrap();
@@ -608,7 +608,7 @@ fn one_widget_goes_back_and_forth_alone() {
         page.root.walk(&mut |n| ids.push(n.id));
         for id in ids.into_iter().step_by(7) {
             let text = workspace::widget_text_of(&p, &page.name, &id.to_string()).unwrap();
-            assert!(text.starts_with(&format!("// FlowCraft page \"{}\", widget ", page.name)), "{text}");
+            assert!(text.starts_with(&format!("// FullApp page \"{}\", widget ", page.name)), "{text}");
             let (root, warnings) = widget_from_dart(&text, &p, page.id, &page.root, id, true).unwrap_or_else(|e| panic!("{} #{id}: {}\n{text}", page.name, errors_text(&e)));
             assert!(root == page.root, "{} #{id} changed after Dart and back", page.name);
             assert!(warnings.is_empty(), "{warnings:?}");
@@ -644,7 +644,7 @@ fn one_widget_goes_back_and_forth_alone() {
 /// typed and whose loader spins forever; the file applied is rewritten with the ids, and checks again unchanged.
 #[test]
 fn widget_values_and_animations_through_the_commands() {
-    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-commands-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-dsl-commands-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut p = small_project();
     p.app_state.push(crate::model::Variable::new("userEmail", crate::model::VarType::String, ""));
@@ -727,4 +727,119 @@ fn an_asset_image_is_the_projects() {
     assert_eq!(read(&crate::media::export_path(kept)).unwrap(), kept);
     assert_eq!(read("assets/images/logo_vocostar_f3c93ff6012d42d2.png").unwrap(), kept);
     assert!(read("assets/images/nothing.png").unwrap_err().contains("the project has no image assets/images/nothing.png: its images are"));
+}
+
+/// A page's settings are written as Flutter's `Scaffold(appBar: AppBar(…), …)` and read back the same (phase 0 bis:
+/// the agent read `app_bar: {…}`, the names of project.json).
+#[test]
+fn page_settings_are_a_scaffold() {
+    use crate::model::{AppBar, ColorRef};
+    let mut p = small_project();
+    let bars = [
+        AppBar { title: "My Tasks".into(), ..AppBar::default() },
+        AppBar { title: "Shop".into(), center_title: true, elevation: 0.0, back_button: true, fill: ColorRef::theme("Secondary"), ..AppBar::default() },
+        AppBar { title: "Styled".into(), title_style: "Title Large".into(), text_color: ColorRef::Custom([0, 0, 0, 255]), toolbar_height: Some(72.0), ..AppBar::default() },
+        AppBar { title: "".into(), appbar_height: Some(0.0), toolbar_height: Some(0.0), button_color: ColorRef::Custom([0, 0, 0, 255]), ..AppBar::default() },
+        AppBar { title: "Same".into(), text_color: ColorRef::theme("Primary Text"), button_color: ColorRef::theme("Primary Text"), ..AppBar::default() },
+    ];
+    for bar in bars {
+        let page = &mut p.pages[0];
+        page.app_bar = Some(bar.clone());
+        page.background = ColorRef::Custom([0, 0, 0, 255]);
+        page.fab = Some("add".into());
+        page.disable_resize_to_avoid_bottom_inset = true;
+        let text = page_to_dart(&p, &p.pages[0]);
+        assert!(text.contains("root: Scaffold(\n    appBar: ") && !text.contains("app_bar:") && !text.contains("background:") && !text.contains("fab:"), "{bar:?}\n{text}");
+        assert!(text.contains("backgroundColor: Color(0xFF000000)") && text.contains("floatingActionButton: FloatingActionButton(onPressed: () {}, child: Icon(Icons.add))") && text.contains("resizeToAvoidBottomInset: false"), "{text}");
+        let (back, warnings) = page_from_dart(&text, &p, Some(12)).unwrap_or_else(|e| panic!("{}\n{text}", errors_text(&e)));
+        assert!(back == p.pages[0] && warnings.is_empty(), "{bar:?}\n{text}\n{warnings:?}");
+    }
+    // The first one, as the agent reads it.
+    p.pages[0].app_bar = Some(AppBar { title: "My Tasks".into(), ..AppBar::default() });
+    p.pages[0].background = Page::new("x").background;
+    p.pages[0].fab = None;
+    p.pages[0].disable_resize_to_avoid_bottom_inset = false;
+    let text = page_to_dart(&p, &p.pages[0]);
+    assert!(text.contains("  root: Scaffold(\n    appBar: AppBar(title: Text('My Tasks'), automaticallyImplyLeading: false),\n    body: Column(\n      id: 34,"), "{text}");
+}
+
+/// An API call is a call: `http.get(Uri.parse(…))` (its result `final x = await …`), or a call of the API Calls tab
+/// as the exported code calls it; written back the same way.
+#[test]
+fn api_calls_are_calls() {
+    let mut p = small_project();
+    p.api_calls = serde_json::from_value(serde_json::json!([{ "name": "GetUsers", "group": "", "method": "GET", "url": "https://example.com/users", "headers": [], "query": [], "body_type": "JSON", "body": "", "variables": [{ "name": "userId", "ty": "String", "default": "" }], "json_paths": [], "private": false, "cache": false, "decode_json": true, "escape": true }])).unwrap();
+    let text = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [FilledButton(id: 5, onPressed: () async {
+      final users = await http.get(Uri.parse('https://example.com/users'));
+      await http.post(Uri.parse('https://example.com/items'), headers: {'Content-Type': 'application/json'}, body: '{\"a\": 1}');
+      await GetUsersCall.call(userId: '42');
+    }, child: Text('Load'))]))";
+    let (page, _) = page_from_dart(text, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    let flows = serde_json::to_value(&page.root.children[0].flows).unwrap();
+    let actions = &flows[0]["actions"];
+    assert_eq!(actions[0]["Do"]["kind"], "api_call");
+    assert_eq!((actions[0]["Do"]["output"].as_str(), actions[0]["Do"]["params"]["method"].as_str(), actions[0]["Do"]["params"]["url"].as_str()), (Some("users"), Some("GET"), Some("https://example.com/users")));
+    assert_eq!(actions[1]["Do"]["params"]["headers"], "Content-Type: application/json");
+    assert_eq!(actions[2]["Do"]["params"]["call"], "GetUsers");
+    assert_eq!(actions[2]["Do"]["params"]["arg:userId"], "42");
+    let written = page_to_dart(&p, &page);
+    assert!(written.contains("final users = await http.get(Uri.parse('https://example.com/users'));") && written.contains("await GetUsersCall.call(userId: '42');") && !written.contains("flows:"), "{written}");
+    assert!(page_from_dart(&written, &p, Some(12)).unwrap().0 == page);
+    // An unknown call, a local variable that isn't an API call's result.
+    let errors = |code: &str| {
+        let text = format!("Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [FilledButton(onPressed: () async {{ {code} }}, child: Text('Go'))]))");
+        page_from_dart(&text, &p, Some(12)).err().map(|e| errors_text(&e)).unwrap_or_default()
+    };
+    assert!(errors("await GetUserCall.call();").contains("its calls are GetUsersCall"), "{}", errors("await GetUserCall.call();"));
+    assert!(errors("final x = 3;").contains("a local variable is only an API call's result"), "{}", errors("final x = 3;"));
+}
+
+/// What a model writes on the builder's kinds with Flutter's names (T7 bench, phase 0: `Button(textColor: …)`,
+/// `ListView(primary: false, inspector: …)`, `colorScheme.secondaryBackground`).
+#[test]
+fn flutter_names_on_the_builders_widgets() {
+    let mut p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+    p.app_state.push(crate::model::Variable { is_list: true, ..crate::model::Variable::new("tasks", crate::model::VarType::String, "") });
+    let read = |widgets: &str| {
+        let text = format!("Page(name: 'Try', root: Column(children: [{widgets}]))");
+        page_from_dart(&text, &p, None).map(|(page, _)| page).map_err(|e| errors_text(&e))
+    };
+    let page = read("Button(text: 'Go', textColor: Colors.white, backgroundColor: Theme.of(context).colorScheme.secondaryBackground)").unwrap();
+    let b = serde_json::to_value(&page.root.children[0].props).unwrap();
+    let same = read("Button(text: 'Go', color: '#FFFFFF', fillColor: 'Secondary Background')").unwrap();
+    assert!(page.root.children[0].props == same.root.children[0].props, "{b}");
+    let list = read("ListView(shrinkWrap: true, primary: false, inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children: [Text('x')])").unwrap();
+    let inspector = &list.root.children[0].inspector;
+    assert!(inspector.dynamic.is_some() && inspector.widget_fields.get("primary").is_some_and(|f| f.value == "false"), "{inspector:?}");
+}
+
+/// An AppBar's title keeps a theme text style and a colour: given as the Text's own props they are read, what the bar
+/// can't keep is said (T7 bench, phase 0 bis, 2: fontSize and fontWeight were dropped without a word).
+#[test]
+fn an_app_bar_title_says_what_it_keeps() {
+    let p = small_project();
+    let read = |title: &str| {
+        let text = format!("Page(name: 'Try', root: Scaffold(appBar: AppBar(title: {title}), body: Column()))");
+        page_from_dart(&text, &p, None).map_err(|e| errors_text(&e)).unwrap()
+    };
+    let (page, warnings) = read("Text('Home', themeStyle: 'Headline Medium', color: 'Primary')");
+    let bar = page.app_bar.unwrap();
+    assert_eq!((bar.title_style.as_str(), &bar.text_color), ("Headline Medium", &crate::model::ColorRef::theme("Primary")));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (page, warnings) = read("Text('Home', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white))");
+    assert_eq!(page.app_bar.unwrap().text_color, crate::model::ColorRef::Custom([255, 255, 255, 255]));
+    assert!(warnings.len() == 2 && warnings.iter().all(|w| w.contains("the title keeps a theme text style and a colour only")), "{warnings:?}");
+}
+
+/// A Calendar's day chosen is its `onChanged` (T7 bench, phase 0 bis, 11: refused as « a function here »).
+#[test]
+fn a_calendar_has_on_changed() {
+    let mut p = small_project();
+    p.app_state = vec![crate::model::Variable::new("day", crate::model::VarType::DateTime, "")];
+    let text = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [Calendar(id: 5, onChanged: (value) => context.read<AppState>().day = value)]))";
+    let (page, _) = page_from_dart(text, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    let flows = serde_json::to_value(&page.root.children[0].flows).unwrap();
+    assert_eq!((flows[0]["trigger"].as_str(), flows[0]["actions"][0]["UpdateAppState"]["value"].as_str()), (Some("OnChanged"), Some("{{widget:5}}")), "{flows}");
+    let written = page_to_dart(&p, &page);
+    assert!(written.contains("onChanged: (value) => context.read<AppState>().day = value") && page_from_dart(&written, &p, Some(12)).unwrap().0 == page, "{written}");
 }

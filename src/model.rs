@@ -2852,15 +2852,25 @@ impl Theme {
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
 /// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a new
 /// PaginatedDataTable is Expanded (widgets::data_table::upgrade_to_format_4). Format 5: a widget keeps only the stored
-/// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md).
-pub const PROJECT_FORMAT: u32 = 5;
+/// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
+/// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5).
+pub const PROJECT_FORMAT: u32 = 6;
 
 fn first_format() -> u32 { 1 }
 
 /// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
 pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
+    let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     upgrade(&mut v)?;
-    project_from_full_value(v)
+    let mut project = project_from_full_value(v)?;
+    // Format 5 → 6: the custom code written with FlutterFlow's names says the standard ones. The step reads the whole
+    // project (its theme's colours, its texts, its pages' classes), so it runs on the project once read; what it
+    // changed is kept in the project until the editor has shown it (FlowApp::open_project, with Undo).
+    if format < 6 {
+        let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
+        project.code_rewrites.extend(rewritten);
+    }
+    Ok(project)
 }
 
 /// A project from JSON already in memory's layout: written by `serde_json::to_value` of a `Project` (a merge of such
@@ -2916,7 +2926,7 @@ pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
 pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> {
     let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     if format > PROJECT_FORMAT as u64 {
-        return Err(format!("This project was saved by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
+        return Err(format!("This project was saved by a newer version of FullApp (format {format}; this one reads up to {PROJECT_FORMAT})."));
     }
     // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
     // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
@@ -3022,6 +3032,10 @@ pub struct Project {
     /// App action blocks: reusable action flows with their own parameters.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub action_blocks: Vec<ActionBlock>,
+    /// What the rewrite of the custom code into the standard names changed (the format step 5 → 6, an import from
+    /// FlutterFlow), with the code as it was: kept until the editor has shown it once and offered Undo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub code_rewrites: Vec<crate::codegen::custom_rewrite::Rewritten>,
 }
 
 /// An app action block ("Action Block Name", "Action Block Description (Optional)", its
@@ -3075,6 +3089,7 @@ impl Project {
             storyboard: BTreeMap::new(),
             storyboard_components: vec![],
             action_blocks: vec![],
+            code_rewrites: vec![],
             schema_folders: vec![],
             settings: BTreeMap::new(),
         }
@@ -3673,7 +3688,7 @@ mod format_tests {
     fn a_newer_format_is_refused_with_a_message() {
         let mut v = serde_json::to_value(Project::blank("New")).unwrap();
         v["format_version"] = (PROJECT_FORMAT + 1).into();
-        assert!(project_from_value(v).unwrap_err().contains("newer FlowCraft Studio"));
+        assert!(project_from_value(v).unwrap_err().contains("newer version of FullApp"));
     }
 }
 

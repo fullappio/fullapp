@@ -301,6 +301,11 @@ pub struct FlowApp {
     pub code_check: crate::code_check::Checker,
     pub versions: crate::versions::VersionsUi,
     pub page_overview: crate::page_overview::PageOverview,
+    /// The custom code the project's opening rewrote with the standard names (codegen::custom_rewrite): shown once
+    /// (dialogs::code_rewrites), Undo puts the old code back.
+    pub code_rewrite_notice: Vec<crate::codegen::custom_rewrite::Rewritten>,
+    /// Whether the notice's Undo puts the old code back (not after restoring a version: Undo undoes the restore).
+    pub code_rewrite_undo: bool,
 }
 
 pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String> {
@@ -308,12 +313,7 @@ pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String
 }
 
 pub fn projects_dir() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-    let base = if cfg!(target_os = "macos") {
-        PathBuf::from(home).join("Library/Application Support/FlowCraft Studio/projects")
-    } else {
-        PathBuf::from(home).join(".flowcraft-studio/projects")
-    };
+    let base = crate::brand::data_dir().join("projects");
     let _ = std::fs::create_dir_all(&base);
     base
 }
@@ -488,6 +488,8 @@ impl FlowApp {
             code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
+            code_rewrite_notice: vec![],
+            code_rewrite_undo: false,
         };
         if app.screenshot.is_some() {
             // A fixed, offline scene: the sample project open in the builder.
@@ -795,6 +797,8 @@ impl FlowApp {
         crate::extra::upgrade_data_tables(&mut p);
         crate::extra::upgrade_slidable_tiles(&mut p);
         crate::extra::sync_child_slots(&mut p);
+        // The custom code rewritten with the standard names (an older project, an import): said once, undoable.
+        let rewritten = std::mem::take(&mut p.code_rewrites);
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
         self.project = p;
         self.sync_status = crate::status_rules::SyncStatus::Synced;
@@ -814,6 +818,16 @@ impl FlowApp {
         self.story = Default::default();
         self.page_overview.close_for_project_change();
         self.view = View::Editor;
+        self.code_rewrite_notice.clear();
+        if !rewritten.is_empty() {
+            let mut before = self.project.clone();
+            for r in &rewritten { crate::codegen::custom_rewrite::put_back(&mut before, r); }
+            self.undo.push(before);
+            // Saved without the notice: shown once.
+            self.dirty_at = Some(self.time);
+            self.code_rewrite_notice = rewritten;
+            self.code_rewrite_undo = true;
+        }
     }
 
     pub fn toast(&mut self, msg: impl Into<String>) {
@@ -1421,7 +1435,10 @@ impl FlowApp {
                 while let Some(i) = rest.find("{{") {
                     if let Some(j) = rest[i..].find("}}") {
                         let key = rest[i + 2..i + j].trim();
-                        if !vars.contains(key) {
+                        if let Some(code) = key.strip_prefix('=') {
+                            // A code expression is an action's value only (crate::code_expr), not a text's.
+                            v.push((2, format!("\"{{{{={code}}}}}\": a code expression is only an action's value; a text shows a variable ({{{{name}}}}): compute the value into an app state variable in an action, or use a custom function"), Some((pg.id, n.id))));
+                        } else if !vars.contains(key) {
                             v.push((2, format!("\"{key}\" isn't an app state variable"), Some((pg.id, n.id))));
                         }
                         rest = &rest[i + j + 2..];
@@ -1437,7 +1454,19 @@ impl FlowApp {
                 if let Some((severity, message)) = crate::widgets::component_ref::missing_component(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
+                // A condition from a custom function (`fn:{"name": …, "args": {"left": "{{x}}", …}}`): the variables its
+                // arguments read; it said the whole call was an unknown variable (medica's specialty filter).
+                if let Some(call) = n.props.visible_if.strip_prefix("fn:") {
+                    let mut rest = call;
+                    while let Some(i) = rest.find("{{") {
+                        let Some(j) = rest[i..].find("}}") else { break };
+                        let key = rest[i + 2..i + j].trim();
+                        if !vars.contains(key) {
+                            v.push((1, format!("Visibility uses an unknown variable \"{key}\""), Some((pg.id, n.id))));
+                        }
+                        rest = &rest[i + j + 2..];
+                    }
+                } else if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
                     v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
                 }
                 // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widgets::component_ref).
@@ -1810,10 +1839,12 @@ impl FlowApp {
             ui.add_space(8.0 + crate::native_window::title_bar_inset(ui.ctx()));
             // FlutterFlowHomeButton (0x1cd1ad8): the mark leaves the project for the dashboard
             // (closure 0x1cd20e8 → exitProject 0x18bb3d4); hovering swaps it for its filled
-            // form (setState closure 0x16a05b4), shown here brighter.
-            let home = ui.add(egui::Label::new(RichText::new("\u{e9ba}").color(ACCENT_HI).font(FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())))).sense(egui::Sense::click()));
+            // form (setState closure 0x16a05b4), shown here brighter. The mark is FullApp's, in the
+            // original's 23-point square.
+            let (rect, home) = ui.allocate_exact_size(egui::vec2(23.0, 23.0), egui::Sense::click());
+            let (color, accent) = if home.hovered() { (Color32::WHITE, Color32::WHITE) } else { (ACCENT_HI, Color32::from_rgb(0x67, 0xe8, 0xf9)) };
+            crate::brand::paint_mark(ui.painter(), rect.shrink(2.0), color, accent);
             if home.hovered() {
-                ui.painter().text(home.rect.center(), egui::Align2::CENTER_CENTER, "\u{e9ba}", FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())), Color32::WHITE);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             if home.clicked() {
@@ -2441,6 +2472,7 @@ impl FlowApp {
             }
         }
         crate::dialogs::new_project(self, ctx);
+        crate::dialogs::code_rewrites(self, ctx);
         crate::dart_preview::window(self, ctx);
         self.toasts_ui(ctx);
         crate::home_ai_progress::show(self, ctx);

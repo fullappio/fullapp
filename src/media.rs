@@ -72,7 +72,7 @@ pub fn project_file() -> Option<PathBuf> {
 /// 3. by its file name in the project's `.media` folder (an absolute path written on another computer, or into the
 ///    `.media` folder of the project's old name: `/Users/…/my_ai_app-…-5.media/x.png`).
 ///
-/// Nothing else: not an old export folder (`~/FlowCraft Projects/<package>/assets/images/`, which the code generator
+/// Nothing else: not an old export folder (`~/FullApp Projects/<package>/assets/images/`, which the code generator
 /// rewrites), nor a search of the disk. Not found: the path as it is (the caller reports it missing).
 pub fn local_path(source: &str) -> PathBuf {
     local_path_in(source, project_file())
@@ -104,7 +104,7 @@ pub fn local_path_in(source: &str, file: Option<PathBuf>) -> PathBuf {
 pub fn storage_dir(project_file: Option<&Path>) -> PathBuf {
     project_file
         .map(|p| p.with_extension("media"))
-        .unwrap_or_else(|| std::env::temp_dir().join("flowcraft-media"))
+        .unwrap_or_else(|| std::env::temp_dir().join("fullapp-media"))
 }
 
 pub fn pick_files() -> Option<Vec<PathBuf>> {
@@ -494,7 +494,7 @@ pub fn set_offline(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("project_image_offline"), true));
 }
 
-/// The T6 bench's network (`canvas_t6`): `https://t6.flowcraft.test/<file>` is `<dir>/<file>`, as the Flutter test's
+/// The T6 bench's network (`canvas_t6`): `https://t6.fullapp.test/<file>` is `<dir>/<file>`, as the Flutter test's
 /// `HttpOverrides` serve it (golden/canvas/test/canvas_test.dart).
 static TEST_NETWORK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
@@ -519,7 +519,7 @@ pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
         return None;
     }
     let dir = TEST_NETWORK.lock().ok()?.clone()?;
-    Some(match source.strip_prefix("https://t6.flowcraft.test/") {
+    Some(match source.strip_prefix("https://t6.fullapp.test/") {
         Some(rest) => dir.join(rest),
         None => TEST_NETWORK_FALLBACK.lock().ok().and_then(|f| f.clone()).unwrap_or_else(|| dir.join("not-served")),
     })
@@ -627,9 +627,9 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
     if is_remote(source) {
         let source = source.to_owned();
         let ctx = ctx.clone();
-        // FLOWCRAFT_SYNC_MEDIA: download before drawing, so a one-pass capture (the audit's) shows
+        // FULLAPP_SYNC_MEDIA: download before drawing, so a one-pass capture (the audit's) shows
         // the picture as a live editor does a moment later.
-        let sync = std::env::var_os("FLOWCRAFT_SYNC_MEDIA").is_some();
+        let sync = std::env::var_os("FULLAPP_SYNC_MEDIA").is_some();
         let fetch = move || {
             let result = std::process::Command::new("curl")
                 .args([
@@ -1101,7 +1101,7 @@ mod tests {
     /// (or of the project's old `.media` folder) found by its name in the project's own `.media` folder.
     #[test]
     fn media_are_found_beside_the_project() {
-        let dir = std::env::temp_dir().join(format!("flowcraft-media-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-media-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("shop.media")).unwrap();
         std::fs::write(dir.join("shop.media/logo_0123456789abcdef.png"), b"png").unwrap();

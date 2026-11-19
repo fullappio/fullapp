@@ -1,7 +1,7 @@
 # Corpus « Flutter spontané » pour le lecteur du format des pages
 
-Ce dossier contient 32 pages écrites comme un modèle de langage les écrit spontanément, sans connaître le format maison de
-FlowCraft. Il sert à mesurer si le lecteur accepte le Flutter ordinaire qu'une IA produit sans réfléchir.
+Ce dossier contient 42 pages : 32 écrites comme un modèle de langage les écrit spontanément, sans connaître le format maison de
+FullApp, et 10 (33 à 42) écrites par un agent réel (voir plus bas). Il sert à mesurer si le lecteur accepte le Flutter ordinaire qu'une IA produit sans réfléchir.
 
 Chaque fichier contient une seule expression, sans `import` :
 `final <nom> = Page(name: '…', route: '/…', root: <arbre de widgets>);`. Les valeurs sont littérales ; les callbacks
@@ -73,3 +73,27 @@ Les 26 autres n'en ont pas.
 | `30_profile_edit.dart` | ProfilePage | édition : GestureDetector sur l'avatar, `TextButton.styleFrom`, Flexible |
 | `31_settings_appearance.dart` | SettingsPage | Switch et Checkbox dans des Row, pastilles de couleur, Spacer |
 | `32_home_tiles.dart` | HomePage | tuiles GestureDetector + Container colorés, Card ambre |
+
+## Pages écrites par un agent (33 à 42)
+
+Écrites « de zéro » par Claude Code (`claude-fable-5-1`) le 19/11/2026 avec `agent_pages.py` : un dossier de tour
+d'AI Builder préparé sur le projet du corpus (`write_the_corpus_project`), la demande en français, une seule écriture,
+sans commande ni contrôle. Gardées telles que l'agent les a écrites (premier jet).
+
+| Fichier | Demande (résumé) | Premier coup au départ (`fe3417d`, autre écriture) | Premier coup, `abc60f7` (ce fichier) | Ce fichier aujourd'hui |
+|---|---|---|---|---|
+| `33_recipe.dart` | recette : photo, durée, ingrédients, favoris | oui | oui | oui |
+| `34_chat.dart` | discussion : AppBar avec avatar, bulles, champ d'envoi | non (8) | oui | oui |
+| `35_player.dart` | lecteur de musique : pochette, Slider, commandes | non (4) | oui | oui |
+| `36_booking.dart` | réservation : DropdownButton 1 à 6, case, SnackBar, retour | oui | non : `DropdownMenuItem(value: 1)` | oui |
+| `37_weather.dart` | météo : température, rangée de cartes | non (5) | oui | oui |
+| `38_orders.dart` | commandes : cartes, badges de statut, navigation | non (13) | oui | oui |
+| `39_stats.dart` | suivi sportif : tuiles, LinearProgressIndicator, FAB | non (12) | non : `ClipRRect` autour d'une barre | oui (avertissement) |
+| `40_event.dart` | concert : image, lieu, `launchUrl` | oui | oui | oui |
+| `41_plans.dart` | abonnements : cartes, POST `http.post` | non (11) | non : `colorScheme.primary.withOpacity(…)` | oui (avertissement) |
+| `42_support.dart` | support : champs, état de l'app, lien `tel:` | non (1) | oui | oui |
+
+Premier coup : 3 / 10 au départ (le même script avec le binaire, les instructions et le lecteur de `fe3417d` : l'agent
+y a écrit d'autres fichiers, non gardés ; entre parenthèses, le nombre de problèmes relevés), 7 / 10 à `abc60f7`. Les
+trois formes refusées à `abc60f7` sont lues depuis (PLAN_CODE_PROPRE.md, phase 0) : mesuré sur ces mêmes fichiers, le
+10 / 10 d'aujourd'hui n'est donc pas un « premier coup ».

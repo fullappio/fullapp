@@ -16,7 +16,7 @@ import 'package:t6_canvas/t6_cases.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // Network pictures and files (Image.network, Lottie.network…) of the host `t6.flowcraft.test` are the files of
+  // Network pictures and files (Image.network, Lottie.network…) of the host `t6.fullapp.test` are the files of
   // images/ (the canvas reads the same ones: media::set_test_network); any other host answers 404.
   HttpOverrides.global = _T6HttpOverrides();
   // The theme's GoogleFonts.inter / interTight come from test_fonts/ (the files google_fonts would download),
@@ -142,7 +142,7 @@ Future<void> _render(WidgetTester tester, T6Case c) async {
   image.dispose();
 }
 
-/// The bench's network: `https://t6.flowcraft.test/<file>` is `images/<file>`.
+/// The bench's network: `https://t6.fullapp.test/<file>` is `images/<file>`.
 class _T6HttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) => _T6Client();
@@ -206,7 +206,7 @@ class _T6Request implements HttpClientRequest {
   @override
   Future<HttpClientResponse> close() async {
     final file = File('images/${uri.pathSegments.join('/')}');
-    final found = uri.host == 't6.flowcraft.test' && file.existsSync();
+    final found = uri.host == 't6.fullapp.test' && file.existsSync();
     return _T6Response(found ? file.readAsBytesSync() : <int>[], found ? 200 : 404);
   }
 

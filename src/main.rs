@@ -1,6 +1,7 @@
-//! FlowCraft Studio: an offline visual builder for Flutter apps.
+//! FullApp: an offline visual builder for Flutter apps.
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
+mod brand;
 mod status_rules;
 mod code_expr;
 mod code_check;
@@ -336,6 +337,7 @@ fn main() -> eframe::Result<()> {
                 if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
                 println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped);
                 if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
             }
             Err(e) => { eprintln!("{}: {e}", archive.display()); std::process::exit(1); }
         }
@@ -354,6 +356,7 @@ fn main() -> eframe::Result<()> {
                         println!("{}: {} — {} pages, {} components, {} widgets, {} values shown as [name], {} actions ({} left out){}", path.display(), r.app_name, r.pages, r.components, r.widgets, r.placeholders, r.actions, r.actions_skipped,
                             if save { format!(", {added} templates added") } else { String::new() });
                         if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                        for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
                     }
                     Err(e) => { eprintln!("{}: {e}", path.display()); std::process::exit(1); }
                 }
@@ -366,7 +369,7 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
     let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1)).map(PathBuf::from);
-    // --mcp-server <folder>: the flutterflow_ai MCP server the coding agents edit the project with (stdio).
+    // --mcp-server <folder>: the fullapp MCP server the coding agents edit the project with (stdio).
     if let Some(d) = args.iter().position(|a| a == "--mcp-server").and_then(|i| args.get(i + 1)) {
         mcp::serve(std::path::Path::new(d));
         return Ok(());
@@ -382,13 +385,20 @@ fn main() -> eframe::Result<()> {
     // (crate::code_check) in that folder, kept from one run to the next; prints the errors and the time (measures of
     // PLAN_CODE_PROPRE.md, phase 3). --force: even when nothing changed.
     if let Some(i) = args.iter().position(|a| a == "--check-custom-code") {
-        let (Some(what), Some(dir)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("usage: --check-custom-code <project.json|--custom-sample> <work folder> [--force]"); std::process::exit(2) };
-        let p = if what == "--custom-sample" { custom::sample_project() } else {
+        let (Some(what), Some(dir)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("usage: --check-custom-code <project.json|--custom-sample> <work folder> [--force] [--code-style standard|flutterflow]"); std::process::exit(2) };
+        let mut p = if what == "--custom-sample" { custom::sample_project() } else {
             match std::fs::read_to_string(what).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
                 Ok(p) => p,
                 Err(e) => { eprintln!("can't read {what}: {e}"); std::process::exit(1); }
             }
         };
+        // --code-style standard|flutterflow: the code checked as that style exports it.
+        match args.iter().position(|a| a == "--code-style").and_then(|i| args.get(i + 1)).map(|s| s.to_ascii_lowercase()) {
+            Some(s) if s == "standard" => codegen::CodeStyle::Standard.set(&mut p),
+            Some(s) if s == "flutterflow" => codegen::CodeStyle::FlutterFlow.set(&mut p),
+            Some(s) => { eprintln!("unknown code style {s} (flutterflow, standard)"); std::process::exit(2); }
+            None => {}
+        }
         let sdk = code_check::sdk(None);
         let began = std::time::Instant::now();
         let outcome = code_check::check(&p, sdk.as_deref(), std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), args.iter().any(|a| a == "--force"));
@@ -405,9 +415,9 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
-    // --check-dart <file or folder>: the agent's Dart pages (flowcraft/dsl/) read against the project.json next to
+    // --check-dart <file or folder>: the agent's Dart pages (fullapp/dsl/) read against the project.json next to
     // them, and the diagnostics of the project they make; nothing written. --apply-dart: the same, then written into
-    // project.json, where FlowCraft picks it up (dsl::workspace::check).
+    // project.json, where FullApp picks it up (dsl::workspace::check).
     for (flag, apply) in [("--check-dart", false), ("--apply-dart", true)] {
         if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
             let (ok, report) = dsl::workspace::check(std::path::Path::new(f), apply);
@@ -417,7 +427,7 @@ fn main() -> eframe::Result<()> {
         }
     }
     // --prepare-agent <folder> --project <file.json> [--request <text>]: a new folder prepared exactly as an AI Builder
-    // turn prepares it (ai_builder::prepare_turn: the code, flowcraft/project.json, known-issues.txt, flowcraft/dsl/,
+    // turn prepares it (ai_builder::prepare_turn: the code, fullapp/project.json, known-issues.txt, fullapp/dsl/,
     // AGENTS.md / CLAUDE.md, the agents' settings), for the T7 bench (golden/agent_bench/). Prints JSON: the folder,
     // the message the turn sends for --request (ai_builder::turn_prompt), Claude Code's MCP config, this program.
     // --collect-agent <folder> --base <file.json> [--out <file.json>]: the project the agent left there, read as the
@@ -465,6 +475,8 @@ fn main() -> eframe::Result<()> {
         let dir = std::fs::create_dir_all(dir).and_then(|_| std::fs::canonicalize(dir)).unwrap_or_else(|e| { eprintln!("{d}: {e}"); std::process::exit(1) });
         let flutter = ai_builder::detected_flutter();
         let prepared = ai_builder::prepare_turn(&dir, &p, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+        // As the turn does before the agent starts: the person's custom code errors are known ones.
+        ai_builder::note_custom_code_errors(&dir, &p);
         let prompt = value("--request").map(|r| ai_builder::turn_prompt(&p, &r, "edit", ai_builder::export_note(&prepared.export).as_deref()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) }));
         let exe = std::env::current_exe().unwrap_or_default();
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({
@@ -566,5 +578,12 @@ fn main() -> eframe::Result<()> {
         persist_window: screenshot.is_none(),
         ..Default::default()
     };
-    eframe::run_native("FlowCraft Studio", options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
+    // The earlier name's data (projects, settings, SDKs, caches, code folders) is moved under the new name, before
+    // eframe reads its settings; not for a capture, which leaves the person's data alone.
+    if screenshot.is_none() {
+        for line in brand::migrate_user_data() {
+            eprintln!("{line}");
+        }
+    }
+    eframe::run_native(brand::APP_ID, options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
 }

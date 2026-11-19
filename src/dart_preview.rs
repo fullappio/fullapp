@@ -132,7 +132,7 @@ impl DartPreview {
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let dir = std::env::temp_dir().join(format!(
-                "flowcraft-preview-{}-{}",
+                "fullapp-preview-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -810,7 +810,7 @@ mod tests {
     #[test]
     fn streams_complete_large_flutter_assets() {
         let root = std::env::temp_dir().join(format!(
-            "flowcraft-large-preview-test-{}", std::process::id()
+            "fullapp-large-preview-test-{}", std::process::id()
         ));
         std::fs::create_dir_all(&root).unwrap();
         let payload: Vec<u8> = (0..8 * 1024 * 1024).map(|i| (i % 251) as u8).collect();
@@ -836,7 +836,7 @@ mod tests {
     #[test]
     fn serves_flutter_assets_without_traversal_or_host_rebinding() {
         let root =
-            std::env::temp_dir().join(format!("flowcraft-server-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("fullapp-server-test-{}", std::process::id()));
         std::fs::create_dir_all(root.join("assets")).unwrap();
         std::fs::write(root.join("index.html"), "preview").unwrap();
         std::fs::write(root.join("assets/font name.ttf"), [1, 2, 3]).unwrap();
@@ -893,7 +893,7 @@ mod tests {
     }
     #[test]
     fn preview_paths_decode_assets_and_reject_escape_paths() {
-        let root = std::env::temp_dir().join(format!("flowcraft-path-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("fullapp-path-test-{}", std::process::id()));
         std::fs::create_dir_all(root.join("assets")).unwrap();
         std::fs::write(root.join("index.html"), "preview").unwrap();
         std::fs::write(root.join("assets/font name.ttf"), "font").unwrap();
@@ -950,7 +950,7 @@ mod tests {
     #[test]
     fn changing_projects_discards_a_completed_but_unopened_preview() {
         let root =
-            std::env::temp_dir().join(format!("flowcraft-unopened-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("fullapp-unopened-test-{}", std::process::id()));
         let web = root.join("build/web");
         std::fs::create_dir_all(&web).unwrap();
         let mut preview = DartPreview::default();

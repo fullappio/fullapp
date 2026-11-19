@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 Future<Database>? _database;
 Future<Database> _open() async {
   final root = await getDatabasesPath();
-  final file = File('$root/flowcraft.db');
+  final file = File('$root/app.db');
   if (!await file.exists()) {
     await file.parent.create(recursive: true);
     final bytes = await rootBundle.load('assets/database.db');

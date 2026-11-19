@@ -49,7 +49,7 @@ pub fn effect_info(effect: Effect) -> &'static str {
     }
 }
 
-const CURVE_INFO: &str = "Curves dictate how the animation behaves over the specified duration. FlutterFlow Studio only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html";
+const CURVE_INFO: &str = "Curves dictate how the animation behaves over the specified duration. FullApp only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html";
 const SATURATE_INITIAL: &str = "Saturation strength initially.\n\n0% indicates fully de-saturated\n100% indicates normal saturation\n(100% +) indicates over-saturated";
 const SATURATE_FINAL: &str = "Saturation animates to this strength.\n\n0% indicates fully de-saturated\n100% indicates normal saturation\n(100% +) indicates over-saturated";
 

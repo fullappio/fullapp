@@ -281,7 +281,7 @@ pub fn agent_context(project: &Project) -> Result<String,String> {
     for skill in skills {
         let skill=skill.trimmed();
         if let Some(error) = validation(&skill) { return Err(format!("{}: {error}",skill.name)); }
-        context.push_str(&format!("- {}: {} — flowcraft/skills/{}/SKILL.md\n",skill.name,agent_description(&skill.description),skill.name));
+        context.push_str(&format!("- {}: {} — fullapp/skills/{}/SKILL.md\n",skill.name,agent_description(&skill.description),skill.name));
     }
     Ok(context)
 }
@@ -292,7 +292,7 @@ pub fn sync_workspace(project: &Project, dir: &Path) -> std::io::Result<usize> {
     use std::io::{Error,ErrorKind};
     let invalid = |message| Error::new(ErrorKind::InvalidInput,message);
     let skills = load(project).map_err(invalid)?;
-    let manifest = dir.join(".flowcraft/project-skills.json");
+    let manifest = dir.join(".fullapp/project-skills.json");
     let previous: BTreeMap<String,String> = match std::fs::read(&manifest) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error:serde_json::Error|invalid(error.to_string()))?,
         Err(error) if error.kind()==ErrorKind::NotFound => BTreeMap::new(),
@@ -305,11 +305,11 @@ pub fn sync_workspace(project: &Project, dir: &Path) -> std::io::Result<usize> {
         let text = format!("---\nname: {}\ndescription: {}\n---\n\n{}\n",serde_json::to_string(&name)?,serde_json::to_string(dart_trim(&skill.description))?,dart_trim(&skill.body));
         if files.insert(name,text).is_some() { return Err(invalid("Duplicate project skill".into())); }
     }
-    let base=dir.join("flowcraft/skills");
+    let base=dir.join("fullapp/skills");
     for name in previous.keys().chain(files.keys()) {
         if !valid_name(name) { return Err(invalid("Invalid skill name in workspace manifest".into())); }
         let folder=base.join(name);
-        for path in [dir.join("flowcraft"),base.clone(),folder.clone(),folder.join("SKILL.md")] {
+        for path in [dir.join("fullapp"),base.clone(),folder.clone(),folder.join("SKILL.md")] {
             if path.symlink_metadata().is_ok_and(|m|m.file_type().is_symlink()) {return Err(invalid(format!("Skill workspace path is a symbolic link: {}",path.display())));}
         }
         match std::fs::read(folder.join("SKILL.md")) {
@@ -384,11 +384,11 @@ mod tests {
         assert_eq!(skill.description,"Use\u{feff}this\u{0085}trigger.");
         assert_eq!(skill.body,"# Steps\n\n1. Verify.");
         assert!(save(&mut project,&draft).unwrap_err().contains("already"));
-        assert!(agent_context(&project).unwrap().contains("Use this\u{0085}trigger. — flowcraft/skills/release-checklist/SKILL.md"));
+        assert!(agent_context(&project).unwrap().contains("Use this\u{0085}trigger. — fullapp/skills/release-checklist/SKILL.md"));
         let dir=Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/skill-original-whitespace");
         let _=std::fs::remove_dir_all(&dir);
         sync_workspace(&project,&dir).unwrap();
-        let text=std::fs::read_to_string(dir.join("flowcraft/skills/release-checklist/SKILL.md")).unwrap();
+        let text=std::fs::read_to_string(dir.join("fullapp/skills/release-checklist/SKILL.md")).unwrap();
         assert!(text.starts_with("---\nname: \"release-checklist\"\n"));
         assert!(text.ends_with("\n\n# Steps\n\n1. Verify.\n"));
         assert!(text.contains(&serde_json::to_string(&skill.description).unwrap()));
@@ -459,7 +459,7 @@ mod tests {
         let dir=Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/skill-existing-template");
         let _=std::fs::remove_dir_all(&dir);
         sync_workspace(&project,&dir).unwrap();
-        assert!(std::fs::read_to_string(dir.join("flowcraft/skills/release-checklist/SKILL.md")).unwrap().contains(STARTER.trim()));
+        assert!(std::fs::read_to_string(dir.join("fullapp/skills/release-checklist/SKILL.md")).unwrap().contains(STARTER.trim()));
         let reopened=Draft::new(Some(load(&project).unwrap().remove(0)));
         assert!(!reopened.changed());assert!(!reopened.can_save());
     }
@@ -471,9 +471,9 @@ mod tests {
         let mut project=Project::blank("Skills");
         let draft=Draft {skill:Skill{name:"release-checklist".into(),description:"Use for releases: verify builds.\nCheck devices.".into(),body:"# Steps\n\n1. Build and verify.".into()},original:None,error:String::new()};
         save(&mut project,&draft).unwrap();crate::codegen::export(&project,&dir).unwrap();
-        let file=dir.join("flowcraft/skills/release-checklist/SKILL.md");
+        let file=dir.join("fullapp/skills/release-checklist/SKILL.md");
         let source=std::fs::read_to_string(&file).unwrap();assert!(source.contains("description: \"Use for releases: verify builds.\\nCheck devices.\""));
-        assert!(agent_context(&project).unwrap().contains("flowcraft/skills/release-checklist/SKILL.md"));
+        assert!(agent_context(&project).unwrap().contains("fullapp/skills/release-checklist/SKILL.md"));
         assert!(!agent_context(&project).unwrap().contains("1. Build"));
         let mut edit=Draft::new(Some(load(&project).unwrap().remove(0)));edit.skill.body="Updated instructions".into();save(&mut project,&edit).unwrap();
         crate::codegen::export(&project,&dir).unwrap();assert!(std::fs::read_to_string(&file).unwrap().contains("Updated instructions"));

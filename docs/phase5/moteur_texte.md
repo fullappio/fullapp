@@ -38,7 +38,7 @@ SHA-256 en font l'essentiel ; autre version = relancer le script).
 
 **Téléchargées et mises en cache, pas embarquées** : les fichiers font des gigaoctets (dépôt et binaire). Ils arrivent au
 premier usage, **en arrière-plan** pour le canevas (la police de secours dessine le texte en attendant, puis le texte
-est remis en page à l'arrivée : `fonts::generation`), bloquants pour les tests et le dump, dans `~/Library/Caches/flowcraft-studio/google_fonts/<sha256>.ttf`, vérifiés comme google_fonts les
+est remis en page à l'arrivée : `fonts::generation`), bloquants pour les tests et le dump, dans `~/Library/Caches/fullapp/google_fonts/<sha256>.ttf`, vérifiés comme google_fonts les
 vérifie ; le cache est adressé par contenu, donc épinglé par construction. Inter 400/600/700 sont les
 `assets/Inter-*.ttf` de l'éditeur, **identiques octet pour octet** à ceux de google_fonts 6.3.3 : toujours disponibles
 hors ligne, et ce sont eux que la référence Flutter utilise. Caractères absents des polices : police de secours de la
@@ -49,11 +49,11 @@ plateforme (CoreText sur macOS, comme l'app sur iOS ; Android choisirait autreme
 skia-safe 0.91 avec ses fonctions par défaut + `textlayout` est une combinaison précompilée (`pdf-textlayout`) : le
 script de construction télécharge une archive de 13 Mo depuis GitHub (ninja n'est pas installé, Skia ne peut pas être
 compilé ici). L'archive est gardée dans
-`~/Library/Caches/flowcraft-studio/skia/skia-binaries-fab0a5adad3361364d3e-aarch64-apple-darwin-pdf-textlayout.tar.gz`
+`~/Library/Caches/fullapp/skia/skia-binaries-fab0a5adad3361364d3e-aarch64-apple-darwin-pdf-textlayout.tar.gz`
 (SHA-256 `ee94efb0262c7f66689586d85233911a0ded3698a7e4efe83f66d3102c0f3b77`). Sans réseau :
 
 ```sh
-SKIA_BINARIES_URL='file:///Users/<moi>/Library/Caches/flowcraft-studio/skia/skia-binaries-{key}.tar.gz' cargo build
+SKIA_BINARIES_URL='file:///Users/<moi>/Library/Caches/fullapp/skia/skia-binaries-{key}.tar.gz' cargo build
 ```
 
 (`{key}` est remplacé par le script ; les crates viennent du cache de cargo comme d'habitude.) Pour remplir ce cache

@@ -5,7 +5,7 @@ parent) dans le canevas Rust, branché sur le registre `src/widgets/`, pour que 
 exactement comme Flutter, à froid. Aucune ligne de l'application n'est changée par ce document.
 
 Références : Flutter **3.38.9** du SDK local (`/Users/appmonster/development/flutter`, framework `67323de285`,
-Dart 3.10.8). Chemins Flutter relatifs à `packages/flutter/lib/src/`. Lignes de FlowCraft relevées le 17/11 dans
+Dart 3.10.8). Chemins Flutter relatifs à `packages/flutter/lib/src/`. Lignes de FullApp relevées le 17/11 dans
 `app/src/` (d'autres agents modifient `render.rs` en ce moment : les numéros peuvent glisser de quelques lignes).
 
 ## 0 · En bref
@@ -152,7 +152,7 @@ restent des substitutions de l'éditeur (§ 3.8).
    `verticalDirection` / `textDirection` inversent l'ordre (non utilisés par l'export, LTR et `down`) ;
    `CrossAxisAlignment.baseline` (ascent + descent ajoutés à l'axe croisé) : l'export ne le propose pas, à garder
    pour plus tard. **Spacer** = `Expanded(flex, child: SizedBox.shrink())` (widgets/spacer.dart).
-   L'espacement de FlowCraft n'est pas `Flex.spacing` mais des SizedBox insérés (`divide`, `addToStart`,
+   L'espacement de FullApp n'est pas `Flex.spacing` mais des SizedBox insérés (`divide`, `addToStart`,
    `addToEnd`) : l'abaissement doit créer ces enfants.
 
 ### 2.3 `RenderStack` (rendering/stack.dart)
@@ -1059,7 +1059,7 @@ sa famille.
 
 Banc T6 : polices de `flutter test` (une famille que le test ne charge pas, Roboto…, est dessinée avec `FlutterTest`,
 `golden/canvas/FlutterTest.ttf`, extraite de `runtime/test_font_data.cc` ; `layout::text::app::set_test_fonts`) ; réseau
-factice (`HttpOverrides` dans `canvas_test.dart`, `media::set_test_network` côté canevas : `https://t6.flowcraft.test/<f>`
+factice (`HttpOverrides` dans `canvas_test.dart`, `media::set_test_network` côté canevas : `https://t6.fullapp.test/<f>`
 sert `golden/canvas/images/<f>`, toute autre adresse répond 404). Au banc grâce à lui : images réseau (Media Display),
 Lottie réseau ; l'AudioPlayer se dessine sous `flutter test` sans plugin. Restent hors banc, faute de pouvoir les
 dessiner sous `flutter test` comme dans l'app : VideoPlayer et vidéo d'un Media Display (une `VideoPlayerPlatform`

@@ -506,7 +506,7 @@ plus rien n'est dessiné par l'ancien canevas. Le banc change sur trois points, 
   police de plate-forme) est dessinée par le canevas avec `FlutterTest`, la police de test du moteur (`FlutterTest.ttf`,
   extraite de `runtime/test_font_data.cc`), comme `flutter test` la dessine (`layout::text::app::set_test_fonts`) ; les
   textes Material se comparent donc à la même mise en page des deux côtés.
-- **Réseau factice** : `canvas_test.dart` installe des `HttpOverrides` ; `https://t6.flowcraft.test/<fichier>` sert
+- **Réseau factice** : `canvas_test.dart` installe des `HttpOverrides` ; `https://t6.fullapp.test/<fichier>` sert
   `images/<fichier>`, toute autre adresse répond 404 ; le canevas fait de même pendant le banc (`media::set_test_network`),
   sans rien télécharger. `images/t6_lottie.json` est un petit fichier Lottie (rectangle arrondi plein, cercle tracé).
 - `T6_ONLY=<widget>,…` ne compare que ces widgets ; `scripts/t6_nouveaux_cas.sh '<widget>/<cas>' …` fait les références

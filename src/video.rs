@@ -90,13 +90,13 @@ fn posters_of(ctx: &Context) -> Posters {
 }
 
 /// The video's first frame and length, read once in the background (Loading meanwhile; at once
-/// with FLOWCRAFT_SYNC_MEDIA, for one-pass captures).
+/// with FULLAPP_SYNC_MEDIA, for one-pass captures).
 pub fn poster(ctx: &Context, source: &str) -> State {
     let source = source.trim().to_string();
     if !ok_source(&source) { return State::Error("No video.".into()); }
     let posters = posters_of(ctx);
     if let Some(s) = posters.lock().ok().and_then(|c| c.get(&source).cloned()) { return s; }
-    if std::env::var_os("FLOWCRAFT_SYNC_MEDIA").is_some() {
+    if std::env::var_os("FULLAPP_SYNC_MEDIA").is_some() {
         let state = load_poster(ctx, &source);
         if let Ok(mut c) = posters.lock() { c.insert(source, state.clone()); }
         return state;
@@ -204,11 +204,11 @@ mod tests {
 mod playback_probe {
     /// A real video plays: frames keep arriving while it's asked for (needs ffmpeg and a file).
     #[test]
-    #[ignore = "needs ffmpeg and a video file in FLOWCRAFT_TEST_VIDEO"]
+    #[ignore = "needs ffmpeg and a video file in FULLAPP_TEST_VIDEO"]
     fn frames_arrive() {
-        let file = std::env::var("FLOWCRAFT_TEST_VIDEO").unwrap_or_default();
+        let file = std::env::var("FULLAPP_TEST_VIDEO").unwrap_or_default();
         let ctx = egui::Context::default();
-        std::env::set_var("FLOWCRAFT_SYNC_MEDIA", "1");
+        std::env::set_var("FULLAPP_SYNC_MEDIA", "1");
         let super::State::Ready(poster) = super::poster(&ctx, &file) else { panic!("no poster") };
         let mut seen = 0.0;
         for _ in 0..20 {

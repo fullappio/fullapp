@@ -189,7 +189,7 @@ mod tests {
         assert!(delegate.contains("import GoogleMaps\n") && delegate.contains("GMSServices.provideAPIKey(\"ios\\\"key\")"), "{delegate}");
         // Exported again over an app folder that already has them: the key once, not twice.
         p.settings.remove("assets.favicon");
-        let dir = std::env::temp_dir().join(format!("flowcraft-maps-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fullapp-maps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for _ in 0..2 { crate::codegen::export_report(&p, &dir).unwrap(); }
         let written = |path: &str| std::fs::read_to_string(dir.join(path)).unwrap();

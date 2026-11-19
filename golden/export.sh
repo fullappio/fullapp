@@ -40,7 +40,7 @@ while (( $# )); do
 done
 
 cargo build --quiet 2>/dev/null || cargo build
-BIN=target/debug/flowcraft-studio
+BIN=target/debug/fullapp
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -54,7 +54,7 @@ gate() {
   mkdir -p "$OUT"
   echo "== Style $style (référence $REF)"
 
-  record() { # <nom> <arguments de flowcraft-studio…>
+  record() { # <nom> <arguments de fullapp…>
     local name=$1; shift
     "$BIN" --generate "$OUT/$name" --code-style "$style" "$@" > /dev/null
     local scratch="$OUT/.export-$name"

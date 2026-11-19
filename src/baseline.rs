@@ -45,7 +45,7 @@ fn baseline_frame_tracking() {
 #[test]
 #[ignore = "measurement for PLAN_MIGRATION.md, phase 0 (--release --nocapture)"]
 fn baseline() {
-    let dir = std::env::temp_dir().join(format!("flowcraft-baseline-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("fullapp-baseline-{}", std::process::id()));
     println!("| projet | pages | widgets | all_files (onglet Code, par image) | page_file la plus lente | project.json | get_page le plus gros |");
     println!("|---|---|---|---|---|---|---|");
     for (name, p) in projects() {
