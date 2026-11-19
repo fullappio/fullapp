@@ -214,6 +214,11 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     let mut toast: Option<String> = None;
     let check_state = app.code_check.state();
     let mut recheck = false;
+    // A diagnostic clicked (`file_editor::open_at`): the code shown, at that line.
+    let goto = app.file_editor.goto_line.take_if(|(p, _)| *p == path).map(|(_, line)| line);
+    if goto.is_some() {
+        draft.tab = 0;
+    }
 
     // ---- The settings card.
     ui.scope_builder(egui::UiBuilder::new().id_salt(("custom_settings", &path)).max_rect(right), |ui| {
@@ -334,7 +339,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
                     marks.entry(line).or_default().push(message);
                 }
                 let note = (check_state == crate::code_check::State::NoSdk).then_some(crate::code_check::NO_SDK_NOTE);
-                code(ui, &mut draft.file.source, &path, &marks, note);
+                code(ui, &mut draft.file.source, &path, &marks, note, goto);
             } else if widget {
                 preview(ui, &mut toast);
             } else {
@@ -643,7 +648,8 @@ fn preview_settings(ui: &mut Ui, draft: &mut Draft) {
 
 /// The line-numbered editor, 18 pixels a line (orig/08-custom-items/03). `marks`: the errors by line (1-based), whose
 /// numbers are red and whose code is underlined, listed above the code; `note`: why the check is only partial.
-fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, note: Option<&str>) {
+/// `goto`: the line (from 1) to put the cursor on and scroll to, this frame.
+fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::BTreeMap<usize, Vec<String>>, note: Option<&str>, goto: Option<usize>) {
     if !marks.is_empty() || note.is_some() {
         egui::Frame::new().fill(RED.gamma_multiply(0.08)).inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 8 }).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -676,11 +682,33 @@ fn code(ui: &mut Ui, source: &mut String, path: &str, marks: &std::collections::
                 }
                 ui.add_space(24.0);
                 let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _w: f32| ui.fonts_mut(|f| f.layout_job(underline_lines(crate::file_editor::source_highlight(text.as_str()), text.as_str(), marks)));
-                ui.add(egui::TextEdit::multiline(source).id(egui::Id::new(("ce-source", path))).code_editor().frame(false).font(FontId::monospace(13.0))
-                    .layouter(&mut layouter).desired_width((ui.available_width() - 8.0).max(240.0)).desired_rows(40).margin(egui::Margin::ZERO));
+                let id = egui::Id::new(("ce-source", path));
+                let out = egui::TextEdit::multiline(source).id(id).code_editor().frame(false).font(FontId::monospace(13.0))
+                    .layouter(&mut layouter).desired_width((ui.available_width() - 8.0).max(240.0)).desired_rows(40).margin(egui::Margin::ZERO).show(ui);
+                if let Some(line) = goto {
+                    let at = egui::text::CCursor::new(line_start(source, line));
+                    let mut state = out.state;
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(at)));
+                    state.store(ui.ctx(), id);
+                    out.response.request_focus();
+                    let row = out.galley.pos_from_cursor(at).translate(out.galley_pos.to_vec2());
+                    ui.scroll_to_rect(row.expand2(vec2(0.0, 36.0)), Some(egui::Align::Center));
+                }
             });
         });
     });
+}
+
+/// The character index where `line` (from 1) of `text` starts; its end past the last line.
+pub(crate) fn line_start(text: &str, line: usize) -> usize {
+    let mut index = 0;
+    for (n, l) in text.split('\n').enumerate() {
+        if n + 1 >= line {
+            return index;
+        }
+        index += l.chars().count() + 1;
+    }
+    text.chars().count()
 }
 
 /// Underline the code of the lines that have an error.

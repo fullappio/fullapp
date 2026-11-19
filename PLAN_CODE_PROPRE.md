@@ -377,6 +377,18 @@ compilation. L'IA la voit aussi et la corrige avant de rendre la main.
   changé). Au début d'un tour, la vérification tourne dans le fil de l'agent avant qu'il démarre : les erreurs déjà là
   vont dans `known-issues.txt` et ne comptent pas comme les siennes. Le code personnalisé que l'agent a écrit, une fois
   appliqué dans l'éditeur, est vérifié comme s'il avait été enregistré.
+- ☑ Cliquer une erreur d'analyse du code personnalisé (liste des erreurs de la barre du bas, la seule liste cliquable
+  des diagnostics) ouvre l'éditeur de ce code, curseur au début de la ligne et ligne affichée, comme les autres
+  diagnostics ouvrent leur widget (`file_editor::open_at`, `EditorState::goto_line`, appliqué par
+  `custom_editor::code` à sa prochaine image, onglet du code). Une erreur que le code personnalisé provoque dans un
+  autre fichier (une page) n'ouvre rien. Test : `clicking_an_analyzer_error_opens_the_custom_code_at_its_line`.
+- ☑ La vérification prend le SDK de Local Run quand l'utilisateur en a choisi un, et seulement sinon celui trouvé sur
+  la machine : `LocalRun::chosen_sdk` (le dossier personnalisé de Setup tant que les SDK ne sont pas redétectés, sinon
+  celui de la liste, où le dossier personnalisé passe désormais en premier, avant la version attendue) sert à
+  l'éditeur, à Local Run et à l'agent (`ai_builder::agent_flutter`). L'agent vérifie dans d'autres processus
+  (`--check-project`, `get_diagnostics`) : au début de chaque tour, le choix est noté dans son dossier
+  (`.flowcraft/flutter-sdk`, retiré quand rien n'est choisi) et `check_for_agent` le relit. Test sans SDK réel :
+  `the_check_uses_the_sdk_chosen_for_local_run` (un faux SDK 3.0.0 dont `dart analyze` donne une erreur à lui).
 - ☑ Sans SDK Flutter installé : le contrôle actuel (`custom::syntax_error`) reste, avec un message qui le dit
   (`code_check::NO_SDK_NOTE`, dans l'éditeur, l'infobulle de la barre du bas, et en note du rapport de l'agent).
 - ☑ Mesures (plus bas). Outil de mesure : `flowcraft-studio --check-custom-code <projet.json|--custom-sample> <dossier>
@@ -793,6 +805,11 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   avec une empreinte ; les erreurs vont dans les diagnostics, l'éditeur (à leur ligne), Local Run (qui s'arrête) et le
   rapport de l'agent (`get_diagnostics`, `--check-project`). Sans Flutter, `syntax_error` reste et le dit. À chaud :
   0,8 s (custom_sample) et 1,4 s (vocostar), environ 200 Mo pendant la vérification seulement.
+  Finitions (19/11, branche `code-propre/phase-3-finitions`, mabzawork) : une erreur d'analyse cliquée dans la barre
+  du bas ouvre l'éditeur du code personnalisé à sa ligne ; la vérification (éditeur, Local Run, agent) prend le SDK
+  choisi pour Local Run, et seulement sinon celui de la machine. Portes : `cargo test` 1259 réussis / 0 échec /
+  25 ignorés ; T5 identique, analyse sans erreur du générateur ni compte en hausse ;
+  `a_type_error_in_a_custom_action_is_found_without_run` réussi (à froid 1,7 s, à chaud 0,7 s).
 - **Phase 4 · socle, 4a et 4h : faits** (19/11, branche `code-propre/phase-4-socle`, mabzawork) : réglage « Style du
   code », `Names::STANDARD` (137 champs), `codegen::standard` (imports, champs privés, code personnalisé), références
   `golden/code_standard/` et `golden/analyze_standard/`. En style standard : 0 erreur du générateur, 56

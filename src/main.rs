@@ -389,7 +389,7 @@ fn main() -> eframe::Result<()> {
                 Err(e) => { eprintln!("can't read {what}: {e}"); std::process::exit(1); }
             }
         };
-        let sdk = code_check::sdk(None, "");
+        let sdk = code_check::sdk(None);
         let began = std::time::Instant::now();
         let outcome = code_check::check(&p, sdk.as_deref(), std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), args.iter().any(|a| a == "--force"));
         let seconds = began.elapsed().as_secs_f32();
@@ -463,7 +463,7 @@ fn main() -> eframe::Result<()> {
             std::process::exit(1);
         }
         let dir = std::fs::create_dir_all(dir).and_then(|_| std::fs::canonicalize(dir)).unwrap_or_else(|e| { eprintln!("{d}: {e}"); std::process::exit(1) });
-        let flutter = ai_builder::detected_flutter("");
+        let flutter = ai_builder::detected_flutter();
         let prepared = ai_builder::prepare_turn(&dir, &p, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
         let prompt = value("--request").map(|r| ai_builder::turn_prompt(&p, &r, "edit", ai_builder::export_note(&prepared.export).as_deref()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) }));
         let exe = std::env::current_exe().unwrap_or_default();

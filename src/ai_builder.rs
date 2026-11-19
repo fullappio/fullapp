@@ -1493,19 +1493,19 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     written
 }
 
-/// The Flutter SDK the agent uses: the one Local Run uses (its choice, else the version generated code targets,
-/// else the newest found), as (root, version).
+/// The Flutter SDK the agent uses: the one Local Run uses (`LocalRun::chosen_sdk`: the person's choice), else the
+/// one found on this computer, as (root, version).
 pub fn agent_flutter(app: &FlowApp) -> Option<(PathBuf, String)> {
-    if let Some(s) = app.local.current_sdk() {
-        return Some((s.path.clone(), s.version.clone()));
+    if let Some(s) = app.local.chosen_sdk() {
+        return Some((s.path, s.version));
     }
-    detected_flutter(&app.local.custom_sdk)
+    detected_flutter()
 }
 
-/// The Flutter SDK found on this computer (`custom`: Local Run's own choice of folder), the version Local Run needs
-/// first.
-pub fn detected_flutter(custom: &str) -> Option<(PathBuf, String)> {
-    let sdks = crate::localrun::detect_sdks(custom);
+/// The Flutter SDK found on this computer, the version Local Run needs first (when the person chose none:
+/// `LocalRun::chosen_sdk`).
+pub fn detected_flutter() -> Option<(PathBuf, String)> {
+    let sdks = crate::localrun::detect_sdks("");
     let pick = sdks.iter().find(|s| s.version == crate::localrun::REQUIRED_FLUTTER).or_else(|| sdks.first())?;
     Some((pick.path.clone(), pick.version.clone()))
 }
@@ -1639,6 +1639,8 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
     };
     let dir = project_dir(app);
     let flutter = agent_flutter(app);
+    // The custom code's check of the turn (get_diagnostics, --check-project: other processes) takes Local Run's SDK.
+    crate::code_check::record_agent_sdk(&dir, app.local.chosen_sdk().map(|s| s.path).as_deref());
     let mut chat = app.ai.chat.lock().unwrap();
     chat.push(line(Role::User, prompt.clone()));
     let prepared = match prepare_turn(&dir, &app.project, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))) {

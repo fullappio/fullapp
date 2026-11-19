@@ -2132,7 +2132,9 @@ impl FlowApp {
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {
-        let issues = self.issues();
+        // `issues` and the file and line of an error of Dart's analyzer in the custom code (`code_check`).
+        let issues: Vec<(u8, String, Option<(u64, u64)>, Option<(String, usize)>)> = crate::diagnostics::of_project(&self.project).into_iter()
+            .map(|d| (d.severity as u8, d.message, d.at, d.file)).collect();
         let errors = issues.iter().filter(|i| i.0 == 2).count();
         let warnings = issues.iter().filter(|i| i.0 == 1).count();
         let suggestions = issues.iter().filter(|i| i.0 == 0).count();
@@ -2224,11 +2226,14 @@ impl FlowApp {
                         if list.is_empty() {
                             ui.label("Nothing here.");
                         }
-                        for (_, msg, loc) in list {
+                        for (_, msg, loc, file) in list {
                             if ui.button(msg).clicked() {
                                 if let Some((pg, node)) = loc {
                                     this.editing = Editing::Page(*pg);
                                     this.selected = if *node == 0 { None } else { Some(*node) };
+                                } else if let Some((path, line)) = file {
+                                    // The custom code's editor, at the error's line.
+                                    crate::file_editor::open_at(this, path, *line);
                                 }
                             }
                         }
