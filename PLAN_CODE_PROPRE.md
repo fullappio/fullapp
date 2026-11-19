@@ -467,7 +467,13 @@ pages reste à 100 %.
 - ☑ **Socle** (19/11) : réglage « Style du code », table `Names::STANDARD`, références du style standard, un seul point
   de branchement par lot (détail plus bas).
 - ☑ **4a · Imports** : en style standard, chaque fichier n'importe que ce qu'il utilise ; `unused_import` 1 538 → 0.
-- ☐ 4b · État — ☐ 4c · Thème — ☐ 4d · Traductions
+- ☑ **4b · État** : `AppState` fourni par `MultiProvider`, `context.select` par valeur lue, `context.read` dans les
+  actions, `AppState.instance` sans `BuildContext` ; plus aucun `context.watch<AppState>()` ni `AppState()`.
+- ☑ **4c · Thème** : `ThemeData` clair et sombre (`AppTheme.light` / `.dark`) avec les couleurs et styles du projet en
+  extensions (`AppColors`, `AppTextStyles`, `context.appColors.primary`) ; `colorScheme` et `textTheme` restent ceux
+  de Material (décision plus bas).
+- ☑ **4d · Traductions** : `AppLocalizations` fait par `flutter gen-l10n` depuis les `.arb` (`l10n.yaml`,
+  `generate: true`), `AppLocalizations.of(context)!.nom` ; la langue choisie à l'exécution dans `AppLanguage`.
 - ☐ 4e · Widgets qui ont un équivalent Flutter — ☐ 4f · Widgets propres à FullApp — ☐ 4g · Fonctions d'aide
 - ☑ **4h · Fichiers et classes** : `home_page.dart` / `HomePage`, dossier `lib/core/`, noms de la table standard.
 - ☐ 4i · Règles de code des widgets
@@ -577,6 +583,113 @@ main : on les refait.
 - **4i (règles de code des widgets)** : `src/codegen/page.rs` (fichiers des pages et composants), `tree.rs` (`Gen`),
   les `const` des widgets ; les champs privés `_values`… sont renommés par `standard::finish`, le générateur continue
   d'écrire `_ff…` (ou passe par `names.private_prefix`).
+
+### Lots 4b, 4c et 4d : état, thème, traductions (faits le 19/11, branche `code-propre/phase-4-etat-theme`)
+
+**Où ça se branche (décision).** Les trois lots sont des étapes de `standard::finish` (`src/codegen/standard_state.rs`,
+`standard_theme.rs`, `standard_l10n.rs`), plus la forme des fichiers eux-mêmes (`app_state.rs`, `theme.rs`,
+`main_file.rs`, `localization.rs`, `pubspec.rs`). Le générateur continue d'écrire `AppState().x`,
+`AppTheme.of(context).x` et `AppLocalizations.of(context).getText(…)` partout (widgets, actions, liaisons) ; l'étape
+les dit comme Flutter, mot à mot (jamais dans un texte ni un commentaire). **Raison :** le canevas lit le code des
+widgets pour les dessiner (`layout::style::dart_color` / `dart_span`, `layout::forms::dart_shown`) : changer la forme à
+l'écriture aurait demandé d'apprendre les deux formes au canevas, et aurait touché les fichiers des widgets (lots
+4e-4g, menés en parallèle). Une étape de fin s'applique aussi au code de ces lots sans qu'ils aient à la connaître. Le
+canevas ne change donc pas. L'en-tête de `names.rs` le dit.
+
+**4b · État.**
+
+- `lib/app_state.dart` : `class AppState extends ChangeNotifier`, constructeur privé, `static final AppState instance`
+  (la seule instance), chaque setter appelle `notifyListeners()` ; `update(callback)` reste (code personnalisé).
+  Persistance inchangée (clés sans `ff_`, l'ancienne clé relue).
+- `main.dart` : `MultiProvider(providers: [ChangeNotifierProvider.value(value: AppState.instance)], child: MyApp())`.
+- Le `build` d'une page **et d'un composant** commence par un `final x = context.select<AppState, T>((s) => s.x);` par
+  valeur qu'il lit (type relu dans `app_state.dart`), puis lit `x` ; il n'est redessiné que quand l'une change. Une
+  écriture dans le build (rappel propre à un widget) passe par `context.read<AppState>()`. Un nom déjà pris dans le
+  fichier (un état de page, un paramètre `value`…) donne `appX` (`appValue`).
+- Une action (suite d'actions d'une page, d'un composant ou d'un bloc d'actions) lit l'état une fois, au début, avant
+  tout `await` : `final appState = context.read<AppState>();`, puis `appState.count = appState.count + 1;`. Pas de
+  `use_build_context_synchronously` nouveau, et une action lancée par un minuteur garde l'état qu'elle a lu.
+- Partout ailleurs (initialisation des champs, services, code personnalisé) : `AppState.instance`.
+  `standard::custom_code` écrit `AppState.instance` pour `FFAppState()`.
+- Limite connue : une valeur changée sur place sans nouvelle affectation (`AppState.instance.list.add(x)` dans du code
+  personnalisé) ne redessine pas une page qui la sélectionne (même liste, égale à elle-même) ; le code généré affecte
+  toujours une nouvelle liste (`list_update_dart`), et le code de VocoStar aussi.
+- Les constantes (getters de `AppState`) sont sélectionnées comme les variables : une seule règle à lire.
+
+**4c · Thème (décision : extensions, pas `colorScheme` / `textTheme`).** Le lot demandait `Theme.of(context)
+.colorScheme.*` et `.textTheme.*` pour ce qui a un équivalent Material 3, *et* un rendu identique. Les deux ne vont pas
+ensemble : les widgets Material lisent ce schéma et ce thème de texte là où l'app ne donne rien, et le canevas
+reproduit les valeurs de `ThemeData()` à ces endroits — `CircularProgressIndicator()` (banc T6), la case à cocher
+d'une DataTable (`M3_PRIMARY`), l'erreur d'un champ (`colorScheme.error`), le Markdown (`MarkdownStyleSheet.fromTheme`),
+et surtout le `DefaultTextStyle` (bodyMedium 2021 : `letterSpacing 0.25`, `height 1.43`) dont héritent tous les styles
+du thème, ou `labelLarge` dans un bouton. Mettre le Primary du projet dans `colorScheme.primary`, ou ses styles dans
+`textTheme`, change ces rendus. **Décision :** `colorScheme` et `textTheme` restent ceux de Material ; les couleurs et
+styles du projet sont des `ThemeExtension` standard, lues par un getter d'extension documenté :
+
+- `lib/core/app_theme.dart` : `abstract final class AppTheme { static final ThemeData light = ThemeData(brightness:
+  Brightness.light, extensions: [AppColors.light, AppTextStyles.light]); … dark }` (avec `scrollbarTheme` s'il est
+  réglé) ; `main.dart` : `theme: AppTheme.light, darkTheme: AppTheme.dark`.
+- `AppColors extends ThemeExtension<AppColors>` (un champ par couleur, `light` / `dark` en `const`, `copyWith`,
+  `lerp`), `AppTextStyles` (un champ par style, `GoogleFonts.x(color: Primary Text du mode, fontSize, fontWeight)`
+  comme avant), `extension AppThemeContext on BuildContext { AppColors get appColors; AppTextStyles get
+  appTextStyles; }`. Code : `context.appColors.primary`, `context.appTextStyles.bodyMedium.override(color: …)`.
+- `override` (extension de `TextStyle`) reste : elle recharge une police Google d'un autre poids, ce que `copyWith`
+  seul ne fait pas (même rendu).
+- Le code qui garde le thème dans une variable (`final theme = AppTheme.of(context);`, VocoStar ; une aide de
+  `widgets.dart`) ou lit `bodyMediumFamily` passe par `AppThemeNames.of(context)`, ajouté au fichier du thème
+  seulement quand du code s'en sert (VocoStar, kitchen_sink, online_actions, rendez_vous : l'aide des widgets, lot 4g).
+- Passer les quatre couleurs de marque dans `colorScheme` reste possible quand le canevas lira le thème de l'app à
+  ces endroits (avec 4e, quand les widgets donnent leurs couleurs eux-mêmes).
+- Le rendu ne change pas : mêmes valeurs de couleurs, mêmes polices, tailles et poids ; seul l'accès change (le
+  passage clair / sombre est animé par `MaterialApp`, comme les couleurs de Material).
+
+**4d · Traductions.**
+
+- `pubspec.yaml` : `flutter: generate: true` ; `l10n.yaml` : `arb-dir: lib/l10n`, `template-arb-file:
+  app_<langue par défaut>.arb`, `output-class: AppLocalizations` (`use-escaping: true` seulement si un texte contient
+  une accolade qui n'est pas une variable). `flutter pub get` et chaque compilation font
+  `lib/l10n/app_localizations*.dart` (Flutter 3.38 : dans `lib/l10n/`, avec `// ignore_for_file: type=lint`, donc
+  sans compte d'analyse en plus). La référence T5 ne contient pas ces fichiers produits.
+- **Les clés deviennent des noms** (décision) : `txt_0312976fe9da5951` → `selectLocation`, les premiers mots du texte
+  en lowerCamelCase (accents ôtés, 4 mots au plus, `text`/`2`… si rien ou en double ; un texte fait surtout de
+  variables prend leurs noms). `AppLocalizations.of(context)!.txt_0312…` aurait été illisible. Le style FlutterFlow
+  garde ses `.arb` tels quels.
+- Une variable `{{user.name}}` devient le paramètre ICU `{userName}` (déclaré dans le `.arb` de référence, type
+  `String`) : `AppLocalizations.of(context)!.hello(user.name.toString())`.
+- Une langue régionale (`pt_BR`, `zh_Hant`) a besoin du `.arb` de sa langue (`pt`) : il est écrit avec les textes de la
+  première langue régionale (gen-l10n refuse sinon ; vérifié sur les 191 langues de l'éditeur, toutes acceptées).
+- **Ce que gen-l10n n'a pas** : la langue choisie pendant que l'app tourne (Set App Language, Language Selector), la
+  langue gardée d'un lancement à l'autre, et le repli des textes de Flutter en anglais pour une langue qu'il ne
+  traduit pas. Ils restent dans une petite classe documentée, `AppLanguage` (lib/core/internationalization.dart, 852
+  lignes pour les 11 projets au lieu de 1 217) : `localeNotifier`, `supportedLocales` (dans l'ordre du projet),
+  `resolveCode`, `initialize`, `setAppLanguage`, et les trois délégués `Fallback…`. Le catalogue JSON, `getText`,
+  `getVariableText` (inutilisé) et les délégués d'origine disparaissent.
+- `AppLocalizations.of(context).languageCode` (source de variable) → `AppLocalizations.of(context)!.localeName`.
+
+**Mesures (Flutter 3.38.9, 11 projets, `golden/analyze_standard/`)** — style standard, avant (socle + 4a + 4h) →
+après :
+
+| | Avant | Après |
+|---|---:|---:|
+| Erreurs (toutes dans le code de l'utilisateur de `tasks`) | 5 | 5 |
+| Avertissements | 56 | 56 |
+| Infos | 1 069 | 310 |
+| dont `overridden_fields` + `annotate_overrides` (l'ancien thème) | 704 | 0 |
+| `context.watch<AppState>()` / `AppState()` | 55 / 352 | 0 / 0 |
+| appels `getText(` / `AppTheme.of(` | 594 / 1 653 | 0 / 0 |
+| Lignes de Dart générées (hors code personnalisé) | 47 191 | 48 956 |
+
+Les lignes en plus viennent du thème (`app_theme.dart` : 1 199 → 3 109, `copyWith` et `lerp` qu'une `ThemeExtension`
+demande) ; `internationalization.dart` 1 217 → 852. Infos en moins : le thème (704), `prefer_final_fields` (11),
+`unnecessary_getters_setters` et `unnecessary_string_interpolations` de l'ancien code. Aucun compte en hausse.
+`flutter build web` en style standard (`CODE_STYLE=standard golden/build_web.sh`) : vocostar 93 s, medica 75 s,
+kitchen_sink 99 s, tous OK. T5 FlutterFlow identique à l'octet. Le banc des pages (références du Mac) n'a pas été
+repassé : le canevas ne change pas (il lit le code avant l'étape de fin), et l'app ne change de rendu que par
+l'animation clair / sombre.
+
+Reste pour ces lots : l'aide `widgets.dart` qui garde le thème dans une variable (`AppThemeNames`, à reprendre avec
+4g) ; passer les couleurs de marque dans `colorScheme` quand le canevas suivra (voir 4c) ; la réécriture du code
+personnalisé dans le projet lui-même (phase 5 : `FFAppState()` → `AppState.instance` n'est fait qu'à l'export).
 
 ### Table des noms : FlutterFlow → standard
 
@@ -815,3 +928,10 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   `golden/code_standard/` et `golden/analyze_standard/`. En style standard : 0 erreur du générateur, 56
   avertissements (1 608 en FlutterFlow), `unused_import` 0 ; `flutter build web` OK sur vocostar, medica,
   kitchen_sink. Portes : voir le dernier message de la branche. Restent 4b à 4g et 4i.
+- **Phase 4 · 4b, 4c et 4d : faits** (19/11, branche `code-propre/phase-4-etat-theme`, mabzawork) : état par
+  `MultiProvider` / `context.select` / `AppState.instance`, thème en `ThemeData` + `ThemeExtension` (`AppColors`,
+  `AppTextStyles` ; `colorScheme` et `textTheme` gardés de Material pour ne pas changer le rendu), traductions par
+  `flutter gen-l10n` avec des clés nommées et `AppLanguage`. Trois étapes de `standard::finish`, le canevas inchangé.
+  Style standard : 0 erreur du générateur, 56 avertissements (inchangé), infos 1 069 → 310 ; plus aucun
+  `context.watch<AppState>()`, `AppState()`, `getText(` ni `AppTheme.of(` ; `flutter build web` OK sur vocostar, medica,
+  kitchen_sink ; T5 FlutterFlow identique ; `cargo test` 1279 réussis / 0 échec / 25 ignorés. Restent 4e à 4g et 4i.
