@@ -42,6 +42,11 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
   le projet de départ), avec ses diagnostics (`check_report`, problèmes connus à part) et ce qui a changé
   (`project_diff`). `run.py` tire du flux stream-json le modèle, la durée, les tokens (entrée = non mis en cache +
   écrits + lus dans le cache), le coût, les appels d'outil en erreur et les refus de permission (`metrics.json`).
+- **Environnement** (depuis le 19/11, phase 0 bis) : les médias d'un projet de golden/projects/ (`medica.media/…`) sont
+  trouvés depuis le projet du builder (`flowcraft/.project-file`, et un lien `<projet>.media` dans le dossier pour les
+  anciens binaires) ; les commandes de lecture (ls, cat, grep, find, head, tail, wc) sont permises comme dans l'AI
+  Builder ; `refused_checks` ne compte que les refus de FlowCraft, `denied_checks` les refus de permission,
+  `refused_mcp` ceux des outils MCP. Les passages d'avant ne se comparent pas en absolu à ceux d'après.
 - La note de réussite (2/1/0) et les erreurs silencieuses se relèvent à la main en lisant `collect.json` et le Dart.
   Les journaux bruts restent dans le dossier des passages, hors du dépôt. Un passage arrêté par la limite n'a pas de
   résultat final : l'entrée est la somme de l'usage de chaque appel, la sortie et le coût restent à estimer.
@@ -54,6 +59,8 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
 | 17/11/2026 | 6, causes du premier passage corrigées · [détail](results/2026-11-17-phase6b.md) | 38 / 40 (95 %) | 0,6 (médiane 0) | 28 min 56 s | 18,2 M / 134 k | 34,7 $ |
 | 19/11/2026 | départ de la phase 0 de PLAN_CODE_PROPRE.md · [détail](results/2026-11-19-phase0.md) | 24 / 24 appliquées (non notées) | 1,7 | 69 min 26 s cumulées | 23,2 M / 182 k | ≈ 39,1 $ |
 | 19/11/2026 | phase 0 (Flutter ordinaire) · [détail](results/2026-11-19-phase0.md) | 23 / 24 appliquées (non notées ; n° 16 corrigée ensuite) | 1,8 | 63 min 24 s cumulées | 21,5 M / 192 k | ≈ 37,7 $ |
+| 19/11/2026 | banc corrigé (médias, permissions), départ `fe3417d` repassé deux fois · [détail](results/2026-11-19-phase0bis.md) | 44 et 44 / 48 (notées) | 0,04 et 0,17 (+ permission 0,04 et 0,13) | 42 min · 24 min 34 s | 13,3 M / 121 k · 14,7 M / 111 k | 27,1 $ · 23,7 $ |
+| 19/11/2026 | fin de la phase 0 (Scaffold, appel d'API, instructions), deux passages · [détail](results/2026-11-19-phase0bis.md) | 45 et 47 / 48 (notées) | 0,08 et 0,08 (+ permission 0,13 et 0,13) | 24 min 33 s · 24 min 43 s | 13,5 M / 108 k · 13,6 M / 105 k | 22,6 $ · 21,9 $ |
 
 ## Demandes
 

@@ -74,8 +74,10 @@ fn flutter_corpus() {
     }
     println!("corpus: {accepted} / {} accepted as written, {errors} problems in all", read.len());
     assert!(read.len() >= 30, "{} files", read.len());
-    // 19 novembre 2026 : 0 au départ, 27 après la phase 0 (les 5 autres ont une forme que le modèle ne garde pas).
-    assert!(accepted >= 27, "{accepted} accepted");
+    // 19 novembre 2026 : 0 au départ, 27 après la phase 0 (les 5 autres ont une forme que le modèle ne garde pas) ;
+    // 37 avec les 10 pages écrites par un agent (33 à 42, toutes lues).
+    assert!(read.len() >= 42, "{} files", read.len());
+    assert!(accepted >= 37, "{accepted} accepted");
     // The forms the builder can't keep are refused, each with what to write instead.
     for (file, needle) in [("09_login_controller.dart", "remove controller"), ("14_settings_setstate.dart", "Update Page State"), ("18_products_map.dart", "generated children"), ("23_login_loading.dart", "showLoadingIndicator"), ("29_product_detail_wide.dart", "percentage")] {
         let problems = &read.iter().find(|(f, _)| f == file).unwrap().1;
@@ -101,6 +103,16 @@ fn flutter_pages_go_back_and_forth() {
         assert!(!written.contains("mainAxisAlignment: '") && !written.contains("color: '#"), "{}\n{written}", f.display());
         n += 1;
     }
-    assert!(n >= 27, "{n}");
+    assert!(n >= 37, "{n}");
 }
 
+
+/// The corpus's project as a project file, for an agent to write pages against it (golden/dsl_flutter/README.md,
+/// « Pages écrites par un agent »): `FLOWCRAFT_CORPUS_PROJECT=<file.json> cargo test write_the_corpus_project --
+/// --ignored`.
+#[test]
+#[ignore]
+fn write_the_corpus_project() {
+    let out = std::env::var("FLOWCRAFT_CORPUS_PROJECT").expect("FLOWCRAFT_CORPUS_PROJECT=<file.json>");
+    std::fs::write(out, crate::model::project_to_json(&corpus_project())).unwrap();
+}

@@ -28,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = Path(__file__).resolve().parent
 CHECKS = ["--check-dart", "--apply-dart", "--check-project"]
+READ_ONLY = ["ls", "cat", "grep", "find", "head", "tail", "wc"]
 
 
 def requests():
@@ -49,9 +50,13 @@ def claude_args(prep, ws):
     allow = ["mcp__flutterflow_ai", "Read", "Edit", "Write", "Glob", "Grep"]
     for flag in CHECKS:
         allow += [f"Bash({exe} {flag}:*)", f'Bash("{exe}" {flag}:*)']
-    # .claude/settings.json (écrit par FlowCraft) autorise aussi flutter, dart, ls, cat… et les outils web : refusés ici.
+    # .claude/settings.json (écrit par FlowCraft) autorise aussi flutter, dart, ls, cat… et les outils web. Les
+    # commandes qui ne font que lire (ls, cat, grep, find, head, tail, wc) restent permises comme dans l'AI Builder :
+    # l'agent passe souvent la sortie d'un contrôle dans `| head -40`, que le banc refusait (des refus que l'AI Builder
+    # n'a pas). flutter, dart, pod, mkdir et le web restent refusés (longs, ou hors du banc).
     settings = json.loads((ws / ".claude/settings.json").read_text())
-    deny = ["WebFetch", "WebSearch"] + [r for r in settings["permissions"]["allow"] if r.startswith("Bash(")]
+    allow += [r for r in settings["permissions"]["allow"] if r.startswith("Bash(") and r.split("(")[1].split(":")[0] in READ_ONLY]
+    deny = ["WebFetch", "WebSearch"] + [r for r in settings["permissions"]["allow"] if r.startswith("Bash(") and r not in allow]
     return [
         "-p", prep["prompt"], "--output-format", "stream-json", "--verbose",
         "--mcp-config", prep["mcp_config"], "--strict-mcp-config",
@@ -59,6 +64,10 @@ def claude_args(prep, ws):
         "--setting-sources", "project,local", "--disable-slash-commands", "--no-session-persistence",
         "--allowedTools", *allow, "--disallowedTools", *deny,
     ]
+
+
+def denied(text):
+    return "has been denied" in text or "was denied" in text[:200]
 
 
 def metrics(stream_file, timed_out, wall, ws=""):
@@ -97,7 +106,7 @@ def metrics(stream_file, timed_out, wall, ws=""):
         kind = c["tool"]
         if kind == "Bash" and any(f in str(what) for f in CHECKS):
             kind = "Bash " + next(f for f in CHECKS if f in str(what))
-        log.append({"tool": kind, "what": str(what)[:160], "error": err, "text": text[:600]})
+        log.append({"tool": kind, "what": str(what)[:160], "error": err, "denied": err and denied(text), "text": text[:600]})
     # Without a final result (time limit), the input comes from each call's usage (the same sum as the result's on
     # complete runs); the output there is cut short, so it stays unknown.
     usage = (final or {}).get("usage") or {k: sum((u.get(k) or 0) for u in per_message.values()) for k in ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]}
@@ -120,7 +129,10 @@ def metrics(stream_file, timed_out, wall, ws=""):
         "cost_usd": (final or {}).get("total_cost_usd"),
         "tool_calls": len(log),
         "tool_errors": sum(1 for x in log if x["error"]),
-        "refused_checks": sum(1 for x in log if x["tool"].startswith("Bash --") and x["error"]),
+        # Un contrôle refusé par FlowCraft ; une commande que la permission a bloquée (« has been denied ») à part.
+        "refused_checks": sum(1 for x in log if x["tool"].startswith("Bash --") and x["error"] and not x["denied"]),
+        "denied_checks": sum(1 for x in log if x["tool"].startswith("Bash --") and x["denied"]),
+        "refused_mcp": sum(1 for x in log if x["tool"].startswith("mcp__") and x["error"]),
         "permission_denials": (final or {}).get("permission_denials", []),
         "final_text": (final or {}).get("result"),
         "log": log,
@@ -138,6 +150,12 @@ def run(n, project, request, bin_, out, timeout):
         return n, {"error": "prepare: " + prep_out.stderr.strip()}
     (d / "prepare.json").write_text(prep_out.stdout)
     prep = json.loads(prep_out.stdout)
+    # Les médias des projets de golden/projects/ sont écrits `medica.media/x.jpg`, à côté du projet. Les contrôles de
+    # l'agent tournent dans son dossier : sans ce lien, un binaire d'avant `.project-file` (ai_builder) les y
+    # cherchait et disait chaque image du projet introuvable (refus « Image unavailable » sous Linux, pas l'agent).
+    media = base.with_suffix(".media")
+    if media.is_dir() and not (ws / media.name).exists():
+        (ws / media.name).symlink_to(media)
     args = claude_args(prep, ws)
     (d / "claude_args.json").write_text(json.dumps(args, indent=1, ensure_ascii=False))
     env = dict(os.environ, NO_COLOR="1")

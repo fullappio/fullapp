@@ -298,16 +298,37 @@ impl<'a> Lower<'a> {
         for a in std::mem::take(&mut c.args) {
             match a.name.as_str() {
                 "body" => body = Some(a.value),
-                "appBar" => match a.value.kind {
-                    ExprKind::Call(bar) if bar.name == "AppBar" => {
-                        let (m, actions) = self.app_bar(bar);
-                        if let Some(m) = m {
-                            settings.push(Arg { name: "app_bar".into(), pos: a.pos, value: m });
+                "appBar" => {
+                    // PreferredSize(preferredSize: Size.fromHeight(h), child: AppBar(…)): the bar's own height.
+                    let (bar, height) = match a.value.kind {
+                        ExprKind::Call(ps) if ps.name == "PreferredSize" => {
+                            let height = match ps.arg("preferredSize").map(|e| &e.kind) {
+                                Some(ExprKind::Call(size)) if size.name == "Size.fromHeight" || (size.name == "fromHeight" && size.target.as_ref().is_some_and(|t| matches!(&t.kind, ExprKind::Name(n) if n == "Size"))) => size.positional.first().and_then(num_of),
+                                _ => None,
+                            };
+                            match (ps.args.into_iter().find(|x| x.name == "child").map(|x| x.value.kind), height) {
+                                (Some(ExprKind::Call(bar)), Some(h)) if bar.name == "AppBar" => (Some(bar), Some(h)),
+                                _ => (None, None),
+                            }
                         }
-                        bar_actions = actions;
+                        ExprKind::Call(bar) if bar.name == "AppBar" => (Some(bar), None),
+                        _ => (None, None),
+                    };
+                    match bar {
+                        Some(bar) => {
+                            let (m, actions) = self.app_bar(bar);
+                            if let Some(mut m) = m {
+                                if let (Some(h), ExprKind::Map(entries)) = (height, &mut m.kind) {
+                                    entries.retain(|(k, _, _)| k != "appbar_height");
+                                    entries.push(("appbar_height".into(), a.pos, num(a.pos, h)));
+                                }
+                                settings.push(Arg { name: "app_bar".into(), pos: a.pos, value: m });
+                            }
+                            bar_actions = actions;
+                        }
+                        None => self.error(a.value.pos, "appBar: the page's app bar is AppBar(title: Text('…'), backgroundColor: …, centerTitle: …), or PreferredSize(preferredSize: Size.fromHeight(56), child: AppBar(…))"),
                     }
-                    _ => self.error(a.value.pos, "appBar: the page's app bar is AppBar(title: Text('…'), backgroundColor: …, centerTitle: …)"),
-                },
+                }
                 "backgroundColor" => {
                     if let Some(c) = self.color_value(&a.value) {
                         settings.push(Arg { name: "background".into(), pos: a.pos, value: stored_color(a.value.pos, &c) });
@@ -457,7 +478,23 @@ impl<'a> Lower<'a> {
         for a in &bar.args {
             match a.name.as_str() {
                 "title" => match self.text_of(&a.value) {
-                    Some((text, style)) => {
+                    Some((text, mut style)) => {
+                        // The builder's own props on the Text (`Text('…', themeStyle: 'Title Large', color: 'Primary')`).
+                        if let ExprKind::Call(t) = &a.value.kind {
+                            for x in &t.args {
+                                if x.name == "themeStyle" || x.name == "color" {
+                                    let value = self.prop_value(Kind::Text, &x.name, x.value.clone());
+                                    if let Some(j) = super::expr_json(&value) {
+                                        style.push((x.name.clone(), j));
+                                    }
+                                } else if !["style", "text", "textAlign", "maxLines", "overflow", "key"].contains(&x.name.as_str()) {
+                                    self.warn(x.pos, format!("AppBar: the title keeps a theme text style and a colour only; {} isn't kept", x.name));
+                                }
+                            }
+                        }
+                        for (k, _) in style.iter().filter(|(k, _)| !["themeStyle", "color"].contains(&k.as_str())) {
+                            self.warn(a.pos, format!("AppBar: the title keeps a theme text style and a colour only; its {k} isn't kept: choose the theme's style that has it (style: Theme.of(context).textTheme.headlineMedium)"));
+                        }
                         v["title"] = json!(text);
                         if let Some(t) = style.iter().find(|(k, _)| k == "themeStyle").and_then(|(_, x)| x.as_str()) {
                             v["title_style"] = json!(t);
@@ -485,6 +522,16 @@ impl<'a> Lower<'a> {
                         v["button_color"] = color_json(&c);
                     }
                     None => ok = false,
+                },
+                // iconTheme: IconThemeData(color: …): the colour of the bar's buttons (its back arrow).
+                "iconTheme" => match &a.value.kind {
+                    ExprKind::Call(t) if t.name == "IconThemeData" && t.args.iter().all(|x| x.name == "color") && t.arg("color").is_some() => {
+                        match self.color_value(t.arg("color").expect("given")) {
+                            Some(c) => v["button_color"] = color_json(&c),
+                            None => ok = false,
+                        }
+                    }
+                    _ => self.error(a.value.pos, "iconTheme is IconThemeData(color: …): the colour of the bar's buttons"),
                 },
                 "centerTitle" => match a.value.kind {
                     ExprKind::Bool(b) => v["center_title"] = json!(b),
@@ -527,7 +574,7 @@ impl<'a> Lower<'a> {
                 },
                 "key" => {}
                 other => {
-                    self.error(a.pos, format!("AppBar: {other} isn't a setting of the page's app bar (it has title, backgroundColor, foregroundColor, centerTitle, elevation, toolbarHeight, automaticallyImplyLeading)"));
+                    self.error(a.pos, format!("AppBar: {other} isn't a setting of the page's app bar (it has title, backgroundColor, foregroundColor, iconTheme, centerTitle, elevation, toolbarHeight, automaticallyImplyLeading)"));
                     ok = false;
                 }
             }
@@ -674,7 +721,11 @@ impl<'a> Lower<'a> {
             }
             "width" | "height" => self.size(out, &a),
             _ => {
-                let name = a.name.clone();
+                // Flutter's name of a prop the builder names otherwise (`Button(backgroundColor: …)` is its fillColor).
+                let name = match flutter_prop_name(kind, &a.name) {
+                    Some(own) if !crate::widgets::agent_names(kind).contains(&a.name) => own.to_string(),
+                    _ => a.name.clone(),
+                };
                 let value = self.prop_value(kind, &name, a.value);
                 out.args.push(Arg { name, pos: a.pos, value });
             }
@@ -831,7 +882,7 @@ impl<'a> Lower<'a> {
             }
             ExprKind::Member(..) => {
                 if let Some(c) = self.theme_member_color(e) {
-                    return s(pos, c);
+                    return s(pos, &c);
                 }
                 ex(pos, e.kind.clone())
             }
@@ -887,7 +938,7 @@ impl<'a> Lower<'a> {
                 }
             },
             ExprKind::Member(..) => match self.theme_member_color(e) {
-                Some(c) => Some(c.into()),
+                Some(c) => Some(c),
                 None => {
                     self.error(e.pos, format!("{} isn't a theme colour FlowCraft has: the theme colours are colorScheme.primary, secondary, tertiary, error, surface, onSurface, onPrimary, outline… or a name ('Primary Text')", expr_text(e).unwrap_or_default()));
                     None
@@ -937,6 +988,13 @@ impl<'a> Lower<'a> {
     fn base_argb(&mut self, e: &Expr) -> Option<u32> {
         match &e.kind {
             ExprKind::Name(n) => material_color(n),
+            // A theme colour with an opacity: its light value (a stored colour has no theme and opacity at once).
+            ExprKind::Member(..) => {
+                let name = self.theme_member_color(e)?;
+                let c = self.project.theme.colors.iter().find(|c| c.name == name)?.light;
+                self.warn(e.pos, format!("{} with an opacity is read as the theme colour's light value ('{name}'), which doesn't follow dark mode", expr_text(e).unwrap_or_default()));
+                Some(((c[3] as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32)
+            }
             ExprKind::Call(_) => {
                 let hex = self.color_call(e)?;
                 let h = hex.trim_start_matches('#');
@@ -948,9 +1006,15 @@ impl<'a> Lower<'a> {
     }
 
     /// `Theme.of(context).colorScheme.primary`, `Theme.of(context).primaryColor`: the theme colour's name.
-    fn theme_member_color(&self, e: &Expr) -> Option<&'static str> {
+    /// Also a colour of the project's theme by its name in lowerCamelCase (`colorScheme.secondaryBackground`,
+    /// `colorScheme.accent1`), as FlutterFlow's theme names them.
+    fn theme_member_color(&self, e: &Expr) -> Option<String> {
         match &e.kind {
-            ExprKind::Member(target, member) if is_theme_of(target) => theme_color(member),
+            ExprKind::Member(target, member) if is_theme_of(target) => theme_color(member).map(str::to_string).or_else(|| {
+                let m = member.strip_prefix("colorScheme.").unwrap_or(member);
+                let key = |n: &str| n.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+                self.project.theme.colors.iter().find(|c| key(&c.name) == key(m)).map(|c| c.name.clone())
+            }),
             _ => None,
         }
     }
@@ -1220,6 +1284,7 @@ impl<'a> Lower<'a> {
                                 set_arg(&mut w, "clipBehavior", s(at, "antiAlias"));
                             }
                         }
+                        (Some(Kind::ProgressBar), _) => self.warn(at, "ClipRRect: a progress bar keeps the builder's own ends here; this rounding isn't kept"),
                         _ => self.error(at, "ClipRRect rounds an Image, a Container or a Card here (their borderRadius): BorderRadius.circular(12)"),
                     }
                 }
@@ -2211,7 +2276,11 @@ impl<'a> Lower<'a> {
                                 self.error(it.pos, "an item is DropdownMenuItem(value: 'a', child: Text('A'))");
                                 continue;
                             };
-                            let value = item.arg("value").and_then(str_of).map(str::to_string);
+                            // DropdownMenuItem(value: 2, …): the option '2' (the builder's options are texts).
+                            let value = item.arg("value").and_then(|v| match &v.kind {
+                                ExprKind::Num(n) => Some(n.clone()),
+                                _ => str_of(v).map(str::to_string),
+                            });
                             let label = item.arg("child").or(item.arg("label")).and_then(|t| match &t.kind {
                                 ExprKind::Str(s) => Some(s.clone()),
                                 _ => self.text_of(t).map(|x| x.0),
@@ -2238,6 +2307,7 @@ impl<'a> Lower<'a> {
                 },
                 "value" | "initialSelection" | "initialValue" => match &a.value.kind {
                     ExprKind::Str(_) => set_arg(&mut out, "initialOption", a.value.clone()),
+                    ExprKind::Num(n) => set_arg(&mut out, "initialOption", s(at, n)),
                     ExprKind::Null => {}
                     _ => self.error(at, "value is the option chosen at first, a text ('a')"),
                 },
@@ -2327,7 +2397,7 @@ impl<'a> Lower<'a> {
             }
         }
         if !fields.is_empty() {
-            set_arg(&mut out, "inspector", json_expr(c.pos, &json!({ "widget_fields": Value::Object(fields) })));
+            set_widget_fields(&mut out, fields, c.pos);
         }
         self.add_flows(&mut out, flows);
         Some(out)
@@ -2458,7 +2528,7 @@ impl<'a> Lower<'a> {
             }
         }
         if !fields.is_empty() {
-            set_arg(&mut out, "inspector", json_expr(pos, &json!({ "widget_fields": Value::Object(fields) })));
+            set_widget_fields(&mut out, fields, pos);
         }
         self.add_flows(&mut out, flows);
         Some(out)
@@ -2621,9 +2691,106 @@ impl<'a> Lower<'a> {
                     Some(list) => out.extend(list),
                     None => ok = false,
                 },
+                // `final result = await http.get(…)`: an API call whose result is named (its output).
+                StmtKind::Local(name, e) => match self.api_call(e, Some(name), param, p) {
+                    Some(Some(a)) => out.push(a),
+                    Some(None) => ok = false,
+                    None => {
+                        self.error(st.pos, format!("final {name} = …: a local variable is only an API call's result here (final {name} = await http.get(Uri.parse('https://…'))); a page's own state is Page(state: […]) with Update Page State, other code goes in a custom action (actions.myAction())"));
+                        ok = false;
+                    }
+                },
             }
         }
         ok.then_some(out)
+    }
+
+    /// An API call: `http.get(Uri.parse('https://…'))` (also post, put, patch, delete, with `headers: {…}` and
+    /// `body: '…'`), or a call of the project's API Calls tab `GetUsersCall.call(userId: '42')` (as the exported code
+    /// calls it), `await` in front or not. None when `e` isn't one; Some(None) when it is one with a mistake (said).
+    fn api_call(&mut self, e: &Expr, output: Option<&str>, param: Option<&str>, p: Option<Param>) -> Option<Option<Expr>> {
+        let ExprKind::Call(c) = &e.kind else { return None };
+        let pos = e.pos;
+        // `http.get` is one dotted name, or `get` on the target `http`.
+        let full = match c.target.as_deref().and_then(expr_text) {
+            Some(t) => format!("{t}.{}", c.name),
+            None => c.name.clone(),
+        };
+        let mut params: Vec<(String, Value)> = vec![];
+        let (head, method) = full.rsplit_once('.').unwrap_or(("", full.as_str()));
+        match (head, method) {
+            ("http", m @ ("get" | "post" | "put" | "patch" | "delete")) => {
+                let url = match c.positional.first().map(|u| &u.kind) {
+                    Some(ExprKind::Call(u)) if u.target.is_none() && u.name == "Uri.parse" && u.positional.len() == 1 => {
+                        match self.action_text(&u.positional[0], param, p) {
+                            Some(t) => t,
+                            None => return Some(None),
+                        }
+                    }
+                    _ => {
+                        self.error(pos, format!("http.{m}: its URL is Uri.parse('https://…')"));
+                        return Some(None);
+                    }
+                };
+                params.push(("method".into(), json!(m.to_uppercase())));
+                params.push(("url".into(), json!(url)));
+                for a in &c.args {
+                    match a.name.as_str() {
+                        "headers" => match &a.value.kind {
+                            ExprKind::Map(entries) => {
+                                let mut lines = vec![];
+                                for (k, _, v) in entries {
+                                    match self.action_text(v, param, p) {
+                                        Some(v) => lines.push(format!("{k}: {v}")),
+                                        None => return Some(None),
+                                    }
+                                }
+                                params.push(("headers".into(), json!(lines.join("\n"))));
+                            }
+                            _ => {
+                                self.error(a.value.pos, "headers is a map: headers: {'Authorization': 'Bearer …'}");
+                                return Some(None);
+                            }
+                        },
+                        "body" => match self.action_text(&a.value, param, p) {
+                            Some(b) => params.push(("body".into(), json!(b))),
+                            None => return Some(None),
+                        },
+                        other => {
+                            self.error(a.pos, format!("http.{m}: {other} isn't kept (an API call has headers: and body:)"));
+                            return Some(None);
+                        }
+                    }
+                }
+            }
+            (class, "call") if class.ends_with("Call") && is_ident(class) && c.positional.is_empty() => {
+                let wanted = &class[..class.len() - 4];
+                let key = |n: &str| n.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+                let Some(call) = self.project.api_calls.iter().find(|x| key(&x.name) == key(wanted)) else {
+                    let names: Vec<String> = self.project.api_calls.iter().map(|x| format!("{}Call", x.name)).collect();
+                    self.error(pos, format!("{class} isn't an API call of the project: {}", if names.is_empty() { "it has none (the API Calls tab); a call to a URL is http.get(Uri.parse('https://…'))".into() } else { format!("its calls are {}", names.join(", ")) }));
+                    return Some(None);
+                };
+                params.push(("call".into(), json!(call.name)));
+                for a in &c.args {
+                    let Some(v) = call.variables.iter().find(|v| key(&v.name) == key(&a.name)) else {
+                        let names: Vec<&str> = call.variables.iter().map(|v| v.name.as_str()).collect();
+                        self.error(a.pos, format!("{class}: {} isn't one of its variables ({})", a.name, if names.is_empty() { "it has none".into() } else { names.join(", ") }));
+                        return Some(None);
+                    };
+                    match self.action_text(&a.value, param, p) {
+                        Some(t) => params.push((format!("arg:{}", v.name), json!(t))),
+                        None => return Some(None),
+                    }
+                }
+            }
+            _ => return None,
+        }
+        let mut action = json!({ "kind": "api_call", "params": Value::Object(params.into_iter().collect()) });
+        if let Some(o) = output {
+            action["output"] = json!(o);
+        }
+        Some(Some(json_expr(pos, &json!({ "Do": action }))))
     }
 
     /// The app state variable an assignment's target is (`context.read<AppState>().count`, `AppState.instance.count`).
@@ -2697,6 +2864,9 @@ impl<'a> Lower<'a> {
             self.error(pos, format!("{what} isn't an action: {ACTION_CALLS}"));
             return None;
         };
+        if let Some(read) = self.api_call(e, None, param, p) {
+            return read.map(|a| vec![a]);
+        }
         let target_text = c.target.as_deref().and_then(expr_text);
         let name = c.name.as_str();
         let first_str = || c.positional.first().and_then(str_of).map(str::to_string);
@@ -2936,6 +3106,8 @@ fn callback_trigger(kind: Kind, name: &str) -> Option<&'static str> {
         "onChanged" if toggles => "Toggle",
         "onChanged" | "onSelected" if selects => "OnSelected",
         "onChanged" if matches!(kind, Kind::TextField | Kind::PinCode) => "OnChanged",
+        // The day chosen: the Calendar's On Date Changed (crate::widgets::calendar).
+        "onChanged" | "onDaySelected" if kind == Kind::Calendar => "OnChanged",
         "onSubmitted" | "onFieldSubmitted" if kind == Kind::TextField => "OnSubmit",
         _ => return None,
     })
@@ -3054,6 +3226,44 @@ fn fixed_sizes(w: &mut Call) {
                 w.args.push(arg(&mode, s(pos, "Fixed")));
             }
         }
+    }
+}
+
+/// Adds Additional Properties (`inspector: {'widget_fields': …}`) to a widget, into the `inspector` the text gives
+/// it, if any (`ListView(primary: false, inspector: {'dynamic': …})`: the generated children stay).
+fn set_widget_fields(w: &mut Call, fields: serde_json::Map<String, Value>, pos: Pos) {
+    let given = w.args.iter_mut().find(|a| a.name == "inspector");
+    match given {
+        Some(a) => match &mut a.value.kind {
+            ExprKind::Map(entries) => match entries.iter_mut().find(|(k, _, _)| k == "widget_fields") {
+                Some((_, _, wf)) => {
+                    if let ExprKind::Map(own) = &mut wf.kind {
+                        for (k, v) in fields {
+                            if !own.iter().any(|(o, _, _)| *o == k) {
+                                own.push((k, pos, json_expr(pos, &v)));
+                            }
+                        }
+                    }
+                }
+                None => entries.push(("widget_fields".into(), pos, json_expr(pos, &Value::Object(fields)))),
+            },
+            _ => {}
+        },
+        None => w.args.push(arg("inspector", json_expr(pos, &json!({ "widget_fields": Value::Object(fields) })))),
+    }
+}
+
+/// The builder's prop for a Flutter argument of the same meaning, on a widget written under the builder's kind
+/// (`Button(…)`, as the files show it): the colours Flutter's buttons and boxes name otherwise.
+fn flutter_prop_name(kind: Kind, name: &str) -> Option<&'static str> {
+    match (kind, name) {
+        (Kind::Button, "foregroundColor" | "textColor") => Some("color"),
+        (Kind::Button | Kind::IconButton | Kind::Container | Kind::Card | Kind::TextField, "backgroundColor") => Some("fillColor"),
+        (Kind::IconButton, "color" | "foregroundColor") => Some("iconColor"),
+        (Kind::Container | Kind::Card, "color") => Some("fillColor"),
+        (Kind::ListTile, "tileColor" | "backgroundColor") => Some("tileColor"),
+        (Kind::Switch | Kind::Checkbox, "value") => Some("initialValue"),
+        _ => None,
     }
 }
 
@@ -3284,6 +3494,119 @@ pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, projec
     }
 }
 
+/// A colour of a page's settings as the files write one: `{'Theme': 'Primary'}` → `'Primary'`, `{'Custom': [r, g, b,
+/// a]}` → `Color(0xAARRGGBB)`, `'None'` → `null` (read back by `color_value` and `color_json`).
+fn color_ref_code(v: &Value) -> Option<String> {
+    if let Some(t) = v.get("Theme").and_then(|t| t.as_str()) {
+        return Some(super::string(t));
+    }
+    if let Some(c) = v.get("Custom").and_then(|c| c.as_array()) {
+        let n: Vec<u64> = c.iter().map(|x| x.as_u64().filter(|x| *x < 256)).collect::<Option<_>>()?;
+        let [r, g, b, a] = n.as_slice() else { return None };
+        return Some(format!("Color(0x{a:02X}{r:02X}{g:02X}{b:02X})"));
+    }
+    (v.as_str() == Some("None")).then(|| "null".into())
+}
+
+/// `Theme.of(context).textTheme.titleLarge` for the theme text style 'Title Large'.
+fn text_theme_code(style: &str) -> Option<String> {
+    let mut words = style.split(' ');
+    let (n, size) = (words.next()?, words.next()?);
+    let member = format!("textTheme.{}{size}", n.to_lowercase());
+    (words.next().is_none() && theme_text_style(&member).as_deref() == Some(style)).then(|| format!("Theme.of(context).{member}"))
+}
+
+/// The page's app bar (its stored map) as `AppBar(…)`: only what differs from the app bar Flutter gives a page that
+/// can go back, as `Lower::app_bar` reads it. None when the map holds what an AppBar can't say (the bar's own height).
+fn app_bar_code(bar: &Value) -> Option<String> {
+    let mut read = serde_json::to_value(crate::model::AppBar::default()).ok()?;
+    read["back_button"] = json!(true);
+    let o = bar.as_object()?;
+    if o.keys().any(|k| read.get(k).is_none()) {
+        return None;
+    }
+    let get = |k: &str| o.get(k).unwrap_or(&read[k]).clone();
+    let differs = |k: &str| get(k) != read[k];
+    let height = match differs("appbar_height") {
+        true => Some(number_text(get("appbar_height").as_f64()?)),
+        false => None,
+    };
+    let mut style = vec![];
+    if differs("title_style") {
+        style.push(get("title_style").as_str().and_then(text_theme_code)?);
+    }
+    let mut args = vec![];
+    let (text, button) = (get("text_color"), get("button_color"));
+    if differs("text_color") || differs("button_color") {
+        if text == button {
+            args.push(format!("foregroundColor: {}", color_ref_code(&text)?));
+        } else {
+            if differs("text_color") {
+                style.push(format!("TextStyle(color: {})", color_ref_code(&text)?));
+            }
+            if differs("button_color") {
+                args.push(format!("iconTheme: IconThemeData(color: {})", color_ref_code(&button)?));
+            }
+        }
+    }
+    let title = super::string(get("title").as_str()?);
+    let title = match style.as_slice() {
+        [] => format!("Text({title})"),
+        [one] => format!("Text({title}, style: {one})"),
+        [theme, color] => format!("Text({title}, style: {theme}.copyWith(color: {}))", color.strip_prefix("TextStyle(color: ")?.strip_suffix(')')?),
+        _ => return None,
+    };
+    args.insert(0, format!("title: {title}"));
+    if differs("fill") {
+        args.push(format!("backgroundColor: {}", color_ref_code(&get("fill"))?));
+    }
+    if differs("center_title") {
+        args.push(format!("centerTitle: {}", get("center_title")));
+    }
+    if differs("elevation") {
+        args.push(format!("elevation: {}", number_text(get("elevation").as_f64()?)));
+    }
+    if differs("toolbar_height") {
+        args.push(format!("toolbarHeight: {}", number_text(get("toolbar_height").as_f64()?)));
+    }
+    if differs("back_button") {
+        args.push(format!("automaticallyImplyLeading: {}", get("back_button")));
+    }
+    let one = format!("AppBar({})", args.join(", "));
+    let bar = match one.len() < 80 {
+        true => one,
+        false => format!("AppBar(\n{}\n)", args.iter().map(|a| format!("  {a},")).collect::<Vec<_>>().join("\n")),
+    };
+    Some(match height {
+        Some(h) => format!("PreferredSize(\n  preferredSize: Size.fromHeight({h}),\n  child: {},\n)", bar.replace('\n', "\n  ")),
+        None => bar,
+    })
+}
+
+/// The page's settings a `Scaffold(…)` says (`appBar`, `backgroundColor`, `floatingActionButton`,
+/// `resizeToAvoidBottomInset`), taken out of `fields` (the page's fields that differ from a new page's): the
+/// arguments of the Scaffold, its body aside. Those it can't say stay in `fields` (written `app_bar: {…}`).
+pub(crate) fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String, String)> {
+    let mut out = vec![];
+    if let Some(code) = fields.get("app_bar").filter(|b| b.is_object()).and_then(app_bar_code) {
+        fields.remove("app_bar");
+        out.push(("appBar".into(), code));
+    }
+    if let Some(code) = fields.get("background").and_then(color_ref_code) {
+        fields.remove("background");
+        out.push(("backgroundColor".into(), code));
+    }
+    if let Some(icon) = fields.get("fab").and_then(|f| f.as_str()).filter(|i| is_ident(i) && i.starts_with(|c: char| c.is_ascii_lowercase())) {
+        out.push(("floatingActionButton".into(), format!("FloatingActionButton(onPressed: () {{}}, child: Icon(Icons.{icon}))")));
+        fields.remove("fab");
+    }
+    if fields.get("disable_resize_to_avoid_bottom_inset") == Some(&json!(true)) {
+        fields.remove("disable_resize_to_avoid_bottom_inset");
+        out.push(("resizeToAvoidBottomInset".into(), "false".into()));
+    }
+    out
+}
+
 /// A widget's flows as callbacks (`onTap: () => context.pushNamed('Home')`), when each reads back as the same flow;
 /// None to keep `flows: […]`.
 fn show_flows(kind: Kind, flows: &Value, project: &Project, id: Option<u64>) -> Option<Vec<(String, String)>> {
@@ -3362,9 +3685,9 @@ fn closure(actions: &[Value], project: &Project, param: bool, id: Option<u64>) -
     let statements: Vec<String> = actions.iter().map(|a| statement(a, project, id)).collect::<Option<_>>()?;
     let head = if param { "(value)" } else { "()" };
     match statements.as_slice() {
-        [one] if !one.starts_with("await ") => Some(format!("{head} => {one}")),
+        [one] if !one.starts_with("await ") && !one.starts_with("final ") => Some(format!("{head} => {one}")),
         _ => {
-            let is_async = statements.iter().any(|s| s.starts_with("await "));
+            let is_async = statements.iter().any(|s| s.starts_with("await ") || s.contains(" = await "));
             Some(format!("{head}{} {{\n{}\n}}", if is_async { " async" } else { "" }, statements.iter().map(|s| format!("  {s};")).collect::<Vec<_>>().join("\n")))
         }
     }
@@ -3436,10 +3759,49 @@ fn statement(a: &Value, project: &Project, id: Option<u64>) -> Option<String> {
             let kind = x.get("kind")?.as_str()?;
             let params = x.get("params").and_then(|p| p.as_object()).cloned().unwrap_or_default();
             let o = x.as_object()?;
-            if o.get("disabled").is_some_and(|d| d != &json!(false)) || o.get("output").is_some_and(|d| d != &json!("")) || o.keys().any(|k| !["kind", "params", "disabled", "output"].contains(&k.as_str())) {
+            let output = o.get("output").and_then(|d| d.as_str()).unwrap_or("");
+            if o.get("disabled").is_some_and(|d| d != &json!(false)) || o.get("output").is_some_and(|d| !d.is_string()) || (!output.is_empty() && kind != "api_call") || o.keys().any(|k| !["kind", "params", "disabled", "output"].contains(&k.as_str())) {
                 return None;
             }
             match kind {
+                "api_call" => {
+                    let get = |k: &str| params.get(k).and_then(|v| v.as_str());
+                    let call = if let Some(name) = get("call") {
+                        // A call of the API Calls tab, as the exported code calls it.
+                        let class: String = name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w[..1].to_uppercase() + &w[1..]).collect();
+                        if !is_ident(&class) || class.starts_with(|c: char| c.is_ascii_digit()) {
+                            return None;
+                        }
+                        let mut args = vec![];
+                        for (k, v) in &params {
+                            if k == "call" {
+                                continue;
+                            }
+                            let var = k.strip_prefix("arg:").filter(|v| is_ident(v))?;
+                            args.push(format!("{var}: {}", super::string(v.as_str()?)));
+                        }
+                        format!("{class}Call.call({})", args.join(", "))
+                    } else {
+                        let method = get("method")?.to_lowercase();
+                        if !["get", "post", "put", "patch", "delete"].contains(&method.as_str()) || params.keys().any(|k| !["method", "url", "headers", "body"].contains(&k.as_str())) {
+                            return None;
+                        }
+                        let mut args = vec![format!("Uri.parse({})", super::string(get("url")?))];
+                        if let Some(h) = get("headers").filter(|h| !h.is_empty()) {
+                            let entries: Vec<String> = h.split('\n').map(|l| l.split_once(": ").map(|(k, v)| format!("{}: {}", super::string(k), literal(v)))).collect::<Option<_>>()?;
+                            args.push(format!("headers: {{{}}}", entries.join(", ")));
+                        }
+                        if let Some(b) = get("body").filter(|b| !b.is_empty()) {
+                            args.push(format!("body: {}", super::string(b)));
+                        }
+                        format!("http.{method}({})", args.join(", "))
+                    };
+                    match output {
+                        "" => Some(format!("await {call}")),
+                        out if is_ident(out) => Some(format!("final {out} = await {call}")),
+                        _ => None,
+                    }
+                }
                 "navigate_to" if params.len() == 2 && params.get("allow_back")?.as_str()? == "false" => {
                     Some(format!("context.goNamed({})", page_name(params.get("page")?.as_str()?.parse().ok()?)?))
                 }

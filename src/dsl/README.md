@@ -10,14 +10,17 @@ final homePage = Page(
   id: 12,
   name: 'HomePage',
   route: '/homePage',
-  root: Column(
-    id: 34,
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    padding: EdgeInsets.all(16.0),
-    children: [
-      Text('Hello', id: 56, color: Color(0xFFFF5722), fontSize: 24.0, fontWeight: FontWeight.bold),
-      Button(id: 57, text: 'Book now', onPressed: () => context.pushNamed('DetailsPage')),
-    ],
+  root: Scaffold(
+    appBar: AppBar(title: Text('Home'), automaticallyImplyLeading: false),
+    body: Column(
+      id: 34,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: EdgeInsets.all(16.0),
+      children: [
+        Text('Hello', id: 56, fontSize: 24.0, fontWeight: FontWeight.bold),
+        Button(id: 57, text: 'Book now', onPressed: () => context.pushNamed('DetailsPage')),
+      ],
+    ),
   ),
 );
 ```
@@ -26,10 +29,10 @@ final homePage = Page(
 
 - One expression: `final <name> = Page(name: …, route: …, root: <widget tree>);` (a component:
   `Component(name: …, params: […], root: …)`). No imports, classes or functions.
-- `root: Scaffold(appBar: AppBar(…), body: …, backgroundColor: …)` is read into the page's settings, which the file
-  then shows under the names project.json uses (`app_bar: {…}`, `background`, `safe_area`…). The app bar has a
-  title and no buttons: its `actions` go in a Row at the top of the body; a floating button that does something
-  is a button over the body.
+- The page's settings are its `Scaffold`: `appBar: AppBar(title: Text('…'), backgroundColor: …, centerTitle: …)`,
+  `backgroundColor`, `floatingActionButton: FloatingActionButton(onPressed: () {}, child: Icon(Icons.add))`. The
+  app bar has a title and no buttons: its `actions` go in a Row at the top of the body; a floating button that does
+  something is a button over the body. A page without an app bar is `root: Column(…)` (or `Scaffold(body: …)`).
 - A new page is a new file in `pages/` (no `id`). App state, data types, the theme and the settings stay in
   project.json / the MCP tools.
 - Check, then apply: `--check-dart flowcraft/dsl`, `--apply-dart flowcraft/dsl` (commands in AGENTS.md), or the MCP
@@ -54,8 +57,10 @@ final homePage = Page(
   `InputDecoration(…)`, `FilledButton.styleFrom(…)`; they are read into the widget's props (fontSize, color, fillColor,
   borderRadius, labelText…). The theme: `Theme.of(context).colorScheme.primary` and `.textTheme.titleLarge`, which
   the file writes as the project theme's names (`'Primary'`, `'Primary Text'`, `themeStyle: 'Title Large'`).
-- Props the builder has beyond Flutter keep their get_schema names: `Button(text: 'OK', fillColor: 'Secondary')`,
-  `ListTile(title: 'Profile', leadingIcon: Icons.person)`. A width given is a fixed one; `width: double.infinity`
+- Props the builder has beyond Flutter keep their get_schema names: `Button(text: 'OK', fillColor: 'Secondary')`
+  (`backgroundColor:` is read as fillColor, `foregroundColor:` as color), `ListTile(title: 'Profile', leadingIcon:
+  Icons.person)`. Any colour of the project's theme is also `Theme.of(context).colorScheme.<its name in camelCase>`
+  (`secondaryBackground`). A width given is a fixed one; `width: double.infinity`
   takes all the space (`width_mode: 'Fill'`).
 - A widget lists only what differs from a new one, and a new one is as Flutter makes it (a Container has no colour
   and the size of its child).
@@ -68,7 +73,9 @@ final homePage = Page(
   `context.pop()`, `ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved!')))`,
   `context.read<AppState>().count = 3` (also `+=`, `++`, `.add(x)`, `.remove(x)`, `.clear()`), `await
   actions.myAction(…)` (a custom action), `launchUrl(Uri.parse('…'))`, `Clipboard.setData(ClipboardData(text: '…'))`,
-  `await Future.delayed(Duration(milliseconds: 800))`, `showDialog(… AlertDialog(title: Text('…'), content: …))`.
+  `await Future.delayed(Duration(milliseconds: 800))`, `showDialog(… AlertDialog(title: Text('…'), content: …))`,
+  an API call `final users = await http.get(Uri.parse('https://…'))` (also `http.post(…, headers: {…}, body: '…')`;
+  `{{users.jsonBody}}` afterwards) or one of the API Calls tab `await GetUsersCall.call(userId: '42')`.
 - `onChanged: (value) => context.read<AppState>().email = value` stores what was typed or chosen. Elsewhere a
   widget's value is `'{{widget:emailField}}'` with `name: 'emailField'` on it.
 - An app state variable in a text: `'Hi {{userName}}'` (or `'Hi ${context.watch<AppState>().userName}'`); a prop

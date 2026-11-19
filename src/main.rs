@@ -474,6 +474,8 @@ fn main() -> eframe::Result<()> {
         let dir = std::fs::create_dir_all(dir).and_then(|_| std::fs::canonicalize(dir)).unwrap_or_else(|e| { eprintln!("{d}: {e}"); std::process::exit(1) });
         let flutter = ai_builder::detected_flutter();
         let prepared = ai_builder::prepare_turn(&dir, &p, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+        // As the turn does before the agent starts: the person's custom code errors are known ones.
+        ai_builder::note_custom_code_errors(&dir, &p);
         let prompt = value("--request").map(|r| ai_builder::turn_prompt(&p, &r, "edit", ai_builder::export_note(&prepared.export).as_deref()).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) }));
         let exe = std::env::current_exe().unwrap_or_default();
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({
