@@ -1,4 +1,4 @@
-// FlowCraft page "EventPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "EventPage" — edit it, then check it (see dsl/README.md).
 final eventPage = Page(
   name: 'EventPage',
   route: '/event',

@@ -9,19 +9,19 @@
 # Chaque app est faite comme l'aperçu Dart compilé (src/dart_preview.rs) : `flutter create --platforms=web --empty`,
 # puis l'export du projet par-dessus. Un projet dont l'export est refusé (EXPORT_RESULT.txt) est construit avec le code
 # de --generate ; ses médias absents sont remplacés par des fichiers vides (la compilation vérifie le Dart, pas les
-# médias). Les dossiers sont supprimés à la fin ; FLOWCRAFT_BUILD_DIR=<dossier> les garde.
+# médias). Les dossiers sont supprimés à la fin ; FULLAPP_BUILD_DIR=<dossier> les garde.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 FLUTTER=${FLUTTER:-$(command -v flutter || echo "$HOME/development/flutter/bin/flutter")}
 [[ -x "$FLUTTER" ]] || { echo "Flutter introuvable (FLUTTER=$FLUTTER)"; exit 1; }
 cargo build --quiet 2>/dev/null || cargo build || exit 1
-BIN=$PWD/target/debug/flowcraft-studio
-WORK=${FLOWCRAFT_BUILD_DIR:-$(mktemp -d)}
+BIN=$PWD/target/debug/fullapp
+WORK=${FULLAPP_BUILD_DIR:-$(mktemp -d)}
 mkdir -p "$WORK"
-[[ -z "${FLOWCRAFT_BUILD_DIR:-}" ]] && trap 'rm -rf "$WORK"' EXIT
+[[ -z "${FULLAPP_BUILD_DIR:-}" ]] && trap 'rm -rf "$WORK"' EXIT
 
-args_of() { # <projet> : les arguments de flowcraft-studio qui le désignent, comme dans golden/export.sh
+args_of() { # <projet> : les arguments de fullapp qui le désignent, comme dans golden/export.sh
   echo --code-style "${CODE_STYLE:-flutterflow}"
   case "$1" in
     sample) ;;
@@ -67,6 +67,6 @@ for name in "${PROJECTS[@]}"; do
     grep -E 'Error:|error:|Error ' "$dir.log" | head -30 | sed 's/^/    /'
     FAIL=1
   fi
-  [[ -z "${FLOWCRAFT_BUILD_DIR:-}" ]] && rm -rf "$dir"
+  [[ -z "${FULLAPP_BUILD_DIR:-}" ]] && rm -rf "$dir"
 done
 exit $FAIL

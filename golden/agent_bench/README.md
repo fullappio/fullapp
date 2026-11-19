@@ -4,7 +4,7 @@ Mesure ce que vaut l'agent sur le builder, avant et après chaque phase : réuss
 
 ## Méthode
 
-1. Copier le projet indiqué (`golden/projects/<projet>.json`) dans un dossier neuf et l'ouvrir dans FlowCraft.
+1. Copier le projet indiqué (`golden/projects/<projet>.json`) dans un dossier neuf et l'ouvrir dans FullApp.
 2. Envoyer la demande telle quelle dans AI Builder (même agent et même modèle pour tous les passages).
 3. Relever dans `results/<date>-<phase>.md` :
    - **réussite** : 2 = fait et juste, 1 = fait en partie, 0 = échec ;
@@ -13,39 +13,39 @@ Mesure ce que vaut l'agent sur le builder, avant et après chaque phase : réuss
    - **erreurs silencieuses** : réglages demandés absents du résultat sans message.
 4. Le projet résultant est gardé à côté (`results/<date>-<phase>/<n°>.json`) pour comparer.
 
-## Passage automatique (sans ouvrir FlowCraft)
+## Passage automatique (sans ouvrir FullApp)
 
 `run.py` fait les étapes 1 à 3 avec Claude Code, chaque demande dans un dossier neuf :
 
 ```
-cargo build && cp target/debug/flowcraft-studio <scratch>/bin/   # binaire figé du commit mesuré
-golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/bench [--only 1,2] [--jobs 3]
+cargo build && cp target/debug/fullapp <scratch>/bin/   # binaire figé du commit mesuré
+golden/agent_bench/run.py --bin <scratch>/bin/fullapp --out <scratch>/bench [--only 1,2] [--jobs 3]
 ```
 
-- **Dossier** : `flowcraft-studio --prepare-agent <dossier neuf> --project golden/projects/<projet>.json --request
+- **Dossier** : `fullapp --prepare-agent <dossier neuf> --project golden/projects/<projet>.json --request
   <demande>` le prépare exactement comme un tour d'AI Builder (`ai_builder::prepare_turn` : code exporté,
-  `flowcraft/project.json`, `known-issues.txt`, `flowcraft/dsl/**`, AGENTS.md / CLAUDE.md / GEMINI.md,
+  `fullapp/project.json`, `known-issues.txt`, `fullapp/dsl/**`, AGENTS.md / CLAUDE.md / GEMINI.md,
   `.claude/settings.json`) et donne en JSON le message du tour (`ai_builder::turn_prompt`, mode « Accept edits »)
-  et la configuration MCP de Claude Code (`mcp::claude_config` : `flowcraft-studio --mcp-server <dossier>`).
+  et la configuration MCP de Claude Code (`mcp::claude_config` : `fullapp --mcp-server <dossier>`).
 - **Agent** : `claude -p <message> --output-format stream-json --verbose`, dossier courant = le dossier préparé,
   `--mcp-config` (flutterflow_ai seul : `--strict-mcp-config`), `--permission-mode acceptEdits
   --permission-prompts none` (rien ne bloque sur une question : ce qui demanderait est refusé et compté),
   `--allowedTools` = `mcp__flutterflow_ai`, Read, Edit, Write, Glob, Grep et, en Bash, seulement
-  `flowcraft-studio --check-dart / --apply-dart / --check-project` (avec ou sans guillemets, comme les règles de
+  `fullapp --check-dart / --apply-dart / --check-project` (avec ou sans guillemets, comme les règles de
   l'AI Builder) ; `--disallowedTools` = WebFetch, WebSearch et les autres commandes Bash que `.claude/settings.json`
   autorise. `--setting-sources project,local --disable-slash-commands` : les réglages de l'utilisateur (crochets,
   CLAUDE.md global, compétences, serveurs MCP de claude.ai) ne sont pas chargés, pour que chaque passage voie la même
   chose ; le CLAUDE.md du dossier l'est. Modèle par défaut de la CLI (relevé dans le flux). 10 minutes au plus par
   demande (`--timeout`), un dépassement compte comme un échec.
-- **Relevé** : `flowcraft-studio --collect-agent <dossier> --base <projet> --out <n>/result.json` relit
-  `flowcraft/project.json` comme le builder à la fin d'un tour (`load_agent_project_checked`, puis `merge_agent` sur
+- **Relevé** : `fullapp --collect-agent <dossier> --base <projet> --out <n>/result.json` relit
+  `fullapp/project.json` comme le builder à la fin d'un tour (`load_agent_project_checked`, puis `merge_agent` sur
   le projet de départ), avec ses diagnostics (`check_report`, problèmes connus à part) et ce qui a changé
   (`project_diff`). `run.py` tire du flux stream-json le modèle, la durée, les tokens (entrée = non mis en cache +
   écrits + lus dans le cache), le coût, les appels d'outil en erreur et les refus de permission (`metrics.json`).
 - **Environnement** (depuis le 19/11, phase 0 bis) : les médias d'un projet de golden/projects/ (`medica.media/…`) sont
-  trouvés depuis le projet du builder (`flowcraft/.project-file`, et un lien `<projet>.media` dans le dossier pour les
+  trouvés depuis le projet du builder (`fullapp/.project-file`, et un lien `<projet>.media` dans le dossier pour les
   anciens binaires) ; les commandes de lecture (ls, cat, grep, find, head, tail, wc) sont permises comme dans l'AI
-  Builder ; `refused_checks` ne compte que les refus de FlowCraft, `denied_checks` les refus de permission,
+  Builder ; `refused_checks` ne compte que les refus de FullApp, `denied_checks` les refus de permission,
   `refused_mcp` ceux des outils MCP. Les passages d'avant ne se comparent pas en absolu à ceux d'après.
 - La note de réussite (2/1/0) et les erreurs silencieuses se relèvent à la main en lisant `collect.json` et le Dart.
   Les journaux bruts restent dans le dossier des passages, hors du dépôt. Un passage arrêté par la limite n'a pas de
@@ -53,7 +53,7 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
 
 ## Passages
 
-| date | phase | réussite | refus FlowCraft / demande | temps | tokens entrée / sortie | coût |
+| date | phase | réussite | refus FullApp / demande | temps | tokens entrée / sortie | coût |
 |---|---|---|---|---|---|---|
 | 17/11/2026 | 6 (Dart + MCP) · [détail](results/2026-11-17-phase6.md) | 34 / 40 (85 %) | 4,65 (médiane 0) | 46 min 27 s | 21,7 M / 161 k | ≈ 34,6 $ |
 | 17/11/2026 | 6, causes du premier passage corrigées · [détail](results/2026-11-17-phase6b.md) | 38 / 40 (95 %) | 0,6 (médiane 0) | 28 min 56 s | 18,2 M / 134 k | 34,7 $ |

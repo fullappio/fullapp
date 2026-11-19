@@ -1,4 +1,4 @@
-// FlowCraft page "SupportPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "SupportPage" — edit it, then check it (see dsl/README.md).
 final supportPage = Page(
   name: 'SupportPage',
   route: '/support',

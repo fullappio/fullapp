@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Pages du corpus écrites « de zéro » par un agent réel (PLAN_CODE_PROPRE.md, phase 0) : combien passent du premier coup.
 
-    FLOWCRAFT_CORPUS_PROJECT=<scratch>/corpus.json cargo test write_the_corpus_project -- --ignored
-    golden/dsl_flutter/agent_pages.py --bin <flowcraft-studio> --project <scratch>/corpus.json --out <scratch>/pages [--jobs 5]
+    FULLAPP_CORPUS_PROJECT=<scratch>/corpus.json cargo test write_the_corpus_project -- --ignored
+    golden/dsl_flutter/agent_pages.py --bin <fullapp> --project <scratch>/corpus.json --out <scratch>/pages [--jobs 5]
 
 Pour chaque demande (dossier <out>/<n>/, qui ne doit pas exister) :
-  1. `flowcraft-studio --prepare-agent <out>/<n>/ws --project <corpus.json>` : le dossier d'un tour d'AI Builder
-     (AGENTS.md / CLAUDE.md, flowcraft/dsl/README.md, FORMATS.md…), sur le projet que le corpus suppose ;
+  1. `fullapp --prepare-agent <out>/<n>/ws --project <corpus.json>` : le dossier d'un tour d'AI Builder
+     (AGENTS.md / CLAUDE.md, fullapp/dsl/README.md, FORMATS.md…), sur le projet que le corpus suppose ;
   2. `claude -p` avec la demande : l'agent lit ce qu'il veut (Read, Glob, Grep) et écrit la page une seule fois
      (Write) ; ni commande, ni outil MCP, ni contrôle : c'est le premier jet qu'on mesure ;
-  3. `flowcraft-studio --check-dart` sur ce fichier -> check.txt, et le fichier copié en <out>/<fichier>.dart.
+  3. `fullapp --check-dart` sur ce fichier -> check.txt, et le fichier copié en <out>/<fichier>.dart.
 Les fichiers sont ensuite ajoutés au corpus tels quels (33_… à 42_…) ; `cargo test flutter_corpus` les relit.
 """
 import argparse
@@ -31,7 +31,7 @@ PAGES = [
     ("42_support.dart", "Crée une page SupportPage : un champ e-mail, un champ message sur plusieurs lignes, un bouton « Envoyer » qui enregistre l'e-mail dans userName de l'état de l'app et affiche « Message envoyé », et un lien pour appeler le support au 01 23 45 67 89."),
 ]
 
-RULE = ("\n\nÉcris cette nouvelle page dans flowcraft/dsl/pages/{file}, en une seule fois. Ne lance aucune commande, "
+RULE = ("\n\nÉcris cette nouvelle page dans fullapp/dsl/pages/{file}, en une seule fois. Ne lance aucune commande, "
         "aucun contrôle ni outil MCP : écris seulement le fichier (il est vérifié ensuite).")
 
 
@@ -49,7 +49,7 @@ def run(n, file, request, bin_, project, out):
             "--allowedTools", "Read", "Glob", "Grep", "Write", "--disallowedTools", "Bash", "Edit", "WebFetch", "WebSearch"]
     with open(d / "stream.jsonl", "w") as so, open(d / "stderr.txt", "w") as se:
         subprocess.run(args, cwd=ws, stdout=so, stderr=se, stdin=subprocess.DEVNULL, timeout=900)
-    page = ws / "flowcraft/dsl/pages" / file
+    page = ws / "fullapp/dsl/pages" / file
     if not page.exists():
         return file, "no file written"
     (out / file).write_text(page.read_text())

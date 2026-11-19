@@ -15,7 +15,7 @@ l'application (éditeur, canevas, export, ligne de commande avec `--project`) le
    nom du projet (`/Users/…/my_ai_app-…-5.media/x.png`), retrouve le fichier quand le projet a été déplacé ou copié
    avec son dossier `.media`.
 
-Rien d'autre : pas d'ancien dossier d'export (`~/FlowCraft Projects/<paquet>/assets/images/`, que l'export réécrit et
+Rien d'autre : pas d'ancien dossier d'export (`~/FullApp Projects/<paquet>/assets/images/`, que l'export réécrit et
 qui n'appartient pas au projet), pas de recherche sur le disque. Un média introuvable est une erreur de l'export
 (« Image unavailable ») et l'app montre l'erreur de Flutter.
 
@@ -31,7 +31,7 @@ captures de FlutterFlow (`evidence/rubriques20261114/rebuild-after/21-vocostar-c
 page différait. Il est refait avec l'importeur depuis l'export YAML du 15/11 (`vocal-transform-z2j7dp_yamls (1).zip`,
 sur le Mac dans ~/Downloads) :
 
-    flowcraft-studio --flutterflow-to-project "vocal-transform-z2j7dp_yamls (1).zip" vocostar.json
+    fullapp --flutterflow-to-project "vocal-transform-z2j7dp_yamls (1).zip" vocostar.json
 
 puis les fichiers du projet téléchargés depuis le stockage de FlutterFlow (logo, police d'icônes MyFlutterApp, Lottie)
 copiés dans `vocostar.media/` sous un nom relatif. Son export passe maintenant (« ok »).

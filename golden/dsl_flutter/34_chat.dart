@@ -1,4 +1,4 @@
-// FlowCraft page "ChatPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "ChatPage" — edit it, then check it (see dsl/README.md).
 final chatPage = Page(
   name: 'ChatPage',
   route: '/chat',

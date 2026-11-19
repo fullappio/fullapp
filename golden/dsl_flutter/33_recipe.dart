@@ -1,4 +1,4 @@
-// FlowCraft page "RecipePage" — edit it, then check it (see dsl/README.md).
+// FullApp page "RecipePage" — edit it, then check it (see dsl/README.md).
 final recipePage = Page(
   name: 'RecipePage',
   route: '/recipe',

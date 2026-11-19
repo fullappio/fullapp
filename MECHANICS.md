@@ -113,8 +113,8 @@ Properties). Packages are added only when the project uses the widget or action 
 
 - Pages and components are generated again only when what they depend on changed (`src/gen_cache.rs`); the result
   is byte-identical to a full generation.
-- Written files that someone changed are kept, never overwritten (`.flowcraft/generated.json` remembers what
-  FlowCraft wrote); a changed generated Dart file or pubspec.yaml is reported as an error, since custom code belongs in
+- Written files that someone changed are kept, never overwritten (`.fullapp/generated.json` remembers what
+  FullApp wrote); a changed generated Dart file or pubspec.yaml is reported as an error, since custom code belongs in
   `lib/custom_code/`; « Lock » gives the generated version back.
 - Gates: T2 (`dart analyze` of the complete exported project: 0 errors) and T5 (the test projects' export compared
   file by file with golden/code/ and golden/widgets/).
@@ -168,9 +168,9 @@ test (`action_exports::every_catalogue_action_exports_code`) keeps every catalog
 ## The agent
 
 The coding agents (Claude Code, Codex, Gemini CLI, Antigravity) edit the builder's project through the
-`flutterflow_ai` MCP server (`flowcraft-studio --mcp-server <folder>`, `src/mcp.rs`) or by editing files:
-`flowcraft/project.json` (format 5, compact) and one Dart file per page and component (`flowcraft/dsl/pages/*.dart`,
-`flowcraft/dsl/components/*.dart`, `src/dsl/`), a Dart expression that reads like Flutter with the registry's prop names, read back
+`flutterflow_ai` MCP server (`fullapp --mcp-server <folder>`, `src/mcp.rs`) or by editing files:
+`fullapp/project.json` (format 5, compact) and one Dart file per page and component (`fullapp/dsl/pages/*.dart`,
+`fullapp/dsl/components/*.dart`, `src/dsl/`), a Dart expression that reads like Flutter with the registry's prop names, read back
 exactly. Tools: get_project, get_page_dart, apply_page_dart, check_page_dart, get_schema, get_formats (the formats of
 actions, conditions, bindings… generated from the model), get_diagnostics, get_widget_code, delete_page,
 update_app_state, create_data_type; the JSON page tools (get_page, add_page, insert_widget, replace_widget, set_props,
@@ -187,7 +187,7 @@ in VS Code, Refactor Project BETA, Project YAMLs, Download Project YAMLs, Downlo
   every setting of every widget, page and component, every action (one trigger_actions file per action), the theme,
   state, constants, data types, enums, custom code, API calls and settings, in the original archive's layout and
   shapes where they are known (the fields `ff_import` reads on a real archive) and its conventions elsewhere. Marked
-  `flowcraftFormat` in app-details.yaml, it reads back to the same project, ids included (`src/project_yaml_read.rs`);
+  `fullappFormat` in app-details.yaml, it reads back to the same project, ids included (`src/project_yaml_read.rs`);
   an archive of the original goes through `ff_import`.
 - **Project YAMLs** (`src/yaml_edit.rs`) shows these files in a tree, validates an edited one and applies any change
   to the project. **Refactor Project** → « Create Commit » opens the refactor view (`src/refactor.rs`): search and
@@ -6433,7 +6433,7 @@ Presentation is informed by the official [FlutterFlow localization documentation
 
 Enabled iOS permission messages now join the inventory and generate per-locale `ios/Runner/<locale>.lproj/InfoPlist.strings`. This export is covered by Rust assertions; Xcode resource registration and live native permission prompts were not tested. Existing action snackbar/dialog texts remain in their owning page/component inventory. The provider response check rejects empty text and changed placeholders; no external translation provider was contacted for this pass.
 
-Validation: `cargo build` succeeds (17 existing warnings); 116 Rust tests pass, one pre-existing test remains ignored. These include real egui clicks for opening translations, filters, Fixed, placeholder insertion and source navigation; late-provider tests preserve current edits and locks. The final generated Flutter fixture builds for Web and its two permanent tests (`evidence/translation_workspace_test.dart`) pass: fallback, whitespace/repeated interpolation and live language switching. Flutter tooling uses the writable `/private/tmp/flowcraft-settings-sdk`, project-local XDG/Pub caches and documented `DASH__SUPPRESS_ANALYTICS=true` to avoid writes to the read-only telemetry directory.
+Validation: `cargo build` succeeds (17 existing warnings); 116 Rust tests pass, one pre-existing test remains ignored. These include real egui clicks for opening translations, filters, Fixed, placeholder insertion and source navigation; late-provider tests preserve current edits and locks. The final generated Flutter fixture builds for Web and its two permanent tests (`evidence/translation_workspace_test.dart`) pass: fallback, whitespace/repeated interpolation and live language switching. Flutter tooling uses the writable `/private/tmp/fullapp-settings-sdk`, project-local XDG/Pub caches and documented `DASH__SUPPRESS_ANALYTICS=true` to avoid writes to the read-only telemetry directory.
 
 Fourteen egui renders at 1100/1600 were opened and visually inspected in Chrome 157 (`shots/translations-workspace-browser`). The compiled Flutter fixture was loaded with zero script errors/failed requests and screenshots at 1440/390 were inspected (`shots/translations-flutter-browser`): source fallback “Welcome Camille”, translated booking value and “Bonjour Camille” render as expected. The gallery's favicon 404 is unrelated to the application. These browser checks establish rendering; editor interactions are validated by the egui regression and Flutter switching by the widget test, not by live browser clicking. Full original parity and live cloud/iOS service behavior remain unverified.
 
@@ -6796,7 +6796,7 @@ Validation metadata is in `evidence/composer-native-validation.json`.
 
 # AI generation responsiveness fix — 10 November 2026
 
-The agent worker now checks `flowcraft/project.json` every 300 ms independently
+The agent worker now checks `fullapp/project.json` every 300 ms independently
 of stdout and imports complete, valid updates while the agent is still running.
 The builder and Flutter export follow those updates; the creation window lets
 the person open the builder immediately after the first imported change.
@@ -8025,7 +8025,7 @@ Added an end-to-end media implementation in `src/media.rs`: owned import copies,
 
 Validation: 44 tests pass with one pre-existing ignored, including real pixel/clipping checks, import/export portability and animation-byte checks, binary edit preservation, missing-file preflight, and an egui click of Use image. Twelve real-layout CPU renders at 1100×700 and 1600×1000 are in `shots/media-library/` and `shots/media-review/`; visual review caught and corrected grid content overlap. The exported image fixture has no Dart analyzer errors/warnings (four informational notices). `rebuild_check` passes build, native startup 1368×882, and 183 mechanics entries. Browser access is unavailable/refused by current session policy; external URL fetching, file-dialog interaction, cloud services and complete original parity remain unverified.
 
-# FlowCraft Studio — facts sheet
+# FullApp — facts sheet
 
 Rebuild of FlutterFlow Studio 7.2.34 (`io.flutterflow.prod.mac`). The editor's code is a Dart AOT
 snapshot in `Contents/Frameworks/App.framework/Versions/A/App`, whose ARM64 code starts at
@@ -8205,7 +8205,7 @@ The string searches, references, and assembly records are copied into
 conversion. `src/ai_builder.rs` uses them through the macOS chat composer's
 Paste image button and paste events while the composer has keyboard focus.
 The 0.3-second gate uses monotonic time. The eframe/CLI adapter stores PNG
-bytes in `.flowcraft/attachments` under the project and inserts a JSON-quoted
+bytes in `.fullapp/attachments` under the project and inserts a JSON-quoted
 image path in the editable prompt. Button placement, local file storage,
 monotonic timing, and the prompt representation are reconstruction choices.
 Agent-side image loading and the original synthetic OS-event interception
@@ -8550,7 +8550,7 @@ and the mechanics inventory (161 values, 129 sourced, 32 estimated).
   with archives `macos/flutter_macos_arm64_<version>-stable.zip`. Both the 3.38.9 and 3.47.8 archives
   answered HTTP 200. Download is allowed only once the prerequisites pass ("Please check the above
   prerequisites to continue downloading the Flutter SDK."). Rebuilt: "Download Flutter SDK" runs `curl`,
-  then `ditto -x -k` into `~/Library/Application Support/FlowCraft Studio/flutter_<version>`, checks for
+  then `ditto -x -k` into `~/Library/Application Support/FullApp/flutter_<version>`, checks for
   `bin/flutter` ("Flutter SDK archive is missing bin/flutter"), and runs `flutter --version` ("Preparing
   the Flutter SDK" -> "Flutter SDK ready").
 
@@ -9273,7 +9273,7 @@ Each message runs the agent once, without a terminal, in the exported project fo
   .claude/settings.json: a PostToolUse hook that runs `flutter analyze --no-pub lib` after each Edit/Write, which is
   the "automatic check after each edit" for Claude Code.
 - No bug when exporting again: every export (Local Run, Download code, auto hot reload) keeps a file changed since
-  FlowCraft last wrote it. What FlowCraft wrote is remembered as hashes in .flowcraft/generated.json, and the export
+  FullApp last wrote it. What FullApp wrote is remembered as hashes in .fullapp/generated.json, and the export
   logs "[CLI WARN] Kept your changes in …". An agent's edits are never overwritten.
 
 **Checked live on this Mac (real runs, read-only, one "OK" message each)**
@@ -9444,7 +9444,7 @@ dispatch through x26+0x1d0, with no agent logic.)
     workspace" 0x4118ec0);
   - it is registered per CLI ("registered flutterflow_ai MCP for the agy CLI" 0x41c5ff0).
 - **The rebuild:**
-  - The same server, `flowcraft-studio --mcp-server <folder>` (src/mcp.rs, MCP over stdio). Its tools are named
+  - The same server, `fullapp --mcp-server <folder>` (src/mcp.rs, MCP over stdio). Its tools are named
     after the original's project operations: add_page (0x4112b70), insert_widget (0x3de1480), replace_widget
     (0x423b8b0), delete_widget (0x40553d0), move_widget (0x3e9da20), delete_page (0x3ee6730), update_app_state
     (0x3c56b00), create_data_type (0x3ea0640), plus get_project and get_page for reading.
@@ -9452,22 +9452,22 @@ dispatch through x26+0x1d0, with no agent logic.)
     widget), apply_page_dart and check_page_dart (a page or one widget). The JSON page tools (get_page, add_page,
     insert_widget, replace_widget, set_props, delete_widget, move_widget) stay, listed last and described as
     deprecated (`mcp::DEPRECATED`): they are the original's operation names and older agents may call them.
-  - The tools edit flowcraft/project.json. After the turn, FlowCraft loads it into the builder (one undo step brings
+  - The tools edit fullapp/project.json. After the turn, FullApp loads it into the builder (one undo step brings
     the previous version back) and regenerates lib/.
 - **Registration per agent:**
   - Claude: `--mcp-config` plus `mcp__flutterflow_ai` allowed.
   - Codex: `-c mcp_servers.flutterflow_ai.command/args`.
   - Gemini: the project's `.gemini/settings.json` (`trust: true`) plus `--allowed-mcp-server-names`.
-  - Antigravity: its registration method isn't known, so it edits flowcraft/project.json as described in AGENTS.md.
+  - Antigravity: its registration method isn't known, so it edits fullapp/project.json as described in AGENTS.md.
 - **Instructions.** AGENTS.md/CLAUDE.md/GEMINI.md say to build with these tools, to add to the project rather than
   replace it, and not to write screens in Dart or edit generated files. The agent can check its result with
-  `flowcraft-studio --check-project flowcraft/project.json`.
+  `fullapp --check-project fullapp/project.json`.
 - **Validation of what the agent writes:**
   - missing fields are filled from the builder's defaults (Node::new / Page::new);
   - ids 0, missing or repeated get fresh ones;
   - an empty route becomes /lowerCamelName;
   - an unknown widget kind is refused with its name, and the project is left unchanged.
-- **One folder per project.** ~/FlowCraft Projects/<package> belongs to the project named in .flowcraft/owner;
+- **One folder per project.** ~/FullApp Projects/<package> belongs to the project named in .fullapp/owner;
   another project with the same package name gets <package>-<id>. Switching projects switches the folder and starts
   a new conversation.
 - **Checks.** Unit tests cover the tools and the loader. The MCP handshake (initialize, tools/list,

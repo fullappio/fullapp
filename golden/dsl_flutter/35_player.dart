@@ -1,4 +1,4 @@
-// FlowCraft page "PlayerPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "PlayerPage" — edit it, then check it (see dsl/README.md).
 final playerPage = Page(
   name: 'PlayerPage',
   route: '/player',

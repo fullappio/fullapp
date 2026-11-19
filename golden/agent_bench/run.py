@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Banc T7 : lance Claude Code sur les demandes de README.md, chacune dans un dossier neuf.
 
-    golden/agent_bench/run.py --bin <flowcraft-studio> --out <dossier des passages> [--only 1,2] [--jobs 3]
+    golden/agent_bench/run.py --bin <fullapp> --out <dossier des passages> [--only 1,2] [--jobs 3]
 
 Pour chaque demande n (dossier <out>/<n>/, qui ne doit pas exister) :
-  1. `flowcraft-studio --prepare-agent <out>/<n>/ws --project golden/projects/<projet>.json --request <demande>` :
+  1. `fullapp --prepare-agent <out>/<n>/ws --project golden/projects/<projet>.json --request <demande>` :
      le dossier exactement comme un tour d'AI Builder le prépare (ai_builder::prepare_turn) et le message que le
      tour envoie (ai_builder::turn_prompt, mode « Accept edits ») -> prepare.json ;
   2. `claude -p <message> --output-format stream-json --verbose` dans ce dossier (voir claude_args) -> stream.jsonl,
      arrêté au bout de --timeout secondes (échec) ;
-  3. `flowcraft-studio --collect-agent <out>/<n>/ws --base <projet> --out <out>/<n>/result.json` : le projet que le
+  3. `fullapp --collect-agent <out>/<n>/ws --base <projet> --out <out>/<n>/result.json` : le projet que le
      builder relirait, ses diagnostics et ce qui a changé -> collect.json ;
   4. les mesures du flux (modèle, durée, tokens, coût, appels d'outil en erreur, refus) -> metrics.json.
 Les notes de réussite (2/1/0) se donnent ensuite à la main, en lisant collect.json et le Dart.
@@ -43,14 +43,14 @@ def requests():
 def claude_args(prep, ws):
     """Ce que l'AI Builder passe à Claude Code en mode « Accept edits » (ai_builder::args_rules), resserré pour le banc :
     seuls les outils MCP flutterflow_ai, Read/Edit/Write/Glob/Grep et, en Bash, les trois commandes de contrôle de
-    FlowCraft ; pas d'outils web. Les réglages de l'utilisateur (crochets, CLAUDE.md global, compétences, serveurs MCP
+    FullApp ; pas d'outils web. Les réglages de l'utilisateur (crochets, CLAUDE.md global, compétences, serveurs MCP
     de claude.ai) sont laissés de côté pour que chaque passage voie la même chose ; ceux du dossier
     (.claude/settings.json, CLAUDE.md) restent."""
     exe = prep["exe"]
     allow = ["mcp__flutterflow_ai", "Read", "Edit", "Write", "Glob", "Grep"]
     for flag in CHECKS:
         allow += [f"Bash({exe} {flag}:*)", f'Bash("{exe}" {flag}:*)']
-    # .claude/settings.json (écrit par FlowCraft) autorise aussi flutter, dart, ls, cat… et les outils web. Les
+    # .claude/settings.json (écrit par FullApp) autorise aussi flutter, dart, ls, cat… et les outils web. Les
     # commandes qui ne font que lire (ls, cat, grep, find, head, tail, wc) restent permises comme dans l'AI Builder :
     # l'agent passe souvent la sortie d'un contrôle dans `| head -40`, que le banc refusait (des refus que l'AI Builder
     # n'a pas). flutter, dart, pod, mkdir et le web restent refusés (longs, ou hors du banc).
@@ -129,7 +129,7 @@ def metrics(stream_file, timed_out, wall, ws=""):
         "cost_usd": (final or {}).get("total_cost_usd"),
         "tool_calls": len(log),
         "tool_errors": sum(1 for x in log if x["error"]),
-        # Un contrôle refusé par FlowCraft ; une commande que la permission a bloquée (« has been denied ») à part.
+        # Un contrôle refusé par FullApp ; une commande que la permission a bloquée (« has been denied ») à part.
         "refused_checks": sum(1 for x in log if x["tool"].startswith("Bash --") and x["error"] and not x["denied"]),
         "denied_checks": sum(1 for x in log if x["tool"].startswith("Bash --") and x["denied"]),
         "refused_mcp": sum(1 for x in log if x["tool"].startswith("mcp__") and x["error"]),
@@ -186,14 +186,14 @@ def run(n, project, request, bin_, out, timeout):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bin", required=True, help="flowcraft-studio construit depuis le commit mesuré")
+    ap.add_argument("--bin", required=True, help="fullapp construit depuis le commit mesuré")
     ap.add_argument("--out", required=True, help="dossier des passages (hors du dépôt et du dossier des projets)")
     ap.add_argument("--only", default="", help="numéros, ex. 1,2")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
     out = Path(a.out).resolve()
-    if str(out).startswith(str(ROOT)) or "FlowCraft Studio" in str(out):
+    if str(out).startswith(str(ROOT)) or any(n in str(out) for n in ("FullApp", "FlowCraft Studio")):  # dossier des données, et son lien sous l'ancien nom
         sys.exit("--out doit être hors du dépôt et du dossier des projets")
     only = {int(x) for x in a.only.split(",") if x}
     todo = [r for r in requests() if not only or r[0] in only]

@@ -1,4 +1,4 @@
-// FlowCraft page "WeatherPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "WeatherPage" — edit it, then check it (see dsl/README.md).
 final weatherPage = Page(
   name: 'WeatherPage',
   route: '/weather',

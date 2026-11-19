@@ -1,7 +1,7 @@
 # Corpus « Flutter spontané » pour le lecteur du format des pages
 
 Ce dossier contient 42 pages : 32 écrites comme un modèle de langage les écrit spontanément, sans connaître le format maison de
-FlowCraft, et 10 (33 à 42) écrites par un agent réel (voir plus bas). Il sert à mesurer si le lecteur accepte le Flutter ordinaire qu'une IA produit sans réfléchir.
+FullApp, et 10 (33 à 42) écrites par un agent réel (voir plus bas). Il sert à mesurer si le lecteur accepte le Flutter ordinaire qu'une IA produit sans réfléchir.
 
 Chaque fichier contient une seule expression, sans `import` :
 `final <nom> = Page(name: '…', route: '/…', root: <arbre de widgets>);`. Les valeurs sont littérales ; les callbacks

@@ -1,4 +1,4 @@
-// FlowCraft page "PlansPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "PlansPage" — edit it, then check it (see dsl/README.md).
 final plansPage = Page(
   name: 'PlansPage',
   route: '/plans',

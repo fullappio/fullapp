@@ -1,4 +1,4 @@
-# FlowCraft Studio
+# FullApp
 
 Plan et portes de test : `PLAN_MIGRATION.md`. Messages de commit en français, sans aucune attribution à une IA.
 

@@ -1,4 +1,4 @@
-// FlowCraft page "StatsPage" — edit it, then check it (see dsl/README.md).
+// FullApp page "StatsPage" — edit it, then check it (see dsl/README.md).
 final statsPage = Page(
   name: 'StatsPage',
   route: '/stats',
