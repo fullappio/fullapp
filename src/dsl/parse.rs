@@ -391,6 +391,9 @@ pub enum StmtKind {
     Assign(Expr, String, Option<Expr>),
     /// A statement the format has no action for: `if`, `for`, a local variable… (what it is).
     Other(String),
+    /// `final name = value;` (or `var`): a local variable, which only an action's result is (`final result = await
+    /// http.get(…)`, the action's output).
+    Local(String, Expr),
 }
 
 /// The app state variable a Dart expression reads, as the format writes it in a text (`{{name}}`):
@@ -815,6 +818,27 @@ impl Parser {
             Tok::Ident(w) if w == "const" && matches!(self.ahead(1), Tok::Ident(_)) && matches!(self.ahead(2), Tok::Ident(_) | Tok::Punct('=')) => Some("a local variable".to_string()),
             _ => None,
         };
+        // `final name = value;`: read when it is that simple; else skipped as before.
+        if matches!(self.tok(), Tok::Ident(w) if w == "final" || w == "var") && matches!(self.ahead(1), Tok::Ident(_)) && *self.ahead(2) == Tok::Punct('=') {
+            let start = self.i;
+            let errors = self.errors.len();
+            self.bump();
+            let name = match self.bump().0 { Tok::Ident(n) => n, _ => unreachable!("an identifier") };
+            self.bump();
+            let read = self.unary().and_then(|t| self.binary_rest(t));
+            match read {
+                Ok(e) if self.is(';') || self.is('}') => {
+                    if self.is(';') {
+                        self.bump();
+                    }
+                    return Ok(Stmt { pos, kind: StmtKind::Local(name, e) });
+                }
+                _ => {
+                    self.i = start;
+                    self.errors.truncate(errors);
+                }
+            }
+        }
         if let Some(what) = other {
             if what == "return" && *self.ahead(1) == Tok::Punct(';') {
                 self.bump();

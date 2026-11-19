@@ -2662,9 +2662,106 @@ impl<'a> Lower<'a> {
                     Some(list) => out.extend(list),
                     None => ok = false,
                 },
+                // `final result = await http.get(…)`: an API call whose result is named (its output).
+                StmtKind::Local(name, e) => match self.api_call(e, Some(name), param, p) {
+                    Some(Some(a)) => out.push(a),
+                    Some(None) => ok = false,
+                    None => {
+                        self.error(st.pos, format!("final {name} = …: a local variable is only an API call's result here (final {name} = await http.get(Uri.parse('https://…'))); a page's own state is Page(state: […]) with Update Page State, other code goes in a custom action (actions.myAction())"));
+                        ok = false;
+                    }
+                },
             }
         }
         ok.then_some(out)
+    }
+
+    /// An API call: `http.get(Uri.parse('https://…'))` (also post, put, patch, delete, with `headers: {…}` and
+    /// `body: '…'`), or a call of the project's API Calls tab `GetUsersCall.call(userId: '42')` (as the exported code
+    /// calls it), `await` in front or not. None when `e` isn't one; Some(None) when it is one with a mistake (said).
+    fn api_call(&mut self, e: &Expr, output: Option<&str>, param: Option<&str>, p: Option<Param>) -> Option<Option<Expr>> {
+        let ExprKind::Call(c) = &e.kind else { return None };
+        let pos = e.pos;
+        // `http.get` is one dotted name, or `get` on the target `http`.
+        let full = match c.target.as_deref().and_then(expr_text) {
+            Some(t) => format!("{t}.{}", c.name),
+            None => c.name.clone(),
+        };
+        let mut params: Vec<(String, Value)> = vec![];
+        let (head, method) = full.rsplit_once('.').unwrap_or(("", full.as_str()));
+        match (head, method) {
+            ("http", m @ ("get" | "post" | "put" | "patch" | "delete")) => {
+                let url = match c.positional.first().map(|u| &u.kind) {
+                    Some(ExprKind::Call(u)) if u.target.is_none() && u.name == "Uri.parse" && u.positional.len() == 1 => {
+                        match self.action_text(&u.positional[0], param, p) {
+                            Some(t) => t,
+                            None => return Some(None),
+                        }
+                    }
+                    _ => {
+                        self.error(pos, format!("http.{m}: its URL is Uri.parse('https://…')"));
+                        return Some(None);
+                    }
+                };
+                params.push(("method".into(), json!(m.to_uppercase())));
+                params.push(("url".into(), json!(url)));
+                for a in &c.args {
+                    match a.name.as_str() {
+                        "headers" => match &a.value.kind {
+                            ExprKind::Map(entries) => {
+                                let mut lines = vec![];
+                                for (k, _, v) in entries {
+                                    match self.action_text(v, param, p) {
+                                        Some(v) => lines.push(format!("{k}: {v}")),
+                                        None => return Some(None),
+                                    }
+                                }
+                                params.push(("headers".into(), json!(lines.join("\n"))));
+                            }
+                            _ => {
+                                self.error(a.value.pos, "headers is a map: headers: {'Authorization': 'Bearer …'}");
+                                return Some(None);
+                            }
+                        },
+                        "body" => match self.action_text(&a.value, param, p) {
+                            Some(b) => params.push(("body".into(), json!(b))),
+                            None => return Some(None),
+                        },
+                        other => {
+                            self.error(a.pos, format!("http.{m}: {other} isn't kept (an API call has headers: and body:)"));
+                            return Some(None);
+                        }
+                    }
+                }
+            }
+            (class, "call") if class.ends_with("Call") && is_ident(class) && c.positional.is_empty() => {
+                let wanted = &class[..class.len() - 4];
+                let key = |n: &str| n.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+                let Some(call) = self.project.api_calls.iter().find(|x| key(&x.name) == key(wanted)) else {
+                    let names: Vec<String> = self.project.api_calls.iter().map(|x| format!("{}Call", x.name)).collect();
+                    self.error(pos, format!("{class} isn't an API call of the project: {}", if names.is_empty() { "it has none (the API Calls tab); a call to a URL is http.get(Uri.parse('https://…'))".into() } else { format!("its calls are {}", names.join(", ")) }));
+                    return Some(None);
+                };
+                params.push(("call".into(), json!(call.name)));
+                for a in &c.args {
+                    let Some(v) = call.variables.iter().find(|v| key(&v.name) == key(&a.name)) else {
+                        let names: Vec<&str> = call.variables.iter().map(|v| v.name.as_str()).collect();
+                        self.error(a.pos, format!("{class}: {} isn't one of its variables ({})", a.name, if names.is_empty() { "it has none".into() } else { names.join(", ") }));
+                        return Some(None);
+                    };
+                    match self.action_text(&a.value, param, p) {
+                        Some(t) => params.push((format!("arg:{}", v.name), json!(t))),
+                        None => return Some(None),
+                    }
+                }
+            }
+            _ => return None,
+        }
+        let mut action = json!({ "kind": "api_call", "params": Value::Object(params.into_iter().collect()) });
+        if let Some(o) = output {
+            action["output"] = json!(o);
+        }
+        Some(Some(json_expr(pos, &json!({ "Do": action }))))
     }
 
     /// The app state variable an assignment's target is (`context.read<AppState>().count`, `AppState.instance.count`).
@@ -2738,6 +2835,9 @@ impl<'a> Lower<'a> {
             self.error(pos, format!("{what} isn't an action: {ACTION_CALLS}"));
             return None;
         };
+        if let Some(read) = self.api_call(e, None, param, p) {
+            return read.map(|a| vec![a]);
+        }
         let target_text = c.target.as_deref().and_then(expr_text);
         let name = c.name.as_str();
         let first_str = || c.positional.first().and_then(str_of).map(str::to_string);
@@ -3554,9 +3654,9 @@ fn closure(actions: &[Value], project: &Project, param: bool, id: Option<u64>) -
     let statements: Vec<String> = actions.iter().map(|a| statement(a, project, id)).collect::<Option<_>>()?;
     let head = if param { "(value)" } else { "()" };
     match statements.as_slice() {
-        [one] if !one.starts_with("await ") => Some(format!("{head} => {one}")),
+        [one] if !one.starts_with("await ") && !one.starts_with("final ") => Some(format!("{head} => {one}")),
         _ => {
-            let is_async = statements.iter().any(|s| s.starts_with("await "));
+            let is_async = statements.iter().any(|s| s.starts_with("await ") || s.contains(" = await "));
             Some(format!("{head}{} {{\n{}\n}}", if is_async { " async" } else { "" }, statements.iter().map(|s| format!("  {s};")).collect::<Vec<_>>().join("\n")))
         }
     }
@@ -3628,10 +3728,49 @@ fn statement(a: &Value, project: &Project, id: Option<u64>) -> Option<String> {
             let kind = x.get("kind")?.as_str()?;
             let params = x.get("params").and_then(|p| p.as_object()).cloned().unwrap_or_default();
             let o = x.as_object()?;
-            if o.get("disabled").is_some_and(|d| d != &json!(false)) || o.get("output").is_some_and(|d| d != &json!("")) || o.keys().any(|k| !["kind", "params", "disabled", "output"].contains(&k.as_str())) {
+            let output = o.get("output").and_then(|d| d.as_str()).unwrap_or("");
+            if o.get("disabled").is_some_and(|d| d != &json!(false)) || o.get("output").is_some_and(|d| !d.is_string()) || (!output.is_empty() && kind != "api_call") || o.keys().any(|k| !["kind", "params", "disabled", "output"].contains(&k.as_str())) {
                 return None;
             }
             match kind {
+                "api_call" => {
+                    let get = |k: &str| params.get(k).and_then(|v| v.as_str());
+                    let call = if let Some(name) = get("call") {
+                        // A call of the API Calls tab, as the exported code calls it.
+                        let class: String = name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).map(|w| w[..1].to_uppercase() + &w[1..]).collect();
+                        if !is_ident(&class) || class.starts_with(|c: char| c.is_ascii_digit()) {
+                            return None;
+                        }
+                        let mut args = vec![];
+                        for (k, v) in &params {
+                            if k == "call" {
+                                continue;
+                            }
+                            let var = k.strip_prefix("arg:").filter(|v| is_ident(v))?;
+                            args.push(format!("{var}: {}", super::string(v.as_str()?)));
+                        }
+                        format!("{class}Call.call({})", args.join(", "))
+                    } else {
+                        let method = get("method")?.to_lowercase();
+                        if !["get", "post", "put", "patch", "delete"].contains(&method.as_str()) || params.keys().any(|k| !["method", "url", "headers", "body"].contains(&k.as_str())) {
+                            return None;
+                        }
+                        let mut args = vec![format!("Uri.parse({})", super::string(get("url")?))];
+                        if let Some(h) = get("headers").filter(|h| !h.is_empty()) {
+                            let entries: Vec<String> = h.split('\n').map(|l| l.split_once(": ").map(|(k, v)| format!("{}: {}", super::string(k), literal(v)))).collect::<Option<_>>()?;
+                            args.push(format!("headers: {{{}}}", entries.join(", ")));
+                        }
+                        if let Some(b) = get("body").filter(|b| !b.is_empty()) {
+                            args.push(format!("body: {}", super::string(b)));
+                        }
+                        format!("http.{method}({})", args.join(", "))
+                    };
+                    match output {
+                        "" => Some(format!("await {call}")),
+                        out if is_ident(out) => Some(format!("final {out} = await {call}")),
+                        _ => None,
+                    }
+                }
                 "navigate_to" if params.len() == 2 && params.get("allow_back")?.as_str()? == "false" => {
                     Some(format!("context.goNamed({})", page_name(params.get("page")?.as_str()?.parse().ok()?)?))
                 }
