@@ -972,6 +972,13 @@ impl<'a> Lower<'a> {
     fn base_argb(&mut self, e: &Expr) -> Option<u32> {
         match &e.kind {
             ExprKind::Name(n) => material_color(n),
+            // A theme colour with an opacity: its light value (a stored colour has no theme and opacity at once).
+            ExprKind::Member(..) => {
+                let name = self.theme_member_color(e)?;
+                let c = self.project.theme.colors.iter().find(|c| c.name == name)?.light;
+                self.warn(e.pos, format!("{} with an opacity is read as the theme colour's light value ('{name}'), which doesn't follow dark mode", expr_text(e).unwrap_or_default()));
+                Some(((c[3] as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32)
+            }
             ExprKind::Call(_) => {
                 let hex = self.color_call(e)?;
                 let h = hex.trim_start_matches('#');
@@ -1261,6 +1268,7 @@ impl<'a> Lower<'a> {
                                 set_arg(&mut w, "clipBehavior", s(at, "antiAlias"));
                             }
                         }
+                        (Some(Kind::ProgressBar), _) => self.warn(at, "ClipRRect: a progress bar keeps the builder's own ends here; this rounding isn't kept"),
                         _ => self.error(at, "ClipRRect rounds an Image, a Container or a Card here (their borderRadius): BorderRadius.circular(12)"),
                     }
                 }
@@ -2252,7 +2260,11 @@ impl<'a> Lower<'a> {
                                 self.error(it.pos, "an item is DropdownMenuItem(value: 'a', child: Text('A'))");
                                 continue;
                             };
-                            let value = item.arg("value").and_then(str_of).map(str::to_string);
+                            // DropdownMenuItem(value: 2, …): the option '2' (the builder's options are texts).
+                            let value = item.arg("value").and_then(|v| match &v.kind {
+                                ExprKind::Num(n) => Some(n.clone()),
+                                _ => str_of(v).map(str::to_string),
+                            });
                             let label = item.arg("child").or(item.arg("label")).and_then(|t| match &t.kind {
                                 ExprKind::Str(s) => Some(s.clone()),
                                 _ => self.text_of(t).map(|x| x.0),
@@ -2279,6 +2291,7 @@ impl<'a> Lower<'a> {
                 },
                 "value" | "initialSelection" | "initialValue" => match &a.value.kind {
                     ExprKind::Str(_) => set_arg(&mut out, "initialOption", a.value.clone()),
+                    ExprKind::Num(n) => set_arg(&mut out, "initialOption", s(at, n)),
                     ExprKind::Null => {}
                     _ => self.error(at, "value is the option chosen at first, a text ('a')"),
                 },

@@ -1421,7 +1421,10 @@ impl FlowApp {
                 while let Some(i) = rest.find("{{") {
                     if let Some(j) = rest[i..].find("}}") {
                         let key = rest[i + 2..i + j].trim();
-                        if !vars.contains(key) {
+                        if let Some(code) = key.strip_prefix('=') {
+                            // A code expression is an action's value only (crate::code_expr), not a text's.
+                            v.push((2, format!("\"{{{{={code}}}}}\": a code expression is only an action's value; a text shows a variable ({{{{name}}}}): compute the value into an app state variable in an action, or use a custom function"), Some((pg.id, n.id))));
+                        } else if !vars.contains(key) {
                             v.push((2, format!("\"{key}\" isn't an app state variable"), Some((pg.id, n.id))));
                         }
                         rest = &rest[i + j + 2..];

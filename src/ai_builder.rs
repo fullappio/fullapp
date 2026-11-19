@@ -1140,6 +1140,18 @@ fn use_media_project(known_issues: &Path) {
     }
 }
 
+/// The custom code's errors from before the turn are the person's: Dart's analyzer checks it first (not again when
+/// nothing changed since the last check) and they join known-issues.txt, so the turn's check tells them apart from the
+/// agent's. (Also `--prepare-agent`, for the T7 bench: without it, tasks' typo blocked every apply of the agent.)
+pub fn note_custom_code_errors(dir: &Path, base_project: &crate::model::Project) {
+    if crate::code_check::has_dart_code(base_project) {
+        let file = dir.join(PROJECT_FILE);
+        if crate::code_check::check_for_agent(base_project, &file).is_none() && !crate::code_check::known_errors(base_project).is_empty() {
+            let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(base_project));
+        }
+    }
+}
+
 /// A warning's line in known-issues.txt (after the errors).
 const KNOWN_WARNING: &str = "(warning) ";
 
@@ -1778,15 +1790,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         }
     }
     std::thread::spawn(move || {
-        // The custom code's errors from before the turn are the person's: Dart's analyzer checks it first (not again
-        // when nothing changed since the last check) and they join known-issues.txt, so the turn's check tells them
-        // apart from the agent's.
-        if crate::code_check::has_dart_code(&base_project) {
-            let file = dir.join(PROJECT_FILE);
-            if crate::code_check::check_for_agent(&base_project, &file).is_none() && !crate::code_check::known_errors(&base_project).is_empty() {
-                let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(&base_project));
-            }
-        }
+        note_custom_code_errors(&dir, &base_project);
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
