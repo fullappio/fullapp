@@ -613,7 +613,7 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
                 Ok(done) => {
                     let r = done.report;
                     app.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
-                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }));
+                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }) + &r.code_summary());
                     app.dashboard.template_source = 1;
                 }
                 Err(e) => app.toast(e),

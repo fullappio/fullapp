@@ -167,14 +167,11 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             o.push_str(&format!("App state: {}\n", p.app_state.iter().map(|v| format!("{} ({:?}{})", v.name, v.ty, if v.is_list { " list" } else { "" })).collect::<Vec<_>>().join(", ")));
             o.push_str(&format!("Data types: {}\n", p.data_types.iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(", ")));
             o.push_str(&format!("Theme colours: {}\n", serde_json::to_value(&p.theme).ok().and_then(|t| t.as_object().map(|m| m.keys().cloned().collect::<Vec<_>>().join(", "))).unwrap_or_default()));
-            // The names the custom code calls (the app state, the theme) depend on the export's code style.
+            // The export's code style; the custom code says the standard names in both (codegen::custom_rewrite: the
+            // export in FlutterFlow's style says its own names again).
             let names = crate::codegen::Names::of(&p);
-            if names.is_standard() {
-                // Lots 4b-4d: how the custom code reads the state, the theme and the texts in this style.
-                o.push_str(&format!("Code style of the export: {} (app state: `context.select<{s}, T>((s) => s.value)` in a build, `context.read<{s}>().value = …` in a callback, `{s}.instance` without a BuildContext; theme: `context.appColors.primary`, `context.appTextStyles.bodyMedium`; texts: `{l}.of(context)!.name`; support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.support_dir, s = names.app_state, l = names.localizations));
-            } else {
-                o.push_str(&format!("Code style of the export: {} (app state {}, theme {}, support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.app_state, names.theme, names.support_dir));
-            }
+            o.push_str(&format!("Code style of the export: {} (support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.support_dir));
+            o.push_str(&format!("Custom code (actions, functions, widgets) is standard Flutter whatever the style: {}\n", crate::codegen::custom_rewrite::NAMES_FOR_AI));
             return Ok(o);
         }
         "get_page" => {

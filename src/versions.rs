@@ -165,6 +165,10 @@ pub fn window(app: &mut FlowApp, ctx: &egui::Context) {
         match capture(&path, &app.project, "Before restore", false) {
             Ok(()) => {
                 app.project = snapshot.project;
+                // A version saved before the custom code said the standard names was rewritten when read: said once
+                // (Edit › Undo undoes the restore).
+                app.code_rewrite_notice = std::mem::take(&mut app.project.code_rewrites);
+                app.code_rewrite_undo = false;
                 bump_ids(&app.project);
                 app.fix_editing();
                 app.preview = None;
