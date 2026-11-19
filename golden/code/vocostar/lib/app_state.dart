@@ -18,6 +18,8 @@ class AppState extends ChangeNotifier {
 
   Future initializePersistedState() async {
     prefs = await SharedPreferences.getInstance();
+    // A value saved by an earlier version of the app is read under its older key (`ff_<name>`) when the new
+    // one is absent: the app keeps what it saved on the device.
     try {
       final stored = prefs.get('userCredits') ?? prefs.get('ff_userCredits');
       if (stored != null) {
