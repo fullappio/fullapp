@@ -117,6 +117,15 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
         t.push_str(",\n    );\n  }\n}\n");
     }
+    // The standard style (lot 4i): MyApp keeps no state, a StatelessWidget with a constant constructor and a key
+    // (`use_key_in_widget_constructors`); NavBarPage's constructor is constant and takes `super.key`.
+    if n.is_standard() {
+        t = t.replacen("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\nclass _MyAppState extends State<MyApp> {\n",
+            "class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n", 1)
+            .replacen("  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);",
+                "  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});", 1)
+            .replacen("  _NavBarPageState createState() => _NavBarPageState();", "  State<NavBarPage> createState() => _NavBarPageState();", 1);
+    }
     CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
 }
 

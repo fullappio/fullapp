@@ -23,6 +23,7 @@ pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
     let written = split_support(names, files);
     prune_imports(files);
     drop_unused(files, &written);
+    super::standard_const::finish(files);
 }
 
 // ---------------------------------------------------------------- reading Dart word by word
