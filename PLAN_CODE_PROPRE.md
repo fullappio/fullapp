@@ -191,6 +191,21 @@ et l'écart restant est du niveau du bruit (un passage à l'autre : 1 contre 4 a
 se mesure là où l'agent écrit de zéro : 3 → 7 / 10 pages acceptées du premier coup. Pour départager les essais sur
 T7, il faudrait des demandes qui écrivent des pages neuves (comme 1, 7, 16, 18) et plusieurs passages.
 
+- ☑ **Liaison sous une clé que le widget n'a pas** (relevée par un relecteur du banc T7, branche
+  `code-propre/liaison-cle-inconnue`) : `bindings: {'title': …}` sur une ListTile (dont le titre se lie sous `'text'`)
+  était acceptée et ne faisait rien. Les clés de chaque widget sont dans `widgets::binding_keys` (celles des props du
+  registre, des lignes `spec` à ⚙, les communes, et celles que le panneau ou le code lit en plus) ; deux tests les
+  gardent complètes (chaque ⚙ du panneau d'un widget neuf, chaque liaison que son code lit). Une autre clé est refusée
+  avec un message situé qui donne la clé voulue (`did you mean 'text'? (title is bound under 'text')`, la plus proche)
+  ou la liste des clés du widget : lecteur des pages (forme carte et forme Flutter), outils MCP (`insert_widget`,
+  `replace_widget`, `add_page`, `set_props`), vue JSON (`ai_builder::fix_node`) et project.json de l'agent
+  (`--check-project`). **Décision :** un ancien projet qui en a une s'ouvre et la garde (même relu par ces chemins, sous
+  le même id) ; elle est un avertissement situé à son widget (pas une erreur : une erreur bloque l'aperçu), compté comme
+  erreur par `--check-project` seulement s'il n'était pas là avant le tour. Les signatures de panneaux et l'aller-retour JSON
+  des shaders liaient de telles clés (Time et Cache d'un ShaderWrapper, Use Proxy, Load on Page Load) : ils ne les
+  lient plus (le panneau les ignorait) ; les listes de diagnostics des shaders et des widgets spécialisés gardent les
+  leurs (Time, Cache, « Allow Interacting » de la GoogleMap), avec leur avertissement.
+
 Cette phase ne touche pas au code exporté : elle peut commencer tout de suite, en parallèle de la phase 1.
 
 **Terminé quand :** le banc T7 est meilleur qu'au départ sur la réussite, le nombre d'essais, le temps et les tokens,

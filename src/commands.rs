@@ -121,6 +121,12 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             let mut named: serde_json::Map<String, Value> = names.iter().filter_map(|k| rest.remove(k).map(|v| (k.clone(), v))).collect();
             let mut next = patched_props(&n.props, &Value::Object(rest), &names).map_err(|e| format!("Nothing was changed: {e}"))?;
             crate::widgets::set_agent_props(n.kind, &mut next, &mut named).map_err(|e| format!("Nothing was changed: {e}"))?;
+            // A binding added under a key the widget doesn't have would do nothing (one it had stays).
+            for key in next.bindings.keys().filter(|k| !n.props.bindings.contains_key(*k)) {
+                if let Some(problem) = crate::widgets::binding_problem(n.kind, key) {
+                    return Err(format!("Nothing was changed: {:?} #{widget_id}: {problem}", n.kind));
+                }
+            }
             n.props = next;
             let keys: Vec<String> = props.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
             Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))

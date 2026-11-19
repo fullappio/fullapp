@@ -955,19 +955,10 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
     custom_icons: &[String], tokens: &[(String, f32)], row: &crate::widget_specs::R) {
     use crate::widget_specs::{self as ws, F};
     let key = row.key;
-    // ⚙ beside numbers, colours, texts and icons, and the switches the original marks
-    // (ws::variable_switch); a bound row shows its variable instead of its control.
-    // The chart's Axis Bounds (quarter rows) have no ⚙ in the original.
-    // ... nor the half-wide optional numbers (ws::plain_half).
-    // ... nor the chart's Data Source, whose variables are in its own list.
+    // ⚙ beside numbers, colours, texts and icons, and the switches the original marks (ws::bindable); a bound row
+    // shows its variable instead of its control.
     let chart_source = crate::widgets::chart::is_data_source(k, key);
-    let bindable = !key.is_empty() && row.cols != 4 && !ws::plain_half(k, key) && !chart_source && match row.f {
-        F::Num(_) | F::Int(_) | F::Dec(_) | F::Opt | F::Color(_) | F::Text(_) | F::Long(_) | F::Path(_) => true,
-        // An icon without a label sits under a head that carries its ⚙.
-        F::Icon(_) => !row.label.is_empty(),
-        F::Switch(_) | F::Check(_) => ws::variable_switch(k, row.label),
-        _ => false,
-    };
+    let bindable = !matches!(row.f, F::Head) && ws::bindable(k, row);
     let expected = match row.f { F::Int(_) => VarType::Integer, F::Color(_) => VarType::Color, F::Text(_) | F::Long(_) | F::Path(_) | F::Icon(_) => VarType::String, F::Switch(_) | F::Check(_) => VarType::Boolean, _ => VarType::Double };
     if bindable && bindings.contains_key(key) {
         crate::bindings::row_keyed(ui, row.label, id, key, expected, bindings, choices, |_| {});

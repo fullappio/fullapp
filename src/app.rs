@@ -1371,6 +1371,9 @@ impl FlowApp {
                 v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label()), Some((page.id, n.id))));
             });
         }
+        // A binding under a key its widget doesn't have does nothing: an old project keeps it (and previews), said at
+        // its widget; the readers refuse a new one (ai_builder::fix_node, the Dart reader, --check-project).
+        for (owner, _, node, _, problem) in crate::ai_builder::binding_issues(p) { v.push((1, problem, Some((owner, node)))); }
         if let Some(error) = crate::sources::cloud_package_error(p) { v.push((2, error, None)); }
         // FlutterFlow's « Data Type Setup » error (7.2.41, pp+0xf1210; seen: shots/chasse-bugs/ff/C8-11).
         for d in &p.data_types {

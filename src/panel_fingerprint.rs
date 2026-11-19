@@ -2550,9 +2550,11 @@ mod tests {
             ("sized", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(320.0), Some(f32::INFINITY), false))),
             ("percent", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(80.0), Some(40.0), true))),
             ("emptied", paged(Kind::VideoPlayer, |n| spec(&mut n.props, &[("path", ""), ("aspect", "")]))),
+            // Load on Page Load has no ⚙ and its code reads the switch: a binding of it does nothing (a warning of the
+            // project, `widgets::binding_keys`), so it isn't bound here.
             ("bound", paged(Kind::VideoPlayer, |n| {
                 for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("autoplay", "Boolean"), ("loop", "Boolean"), ("controls", "Boolean"),
-                    ("fullscreen", "Boolean"), ("speed", "Boolean"), ("preload", "Boolean"), ("pause_nav", "Boolean")] {
+                    ("fullscreen", "Boolean"), ("speed", "Boolean"), ("pause_nav", "Boolean")] {
                     bind(&mut n.props, key, ty);
                 }
             })),
@@ -2659,7 +2661,8 @@ mod tests {
             ("emptied", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("path", "")])), &[]),
             ("bound", paged(Kind::PdfViewer, |n| {
                 spec(&mut n.props, &[("custom_proxy", "true")]);
-                for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("horizontal", "Boolean"), ("proxy", "Boolean"), ("proxy_url", "String")] {
+                // Use Proxy has no ⚙ and its code reads the switch: not bound (`widgets::binding_keys`).
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("horizontal", "Boolean"), ("proxy_url", "String")] {
                     bind(&mut n.props, key, ty);
                 }
             }), &[]),
@@ -2971,7 +2974,9 @@ mod tests {
             ("unknown", shaded(Kind::ShaderWrapper, |s| set_preset(s, "")), &[]),
             ("preset_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Ripple"]),
             ("animation_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Continuous"]),
-            ("bound", paged(Kind::ShaderWrapper, |n| { bind(&mut n.props, "time", "Double"); bind(&mut n.props, "cache", "Boolean"); }), &[]),
+            // Time and Cache have no ⚙ and the code reads neither from a variable: the panel draws as without them, and a
+            // binding of either is a warning of the project (`widgets::binding_keys`); the size's is one the panel shows.
+            ("bound", paged(Kind::ShaderWrapper, |n| { bind(&mut n.props, "width", "Double"); }), &[]),
         ];
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }

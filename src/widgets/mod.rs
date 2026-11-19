@@ -107,6 +107,8 @@ pub mod youtube_player;
 #[cfg(test)]
 mod export_tests;
 #[cfg(test)]
+mod binding_tests;
+#[cfg(test)]
 mod stored_tests;
 #[cfg(test)]
 mod prop_roundtrip_tests;
@@ -301,6 +303,94 @@ impl OwnFields {
         // "builder_<field>": the UI Builder value the import gives a bound field (`bindings::resolve_in`), any kind.
         key.starts_with("builder_") || self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
     }
+}
+
+/// The ⚙ binding keys every widget has: its visibility and size (the common wrappers, `Gen::node`), its flex, and
+/// those of the Documentation panel (semantics and focus, `inspector::documentation_panel`).
+pub const COMMON_BINDINGS: &[&str] = &["visible", "width", "height", "flex", "semantic_label", "focus_order", "exclude_focus"];
+
+/// The binding keys a kind has besides its registry props' (`PropSpec::binding`) and its bindable spec rows: those
+/// its panel and its code read under their own names. "option_<n>" stands for each option's.
+const OWN_BINDINGS: &[(Kind, &[&str])] = &[
+    (Kind::Container, CORNERS), (Kind::Button, CORNERS), (Kind::Card, CORNERS), (Kind::Image, CORNERS), (Kind::Checkbox, CORNERS),
+    (Kind::ListTile, TILE_TEXTS), (Kind::ListTile, CORNERS), (Kind::SlidableListTile, TILE_TEXTS), (Kind::SlidableListTile, CORNERS),
+    (Kind::SwitchListTile, TILE_TEXTS), (Kind::SwitchListTile, CORNERS), (Kind::SwitchListTile, &["radius"]),
+    (Kind::CheckboxListTile, TILE_TEXTS), (Kind::CheckboxListTile, CORNERS), (Kind::CheckboxListTile, &["radius"]),
+    (Kind::Row, &["main_axis_size"]), (Kind::Column, &["main_axis_size"]), (Kind::Flex, &["main_axis_size"]),
+    (Kind::Badge, &["fill"]),
+    (Kind::DropDown, &["text_color", "option_<n>"]), (Kind::RadioButton, &["option_<n>"]), (Kind::CheckboxGroup, &["option_<n>"]),
+    (Kind::ChoiceChips, &["option_<n>", "chip_border", "chip_border_width", "chip_elevation", "chip_icon", "chip_icon_size",
+        "chip_unsel_border", "chip_unsel_border_width", "chip_unsel_elevation", "chip_unsel_icon", "chip_unsel_icon_size", "chip_unselected"]),
+    (Kind::CreditCardForm, &["dense"]),
+    (Kind::GridView, &["scroll_horizontal", "primary", "shrinkWrap"]), (Kind::StaggeredView, &["spacing"]),
+    (Kind::PaginatedDataTable, &["num_columns"]), (Kind::Barcode, &["text"]), (Kind::VideoPlayer, &["pause_nav"]),
+    // Switches without ⚙ whose binding the code reads (`Gen::spec_on`).
+    (Kind::GoogleMap, &["zooming", "zoom_buttons", "gestures", "toolbar"]), (Kind::PinCode, &["autofill", "autofocus", "cursor"]),
+    (Kind::CreditCardForm, &["border_type", "filled", "obscure_cvv"]), (Kind::Expandable, &["tap_collapse", "tap_header"]),
+];
+/// Each corner of a corner editor (`right::RADIUS_KEYS`).
+const CORNERS: &[&str] = &["radius_tl", "radius_tr", "radius_bl", "radius_br"];
+/// A list tile's title and subtitle looks (`right::look_keys`).
+const TILE_TEXTS: &[&str] = &["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing",
+    "subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"];
+
+/// The keys under which a widget of the kind can bind a value to a variable (`WidgetProps::bindings`): the common ones,
+/// those of its registry props and spec rows, and its own. A binding under another key would do nothing.
+pub fn binding_keys(kind: Kind) -> &'static std::collections::BTreeSet<String> {
+    use std::collections::{BTreeSet, HashMap};
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<Kind, &'static BTreeSet<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(found) = cache.lock().unwrap().get(&kind) {
+        return found;
+    }
+    let mut keys: BTreeSet<String> = COMMON_BINDINGS.iter().map(|k| k.to_string()).collect();
+    keys.extend(crate::inspector::SEMANTIC_PROPERTIES.iter().map(|(name, _)| crate::inspector::semantic_key(name)));
+    if let Some(s) = spec(kind) {
+        keys.extend(s.props.iter().filter_map(|p| p.binding).map(String::from));
+        keys.extend(s.rows.iter().filter(|r| crate::widget_specs::bindable(kind, r)).map(|r| r.key.to_string()));
+    }
+    keys.extend(OWN_BINDINGS.iter().filter(|(k, _)| *k == kind).flat_map(|(_, own)| own.iter().map(|k| k.to_string())));
+    let keys: &'static BTreeSet<String> = Box::leak(Box::new(keys));
+    cache.lock().unwrap().insert(kind, keys);
+    keys
+}
+
+/// Whether a widget of the kind binds a value under `key` (`binding_keys`; "option_2" for an "option_<n>"; a numbered
+/// entry, a Chart's series "color@1", for its key, as `OwnFields::has_spec`).
+pub fn has_binding(kind: Kind, key: &str) -> bool {
+    let keys = binding_keys(kind);
+    let key = match key.split_once('@') {
+        Some((base, n)) if n.parse::<u32>().is_ok() => base,
+        _ => key,
+    };
+    keys.contains(key) || key.strip_prefix("option_").is_some_and(|n| n.parse::<u32>().is_ok() && keys.contains("option_<n>"))
+}
+
+/// What is wrong with a binding under `key` on a widget of the kind, when it has none there (it would do nothing): the
+/// key of the prop named so (`title` → "text"), else the nearest key, else the keys it has. None when it has it.
+pub fn binding_problem(kind: Kind, key: &str) -> Option<String> {
+    if has_binding(kind, key) {
+        return None;
+    }
+    fn plain(s: &str) -> String { s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() }
+    let keys: Vec<String> = binding_keys(kind).iter().cloned().collect();
+    let own: Vec<&str> = keys.iter().map(String::as_str).filter(|k| !COMMON_BINDINGS.contains(k) && !k.starts_with("sem_")).collect();
+    let listed = match own.is_empty() {
+        true => format!("a {kind:?} binds only what every widget does: {}, sem_… (semantics)", COMMON_BINDINGS.join(", ")),
+        false => format!("a {kind:?} binds {}, and what every widget does: {}, sem_… (semantics)", own.join(", "), COMMON_BINDINGS.join(", ")),
+    };
+    // A prop's name (`title`, `fontSize`): the key it is bound under, or that it isn't bound.
+    let prop = spec(kind).and_then(|s| s.props.iter().find(|p| plain(p.name) == plain(key) || plain(p.label) == plain(key)));
+    let hint = match (prop, crate::ai_builder::closest(key, &keys)) {
+        // `fontSize` is 'font_size' written otherwise; `title` another name.
+        (Some(p), _) if p.binding.is_some_and(|b| plain(b) == plain(key)) => format!("did you mean '{}'?", p.binding.unwrap_or_default()),
+        (Some(p), _) if p.binding.is_some() => format!("did you mean '{}'? ({} is bound under '{0}')", p.binding.unwrap_or_default(), p.name),
+        (Some(p), _) => format!("{} can't come from a variable; {listed}", p.name),
+        (None, Some(k)) => format!("did you mean '{k}'?"),
+        (None, None) => listed,
+    };
+    Some(format!("bindings: a {kind:?} has no binding '{key}', it would do nothing; {hint}"))
 }
 
 pub fn own_fields(kind: Kind) -> &'static OwnFields {
@@ -4605,6 +4695,8 @@ mod tests {
         let mut expected: Vec<String> = vec![
             // FlutterFlow's message, naming the widget (7.2.41: shots/chasse-bugs/ff/C6-5).
             "2 Navigate action for Calendar set to page that doesn't exist. Some(9307)".into(),
+            // Allow Interacting set from a variable does nothing (no ⚙, the code reads the switch): a warning at the map.
+            format!("1 {} Some(9232)", super::binding_problem(Kind::GoogleMap, "interact").unwrap()),
             "2 Google Map's Marker Document is unset: set it from a Firestore document (a Backend Query, a Document variable). Some(9205)".into(),
             "2 Google Map's Marker Documents is unset: set it from a list of Firestore documents (a Backend Query, a Document variable). Some(9206)".into(),
         ];
@@ -5236,11 +5328,13 @@ mod tests {
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The custom shaders' files are missing (a check of the project's media, not of the shaders).
-        let expected = [
+        let mut expected: Vec<String> = [
         "2 Wave Lines.frag: Shader unavailable (no file at /fullapp-missing/Wave Lines.frag) None",
         "2 glow.frag: Shader unavailable (no file at /fullapp-missing/glow.frag) None",
         "2 noise.frag: Shader unavailable (no file at /fullapp-missing/noise.frag) None",
-        ];
+        ].map(String::from).to_vec();
+        // The wrapper's Time and Cache set from variables do nothing (neither its panel nor its code reads them): a warning.
+        expected.extend(["cache", "time"].map(|key| format!("1 {} Some(9013)", super::binding_problem(Kind::ShaderWrapper, key).unwrap())));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = shaders_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());

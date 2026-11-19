@@ -461,10 +461,7 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     let read = r.widget(&call);
     let Some(mut v) = read.filter(|_| r.errors.is_empty()) else { return Err(sorted(r.errors)) };
     let mut seen = r.elsewhere.clone();
-    let fixed = match page && id == root.id {
-        true => crate::ai_builder::fix_page_root_dart(&mut v, &mut seen),
-        false => crate::ai_builder::fix_node_dart(&mut v, &mut seen),
-    };
+    let fixed = crate::ai_builder::fix_tree(&mut v, &mut seen, page && id == root.id, true, &r.kept);
     fixed.map_err(at)?;
     // The generated children's items above it (link_dynamic_items, as on the whole page).
     let mut generating = vec![];
@@ -549,6 +546,9 @@ struct Reader<'a> {
     seen: HashSet<u64>,
     /// Widget ids of the other pages and components (fix_node gives a widget repeating one a new id).
     elsewhere: HashSet<u64>,
+    /// The project's bindings under a key their widget doesn't have, by widget id: kept when the widget keeps its id
+    /// (the project's diagnostics say them); a new one is refused.
+    kept: crate::ai_builder::KeptBindings,
 }
 
 impl<'a> Reader<'a> {
@@ -558,7 +558,8 @@ impl<'a> Reader<'a> {
         for (_, root) in roots.filter(|(id, _)| Some(*id) != current) {
             root.walk(&mut |n| { elsewhere.insert(n.id); });
         }
-        Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere }
+        let kept = crate::ai_builder::kept_bindings(project);
+        Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere, kept }
     }
 
     /// What reading Flutter's forms found (`flutter::Lower`): its problems and warnings come first.
@@ -574,10 +575,7 @@ impl<'a> Reader<'a> {
         complete(&mut self, &mut item);
         let mut seen = self.elsewhere.clone();
         if let Some(root) = item.get_mut("root") {
-            let fixed = match page {
-                true => crate::ai_builder::fix_page_root_dart(root, &mut seen),
-                false => crate::ai_builder::fix_node_dart(root, &mut seen),
-            };
+            let fixed = crate::ai_builder::fix_tree(root, &mut seen, page, true, &self.kept);
             if let Err(e) = fixed {
                 return Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e)]);
             }
@@ -656,6 +654,28 @@ impl<'a> Reader<'a> {
         self.errors.push(DslError::at(pos, widget, message));
     }
 
+    /// The keys of a widget's `bindings:` (a page's: `kind` None), each said at its place when the widget doesn't have
+    /// it (`widgets::binding_problem`): the binding would do nothing. One the project already had on the widget of that
+    /// id stays. Whether all are fine.
+    fn check_bindings(&mut self, kind: Option<Kind>, id: Option<u64>, call: &Call, label: &str) -> bool {
+        let Some(ExprKind::Map(entries)) = call.args.iter().find(|a| a.name == "bindings").map(|a| &a.value.kind) else { return true };
+        let mut ok = true;
+        for (key, at, _) in entries {
+            if id.is_some_and(|id| self.kept.contains(&(id, key.clone()))) {
+                continue;
+            }
+            let problem = match kind {
+                Some(kind) => crate::widgets::binding_problem(kind, key),
+                None => (key != crate::ai_builder::PAGE_BINDING).then(|| crate::ai_builder::page_binding_problem(key)),
+            };
+            if let Some(problem) = problem {
+                self.error(*at, Some(label), problem);
+                ok = false;
+            }
+        }
+        ok
+    }
+
     /// Named arguments of a page or component: those it knows, each once; the others refused with the nearest name.
     fn own_args<'c>(&mut self, call: &'c Call, label: &str, known: &[String]) -> Vec<&'c Arg> {
         for p in &call.positional {
@@ -705,6 +725,10 @@ impl<'a> Reader<'a> {
                     }
                     if !matches!(a.name.as_str(), "id" | "name") {
                         self.check_page_field(a, &v);
+                    }
+                    if a.name == "bindings" {
+                        let id = call.args.iter().find(|a| a.name == "id").and_then(|a| match &a.value.kind { ExprKind::Num(n) => n.parse::<u64>().ok(), _ => None });
+                        self.check_bindings(None, id.filter(|id| *id != 0).or(self.current), call, "Page");
                     }
                     item.insert(a.name.clone(), v);
                 }
@@ -1080,6 +1104,7 @@ impl<'a> Reader<'a> {
                 None => ok = false,
             }
         }
+        ok &= self.check_bindings(Some(kind), id, call, &label);
         if !ok {
             return None;
         }
@@ -1868,6 +1893,11 @@ fn read_widget(own: &Value) -> Result<Vec<String>, String> {
     v["children"] = json!([]);
     if let Some(a) = v.get_mut("animations") {
         long_animations(a);
+    }
+    // The bindings' keys were checked where they are (`Reader::check_bindings`: refused, or an old one kept).
+    let kind = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok());
+    if let (Some(kind), Some(bindings)) = (kind, v.pointer_mut("/props/bindings").and_then(|b| b.as_object_mut())) {
+        bindings.retain(|key, _| crate::widgets::has_binding(kind, key));
     }
     crate::ai_builder::fix_node(&mut v, &mut HashSet::new())?;
     let mut unknown = vec![];

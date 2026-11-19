@@ -116,6 +116,21 @@ pub const PLAIN_HALF: &[(&str, &str)] = &[("LottieAnimation", "frame_rate"), ("V
 pub fn plain_half(kind: Kind, key: &str) -> bool { PLAIN_HALF.iter().any(|(k, c)| *k == kind.label() && *c == key) }
 pub fn variable_switch(kind: Kind, label: &str) -> bool { VARIABLE_SWITCHES.iter().any(|(k, l)| *k == kind.label() && *l == label) }
 
+/// Whether a row carries the ⚙ that binds its key to a variable: numbers, colours, texts and icons, and the switches
+/// the original marks (`variable_switch`); not the chart's Axis Bounds (quarter rows), the half-wide optional numbers
+/// (`plain_half`) nor the chart's Data Source, whose variables are in its own list. A head with a key carries the ⚙ of
+/// the icon under it.
+pub fn bindable(kind: Kind, row: &R) -> bool {
+    !row.key.is_empty() && row.cols != 4 && !plain_half(kind, row.key) && !crate::widgets::chart::is_data_source(kind, row.key) && match row.f {
+        F::Head => true,
+        F::Num(_) | F::Int(_) | F::Dec(_) | F::Opt | F::Color(_) | F::Text(_) | F::Long(_) | F::Path(_) => true,
+        // An icon without a label sits under a head that carries its ⚙.
+        F::Icon(_) => !row.label.is_empty(),
+        F::Switch(_) | F::Check(_) => variable_switch(kind, row.label),
+        _ => false,
+    }
+}
+
 pub fn raw(p: &WidgetProps, kind: Kind, key: &str) -> String {
     if let Some(v) = p.spec.get(key) { return v.clone(); }
     // An old chart keeps its type in the stored hint (Bar, Pie; another one is a line) until Chart Type is chosen.

@@ -808,7 +808,12 @@ impl<'a> Lower<'a> {
                     if spec.is_some_and(|p| p.ty == crate::widgets::PropType::Text) {
                         return s(e.pos, &format!("{{{{{variable}}}}}"));
                     }
-                    self.error(e.pos, format!("{prop} set from the app state variable {variable}: write the prop's binding, bindings: {{'{}': {{'source': 'AppState', 'name': '{variable}'}}}} (get_formats('bindings'))", spec.and_then(|p| p.binding).unwrap_or(prop)));
+                    // The key the prop is bound under (`widgets::binding_keys`); a prop without one is written as it is.
+                    let key = spec.and_then(|p| p.binding).or_else(|| crate::widgets::has_binding(kind, prop).then_some(prop));
+                    match key {
+                        Some(key) => self.error(e.pos, format!("{prop} set from the app state variable {variable}: write the prop's binding, bindings: {{'{key}': {{'source': 'AppState', 'name': '{variable}'}}}} (get_formats('bindings'))")),
+                        None => self.error(e.pos, format!("{prop} can't come from a variable (the app state variable {variable}): a {kind:?} binds {} (get_schema's bindable)", crate::widgets::binding_keys(kind).iter().filter(|k| !k.starts_with("sem_")).cloned().collect::<Vec<_>>().join(", "))),
+                    }
                     return ex(e.pos, ExprKind::Invalid);
                 }
                 self.value(&e)

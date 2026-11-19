@@ -79,7 +79,8 @@ final homePage = Page(
 - `onChanged: (value) => context.read<AppState>().email = value` stores what was typed or chosen. Elsewhere a
   widget's value is `'{{widget:emailField}}'` with `name: 'emailField'` on it.
 - An app state variable in a text: `'Hi {{userName}}'` (or `'Hi ${context.watch<AppState>().userName}'`); a prop
-  from a variable is a binding: `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`.
+  from a variable is a binding: `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`,
+  under the prop's key (get_schema's `bindable`: a ListTile's title is `'text'`); another key is refused.
 - Every other action, a condition, a loop: the widget's `flows: [{'trigger': 'OnTap', 'actions': […]}]`, where
   the actions are maps: `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
   `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`,

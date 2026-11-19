@@ -318,7 +318,7 @@ fn source_name(s: Source) -> String {
 
 pub fn bindings() -> String {
     let mut out = String::from("## Bindings: a prop set from a variable\n\n");
-    out.push_str("A widget's `bindings` sets props from variables: a map from the prop's binding key to where its value comes from. get_schema gives each prop's key as \"bindable\" (text, color, visible…); the prop's own value stays as the fallback.\n\n```dart\n");
+    out.push_str("A widget's `bindings` sets props from variables: a map from the prop's binding key to where its value comes from. get_schema gives each prop's key as \"bindable\" (a ListTile's title is 'text', its subtitle 'label'); every widget also has 'visible', 'width', 'height' and 'flex'. A key the widget doesn't have is refused: it would do nothing. The prop's own value stays as the fallback.\n\n```dart\n");
     out.push_str(&format!("Text(text: 'Guest', bindings: {{'text': {}}})\n", dart_of(&Binding::new(Source::AppState, "userName"))));
     out.push_str(&format!("Container(bindings: {{'visible': {}}})\n```\n\n", binding_example()));
     out.push_str("A binding: source and name, then as needed:\n- page: PageState / PageParameter: the page's id; ComponentState / ComponentParameter: the component's id; DynamicItem: the id of the widget generating the children (left out, FullApp sets it to the nearest one with that variable).\n- ty: the value's type when it isn't text, e.g. 'Integer' for a DynamicItem or WidgetState number.\n- operation: on a list or JSON value: 'Number of Items', 'Is Set and Not Empty', 'First Item', 'Last Item', 'Item at Index' (args: {'index': input}), 'Get JSON Field' (args: {'path': input}), 'To String'.\n");

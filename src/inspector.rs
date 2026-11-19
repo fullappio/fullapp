@@ -1397,7 +1397,7 @@ pub fn variables_ui_with(ui: &mut Ui, variables: &mut Vec<Variable>, types: &[St
 
 /// The advanced semantic properties the original lists, in order (orig/10-documentation/04-06):
 /// a switch, a text field, or a short (half-width) field.
-const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
+pub(crate) const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
     ("Is Container", 0), ("Is Image", 0), ("Is Button", 0), ("Is Heading", 0), ("Explicit Child Nodes", 0), ("Exclude Semantics", 0),
     ("Merge Semantics", 0), ("Is Live Region", 0), ("Hint Text", 1), ("Tooltip Text", 1), ("On Tap Hint", 1), ("On Long Press Hint", 1),
     ("Ordinal Sort Key", 2), ("Value", 1), ("Enabled", 0), ("On Tap Action", 0), ("Checked", 0), ("Selected", 0), ("Toggled", 0), ("Is Link", 0),
@@ -1438,7 +1438,7 @@ fn docs_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::
 }
 
 /// A semantic property's key among the widget fields.
-fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }
+pub(crate) fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }
 
 pub fn documentation_panel(app: &mut FlowApp, ui: &mut Ui) {
     // orig/10-documentation/01: "Documentation" with its comment box, a line, "Semantic Label" with
