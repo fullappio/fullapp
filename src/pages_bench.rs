@@ -410,7 +410,7 @@ pub(crate) mod tests {
                 lines.push(format!("  try {{ {t} }} catch (e) {{ debugPrint('pages bench: $e'); }}"));
             }
         }
-        // The app state is one instance for the whole run (FFAppState() is a singleton): not disposed with each page's app.
+        // The app state is one instance for the whole run (AppState() is a singleton): not disposed with each page's app.
         let app = app.unwrap_or_else(|| panic!("no runApp in main()")).replace("ChangeNotifierProvider(create: (context) => appState,", "ChangeNotifierProvider.value(value: appState,");
         format!("\n/// The page bench (golden/pages/): what main() does before runApp, then the app it runs.\nFuture<Widget> pagesBenchApp() async {{\n{}\n  return {app};\n}}\n", lines.join("\n"))
     }
@@ -517,7 +517,7 @@ pub(crate) mod tests {
             let refs = std::env::var_os("PAGES_REFS").map(PathBuf::from).unwrap_or_else(|| golden.join("refs")).join(&name);
             let images = golden.join("images");
             let missing_list = missing.iter().map(|m| dart_string(m)).collect::<Vec<_>>().join(", ");
-            // The app's saved values (FFAppState's persisted fields) start empty.
+            // The app's saved values (AppState's persisted fields) start empty.
             let (mocks_import, mocks) = if pubspec.contains("\n  shared_preferences:") {
                 ("import 'package:shared_preferences/shared_preferences.dart';\n", "SharedPreferences.setMockInitialValues({});")
             } else {

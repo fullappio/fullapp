@@ -1868,8 +1868,8 @@ mod tests {
         });
         assert!(project.app_events[0].wait);
         let code = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/app_events/app_events.dart").unwrap().text;
-        assert!(code.contains("class CartUpdated extends FFAppEvent"));
-        assert!(code.contains("required super.timestamp}) : super(scope: FFAppEventScope.GLOBAL)"));
+        assert!(code.contains("class CartUpdated extends AppEvent"));
+        assert!(code.contains("required super.timestamp}) : super(scope: AppEventScope.GLOBAL)"));
         assert!(code.find("_localEvents.add(event)").unwrap() < code.find("handleGlobalEvent(event, context)").unwrap());
         let test = PilotTest {
             name: "Save profile".into(), entry_page: Some(project.pages[0].id),

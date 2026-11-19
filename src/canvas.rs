@@ -2095,7 +2095,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
 
-    // An open DropDown / Language Selector menu over the page (FlutterFlowDropDown's
+    // An open DropDown / Language Selector menu over the page (FullDropDown's
     // DropdownButton2): Fill Color, Menu Elevation, Max Height, the Horizontal / Vertical offset,
     // Is Searchable's field and Search Hint Text, Allow Multi Select's ticks. A tap elsewhere closes it.
     if let Some(id) = pv.menu {
@@ -2120,7 +2120,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let item_h = 48.0 * s;
                 let search_h = if search { 52.0 * s } else { 0.0 };
                 let query = pv.menu_search.to_lowercase();
-                // A LanguageSelector lists the app's languages by name (`localization::codes`, `ffLanguageName`: what its
+                // A LanguageSelector lists the app's languages by name (`localization::codes`, `languageName`: what its
                 // build shows).
                 let options: Vec<String> = if k == Kind::LanguageSelector {
                     crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
@@ -2263,7 +2263,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     // Keyboard focus: Tab / Shift+Tab through the widgets that take focus (Focus Order first, then
-    // reading order), Enter or Space runs On Tap; the focus border as FFFocusIndicator draws it.
+    // reading order), Enter or Space runs On Tap; the focus border as FullFocusIndicator draws it.
     {
         let typing = ui.ctx().wants_keyboard_input();
         let (tab, back, enter) = ui.input(|i| (i.key_pressed(egui::Key::Tab), i.modifiers.shift, i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)));

@@ -62,7 +62,7 @@ fn stretch_with_an_unbounded_cross_axis_is_an_error() {
     assert!(t.size(a).h.is_finite());
 }
 
-/// medica: an FFButtonWidget of width double.infinity in a Row (`ConstrainedBox(tightFor(width: ∞))` without a
+/// medica: an FullButton of width double.infinity in a Row (`ConstrainedBox(tightFor(width: ∞))` without a
 /// bound): `BoxConstraints.debugAssertIsValid` is the first error Flutter reports, once (not for each box below).
 #[test]
 fn a_tight_infinite_width_in_a_row_forces_an_infinite_width() {

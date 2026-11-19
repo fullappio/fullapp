@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Expandable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Expandable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["title"]["default"], &props["title"]["bindable"]), (&json!("Expandable header"), &json!("text")));
@@ -262,10 +262,10 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!(n.props.text(), "More");
         assert_eq!((n.props.spec["view"].as_str(), n.props.spec["header_align"].as_str(), n.props.spec["icon_color"].as_str()), ("Expanded", "Start", "#e53935ff"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let controller = format!("controller: _ffExpandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");
-        for line in ["color: FlutterFlowTheme.of(context).primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
-            "header: Text('More', style: FlutterFlowTheme.of(context).titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
+        for line in ["color: AppTheme.of(context).primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
+            "header: Text('More', style: AppTheme.of(context).titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
             "children: <Widget>[", "Text('Hello World',", "theme: ExpandableThemeData(", "tapHeaderToExpand: false,", "tapBodyToExpand: true,", "tapBodyToCollapse: true,",
             "headerAlignment: ExpandablePanelHeaderAlignment.top,", "hasIcon: false,", "expandIcon: Icons.add,", "collapseIcon: Icons.remove,", "iconSize: 20.0,", "iconColor: Color(0xFFE53935),"] {
             assert!(code.contains(line), "{line}\n{code}");
@@ -277,8 +277,8 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("spec") && !view["props"].as_object().unwrap().contains_key("text"), "{view}");
         // Null gives a row back its default.
         set(&mut p, id, json!({ "expandedAlignment": null, "backgroundColor": null })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center,") && !code.contains("color: FlutterFlowTheme.of(context).primary,\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center,") && !code.contains("color: AppTheme.of(context).primary,\n"), "{code}");
         for (prop, wrong, message) in [("expandedAlignment", json!("left"), "\"expandedAlignment\" is one of center, start, end"), ("activeView", json!("open"), "\"activeView\" is one of collapsed, expanded"),
             ("initiallyExpanded", json!(1), "\"initiallyExpanded\" can't be 1"), ("title", json!(3), "\"title\" can't be 3")] {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();
@@ -306,9 +306,9 @@ mod tests {
         call.params.insert("widget".into(), id.to_string());
         let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
         p.pages[0].root.children = vec![expandable, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["width: 240.0,", "ExpandableController(initialExpanded: FFAppState().flag),", "tapBodyToExpand: FFAppState().flag,", "hasIcon: FFAppState().flag,",
-            "expandIcon: FFAppState().glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (FFAppState().value).toDouble(),", "controller: null,",
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["width: 240.0,", "ExpandableController(initialExpanded: AppState().flag),", "tapBodyToExpand: AppState().flag,", "hasIcon: AppState().flag,",
+            "expandIcon: AppState().glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (AppState().value).toDouble(),", "controller: null,",
             &format!("_ffExpandableControllers['{id}']?.toggle();")] {
             assert!(code.contains(line), "{line}\n{code}");
         }

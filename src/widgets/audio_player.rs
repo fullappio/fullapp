@@ -198,7 +198,7 @@ mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
 
-    /// FFAudioPlayer's button is `pause_circle_filled` while playing (a tap in the preview: `RtVal.on`).
+    /// FullAudioPlayer's button is `pause_circle_filled` while playing (a tap in the preview: `RtVal.on`).
     #[test]
     fn the_preview_plays_and_pauses() {
         let mut p = Project::blank("Audio");
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AudioPlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AudioPlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["label"], &props["url"]["bindable"]), (&json!("Audio Type"), &json!("path")));
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!((&props["themeStyle"]["default"], &props["durationColor"]["type"]), (&json!("Title Large"), &json!("color")));
     }
 
-    /// The agent's title, source, colours, elevation and styles reach FFAudioPlayer; null gives the rows' defaults
+    /// The agent's title, source, colours, elevation and styles reach FullAudioPlayer; null gives the rows' defaults
     /// back.
     #[test]
     fn set_props_takes_flutter_names() {
@@ -234,10 +234,10 @@ mod tests {
         set(&mut p, json!({ "title": "Hi", "isAsset": true, "url": "assets/audios/a.mp3", "fillColor": "#112233", "playbackButtonColor": "Secondary", "activeTrackColor": "",
             "inactiveTrackColor": null, "playerElevation": 3, "themeStyle": "Body Large", "color": null, "durationThemeStyle": "Body Small", "durationFontSize": 12,
             "durationColor": "Primary", "playInBackground": "enabled" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: FlutterFlowTheme.of(context).bodyLarge, elevation: 3.0, \
-            durationTextStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary), fillColor: Color(0xFF112233), \
-            playbackButtonColor: FlutterFlowTheme.of(context).secondary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, playInBackground: 'enabled'),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: AppTheme.of(context).bodyLarge, elevation: 3.0, \
+            durationTextStyle: AppTheme.of(context).bodySmall.override(fontSize: 12.0, color: AppTheme.of(context).primary), fillColor: Color(0xFF112233), \
+            playbackButtonColor: AppTheme.of(context).secondary, inactiveTrackColor: AppTheme.of(context).alternate, playInBackground: 'enabled'),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("background").map(String::as_str), stored.spec.get("duration.size").map(String::as_str)), (Some("Enabled"), Some("12")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -261,9 +261,9 @@ mod tests {
         *audio.props.underline_mut() = true;
         audio.props.bindings.insert("pause_nav".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(audio);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: FFAppState().flag, playInBackground: 'enabled'),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: AppState().flag, playInBackground: 'enabled'),"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
-        assert!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
+        assert!(crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
     }
 }

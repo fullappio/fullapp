@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Stack).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Stack).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["alignment"]["default"], serde_json::json!("topStart"));
@@ -126,7 +126,7 @@ mod tests {
         p.pages[0].root.children.push(stack);
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "bottomCenter" }) }).unwrap();
         assert_eq!(p.pages[0].root.find(id).unwrap().props.align(), Align9 { x: 0, y: 1 });
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Stack(\n") && code.contains("  alignment: AlignmentDirectional(0.0, 1.0),\n"), "{code}");
         // Every grid point reads back as it was written; a point off the grid is written as it is stored.
         let stored = |p: &Project| p.pages[0].root.find(id).unwrap().props.align();

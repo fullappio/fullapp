@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PlaceholderWidget).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PlaceholderWidget).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PROPS.len());
         assert_eq!((&props["color"]["default"], &props["color"]["bindable"]), (&json!("Secondary Text"), &json!("color")));
@@ -81,7 +81,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "color": "#123456" })).unwrap();
         assert_eq!(*p.pages[0].root.find(id).unwrap().props.color(), ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("          children: <Widget>[\n            Container(),\n          ],"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(&view["props"]["color"], &json!("#123456"));

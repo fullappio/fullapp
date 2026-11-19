@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn data_type_fields_of_any_name_generate() {
     let dt = DataType { name: "Saison".into(), fields: vec![Variable::new("été", VarType::String, ""), Variable::new("", VarType::Integer, "")], folder: String::new() };
-    let text = struct_file(&Names::FLUTTERFLOW, &dt).text;
+    let text = struct_file(&Names::STANDARD, &dt).text;
     assert!(text.contains("hasÉté()"), "{text}");
 }
 
@@ -42,7 +42,7 @@ fn a_callback_body_keeps_its_state_and_imports() {
     switch.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![Action::UpdateAppState { variable: "flag".into(), op: StateOp::Set, value: "true".into(), index: String::new() }] });
     let mut g = Gen::new(&p);
     g.node(&switch, 0);
-    assert!(g.out.contains("FFAppState().flag = true;"), "{}", g.out);
+    assert!(g.out.contains("AppState().flag = true;"), "{}", g.out);
     assert!(g.uses_state.get());
 }
 
@@ -83,20 +83,20 @@ fn focus_border_follows_the_original() {
     let mut project = Project::blank("Focus");
     project.pages[0].root.children = vec![dashed, solid];
     let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("FFFocusIndicator(\n") && source.contains("onTap: () async {"), "{source}");
-    assert!(source.contains("border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0, dashGap: 4.0),"));
-    assert!(source.contains("border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 1.5),") && source.contains("borderRadius: BorderRadius.circular(8.0),") && source.contains("padding: EdgeInsets.all(2.0),"));
-    assert!(source.contains("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';"));
+    assert!(source.contains("FullFocusIndicator(\n") && source.contains("onTap: () async {"), "{source}");
+    assert!(source.contains("border: FullStyledBorder(side: BorderSide(color: AppTheme.of(context).primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0, dashGap: 4.0),"));
+    assert!(source.contains("border: Border.all(color: AppTheme.of(context).primary, width: 1.5),") && source.contains("borderRadius: BorderRadius.circular(8.0),") && source.contains("padding: EdgeInsets.all(2.0),"));
+    assert!(source.contains("import '/core/widgets/full_focus_indicator.dart';"));
     assert!(balanced(&source));
-    assert!(all_files(&project).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_styled_border.dart"));
-    // ButtonCodeGen 0x41f93c: a button with a focus border sits in an FFFocusIndicator without callbacks.
+    assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_styled_border.dart"));
+    // ButtonCodeGen 0x41f93c: a button with a focus border sits in an FullFocusIndicator without callbacks.
     let mut focused_button = Node::new(Kind::Button);
     focused_button.flows = button.flows.clone();
     focused_button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), ..Default::default() });
     assert!(crate::inspector::allow_focus_border(&focused_button));
     project.pages[0].root.children = vec![focused_button];
     let source = page_file(&project, &project.pages[0]).text;
-    let wrapper = &source[source.find("FFFocusIndicator(").unwrap()..];
+    let wrapper = &source[source.find("FullFocusIndicator(").unwrap()..];
     assert!(!wrapper[..wrapper.find("child:").unwrap()].contains("onTap"), "{source}");
     assert!(balanced(&source));
     // wrapInFocusTraversalWidget 0x1faad4 and wrapInDisabledState 0x18b50c.
@@ -120,7 +120,7 @@ fn focus_border_follows_the_original() {
     span.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), ..Default::default() });
     project.pages[0].root.children = vec![rich];
     let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("WidgetSpan(") && source.contains("alignment: PlaceholderAlignment.baseline,") && source.contains("child: FFFocusIndicator("), "{source}");
+    assert!(source.contains("WidgetSpan(") && source.contains("alignment: PlaceholderAlignment.baseline,") && source.contains("child: FullFocusIndicator("), "{source}");
     assert!(balanced(&source));
 }
 

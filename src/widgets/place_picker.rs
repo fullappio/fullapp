@@ -240,13 +240,13 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PlacePicker).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PlacePicker).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["buttonWidth"]["bindable"], &props["text"]["default"], &props["maxLines"]["type"]), (&json!("w"), &json!("Select Location"), &json!("integer")));
     }
 
-    /// The agent's size, colours, text, Max Lines and icon reach FFPlacePicker's button; null gives the rows' defaults
+    /// The agent's size, colours, text, Max Lines and icon reach FullPlacePicker's button; null gives the rows' defaults
     /// back.
     #[test]
     fn set_props_takes_flutter_names() {
@@ -258,28 +258,28 @@ mod tests {
         set(&mut p, json!({ "buttonWidth": "50%", "buttonHeight": 44, "fillColor": "Secondary", "buttonElevation": 2, "borderColor": "#FF5722", "borderWidth": 2,
             "borderRadius": 12, "text": "Where?", "themeStyle": "Body Medium", "maxLines": 1, "buttonIcon": "map", "iconSize": 20, "iconColor": "Primary",
             "iconPadding": [4, 0, 8, 0] })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FFPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async {{ \
-            safeSetState(() => _ffValues['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: FlutterFlowTheme.of(context).primary, size: 20.0), \
-            buttonOptions: FFButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: FlutterFlowTheme.of(context).secondary, \
-            textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async {{ \
+            safeSetState(() => _ffValues['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: AppTheme.of(context).primary, size: 20.0), \
+            buttonOptions: FullButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: AppTheme.of(context).secondary, \
+            textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
             width: 2.0), borderRadius: BorderRadius.circular(12.0), iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 8.0, 0.0), maxLines: 1)),")), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["buttonWidth"], &view["props"]["buttonIcon"]), (&json!("50%"), &json!("map")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "buttonIcon": "" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("defaultText: 'Where?', icon: null, buttonOptions:"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("defaultText: 'Where?', icon: null, buttonOptions:"));
         set(&mut p, json!({ "buttonWidth": null, "buttonHeight": null, "fillColor": null, "buttonElevation": null, "borderColor": null, "borderWidth": null, "borderRadius": null,
             "maxLines": null, "buttonIcon": null, "iconSize": null, "iconColor": null, "iconPadding": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("icon: Icon(Icons.place, color: FlutterFlowTheme.of(context).info, size: 16.0), buttonOptions: \
-            FFButtonOptions(width: 200.0, height: 40.0, color: FlutterFlowTheme.of(context).primary, textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: \
-            FlutterFlowTheme.of(context).info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("icon: Icon(Icons.place, color: AppTheme.of(context).info, size: 16.0), buttonOptions: \
+            FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, textStyle: AppTheme.of(context).bodyMedium.override(color: \
+            AppTheme.of(context).info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), \
             iconPadding: EdgeInsets.all(0.0))),"));
         let e = set(&mut p, json!({ "iconPadding": "wide" })).unwrap_err();
         assert!(e.contains("\"iconPadding\" can't be \"wide\""), "{e}");
     }
 
-    /// As the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): the button picks a place. FFPlacePicker
+    /// As the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): the button picks a place. FullPlacePicker
     /// takes the project's Google Maps API keys, keeps the place chosen as the widget's value (Widget State, a
     /// GooglePlace) and shows its name; it searches Google's Places API (New) over http. Without a key: a warning.
     #[test]
@@ -297,26 +297,26 @@ mod tests {
         assert_eq!(rules(&p), vec![(1, "Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places.".to_string())]);
         for (key, value) in [("maps.ios", "ios-key"), ("maps.android", " android-key "), ("maps.web", "web-'key")] { p.settings.insert(key.into(), value.into()); }
         assert!(rules(&p).is_empty());
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FFPlacePicker(iOSGoogleMapsApiKey: 'ios-key', androidGoogleMapsApiKey: 'android-key', webGoogleMapsApiKey: 'web-\\'key', \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: 'ios-key', androidGoogleMapsApiKey: 'android-key', webGoogleMapsApiKey: 'web-\\'key', \
             onSelect: (place) async {{ safeSetState(() => _ffValues['{id}'] = place); }}, defaultText: 'Select Location', icon: Icon(Icons.place, color: \
-            FlutterFlowTheme.of(context).info, size: 16.0), buttonOptions: FFButtonOptions(width: 200.0, height: 40.0, color: FlutterFlowTheme.of(context).primary, ")), "{code}");
+            AppTheme.of(context).info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, ")), "{code}");
         assert!(!code.contains("onPressed: () async {}"), "{code}");
         // The place is the widget's value: a GooglePlace read from `_ffValues`.
         assert_eq!(crate::variable_sources::value_type(Kind::PlacePicker), Some(crate::model::VarType::GooglePlace));
         assert!(code.contains(&format!("(_ffValues['{id}'] ?? null)")), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
-        assert!(widgets.contains("class FFPlacePicker extends StatefulWidget") && widgets.contains("class FFPlace {"), "{widgets}");
+        assert!(widgets.contains("class FullPlacePicker extends StatefulWidget") && widgets.contains("class Place {"), "{widgets}");
         assert!(widgets.contains("Uri.https('places.googleapis.com', '/v1/places:autocomplete')") && widgets.contains("'X-Goog-Api-Key': widget.apiKey"));
         assert!(widgets.contains("text: _selected ?? widget.defaultText, icon: widget.icon, options: widget.buttonOptions"));
-        assert!(widgets.contains("import 'package:http/http.dart' as http;\n") && widgets.contains("import '/flutter_flow/lat_lng.dart';\n"), "{widgets}");
+        assert!(widgets.contains("import 'package:http/http.dart' as http;\n") && widgets.contains("import '/core/lat_lng.dart';\n"), "{widgets}");
         // http without the API Call helper.
-        assert!(!widgets.contains("class FFApi "), "{widgets}");
+        assert!(!widgets.contains("class ApiClient "), "{widgets}");
         assert!(crate::codegen::pubspec(&p).text.contains("  http: ^1.2.2\n"));
     }
 
-    /// The ⚙ of Width and Height reach FFButtonOptions as doubles; an emptied Width is the row's 200; Text Align and Text
-    /// Overflow Replacement are FFButtonOptions' textAlign and textOverflow.
+    /// The ⚙ of Width and Height reach FullButtonOptions as doubles; an emptied Width is the row's 200; Text Align and Text
+    /// Overflow Replacement are FullButtonOptions' textAlign and textOverflow.
     #[test]
     fn size_variables_align_and_overflow_are_exported() {
         let mut p = Project::blank("Picker");
@@ -327,8 +327,8 @@ mod tests {
         *picker.props.text_align_mut() = crate::model::TextAlignment::Center;
         *picker.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         p.pages[0].root.children.push(picker);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("buttonOptions: FFButtonOptions(width: 200.0, height: (FFAppState().value).toDouble(), color:"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("buttonOptions: FullButtonOptions(width: 200.0, height: (AppState().value).toDouble(), color:"), "{code}");
         assert!(code.contains("iconPadding: EdgeInsets.all(0.0), textAlign: TextAlign.center, textOverflow: TextOverflow.ellipsis)),"), "{code}");
     }
 
@@ -343,10 +343,10 @@ mod tests {
         *picker.props.underline_mut() = true;
         picker.props.button_mut().strikethrough = true;
         p.pages[0].root.children.push(picker);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).info), elevation:"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).info), elevation:"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PlacePicker).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PlacePicker).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert!(["italic", "underline", "lineThrough"].iter().all(|k| !props.contains_key(*k)), "{props:?}");
         let names = crate::widgets::agent_names(Kind::PlacePicker);

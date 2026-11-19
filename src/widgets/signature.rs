@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Signature).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Signature).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["penColor"]["default"], json!("Primary Text"));
@@ -116,8 +116,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.pen_stroke_width(), n.props.height), (3.5, 200.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            ClipRect(child: Signature(controller: _ffSignatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: FlutterFlowTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            ClipRect(child: Signature(controller: _ffSignatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["penColor"], &view["props"]["backgroundColor"], &view["props"]["exportBackgroundColor"]), (&json!("#FF5722"), &json!(null), &json!("Primary")));
@@ -137,7 +137,7 @@ mod tests {
         percent.props.width = 80.0;
         percent.props.spec.insert("width_unit".into(), "%".into());
         p.pages[0].root.children = vec![fixed, percent, Node::new(Kind::Signature)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("height: 120.0, width: 300.0,)") && code.contains("height: 120.0, width: MediaQuery.sizeOf(context).width * 0.80,)"), "{code}");
         assert_eq!(code.matches("width: ").count(), 2, "{code}");
     }

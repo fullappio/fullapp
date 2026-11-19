@@ -115,12 +115,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Markdown).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Markdown).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["selectableText"]["default"], &props["data"]["bindable"]), (&json!(true), &json!("text")));
         assert!(props["data"]["default"].as_str().unwrap().starts_with("# Header 1"));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::HtmlView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::HtmlView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::HTML.props.len());
         assert_eq!((&props["html"]["type"], &props["html"]["bindable"]), (&json!("string"), &json!("text")));
@@ -136,7 +136,7 @@ mod tests {
         let set = |p: &mut Project, id: u64, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, md_id, json!({ "data": "**Hi**", "selectableText": false })).unwrap();
         set(&mut p, html_id, json!({ "html": "<b>Hi</b>" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("MarkdownBody(data: '**Hi**', selectable: false),") && code.contains("HtmlWidget('<b>Hi</b>'),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(md_id).unwrap());
         assert_eq!((&view["props"]["data"], &view["props"]["selectableText"]), (&json!("**Hi**"), &json!(false)));
@@ -161,7 +161,7 @@ mod tests {
         let mut md = Node::new(Kind::Markdown);
         bind(&mut md, "selectable", "flag", "Boolean");
         p.pages[0].root.children.push(md);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("selectable: FFAppState().flag)"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("selectable: AppState().flag)"), "{code}");
     }
 }

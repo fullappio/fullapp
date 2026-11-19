@@ -352,7 +352,7 @@ mod tests {
         assert!(!source.contains("needs its online service set up"), "the comment fallback is back");
         // Every page's code holds the form actions' writes.
         let actions_page = crate::codegen::page_file(&p, p.page(9500).unwrap()).text;
-        for expected in ["_ffValues['9401'] = ''; _ffValues['9401#']", "_ffValues['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_ffValues['9401#'] ?? 0}')", "ffAnimateTab('9403', 1);", "key: ffTabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: ffWalkthroughKey('9501'), child:", ":${ffBackendRefreshes['9405'] ?? 0}'"] {
+        for expected in ["_ffValues['9401'] = ''; _ffValues['9401#']", "_ffValues['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_ffValues['9401#'] ?? 0}')", "animateTab('9403', 1);", "key: tabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: walkthroughKey('9501'), child:", ":${backendRefreshes['9405'] ?? 0}'"] {
             assert!(actions_page.contains(expected), "{expected} missing");
         }
     }
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(code("insert_row"), "final insertedRow = await NotesTable().insert({'title': 'Hello'});");
         assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
         assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
-        assert!(code("simple_search").starts_with("final searchResults = TextSearch(FFAppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
+        assert!(code("simple_search").starts_with("final searchResults = TextSearch(AppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
         assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);\n}");
         let files = crate::codegen::all_files(&p);
         let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();

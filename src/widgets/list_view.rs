@@ -869,7 +869,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ListView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ListView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["separatorType"]["default"], json!("spacing"));
@@ -927,9 +927,9 @@ mod tests {
         assert_eq!((lv.reorderable, lv.drag_handle, lv.drag_component, lv.start_at_end), (true, DragHandle::Custom, grip, true));
         let lv = p.pages[0].root.find(eid).unwrap().props.list_view().clone();
         assert_eq!((lv.show_empty, lv.empty_kind.as_str(), lv.empty_height, lv.empty_center), (true, "Image", Some(80.0), true));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDividerWidget())),"), "{code}");
-        assert!(code.contains("return ReorderableListView.builder(") && code.contains("child: GripWidget(),") && code.contains("buildDefaultDragHandles: false,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),"), "{code}");
+        assert!(code.contains("return ReorderableListView.builder(") && code.contains("child: Grip(),") && code.contains("buildDefaultDragHandles: false,"), "{code}");
         assert!(code.contains(&format!("_ffStartAtEndApplied['{rid}'] = true;")) && code.contains(&format!("scrollController: _ffScrollControllers['{rid}'] ??= ScrollController(),")), "{code}");
         assert!(code.contains("return Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/e.png')));"), "{code}");
         assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 10.0, 0, 4.0),"), "{code}");
@@ -999,10 +999,10 @@ mod tests {
         call.params.insert("widget".into(), target.to_string());
         let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
         p.pages[0].root.children = vec![separated, reorderable, outer, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("SizedBox(width: null, height: (FFAppState().value).toDouble(), child: ItemDividerWidget())"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(width: null, height: (AppState().value).toDouble(), child: ItemDivider())"), "{code}");
         assert!(!code.contains("SizedBox(width: null, height: null, child:"), "{code}");
-        assert_eq!(code.matches("return NoItemsWidget();").count(), 2, "{code}");
+        assert_eq!(code.matches("return NoItems();").count(), 2, "{code}");
         assert!(code.contains("primary: true,"), "{code}");
     }
 }

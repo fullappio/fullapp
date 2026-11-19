@@ -603,10 +603,10 @@ mod component_parameter_tests {
         assert!(!runtime.constants.keys().any(|key|key.starts_with("component.")));
         assert_eq!(project,fixture);
         let expression=project.components[0].root.children[1].props.bindings["height"].dart(&project);
-        assert!(expression.contains("ffListItem(<int>[12, 24, 48], 1)"),"{expression}");
+        assert!(expression.contains("listItem(<int>[12, 24, 48], 1)"),"{expression}");
         let page=crate::codegen::page_file(&project,&project.pages[0]).text;
         assert!(page.contains("ParameterCardWidget(title: 'First component', cardWidth: 140.0)"),"{page}");
-        assert!(page.contains("FFAppState().caption"));
+        assert!(page.contains("AppState().caption"));
         let nested=crate::codegen::component_file(&project,&project.components[1]).text;
         assert!(nested.contains("widget.title"));
         assert!(nested.contains("import '/components/parameter_card_widget.dart';"));

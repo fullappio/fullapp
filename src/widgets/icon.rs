@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Icon).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Icon).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["icon"]["default"], serde_json::json!("arrow_back"));
@@ -108,7 +108,7 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.icon().as_str(), n.props.icon_size()), ("favorite", 32.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Icon(Icons.favorite, color: Color(0xFFFF5722), size: 32.0),"), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "size": "big" }) }).is_err());
     }

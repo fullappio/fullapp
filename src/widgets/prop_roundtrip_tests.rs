@@ -64,8 +64,8 @@ fn node_mut(p: &mut Project, id: u64) -> Option<&mut Node> {
 
 /// The code of the page or component holding widget `id` (a Tab, a span or a table header is written by its parent).
 fn owner_code(p: &Project, id: u64) -> String {
-    p.pages.iter().find(|pg| pg.root.find(id).is_some()).map(|pg| crate::codegen::page_file(p, pg).text)
-        .or_else(|| p.components.iter().find(|c| c.root.find(id).is_some()).map(|c| crate::codegen::component_file(p, c).text))
+    p.pages.iter().find(|pg| pg.root.find(id).is_some()).map(|pg| crate::codegen::widgets_page_file(p, pg).text)
+        .or_else(|| p.components.iter().find(|c| c.root.find(id).is_some()).map(|c| crate::codegen::widgets_component_file(p, c).text))
         .unwrap_or_default()
 }
 

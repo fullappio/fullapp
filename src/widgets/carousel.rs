@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Carousel).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Carousel).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["scrollDirection"]["default"], json!("horizontal"));
@@ -274,7 +274,7 @@ mod tests {
         let c = n.props.carousel();
         assert!(c.vertical && !c.loop_items && c.center_items && c.auto_play && c.replay);
         assert_eq!((c.initial_index, c.viewport_fraction, c.shrink_factor, c.auto_play_duration_ms, c.auto_play_delay_ms), (9, 0.8, 0.0, 1200, 3000));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["child: CarouselSlider(", &format!("carouselController: _ffCarouselControllers['{id}'] ??= CarouselSliderController(),"), "initialPage: 2,", "viewportFraction: 0.8,",
             "disableCenter: false,", "enlargeCenterPage: false,", "enlargeFactor: 0,", "enableInfiniteScroll: false,", "scrollDirection: Axis.vertical,", "autoPlay: true,",
             "autoPlayAnimationDuration: Duration(milliseconds: 1200), autoPlayInterval: Duration(milliseconds: (1200 + 3000)), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: false,"] {
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!((&view["props"]["disableCenter"], &view["props"]["pauseAutoPlayInFiniteScroll"], &view["props"]["activePage"]), (&json!(false), &json!(false), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("carousel") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, id, json!({ "autoPlay": false })).unwrap();
-        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("autoPlayAnimationDuration"));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("autoPlayAnimationDuration"));
         for (prop, wrong, message) in [("scrollDirection", json!("up"), "\"scrollDirection\" is one of horizontal, vertical"), ("initialPage", json!(-1), "\"initialPage\" can't be -1"),
             ("disableCenter", json!("yes"), "\"disableCenter\" can't be \"yes\""), ("autoPlayDelay", json!(1.5), "\"autoPlayDelay\" can't be 1.5")] {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();
@@ -306,10 +306,10 @@ mod tests {
             carousel.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         p.pages[0].root.children.push(carousel);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["viewportFraction: (FFAppState().value).toDouble(),", "disableCenter: !(FFAppState().flag),", "enlargeCenterPage: (FFAppState().value) != 0,",
-            "enlargeFactor: (FFAppState().value).toDouble(),", "autoPlay: FFAppState().flag,",
-            "autoPlayAnimationDuration: Duration(milliseconds: (FFAppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((FFAppState().count).toInt() + (FFAppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["viewportFraction: (AppState().value).toDouble(),", "disableCenter: !(AppState().flag),", "enlargeCenterPage: (AppState().value) != 0,",
+            "enlargeFactor: (AppState().value).toDouble(),", "autoPlay: AppState().flag,",
+            "autoPlayAnimationDuration: Duration(milliseconds: (AppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((AppState().count).toInt() + (AppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
     }

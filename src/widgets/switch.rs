@@ -211,14 +211,14 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Switch).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Switch).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["activeColor"]["default"], json!("Primary"));
         assert_eq!(props["inactiveThumbColor"]["bindable"], json!("inactive_thumb"));
         assert_eq!(props["platformType"]["default"], json!("adaptive"));
         assert_eq!(props["disabledInactiveThumbColor"]["default"], serde_json::Value::Null);
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SwitchListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::SwitchListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LIST_TILE.props.len());
         assert_eq!(props["activeThumbColor"]["default"], json!("Alternate"));
@@ -238,8 +238,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form().platform_android, n.props.form().disabled_colors[2].clone()), (true, crate::model::ColorRef::theme("Alternate")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("Switch(value: (_ffValues['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : null) : (states.contains(WidgetState.selected) ? FlutterFlowTheme.of(context).secondary : Color(0xFF112233))), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : FlutterFlowTheme.of(context).alternate) : (states.contains(WidgetState.selected) ? FlutterFlowTheme.of(context).primary : FlutterFlowTheme.of(context).alternate))),");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("Switch(value: (_ffValues['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : null) : (states.contains(WidgetState.selected) ? AppTheme.of(context).secondary : Color(0xFF112233))), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : AppTheme.of(context).alternate) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : AppTheme.of(context).alternate))),");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "platformType": "ios" }) }).is_err());
     }
@@ -255,8 +255,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile().radius, n.props.list_tile().content_padding), (Some([12.0; 4]), Some([16.0, 0.0, 16.0, 0.0])));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Material(color: Colors.transparent, child:\n            SwitchListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Wi-Fi', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),\n              subtitle: Text('Connected', style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontStyle: FontStyle.italic)),\n              tileColor: FlutterFlowTheme.of(context).secondaryBackground,\n              activeThumbColor: FlutterFlowTheme.of(context).primary,\n              activeTrackColor: FlutterFlowTheme.of(context).primary,\n              inactiveTrackColor: FlutterFlowTheme.of(context).alternate,\n              dense: false,\n              controlAffinity: ListTileControlAffinity.trailing,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),\n            )),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            Material(color: Colors.transparent, child:\n            SwitchListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Wi-Fi', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),\n              subtitle: Text('Connected', style: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).secondaryText, fontStyle: FontStyle.italic)),\n              tileColor: AppTheme.of(context).secondaryBackground,\n              activeThumbColor: AppTheme.of(context).primary,\n              activeTrackColor: AppTheme.of(context).primary,\n              inactiveTrackColor: AppTheme.of(context).alternate,\n              dense: false,\n              controlAffinity: ListTileControlAffinity.trailing,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!(12.0));

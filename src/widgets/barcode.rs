@@ -253,8 +253,8 @@ mod tests {
         let mut v = crate::model::project_to_value(&p);
         let data_of = |v: &Value| {
             let opened = crate::model::project_from_json(&v.to_string()).unwrap();
-            assert!(!opened.settings.contains_key(crate::codegen::OLD_CODE_STYLE_SETTING));
-            let code = crate::codegen::page_file(&opened, &opened.pages[0]).text;
+            if v["format_version"] == json!(6) { assert!(!opened.settings.contains_key(crate::codegen::OLD_CODE_STYLE_SETTING)); }
+            let code = crate::codegen::widgets_page_file(&opened, &opened.pages[0]).text;
             ["https://fullapp.dev", "https://flutterflow.io/", "'typed'", "'OLD-DATA'"].map(|d| code.matches(d).count())
         };
         assert_eq!(data_of(&v), [1, 0, 1, 1]);
@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Barcode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Barcode).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["barcode1D"]["choices"].as_array().unwrap().len(), 7);
@@ -285,16 +285,16 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "dimensions": "1D", "barcode1D": "ean13", "data": "4006381333931", "barcodeWidth": "50%", "barcodeHeight": 80,
             "foregroundColor": "#123456", "backgroundColor": "Primary", "drawText": false })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("BarcodeWidget(barcode: Barcode.ean13(), data: '4006381333931', width: MediaQuery.sizeOf(context).width * 0.50, height: 80.0, \
-            color: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).primary, drawText: false),"), "{code}");
+            color: Color(0xFF123456), backgroundColor: AppTheme.of(context).primary, drawText: false),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("type1").map(String::as_str), stored.spec.get("w_unit").map(String::as_str)), (Some("EAN-13"), Some("%")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["barcode1D"], &view["props"]["barcodeWidth"], &view["props"]["barcodeHeight"]), (&json!("ean13"), &json!("50%"), &json!(80)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "dimensions": null, "barcode2D": "aztec", "barcodeWidth": "inf", "barcodeHeight": null, "foregroundColor": "", "backgroundColor": null, "drawText": null })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("BarcodeWidget(barcode: Barcode.aztec(), data: '4006381333931', width: double.infinity, height: 200.0, color: Colors.black, \
             backgroundColor: Color(0x00000000), drawText: true),"), "{code}");
         assert!(!p.pages[0].root.find(id).unwrap().props.spec.contains_key("w_unit"));
@@ -321,9 +321,9 @@ mod tests {
         let mut old = Node::new(Kind::Barcode);
         *old.props.text_mut() = "OLD-DATA".into();
         p.pages[0].root.children = vec![Node::new(Kind::Barcode), bound, old];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0,"), "{code}");
-        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: FFAppState().name, width: 200.0,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0,"), "{code}");
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: AppState().name, width: 200.0,"), "{code}");
         assert!(code.contains("data: 'OLD-DATA',") && !code.contains("123456789012"), "{code}");
     }
 
@@ -344,8 +344,8 @@ mod tests {
         let mut emptied = Node::new(Kind::Barcode);
         emptied.props.spec.insert("w".into(), "".into());
         p.pages[0].root.children = vec![bound, emptied];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(),"), "{code}");
-        assert!(code.contains("data: 'https://flutterflow.io/', height: 200.0,") && !code.contains("width: 0.0"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("width: (AppState().value).toDouble(), height: (AppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("data: 'https://fullapp.dev', height: 200.0,") && !code.contains("width: 0.0"), "{code}");
     }
 }

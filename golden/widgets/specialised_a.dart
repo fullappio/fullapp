@@ -1,32 +1,32 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/components/special_card_widget.dart';
-import '/flutter_flow/flutter_flow_focusable_action_detector.dart';
-import '/flutter_flow/flutter_flow_styled_border.dart';
+import '/components/special_card.dart';
+import '/core/widgets/full_focus_indicator.dart';
+import '/core/widgets/full_styled_border.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, dynamic> _ffValues = {'82041': ''};
@@ -35,11 +35,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, dynamic> _ffEventSubscriptions = {};
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
+  final Map<String, FullTimerController> _ffTimerControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -50,7 +50,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -58,8 +58,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -67,11 +65,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -84,36 +82,34 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
-            LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
-            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: FlutterFlowTheme.of(context).titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: FlutterFlowTheme.of(context).accent4),
-            CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
-            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
-            CircularPercentIndicator(percent: (FFAppState().value).toDouble(), radius: (FFAppState().value) / 2, lineWidth: (FFAppState().value).toDouble(), animation: FFAppState().flag, animateFromLastPercent: true, startAngle: FFAppState().value, center: Text(FFAppState().name, style: FlutterFlowTheme.of(context).headlineSmall.override(fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble())), progressColor: FFAppState().tint, backgroundColor: FFAppState().tint),
-            LinearPercentIndicator(percent: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble(), animation: FFAppState().flag, animateFromLastPercent: true, center: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FFAppState().tint, backgroundColor: FFAppState().tint, barRadius: Radius.circular((FFAppState().value).toDouble() / 2), padding: EdgeInsets.zero),
-            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8101'] ??= FlutterFlowTimerController()),
-            FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _ffTimerControllers['8102'] ??= FlutterFlowTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _ffTimerControllers['8103'] ??= FlutterFlowTimerController()),
-            FFButtonWidget(
+            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
+            LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: Color(0xFF123456), backgroundColor: AppTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
+            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: AppTheme.of(context).titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: AppTheme.of(context).accent4),
+            CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
+            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
+            CircularPercentIndicator(percent: (AppState().value).toDouble(), radius: (AppState().value) / 2, lineWidth: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, startAngle: AppState().value, center: Text(AppState().name, style: AppTheme.of(context).headlineSmall.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())), progressColor: AppState().tint, backgroundColor: AppState().tint),
+            LinearPercentIndicator(percent: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, center: Text((AppState().count).toString(), style: AppTheme.of(context).headlineSmall), progressColor: AppState().tint, backgroundColor: AppState().tint, barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),
+            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8101'] ??= FullTimerController()),
+            FullTimer(initialTime: 90500, style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _ffTimerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _ffTimerControllers['8103'] ??= FullTimerController()),
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 _ffTimerControllers['8101']?.start();
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+              backgroundColor: AppTheme.of(context).secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -123,14 +119,14 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               showDuration: const Duration(milliseconds: 1500),
               child:
                 Text('Hover me',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+              backgroundColor: AppTheme.of(context).secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -141,7 +137,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: const SizedBox(),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('It\'s here', style: FlutterFlowTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('It\'s here', style: AppTheme.of(context).bodyLarge)),
               triggerMode: TooltipTriggerMode.longPress,
               preferredDirection: AxisDirection.up,
               backgroundColor: Color(0xFF123456),
@@ -154,15 +150,15 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               showDuration: const Duration(milliseconds: 3000),
               child:
                 Text('Press',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             
 enableFeedback: true,
 ),
-            FFTooltipOnFocus(builder: (tooltipController) =>
+            FullTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),
               triggerMode: TooltipTriggerMode.manual,
               preferredDirection: AxisDirection.down,
               backgroundColor: Colors.black87,
@@ -183,38 +179,38 @@ safeSetState(() { _ffValues['82041'] = v; });
                   obscureText: false,
                   decoration: InputDecoration(
                     labelText: 'Label here...',
-                    labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    labelStyle: AppTheme.of(context).labelMedium,
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     filled: true,
-                    fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    fillColor: AppTheme.of(context).secondaryBackground,
                   ),
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(FFAppState().name, style: FlutterFlowTheme.of(context).bodyLarge.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppState().name, style: AppTheme.of(context).bodyLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble()))),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: FFAppState().tint,
-              elevation: (FFAppState().value).toDouble(),
-              borderRadius: BorderRadius.circular((FFAppState().value).toDouble()),
-              offset: (FFAppState().value).toDouble(),
-              tailBaseWidth: (FFAppState().value).toDouble(),
-              tailLength: (FFAppState().value).toDouble(),
-              waitDuration: Duration(milliseconds: (FFAppState().value).toInt()),
-              showDuration: Duration(milliseconds: (FFAppState().value).toInt()),
+              backgroundColor: AppState().tint,
+              elevation: (AppState().value).toDouble(),
+              borderRadius: BorderRadius.circular((AppState().value).toDouble()),
+              offset: (AppState().value).toDouble(),
+              tailBaseWidth: (AppState().value).toDouble(),
+              tailLength: (AppState().value).toDouble(),
+              waitDuration: Duration(milliseconds: (AppState().value).toInt()),
+              showDuration: Duration(milliseconds: (AppState().value).toInt()),
               child:
                 Text('Bound',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((AppState().count).toString(), style: AppTheme.of(context).bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+              backgroundColor: AppTheme.of(context).secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -224,18 +220,18 @@ safeSetState(() { _ffValues['82041'] = v; });
               showDuration: const Duration(milliseconds: 1500),
               child: const SizedBox(),
             ),
-            FFFocusIndicator(
+            FullFocusIndicator(
               onTap: () async {
                 context.safePop();
               },
-              border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),
+              border: Border.all(color: AppTheme.of(context).primary, width: 2.0),
               borderRadius: BorderRadius.circular(8.0),
               child:
               AlignedTooltip(
-                content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),
+                content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
                 triggerMode: TooltipTriggerMode.tap,
                 preferredDirection: AxisDirection.down,
-                backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+                backgroundColor: AppTheme.of(context).secondaryBackground,
                 elevation: 4.0,
                 borderRadius: BorderRadius.circular(8.0),
                 offset: 4.0,
@@ -245,7 +241,7 @@ safeSetState(() { _ffValues['82041'] = v; });
                 showDuration: const Duration(milliseconds: 1500),
                 child:
                   Text('Tap',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
               ),
             ),
@@ -256,7 +252,7 @@ safeSetState(() { _ffValues['82041'] = v; });
                     width: 100.0,
                     height: 100.0,
                     decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).secondaryBackground,
+                      color: AppTheme.of(context).secondaryBackground,
                     ),
                   ),
                 ][0],
@@ -269,11 +265,11 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Wide',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
-            AspectRatio(aspectRatio: (FFAppState().value).toDouble(),
+            AspectRatio(aspectRatio: (AppState().value).toDouble(),
               child:
                 const SizedBox(),
             ),
@@ -281,13 +277,13 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Blurred',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
             [
               Text('Clear',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
             ][0],
             ClipRRect(borderRadius: BorderRadius.circular(12.0), child: BackdropFilter(
@@ -296,26 +292,26 @@ safeSetState(() { _ffValues['82041'] = v; });
                 child:
                   [
                     Text('Frosted',
-                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                     ),
                   ][0],
               ),
             )),
             ClipRRect(borderRadius: BorderRadius.circular(0.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-              child: Container(color: FlutterFlowTheme.of(context).primary,
+              child: Container(color: AppTheme.of(context).primary,
                 child:
                   const SizedBox(),
               ),
             )),
-            ClipRRect(borderRadius: BorderRadius.circular((FFAppState().value).toDouble()), child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: (FFAppState().value).toDouble(), sigmaY: (FFAppState().value).toDouble()),
-              child: Container(color: FFAppState().tint,
+            ClipRRect(borderRadius: BorderRadius.circular((AppState().value).toDouble()), child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: (AppState().value).toDouble()),
+              child: Container(color: AppState().tint,
                 child:
                   const SizedBox(),
               ),
             )),
-            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: (FFAppState().value).toDouble(), sigmaY: 0.5),
+            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: 0.5),
               child:
                 const SizedBox(),
             ),
@@ -323,7 +319,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -331,7 +327,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -339,7 +335,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -347,7 +343,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -355,7 +351,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -363,7 +359,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -371,7 +367,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -379,15 +375,15 @@ safeSetState(() { _ffValues['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
-            Transform.translate(offset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()),
+            Transform.translate(offset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()),
               child:
                 [
                   Text('Moved',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),

@@ -1,12 +1,12 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/components/pages_card_widget.dart';
+import '/components/pages_card.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -14,18 +14,18 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, dynamic> _ffValues = {};
@@ -39,7 +39,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -51,7 +51,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -59,8 +59,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -68,11 +66,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -102,7 +100,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text('First',
-                                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                               ),
                             ],
                           ),
@@ -137,8 +135,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -253,7 +251,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                           radius: 2.0,
                           dotWidth: 12.0,
                           dotHeight: 6.0,
-                          dotColor: FlutterFlowTheme.of(context).secondary,
+                          dotColor: AppTheme.of(context).secondary,
                           activeDotColor: Color(0xFF123456),
                           paintStyle: PaintingStyle.stroke,
                         ),
@@ -314,8 +312,8 @@ safeSetState(() { _ffValues['7004'] = value; });
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -326,13 +324,13 @@ safeSetState(() { _ffValues['7004'] = value; });
             ),
             Expanded(flex: 1, child:
               Container(
-                width: (FFAppState().value).toDouble(),
-                height: (FFAppState().value).toDouble(),
+                width: (AppState().value).toDouble(),
+                height: (AppState().value).toDouble(),
                 child: Stack(
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),
+                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -361,14 +359,14 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),
+                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _ffPageControllers['7005']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
-                        effect: (FFAppState().value) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().value).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().value).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill),
+                        effect: (AppState().value) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill),
                       ),
                     )),
                   ],
@@ -444,8 +442,8 @@ safeSetState(() { _ffValues['7004'] = value; });
                                           radius: 8.0,
                                           dotWidth: 8.0,
                                           dotHeight: 8.0,
-                                          dotColor: FlutterFlowTheme.of(context).accent1,
-                                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                                          dotColor: AppTheme.of(context).accent1,
+                                          activeDotColor: AppTheme.of(context).primary,
                                           paintStyle: PaintingStyle.fill,
                                         ),
                                       ),
@@ -479,8 +477,8 @@ safeSetState(() { _ffValues['7004'] = value; });
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -517,8 +515,8 @@ safeSetState(() { _ffValues['7004'] = value; });
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -539,7 +537,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                         scrollDirection: Axis.horizontal,
                         children:
                           (() {
-                            final items7009 = ((FFAppState().items) as List? ?? const []);
+                            final items7009 = ((AppState().items) as List? ?? const []);
                             return List<Widget>.generate(items7009.length, (itemIndex) {
                               // ignore: unused_local_variable
                               final item = items7009[itemIndex];
@@ -559,7 +557,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
                         controller: _ffPageControllers['7009'] ??= PageController(initialPage: 0),
-                        count: (((FFAppState().items) as List? ?? const [])).length,
+                        count: (((AppState().items) as List? ?? const [])).length,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _ffPageControllers['7009']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
@@ -570,8 +568,8 @@ safeSetState(() { _ffValues['7004'] = value; });
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -725,8 +723,8 @@ disableGesture: true,
               ),
             ),
             Container(
-              width: (FFAppState().value).toDouble(),
-              height: (FFAppState().value).toDouble(),
+              width: (AppState().value).toDouble(),
+              height: (AppState().value).toDouble(),
               child: CarouselSlider(
                 items:
                   [
@@ -749,14 +747,14 @@ disableGesture: true,
                 carouselController: _ffCarouselControllers['7105'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
-                  viewportFraction: (FFAppState().value).toDouble(),
-                  disableCenter: !(FFAppState().flag),
-                  enlargeCenterPage: (FFAppState().value) != 0,
-                  enlargeFactor: (FFAppState().value).toDouble(),
+                  viewportFraction: (AppState().value).toDouble(),
+                  disableCenter: !(AppState().flag),
+                  enlargeCenterPage: (AppState().value) != 0,
+                  enlargeFactor: (AppState().value).toDouble(),
                   enableInfiniteScroll: true,
                   scrollDirection: Axis.horizontal,
-                  autoPlay: FFAppState().flag,
-                  autoPlayAnimationDuration: Duration(milliseconds: (FFAppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((FFAppState().count).toInt() + (FFAppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,
+                  autoPlay: AppState().flag,
+                  autoPlayAnimationDuration: Duration(milliseconds: (AppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((AppState().count).toInt() + (AppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,
                 ),
               ),
             ),
@@ -766,7 +764,7 @@ disableGesture: true,
               child: CarouselSlider(
                 items:
                   (() {
-                    final items7106 = ((FFAppState().items) as List? ?? const []);
+                    final items7106 = ((AppState().items) as List? ?? const []);
                     return List<Widget>.generate(items7106.length, (itemIndex) {
                       // ignore: unused_local_variable
                       final item = items7106[itemIndex];
@@ -815,7 +813,7 @@ disableGesture: true,
                 child: ExpandableNotifier(
                   controller: _ffExpandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
                   child: ExpandablePanel(
-                    header: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
+                    header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),
                     expanded: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -839,17 +837,17 @@ disableGesture: true,
               Container(
                 width: 240.0,
                 height: 120.0,
-                color: FlutterFlowTheme.of(context).primary,
+                color: AppTheme.of(context).primary,
                 child: ExpandableNotifier(
                   controller: _ffExpandableControllers['7202'] ??= ExpandableController(initialExpanded: true),
                   child: ExpandablePanel(
-                    header: Text('It\'s here', style: FlutterFlowTheme.of(context).titleMedium),
+                    header: Text('It\'s here', style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),
                     expanded: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Text('Body',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                         ),
                         Column(
                           mainAxisSize: MainAxisSize.max,
@@ -882,13 +880,13 @@ maintainState: true,
                 child: ExpandableNotifier(
                   controller: _ffExpandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
                   child: ExpandablePanel(
-                    header: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
+                    header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),
                     expanded: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Text('Body',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                         ),
                       ],
                     ),
@@ -907,12 +905,12 @@ maintainState: true,
             ),
             Expanded(flex: 1, child:
               Container(
-                width: (FFAppState().value).toDouble(),
-                color: FFAppState().tint,
+                width: (AppState().value).toDouble(),
+                color: AppState().tint,
                 child: ExpandableNotifier(
-                  controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: FFAppState().flag),
+                  controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: AppState().flag),
                   child: ExpandablePanel(
-                    header: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium),
+                    header: Text(AppState().name, style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),
                     expanded: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -921,14 +919,14 @@ maintainState: true,
                     ),
                     theme: ExpandableThemeData(
                       tapHeaderToExpand: true,
-                      tapBodyToExpand: FFAppState().flag,
+                      tapBodyToExpand: AppState().flag,
                       tapBodyToCollapse: false,
                       headerAlignment: ExpandablePanelHeaderAlignment.center,
-                      hasIcon: FFAppState().flag,
+                      hasIcon: AppState().flag,
                       expandIcon: Icons.expand_more,
                       collapseIcon: Icons.expand_less,
-                      iconSize: (FFAppState().value).toDouble(),
-                      iconColor: FFAppState().tint,
+                      iconSize: (AppState().value).toDouble(),
+                      iconColor: AppState().tint,
                     ),
                   ),
                 ),
@@ -940,38 +938,38 @@ maintainState: true,
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primaryBackground,
+                      color: AppTheme.of(context).primaryBackground,
                     ),
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
                     alignment: AlignmentDirectional(-1.0, 0.0),
                     child:
                       Text('Header',
-                        style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
                       ),
                   ),
                 ][0],
               content: Column(mainAxisSize: MainAxisSize.min, children:
                 [
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 1', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 1', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 2', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 2', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 3', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 3', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -985,39 +983,39 @@ maintainState: true,
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primaryBackground,
+                      color: AppTheme.of(context).primaryBackground,
                     ),
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
                     alignment: AlignmentDirectional(-1.0, 0.0),
                     child:
                       Text('Header',
-                        style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
                       ),
                   ),
                 ][0],
               content: Column(mainAxisSize: MainAxisSize.min, children:
                 [
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 1', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 1', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
-                  if (FFAppState().flag)
+                  if (AppState().flag)
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 2', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 2', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 3', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 3', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -1041,13 +1039,13 @@ reverse: true,
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primaryBackground,
+                      color: AppTheme.of(context).primaryBackground,
                     ),
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
                     alignment: AlignmentDirectional(-1.0, 0.0),
                     child:
                       Text('Header',
-                        style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
                       ),
                   ),
                 ][0],
@@ -1056,44 +1054,44 @@ reverse: true,
                 ],
               ),
             ),
-            StickyHeader(overlapHeaders: FFAppState().flag,
+            StickyHeader(overlapHeaders: AppState().flag,
               header:
                 [
                   Container(
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primaryBackground,
+                      color: AppTheme.of(context).primaryBackground,
                     ),
                     padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
                     alignment: AlignmentDirectional(-1.0, 0.0),
                     child:
                       Text('Header',
-                        style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
                       ),
                   ),
                 ][0],
               content: Column(mainAxisSize: MainAxisSize.min, children:
                 [
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 1', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 1', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 2', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 2', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
                   Material(color: Colors.transparent, child: ListTile(
-                    title: Text('Item 3', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Item 3', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),

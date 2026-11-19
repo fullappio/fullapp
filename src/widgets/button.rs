@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Button).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Button).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["text"]["default"], serde_json::json!("Button"));
@@ -519,8 +519,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.padding, n.props.button().icon_trailing, n.props.button().hover_elevation), ([24.0, 8.0, 24.0, 8.0], true, Some(4.0)));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "FFButtonWidget(\n              onPressed: () async {\n                context.safePop();\n              },\n              text: 'Pay',\n              icon: Icon(Icons.star, size: 18.0),\n              showLoadingIndicator: false,\n              options: FFButtonOptions(\n                iconColor: Color(0xFF112233),\n                iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0),\n                iconAlignment: IconAlignment.end,\n                disabledColor: FlutterFlowTheme.of(context).alternate,\n                hoverColor: Color(0xFF445566),\n                hoverBorderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.0),\n                hoverElevation: 4.0,\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(24.0, 8.0, 24.0, 8.0),\n                color: FlutterFlowTheme.of(context).secondary,\n                textStyle: FlutterFlowTheme.of(context).bodyLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontWeight: FontWeight.w700, fontSize: 16.0, fontStyle: FontStyle.italic),\n                elevation: 2.0,\n                borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.5),\n                borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(0.0)),\n              ),\n            ),";
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = "SizedBox(height: 40.0, child: ElevatedButton.icon(\n              onPressed: () async {\n                context.safePop();\n              },\n              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.of(context).secondary, foregroundColor: AppTheme.of(context).primaryText, disabledBackgroundColor: AppTheme.of(context).alternate, elevation: 2.0, padding: EdgeInsetsDirectional.fromSTEB(24.0, 8.0, 24.0, 8.0), shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(0.0)), side: BorderSide(color: AppTheme.of(context).primary, width: 1.5))).copyWith(\n                overlayColor: WidgetStatePropertyAll(Color(0xFF445566)),\n                side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? BorderSide(color: AppTheme.of(context).primary, width: 1.0) : BorderSide(color: AppTheme.of(context).primary, width: 1.5)),\n                elevation: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? 4.0 : 2.0),\n              ),\n              icon: Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0), child: Icon(Icons.star, color: Color(0xFF112233), size: 18.0)),\n              iconAlignment: IconAlignment.end,\n              label: Text('Pay', style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w700, fontSize: 16.0, fontStyle: FontStyle.italic)),\n            )),";
         assert!(code.contains(expected), "{code}");
         // The agent reads back what it wrote.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -540,22 +540,20 @@ mod tests {
         *light.props.bold_mut() = true;
         light.props.button_mut().font_weight = 300;
         p.pages[0].root.children.extend([bold, light]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600),"), "{code}");
-        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600)),"), "{code}");
+        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300)),"), "{code}");
     }
 
-    /// Text Overflow Replacement is the button text's overflow (FFButtonOptions' textOverflow, which the helper's
-    /// Text takes).
+    /// Text Overflow Replacement is the button text's overflow (the Text's `overflow`; FullButtonOptions' textOverflow
+    /// in the Place Picker's button).
     #[test]
     fn text_overflow_is_exported() {
         let mut p = Project::blank("Button");
         let mut button = Node::new(Kind::Button);
         *button.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         p.pages[0].root.children.push(button);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("override(color: Color(0xFFFFFFFF)),\n                textOverflow: TextOverflow.ellipsis,\n"), "{code}");
-        let helper = crate::codegen::all_files(&p).into_iter().find(|f| f.path.ends_with("flutter_flow_widgets.dart")).unwrap().text;
-        assert!(helper.contains("final TextOverflow? textOverflow;") && helper.contains("overflow: options.textOverflow"), "{helper}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)), overflow: TextOverflow.ellipsis),"), "{code}");
     }
 }

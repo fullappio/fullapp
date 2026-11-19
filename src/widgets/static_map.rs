@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::StaticMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::StaticMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["mapStyle"]["choices"], &props["apiKey"]["bindable"]), (&json!(["light", "dark", "streets", "outdoors", "satellite"]), &json!("key")));
@@ -227,17 +227,17 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "apiKey": "pk.abc", "lat": 48.856613, "lng": 2.352222, "mapStyle": "streets", "zoom": 14, "tilt": 30, "rotation": 45, "markerColor": "#FF0000",
             "borderRadius": 12, "fit": "contain", "cached": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/\
             pin-s+ff0000(2.352222,48.856613)/2.352222,48.856613,14,45,30/300x300@2x?access_token=pk.abc', width: 300.0, height: 300.0, fit: BoxFit.contain)),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["markerColor"], &view["props"]["lat"]), (&json!("#FF0000"), &json!(48.856613)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "markerUrl": "https://example.com/pin.png" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("/static/url-https%3A%2F%2Fexample.com%2Fpin.png(2.352222,48.856613)/2.352222,48.856613,"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("/static/url-https%3A%2F%2Fexample.com%2Fpin.png(2.352222,48.856613)/2.352222,48.856613,"));
         set(&mut p, json!({ "apiKey": null, "lat": null, "lng": null, "mapStyle": null, "zoom": null, "tilt": null, "rotation": null, "markerColor": null, "markerUrl": null,
             "borderRadius": null, "fit": null, "cached": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://api.mapbox.com/\
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://api.mapbox.com/\
             styles/v1/mapbox/light-v11/static/-79.891704,9.341465,12,0,0/300x300@2x?access_token=', width: 300.0, height: 300.0, fit: BoxFit.cover)),"));
         let e = set(&mut p, json!({ "lat": "north" })).unwrap_err();
         assert!(e.contains("\"lat\" can't be \"north\""), "{e}");
@@ -262,13 +262,13 @@ mod tests {
         bind(&mut url, "marker_url", "token");
         url.props.spec.insert("key".into(), "pk".into());
         p.pages[0].root.children.extend([map, plain, url]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-s+${(FFAppState().tint).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}\
-            (-79.891704,${FFAppState().value})/-79.891704,${FFAppState().value},${FFAppState().value},${FFAppState().value},${FFAppState().value}/\
-            ${(MediaQuery.sizeOf(context).width * 0.80).clamp(1, 1280).toInt()}x${((FFAppState().value).toDouble()).clamp(1, 1280).toInt()}@2x?access_token=${FFAppState().token}', \
-            width: MediaQuery.sizeOf(context).width * 0.80, height: (FFAppState().value).toDouble(), fit: BoxFit.cover)),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-s+${(AppState().tint).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}\
+            (-79.891704,${AppState().value})/-79.891704,${AppState().value},${AppState().value},${AppState().value},${AppState().value}/\
+            ${(MediaQuery.sizeOf(context).width * 0.80).clamp(1, 1280).toInt()}x${((AppState().value).toDouble()).clamp(1, 1280).toInt()}@2x?access_token=${AppState().token}', \
+            width: MediaQuery.sizeOf(context).width * 0.80, height: (AppState().value).toDouble(), fit: BoxFit.cover)),"), "{code}");
         assert!(code.contains("static/-79.891704,9.341465,12,0,0/${MediaQuery.sizeOf(context).width.clamp(1, 1280).toInt()}x300@2x?access_token=', width: double.infinity, height: 300.0,"), "{code}");
-        assert!(code.contains("static/url-${Uri.encodeComponent((FFAppState().token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
+        assert!(code.contains("static/url-${Uri.encodeComponent((AppState().token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
         let issues: Vec<_> = p.pages[0].root.children.iter().map(|n| super::rules(&p, n).len()).collect();
         assert_eq!(issues, [0, 1, 0]);
     }

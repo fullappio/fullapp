@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GridView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::GridView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["crossAxisCount"]["default"], json!(2));
@@ -270,7 +270,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.columns(), n.props.spacing(), n.props.form().main_spacing, n.props.aspect()), (3, 4.5, Some(6.0), 1.5));
         assert_eq!((n.props.list_view().start_spacing, n.props.list_view().end_spacing), (Some(16.0), Some(8.0)));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
         assert!(code.contains("gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4.5, mainAxisSpacing: 6.0, childAspectRatio: 1.50),"), "{code}");
         // The agent reads back what it wrote; the stored fields the props hold aren't shown again.
@@ -282,11 +282,11 @@ mod tests {
         // Null: the main spacing follows the cross one again.
         set(&mut p, json!({ "mainAxisSpacing": null })).unwrap();
         assert_eq!(p.pages[0].root.find(id).unwrap().props.form().main_spacing, None);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("crossAxisSpacing: 4.5, mainAxisSpacing: 4.5,"), "{code}");
         // An Additional Properties field set beside the props still goes into the grid.
         p.pages[0].root.find_mut(id).unwrap().inspector.widget_fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, "NeverScrollableScrollPhysics"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("physics: const NeverScrollableScrollPhysics(),"), "{code}");
         let e = set(&mut p, json!({ "crossAxisCount": "three" })).unwrap_err();
         assert!(e.contains("\"crossAxisCount\" can't be \"three\""), "{e}");
@@ -302,8 +302,8 @@ mod tests {
         grid.props.list_view_mut().end_spacing = Some(8.0);
         grid.props.bindings.insert("scroll_horizontal".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(grid);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("padding: (FFAppState().flag) ? EdgeInsets.fromLTRB(16.0, 0, 8.0, 0) : EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
-        assert!(code.contains("scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("padding: (AppState().flag) ? EdgeInsets.fromLTRB(16.0, 0, 8.0, 0) : EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
+        assert!(code.contains("scrollDirection: (AppState().flag) ? Axis.horizontal : Axis.vertical,"), "{code}");
     }
 }

@@ -1,0 +1,21 @@
+            const _InCardCard(),
+            const _PaddedCard(),
+            Card(
+              clipBehavior: Clip.antiAliasWithSaveLayer,
+              color: tint,
+              elevation: (value).toDouble(),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((value).toDouble())),
+            ),
+            const _CornerCard(),
+            const _HoverMeTooltip(),
+            const _Tooltip(),
+            const _RichText2(),
+            const _RichText3(),
+            const Column(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(),
+              ],
+            ),

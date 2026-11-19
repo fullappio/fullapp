@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Slider).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Slider).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!(5.0));
@@ -187,11 +187,11 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.value(), n.props.form().step, n.props.form().decimals), (2.5, Some(0.5), 1));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = format!("Slider.adaptive(min: -5.0, max: 20.0, value: ((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 50, label: (((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5)).toStringAsFixed(1), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}),");
         assert!(code.contains(&expected), "{code}");
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "disabled": true }) }).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("onChanged: null)"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("onChanged: null)"));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "decimals": -1 }) }).is_err());
     }
 
@@ -203,7 +203,7 @@ mod tests {
         let mut p = Project::blank("Bugs");
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         p.pages[0].root.children = nodes;
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
     /// With Round Value, onChanged rounds the value, keeps it, then runs the On Selected / On Changed actions (bug:
@@ -227,7 +227,7 @@ mod tests {
         bind(&mut slider, "value");
         let id = slider.id;
         let code = bug_code(vec![slider]);
-        assert!(code.contains(&format!("value: ((_ffValues['{id}'] as num?)?.toDouble() ?? (FFAppState().value).toDouble()),")), "{code}");
+        assert!(code.contains(&format!("value: ((_ffValues['{id}'] as num?)?.toDouble() ?? (AppState().value).toDouble()),")), "{code}");
     }
 
     /// With Step Size, the divisions come from the limits' variables when they have some (bug: from the panel's
@@ -238,7 +238,7 @@ mod tests {
         slider.props.form_mut().step = Some(0.5);
         bind(&mut slider, "max");
         let code = bug_code(vec![slider]);
-        assert!(code.contains("divisions: (((FFAppState().value).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
+        assert!(code.contains("divisions: (((AppState().value).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
     }
 }
 

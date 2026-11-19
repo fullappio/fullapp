@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CountController).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CountController).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["count"]["default"], json!(0.0));
@@ -283,8 +283,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.step(), n.props.form().count_min, n.props.radius()), (2.0, Some(1.0), 12.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FlutterFlowCountController(count: (_ffValues['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _ffValues['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: AppTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FullCountController(count: (_ffValues['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _ffValues['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: AppTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "minimum": "one" }) }).is_err());
     }
@@ -294,7 +294,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
         p.pages[0].root.children = nodes;
-        (crate::codegen::page_file(&p, &p.pages[0]).text, crate::codegen::widgets_file(&p).text)
+        (crate::codegen::widgets_page_file(&p, &p.pages[0]).text, crate::codegen::widgets_file(&p).text)
     }
 
     /// The ⚙ of Border Color and Elevation are exported (bug: shown and saved, never exported).
@@ -305,7 +305,7 @@ mod tests {
             counter.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         let (code, _) = bug_code(vec![counter]);
-        assert!(code.contains("border: Border.all(color: FFAppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (FFAppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (FFAppState().value).toDouble()))]"), "{code}");
+        assert!(code.contains("border: Border.all(color: AppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (AppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (AppState().value).toDouble()))]"), "{code}");
     }
 
     /// Text Align and Text Overflow Replacement of Count Text Style are exported (bug: shown and saved, never
@@ -321,7 +321,7 @@ mod tests {
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): `Container(width, height, decoration)` › FlutterFlowCountController
+/// `code()` lowered (conception § 3.5, step 6): `Container(width, height, decoration)` › FullCountController
 /// as flutter_flow_widgets.dart builds it: `Padding(contentPadding)` › `Row(min, [IconButton, Text(count),
 /// IconButton])`. An IconButton is 48 × 48 on a phone (Material 3, `_InputPadding`), its icon drawn by `paint`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

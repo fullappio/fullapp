@@ -251,14 +251,14 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::MuxBroadcast).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::MuxBroadcast).unwrap();
         assert_eq!(schema["props"].as_object().unwrap().len(), 0, "{schema}");
-        assert!(schema["description"].as_str().unwrap().contains("FFEmbed"), "{schema}");
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AdBanner).unwrap();
+        assert!(schema["description"].as_str().unwrap().contains("FullEmbed"), "{schema}");
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AdBanner).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::AD_PROPS.len(), "{schema}");
         assert!(props.contains_key("iOSAdUnitID") && props.contains_key("androidAdUnitID"), "{schema}");
-        assert!(schema["description"].as_str().unwrap().contains("FlutterFlowAdBanner"), "{schema}");
+        assert!(schema["description"].as_str().unwrap().contains("FullAdBanner"), "{schema}");
     }
 
     /// The agent's height reaches the broadcast's stand-in and the banner (its width too), the banner its ad unit
@@ -272,11 +272,11 @@ mod tests {
         let set = |p: &mut Project, id: u64, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, mux_id, json!({ "height": 300.0 })).unwrap();
         set(&mut p, ad_id, json!({ "height": 90.0, "width": 320.0, "width_mode": "Fixed" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFEmbed(kind: 'Live broadcast', url: '', height: 300.0),") && code.contains("FlutterFlowAdBanner(width: 320.0, height: 90.0, showsTestAd: true),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullEmbed(kind: 'Live broadcast', url: '', height: 300.0),") && code.contains("FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true),"), "{code}");
         set(&mut p, ad_id, json!({ "iOSAdUnitID": "ca-app-pub-1/2", "androidAdUnitID": "ca-app-pub-1/3" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FlutterFlowAdBanner(width: 320.0, height: 90.0, showsTestAd: true, iOSAdUnitID: 'ca-app-pub-1/2', androidAdUnitID: 'ca-app-pub-1/3'),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true, iOSAdUnitID: 'ca-app-pub-1/2', androidAdUnitID: 'ca-app-pub-1/3'),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(ad_id).unwrap());
         assert_eq!((&view["props"]["iOSAdUnitID"], &view["props"]["androidAdUnitID"]), (&json!("ca-app-pub-1/2"), &json!("ca-app-pub-1/3")), "{view}");
         assert!(set(&mut p, ad_id, json!({ "adUnitId": "x" })).is_err());
@@ -292,10 +292,10 @@ mod tests {
         fill.props.height_mode = SizeMode::Fill;
         unset.props.height_mode = SizeMode::Auto;
         p.pages[0].root.children.extend([fill, unset, Node::new(Kind::AdBanner)]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFEmbed(kind: 'Live broadcast', url: '', height: double.infinity),"), "{code}");
-        assert!(code.contains("AspectRatio(aspectRatio: 16 / 9, child: FFEmbed(kind: 'Live broadcast', url: '', height: null)),"), "{code}");
-        assert!(code.contains("FlutterFlowAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullEmbed(kind: 'Live broadcast', url: '', height: double.infinity),"), "{code}");
+        assert!(code.contains("AspectRatio(aspectRatio: 16 / 9, child: FullEmbed(kind: 'Live broadcast', url: '', height: null)),"), "{code}");
+        assert!(code.contains("FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),"), "{code}");
     }
 
     /// A project with AdMob set up and a banner with its Android unit (bug « AdBanner » of PLAN_MIGRATION.md: the
@@ -312,26 +312,26 @@ mod tests {
         (p, id)
     }
 
-    /// The banner is google_mobile_ads' as the original's: FlutterFlowAdBanner with its test ads, the package, the
+    /// The banner is google_mobile_ads' as the original's: FullAdBanner with its test ads, the package, the
     /// helper in flutter_flow_widgets.dart, the SDK started in main.dart with the request configuration; a project
     /// without a banner has none of it.
     #[test]
     fn ad_banner_exports_a_google_mobile_ads_banner() {
         let (mut p, _) = admob_project();
-        let page = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(page.contains("FlutterFlowAdBanner(width: double.infinity, height: 50.0, showsTestAd: true, androidAdUnitID: 'ca-app-pub-9/10'),") && !page.contains("FFEmbed"), "{page}");
+        let page = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(page.contains("FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true, androidAdUnitID: 'ca-app-pub-9/10'),") && !page.contains("FullEmbed"), "{page}");
         let widgets = crate::codegen::widgets_file(&p).text;
-        assert!(widgets.contains("import 'package:google_mobile_ads/google_mobile_ads.dart';\n") && widgets.contains("class FlutterFlowAdBanner extends StatefulWidget"), "{widgets}");
-        assert!(widgets.contains("'ca-app-pub-3940256099942544/6300978111'") && widgets.contains("void ffAdMobInitialize("), "{widgets}");
+        assert!(widgets.contains("import 'package:google_mobile_ads/google_mobile_ads.dart';\n") && widgets.contains("class FullAdBanner extends StatefulWidget"), "{widgets}");
+        assert!(widgets.contains("'ca-app-pub-3940256099942544/6300978111'") && widgets.contains("void adMobInitialize("), "{widgets}");
         assert!(crate::codegen::pubspec(&p).text.contains("\n  google_mobile_ads: 8.0.0\n"));
         let main = crate::codegen::main_file(&p).text;
-        assert!(main.contains("import 'flutter_flow/flutter_flow_widgets.dart' show ffAdMobInitialize;\n") && main.contains("  WidgetsFlutterBinding.ensureInitialized();\n  ffAdMobInitialize();\n"), "{main}");
+        assert!(main.contains("import 'core/widgets.dart' show adMobInitialize;\n") && main.contains("  WidgetsFlutterBinding.ensureInitialized();\n  adMobInitialize();\n"), "{main}");
         // Test ads off: the widget's own units; the request configuration of the settings.
         for (key, value) in [("admob.test_ads", "false"), ("admob.child_directed", "true"), ("admob.content_rating", "PG")] {
             p.settings.insert(key.into(), value.into());
         }
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("showsTestAd: false, androidAdUnitID: 'ca-app-pub-9/10'),"));
-        assert!(crate::codegen::main_file(&p).text.contains("  ffAdMobInitialize(childDirected: true, maxAdContentRating: 'PG');\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("showsTestAd: false, androidAdUnitID: 'ca-app-pub-9/10'),"));
+        assert!(crate::codegen::main_file(&p).text.contains("  adMobInitialize(childDirected: true, maxAdContentRating: 'PG');\n"));
         p.pages[0].root.children.clear();
         assert!(!crate::codegen::widgets_file(&p).text.contains("google_mobile_ads") && !crate::codegen::pubspec(&p).text.contains("google_mobile_ads"));
         assert!(!crate::codegen::main_file(&p).text.contains("AdMob"));

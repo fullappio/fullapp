@@ -1,14 +1,14 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/components/product_card_widget.dart';
-import '/components/empty_badge_widget.dart';
-import '/components/shell_widget.dart';
+import '/components/product_card.dart';
+import '/components/empty_badge.dart';
+import '/components/shell.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -16,18 +16,18 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, FocusNode> _ffFocus = {};
@@ -39,7 +39,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -50,7 +50,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -58,8 +58,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -67,11 +65,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -104,7 +102,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               },
               child:
               Container(width: 220.0, height: 100.0, child:
-                custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: FFAppState().name, stars: FFAppState().count, ratio: 0.0, enabled: false, note: null, labels: [],
+                custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: AppState().name, stars: AppState().count, ratio: 0.0, enabled: false, note: null, labels: [],
                   onRate: null,
                   onClear: () async {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -120,8 +118,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             ),
             custom_widgets.Blank(width: 220.0, height: 100.0),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
-              Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble(), child:
-                custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble()),
+              Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble(), child:
+                custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble()),
               ),
             ),
             custom_widgets.Blank(width: 220.0, height: null),
@@ -134,15 +132,15 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             Container(width: null, height: null, child:
               const SizedBox.shrink(), // Missing custom widget definition
             ),
-            ProductCardWidget(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
+            ProductCard(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Padding(padding: EdgeInsets.all(4.0), child:
-              ProductCardWidget(title: 'Lamp', price: 24.9, count: FFAppState().count, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              ProductCard(title: 'Lamp', price: 24.9, count: AppState().count, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ), onBuy: null),
             ),
             const SizedBox.shrink() /* Missing component 9999 */,
-            EmptyBadgeWidget(),
-            ProductCardWidget(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
+            EmptyBadge(),
+            ProductCard(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Expanded(flex: 1, child:
               Container(
                 width: double.infinity,
@@ -192,8 +190,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
+                          dotColor: AppTheme.of(context).accent1,
+                          activeDotColor: AppTheme.of(context).primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -211,11 +209,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: FlutterFlowTheme.of(context).primaryText,
-                        unselectedLabelColor: FlutterFlowTheme.of(context).secondaryText,
-                        labelStyle: FlutterFlowTheme.of(context).titleMedium,
-                        unselectedLabelStyle: FlutterFlowTheme.of(context).titleMedium,
-                        indicatorColor: FlutterFlowTheme.of(context).primary,
+                        labelColor: AppTheme.of(context).primaryText,
+                        unselectedLabelColor: AppTheme.of(context).secondaryText,
+                        labelStyle: AppTheme.of(context).titleMedium,
+                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
+                        indicatorColor: AppTheme.of(context).primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -312,7 +310,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             Container(),
             Padding(padding: EdgeInsets.all(2.0), child:
               Text('In a slot',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
             ),
           ],

@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Transform).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Transform).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["transformType"]["choices"], json!(["rotate", "scale", "translate"]));
@@ -180,7 +180,7 @@ mod tests {
         p.pages[0].root.children.push(transform);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "transformType": "scale", "scale": 1.5, "alignment": "bottomRight", "implicitAnimation": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("AnimatedScale(scale: 1.50, duration: const Duration(milliseconds: 300), alignment: Alignment.bottomRight,\n"), "{code}");
         let spec = &p.pages[0].root.find(id).unwrap().props.spec;
         assert_eq!((spec.get("type").map(String::as_str), spec.get("origin").map(String::as_str)), (Some("Scale"), Some("Bottom Right")));
@@ -188,9 +188,9 @@ mod tests {
         assert_eq!((&view["props"]["transformType"], &view["props"]["scale"], &view["props"]["alignment"]), (&json!("scale"), &json!(1.5), &json!("bottomRight")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "transformType": "Rotate", "angleDegrees": 90, "implicitAnimation": null, "alignment": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Transform.rotate(angle: 1.57080,\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Transform.rotate(angle: 1.57080,\n"));
         set(&mut p, json!({ "transformType": "translate", "dx": 12, "dy": -4 })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"));
         let e = set(&mut p, json!({ "transformType": "skew" })).unwrap_err();
         assert!(e.contains("\"transformType\" is one of rotate, scale, translate"), "{e}");
     }
@@ -208,10 +208,10 @@ mod tests {
             n
         };
         p.pages[0].root.children = vec![transform("Rotate", "rotate", false), transform("Rotate", "rotate", true), transform("Scale", "scale", false), transform("Scale", "scale", true)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Transform.rotate(angle: (FFAppState().value).toDouble() * 3.141592653589793 / 180,\n"), "{code}");
-        assert!(code.contains("AnimatedRotation(turns: (FFAppState().value).toDouble() / 360, duration: const Duration(milliseconds: 300),\n"), "{code}");
-        assert!(code.contains("Transform.scale(scale: (FFAppState().value).toDouble(),\n"), "{code}");
-        assert!(code.contains("AnimatedScale(scale: (FFAppState().value).toDouble(), duration: const Duration(milliseconds: 300),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Transform.rotate(angle: (AppState().value).toDouble() * 3.141592653589793 / 180,\n"), "{code}");
+        assert!(code.contains("AnimatedRotation(turns: (AppState().value).toDouble() / 360, duration: const Duration(milliseconds: 300),\n"), "{code}");
+        assert!(code.contains("Transform.scale(scale: (AppState().value).toDouble(),\n"), "{code}");
+        assert!(code.contains("AnimatedScale(scale: (AppState().value).toDouble(), duration: const Duration(milliseconds: 300),\n"), "{code}");
     }
 }

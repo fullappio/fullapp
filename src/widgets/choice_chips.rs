@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChoiceChips).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ChoiceChips).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialOption"]["default"], json!("Option 1"));
@@ -307,8 +307,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.chips().alignment.as_str(), n.props.chips().row_spacing, n.props.spec.get("option_icons").map(String::as_str)), ("Space Between", None, Some("today\n")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FlutterFlowChoiceChips(options: [ChipData('Day', Icons.today), ChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: ChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info, fontWeight: FontWeight.w600)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            FullChoiceChips(options: [FullChipData('Day', Icons.today), FullChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: FullChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["alignment"], &view["props"]["optionIcons"], &view["props"]["rowSpacing"]), (&json!("spaceBetween"), &json!(["today", ""]), &json!(null)));
@@ -324,12 +324,12 @@ mod tests {
         chips.props.chips_mut().row_spacing = None;
         chips.props.bindings.insert("spacing".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
         p.pages[0].root.children.push(chips);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("chipSpacing: (FFAppState().value).toDouble(), rowSpacing: (FFAppState().value).toDouble(),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("chipSpacing: (AppState().value).toDouble(), rowSpacing: (AppState().value).toDouble(),"), "{code}");
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FlutterFlowChoiceChips as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullChoiceChips as flutter_flow_widgets.dart builds it,
 /// `Wrap(spacing: chipSpacing, runSpacing: rowSpacing, alignment)` of ChoiceChips; a chip is RawChip's
 /// `ConstrainedBox(min 48 × 48 on a phone)` › `Center(widthFactor: 1, heightFactor: 1)` › Material / Ink (its colour
 /// and shape) › `_RenderChip` (Material 3: padding 8, the style's labelPadding) › the label (`labelLarge` merged

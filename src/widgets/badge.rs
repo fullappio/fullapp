@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Badge).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Badge).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["text"]["default"], serde_json::json!("1"));
@@ -217,8 +217,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form().badge_start, n.props.form().badge_padding, n.props.padding), (true, [4.0, 2.0, 4.0, 2.0], [1.0; 4]));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Padding(padding: EdgeInsets.all(1.0), child:\n              badges.Badge(badgeContent: Text('99+', style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 11.0)), showBadge: false, shape: badges.BadgeShape.circle, badgeColor: Color(0xFFE53935), elevation: 4.0, padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Padding(padding: EdgeInsets.all(1.0), child:\n              badges.Badge(badgeContent: Text('99+', style: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).primaryText, fontSize: 11.0)), showBadge: false, shape: badges.BadgeShape.circle, badgeColor: Color(0xFFE53935), elevation: 4.0, padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "bottomEnd" }) }).is_err());
     }
 
@@ -234,15 +234,15 @@ mod tests {
         badge.props.form_mut().badge_start = true;
         badge.props.bindings.insert("elevation".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "lift", "ty": "Double" })).unwrap());
         p.pages[0].root.children = vec![Node::new(Kind::Badge), badge];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("import 'package:badges/badges.dart' as badges;\nimport 'package:flutter/material.dart';"), "{code}");
-        assert!(code.contains("badges.Badge(badgeContent: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: FlutterFlowTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
-        assert!(code.contains("elevation: (FFAppState().lift).toDouble(), padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: false),"), "{code}");
+        assert!(code.contains("badges.Badge(badgeContent: Text('1', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: AppTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
+        assert!(code.contains("elevation: (AppState().lift).toDouble(), padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: false),"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("  badges: 2.0.2\n"));
         let mut c = Project::blank("Badge");
         c.components.push(crate::model::Component { id: crate::model::new_id(), name: "Tag".into(), root: Node::new(Kind::Column) });
         c.components[0].root.children.push(Node::new(Kind::Badge));
-        let component = crate::codegen::component_file(&c, &c.components[0]).text;
+        let component = crate::codegen::widgets_component_file(&c, &c.components[0]).text;
         assert!(component.contains("import 'package:badges/badges.dart' as badges;\nimport 'package:flutter/material.dart';") && component.contains("badges.Badge(badgeContent:"), "{component}");
     }
 
@@ -256,8 +256,8 @@ mod tests {
         *badge.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         badge.children.push(Node::new(Kind::Icon));
         p.pages[0].root.children.push(badge);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("badgeContent: Text('1', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: FlutterFlowTheme.of(context).titleSmall"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("badgeContent: Text('1', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: AppTheme.of(context).titleSmall"), "{code}");
         assert!(code.contains("toAnimate: true,\n              child:\n                Icon("), "{code}");
     }
 }

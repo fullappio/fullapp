@@ -1152,7 +1152,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Chart).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Chart).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["chartType"]["choices"], &props["moreSeries"]["type"], &props["values"]["bindable"], &props["chartWidth"]["bindable"], &props["xAxisTitleFontWeight"]["choices"][6]),
@@ -1160,7 +1160,7 @@ mod tests {
     }
 
     fn chart_code(p: &Project) -> String {
-        let page = crate::codegen::page_file(p, &p.pages[0]).text;
+        let page = crate::codegen::widgets_page_file(p, &p.pages[0]).text;
         page.lines().find(|l| l.trim_start().starts_with("Container(width:")).unwrap_or_default().trim().to_string()
     }
 
@@ -1181,22 +1181,22 @@ mod tests {
             "xAxisTitleOverflow": "ellipsis", "xAxisTitleShadows": "1,1,2", "yAxisShowTitles": true, "yAxisInterval": 5, "yAxisReservedSize": 40,
             "yAxisLabelColor": "Primary", "yAxisLabelStyle": "Label Small" })).unwrap();
         assert_eq!(chart_code(&p), "Container(width: MediaQuery.sizeOf(context).width * 0.80, height: double.infinity, color: null, child: Stack(children: [\
-            LineChart(LineChartData(minX: 0.0, maxY: 10.5, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: true), \
+            LineChart(LineChartData(minX: 0.0, maxY: 10.5, backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: true), \
             borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: \
-            FlutterFlowTheme.of(context).bodyMedium.override(fontSize: 16.0, fontWeight: FontWeight.w700, shadows: [Shadow(color: Color(0x40000000), offset: \
+            AppTheme.of(context).bodyMedium.override(fontSize: 16.0, fontWeight: FontWeight.w700, shadows: [Shadow(color: Color(0x40000000), offset: \
             Offset(1.0, 1.0), blurRadius: 2.0)]), textAlign: TextAlign.end, overflow: TextOverflow.ellipsis), axisNameSize: 28.0, sideTitles: const \
             SideTitles(showTitles: false)), leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 5.0, reservedSize: 40.0, getTitlesWidget: \
-            (value, meta) => Text(meta.formattedValue, style: FlutterFlowTheme.of(context).labelSmall.override(color: FlutterFlowTheme.of(context).primary)))), \
+            (value, meta) => Text(meta.formattedValue, style: AppTheme.of(context).labelSmall.override(color: AppTheme.of(context).primary)))), \
             topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), \
             lineBarsData: [LineChartBarData(spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)], isCurved: false, preventCurveOverShooting: true, color: Color(0xFF123456), \
-            barWidth: 3.0, dashArray: [6, 4], dotData: FlDotData(show: true), belowBarData: BarAreaData(show: false, color: FlutterFlowTheme.of(context).tertiary)), \
-            LineChartBarData(spots: [FlSpot(0, 5.00), FlSpot(1, 6.00)], isCurved: false, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).secondary, \
+            barWidth: 3.0, dashArray: [6, 4], dotData: FlDotData(show: true), belowBarData: BarAreaData(show: false, color: AppTheme.of(context).tertiary)), \
+            LineChartBarData(spots: [FlSpot(0, 5.00), FlSpot(1, 6.00)], isCurved: false, preventCurveOverShooting: false, color: AppTheme.of(context).secondary, \
             barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: Color(0xFF00FF00)))])), \
             Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: \
             BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: \
             CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: Color(0xFF123456)), Padding(padding: const \
             EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))]), Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: \
-            FlutterFlowTheme.of(context).secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B'))])])))])),");
+            AppTheme.of(context).secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B'))])])))])),");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["moreSeries"], &view["props"]["chartWidth"], &view["props"]["seriesCount"]),
             (&json!([{ "values": "5, 6", "legendName": "B", "lineColor": "Secondary", "isCurved": false, "fillBelowLine": true, "belowBarColor": "#00FF00" }]), &json!("80%"), &json!(2)));
@@ -1209,10 +1209,10 @@ mod tests {
         set(&mut p, Value::Object(names)).unwrap();
         assert!(p.pages[0].root.find(id).unwrap().props.spec.is_empty());
         assert_eq!(chart_code(&p), "Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), \
-            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const \
+            backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const \
             FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), \
-            FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: \
-            FlDotData(show: false), belowBarData: BarAreaData(show: true, color: FlutterFlowTheme.of(context).accent1))]))),");
+            FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: AppTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: \
+            FlDotData(show: false), belowBarData: BarAreaData(show: true, color: AppTheme.of(context).accent1))]))),");
         let e = set(&mut p, json!({ "moreSeries": [{ "color": "Primary" }] })).unwrap_err();
         assert!(e.contains("\"moreSeries\" has no \"color\" (series 2)"), "{e}");
         let e = set(&mut p, json!({ "moreSeries": [{ "isCurved": 3 }] })).unwrap_err();
@@ -1246,19 +1246,19 @@ mod tests {
             emptied.props.spec.insert(key.into(), value.into());
         }
         p.pages[0].root.children.extend([chart, emptied]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let heading = p.theme.heading_font.clone();
-        assert!(code.contains("Container(width: (FFAppState().value).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
-        assert!(code.contains("gridData: FlGridData(show: FFAppState().flag),") && code.contains("preventCurveOverShooting: FFAppState().flag,")
-            && code.contains("barWidth: (FFAppState().value).toDouble(),") && code.contains("child: Text(FFAppState().name))"), "{code}");
-        assert!(code.contains(&format!("axisNameWidget: Text(FFAppState().name, style: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble(), \
-            fontFamily: '{heading}')), axisNameSize: (FFAppState().value).toDouble() + 12.0,")), "{code}");
-        assert!(code.contains("SideTitles(showTitles: true, interval: (FFAppState().value).toDouble(), reservedSize: (FFAppState().value).toDouble(), getTitlesWidget: (value, meta) => \
-            Text(meta.formattedValue, style: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble()), textAlign: TextAlign.center))"), "{code}");
+        assert!(code.contains("Container(width: (AppState().value).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
+        assert!(code.contains("gridData: FlGridData(show: AppState().flag),") && code.contains("preventCurveOverShooting: AppState().flag,")
+            && code.contains("barWidth: (AppState().value).toDouble(),") && code.contains("child: Text(AppState().name))"), "{code}");
+        assert!(code.contains(&format!("axisNameWidget: Text(AppState().name, style: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble(), \
+            fontFamily: '{heading}')), axisNameSize: (AppState().value).toDouble() + 12.0,")), "{code}");
+        assert!(code.contains("SideTitles(showTitles: true, interval: (AppState().value).toDouble(), reservedSize: (AppState().value).toDouble(), getTitlesWidget: (value, meta) => \
+            Text(meta.formattedValue, style: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble()), textAlign: TextAlign.center))"), "{code}");
         assert!(code.contains("Container(width: 370.0, height: 230.0, color: null, child: LineChart("), "{code}");
         let size = p.theme.style("Body Medium").size + 12.0;
-        assert!(code.contains(&format!("axisNameWidget: Text('Month', style: FlutterFlowTheme.of(context).bodyMedium.override()), axisNameSize: {size:.1}, sideTitles: \
-            SideTitles(showTitles: true, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: FlutterFlowTheme.of(context).bodyMedium.override()))),")), "{code}");
+        assert!(code.contains(&format!("axisNameWidget: Text('Month', style: AppTheme.of(context).bodyMedium.override()), axisNameSize: {size:.1}, sideTitles: \
+            SideTitles(showTitles: true, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: AppTheme.of(context).bodyMedium.override()))),")), "{code}");
     }
 
     /// A bar chart draws a rod per series at each point, with its bounds and Enable Tooltip; a pie labels its slices and
@@ -1273,17 +1273,17 @@ mod tests {
         let mut pie = Node::new(Kind::Chart);
         for (key, value) in [("type", "Pie"), ("values", "1, 2.5"), ("series", "2"), ("legend_on", "true"), ("legend", "A"), ("legend@1", "B")] { pie.props.spec.insert(key.into(), value.into()); }
         p.pages[0].root.children.extend([bar, pie]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("BarChart(BarChartData(maxY: 9.0, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("BarChart(BarChartData(maxY: 9.0, backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), \
             borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 1.00, \
-            color: FlutterFlowTheme.of(context).primary, width: 12.0), BarChartRodData(toY: 3.00, color: Color(0xFF00FF00), width: 12.0)]), BarChartGroupData(x: 1, barRods: \
-            [BarChartRodData(toY: 2.00, color: FlutterFlowTheme.of(context).primary, width: 12.0), BarChartRodData(toY: 4.00, color: Color(0xFF00FF00), width: 12.0)]), \
+            color: AppTheme.of(context).primary, width: 12.0), BarChartRodData(toY: 3.00, color: Color(0xFF00FF00), width: 12.0)]), BarChartGroupData(x: 1, barRods: \
+            [BarChartRodData(toY: 2.00, color: AppTheme.of(context).primary, width: 12.0), BarChartRodData(toY: 4.00, color: Color(0xFF00FF00), width: 12.0)]), \
             BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 5.00, color: Color(0xFF00FF00), width: 12.0)])]))"), "{code}");
         assert!(code.contains("PieChart(PieChartData(pieTouchData: PieTouchData(enabled: false), sections: [PieChartSectionData(value: 1.00, color: \
-            FlutterFlowTheme.of(context).primary.withAlpha(255), title: '1'), PieChartSectionData(value: 2.50, color: FlutterFlowTheme.of(context).primary.withAlpha(225), \
+            AppTheme.of(context).primary.withAlpha(255), title: '1'), PieChartSectionData(value: 2.50, color: AppTheme.of(context).primary.withAlpha(225), \
             title: '2.5')])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: \
             Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: \
-            MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: FlutterFlowTheme.of(context).primary), Padding(padding: const \
+            MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: AppTheme.of(context).primary), Padding(padding: const \
             EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))])])))])),"), "{code}");
     }
 

@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SwipeableStack).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::SwipeableStack).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["direction"]["choices"], json!(["all", "horizontal", "vertical"]));
@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(props["cardPadding"]["type"], json!("object"));
     }
 
-    /// The agent's settings reach FFSwipeableStack; null gives the rows' defaults back.
+    /// The agent's settings reach FullSwipeableStack; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Swipe");
@@ -216,18 +216,18 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "loop": true, "direction": "vertical", "displayCount": 4.6, "nextCardScale": 0.75, "threshold": 0.25, "maxAngle": 15, "backCardOffsetX": 2,
             "backCardOffsetY": -6, "cardPadding": [1, 2, 3, 4], "activePage": 2 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 5, nextCardScale: 0.75, maxAngle: 15.0, threshold: 0.25, backCardOffset: const Offset(2.0, -6.0), \
-            cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), controller: _ffSwipeableStackControllers['{id}'] ??= FFSwipeableStackController(), children:\n")), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 5, nextCardScale: 0.75, maxAngle: 15.0, threshold: 0.25, backCardOffset: const Offset(2.0, -6.0), \
+            cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), controller: _ffSwipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")), "{code}");
         let spec = &p.pages[0].root.find(id).unwrap().props.spec;
         assert_eq!((spec.get("direction").map(String::as_str), spec.get("card_pad").map(String::as_str), spec.get("active_page").map(String::as_str)), (Some("Vertical"), Some("1,2,3,4"), Some("2")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["cardPadding"], &view["props"]["activePage"]), (&json!("vertical"), &json!([1, 2, 3, 4]), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "loop": null, "direction": null, "displayCount": null, "nextCardScale": null, "threshold": null, "maxAngle": null, "backCardOffsetX": null, "backCardOffsetY": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, \
             backCardOffset: const Offset(0.0, 40.0), cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), \
-            controller: _ffSwipeableStackControllers['{id}'] ??= FFSwipeableStackController(), children:\n")));
+            controller: _ffSwipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
         assert!(e.contains("\"direction\" is one of all, horizontal, vertical"), "{e}");
     }
@@ -249,15 +249,15 @@ mod tests {
         let action = |kind: &str, a: &str| { let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap()); c.params.insert("widget".into(), "7731".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("swipeable_stack", "Swipe Right"), action("swipeable_stack", "Undo"), action("clear_swipeable_stack", "")] });
         p.pages[0].root.children = vec![stack, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("displayCount: (FFAppState().value).round(), nextCardScale: 0.90, maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), \
-            backCardOffset: Offset(0.0, (FFAppState().value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
-            controller: _ffSwipeableStackControllers['7731'] ??= FFSwipeableStackController(), children:"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("displayCount: (AppState().value).round(), nextCardScale: 0.90, maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), \
+            backCardOffset: Offset(0.0, (AppState().value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
+            controller: _ffSwipeableStackControllers['7731'] ??= FullSwipeableStackController(), children:"), "{code}");
         for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_ffSwipeableStackControllers['7731']?.{method}();")), "{code}"); }
         assert!(!code.contains("needs its online service"), "{code}");
     }
 
-    /// The preview's drag moves the top card and turns it as FFSwipeableStack does (`Transform.translate(drag) ›
+    /// The preview's drag moves the top card and turns it as FullSwipeableStack does (`Transform.translate(drag) ›
     /// Transform.rotate((drag.dx / w).clamp(-1, 1) × maxAngle)`, `w` the LayoutBuilder's width); the cards behind stay.
     #[test]
     fn the_dragged_card_follows_the_pointer() {

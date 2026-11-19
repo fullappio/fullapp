@@ -342,12 +342,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::LottieAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::LottieAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LOTTIE.props.len());
         assert_eq!(props["fit"]["choices"].as_array().unwrap().len(), 7);
         assert_eq!((&props["animate"]["default"], &props["animate"]["bindable"]), (&Value::Null, &json!("auto")));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RiveAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::RiveAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::RIVE.props.len());
         assert_eq!((&props["animations"]["type"], &props["animationType"]["choices"]), (&json!("object"), &json!(["once", "loop"])));
@@ -363,7 +363,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "source": "asset", "path": "assets/hi.json", "animate": false, "repeat": false, "frameRate": 30, "animationWidth": 120,
             "animationHeight": "25%", "fit": "scaleDown" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Lottie.asset('assets/hi.json', width: 120.0, height: MediaQuery.sizeOf(context).height * 0.25, fit: BoxFit.scaleDown, animate: false, \
             repeat: false, frameRate: FrameRate(30.0)),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!((&view["props"]["repeat"], &view["props"]["animationHeight"], &view["props"]["source"]), (&json!(false), &json!("25%"), &json!("asset")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "source": null, "path": null, "animate": null, "repeat": true, "frameRate": null, "animationWidth": null, "animationHeight": null, "fit": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', \
             width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),"));
         let e = set(&mut p, json!({ "repeat": 2 })).unwrap_err();
         assert!(e.contains("\"repeat\" can't be 2"), "{e}");
@@ -388,7 +388,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "source": "asset", "path": "assets/hero.riv", "artboard": "Hero", "animations": ["Intro", "Idle"], "animationType": "loop",
             "animationWidth": "inf", "animationHeight": 90, "fit": "fitWidth", "previewAnimations": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("Container(width: double.infinity, height: 90.0, child: RiveAnimation.asset('assets/hero.riv', artboard: 'Hero', fit: BoxFit.fitWidth, \
             controllers: _ffRiveControllers['{id}'] ??= [SimpleAnimation('Intro', autoplay: true), SimpleAnimation('Idle', autoplay: true)])),")), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
@@ -396,7 +396,7 @@ mod tests {
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["animations"], &view["props"]["animationWidth"], &view["props"]["previewAnimations"]), (&json!(["Intro", "Idle"]), &json!("inf"), &json!(true)));
         set(&mut p, json!({ "source": null, "path": null, "artboard": "", "animations": [], "animationWidth": null, "animationHeight": null, "fit": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Container(width: 150.0, height: 130.0, child: RiveAnimation.network(\
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Container(width: 150.0, height: 130.0, child: RiveAnimation.network(\
             'https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', fit: BoxFit.cover)),"));
         let e = set(&mut p, json!({ "animations": [1] })).unwrap_err();
         assert!(e.contains("\"animations\" can't be"), "{e}");
@@ -422,9 +422,9 @@ mod tests {
         bind(&mut rive, "h", "value", "Double");
         rive.props.spec.insert("w".into(), " ".into());
         p.pages[0].root.children = vec![lottie, rive];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Lottie.network(FFAppState().name, width: (FFAppState().value).toDouble(), fit: BoxFit.contain,"), "{code}");
-        assert!(code.contains("Container(height: (FFAppState().value).toDouble(), child: RiveAnimation.network(FFAppState().name,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Lottie.network(AppState().name, width: (AppState().value).toDouble(), fit: BoxFit.contain,"), "{code}");
+        assert!(code.contains("Container(height: (AppState().value).toDouble(), child: RiveAnimation.network(AppState().name,"), "{code}");
     }
 
     /// A Rive's Animation Type and Auto Animate (and its ⚙) are its controllers', kept by widget id; the Rive Animation
@@ -452,9 +452,9 @@ mod tests {
         let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("rive_animation").unwrap()); c.params.insert("widget".into(), "7702".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause")] });
         p.pages[0].root.children = vec![once, looping, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("controllers: _ffRiveControllers['7701'] ??= [OneShotAnimation('Main Loop', autoplay: false)])"), "{code}");
-        assert!(code.contains("controllers: _ffRiveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: FFAppState().flag), SimpleAnimation('Run', autoplay: FFAppState().flag)])"), "{code}");
+        assert!(code.contains("controllers: _ffRiveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: AppState().flag), SimpleAnimation('Run', autoplay: AppState().flag)])"), "{code}");
         assert!(code.contains("final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};"), "{code}");
         assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = true; }"), "{code}");
         assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = false; }"), "{code}");
@@ -476,13 +476,13 @@ mod tests {
         let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("lottie_animation").unwrap()); c.params.insert("widget".into(), "7711".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause"), action("Stop")] });
         p.pages[0].root.children = vec![lottie, Node::new(Kind::LottieAnimation), button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFLottieAnimation(controller: _ffLottieControllers['7711'] ??= FFLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullLottieAnimation(controller: _ffLottieControllers['7711'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => \
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),"), "{code}");
         // The Lottie no action targets stays as it was.
         assert!(code.contains("            Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),"), "{code}");
         for method in ["play", "pause", "stop"] { assert!(code.contains(&format!("_ffLottieControllers['7711']?.{method}();")), "{code}"); }
-        assert!(code.contains("final Map<String, FFLottieController> _ffLottieControllers = {};"), "{code}");
-        assert!(crate::codegen::widgets_file(&p).text.contains("class FFLottieController {"));
+        assert!(code.contains("final Map<String, FullLottieController> _ffLottieControllers = {};"), "{code}");
+        assert!(crate::codegen::widgets_file(&p).text.contains("class FullLottieController {"));
     }
 }

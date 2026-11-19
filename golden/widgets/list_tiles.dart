@@ -1,6 +1,6 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -12,18 +12,18 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, FocusNode> _ffFocus = {};
@@ -34,7 +34,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -45,7 +45,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -53,8 +53,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -62,11 +60,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -80,72 +78,72 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-              tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+              tileColor: AppTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText, decoration: TextDecoration.underline, letterSpacing: 0.5)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
+              title: Text('Title', style: AppTheme.of(context).headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText, decoration: TextDecoration.underline, letterSpacing: 0.5)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
               tileColor: Color(0xFF123456),
               dense: true,
               contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 4.0, 8.0, 2.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0))),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-              tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+              tileColor: AppTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-              tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+              tileColor: AppTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsets.all(10.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(6.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(6.0))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(6.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(6.0))),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
               leading: Icon(Icons.home),
               trailing: Icon(Icons.star, color: Color(0x80112233), size: 30.0),
-              tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+              tileColor: AppTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
               tileColor: Colors.transparent,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(fontSize: FFAppState().value, color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium.override(color: FFAppState().tint)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),
-              tileColor: FFAppState().tint,
-              dense: FFAppState().flag,
+              title: Text(AppState().name, style: AppTheme.of(context).titleLarge.override(fontSize: AppState().value, color: AppTheme.of(context).primaryText)),
+              subtitle: Text((AppState().count).toString(), style: AppTheme.of(context).labelMedium.override(color: AppState().tint)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
+              tileColor: AppState().tint,
+              dense: AppState().flag,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),
-              tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
+              tileColor: AppTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -157,7 +155,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: FlutterFlowTheme.of(context).error,
+                    backgroundColor: AppTheme.of(context).error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                   ),
@@ -166,9 +164,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-                  tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                  tileColor: AppTheme.of(context).secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -182,7 +180,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: FlutterFlowTheme.of(context).error,
+                    backgroundColor: AppTheme.of(context).error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) async {
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -202,9 +200,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-                  tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                  tileColor: AppTheme.of(context).secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -217,8 +215,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 extentRatio: 0.25,
                 children: [
                   SlidableAction(
-                    label: FFAppState().name,
-                    backgroundColor: FFAppState().tint,
+                    label: AppState().name,
+                    backgroundColor: AppState().tint,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                   ),
@@ -227,12 +225,12 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                  subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-                  tileColor: FFAppState().tint,
+                  title: Text(AppState().name, style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                  subtitle: Text((AppState().count).toString(), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                  tileColor: AppState().tint,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),
                 ),
               ),
             ),
@@ -246,9 +244,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-                  tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                  tileColor: AppTheme.of(context).secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -262,7 +260,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: FlutterFlowTheme.of(context).error,
+                    backgroundColor: AppTheme.of(context).error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                   ),
@@ -271,8 +269,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText)),
-                  trailing: Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
+                  title: Text('Title', style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText)),
+                  trailing: Icon(Icons.arrow_forward_ios, color: AppTheme.of(context).secondaryText, size: 24.0),
                   tileColor: Colors.transparent,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
@@ -292,19 +290,19 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   children: [
                     SlidableAction(
                       label: 'Delete',
-                      backgroundColor: FlutterFlowTheme.of(context).error,
+                      backgroundColor: AppTheme.of(context).error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                     ),
                     SlidableAction(
                       label: 'Don\'t',
-                      backgroundColor: FlutterFlowTheme.of(context).error,
+                      backgroundColor: AppTheme.of(context).error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                     ),
                     SlidableAction(
                       label: 'Delete',
-                      backgroundColor: FlutterFlowTheme.of(context).error,
+                      backgroundColor: AppTheme.of(context).error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                     ),
@@ -313,10 +311,10 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 child: Material(
                   color: Colors.transparent,
                   child: ListTile(
-                    title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
-                    subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                    subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                    tileColor: AppTheme.of(context).secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),

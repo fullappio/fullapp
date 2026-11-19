@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Container).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Container).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["fillColor"]["default"], json!("Secondary Background"));
@@ -632,7 +632,7 @@ mod tests {
         assert_eq!((stored.container().min_width, stored.spec.get("min_width_unit").map(String::as_str)), (50.0, Some("%")));
         assert_eq!(stored.align(), Align9 { x: 0, y: 1 });
         assert_eq!(stored.spec.get("safe_edges").map(String::as_str), Some("1,0,1,1"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "SafeArea(top: true, left: false, right: true, bottom: true, child:
             AnimatedContainer(
               duration: const Duration(milliseconds: 100),
@@ -646,21 +646,21 @@ mod tests {
                 color: Color(0xFFFF5722),
                 boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, 3.0))],
                 borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),
-                border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
+                border: FullStyledBorder(side: BorderSide(color: AppTheme.of(context).primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
               ),
               alignment: AlignmentDirectional(0.0, 1.0),
               child:
 ";
         assert!(code.contains(expected), "{code}");
-        assert!(code.contains("import '/flutter_flow/flutter_flow_styled_border.dart';"), "{code}");
-        assert!(crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_styled_border.dart"));
+        assert!(code.contains("import '/core/widgets/full_styled_border.dart';"), "{code}");
+        assert!(crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_styled_border.dart"));
         // Dotted has no dash length, Dash Dotted is the original's fourth style, Solid stays a plain Border (ff2, D2).
-        for (style, border) in [("dotted", "style: FlutterFlowDashStyle.dotted, dashGap: 4.0, showRight"), ("dashdotted", "style: FlutterFlowDashStyle.dashDotted, dashLength: 6.0, dashGap: 4.0"),
-            ("solid", "border: Border(top: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), bottom:")] {
+        for (style, border) in [("dotted", "style: FullDashStyle.dotted, dashGap: 4.0, showRight"), ("dashdotted", "style: FullDashStyle.dashDotted, dashLength: 6.0, dashGap: 4.0"),
+            ("solid", "border: Border(top: BorderSide(color: AppTheme.of(context).primary, width: 2.0), bottom:")] {
             set(&mut p, json!({ "borderStyle": style })).unwrap();
-            let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+            let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
             assert!(code.contains(border), "{style}: {code}");
-            assert_eq!(code.contains("flutter_flow_styled_border.dart"), style != "solid", "{style}");
+            assert_eq!(code.contains("full_styled_border.dart"), style != "solid", "{style}");
         }
         // The agent reads back what it wrote, and the stored fields the props hold aren't shown again.
         let view = agent_view(p.pages[0].root.find(id).unwrap());
@@ -674,7 +674,7 @@ mod tests {
         let stored = p.pages[0].root.find(id).unwrap().props.clone();
         assert_eq!((stored.radius(), stored.spec.contains_key("radii"), stored.spec.contains_key("min_width_unit"), stored.spec.contains_key("safe_edges")), (8.0, false, false, false));
         assert!(stored.circular() && stored.gradient());
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SafeArea(child:\n            AnimatedContainer(\n") && code.contains("constraints: BoxConstraints(maxHeight: 300.0),\n"), "{code}");
         assert!(code.contains("shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [Color(0xFFFF5722), Colors.transparent]"), "{code}");
         // ∞ as the panel's button stores it (f32::INFINITY), read back as "infinity"; "<n>%" with ∞ too.

@@ -1,12 +1,12 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/components/shaded_widget.dart';
+import '/components/shaded.dart';
 import 'package:material_palette/material_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -14,18 +14,18 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, FocusNode> _ffFocus = {};
@@ -37,7 +37,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -48,7 +48,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -56,8 +56,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -65,11 +63,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -87,7 +85,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               animationMode: (_ffShaderAnimRunning['9001'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
               child:
                 Text('Shaded',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             RippleShaderWrap(
@@ -96,11 +94,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Container(),
             ),
             BurnShaderWrap(
-              params: ShaderParams(values: {'angle': 2.75, 'scale': 0.0, 'offset': 0.0, 'noiseScale': 8.85, 'edgeWidth': 0.18, 'glowIntensity': 3.56, 'speed': 0.3}, colors: {'fireColor': FlutterFlowTheme.of(context).primary}),
+              params: ShaderParams(values: {'angle': 2.75, 'scale': 0.0, 'offset': 0.0, 'noiseScale': 8.85, 'edgeWidth': 0.18, 'glowIntensity': 3.56, 'speed': 0.3}, colors: {'fireColor': AppTheme.of(context).primary}),
               animationMode: ShaderAnimationMode.continuous,
               child:
                 Text('Burnt',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             ClickableRippleShaderWrap(
@@ -158,7 +156,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               cache: true,
               child:
                 Text('Glowing',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             ShaderWrap(
@@ -288,61 +286,55 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               builder: (context, constraints) {
                 return LiquidPatinaShaderFill(
                   width: MediaQuery.sizeOf(context).width * 0.50,
-                  height: (FFAppState().value).toDouble(),
+                  height: (AppState().value).toDouble(),
                   params: ShaderParams(values: {'rotAngle': 0.78, 'patternScale': 1.2, 'timeScale': 0.05, 'warpFreqInner': 3.0, 'warpFreqMiddle': 2.0, 'warpFreqHigh': 1.3, 'seed': 19.37, 'sampleEps': 0.003, 'ambientGain': 0.1, 'rimGain': 0.0, 'edgeGain': 3.11, 'paletteStops': 4.0}, colors: {'edgeTint': Color(0xFFFFC099), 'color0': Color(0xFF00008A), 'color1': Color(0xFFA70000), 'color2': Color(0xFF000000), 'color3': Color(0xFFFCAA25), 'color4': Color(0xFFE66626), 'color5': Color(0xFFFFBF59), 'color6': Color(0xFFFFEB99), 'color7': Color(0xFFFFF7D9), 'color8': Color(0xFFB3CCFF), 'color9': Color(0xFF40598C)}),
                   animationMode: ShaderAnimationMode.continuous,
                   cache: true,
                 );
               },
             ),
-            FFButtonWidget(
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 safeSetState(() => _ffShaderAnimRunning['9001'] = true);
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FFButtonWidget(
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 safeSetState(() => _ffShaderAnimRunning['9021'] = false);
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FFButtonWidget(
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 safeSetState(() => _ffShaderAnimRunning['9010'] = false);
                 SchedulerBinding.instance.addPostFrameCallback((_) {
                   safeSetState(() => _ffShaderAnimRunning['9010'] = true);
                 });
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
           ],
         ),
         ),

@@ -429,7 +429,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DropDown).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::DropDown).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));
@@ -454,8 +454,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("margin").map(String::as_str), n.props.spec.get("fill").map(String::as_str), n.props.spec.get("option_label_list").map(String::as_str)), (Some("8,0,8,0"), Some(""), Some("S\nL")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FlutterFlowDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: FlutterFlowTheme.of(context).primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: FlutterFlowTheme.of(context).primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0),\n            ),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            FullDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: AppTheme.of(context).primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: AppTheme.of(context).primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["margin"], &view["props"]["fillColor"], &view["props"]["optionLabels"]), (&json!([8, 0, 8, 0]), &json!(""), &json!(["S", "L"])));
@@ -474,7 +474,20 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
         p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
         p.pages[0].root.children = nodes;
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
+    }
+
+    /// `bug_project`'s dropdowns as `FullDropDown` (`full_code`): what a multi-select dropdown exports and the canvas
+    /// reads for every dropdown.
+    fn full_project(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("name", crate::model::VarType::String, "Ada"), ("tint", crate::model::VarType::Color, "#FF5722"), ("flag", crate::model::VarType::Boolean, "true")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let g = crate::codegen::Gen::new(&p);
+        let mut out = vec![];
+        for n in &nodes { super::full_code(&g, n).lines(0, &mut out); }
+        out.into_iter().map(|(ind, line)| format!("{}{line}", " ".repeat(ind))).collect::<Vec<_>>().join("\n")
     }
 
     /// Initial Option Value's ⚙ is exported (bug: shown and saved, never exported).
@@ -483,7 +496,7 @@ mod tests {
         let mut drop = Node::new(Kind::DropDown);
         bind(&mut drop, "initial_option", "name", "String");
         let code = bug_project(vec![drop]);
-        assert!(code.contains("initialOption: FFAppState().name,"), "{code}");
+        assert!(code.contains("initialOption: AppState().name,"), "{code}");
     }
 
     /// With multi select, the On Selected actions run when the choice changes (bug: onMultiChanged only kept the
@@ -505,8 +518,8 @@ mod tests {
     fn the_text_color_variable_is_exported() {
         let mut drop = Node::new(Kind::DropDown);
         bind(&mut drop, "text_color", "tint", "Color");
-        let code = bug_project(vec![drop]);
-        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint),"), "{code}");
+        let code = full_project(vec![drop]);
+        assert!(code.contains("textStyle: AppTheme.of(context).bodyMedium.override(color: AppState().tint),"), "{code}");
     }
 
     /// The ⚙ of Max Height, Hides Underline, the menu offset and the icon are exported, and Max Height in % is a
@@ -520,8 +533,8 @@ mod tests {
         let mut percent = Node::new(Kind::DropDown);
         percent.props.spec.insert("max_h".into(), "50".into());
         percent.props.spec.insert("max_h_unit".into(), "%".into());
-        let code = bug_project(vec![drop, percent]);
-        for expected in ["maxHeight: (FFAppState().value).toDouble(),", "hidesUnderline: FFAppState().flag,", "menuOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()),",
+        let code = full_project(vec![drop, percent]);
+        for expected in ["maxHeight: (AppState().value).toDouble(),", "hidesUnderline: AppState().flag,", "menuOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()),",
             "maxHeight: MediaQuery.sizeOf(context).height * 0.50,"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
@@ -535,11 +548,11 @@ mod tests {
         percent.props.spec.insert("width_unit".into(), "%".into());
         let mut fill = Node::new(Kind::DropDown);
         fill.props.width_mode = crate::model::SizeMode::Fill;
-        let code = bug_project(vec![percent, fill]);
+        let code = full_project(vec![percent, fill]);
         assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,") && code.contains("width: double.infinity,"), "{code}");
         let mut auto = Node::new(Kind::DropDown);
         auto.props.width_mode = crate::model::SizeMode::Auto;
-        let code = bug_project(vec![auto]);
+        let code = full_project(vec![auto]);
         assert!(!code.contains("width:"), "{code}");
     }
 
@@ -597,12 +610,12 @@ mod tests {
         assert!(find_text(&look_frame(&ctx, &mut props, vec![]), "Ellipsis").is_some());
         let mut drop = Node::new(Kind::DropDown);
         drop.props = props;
-        let code = bug_project(vec![drop]);
+        let code = full_project(vec![drop]);
         assert!(code.contains("shadows: [Shadow(") && code.contains("textOverflow: TextOverflow.ellipsis,"), "{code}");
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FlutterFlowDropDown as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullDropDown as flutter_flow_widgets.dart builds it,
 /// `SizedBox(width)` › DropdownButtonFormField › its InputDecorator (`_decoration`: filled, `contentPadding: margin`,
 /// the outline border) with the button's suffix icon (`Padding(end: 12)` › the icon, at least 24 + 12 wide and 24
 /// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×

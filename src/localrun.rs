@@ -1353,7 +1353,7 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice) {
     if lr.brightness > 0 {
         // The define each code style's app reads (crate::codegen::Names::brightness_define): the project's style isn't
         // known here, both are passed.
-        for names in [crate::codegen::Names::FLUTTERFLOW, crate::codegen::Names::STANDARD] {
+        for names in [crate::codegen::Names::STANDARD, crate::codegen::Names::STANDARD] {
             args.push(format!("--dart-define={}={}", names.brightness_define, BRIGHTNESS[lr.brightness].to_lowercase()));
         }
     }

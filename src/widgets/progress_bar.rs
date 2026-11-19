@@ -280,7 +280,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ProgressBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ProgressBar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["percent"]["default"], &props["percent"]["bindable"]), (&json!(0.5), &json!("value")));
@@ -298,16 +298,16 @@ mod tests {
         p.pages[0].root.children.push(bar);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "percent": 0.25, "diameter": "40%", "lineWidth": 8, "startAngle": 90, "animation": false, "progressColor": "#123456", "backgroundColor": "Secondary", "text": "25%", "fontSize": 18 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("CircularPercentIndicator(percent: 0.25, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 8.0, animation: false, startAngle: 90.0, center: Text('25%', style: FlutterFlowTheme.of(context).headlineSmall.override(fontSize: 18.0)), progressColor: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).secondary),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("CircularPercentIndicator(percent: 0.25, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 8.0, animation: false, startAngle: 90.0, center: Text('25%', style: AppTheme.of(context).headlineSmall.override(fontSize: 18.0)), progressColor: Color(0xFF123456), backgroundColor: AppTheme.of(context).secondary),\n"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.form().diameter, stored.spec.get("diameter_unit").map(String::as_str), stored.height, stored.color()), (40.0, Some("%"), 8.0, &ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["diameter"], &view["props"]["startAngle"], &view["props"]["progressColor"]), (&json!("40%"), &json!(90.0), &json!("#123456")));
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "circular": false, "text": "", "animation": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("LinearPercentIndicator(percent: 0.25, lineHeight: 8.0, animation: true, animateFromLastPercent: true, progressColor: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("LinearPercentIndicator(percent: 0.25, lineHeight: 8.0, animation: true, animateFromLastPercent: true, progressColor: Color(0xFF123456), backgroundColor: AppTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),\n"), "{code}");
         let e = set(&mut p, json!({ "diameter": "big%" })).unwrap_err();
         assert!(e.contains("\"diameter\" can't be \"big%\""), "{e}");
     }
@@ -332,9 +332,9 @@ mod tests {
         bind(&mut bound, "text_color", "tint", "Color");
         bind(&mut bound, "height", "value", "Double");
         p.pages[0].root.children = vec![bar, bound];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).tertiary), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: FlutterFlowTheme.of(context).secondary,"), "{code}");
-        assert!(code.contains("center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FFAppState().tint)), progressColor: FlutterFlowTheme.of(context).primary,"), "{code}");
-        assert!(code.contains("barRadius: Radius.circular((FFAppState().value).toDouble() / 2), padding: EdgeInsets.zero),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("center: Text('50%', style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).tertiary), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: AppTheme.of(context).secondary,"), "{code}");
+        assert!(code.contains("center: Text('50%', style: AppTheme.of(context).headlineSmall.override(color: AppState().tint)), progressColor: AppTheme.of(context).primary,"), "{code}");
+        assert!(code.contains("barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),"), "{code}");
     }
 }

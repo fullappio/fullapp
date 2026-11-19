@@ -1,6 +1,6 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -9,15 +9,15 @@ import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class EmptyBadgeWidget extends StatefulWidget {
-  const EmptyBadgeWidget({super.key});
+class EmptyBadge extends StatefulWidget {
+  const EmptyBadge({super.key});
 
 
   @override
-  State<EmptyBadgeWidget> createState() => _EmptyBadgeWidgetState();
+  State<EmptyBadge> createState() => _EmptyBadgeState();
 }
 
-class _EmptyBadgeWidgetState extends State<EmptyBadgeWidget> {
+class _EmptyBadgeState extends State<EmptyBadge> {
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -26,7 +26,7 @@ class _EmptyBadgeWidgetState extends State<EmptyBadgeWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -35,7 +35,7 @@ class _EmptyBadgeWidgetState extends State<EmptyBadgeWidget> {
     super.dispose();
   }
   @override
-  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -43,7 +43,7 @@ class _EmptyBadgeWidgetState extends State<EmptyBadgeWidget> {
       width: 24.0,
       height: 100.0,
       decoration: BoxDecoration(
-        color: FlutterFlowTheme.of(context).secondaryBackground,
+        color: AppTheme.of(context).secondaryBackground,
       ),
     );
   }

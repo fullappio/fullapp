@@ -4,7 +4,7 @@
 use super::*;
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
-    let mut file = page_file_inner(project, page);
+    let mut file = page_file_inner(project, page, true);
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
     // The widget code rules (lot 4i, crate::codegen::widget_rules).
@@ -27,9 +27,11 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
     text
 }
 
-pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
+/// The page's file as `Gen` writes it: before the widget code rules (`page_file`), its widgets marked for them
+/// (`rules`) or not (`widgets_page_file`).
+pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let mut g = Gen { page: Some(page.id), ..Gen::new(project) };
-    g.mark_nodes = true;
+    g.mark_nodes = rules;
     let n = g.names;
     let class = n.page_class(&page.name);
     let body_start = g.out.len();
@@ -180,8 +182,25 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     CodeFile { path: format!("lib/{}", n.page_path(&page.name)), text: t }
 }
 
+/// Tests: the page's file without the widget code rules of lot 4i (no part taken out, no StatelessWidget), the
+/// widgets' code as `Gen` writes it.
+#[cfg(test)]
+pub fn widgets_page_file(project: &Project, page: &Page) -> CodeFile {
+    let mut file = page_file_inner(project, page, false);
+    file.text = drop_unused_values(file.text);
+    file
+}
+
+/// Tests: `widgets_page_file` for a component.
+#[cfg(test)]
+pub fn widgets_component_file(project: &Project, c: &Component) -> CodeFile {
+    let mut file = component_file_inner(project, c, false);
+    file.text = drop_unused_values(file.text);
+    file
+}
+
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
-    let mut file = component_file_inner(project, c);
+    let mut file = component_file_inner(project, c, true);
     file.text = drop_unused_values(file.text);
     let n = &Names::STANDARD;
     let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
@@ -189,9 +208,9 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     file
 }
 
-pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile {
+pub(super) fn component_file_inner(project: &Project, c: &Component, rules: bool) -> CodeFile {
     let mut g = Gen { component: Some(c.id), ..Gen::new(project) };
-    g.mark_nodes = true;
+    g.mark_nodes = rules;
     g.node(&c.root, 2);
     let n = g.names;
     let class = n.component_class(&c.name);

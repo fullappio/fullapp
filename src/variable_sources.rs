@@ -1192,7 +1192,7 @@ mod tests {
         assert_eq!(random.args["min_length"].value, "1"); assert_eq!(random.args["max_length"].value, "10");
         assert_eq!(random.args["lowercase"].value, "true"); assert_eq!(random.args["uppercase"].value, "false"); assert_eq!(random.args["digits"].value, "false");
         let date = configured_binding(&p, Source::Random, "Random Date", VarType::DateTime);
-        assert!(date.args.is_empty()); assert_eq!(dart(&date, &p), "ffRandomDate()");
+        assert!(date.args.is_empty()); assert_eq!(dart(&date, &p), "randomDate()");
         for source in [Source::Random, Source::Sample] {
             for c in choices.iter().filter(|c| c.binding.source == source) {
                 let b = prepare(c, c.ty).binding;
@@ -1380,7 +1380,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         assert!(files.iter().any(|f| f.path.ends_with("variable_sources.dart")));
         let page = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(page.contains("_ffValues")); assert!(page.contains("_ffFocus")); assert!(page.contains("functions") && page.contains("ffFormatDate"));
+        assert!(page.contains("_ffValues")); assert!(page.contains("_ffFocus")); assert!(page.contains("functions") && page.contains("formatDate"));
         assert_eq!(expression("12 + 3 * 2", &BTreeMap::new()).as_deref(), Some("18"));
     }
 }

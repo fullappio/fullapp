@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AspectRatio).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AspectRatio).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["aspectRatio"]["default"], &props["aspectRatio"]["bindable"]), (&json!(1.0), &json!("aspect")));
@@ -106,7 +106,7 @@ mod tests {
         p.pages[0].root.children.push(ratio);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "aspectRatio": 1.5, "ratioPreset": "3:2" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("AspectRatio(aspectRatio: 1.500,\n") && code.contains("child:\n") && code.contains("const SizedBox(),\n"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.aspect(), stored.spec.get("ratio").map(String::as_str)), (1.5, Some("3:2")));

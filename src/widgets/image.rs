@@ -670,7 +670,7 @@ mod tests {
         let ctx = egui::Context::default();
         let (texts, _, _) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
         assert_eq!(texts, [format!("Unable to load asset: \"{}\".\nThe asset does not exist or has empty data.", crate::media::export_path(path))]);
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("Image.asset('{}'", crate::media::export_path(path))));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("Image.asset('{}'", crate::media::export_path(path))));
     }
 
     /// An Image without a path shows the sample photo of its seed, as the export writes it (`Image.network(
@@ -685,7 +685,7 @@ mod tests {
         p.pages[0].root.children.push(image.clone());
         let url = super::sample_photo(&image.props);
         assert_eq!(url, "https://picsum.photos/seed/42/600");
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("Image.network('{url}'")), "{code}");
         // The canvas loads that address: here it fails, and the preview shows Flutter's error for it.
         let rt = crate::canvas::editor_runtime(&p);
@@ -698,7 +698,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Image).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Image).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["fit"]["default"], json!("cover"));
@@ -709,7 +709,7 @@ mod tests {
         assert_eq!(props["useBlurHash"]["nullable"], json!(true));
         assert_eq!(props["alignment"]["default"], json!("center"));
         assert_eq!(props["hero"]["default"], json!(false));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CircleImage).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CircleImage).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::CIRCLE.props.len());
         assert_eq!(props["diameter"]["default"], json!(200.0));
@@ -730,7 +730,7 @@ mod tests {
         set(&mut p, circle_id, json!({ "path": "https://example.com/b.png", "diameter": "40%", "fit": "fitHeight", "cacheWidth": 64 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.image_fit(), n.props.spec.get("mem_h").map(String::as_str), n.props.form().image_align), (ImageFit::Contain, Some("150.5"), crate::model::Align9 { x: -1, y: 1 }));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "            Hero(tag: 'image{id}', transitionOnUserGestures: true, child:
             ClipRRect(borderRadius: BorderRadius.circular(12.0), child: OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png'), memCacheWidth: 300, memCacheHeight: 151,
               width: 120.0,
@@ -768,7 +768,7 @@ mod tests {
         circle.props.width = 30.0;
         circle.props.spec.insert("width_unit".into(), "%".into());
         p.pages[0].root.children.push(circle);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.30, height: MediaQuery.sizeOf(context).width * 0.30, clipBehavior"), "{code}");
     }
 
@@ -784,8 +784,8 @@ mod tests {
             image.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "w", "ty": "Integer" })).unwrap());
         }
         p.pages[0].root.children.push(image);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (FFAppState().w).toInt(), cacheHeight: (FFAppState().w).toInt(),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (AppState().w).toInt(), cacheHeight: (AppState().w).toInt(),"), "{code}");
     }
 
     /// A CircleImage's Cached (a URL: CachedNetworkImage), Show Error Image on Failure (and its ⚙) and Make Expandable
@@ -805,11 +805,11 @@ mod tests {
         *bound.props.image_path_mut() = "https://example.com/b.png".into();
         bound.props.bindings.insert("error_image".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.extend([cached, plain, bound]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/c.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),"), "{code}");
         assert!(code.contains("InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(") && code.contains("Image.network('https://example.com/c.png', fit: BoxFit.contain)"), "{code}");
         assert!(code.contains("child: Image.network('https://example.com/p.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover),"), "{code}");
-        assert!(code.contains("child: Image.network('https://example.com/b.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (FFAppState().flag) ? (context"), "{code}");
+        assert!(code.contains("child: Image.network('https://example.com/b.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (AppState().flag) ? (context"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("cached_network_image"));
     }
 }

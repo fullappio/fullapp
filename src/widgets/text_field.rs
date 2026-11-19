@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TextField).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::TextField).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["labelText"]["default"], json!("Label here..."));
@@ -464,8 +464,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.text_field().border_type.as_str(), n.props.text_field().not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            TextFormField(\n              initialValue: (_ffValues['{id}'] ?? 'Ada').toString(),\n              focusNode: _ffFocus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _ffValues['{id}_visibility'] = !(_ffValues['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_ffValues['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary),\n                hintStyle: FlutterFlowTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: FlutterFlowTheme.of(context).bodyLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            TextFormField(\n              initialValue: (_ffValues['{id}'] ?? 'Ada').toString(),\n              focusNode: _ffFocus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _ffValues['{id}_visibility'] = !(_ffValues['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_ffValues['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: AppTheme.of(context).labelMedium.override(fontSize: 12.0, color: AppTheme.of(context).primary),\n                hintStyle: AppTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderType"], &view["props"]["contentPadding"], &view["props"]["labelFontSize"], &view["props"]["filled"]), (&json!("underline"), &json!([8.0, 4.0, 8.0, 4.0]), &json!(12), &json!(false)));
@@ -503,12 +503,12 @@ mod tests {
             bind(&mut field, &format!("{key}.size"), "value", "Double");
         }
         p.pages[0].root.children = vec![radio, group, field];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for expected in ["selectedTextStyle: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble(), color: FlutterFlowTheme.of(context).primaryText)",
-            "uncheckedTextStyle: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble())",
-            "labelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: (FFAppState().value).toDouble())",
-            "hintStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: (FFAppState().value).toDouble())",
-            "errorStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: (FFAppState().value).toDouble(), color: FlutterFlowTheme.of(context).error)"] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for expected in ["selectedTextStyle: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble(), color: AppTheme.of(context).primaryText)",
+            "uncheckedTextStyle: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble())",
+            "labelStyle: AppTheme.of(context).labelMedium.override(fontSize: (AppState().value).toDouble())",
+            "hintStyle: AppTheme.of(context).labelMedium.override(fontSize: (AppState().value).toDouble())",
+            "errorStyle: AppTheme.of(context).bodySmall.override(fontSize: (AppState().value).toDouble(), color: AppTheme.of(context).error)"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -526,9 +526,9 @@ mod tests {
         bind(&mut number, "value", "value", "Double");
         let number_id = number.id;
         p.pages[0].root.children = vec![field, number];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("initialValue: (_ffValues['{id}'] ?? FFAppState().name).toString(),")), "{code}");
-        assert!(code.contains(&format!("initialValue: (_ffValues['{number_id}'] ?? FFAppState().value).toString(),")), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("initialValue: (_ffValues['{id}'] ?? AppState().name).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_ffValues['{number_id}'] ?? AppState().value).toString(),")), "{code}");
     }
 
     /// A fixed width (in pixels or in % of the screen) sizes the field, as a width from a variable does, once (bug:
@@ -544,13 +544,13 @@ mod tests {
         percent.props.width = 50.0;
         percent.props.spec.insert("width_unit".into(), "%".into());
         p.pages[0].root.children = vec![fixed, percent];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(width: 240.0, child:\n") && code.contains("SizedBox(width: MediaQuery.sizeOf(context).width * 0.50, child:\n"), "{code}");
         let mut bound = Node::new(Kind::TextField);
         bound.props.width_mode = crate::model::SizeMode::Fixed;
         bind(&mut bound, "width", "value", "Double");
         p.pages[0].root.children = vec![bound, Node::new(Kind::TextField)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("SizedBox(").count(), 1, "{code}");
     }
 
@@ -564,8 +564,8 @@ mod tests {
         bound.props.label_mut().clear();
         bind(&mut bound, "label", "name", "String");
         p.pages[0].root.children = vec![field, bound];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: FFAppState().name,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: AppState().name,"), "{code}");
     }
 }
 

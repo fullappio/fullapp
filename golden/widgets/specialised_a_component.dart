@@ -1,6 +1,6 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -9,25 +9,25 @@ import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class SpecialCardWidget extends StatefulWidget {
-  const SpecialCardWidget({super.key});
+class SpecialCard extends StatefulWidget {
+  const SpecialCard({super.key});
 
 
   @override
-  State<SpecialCardWidget> createState() => _SpecialCardWidgetState();
+  State<SpecialCard> createState() => _SpecialCardState();
 }
 
-class _SpecialCardWidgetState extends State<SpecialCardWidget> {
+class _SpecialCardState extends State<SpecialCard> {
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
+  final Map<String, FullTimerController> _ffTimerControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -36,7 +36,7 @@ class _SpecialCardWidgetState extends State<SpecialCardWidget> {
     super.dispose();
   }
   @override
-  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -45,15 +45,15 @@ class _SpecialCardWidgetState extends State<SpecialCardWidget> {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
-        FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8603'] ??= FlutterFlowTimerController()),
-        FFTooltipOnFocus(builder: (tooltipController) =>
+        CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
+        FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8603'] ??= FullTimerController()),
+        FullTooltipOnFocus(builder: (tooltipController) =>
         AlignedTooltip(
           controller: tooltipController,
-          content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),
+          content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
           triggerMode: TooltipTriggerMode.tap,
           preferredDirection: AxisDirection.down,
-          backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,
+          backgroundColor: AppTheme.of(context).secondaryBackground,
           elevation: 4.0,
           borderRadius: BorderRadius.circular(8.0),
           offset: 4.0,

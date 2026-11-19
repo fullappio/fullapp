@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CustomWidget).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CustomWidget).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PROPS.len());
         assert_eq!((&props["widgetName"]["default"], &props["parameters"]["default"], &props["enforceWidthAndHeight"]["default"]), (&json!(""), &json!({}), &json!(true)));
@@ -227,16 +227,16 @@ mod tests {
         p.pages[0].root.children.push(w);
         let set = |p: &mut crate::model::Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "widgetName": "WelcomeCard", "parameters": { "caption": "Hi there" }, "width": 120.0, "width_mode": "Fixed", "height": 40.0, "height_mode": "Fixed" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Container(width: 120.0, height: 40.0, child:\n") && code.contains("custom_widgets.WelcomeCard(width: 120.0, height: 40.0, caption: 'Hi there'),"), "{code}");
         set(&mut p, json!({ "enforceWidthAndHeight": false, "parameters": { "caption": 7 } })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("Container(width: 120.0, height: 40.0, child:") && code.contains("custom_widgets.WelcomeCard(width: 120.0, height: 40.0, caption: '7'),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["widgetName"], &view["props"]["parameters"], &view["props"]["enforceWidthAndHeight"]), (&json!("WelcomeCard"), &json!({ "caption": "7" }), &json!(false)));
         assert!(!view["props"].as_object().unwrap().contains_key("custom_name"), "{view}");
         set(&mut p, json!({ "widgetName": "Gone" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(super::MISSING));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(super::MISSING));
         assert!(set(&mut p, json!({ "enforceWidthAndHeight": "yes" })).is_err());
     }
 
@@ -259,8 +259,8 @@ mod tests {
         w.flows.push(ActionFlow { trigger: Trigger::OnLongPress, actions: vec![Action::ShowSnackBar { message: "Cleared".into(), millis: 4000 }] });
         let id = w.id;
         p.pages[0].root.children.push(w);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble(), child:\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble(), child:\n"), "{code}");
         assert!(!code.contains("onLongPress:") && code.contains("onClear: () async {"), "{code}");
         let node = p.pages[0].root.find(id).unwrap();
         assert!(super::rules(&p, node).is_empty());

@@ -272,10 +272,10 @@ mod tests {
     fn real_export_preserves_fractional_opacity_and_animated_page_and_widget_scopes() {
         let project = crate::audit::opacity_fixture();
         let plain = crate::codegen::page_file(&project, &project.pages[0]).text;
-        assert!(plain.contains("AnimatedOpacity(opacity: (FFAppState().alpha).toDouble()"));
+        assert!(plain.contains("AnimatedOpacity(opacity: (AppState().alpha).toDouble()"));
         assert!(plain.contains("Opacity(opacity: 0.25,"));
         let page = crate::codegen::page_file(&project, &project.pages[1]).text;
-        assert!(page.contains("return AnimatedOpacity(opacity: (FFAppState().alpha).toDouble()"));
+        assert!(page.contains("return AnimatedOpacity(opacity: (AppState().alpha).toDouble()"));
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/opacity-export");
         crate::codegen::export(&project, &dir).unwrap();
         std::fs::write(dir.join("project.json"), serde_json::to_string_pretty(&project).unwrap()).unwrap();

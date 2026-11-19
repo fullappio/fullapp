@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Card).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Card).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["fillColor"]["default"], json!("Secondary Background"));
@@ -115,7 +115,7 @@ mod tests {
         let stored = p.pages[0].root.find(id).unwrap().props.clone();
         assert_eq!((stored.fill().clone(), stored.elevation()), (ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]), 4.0));
         assert_eq!((stored.radius(), stored.spec.get("radii").map(String::as_str)), (16.0, Some("4,8,12,16")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "            Card(
               clipBehavior: Clip.antiAliasWithSaveLayer,
               color: Color(0xFFFF5722),
@@ -134,10 +134,10 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("fill") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         // One radius and a theme colour; no colour at all is transparent.
         set(&mut p, json!({ "fillColor": "Primary", "borderRadius": 12 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("color: FlutterFlowTheme.of(context).primary,\n              elevation: 4.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("color: AppTheme.of(context).primary,\n              elevation: 4.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n"), "{code}");
         set(&mut p, json!({ "fillColor": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("color: Colors.transparent,\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("color: Colors.transparent,\n"));
         let e = set(&mut p, json!({ "elevation": "high" })).unwrap_err();
         assert!(e.contains("\"elevation\" can't be \"high\""), "{e}");
     }

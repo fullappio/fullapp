@@ -686,7 +686,7 @@ mod tests {
     /// The settings' arguments as the generator writes them, one a line.
     fn lines(s: &ShaderSettings, preset: &Preset, running: Option<&str>) -> Vec<String> {
         let mut out = vec![];
-        properties(&crate::codegen::Names::FLUTTERFLOW, Call::new("X"), s, preset, running).lines(0, &mut out);
+        properties(&crate::codegen::Names::STANDARD, Call::new("X"), s, preset, running).lines(0, &mut out);
         out[1..out.len() - 1].iter().map(|(_, l)| l.clone()).collect()
     }
 
@@ -718,7 +718,7 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, spec, first) in [(Kind::ShaderWrapper, &WRAPPER, "RIPPLE"), (Kind::ShaderFill, &FILL, "GRITTY_GRADIENT")] {
-            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), spec.props.len());
             assert_eq!(props["preset"]["default"], json!(first));
@@ -728,8 +728,8 @@ mod tests {
             assert_eq!((&props["time"]["default"], &props["loop"]["default"], &props["tapCurve"]["default"]), (&json!(0.0), &json!(false), &Value::Null));
             assert!(props.values().all(|p| p.get("bindable").is_none()));
         }
-        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ShaderWrapper).unwrap()["props"]["cache"]["default"], Value::Null);
-        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ShaderFill).unwrap()["props"]["cache"]["default"], json!(true));
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ShaderWrapper).unwrap()["props"]["cache"]["default"], Value::Null);
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ShaderFill).unwrap()["props"]["cache"]["default"], json!(true));
         // Every preset is offered by its kind.
         assert!(PRESETS.iter().all(|p| if p.fill { FILL_PRESETS.contains(&p.id) } else { WRAP_PRESETS.contains(&p.id) }));
         assert_eq!(WRAP_PRESETS.len() + FILL_PRESETS.len(), PRESETS.len());
@@ -750,10 +750,10 @@ mod tests {
             "curve": "bounceOut", "duration": 1200, "loop": true, "rangeEnd": 0.75, "interactive": false, "persistTaps": true, "tapDuration": 800, "tapInvert": true,
             "cache": false })).unwrap();
         set(&mut p, fid, json!({ "shaderMode": "asset", "shaderPath": "/tmp/glow.frag", "uniforms": [1.5, 2], "animationMode": "implicit", "time": 2.5 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let shader = crate::media::export_path("/tmp/glow.frag");
         let expected = "            TappableBurnShaderWrap(
-              params: ShaderParams(values: {'noiseScale': 18.29, 'edgeWidth': 1.0, 'glowIntensity': 4.01, 'speed': 0.5, 'burnRadius': 0.16, 'burnLifetime': 1.55}, colors: {'fireColor': FlutterFlowTheme.of(context).primary}),
+              params: ShaderParams(values: {'noiseScale': 18.29, 'edgeWidth': 1.0, 'glowIntensity': 4.01, 'speed': 0.5, 'burnRadius': 0.16, 'burnLifetime': 1.55}, colors: {'fireColor': AppTheme.of(context).primary}),
               animationMode: ShaderAnimationMode.explicit,
               animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1200.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (0.0).round()), loop: true, rangeEnd: 0.75),
               cache: false,
@@ -829,10 +829,10 @@ mod tests {
         tap.props.shader_mut().range_end = Some(0.825);
         tap.props.shader_mut().tap.range_start = Some(0.2);
         p.pages[0].root.children.extend([other, no_file, sized, tap]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("RippleShaderWrap(") && code.matches("GrittyGradientShaderFill(").count() == 1, "{code}");
         assert!(code.contains("Container(\n") && code.contains("child:\n") && code.contains("return Container(\n"), "{code}");
-        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,\n") && code.contains("height: (FFAppState().value).toDouble(),\n") && code.contains("time: 7.125,"), "{code}");
+        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,\n") && code.contains("height: (AppState().value).toDouble(),\n") && code.contains("time: 7.125,"), "{code}");
         assert!(code.contains("rangeEnd: 0.825)") && code.contains("rangeStart: 0.2)"), "{code}");
     }
 }

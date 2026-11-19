@@ -252,7 +252,7 @@ mod tests {
         p.pages[0].root.children[1].props.show_in_builder = false;
         let text = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(text.contains("if (showDetails && responsiveVisibility(context: context"));
-        assert!(!text.contains("FFAppState().showDetails"));
+        assert!(!text.contains("AppState().showDetails"));
         let util = crate::codegen::util_file(&p).text;
         assert!(util.contains("const kBreakpointSmall = 480.0;"));
         assert!(util.contains("const kBreakpointMedium = 768.0;"));
@@ -284,7 +284,7 @@ mod tests {
             name: "OriginalResponsiveCard".into(),
             category: "Widgets".into(),
             source: r#"import 'package:flutter/material.dart';
-import '/flutter_flow/flutter_flow_util.dart';
+import '/core/util.dart';
 
 class OriginalResponsiveCard extends StatelessWidget {
   const OriginalResponsiveCard({super.key, this.width, this.height});

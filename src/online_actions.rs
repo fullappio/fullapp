@@ -1660,7 +1660,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         let manager = files.iter().find(|f| f.path == "lib/backend/custom_cloud_functions/custom_cloud_function_response_manager.dart").unwrap();
         assert!(manager.text.contains("class AddNumbersCloudFunctionCallResponse {") && manager.text.contains("  int? data;\n"));
-        let widgets = files.iter().find(|f| f.path == "lib/flutter_flow/flutter_flow_widgets.dart").unwrap();
+        let widgets = files.iter().find(|f| f.path == "lib/core/widgets.dart").unwrap();
         assert!(widgets.text.contains("export 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions, FirebaseFunctionsException;"));
         assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cloud_functions"));
         // Another region than us-central1: instanceFor.
@@ -1779,7 +1779,7 @@ mod tests {
         assert!(upload.contains("final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);"));
         let all = crate::codegen::all_files(&p);
         assert!(all.iter().any(|f| f.path == "lib/backend/firebase_storage/storage.dart"));
-        assert!(all.iter().any(|f| f.path == "lib/flutter_flow/upload_data.dart" && f.text.contains("'$pathPrefix/signature_$timestamp.png'")));
+        assert!(all.iter().any(|f| f.path == "lib/core/upload_data.dart" && f.text.contains("'$pathPrefix/signature_$timestamp.png'")));
         assert!(all.iter().any(|f| f.path == "lib/backend/supabase/storage/storage.dart" && f.text.contains("Future deleteSupabaseFileFromPublicUrl(String publicUrl) async {")));
     }
 
@@ -1824,15 +1824,15 @@ mod tests {
     fn group_chat_actions_call_ffchatmanager_with_the_originals_checks() {
         let p = sample_project();
         let chat = actions_of(&p, 9306);
-        assert_eq!(lines(&chat[0], &p), "final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));\nFFChatManager.instance.currentChat = groupChat;\nif (FFChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }");
+        assert_eq!(lines(&chat[0], &p), "final groupChat = await ChatManager.instance.createChat(documentReferences(selectedUsers));\nFFChatManager.instance.currentChat = groupChat;\nif (ChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }");
         let mut no_chat_page = p.clone();
         no_chat_page.pages.retain(|page| page.id != 9600);
         let Action::Do(create) = chat[0].clone() else { panic!() };
         assert!(problems(&create, &no_chat_page).iter().any(|m| m.starts_with("Navigate to Chat Page")));
-        assert_eq!(lines(&chat[1], &p), "await FFChatManager.instance.addGroupMembers(groupChat, ffDocumentReferences(selectedUsers));");
-        assert_eq!(lines(&chat[2], &p), "await FFChatManager.instance.removeGroupMembers(groupChat!, ffDocumentReferences(selectedUsers.first));");
+        assert_eq!(lines(&chat[1], &p), "await ChatManager.instance.addGroupMembers(groupChat, documentReferences(selectedUsers));");
+        assert_eq!(lines(&chat[2], &p), "await ChatManager.instance.removeGroupMembers(groupChat!, documentReferences(selectedUsers.first));");
         let files = crate::codegen::all_files(&p);
-        assert!(files.iter().any(|f| f.path == "lib/flutter_flow/chat/flutter_flow_chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
+        assert!(files.iter().any(|f| f.path == "lib/core/chat/flutter_flow_chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
         assert!(files.iter().any(|f| f.path == "lib/auth/auth_util.dart" && f.text.contains("collection('users')")));
         let mut q = p.clone();
         q.collections.retain(|c| c.name != "chats");

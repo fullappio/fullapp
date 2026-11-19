@@ -428,14 +428,14 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::GoogleMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["mapType"]["choices"], &props["markerLatLngs"]["bindable"]), (&json!(["normal", "satellite", "terrain", "hybrid"]), &json!("marker_latlngs")));
         assert_eq!(props["lat"]["type"], json!("number"));
     }
 
-    /// The agent's markers, map type, style, centre and switches reach FFGoogleMap; a coordinate keeps all its digits;
+    /// The agent's markers, map type, style, centre and switches reach FullGoogleMap; a coordinate keeps all its digits;
     /// null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
@@ -446,8 +446,8 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "numMarkers": "multiple", "markerType": "latLng", "markerLatLngs": "48.856613, 2.352222\n51.5, -0.12", "mapType": "hybrid", "mapStyle": "night",
             "lat": 48.856613, "lng": 2.352222, "zoom": 11, "interactive": false, "compass": true, "markerHue": "azure", "centerOnMarkerTap": false })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFGoogleMap(lat: 48.856613, lng: 2.352222, zoom: 11.0, mapType: MapType.hybrid, style: 'Night', width: double.infinity, height: 250.0, \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullGoogleMap(lat: 48.856613, lng: 2.352222, zoom: 11.0, mapType: MapType.hybrid, style: 'Night', width: double.infinity, height: 250.0, \
             interactive: false, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: true, toolbar: false, traffic: false, \
             markers: [LatLng(48.856613, 2.352222), LatLng(51.5, -0.12)], markerHue: BitmapDescriptor.hueAzure, centerOnMarkerTap: false),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -455,14 +455,14 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "numMarkers": null, "markerType": null, "markerLatLngs": null, "mapType": null, "mapStyle": null, "lat": null, "lng": null, "zoom": null,
             "interactive": null, "compass": null, "markerHue": null, "centerOnMarkerTap": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFGoogleMap(lat: 13.106061, lng: -59.613158, zoom: 14.0, mapType: MapType.normal, style: null, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("FullGoogleMap(lat: 13.106061, lng: -59.613158, zoom: 14.0, mapType: MapType.normal, style: null, \
             width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: false, toolbar: false, \
             traffic: false, markers: <LatLng>[], markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true),"));
         let e = set(&mut p, json!({ "mapType": "space" })).unwrap_err();
         assert!(e.contains("\"mapType\" is one of normal, satellite, terrain, hybrid"), "{e}");
     }
 
-    /// The ⚙ of the centre, the zoom, Show Compass and the marker sources reach FFGoogleMap (not the typed text); a zoom
+    /// The ⚙ of the centre, the zoom, Show Compass and the marker sources reach FullGoogleMap (not the typed text); a zoom
     /// keeps the digits typed; Update Page On Map Move rebuilds the page when the camera stops.
     #[test]
     fn variables_zoom_and_map_move_are_exported() {
@@ -492,18 +492,18 @@ mod tests {
         for (key, value) in [("markers", "Single"), ("marker_type", "LatLng")] { one.props.spec.insert(key.into(), value.into()); }
         bind(&mut one, "marker_latlng", "spot");
         p.pages[0].root.children.extend([map, single, one]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFGoogleMap(lat: (FFAppState().value).toDouble(), lng: (FFAppState().value).toDouble(), zoom: 11.3, mapType: MapType.normal, style: null, \
-            width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: FFAppState().flag, \
-            toolbar: false, traffic: false, markers: ((FFAppState().spots) as List? ?? const []).map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(), \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullGoogleMap(lat: (AppState().value).toDouble(), lng: (AppState().value).toDouble(), zoom: 11.3, mapType: MapType.normal, style: null, \
+            width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: AppState().flag, \
+            toolbar: false, traffic: false, markers: ((AppState().spots) as List? ?? const []).map((e) => latLngOf(e)).whereType<LatLng>().toList(), \
             markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true, onCameraIdle: () => safeSetState(() {})),"), "{code}");
-        assert!(code.contains("zoom: (FFAppState().value).toDouble(), mapType:") && code.contains("markers: [FFAppState().shop].map((e) => ffLatLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
-        assert!(code.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
+        assert!(code.contains("zoom: (AppState().value).toDouble(), mapType:") && code.contains("markers: [AppState().shop].map((e) => latLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
+        assert!(code.contains("markers: [AppState().spot].map((e) => latLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
     }
 
     /// Document markers (round16/googlemap-single.png: a variable, "Unset" in red): a Firestore Backend Query of a parent
     /// (Query Collection: a list; Document from Reference: one), the item of children generated from one, a Document
-    /// variable, each read through its collection's first LatLng field (a GeoPoint, `ffLatLngOf`); a typed text isn't
+    /// variable, each read through its collection's first LatLng field (a GeoPoint, `latLngOf`); a typed text isn't
     /// read; unset, another query or a collection without a LatLng field: an error of the widget and no marker. The
     /// app then has Firestore (packages, initialisation), as with a Firestore query.
     #[test]
@@ -546,10 +546,10 @@ mod tests {
         notes.children.push(map("Multiple", "marker_documents", Some(bound(Source::BackendQuery, format!("query{}", notes.id), notes.id))));
         let (list_id, one_id) = (list.id, one.id);
         p.pages[0].root.children = vec![list, one, rows, unset, api, notes];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("markers: ((query{list_id}) as List? ?? const []).map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
-        assert!(code.contains(&format!("markers: [query{one_id}].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
-        assert!(code.contains("markers: [place].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("markers: ((query{list_id}) as List? ?? const []).map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
+        assert!(code.contains(&format!("markers: [query{one_id}].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
+        assert!(code.contains("markers: [place].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"), "{code}");
         assert_eq!(code.matches("markers: <LatLng>[],").count(), 3, "{code}");
         assert!(!code.contains("places/one"), "{code}");
         let issues: Vec<(u8, String)> = crate::inspector_export::nodes(&p).into_iter().filter(|n| n.kind == Kind::GoogleMap).flat_map(|n| super::rules(&p, n)).collect();
@@ -576,7 +576,7 @@ mod tests {
         assert!(why[0].1.contains("spotRef is a DocumentReference: read its document with a Document from Reference Backend Query"), "{why:?}");
         q.pages[0].root.children[0] = map("Single", "marker_document", Some(Binding::new(Source::AppState, "spot")));
         assert!(super::rules(&q, &q.pages[0].root.children[0]).is_empty());
-        assert!(crate::codegen::page_file(&q, &q.pages[0]).text.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"));
+        assert!(crate::codegen::widgets_page_file(&q, &q.pages[0]).text.contains("markers: [AppState().spot].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"));
         assert!(crate::inspector_export::uses_firestore(&q));
         let pubspec = crate::codegen::pubspec(&q).text;
         assert!(pubspec.contains("cloud_firestore") && pubspec.contains("firebase_core"), "{pubspec}");
@@ -586,17 +586,17 @@ mod tests {
         assert!(super::rules(&q, &q.pages[0].root.children[0]).is_empty() && !crate::inspector_export::uses_firestore(&q));
     }
 
-    /// A Firestore document's LatLng field is a GeoPoint (latitude / longitude): `ffLatLngOf` reads it, as any object
+    /// A Firestore document's LatLng field is a GeoPoint (latitude / longitude): `latLngOf` reads it, as any object
     /// with them, and still refuses what isn't a point.
     #[test]
     fn lat_lng_of_reads_a_firestore_geopoint() {
-        let file = crate::codegen::Names::FLUTTERFLOW.apply(crate::widgets::dart_helpers::LAT_LNG_FILE);
+        let file = crate::codegen::Names::STANDARD.apply(crate::widgets::dart_helpers::LAT_LNG_FILE);
         assert!(file.contains("  try {\n    final lat = value.latitude;\n    final lng = value.longitude;\n    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());\n  } on NoSuchMethodError {"), "{file}");
         assert!(file.contains("if (value is num || value is bool || value is Iterable) return null;"));
     }
 
     /// Decided 17/11: Marker Icon "Asset" has a Marker Image row right after it (shown only with Asset); the image is
-    /// FFGoogleMap's markerImage (BitmapDescriptor.asset), exported with the project's assets; the agent sets it as
+    /// FullGoogleMap's markerImage (BitmapDescriptor.asset), exported with the project's assets; the agent sets it as
     /// markerImage. Default, or Asset without an image, keeps the hue's default marker.
     #[test]
     fn an_asset_marker_icon_exports_its_image() {
@@ -617,7 +617,7 @@ mod tests {
         p.pages[0].root.children = vec![map, n];
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "markerIcon": "asset", "markerImage": image })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let path = crate::media::export_path(&image);
         assert!(path.starts_with("assets/images/pin_"), "{path}");
         assert!(code.contains(&format!("markerHue: BitmapDescriptor.hueViolet, markerImage: '{path}', centerOnMarkerTap: true),")), "{code}");
@@ -631,9 +631,9 @@ mod tests {
         assert!(crate::media::sources(&p).contains(&image));
         // Default: no markerImage.
         set(&mut p, json!({ "markerIcon": null })).unwrap();
-        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("markerImage:"));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("markerImage:"));
         assert!(!crate::media::sources(&p).contains(&image));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::GoogleMap).unwrap();
         assert_eq!(schema["props"]["markerImage"]["type"], json!("string"));
     }
 }

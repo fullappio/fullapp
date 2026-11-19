@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Divider).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Divider).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["thickness"]["default"], serde_json::json!(2.0));
@@ -254,7 +254,7 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.border_width(), n.props.form().end_indent, n.props.form().line_width, n.props.form().indent), (3.0, Some(12.5), Some(200.0), None));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(width: 200.0, child: Divider(height: 2.0, thickness: 3.0, endIndent: 12.5, color: Color(0xFFFF5722))),"), "{code}");
         let unset = serde_json::json!({ "lineWidth": null });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: unset }).unwrap();
@@ -280,9 +280,9 @@ mod tests {
             crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: widget, props: serde_json::json!({ "lineStyle": style }) }).unwrap();
         }
         assert_eq!(p.pages[0].root.find(vid).unwrap().props.spec.get("line_style").map(String::as_str), Some("Dash Dotted"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("StyledDivider(thickness: 2.0, color: FlutterFlowTheme.of(context).alternate, lineStyle: DividerLineStyle.dashed),"), "{code}");
-        assert!(code.contains("child: StyledVerticalDivider(thickness: 2.0, color: FlutterFlowTheme.of(context).alternate, lineStyle: DividerLineStyle.dashdotted)),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("StyledDivider(thickness: 2.0, color: AppTheme.of(context).alternate, lineStyle: DividerLineStyle.dashed),"), "{code}");
+        assert!(code.contains("child: StyledVerticalDivider(thickness: 2.0, color: AppTheme.of(context).alternate, lineStyle: DividerLineStyle.dashdotted)),"), "{code}");
         assert!(code.contains("import 'package:styled_divider/styled_divider.dart';"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("  styled_divider: 1.0.6\n"));
         let mut stored = serde_json::Map::new();

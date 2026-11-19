@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, spec) in [(Kind::Row, &super::ROW), (Kind::Column, &super::COLUMN), (Kind::Flex, &super::FLEX)] {
-            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), spec.props.len());
             assert_eq!(props["mainAxisAlignment"]["default"], json!("start"));
@@ -473,10 +473,10 @@ mod tests {
             assert_eq!(props.contains_key("intrinsicHeight"), kind == Kind::Row);
             assert_eq!(props.contains_key("intrinsicWidth"), kind == Kind::Column);
         }
-        let flex = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Flex).unwrap();
+        let flex = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Flex).unwrap();
         assert_eq!(flex["props"]["direction"]["default"], json!("vertical"));
         assert_eq!(flex["props"]["direction"]["bindable"], json!("flex_horizontal"));
-        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Column).unwrap()["props"]["primary"]["default"], json!(true));
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Column).unwrap()["props"]["primary"]["default"], json!(true));
     }
 
     /// Scrollable turns on from the panel, except over an Expanded child: the change is undone and the panel says so.
@@ -536,7 +536,7 @@ mod tests {
         assert_eq!((c.main_axis(), c.cross_axis(), c.scroll().scrollable, c.scroll().primary, c.scroll().physics, c.scroll().intrinsic), (MainAxis::SpaceBetween, CrossAxis::Stretch, true, false, ScrollPhysics::Bouncing, true));
         assert_eq!((c.list_view().start_spacing, c.list_view().end_spacing), (Some(10.0), Some(2.5)));
         assert!(p.pages[0].root.find(fid).unwrap().props.flex_horizontal());
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let column = "SingleChildScrollView(
               primary: false,
               physics: const BouncingScrollPhysics(),
@@ -590,7 +590,7 @@ mod export_bug_tests {
         let n = bound(Kind::Column, &["main_axis_size", "main_axis", "cross_axis"]);
         let code = crate::codegen::widget_code(&Project::blank("Axis"), &n);
         for (ty, panel) in [("MainAxisSize", "MainAxisSize.max"), ("MainAxisAlignment", "MainAxisAlignment.start"), ("CrossAxisAlignment", "CrossAxisAlignment.start")] {
-            assert!(code.contains(&format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == (FFAppState().setting).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel}),")), "{ty}:\n{code}");
+            assert!(code.contains(&format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == (AppState().setting).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel}),")), "{ty}:\n{code}");
         }
     }
 
@@ -609,7 +609,7 @@ mod export_bug_tests {
             row.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "gap", "ty": "Integer" })).unwrap());
         }
         let code = crate::codegen::widget_code(&Project::blank("Row"), &row);
-        assert!(code.contains(".addToStart(SizedBox(width: (FFAppState().gap).toDouble())).addToEnd(SizedBox(width: (FFAppState().gap).toDouble())),"), "{code}");
+        assert!(code.contains(".addToStart(SizedBox(width: (AppState().gap).toDouble())).addToEnd(SizedBox(width: (AppState().gap).toDouble())),"), "{code}");
     }
 
     /// Main Axis Size = min used to be written twice (`mainAxisSize: MainAxisSize.min,` by the widget, then again by

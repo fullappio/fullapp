@@ -1200,7 +1200,7 @@ mod tests {
             "final actionResult = await actions.uppercaseMessage(context, 'Test réussi');"
         ));
         assert!(page.contains("Text('${actionResult}')"));
-        assert!(!page.contains("FFAppState().actionResult"));
+        assert!(!page.contains("AppState().actionResult"));
         let index = &files
             .iter()
             .find(|f| f.path == "lib/custom_code/actions/index.dart")
@@ -1282,7 +1282,7 @@ mod tests {
             .push(Variable::new("username", VarType::String, "Ada"));
         assert_eq!(
             value_dart("{{username}}", &Parameter::default(), &p),
-            "FFAppState().username"
+            "AppState().username"
         );
         assert_eq!(
             value_dart("{{greetResult}}", &Parameter::default(), &p),
@@ -1312,7 +1312,7 @@ mod tests {
         );
         assert_eq!(
             value_dart("Hello {{username}}", &Parameter::default(), &p),
-            "'Hello ${FFAppState().username}'"
+            "'Hello ${AppState().username}'"
         );
         assert_eq!(
             value_dart(

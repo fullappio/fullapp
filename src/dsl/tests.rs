@@ -442,7 +442,7 @@ fn component_parameters_and_instance_arguments() {
     // Exported with these values.
     p.pages[0] = read;
     let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-    assert!(code.contains("title: 'Alpine lodge'") && code.contains("nights: 5") && code.contains("image: FFAppState().cover"), "{code}");
+    assert!(code.contains("title: 'Alpine lodge'") && code.contains("nights: 5") && code.contains("image: AppState().cover"), "{code}");
     // Mistakes: a parameter it doesn't have, a component that doesn't exist.
     let wrong = page.replace("'title': 'Alpine", "'titel': 'Alpine");
     assert_eq!(errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err()), "1:127: ComponentRef #60: arguments: DestinationCard has no parameter 'titel': did you mean 'title'? its parameters are title, nights, image, popular");
@@ -517,8 +517,8 @@ fn actions_read_a_widgets_value() {
     p.pages[0] = page.clone();
     let code = crate::codegen::page_file(&p, &p.pages[0]).text;
     let value = format!("(((_ffValues['{field}'] ?? ''))?.toString() ?? '')");
-    assert!(code.contains(&format!("FFAppState().userEmail = '${{{value}}}';")), "{code}");
-    assert!(code.contains(&format!("FFAppState().volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
+    assert!(code.contains(&format!("AppState().userEmail = '${{{value}}}';")), "{code}");
+    assert!(code.contains(&format!("AppState().volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
     assert!(code.contains(&format!("if (({value} == null || '${{{value}}}'.isEmpty)) {{")), "{code}");
     assert!(code.contains(&format!("'Saved ${{{value}}}'")), "{code}");
     // The preview reads what was typed.

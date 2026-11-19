@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Blur).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Blur).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["sigmaX"]["default"], &props["sigmaX"]["bindable"]), (&json!(4.0), &json!("value")));
@@ -172,10 +172,10 @@ mod tests {
         p.pages[0].root.children.push(blur);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "sigmaX": 8, "sigmaY": 2, "backdrop": true, "borderRadius": 6, "fillColor": "Primary" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "            ClipRRect(borderRadius: BorderRadius.circular(6.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 2.0),
-              child: Container(color: FlutterFlowTheme.of(context).primary,
+              child: Container(color: AppTheme.of(context).primary,
                 child:
                   [
                     Text('Behind',
@@ -187,7 +187,7 @@ mod tests {
         assert_eq!((&view["props"]["sigmaX"], &view["props"]["sigmaY"], &view["props"]["backdrop"]), (&json!(8.0), &json!(2.0), &json!(true)));
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("value"), "{view}");
         set(&mut p, json!({ "backdrop": false, "sigmaY": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),\n"));
         let e = set(&mut p, json!({ "applyBlur": "no" })).unwrap_err();
         assert!(e.contains("\"applyBlur\" can't be \"no\""), "{e}");
     }
@@ -203,7 +203,7 @@ mod tests {
         blur.props.bindings.insert("value".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
         blur.props.bindings.insert("apply_blur".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(blur);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ImageFiltered(enabled: FFAppState().flag, imageFilter: ImageFilter.blur(sigmaX: (FFAppState().value).toDouble(), sigmaY: (FFAppState().value).toDouble()),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("ImageFiltered(enabled: AppState().flag, imageFilter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: (AppState().value).toDouble()),"), "{code}");
     }
 }

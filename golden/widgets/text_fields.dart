@@ -1,13 +1,13 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/flutter_flow/flutter_flow_focusable_action_detector.dart';
-import '/flutter_flow/flutter_flow_styled_border.dart';
+import '/core/widgets/full_focus_indicator.dart';
+import '/core/widgets/full_styled_border.dart';
 import 'package:flutter/material.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:flutter/scheduler.dart';
@@ -15,18 +15,18 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, dynamic> _ffValues = {'9401': '', '9402': '', '9403': '', '9404': '', '9405': '', '9406': '', '9407': '', '9408': '', '9409': '', '9410': '', '9411': '', '9412': '', '9413': '', '9414': ''};
@@ -38,7 +38,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -49,7 +49,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -57,8 +57,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -66,11 +64,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -96,13 +94,13 @@ ScaffoldMessenger.of(context).showSnackBar(
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(onFieldSubmitted: (value) async {
 safeSetState(() { _ffValues['9402'] = value; });
@@ -124,14 +122,14 @@ ScaffoldMessenger.of(context).showSnackBar(
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Email',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                labelStyle: AppTheme.of(context).labelMedium,
                 hintText: 'you@example.com',
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               textAlign: TextAlign.center,
             
 autofillHints: [AutofillHints.email],
@@ -146,21 +144,21 @@ safeSetState(() { _ffValues['9403'] = v; });
 },
               obscureText: !(_ffValues['9403_visibility'] as bool? ?? false),
               decoration: InputDecoration(
-                suffixIcon: FFFocusIndicator(
+                suffixIcon: FullFocusIndicator(
                   onTap: () async { safeSetState(() => _ffValues['9403_visibility'] = !(_ffValues['9403_visibility'] as bool? ?? false)); },
-                  border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),
+                  border: Border.all(color: AppTheme.of(context).primary, width: 2.0),
                   borderRadius: BorderRadius.circular(8.0),
                   padding: EdgeInsets.all(2.0),
                   child: Icon((_ffValues['9403_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
                 ),
                 labelText: 'Password',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 autofillHints: [AutofillHints.password],
 ),
@@ -178,13 +176,13 @@ safeSetState(() { _ffValues['9404'] = v; });
                   child: Icon((_ffValues['9404_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
                 ),
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(
               initialValue: (_ffValues['9405'] ?? '').toString(),
@@ -195,13 +193,13 @@ safeSetState(() { _ffValues['9405'] = v; });
               obscureText: true,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(
               initialValue: (_ffValues['9406'] ?? '').toString(),
@@ -212,13 +210,13 @@ safeSetState(() { _ffValues['9406'] = v; });
               obscureText: false,
               decoration: InputDecoration(suffixIcon: IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => safeSetState(() {}),), 
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 enabled: false,
 autofocus: true,
@@ -237,13 +235,13 @@ safeSetState(() { _ffValues['9407'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 keyboardType: TextInputType.numberWithOptions(decimal: true),
 ),
@@ -256,13 +254,13 @@ safeSetState(() { _ffValues['9408'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 keyboardType: TextInputType.multiline,
 maxLength: 200,
@@ -280,13 +278,13 @@ safeSetState(() { _ffValues['9409'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).titleSmall.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary),
-                hintStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 11.5, color: Color(0xFFE53935)),
-                errorStyle: FlutterFlowTheme.of(context).bodySmall,
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
-                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
-                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
-                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
+                labelStyle: AppTheme.of(context).titleSmall.override(fontSize: 12.0, color: AppTheme.of(context).primary),
+                hintStyle: AppTheme.of(context).bodySmall.override(fontSize: 11.5, color: Color(0xFFE53935)),
+                errorStyle: AppTheme.of(context).bodySmall,
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
+                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
+                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
+                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
                 hoverColor: Color(0x80112233),
                 contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 0.0),
                 isDense: true,
@@ -295,7 +293,7 @@ safeSetState(() { _ffValues['9409'] = v; });
                 fillColor: Colors.transparent,
                 prefixIcon: Icon(Icons.email),
               ),
-              style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
+              style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
               textAlign: TextAlign.end,
             ),
             TextFormField(
@@ -307,37 +305,37 @@ safeSetState(() { _ffValues['9410'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                labelStyle: AppTheme.of(context).labelMedium,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 errorBorder: InputBorder.none,
                 focusedErrorBorder: InputBorder.none,
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
-            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
+            SizedBox(width: (AppState().value).toDouble(), height: null, child:
               TextFormField(
-                initialValue: (_ffValues['9411'] ?? FFAppState().value).toString(),
+                initialValue: (_ffValues['9411'] ?? AppState().value).toString(),
                 focusNode: _ffFocus['9411'],
                 onChanged: (v) async {
 safeSetState(() { _ffValues['9411'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
-                  labelText: FFAppState().name,
-                  labelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: (FFAppState().value).toDouble(), color: FFAppState().tint),
-                  hintText: (FFAppState().value).toString(),
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()), borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()), borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
-                  errorBorder: OutlineInputBorder(borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()), borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
-                  focusedErrorBorder: OutlineInputBorder(borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()), borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
-                  hoverColor: FFAppState().tint,
+                  labelText: AppState().name,
+                  labelStyle: AppTheme.of(context).labelMedium.override(fontSize: (AppState().value).toDouble(), color: AppState().tint),
+                  hintText: (AppState().value).toString(),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+                  errorBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+                  focusedErrorBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+                  hoverColor: AppState().tint,
                   filled: true,
-                  fillColor: FFAppState().tint,
+                  fillColor: AppState().tint,
                 ),
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()),
+                style: AppTheme.of(context).bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
               ),
             ),
 Focus(onFocusChange: (focused) async {
@@ -357,13 +355,13 @@ safeSetState(() { _ffValues['9412'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 maxLength: 10,
 )),
@@ -376,13 +374,13 @@ safeSetState(() { _ffValues['9413'] = v; });
               obscureText: false,
               decoration: InputDecoration(
                 labelText: 'Label here...',
-                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                labelStyle: AppTheme.of(context).labelMedium,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                 filled: true,
-                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                fillColor: AppTheme.of(context).secondaryBackground,
               ),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             
 autofocus: true,
 
@@ -397,13 +395,13 @@ safeSetState(() { _ffValues['9414'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
-                  labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: AppTheme.of(context).labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  fillColor: AppTheme.of(context).secondaryBackground,
                 ),
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
             ),
           ],

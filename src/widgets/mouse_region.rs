@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::MouseRegion).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::MouseRegion).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["opaque"]["default"], &props["opaque"]["bindable"]), (&Value::Null, &json!("opaque")));
@@ -87,16 +87,16 @@ mod tests {
         p.pages[0].root.children.push(mouse);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "opaque": true, "cursor": "grab" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("MouseRegion(cursor: SystemMouseCursors.grab, opaque: true,\n"), "{code}");
         assert_eq!(p.pages[0].root.find(id).unwrap().props.spec.get("cursor").map(String::as_str), Some("Grab"));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["opaque"], &view["props"]["cursor"]), (&json!(true), &json!("grab")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "opaque": null, "cursor": "Precise" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: SystemMouseCursors.precise, opaque: false,\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: SystemMouseCursors.precise, opaque: false,\n"));
         set(&mut p, json!({ "cursor": "defer" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: MouseCursor.defer, opaque: false,\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: MouseCursor.defer, opaque: false,\n"));
         let e = set(&mut p, json!({ "cursor": "pointer" })).unwrap_err();
         assert!(e.contains("\"cursor\" is one of defer, basic"), "{e}");
     }
@@ -109,7 +109,7 @@ mod tests {
         let mut mouse = Node::new(Kind::MouseRegion);
         mouse.props.bindings.insert("opaque".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(mouse);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("MouseRegion(cursor: MouseCursor.defer, opaque: FFAppState().flag,\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("MouseRegion(cursor: MouseCursor.defer, opaque: AppState().flag,\n"), "{code}");
     }
 }

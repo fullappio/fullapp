@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Draggable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Draggable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["dataType"]["choices"], json!(["string", "int", "double", "bool"]));
@@ -154,7 +154,7 @@ mod tests {
         p.pages[0].root.children.push(drag);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "dataType": "int", "data": "42", "childWhenDragging": true, "customFeedback": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Draggable<int>(data: 42,\n"), "{code}");
         let feedback = code.find("feedback: Material(color: Colors.transparent, child:\n").unwrap();
         let (flying, ghost) = (code.find("Text('Flying'").unwrap(), code.find("childWhenDragging:\n").unwrap());
@@ -163,10 +163,10 @@ mod tests {
         assert_eq!((&view["props"]["dataType"], &view["props"]["data"], &view["props"]["customFeedback"]), (&json!("int"), &json!("42"), &json!(true)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "dataType": "Double", "data": "2.5", "childWhenDragging": null, "customFeedback": null })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Draggable<double>(data: 2.50,\n") && !code.contains("childWhenDragging:"), "{code}");
         set(&mut p, json!({ "dataType": null, "data": "it's" })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Draggable<String>(data: 'it\\'s',\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("Draggable<String>(data: 'it\\'s',\n"));
         let e = set(&mut p, json!({ "dataType": "list" })).unwrap_err();
         assert!(e.contains("\"dataType\" is one of string, int, double, bool"), "{e}");
     }
@@ -185,10 +185,10 @@ mod tests {
             n
         };
         p.pages[0].root.children = vec![drag("Integer", "value", "Double"), drag("Double", "value", "Double"), drag("String", "name", "String"), drag("String", "value", "Double")];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Draggable<int>(data: (FFAppState().value).toInt(),\n"), "{code}");
-        assert!(code.contains("Draggable<double>(data: (FFAppState().value).toDouble(),\n"), "{code}");
-        assert!(code.contains("Draggable<String>(data: FFAppState().name,\n"), "{code}");
-        assert!(code.contains("Draggable<String>(data: (FFAppState().value).toString(),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Draggable<int>(data: (AppState().value).toInt(),\n"), "{code}");
+        assert!(code.contains("Draggable<double>(data: (AppState().value).toDouble(),\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: AppState().name,\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: (AppState().value).toString(),\n"), "{code}");
     }
 }

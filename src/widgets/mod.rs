@@ -394,9 +394,9 @@ pub struct OwnWrappers {
     pub flex: bool,
     /// Its padding (inside its box): no Padding around it (Container, Card, Button).
     pub padding: bool,
-    /// Its focus border (TextField's decoration, RadioButton's options): no FFFocusIndicator around it.
+    /// Its focus border (TextField's decoration, RadioButton's options): no FullFocusIndicator around it.
     pub focus_border: bool,
-    /// Its focus border drawn by an FFFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
+    /// Its focus border drawn by an FullFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
     pub focus_indicator: bool,
 }
 
@@ -411,7 +411,7 @@ pub fn own_wrappers(kind: Kind) -> OwnWrappers {
 }
 
 /// The padding around the widget besides the common one, inside it (a Button's, spec "outer_padding": its `padding` is
-/// FFButtonOptions' own).
+/// FullButtonOptions' own).
 pub fn outer_padding(n: &Node) -> Option<[f32; 4]> {
     let outer = n.props.spec.get("outer_padding").filter(|_| n.kind == Kind::Button)?;
     let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
@@ -790,15 +790,17 @@ mod tests {
             if width { bind(&mut n.props, "width", "w"); }
             bind(&mut n.props, "height", "h");
             p.pages[0].root.children.push(n);
-            let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-            let (w, h) = (code.matches("FFAppState().w").count(), code.matches("FFAppState().h").count());
+            let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+            let (w, h) = (code.matches("AppState().w").count(), code.matches("AppState().h").count());
             // A height the widget doesn't write itself (a Slider's, a circle's…) stays in the SizedBox; a circle writes
             // its Diameter as its width and its height.
             let own_height = !matches!(kind, Kind::Slider | Kind::DropDown | Kind::IconButton | Kind::CircleImage);
-            // A StaticMap writes its size in the Image and in the URL of the picture.
+            // A StaticMap writes its size in the Image and in the URL of the picture; an IconButton its Button Size as the
+            // width and the height of its SizedBox.
             let twice = if kind == Kind::StaticMap { 2 } else { 1 };
-            assert_eq!((w, h, code.contains("SizedBox(width: null, height: (FFAppState().h")), (usize::from(width) * if matches!(kind, Kind::CircleImage | Kind::StaticMap) { 2 } else { 1 }, twice, !own_height), "{kind:?}\n{code}");
-            assert!(!code.contains("SizedBox(width: (FFAppState().w).toDouble(), height:"), "{kind:?}\n{code}");
+            assert_eq!((w, h, code.contains("SizedBox(width: null, height: (AppState().h")), (usize::from(width) * if matches!(kind, Kind::CircleImage | Kind::StaticMap | Kind::IconButton) { 2 } else { 1 }, twice, !own_height), "{kind:?}\n{code}");
+            // The Button's and the IconButton's own size is their SizedBox (Flutter's widgets have none), written once.
+            assert!(matches!(kind, Kind::Button | Kind::IconButton) || !code.contains("SizedBox(width: (AppState().w).toDouble(), height:"), "{kind:?}\n{code}");
         }
     }
 
@@ -843,11 +845,11 @@ mod tests {
         value.ty = Some(VarType::String);
         generated.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
         p.pages[0].root.children.push(generated);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let start = code.find("Wrap(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_ffValues['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _ffValues['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeColor: FlutterFlowTheme.of(context).primary, activeTrackColor: FlutterFlowTheme.of(context).primary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, inactiveThumbColor: FlutterFlowTheme.of(context).secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((FFAppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
+        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_ffValues['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _ffValues['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((AppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
         assert_eq!(got, expected, "\n{got}");
         // The import of the AutoSizeText in the Stack reaches the page.
         assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
@@ -917,11 +919,11 @@ mod tests {
         inner.children.push(safe);
         shadow.children.push(inner);
         p.pages[0].root.children.push(shadow);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let start = code.find("Container(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [FlutterFlowTheme.of(context).secondaryBackground, FFAppState().value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (FFAppState().value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: FFAppState().value),\n              decoration: BoxDecoration(\n                color: FlutterFlowTheme.of(context).secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: FlutterFlowTheme.of(context).primary, width: (FFAppState().value).toDouble()), bottom: BorderSide(color: FlutterFlowTheme.of(context).primary, width: (FFAppState().value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: FlutterFlowTheme.of(context).secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: FFAppState().value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (FFAppState().value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: FlutterFlowTheme.of(context).secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
+        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [AppTheme.of(context).secondaryBackground, AppState().value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (AppState().value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: AppState().value),\n              decoration: BoxDecoration(\n                color: AppTheme.of(context).secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: AppTheme.of(context).primary, width: (AppState().value).toDouble()), bottom: BorderSide(color: AppTheme.of(context).primary, width: (AppState().value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: AppTheme.of(context).secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: AppState().value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (AppState().value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: AppTheme.of(context).secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
         assert_eq!(got, expected, "\n{got}");
     }
 
@@ -1011,13 +1013,12 @@ mod tests {
         scroll.params.insert("widget".into(), "8002".into());
         let button = Node::new(Kind::Button).on_tap(Action::Do(scroll));
         p.pages[0].root.children = vec![row, scrolled, generated, at_end, flex, flex_scrolled, outer, bound, both_ends, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let start = code.find("Row(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
-        let end = start + code[start..].find("FFButtonWidget(").unwrap();
+        let end = start + code[start..].find("FullButton(").unwrap();
         let got = &code[start..end];
         // Main Axis Size "min" is written twice (the Additional Properties field added again by apply_advanced).
-        let expected = "            Row(\n              mainAxisSize: MainAxisSize.min,\n              mainAxisAlignment: MainAxisAlignment.spaceBetween,\n              crossAxisAlignment: CrossAxisAlignment.center,\n              children: <Widget>[\n                Text('A',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Text('B',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(width: 12.0)).addToStart(SizedBox(width: 8.0)).addToEnd(SizedBox(width: 4.5)),\n            ),\n            SingleChildScrollView(\n              primary: false,\n              physics: const BouncingScrollPhysics(),\n              controller: _ffScrollControllers['8002'] ??= ScrollController(),\n              child:\n                IntrinsicWidth(child:\n                  Column(\n                    mainAxisSize: MainAxisSize.max,\n                    mainAxisAlignment: MainAxisAlignment.start,\n                    crossAxisAlignment: CrossAxisAlignment.stretch,\n                    children: <Widget>[\n                      Text('C',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                      ),\n                    ],\n                  ),\n                ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: (() {\n                final items8003 = ((FFAppState().names) as List? ?? const []);\n                return List<Widget>.generate(items8003.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items8003[nameIndex];\n                  return [\n                    Text('D',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })().divide(SizedBox(height: 8.0)),\n            ),\n            SingleChildScrollView(\n              child:\n                Column(\n                  mainAxisSize: MainAxisSize.max,\n                  mainAxisAlignment: MainAxisAlignment.start,\n                  crossAxisAlignment: CrossAxisAlignment.start,\n                  children: <Widget>[\n                    Text('E',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ],\n                ),\n            ),\n            Flex(\n              direction: Axis.vertical,\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.end,\n              children: <Widget>[\n                Text('F',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(height: 3.0)),\n            ),\n            SingleChildScrollView(\n              scrollDirection: Axis.horizontal,\n              physics: const AlwaysScrollableScrollPhysics(),\n              child:\n                Flex(\n                  direction: (FFAppState().wide) ? Axis.horizontal : Axis.vertical,\n                  mainAxisSize: MainAxisSize.max,\n                  mainAxisAlignment: MainAxisAlignment.start,\n                  crossAxisAlignment: CrossAxisAlignment.start,\n                  children: <Widget>[\n                    Text('G',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ].addToStart(SizedBox(width: 6.0)),\n                ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: <Widget>[\n                SingleChildScrollView(\n                  scrollDirection: Axis.horizontal,\n                  child:\n                    IntrinsicHeight(child:\n                      Row(\n                        mainAxisSize: MainAxisSize.max,\n                        mainAxisAlignment: MainAxisAlignment.start,\n                        crossAxisAlignment: CrossAxisAlignment.center,\n                        children: <Widget>[\n                          Text('H',\n                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                          ),\n                        ],\n                      ),\n                    ),\n                ),\n              ],\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.values.firstWhere((e) => e.name.toLowerCase() == (FFAppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisSize.max),\n              mainAxisAlignment: MainAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (FFAppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisAlignment.start),\n              crossAxisAlignment: CrossAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (FFAppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => CrossAxisAlignment.start),\n              children: <Widget>[\n                Text('I',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Text('J',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(height: (FFAppState().value).toDouble())).addToStart(SizedBox(height: (FFAppState().value).toDouble())).addToEnd(SizedBox(height: (FFAppState().value).toDouble())),\n            ),\n            Row(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.center,\n              children: <Widget>[\n                Text('K',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(width: 5.0)).addToStart(SizedBox(width: 5.0)).addToEnd(SizedBox(width: 5.0)),\n            ),\n            ";
-        assert_eq!(got, expected, "\n{got}");
+        golden_eq!(got, "rows_columns_flex.dart");
     }
 
     /// Icons, icon buttons, toggle icons and badges in their main states: a new Icon; an Icon with its size and
@@ -1103,15 +1104,14 @@ mod tests {
         badge.children.push(child);
         let plain_badge = Node::new(Kind::Badge);
         p.pages[0].root.children = vec![plain_icon, bound_icon, brand, button, bound_button, percent, toggle, derived, bound_off, badge, plain_badge];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let start = code.find("Icon(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
         // Bindings on Border Color and Border Width are left out while the colour is unset or the width 0; the % size
         // is written as a number; the off icon from a String variable keeps the icon set; the Badge is the badges
         // package's, with its child, elevation and Animate.
-        let expected = "            Icon(Icons.arrow_back, color: FlutterFlowTheme.of(context).primaryText, size: 24.0),\n            Icon(Icons.favorite, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n            Icon(FontAwesomeIcons.house.data, color: Color(0x80112233), size: 18.0),\n            FlutterFlowIconButton(\n              borderColor: FlutterFlowTheme.of(context).secondary,\n              borderWidth: 2.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              disabledIconColor: Color(0xFF112233),\n              hoverColor: FlutterFlowTheme.of(context).accent1,\n              hoverIconColor: FlutterFlowTheme.of(context).primaryText,\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 12.0,\n              buttonSize: 48.0,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).info, size: 24.0),\n              onPressed: () async {\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text('Tapped'), duration: Duration(milliseconds: 4000)),\n                );\n                context.safePop();\n              },\n            ),\n            FlutterFlowIconButton(\n              borderColor: FFAppState().tint,\n              borderWidth: (FFAppState().value).toDouble(),\n              showLoadingIndicator: FFAppState().flag,\n              borderRadius: (FFAppState().value).toDouble(),\n              buttonSize: (FFAppState().value).toDouble(),\n              fillColor: FFAppState().tint,\n              icon: Icon(Icons.arrow_back, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n              onPressed: () async {\n              },\n            ),\n            FlutterFlowIconButton(\n              borderRadius: 8.0,\n              buttonSize: MediaQuery.sizeOf(context).width * 0.20,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.arrow_back, color: FlutterFlowTheme.of(context).info, size: 24.0),\n              onPressed: () async {\n              },\n            ),\n            ToggleIcon(\n              value: FFAppState().flag,\n              onPressed: () async {\n                safeSetState(() => FFAppState().flag = !FFAppState().flag);\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text('Toggled'), duration: Duration(milliseconds: 4000)),\n                );\n              },\n              onIcon: Icon(Icons.check_box, color: FlutterFlowTheme.of(context).primary, size: 24.0),\n              offIcon: Icon(Icons.check_box_outline_blank, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),\n            ),\n            ToggleIcon(\n              value: (_ffValues['9005'] as bool? ?? true),\n              onPressed: () async {\n                safeSetState(() { _ffValues['9005'] = !(_ffValues['9005'] as bool? ?? true); });\n              },\n              onIcon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primary, size: 30.0),\n              offIcon: Icon(Icons.star_border, color: FlutterFlowTheme.of(context).secondaryText, size: 30.0),\n            ),\n            ToggleIcon(\n              value: (_ffValues['9006'] as bool? ?? false),\n              onPressed: () async {\n                safeSetState(() { _ffValues['9006'] = !(_ffValues['9006'] as bool? ?? false); });\n              },\n              onIcon: Icon(Icons.check_box, color: FlutterFlowTheme.of(context).primary, size: 24.0),\n              offIcon: Icon(Icons.check_box_outline_blank, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n            ),\n            badges.Badge(\n              badgeContent: Text((FFAppState().value).toString(), style: FlutterFlowTheme.of(context).bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)),\n              showBadge: false,\n              shape: badges.BadgeShape.circle,\n              badgeColor: FlutterFlowTheme.of(context).primary,\n              elevation: 2.5,\n              padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),\n              position: badges.BadgePosition.topStart(),\n              animationType: badges.BadgeAnimationType.scale,\n              toAnimate: true,\n              child:\n                Text('Inside',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            badges.Badge(badgeContent: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: FlutterFlowTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),";
-        assert_eq!(got, expected, "\n{got}");
+        golden_eq!(got, "icons_badges.dart");
     }
 
     /// Images and circle images in their main states: a network picture with Blur Hash, Mem Width, an error image, an
@@ -1183,7 +1183,7 @@ mod tests {
         bind(&mut bound_circle.props, "width", "value", "Double");
         bind(&mut bound_circle.props, "image_path", "photo", "ImagePath");
         p.pages[0].root.children = vec![blur, cached, asset, bound_path, bound_blur, bound, circle, bound_circle];
-        let file = crate::codegen::page_file(&p, &p.pages[0]);
+        let file = crate::codegen::widgets_page_file(&p, &p.pages[0]);
         let code = crate::codegen::all_files(&p).into_iter().find(|f| f.path == file.path).unwrap().text;
         let imports: Vec<&str> = code.lines().filter(|l| l.starts_with("import ")).collect();
         let start = code.find("Hero(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
@@ -1192,24 +1192,14 @@ mod tests {
         // Blur Hash gives OctoImage (memCacheWidth); Cached, CachedNetworkImage with memCacheHeight and errorWidget,
         // an Image (its path a variable) errorBuilder; a bound error image keeps errorBuilder; Mem Width from a variable is written; a circle of an asset
         // isn't cached (not a URL) but is expandable, and has no error image without Show Error Image on Failure.
-        let expected = "            Hero(tag: 'image9101', transitionOnUserGestures: true, child:\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png'), memCacheWidth: 300,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              alignment: Alignment(-1.0, 1.0),\n              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            ),\n            ClipRRect(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)), child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/b.png', memCacheHeight: 200,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.contain,\n              errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:\n              Image.asset('assets/images/photo_4d6977d572e3f215.png', fit: BoxFit.contain))))))),\n              child:\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.asset('assets/images/photo_4d6977d572e3f215.png',\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              height: double.infinity,\n              fit: BoxFit.fitWidth,\n            )),\n            ),\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: (FFAppState().photo).startsWith('http') ? NetworkImage(FFAppState().photo) : AssetImage(FFAppState().photo) as ImageProvider,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: OctoImage(placeholderBuilder: (context) => FFAppState().hash.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage(FFAppState().hash), fit: BoxFit.cover)), image: CachedNetworkImageProvider('https://picsum.photos/seed/7/600'),\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              errorBuilder: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n            )),\n            InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:\n              Image.network('https://example.com/d.png', cacheWidth: (FFAppState().value).toInt(), fit: BoxFit.contain))))))),\n              child:\n            Hero(tag: 'image9106', transitionOnUserGestures: true, child:\n            ClipRRect(borderRadius: BorderRadius.circular((FFAppState().value).toDouble()), child: Image.network('https://example.com/d.png', cacheWidth: (FFAppState().value).toInt(),\n              width: (FFAppState().value).toDouble(),\n              height: 200.0,\n              fit: BoxFit.cover,\n              errorBuilder: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n            )),\n            ),\n            ),\n            InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:\n              Image.asset('assets/images/photo_4d6977d572e3f215.png', cacheWidth: 64, fit: BoxFit.contain))))))),\n              child:\n            Container(width: MediaQuery.sizeOf(context).width * 0.30, height: MediaQuery.sizeOf(context).width * 0.30, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),\n              child: Image.asset('assets/images/photo_4d6977d572e3f215.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.cover),\n            ),\n            ),\n            Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),\n              child: Image(image: (FFAppState().photo).startsWith('http') ? NetworkImage(FFAppState().photo) : AssetImage(FFAppState().photo) as ImageProvider, width: double.infinity, height: double.infinity, fit: BoxFit.contain),\n            ),";
-        assert_eq!(got, expected, "\n{got}");
+        golden_eq!(got, "images.dart");
         assert_eq!(imports, [
-            "import '/flutter_flow/flutter_flow_theme.dart';",
-            "import '/flutter_flow/flutter_flow_util.dart';",
-            "import '/flutter_flow/flutter_flow_widgets.dart';",
+            "import '/core/app_theme.dart';",
             "import '/app_state.dart';",
-            "import '/custom_code/actions/index.dart' as actions;",
-            "import '/custom_code/functions/index.dart' as functions;",
-            "import '/custom_code/widgets/index.dart' as custom_widgets;",
-            "import '/actions/action_blocks.dart' as action_blocks;",
             "import 'package:flutter/material.dart';",
             "import 'package:cached_network_image/cached_network_image.dart';",
             "import 'package:octo_image/octo_image.dart';",
             "import 'package:flutter_blurhash/flutter_blurhash.dart';",
-            "import 'package:flutter/scheduler.dart';",
-            "import 'package:flutter/semantics.dart';",
-            "import 'package:flutter/services.dart';",
             "import 'package:provider/provider.dart';",
         ]);
     }
@@ -1293,15 +1283,14 @@ mod tests {
         crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
         let source = crate::localization::sources(&p).into_iter().find(|s| s.text == "Réserver").unwrap();
         crate::settings::set_rows(&mut p, "lang.translations", &[vec![source.key.clone(), "fr".into(), "Réserver (fr)".into()]]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let start = code.find("FFButtonWidget(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let start = code.find("FullButton(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
         // The variable on the width (and height) adds a SizedBox around the button as well as its own size; the icon
-        // from a String variable keeps the icon chosen; the padding is FFButtonOptions' own, the padding around it is
+        // from a String variable keeps the icon chosen; the padding is FullButtonOptions' own, the padding around it is
         // spec "outer_padding"; the focus border wraps the button, outside its alignment and padding.
-        let expected = "            FFButtonWidget(\n              onPressed: () async {\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text(FFLocalizations.of(context).getText('txt_d1a50e852b3314b7', fallback: 'Tapped', variables: {})), duration: Duration(milliseconds: 4000)),\n                );\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                elevation: 0.0,\n                borderRadius: BorderRadius.circular(8.0),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: (FFAppState().flag) ? null : () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              icon: Icon(Icons.star, size: 18.0),\n              showLoadingIndicator: false,\n              options: FFButtonOptions(\n                iconColor: FlutterFlowTheme.of(context).primaryText,\n                iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0),\n                iconAlignment: IconAlignment.end,\n                disabledColor: FlutterFlowTheme.of(context).alternate,\n                disabledTextColor: Color(0xFF112233),\n                hoverColor: FlutterFlowTheme.of(context).accent1,\n                hoverTextColor: FlutterFlowTheme.of(context).primaryText,\n                hoverBorderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0),\n                hoverElevation: 2.0,\n                width: MediaQuery.sizeOf(context).width * 0.50,\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                elevation: 0.0,\n                borderRadius: BorderRadius.circular(8.0),\n              ),\n            ),\n            FFFocusIndicator(\n              border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n              borderRadius: BorderRadius.circular(8.0),\n              padding: EdgeInsets.all(2.0),\n              child:\n              Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), child:\n                FFButtonWidget(\n                  onPressed: () async {\n                    context.safePop();\n                  },\n                  text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n                  options: FFButtonOptions(\n                    iconPadding: EdgeInsets.all(0.0),\n                    height: 40.0,\n                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                    color: FlutterFlowTheme.of(context).primary,\n                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                    elevation: 0.0,\n                    borderRadius: BorderRadius.circular(8.0),\n                  ),\n                ),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(24.0, 4.0, 24.0, 4.0),\n                color: FlutterFlowTheme.of(context).secondary,\n                textStyle: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF)),\n                elevation: 3.0,\n                borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.5),\n                borderRadius: BorderRadius.circular(20.0),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: () async {\n              },\n              text: FFAppState().name,\n              icon: Icon(Icons.add, size: (FFAppState().value).toDouble()),\n              showLoadingIndicator: FFAppState().flag,\n              options: FFButtonOptions(\n                iconColor: FFAppState().tint,\n                iconPadding: EdgeInsets.all(0.0),\n                width: (FFAppState().value).toDouble(),\n                height: (FFAppState().value).toDouble(),\n                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                color: FFAppState().tint,\n                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()),\n                elevation: (FFAppState().value).toDouble(),\n                borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()),\n                borderRadius: BorderRadius.circular((FFAppState().value).toDouble()),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_cbd20f75d75e6136', fallback: 'Réserver', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                width: double.infinity,\n                height: 48.0,\n                padding: EdgeInsets.all(8.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).labelLarge.override(color: Color(0xFFFFFFFF), fontFamily: 'Inter', fontWeight: FontWeight.w700, fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),\n                elevation: 0.0,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n              ),\n            ),";
-        assert_eq!(got, expected, "\n{got}");
+        golden_eq!(got, "buttons.dart");
     }
 
     /// Cards, tooltips and rich texts in their main states: a Card holding a Text; a Card with padding, its own
@@ -1395,7 +1384,7 @@ mod tests {
         component.root.children.push(in_component);
         p.components.push(component);
         let files = crate::codegen::all_files(&p);
-        let page = crate::codegen::page_file(&p, &p.pages[0]);
+        let page = crate::codegen::widgets_page_file(&p, &p.pages[0]);
         let code = files.iter().find(|f| f.path == page.path).unwrap().text.clone();
         let imports: Vec<&str> = code.lines().filter(|l| l.starts_with("import ")).collect();
         let start = code.find("Card(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
@@ -1407,37 +1396,28 @@ mod tests {
         p.pages[0].root.children.truncate(7);
         p.pages[0].root.children.drain(..6);
         p.components.clear();
-        let selectable = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let selectable = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let s_start = selectable.find("Builder(").map(|i| selectable[..i].rfind('\n').unwrap() + 1).unwrap();
         let s_end = s_start + selectable[s_start..].find("\n          ],").unwrap();
         let selectable_got = &selectable[s_start..s_end];
         // A Card writes its first child only; a span outside a RichText is `const SizedBox()`; the RichText's own
         // Font Size, Text Color, Font Family, Font Weight, Line Height and Letter Spacing aren't exported, nor
         // the variable on its Max Lines.
-        let expected = "            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 0.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),\n              child:\n                Text('In card',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: Color(0xFF112233),\n              elevation: 3.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0))),\n              child:\n                Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:\n                  Text('Padded',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                  ),\n                ),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FFAppState().tint,\n              elevation: (FFAppState().value).toDouble(),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 0.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(8.0), bottomRight: Radius.circular(8.0))),\n              child:\n                Padding(padding: EdgeInsets.all(6.0), child:\n                  Text('Corner',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                  ),\n                ),\n            ),\n            AlignedTooltip(\n              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: FlutterFlowTheme.of(context).bodyLarge)),\n              triggerMode: TooltipTriggerMode.tap,\n              preferredDirection: AxisDirection.down,\n              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 4.0,\n              borderRadius: BorderRadius.circular(8.0),\n              offset: 4.0,\n              tailBaseWidth: 24.0,\n              tailLength: 12.0,\n              waitDuration: const Duration(milliseconds: 100),\n              showDuration: const Duration(milliseconds: 1500),\n              child:\n                Text('Hover me',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            FFTooltipOnFocus(builder: (tooltipController) =>\n            AlignedTooltip(\n              controller: tooltipController,\n              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),\n              triggerMode: TooltipTriggerMode.tap,\n              preferredDirection: AxisDirection.down,\n              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 4.0,\n              borderRadius: BorderRadius.circular(8.0),\n              offset: 4.0,\n              tailBaseWidth: 24.0,\n              tailLength: 12.0,\n              waitDuration: const Duration(milliseconds: 100),\n              showDuration: const Duration(milliseconds: 1500),\n              child: const SizedBox(),\n            ),\n            ),\n            RichText(\n              textScaler: MediaQuery.of(context).textScaler,\n              text: TextSpan(\n                children: [\n                  TextSpan(\n                    text: 'Hello ',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                  TextSpan(\n                    text: 'bold',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                  ),\n                  TextSpan(\n                    text: ' tap me',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                    mouseCursor: SystemMouseCursors.click,\n                    recognizer: TapGestureRecognizer()..onTap = () async {\n                      ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                      ScaffoldMessenger.of(context).showSnackBar(\n                        SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                      );\n                      context.safePop();\n                    },\n                  ),\n                  TextSpan(\n                    text: FFAppState().name,\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),\n                  ),\n                  WidgetSpan(\n                    alignment: PlaceholderAlignment.baseline,\n                    baseline: TextBaseline.alphabetic,\n                    child: FFFocusIndicator(\n                      onTap: () async {\n                        context.safePop();\n                      },\n                      border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n                      borderRadius: BorderRadius.circular(8.0),\n                      child: Text('focused', style: FlutterFlowTheme.of(context).bodyMedium,),\n                    ),\n                  ),\n                  TextSpan(\n                    text: 'still',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                  WidgetSpan(\n                    alignment: PlaceholderAlignment.baseline,\n                    baseline: TextBaseline.alphabetic,\n                    child: FFFocusIndicator(\n                      onTap: () async {\n                        context.safePop();\n                      },\n                      border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0),\n                      borderRadius: BorderRadius.circular(8.0),\n                      padding: EdgeInsets.all(2.0),\n                      child: Text('dashed', style: FlutterFlowTheme.of(context).bodyMedium,),\n                    ),\n                  ),\n                  TextSpan(\n                    text: (FFAppState().value).toString(),\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                ],\n                style: FlutterFlowTheme.of(context).titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n              ),\n              textAlign: TextAlign.center,\n              maxLines: (FFAppState().value).toInt(),\n            ),\n            InkWell(\n              onTap: () async {\n                context.safePop();\n              },\n              child:\n              Padding(padding: EdgeInsets.all(4.0), child:\n                RichText(\n                  textScaler: MediaQuery.of(context).textScaler,\n                  text: TextSpan(\n                    children: [\n                      TextSpan(\n                        text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                        style: FlutterFlowTheme.of(context).bodyMedium,\n                      ),\n                      TextSpan(\n                        text: 'bold',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(fontWeight: FontWeight.w700),\n                      ),\n                    ],\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                ),\n              ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: <Widget>[\n                const SizedBox(),\n              ],\n            ),";
-        assert_eq!(got, expected, "\n{got}");
+        golden_eq!(got, "cards_rich_texts.dart");
         assert_eq!(imports, [
-            "import '/flutter_flow/flutter_flow_theme.dart';",
-            "import '/flutter_flow/flutter_flow_util.dart';",
-            "import '/flutter_flow/flutter_flow_widgets.dart';",
+            "import '/core/app_theme.dart';",
+            "import '/core/util.dart';",
+            "import '/core/widgets.dart';",
             "import '/app_state.dart';",
-            "import '/custom_code/actions/index.dart' as actions;",
-            "import '/custom_code/functions/index.dart' as functions;",
-            "import '/custom_code/widgets/index.dart' as custom_widgets;",
-            "import '/actions/action_blocks.dart' as action_blocks;",
-            "import '/components/rich_card_widget.dart';",
             "import 'package:flutter/gestures.dart';",
-            "import '/flutter_flow/flutter_flow_focusable_action_detector.dart';",
-            "import '/flutter_flow/flutter_flow_styled_border.dart';",
+            "import '/core/widgets/full_focus_indicator.dart';",
+            "import '/core/widgets/full_styled_border.dart';",
             "import 'package:flutter/material.dart';",
-            "import 'package:flutter/scheduler.dart';",
-            "import 'package:flutter/semantics.dart';",
-            "import 'package:flutter/services.dart';",
             "import 'package:provider/provider.dart';",
+            "import '/core/widgets/full_tooltip_on_focus.dart';",
         ]);
-        let expected_component = "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/gestures.dart';\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass RichCardWidget extends StatefulWidget {\n  const RichCardWidget({super.key});\n\n\n  @override\n  State<RichCardWidget> createState() => _RichCardWidgetState();\n}\n\nclass _RichCardWidgetState extends State<RichCardWidget> {\n  final Map<String, FocusNode> _ffFocus = {};\n  final Map<String, dynamic> _ffSignatures = {};\n  final Map<String, dynamic> _ffEventSubscriptions = {};\n  final Map<String, PageController> _ffPageControllers = {};\n  final Map<String, ScrollController> _ffScrollControllers = {};\n  void _ffVariableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    ffVariableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.dispose(); }\n    for (final signature in _ffSignatures.values) { signature.dispose(); }\n    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }\n    for (final controller in _ffPageControllers.values) { controller.dispose(); }\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }\n  @override\n  Widget build(BuildContext context) {\n    return\n    Column(\n      mainAxisSize: MainAxisSize.max,\n      mainAxisAlignment: MainAxisAlignment.start,\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: <Widget>[\n        RichText(\n          textScaler: MediaQuery.of(context).textScaler,\n          text: TextSpan(\n            children: [\n              TextSpan(\n                text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                style: FlutterFlowTheme.of(context).bodyMedium,\n              ),\n            ],\n            style: FlutterFlowTheme.of(context).bodyMedium,\n          ),\n        ),\n      ],\n    );\n  }\n}\n";
-        assert_eq!(component_code, expected_component, "\n{component_code}");
-        let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: FFAppState().name,\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (FFAppState().value).toString(),\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                  ],\n                  style: FlutterFlowTheme.of(context).titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n                ),\n                textAlign: TextAlign.center,\n                maxLines: (FFAppState().value).toInt(),\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
+        golden_eq!(component_code, "cards_rich_texts_component.dart");
+        let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: AppTheme.of(context).bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: AppTheme.of(context).bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: AppState().name,\n                      style: AppTheme.of(context).bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: AppTheme.of(context).primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: AppTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: AppTheme.of(context).bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FullStyledBorder(side: BorderSide(color: AppTheme.of(context).primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: AppTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (AppState().value).toString(),\n                      style: AppTheme.of(context).bodyMedium,\n                    ),\n                  ],\n                  style: AppTheme.of(context).titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n                ),\n                textAlign: TextAlign.center,\n                maxLines: (AppState().value).toInt(),\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
         assert_eq!(selectable_got, expected_selectable, "\n{selectable_got}");
     }
 
@@ -1647,9 +1627,8 @@ mod tests {
         bound_switch_tile.props.list_tile_mut().title.size = 18.0;
         bound_switch_tile.props.form_mut().disable_options = true;
         p.pages[0].root.children = vec![plain, circular, bound_check, focused, switch, android, bound_switch, colorless, tile, styled_tile, bound_tile, switch_tile, state_tile, bound_switch_tile];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = include_str!("../../golden/widgets/form_toggles.dart");
-        assert_eq!(got, expected, "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        golden_eq!(got, "form_toggles.dart");
     }
 
     /// DropDowns, RadioButtons, ChoiceChips and CheckboxGroups in their main states: an On Selected action on each;
@@ -1792,9 +1771,8 @@ mod tests {
         }
 
         p.pages[0].root.children = vec![drop, full_drop, bound_drop, bare_drop, radio, styled_radio, sized_radio, bound_radio, chips, bound_chips, icon_chips, bound_looks, group, styled_group, bound_group];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = include_str!("../../golden/widgets/form_options.dart");
-        assert_eq!(got, expected, "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        golden_eq!(got, "form_options.dart");
     }
 
     /// TextFields in each of their forms, on a whole page (its `_ffValues` and `_ffFocus` lines): new; label, hint and
@@ -1918,9 +1896,8 @@ mod tests {
         fixed.props.label_mut().clear();
 
         p.pages[0].root.children = vec![plain, submit, password, unreachable_eye, hidden, masked, custom_mask, multiline, styled, no_border, bound, focus_change, additional, fixed];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = include_str!("../../golden/widgets/text_fields.dart");
-        assert_eq!(got, expected, "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        golden_eq!(got, "text_fields.dart");
     }
 
     /// Sliders, RatingBars and CountControllers in their main states, on a whole page (its `_ffValues` lines): new
@@ -2056,13 +2033,12 @@ mod tests {
         flow(&mut bound_counter, Trigger::OnChanged, vec![Action::NavigateBack]);
 
         p.pages[0].root.children = vec![slider, free, disabled, bound_slider, percent, rating, styled_rating, bound_rating, counter, limited, legacy, styled_counter, bound_counter];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = include_str!("../../golden/widgets/form_values.dart");
-        assert_eq!(got, expected, "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        golden_eq!(got, "form_values.dart");
     }
 
     /// PinCodes, Signatures and CreditCardForms in their main states, on a whole page (its `_ffValues`, `_ffFocus` and
-    /// `_ffSignatures` lines), with the shared widgets file (FFCreditCardForm) and the pubspec (pin_code_fields,
+    /// `_ffSignatures` lines), with the shared widgets file (FullCreditCardForm) and the pubspec (pin_code_fields,
     /// signature): new with On Changed and On Completed actions; every Pin Code Properties row changed, its text style
     /// too; every ⚙ from a variable, On Completed only; On Focus Change and Additional Flutter Properties; Signatures
     /// new, styled, with a pen width of 0 and bound, a button clearing one and uploading another; CreditCardForms new,
@@ -2169,7 +2145,7 @@ mod tests {
         flow(&mut tapped_card, Trigger::OnTap, snack("Card"));
 
         p.pages[0].root.children = vec![pin, styled_pin, plain_pin, bound_pin, focused_pin, signature, styled_signature, zero_signature, bound_signature, button, card, styled_card, bound_card, tapped_card];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "form_specialised.dart");
@@ -2286,7 +2262,7 @@ mod tests {
         made_slidable.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
 
         p.pages[0].root.children = vec![plain, styled, unset_corners, bound_corner, icons, bare, bound, sizeless, new_slidable, two, bound_slidable, no_actions, bare_slidable, made_slidable];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "list_tiles.dart");
@@ -2425,7 +2401,7 @@ mod tests {
         p.pages[0].root.children = vec![plain, horizontal, edges, bound, separated, reorder_default, reorder_whole, reorder_custom, start_at_end, triggers,
             index_target, button(9890, "scroll_to_index", 9811), positions, list_value_text(9891, 9813, "_FirstVisibleIndex_"), empty_component, infinite,
             offset, list_value_text(9892, 9816, "_ScrollOffset_"), button(9893, "scroll_to", 9816), empty_image, list_value_text(9894, 9810, "_ScrollDirection_")];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "list_views.dart");
         golden_eq!(pubspec, "list_views_pubspec.yaml");
@@ -2627,7 +2603,7 @@ mod tests {
 
         p.pages[0].root.children = vec![plain, numbers, edges, horizontal_edge, scroll_fields, written_defaults, bound, main_unset, generated, target, button, infinite, additional,
             staggered, styled, end_only, staggered_generated, staggered_bound, no_column, staggered_additional];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "grids.dart");
         golden_eq!(pubspec, "grids_pubspec.yaml");
@@ -2833,20 +2809,21 @@ mod tests {
         rows_from_items(&mut held);
         root.children.push(held);
         p.components.push(Component { id: 9940, name: "TableCard".into(), root });
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "data_tables.dart");
         golden_eq!(component, "data_tables_component.dart");
         golden_eq!(pubspec, "data_tables_pubspec.yaml");
         let files = crate::codegen::all_files(&p);
-        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart").collect();
+        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/core/widgets/full_data_table.dart").collect();
         assert_eq!(support.len(), 1);
-        assert_eq!(support[0].text, crate::codegen::Names::FLUTTERFLOW.apply(include_str!("../full_data_table.dart")));
+        // The support file, as the export's passes leave it (crate::codegen::standard: imports, `const`).
+        assert!(support[0].text.contains("class FullDataTable<T> extends") && support[0].text.contains("PaginatedDataTable2("), "{}", support[0].text);
         // Without a Paginated Data Table (a DataTable alone): no support file, no data_table_2.
         p.pages[0].root.children.retain(|n| n.kind == Kind::DataTable);
         p.components.clear();
-        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart"));
+        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
         assert!(!crate::codegen::pubspec(&p).text.contains("data_table_2"));
     }
 
@@ -3023,21 +3000,21 @@ mod tests {
         held.props.tab_bar_mut().style = TabBarStyle::Button;
         root.children.push(held);
         p.components.push(Component { id: 9840, name: "TabsCard".into(), root });
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "tab_bars.dart");
         golden_eq!(component, "tab_bars_component.dart");
         golden_eq!(pubspec, "tab_bars_pubspec.yaml");
         let files = crate::codegen::all_files(&p);
-        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart").collect();
+        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/core/widgets/full_button_tab_bar.dart").collect();
         assert_eq!(support.len(), 1);
-        assert_eq!(support[0].text, crate::codegen::Names::FLUTTERFLOW.apply(include_str!("../full_button_tab_bar.dart")));
+        assert_eq!(support[0].text, crate::codegen::Names::STANDARD.apply(include_str!("../full_button_tab_bar.dart")));
         // Only the button styles need the support file: indicator bars alone don't.
         p.pages[0].root.children.retain(|n| n.props.tab_bar().style == TabBarStyle::Indicator);
         p.components.clear();
-        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart"));
-        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("flutter_flow_button_tabbar.dart"));
+        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_button_tab_bar.dart"));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("flutter_flow_button_tabbar.dart"));
     }
 
     /// Every rule a TabBar meets, in `FlowApp::issues()` order, as they came before it moved to the registry: no tab,
@@ -3268,8 +3245,8 @@ mod tests {
     #[test]
     fn navigation_widgets_export_as_before() {
         let p = navigation_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "navigation.dart");
@@ -3542,8 +3519,8 @@ mod tests {
     #[test]
     fn specialised_a_widgets_export_as_before() {
         let p = specialised_a_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "specialised_a.dart");
@@ -3775,8 +3752,8 @@ mod tests {
     #[test]
     fn specialised_b_widgets_export_as_before() {
         let p = specialised_b_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "specialised_b.dart");
@@ -4014,8 +3991,8 @@ mod tests {
     #[test]
     fn specialised_c_widgets_export_as_before() {
         let p = specialised_c_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "specialised_c.dart");
@@ -4191,7 +4168,7 @@ mod tests {
 
         // MediaDisplay: new (no path: the sample photo); a picture with a quote, a size, a radius, Contain and Cached
         // (not exported); the other fits; a path of spaces; videos (.mp4 with the video options, .MOV with a query,
-        // .webm, .m3u8) as FFVideoPlayer; an emptied radius and aspect ratio; sizes in % and ∞ of a picture and of a
+        // .webm, .m3u8) as FullVideoPlayer; an emptied radius and aspect ratio; sizes in % and ∞ of a picture and of a
         // video; the path, size and radius from variables (the path's ⚙ is exported only for a video); the switches'
         // ⚙ of a video.
         kids.push(numbered(Kind::MediaDisplay, 9131));
@@ -4295,8 +4272,8 @@ mod tests {
     #[test]
     fn specialised_d_widgets_export_as_before() {
         let p = specialised_d_project();
-        let got = any_proxy_region(&crate::codegen::page_file(&p, &p.pages[0]).text);
-        let component = any_proxy_region(&crate::codegen::component_file(&p, &p.components[0]).text);
+        let got = any_proxy_region(&crate::codegen::widgets_page_file(&p, &p.pages[0]).text);
+        let component = any_proxy_region(&crate::codegen::widgets_component_file(&p, &p.components[0]).text);
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "specialised_d.dart");
@@ -4591,17 +4568,17 @@ mod tests {
     }
 
     /// GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars in their main states, the whole page file,
-    /// a component, flutter_flow_widgets.dart (FFGoogleMap with the map styles, FFCalendar), pubspec.yaml and
+    /// a component, flutter_flow_widgets.dart (FullGoogleMap with the map styles, FullCalendar), pubspec.yaml and
     /// lat_lng.dart, as the generator wrote them before the five moved to the registry. Nothing here depends on the
     /// date or the machine (the Calendar's days are chosen by the app, at run time).
     #[test]
     fn specialised_e_widgets_export_as_before() {
         let p = specialised_e_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        let lat_lng = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/flutter_flow/lat_lng.dart").map(|f| f.text).unwrap_or_default();
+        let lat_lng = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/core/lat_lng.dart").map(|f| f.text).unwrap_or_default();
         golden_eq!(got, "specialised_e.dart");
         golden_eq!(component, "specialised_e_component.dart");
         golden_eq!(widgets, "specialised_e_widgets.dart");
@@ -4827,8 +4804,8 @@ mod tests {
     #[test]
     fn chart_widgets_export_as_before() {
         let p = chart_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "chart.dart");
@@ -4876,8 +4853,8 @@ mod tests {
     }
 
     /// The project of `specialised_g_widgets_export_as_before`: MuxBroadcasts, AdBanners, ChatPages, GenUIChats and
-    /// ChatPreviews in their main states (MuxBroadcast a stand-in, FFEmbed; the chats FFChat; the banners
-    /// FlutterFlowAdBanner), and a component holding one of each.
+    /// ChatPreviews in their main states (MuxBroadcast a stand-in, FullEmbed; the chats FullChat; the banners
+    /// FullAdBanner), and a component holding one of each.
     fn specialised_g_project() -> Project {
         use crate::model::{ColorRef, Component, SizeMode, VarType, Variable};
         let mut p = Project::blank("SpecialisedG");
@@ -4967,14 +4944,14 @@ mod tests {
     }
 
     /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
-    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed, FFChat,
-    /// FlutterFlowAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
+    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FullEmbed, FullChat,
+    /// FullAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
     /// banner carry their settings (bugs of PLAN_MIGRATION.md, 17/11).
     #[test]
     fn specialised_g_widgets_export_as_before() {
         let mut p = specialised_g_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "specialised_g.dart");
@@ -4982,7 +4959,7 @@ mod tests {
         golden_eq!(widgets, "specialised_g_widgets.dart");
         golden_eq!(pubspec, "specialised_g_pubspec.yaml");
         crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
-        let translated = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let translated = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         golden_eq!(translated, "specialised_g_translated.dart");
     }
 
@@ -5237,8 +5214,8 @@ mod tests {
     #[test]
     fn shaders_export_as_before() {
         let p = shaders_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "shaders.dart");
@@ -5487,8 +5464,8 @@ mod tests {
     #[test]
     fn components_export_as_before() {
         let p = components_project();
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let components: Vec<String> = p.components.iter().map(|c| crate::codegen::component_file(&p, c).text).collect();
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let components: Vec<String> = p.components.iter().map(|c| crate::codegen::widgets_component_file(&p, c).text).collect();
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         golden_eq!(got, "components.dart");
@@ -5653,9 +5630,9 @@ mod tests {
             kids.push(n);
         }
         p.pages[0].root.children = kids;
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
-        assert_eq!(got.matches("titleLarge.override(fontSize: FFAppState().value, color: FFAppState().tint, lineHeight: FFAppState().value, letterSpacing: FFAppState().value)").count(), 3, "\n{got}");
+        assert_eq!(got.matches("titleLarge.override(fontSize: AppState().value, color: AppState().tint, lineHeight: AppState().value, letterSpacing: AppState().value)").count(), 3, "\n{got}");
         assert!(!got.contains("fontSize: 14.0") && !got.contains("lineHeight: 1.50") && !got.contains("letterSpacing: 0.5"), "\n{got}");
     }
 
@@ -5670,7 +5647,7 @@ mod tests {
         n.inspector.widget_fields.insert("mask".into(), Input::literal(VarType::String, "(###) ###-####"));
         n.inspector.widget_fields.insert("filter".into(), Input::literal(VarType::String, "[0-9]"));
         p.pages[0].root.children = vec![n];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
         assert!(got.contains("\ninputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9]')), MaskTextInputFormatter(mask: '(###) ###-####')],\n"), "\n{got}");
     }
@@ -5692,7 +5669,7 @@ mod tests {
         plain.id = 9512;
         plain.inspector.additional_properties = "enableSuggestions: false,".into();
         p.pages[0].root.children = vec![focused, plain];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
         assert!(got.contains("SnackBar(content: Text('Focus'), duration") && got.contains("SnackBar(content: Text('Sent'), duration"), "\n{got}");
         assert!(got.contains("child:             TextFormField(onFieldSubmitted: (value) async {"), "\n{got}");
@@ -5711,7 +5688,7 @@ mod tests {
         let mut p = bug_project();
         p.app_state.push(crate::model::Variable::new("photo", crate::model::VarType::ImagePath, "https://example.com/v.png"));
         p.pages[0].root.children = nodes;
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
     fn cached_image(id: u64) -> Node {
@@ -5740,7 +5717,7 @@ mod tests {
         n.props.form_mut().error_image = true;
         bind_var(&mut n.props, "image_path", "photo", "ImagePath");
         let got = bug_page(vec![n]);
-        assert!(got.contains("child: Image(image: (FFAppState().photo)"), "\n{got}");
+        assert!(got.contains("child: Image(image: (AppState().photo)"), "\n{got}");
         assert!(got.contains("\n              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n"), "\n{got}");
         assert!(!got.contains("errorWidget"), "\n{got}");
     }
@@ -5752,7 +5729,7 @@ mod tests {
         bind_var(&mut n.props, "error_image", "flag", "Boolean");
         let got = bug_page(vec![n]);
         assert!(got.contains("child: CachedNetworkImage("), "\n{got}");
-        assert!(got.contains("\n              errorWidget: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n"), "\n{got}");
+        assert!(got.contains("\n              errorWidget: (AppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n"), "\n{got}");
         assert!(!got.contains("errorBuilder"), "\n{got}");
     }
 
@@ -5767,8 +5744,8 @@ mod tests {
         bind_var(&mut n.props, "icon", "name", "String");
         bind_var(&mut n.props, "off_icon", "name", "String");
         let got = bug_page(vec![n]);
-        assert!(got.contains("onIcon: Icon(Icons.favorite, ") && got.contains("offIcon: Icon(Icons.favorite_border, "), "\n{got}");
-        assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
+        assert!(got.contains("? Icon(Icons.favorite, ") && got.contains(": Icon(Icons.favorite_border, "), "\n{got}");
+        assert!(!got.contains("Icon(AppState().name"), "\n{got}");
     }
 
     /// A CountController's Decrement / Increment Icon bound to a String variable keeps the icon set on it.
@@ -5782,7 +5759,7 @@ mod tests {
         bind_var(&mut n.props, "increment_icon", "name", "String");
         let got = bug_page(vec![n]);
         assert!(got.contains("decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, "), "\n{got}");
-        assert!(!got.contains("FFAppState().name"), "\n{got}");
+        assert!(!got.contains("AppState().name"), "\n{got}");
     }
 
     /// A ListTile's leading icon bound to a String variable keeps the icon set on it; without one it has no leading.
@@ -5799,7 +5776,7 @@ mod tests {
         let got = bug_page(vec![chosen, none]);
         assert_eq!(got.matches("leading: ").count(), 1, "\n{got}");
         assert!(got.contains("leading: Icon(Icons.home),"), "\n{got}");
-        assert!(!got.contains("FFAppState().name"), "\n{got}");
+        assert!(!got.contains("AppState().name"), "\n{got}");
     }
 
     /// The page code of `n` with an Integer variable `count` on its Start and End Spacing.
@@ -5809,14 +5786,14 @@ mod tests {
         bind_var(&mut n.props, "start_spacing", "count", "Integer");
         bind_var(&mut n.props, "end_spacing", "count", "Integer");
         p.pages[0].root.children = vec![n];
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
     /// A ListView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as Items Spacing.
     #[test]
     fn a_list_view_integer_start_end_spacing_is_a_double() {
         let got = integer_start_end_spacing(list_view(9534));
-        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (AppState().count).toDouble(), 0, (AppState().count).toDouble()),"), "\n{got}");
     }
 
     /// A GridView's (and a ListView's) Axis, Shrink Wrap, Primary and Scroll Physics set, by value or from a variable,
@@ -5848,7 +5825,7 @@ mod tests {
         for arg in ["scrollDirection: Axis.horizontal,", "shrinkWrap: false,", "primary: true,", "physics: const BouncingScrollPhysics(),"] {
             assert_eq!(grids[0].matches(arg).count(), 1, "{arg}\n{got}");
         }
-        for arg in ["scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,", "shrinkWrap: FFAppState().flag,", "primary: FFAppState().flag,"] {
+        for arg in ["scrollDirection: (AppState().flag) ? Axis.horizontal : Axis.vertical,", "shrinkWrap: AppState().flag,", "primary: AppState().flag,"] {
             assert_eq!(grids[1].matches(arg).count(), 1, "{arg}\n{got}");
         }
     }
@@ -5859,7 +5836,7 @@ mod tests {
         let mut n = Node::new(Kind::GridView);
         n.id = 9535;
         let got = integer_start_end_spacing(n);
-        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (AppState().count).toDouble(), 0, (AppState().count).toDouble()),"), "\n{got}");
     }
 
     /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
@@ -5917,14 +5894,14 @@ mod tests {
         let mut y = translate(9551);
         bind_var(&mut y.props, "dy", "value", "Double");
         let got = bug_page(vec![x, y, translate(9552)]);
-        assert!(got.contains("Transform.translate(offset: Offset((FFAppState().value).toDouble(), -4.0),\n"), "\n{got}");
-        assert!(got.contains("Transform.translate(offset: Offset(12.0, (FFAppState().value).toDouble()),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: Offset((AppState().value).toDouble(), -4.0),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: Offset(12.0, (AppState().value).toDouble()),\n"), "\n{got}");
         assert!(got.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"), "\n{got}");
-        assert!(!got.contains("const Offset((FFAppState()") && !got.contains("const Offset(12.0, (FFAppState()"), "\n{got}");
+        assert!(!got.contains("const Offset((AppState()") && !got.contains("const Offset(12.0, (AppState()"), "\n{got}");
     }
 
     /// A ConditionalBuilder's conditions read each variable where it lives: the app state and the constants in
-    /// FFAppState, the page state in the page, the environment values in FFDevEnvironmentValues (the panel offers the
+    /// AppState, the page state in the page, the environment values in EnvironmentValues (the panel offers the
     /// four).
     #[test]
     fn a_conditional_builder_condition_reads_its_variable_source() {
@@ -5938,8 +5915,8 @@ mod tests {
         *n.props.label_mut() = "pageOpen".into();
         n.props.spec.insert("else_if".into(), "flag\nisBeta\nenv.debugMode".into());
         p.pages[0].root.children = vec![n];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(got.contains("][pageOpen ? 0 : FFAppState().flag ? 1 : FFAppState().isBeta ? 2 : FFDevEnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(got.contains("][pageOpen ? 0 : AppState().flag ? 1 : AppState().isBeta ? 2 : EnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
     }
 
     /// A PlacePicker's icon bound to a String variable keeps the icon set on it (none when it is cleared).
@@ -5956,7 +5933,7 @@ mod tests {
         let got = bug_page(vec![n, cleared]);
         assert!(got.contains("icon: Icon(Icons.map, color: "), "\n{got}");
         assert!(got.contains("icon: null, buttonOptions: "), "\n{got}");
-        assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
+        assert!(!got.contains("Icon(AppState().name"), "\n{got}");
     }
 
     /// "inf", "infinity" and "NaN" typed in a chart's Data Source aren't numbers: skipped, as an unreadable entry.
@@ -6007,13 +5984,13 @@ mod tests {
         let mut listed = chart(9593, "Line");
         bind_var(&mut listed.props, "values", "points", "Double");
         p.pages[0].root.children = vec![line, chart(9591, "Bar"), chart(9592, "Pie"), listed];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(!got.contains("(FFAppState().value).length") && !got.contains("(FFAppState().flag).length"), "\n{got}");
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!got.contains("(AppState().value).length") && !got.contains("(AppState().flag).length"), "\n{got}");
         assert!(got.contains("spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)]"), "\n{got}");
         assert!(got.contains("spots: [FlSpot(0, 3.00)]"), "\n{got}");
         assert!(got.contains("barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 1.00, "), "\n{got}");
         assert!(got.contains("sections: [PieChartSectionData(value: 1.00, "), "\n{got}");
-        assert!(got.contains("spots: [...List.generate((FFAppState().points).length, (i) => FlSpot(i.toDouble(), (FFAppState().points)[i].toDouble()))]"), "\n{got}");
+        assert!(got.contains("spots: [...List.generate((AppState().points).length, (i) => FlSpot(i.toDouble(), (AppState().points)[i].toDouble()))]"), "\n{got}");
     }
 
     /// A ChildSlot whose Child Widget parameter is gone writes what it shows without a value (`const
@@ -6028,7 +6005,7 @@ mod tests {
         let slot = |id: u64, name: &str| { let mut n = Node::new(Kind::ChildSlot); n.id = id; *n.props.label_mut() = name.into(); n };
         root.children = vec![slot(9601, "content"), slot(9602, "oldFooter")];
         p.components.push(Component { id: 9603, name: "Card".into(), root });
-        let got = crate::codegen::component_file(&p, &p.components[0]).text;
+        let got = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         assert!(got.contains("        widget.content ?? const SizedBox.shrink(),\n        const SizedBox.shrink(),\n"), "\n{got}");
         assert!(!got.contains("oldFooter"), "\n{got}");
         assert_eq!(crate::widgets::child_slot::orphaned(&p.components[0]).len(), 1);
@@ -6057,10 +6034,10 @@ mod tests {
         filled.children = vec![instance(9615, 9699)];
         shell.children = vec![filled];
         p.pages[0].root.children = vec![instance(9616, 9699), shell];
-        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!got.contains("MissingWidget"), "\n{got}");
         assert!(got.contains("            const SizedBox.shrink() /* Missing component 9699 */,\n"), "\n{got}");
-        assert!(got.contains("ShellWidget(content: const SizedBox.shrink() /* Missing component 9699 */),\n"), "\n{got}");
+        assert!(got.contains("Shell(content: const SizedBox.shrink() /* Missing component 9699 */),\n"), "\n{got}");
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);

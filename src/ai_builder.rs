@@ -3022,7 +3022,7 @@ mod tests {
         let previous = agents_before_dart("Demo", &exe, "", &crate::widgets::described_kinds());
         std::fs::write(dir.join("AGENTS.md"), format!("{previous}\nKeep French labels.\n")).unwrap();
         std::fs::write(dir.join("CLAUDE.md"), format!("{previous}\nSee also AGENTS.md.\n")).unwrap();
-        let written = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
+        let written = write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         assert!(written.contains(&"AGENTS.md".to_string()) && written.contains(&"CLAUDE.md".to_string()), "{written:?}");
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.starts_with(AGENTS_START) && agents.ends_with(&format!("{AGENTS_END}\n\nKeep French labels.\n")), "{agents}");
@@ -3032,10 +3032,10 @@ mod tests {
         for name in ["CLAUDE.md", "GEMINI.md"] {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
         }
-        assert!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo").is_empty());
+        assert!(write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo").is_empty());
         // Notes before FullApp's part stay too when the part is rewritten.
         std::fs::write(dir.join("AGENTS.md"), format!("My notes first.\n{}", agents.replace("apply your edits before you finish", "old words"))).unwrap();
-        assert_eq!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo"), ["AGENTS.md"]);
+        assert_eq!(write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo"), ["AGENTS.md"]);
         assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), format!("My notes first.\n{agents}"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -3051,24 +3051,24 @@ mod tests {
             }
         }
         let _ = std::fs::remove_file(dir.join("GEMINI.md"));
-        let first = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
+        let first = write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         assert!(dir.join("GEMINI.md").exists());
-        let again = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
+        let again = write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         assert!(again.is_empty());
         assert!(first.len() <= 5);
         let settings = std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap();
         assert!(settings == "kept" || serde_json::from_str::<serde_json::Value>(&settings).is_ok());
         // the old slow hook is replaced by the allow list
         std::fs::write(dir.join(".claude/settings.json"), "flutter analyze --no-pub lib 2>&1 | tail -n 20").unwrap();
-        write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
+        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         assert!(std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap().contains("Bash(flutter:*)"));
         let legacy = "# Demo\nThis Flutter app is built in FlowCraft Studio\n- Run the app with `flutter run`.\nProject-specific requirement: keep French labels.\n";
         std::fs::write(dir.join("AGENTS.md"), legacy).unwrap();
-        write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
+        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         let migrated = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(migrated.contains("keep French labels"));
         assert!(!migrated.contains("- Run the app with `flutter run`."));
-        assert!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo").is_empty());
+        assert!(write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo").is_empty());
     }
 }
 

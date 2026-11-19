@@ -471,7 +471,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["title"]["default"], json!("Title"));
@@ -501,13 +501,13 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.radius(), n.props.list_tile().radius, n.props.spec.get("leading_icon").map(String::as_str)), (6.0, None, Some("home")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "            Material(color: Colors.transparent, child: ListTile(\n              title: Text('Inbox', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0)),\n              leading: Icon(Icons.home),\n              trailing: Icon(Icons.star, color: FlutterFlowTheme.of(context).primary, size: 20.0),\n              tileColor: Colors.transparent,\n              dense: true,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),\n            )),\n";
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = "            Material(color: Colors.transparent, child: ListTile(\n              title: Text('Inbox', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText, fontSize: 18.0)),\n              leading: Icon(Icons.home),\n              trailing: Icon(Icons.star, color: AppTheme.of(context).primary, size: 20.0),\n              tileColor: Colors.transparent,\n              dense: true,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),\n            )),\n";
         assert!(code.contains(expected), "{code}");
         // Different corners write each one; null takes the leading icon out.
         let set = json!({ "cornerRadii": { "topLeft": 4, "bottomRight": 4 }, "leadingIcon": null });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),"), "{code}");
         assert!(!code.contains("leading:"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -543,10 +543,10 @@ mod tests {
         // An icon that isn't a String (an imported icon parameter).
         bind(&mut no_icon.props, "trailing_icon", "glyph", "Json");
         p.pages[0].root.children = vec![tile, no_icon];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),", "dense: FFAppState().flag,",
-            "trailing: Icon(FFAppState().glyph, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),",
-            "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),", "dense: AppState().flag,",
+            "trailing: Icon(AppState().glyph, color: AppTheme.of(context).secondaryText, size: 24.0),",
+            "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         assert_eq!(code.matches("trailing: Icon(").count(), 2, "{code}");

@@ -394,7 +394,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PageView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PageView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["scrollDirection"]["default"], json!("horizontal"));
@@ -435,12 +435,12 @@ mod tests {
         assert!(v.vertical && !v.allow_swipe && v.keep_alive && v.update_on_swipe && v.outline);
         assert_eq!((v.indicator_x, v.indicator_y, v.inactive_color.clone()), (-1.0, -1.0, ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
         assert_eq!(n.props.spec.get("active_page").map(String::as_str), Some("1"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 12.0, 16.0), child:", &format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: 2),"),
             "onPageChanged: (_) => safeSetState(() {}),", "scrollDirection: Axis.vertical,", "physics: const NeverScrollableScrollPhysics(),", "KeepAliveWidgetWrapper(",
             "Align(alignment: AlignmentDirectional(-1.0, -1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), child:", "axisDirection: Axis.vertical,",
             "effect: smooth_page_indicator.ExpandingDotsEffect(", "expansionFactor: 3.0,", "spacing: 4.5,", "radius: 2.0,", "dotWidth: 12.0,", "dotHeight: 6.0,",
-            "dotColor: Color(0xFF123456),", "activeDotColor: FlutterFlowTheme.of(context).secondary,", "paintStyle: PaintingStyle.stroke,"] {
+            "dotColor: Color(0xFF123456),", "activeDotColor: AppTheme.of(context).secondary,", "paintStyle: PaintingStyle.stroke,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         // The agent reads back what it wrote; the stored settings aren't shown again.
@@ -453,7 +453,7 @@ mod tests {
         assert_eq!((n.props.page_view().indicator_x, n.props.spec.get("active_page")), (0.5, None));
         let view = crate::ai_builder::compact_node(n);
         assert_eq!(view["props"]["indicatorAlignment"], json!({ "x": 0.5, "y": 1.0 }));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("SmoothPageIndicator") && !code.contains("smooth_page_indicator.dart") && !code.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 0.0)"), "{code}");
         for (prop, wrong, message) in [("scrollDirection", json!("up"), "\"scrollDirection\" is one of horizontal, vertical"), ("paintStyle", json!("dashed"), "\"paintStyle\" is one of fill, stroke"),
             ("indicatorAlignment", json!("middle"), "\"indicatorAlignment\" is one of topStart"), ("initialPage", json!(-1), "\"initialPage\" can't be -1"), ("margin", json!(4), "\"margin\" can't be 4")] {
@@ -481,10 +481,10 @@ mod tests {
         }
         let id = view.id;
         p.pages[0].root.children.push(view);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().count).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill)";
-        for line in [format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),"),
-            format!("effect: (FFAppState().value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().count).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill)";
+        for line in [format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),"),
+            format!("effect: (AppState().value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
     }
@@ -507,7 +507,7 @@ mod tests {
         button.flows[0].actions.push(control("page_view", view_id, "Jump To"));
         button.flows[0].actions.push(control("carousel", carousel_id, "Previous"));
         p.pages[0].root.children = vec![view, carousel, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in [format!("await _ffPageControllers['{view_id}']?.nextPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
             format!("await _ffPageControllers['{view_id}']?.animateToPage(2, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
             format!("await _ffCarouselControllers['{carousel_id}']?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);")] {
@@ -529,8 +529,8 @@ mod tests {
         view.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
         let id = view.id;
         p.pages[0].root.children.push(view);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("final items{id} = ")) && code.contains(&format!("return List<Widget>.generate(items{id}.length, (itemIndex) {{")), "{code}");
-        assert!(code.contains("count: (((FFAppState().items) as List? ?? const [])).length,"), "{code}");
+        assert!(code.contains("count: (((AppState().items) as List? ?? const [])).length,"), "{code}");
     }
 }

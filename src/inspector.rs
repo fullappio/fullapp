@@ -2350,7 +2350,7 @@ mod tests {
         let mut instance=Node::new(Kind::ComponentRef);*instance.props.component_mut()=project.components[0].id;
         instance.inspector.component_arguments.insert("title".into(),Input::literal(VarType::String,"Reusable product card"));project.pages[0].root.children.push(instance);
         let code=crate::codegen::page_file(&project,&project.pages[0]).text;
-        for expected in ["FFBackendQuery(","FFAnimatedWidget(","List<Widget>.generate","categoryIndex","ValueKey('categoryTitle')","Semantics(label:","softWrap: false,","onFieldSubmitted:","keyboardType: TextInputType.emailAddress","maxLength: 120","ProductCardWidget(title: 'Reusable product card')"] {assert!(code.contains(expected),"Missing {expected}");}
+        for expected in ["BackendQuery(","FullAnimatedWidget(","List<Widget>.generate","categoryIndex","ValueKey('categoryTitle')","Semantics(label:","softWrap: false,","onFieldSubmitted:","keyboardType: TextInputType.emailAddress","maxLength: 120","ProductCardWidget(title: 'Reusable product card')"] {assert!(code.contains(expected),"Missing {expected}");}
         let directory=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/inspector-runtime-check");
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("project.json"),serde_json::to_string_pretty(&project).unwrap()).unwrap();

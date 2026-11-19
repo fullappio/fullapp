@@ -99,13 +99,13 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PdfViewer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PdfViewer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["label"], &props["proxyUrl"]["bindable"]), (&json!("PDF Source"), &json!("proxy_url")));
     }
 
-    /// The agent's source, path, scrolling and custom proxy reach FFPdfViewer; null gives the rows' defaults back.
+    /// The agent's source, path, scrolling and custom proxy reach FullPdfViewer; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Pdf");
@@ -115,14 +115,14 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "isAsset": true, "path": "assets/pdfs/a.pdf", "horizontal": true, "useProxy": false, "useCustomProxyUrl": true, "proxyUrl": "https://p.example/?u=" }))
             .unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFPdfViewer(path: 'assets/pdfs/a.pdf', isAsset: true, width: null, height: 300.0, horizontal: true, useProxy: false),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullPdfViewer(path: 'assets/pdfs/a.pdf', isAsset: true, width: null, height: 300.0, horizontal: true, useProxy: false),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["isAsset"], &view["props"]["useProxy"], &view["props"]["proxyUrl"]), (&json!(true), &json!(false), &json!("https://p.example/?u=")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "isAsset": null, "path": null, "horizontal": null, "useCustomProxyUrl": null })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, useProxy: false),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, useProxy: false),"), "{code}");
         assert!(!code.contains("https://p.example/"), "{code}");
         let e = set(&mut p, json!({ "horizontal": 1 })).unwrap_err();
         assert!(e.contains("\"horizontal\" can't be 1"), "{e}");
@@ -140,8 +140,8 @@ mod tests {
         bound.props.spec.insert("custom_proxy".into(), "true".into());
         bound.props.bindings.insert("proxy_url".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name", "ty": "String" })).unwrap());
         p.pages[0].root.children = vec![off, bound, Node::new(Kind::PdfViewer)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("horizontal: false, useProxy: false),") && code.contains("horizontal: false, proxyUrl: FFAppState().name),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("horizontal: false, useProxy: false),") && code.contains("horizontal: false, proxyUrl: AppState().name),"), "{code}");
         assert!(code.contains("horizontal: false),") && !code.contains("flutterflowcors"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("static const regionalProxies = ['https://us-central1-flutterflowcors.cloudfunctions.net/corsAmericas?url=',"), "{widgets}");

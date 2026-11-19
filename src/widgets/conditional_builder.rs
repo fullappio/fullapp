@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ConditionalBuilder).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ConditionalBuilder).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["condition"]["default"], &props["elseIfConditions"]["default"], &props["shownBranch"]["default"]), (&json!(""), &Value::Null, &Value::Null));
@@ -237,15 +237,15 @@ mod tests {
         p.pages[0].root.children.push(builder);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "condition": "flag", "elseIfConditions": ["ready"], "shownBranch": 2 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("][FFAppState().flag ? 0 : FFAppState().ready ? 1 : 2],\n") && code.contains("Text('Maybe',"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("][AppState().flag ? 0 : AppState().ready ? 1 : 2],\n") && code.contains("Text('Maybe',"), "{code}");
         let node = p.pages[0].root.find(id).unwrap();
         assert_eq!((node.props.label().as_str(), node.props.spec.get("else_if").map(String::as_str), node.props.spec.get("cb_show").map(String::as_str)), ("flag", Some("ready"), Some("2")));
         let view = crate::ai_builder::compact_node(node);
         assert_eq!((&view["props"]["condition"], &view["props"]["elseIfConditions"], &view["props"]["shownBranch"]), (&json!("flag"), &json!(["ready"]), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("label"), "{view}");
         set(&mut p, json!({ "condition": "", "elseIfConditions": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("][0],\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("][0],\n"));
         let e = set(&mut p, json!({ "elseIfConditions": "ready" })).unwrap_err();
         assert!(e.contains("\"elseIfConditions\" can't be \"ready\""), "{e}");
     }
@@ -273,7 +273,7 @@ mod tests {
         let texts: Vec<&str> = node.children.iter().map(|c| c.props.text().as_str()).collect();
         assert_eq!(texts, ["Then", "Extra", "Else"]);
         // The export: the IF branch and ELSE, the last child.
-        let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&app.project, &app.project.pages[0]).text;
         assert!(code.contains("Text('Then',") && code.contains("Text('Else',") && !code.contains("Text('Extra',"), "{code}");
     }
 

@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::VerticalDivider).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::VerticalDivider).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["height"]["default"], serde_json::json!(100.0));
@@ -93,7 +93,7 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form().line_width, n.props.form().indent, n.props.height, n.props.width), (Some(20.0), Some(4.0), 60.0, 2.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: FlutterFlowTheme.of(context).primary)),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: AppTheme.of(context).primary)),"), "{code}");
     }
 }

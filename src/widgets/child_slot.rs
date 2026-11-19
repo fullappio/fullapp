@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChildSlot).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ChildSlot).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PROPS.len());
         assert_eq!(&props["parameterName"]["default"], &json!(""));
@@ -137,7 +137,7 @@ mod tests {
         p.components.push(Component { id: 5, name: "Shell".into(), root });
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "Shell".into(), widget_id: id, props });
         set(&mut p, json!({ "parameterName": "footer area" })).unwrap();
-        let code = crate::codegen::component_file(&p, &p.components[0]).text;
+        let code = crate::codegen::widgets_component_file(&p, &p.components[0]).text;
         assert!(code.contains("widget.footerArea ?? const SizedBox.shrink(),"), "{code}");
         let view = crate::ai_builder::compact_node(p.components[0].root.find(id).unwrap());
         assert_eq!(&view["props"]["parameterName"], &json!("footer area"));

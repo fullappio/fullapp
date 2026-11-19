@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Checkbox).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Checkbox).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!(true));
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(props["visualDensity"]["default"], json!("compact"));
         assert_eq!(props["disableOptions"]["bindable"], json!("disabled"));
         assert_eq!(props["disabledCheckColor"]["nullable"], json!(true));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CheckboxListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LIST_TILE.props.len());
         assert_eq!(props["title"]["default"], json!("Title"));
@@ -278,8 +278,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.checked(), n.props.form().density.as_str(), n.props.form().check_radius), (false, "Standard", 6.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("Checkbox(value: (_ffValues['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? FlutterFlowTheme.of(context).alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: FlutterFlowTheme.of(context).primaryText, side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("Checkbox(value: (_ffValues['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? AppTheme.of(context).alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: AppTheme.of(context).primaryText, side: BorderSide(width: 2, color: AppTheme.of(context).secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["visualDensity"], json!("standard"));
@@ -297,8 +297,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile().radius, n.props.list_tile().leading, n.props.list_tile().title.style.as_str()), (Some([4.0, 0.0, 0.0, 4.0]), true, "Title Large"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Accept', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: FlutterFlowTheme.of(context).primary,\n              checkColor: FlutterFlowTheme.of(context).info,\n              side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Accept', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: AppTheme.of(context).primary,\n              checkColor: AppTheme.of(context).info,\n              side: BorderSide(width: 2, color: AppTheme.of(context).alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 4.0, "topRight": 0.0, "bottomLeft": 0.0, "bottomRight": 4.0 }));
@@ -319,10 +319,10 @@ mod tests {
         radius.props.form_mut().check_radius = 9.0;
         let id = plain.id;
         p.pages[0].root.children = vec![plain, circular, radius];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("checkboxShape: ").count(), 1, "{code}");
         assert!(code.contains("checkboxShape: const CircleBorder(),\n"), "{code}");
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CheckboxListTile).unwrap();
         assert!(schema["props"].get("checkboxRadius").is_none());
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "checkboxRadius": 2 }) }).is_err());
     }
@@ -352,9 +352,9 @@ mod tests {
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 2.0, "topRight": 4.0, "bottomLeft": 6.0, "bottomRight": 8.0 }));
         assert_eq!(p.pages[0].root.find(id).unwrap().props.spec.get("check_radii").map(String::as_str), Some("2,4,6,8"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(2.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(8.0))),"), "{code}");
-        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((FFAppState().value).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
+        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((AppState().value).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
     }
 
     /// The list tiles' Border Radius ⚙ in "All corners" mode (binding "radius") is exported (bug: only the corners'
@@ -367,7 +367,7 @@ mod tests {
             bind(&mut tile, "radius");
             p.pages[0].root.children.push(tile);
         }
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),").count(), 2, "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),").count(), 2, "{code}");
     }
 }

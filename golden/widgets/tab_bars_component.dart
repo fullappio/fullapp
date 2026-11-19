@@ -1,24 +1,24 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/flutter_flow/flutter_flow_button_tabbar.dart';
+import '/core/widgets/full_button_tab_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class TabsCardWidget extends StatefulWidget {
-  const TabsCardWidget({super.key});
+class TabsCard extends StatefulWidget {
+  const TabsCard({super.key});
 
 
   @override
-  State<TabsCardWidget> createState() => _TabsCardWidgetState();
+  State<TabsCard> createState() => _TabsCardState();
 }
 
-class _TabsCardWidgetState extends State<TabsCardWidget> {
+class _TabsCardState extends State<TabsCard> {
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -27,7 +27,7 @@ class _TabsCardWidgetState extends State<TabsCardWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -36,7 +36,7 @@ class _TabsCardWidgetState extends State<TabsCardWidget> {
     super.dispose();
   }
   @override
-  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -53,16 +53,16 @@ class _TabsCardWidgetState extends State<TabsCardWidget> {
               children: [
                 Align(
                   alignment: Alignment(0.0, 0),
-                  child: FlutterFlowButtonTabBar(
+                  child: FullButtonTabBar(
                     useToggleButtonStyle: false,
-                    labelColor: FlutterFlowTheme.of(context).primaryText,
-                    unselectedLabelColor: FlutterFlowTheme.of(context).secondaryText,
-                    labelStyle: FlutterFlowTheme.of(context).titleMedium,
-                    unselectedLabelStyle: FlutterFlowTheme.of(context).titleMedium,
-                    backgroundColor: FlutterFlowTheme.of(context).accent1,
-                    unselectedBackgroundColor: FlutterFlowTheme.of(context).alternate,
-                    borderColor: FlutterFlowTheme.of(context).primary,
-                    unselectedBorderColor: FlutterFlowTheme.of(context).alternate,
+                    labelColor: AppTheme.of(context).primaryText,
+                    unselectedLabelColor: AppTheme.of(context).secondaryText,
+                    labelStyle: AppTheme.of(context).titleMedium,
+                    unselectedLabelStyle: AppTheme.of(context).titleMedium,
+                    backgroundColor: AppTheme.of(context).accent1,
+                    unselectedBackgroundColor: AppTheme.of(context).alternate,
+                    borderColor: AppTheme.of(context).primary,
+                    unselectedBorderColor: AppTheme.of(context).alternate,
                     borderWidth: 2.0,
                     borderRadius: 8.0,
                     elevation: 0.0,

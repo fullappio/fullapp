@@ -1,30 +1,30 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
-import '/components/special_b_widget.dart';
+import '/components/special_b.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class HomePageWidget extends StatefulWidget {
-  const HomePageWidget({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
 
   static String routeName = 'HomePage';
   static String routePath = '/homePage';
 
   @override
-  State<HomePageWidget> createState() => _HomePageWidgetState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageWidgetState extends State<HomePageWidget> {
+class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   final Map<String, dynamic> _ffValues = {'90010': '', '90011': '', '90020': '', '90021': '', '90030': '', '90031': ''};
@@ -34,12 +34,12 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
   final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
-  final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};
+  final Map<String, FullSwipeableStackController> _ffSwipeableStackControllers = {};
   final Map<String, FlipCardController> _ffFlipCardControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -52,7 +52,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   @override
   void initState() {
     super.initState();
-    ffVariableServices.addListener(_ffVariableChanged);
+    variableServices.addListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
@@ -60,8 +60,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<FFAppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -69,11 +67,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
+        backgroundColor: AppTheme.of(context).primaryBackground,
         appBar: AppBar(
-          backgroundColor: FlutterFlowTheme.of(context).primary,
+          backgroundColor: AppTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -100,13 +98,13 @@ safeSetState(() { _ffValues['90010'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Name',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
                     initialValue: (_ffValues['90011'] ?? '').toString(),
@@ -117,29 +115,26 @@ safeSetState(() { _ffValues['90011'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Email',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
-                  FFButtonWidget(
+                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: 'Submit',
-                    options: FFButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: double.infinity,
-                      height: 40.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: FlutterFlowTheme.of(context).primary,
-                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.of(context).primary,
+                      foregroundColor: Color(0xFFFFFFFF),
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    child: Text('Submit', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                  )),
                 ].divide(SizedBox(height: 12.0)),
               ),
             ),
@@ -157,13 +152,13 @@ safeSetState(() { _ffValues['90020'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Name',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
                     initialValue: (_ffValues['90021'] ?? '').toString(),
@@ -174,29 +169,26 @@ safeSetState(() { _ffValues['90021'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Email',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
-                  FFButtonWidget(
+                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: 'Submit',
-                    options: FFButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: double.infinity,
-                      height: 40.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: FlutterFlowTheme.of(context).primary,
-                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.of(context).primary,
+                      foregroundColor: Color(0xFFFFFFFF),
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    child: Text('Submit', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                  )),
                 ],
               ),
             ),
@@ -214,13 +206,13 @@ safeSetState(() { _ffValues['90030'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Name',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
                     initialValue: (_ffValues['90031'] ?? '').toString(),
@@ -231,30 +223,27 @@ safeSetState(() { _ffValues['90031'] = v; });
                     obscureText: false,
                     decoration: InputDecoration(
                       labelText: 'Email',
-                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      labelStyle: AppTheme.of(context).labelMedium,
+                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                       filled: true,
-                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      fillColor: AppTheme.of(context).secondaryBackground,
                     ),
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
-                  FFButtonWidget(
+                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: 'Submit',
-                    options: FFButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: double.infinity,
-                      height: 40.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: FlutterFlowTheme.of(context).primary,
-                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.of(context).primary,
+                      foregroundColor: Color(0xFFFFFFFF),
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
-                ].divide(SizedBox(height: (FFAppState().value).toDouble())),
+                    child: Text('Submit', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                  )),
+                ].divide(SizedBox(height: (AppState().value).toDouble())),
               ),
             ),
             Form(
@@ -265,53 +254,51 @@ safeSetState(() { _ffValues['90031'] = v; });
                 ].divide(SizedBox(height: 7.5)),
               ),
             ),
-            FFButtonWidget(
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 // ignore: unused_local_variable
                 final formValid = _ffFormKeys['9001']?.currentState?.validate() ?? false;
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
             [
               Container(),
               Container(),
             ][0],
             [
               Text('Yes',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
               Text('No',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
-            ][FFAppState().flag ? 0 : 1],
+            ][AppState().flag ? 0 : 1],
             [
               Text('First',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
               Text('Second',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
               const SizedBox(),
               const SizedBox(),
-            ][FFAppState().flag ? 0 : FFAppState().ready ? 1 : 2],
+            ][AppState().flag ? 0 : AppState().ready ? 1 : 2],
             [
               Text('Open',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
               Container(
                 width: 100.0,
                 height: 100.0,
                 decoration: BoxDecoration(
-                  color: FlutterFlowTheme.of(context).secondaryBackground,
+                  color: AppTheme.of(context).secondaryBackground,
                 ),
               ),
             ][pageOpen ? 0 : 1],
@@ -323,7 +310,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               child:
                 [
                   Text('Hover',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -331,7 +318,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               child:
                 [
                   Text('Hover',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -339,7 +326,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               child:
                 [
                   Text('Hover',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -347,11 +334,11 @@ safeSetState(() { _ffValues['90031'] = v; });
               child:
                 const SizedBox(),
             ),
-            MouseRegion(cursor: MouseCursor.defer, opaque: FFAppState().flag,
+            MouseRegion(cursor: MouseCursor.defer, opaque: AppState().flag,
               child:
                 [
                   Text('Hover',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -362,7 +349,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<int>(data: 7,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -372,7 +359,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<double>(data: 2.50,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -382,7 +369,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<bool>(data: true,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -392,13 +379,13 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<String>(data: 'card',
                 feedback: Material(color: Colors.transparent, child: draggableChild),
                 childWhenDragging:
                   Text('Ghost',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 child: draggableChild,
               );
@@ -406,22 +393,22 @@ safeSetState(() { _ffValues['90031'] = v; });
             Draggable<String>(data: 'card',
               feedback: Material(color: Colors.transparent, child:
                 Text('Dragged',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
               ),
               childWhenDragging:
                 Text('Ghost',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
               child:
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 ),
             ),
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<int>(data: 0,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -431,9 +418,9 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
-              return Draggable<String>(data: FFAppState().name,
+              return Draggable<String>(data: AppState().name,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
                 child: draggableChild,
               );
@@ -441,7 +428,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             Builder(builder: (context) {
               final draggableChild =
                 Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 );
               return Draggable<String>(data: 'it\'s',
                 feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -451,14 +438,14 @@ safeSetState(() { _ffValues['90031'] = v; });
             DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
-                Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: FlutterFlowTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
+                Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: AppTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
             ),
             DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 [
                   Text('Drop',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                 ][0],
             ),
@@ -470,14 +457,14 @@ safeSetState(() { _ffValues['90031'] = v; });
             DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
-                Container(height: (FFAppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: FFAppState().tint), borderRadius: BorderRadius.circular((FFAppState().value).toDouble()))),
+                Container(height: (AppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: AppState().tint), borderRadius: BorderRadius.circular((AppState().value).toDouble()))),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9501'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9501'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -489,7 +476,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -501,7 +488,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -515,11 +502,11 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9502'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9502'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -531,7 +518,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -543,7 +530,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -557,11 +544,11 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _ffSwipeableStackControllers['9503'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _ffSwipeableStackControllers['9503'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -573,7 +560,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -585,7 +572,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -599,11 +586,11 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: (FFAppState().value).toDouble(), loop: FFAppState().flag, direction: FFAppState().name, displayCount: (FFAppState().count).round(), nextCardScale: (FFAppState().value).toDouble(), maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), backCardOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: (AppState().value).toDouble(), loop: AppState().flag, direction: AppState().name, displayCount: (AppState().count).round(), nextCardScale: (AppState().value).toDouble(), maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), backCardOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -615,7 +602,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -627,7 +614,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    color: AppTheme.of(context).secondaryBackground,
                     elevation: 4.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                     child:
@@ -641,15 +628,15 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9505'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9505'] ??= FullSwipeableStackController(), children:
                 (() {
-                  final items9505 = ((FFAppState().names) as List? ?? const []).take(2).toList();
+                  final items9505 = ((AppState().names) as List? ?? const []).take(2).toList();
                   return List<Widget>.generate(items9505.length, (nameIndex) {
                     // ignore: unused_local_variable
                     final name = items9505[nameIndex];
                     return [
                       Text('Card',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                       ),
                     ].first;
                   });
@@ -657,7 +644,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9506'] ??= FFSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9506'] ??= FullSwipeableStackController(), children:
                 [
                 ],
               ),
@@ -672,13 +659,13 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).primary,
+                        color: AppTheme.of(context).primary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Front',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -688,13 +675,13 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondary,
+                        color: AppTheme.of(context).secondary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Back',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -710,13 +697,13 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).primary,
+                        color: AppTheme.of(context).primary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Front',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -726,13 +713,13 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondary,
+                        color: AppTheme.of(context).secondary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Back',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -748,13 +735,13 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).primary,
+                        color: AppTheme.of(context).primary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Front',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -775,20 +762,20 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: FFAppState().flag, direction: FlipDirection.HORIZONTAL, speed: (FFAppState().count).toInt(), controller: _ffFlipCardControllers['9605'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().count).toInt(), controller: _ffFlipCardControllers['9605'] ??= FlipCardController(),
                 front:
                   [
                     Container(
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).primary,
+                        color: AppTheme.of(context).primary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Front',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
@@ -798,49 +785,46 @@ safeSetState(() { _ffValues['90031'] = v; });
                       width: double.infinity,
                       height: double.infinity,
                       decoration: BoxDecoration(
-                        color: FlutterFlowTheme.of(context).secondary,
+                        color: AppTheme.of(context).secondary,
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       alignment: AlignmentDirectional(0.0, 0.0),
                       child:
                         Text('Back',
-                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                         ),
                     ),
                   ][0],
               ),
             ),
-            FFButtonWidget(
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 _ffSwipeableStackControllers['9501']?.swipeRight();
                 _ffSwipeableStackControllers['9502']?.reset();
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FFButtonWidget(
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 await _ffFlipCardControllers['9601']?.toggleCard();
               },
-              text: 'Button',
-              options: FFButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: FlutterFlowTheme.of(context).primary,
-                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
           ],
         ),
         ),

@@ -451,7 +451,7 @@ pub(crate) mod tests {
             c("icon", "sizes", s, top(vec![icon(24.0), icon(40.0).with(|p| p.padding = [8.0; 4]), icon(16.0)])),
             c("icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![icon(16.0), icon(32.0), icon(48.0).with(|p| *p.color_mut() = ColorRef::theme("Primary"))])),
             c("icon", "centered", s, column(MainAxis::Center, CrossAxis::Center, vec![icon(36.0).with(|p| *p.icon_mut() = "favorite".into())])),
-            // IconButton (FlutterFlowIconButton): Material › InkWell › SizedBox(buttonSize) › Center › Icon.
+            // IconButton (FullIconButton): Material › InkWell › SizedBox(buttonSize) › Center › Icon.
             c("icon_button", "default", s, top(vec![icon_button(&|_| {})])),
             c("icon_button", "large_border", s, top(vec![icon_button(&|p| { p.width = 64.0; *p.icon_size_mut() = 32.0; *p.radius_mut() = 32.0; *p.border_color_mut() = ColorRef::theme("Primary Text"); *p.border_width_mut() = 2.0; })])),
             c("icon_button", "percent", s, top(vec![icon_button(&|p| { p.width = 25.0; p.spec.insert("width_unit".into(), "%".into()); })])),
@@ -461,7 +461,7 @@ pub(crate) mod tests {
             c("toggle_icon", "off_small", s, top(vec![toggle(&|p| p.form_mut().off_icon_size = Some(18.0))])),
             c("toggle_icon", "large", s, top(vec![toggle(&|p| { *p.checked_mut() = true; *p.icon_size_mut() = 40.0; })])),
             c("toggle_icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![toggle(&|_| {}), toggle(&|p| *p.checked_mut() = true), b(40.0, 30.0, "Primary")])),
-            // Button (FFButtonWidget → ElevatedButton): SizedBox › InputPadding(48) › ConstrainedBox(min 64 × 40) ›
+            // Button (FullButton → ElevatedButton): SizedBox › InputPadding(48) › ConstrainedBox(min 64 × 40) ›
             // Material › Padding › Align(1, 1) › label.
             c("button", "default", s, top(vec![button(&|_| {})])),
             c("button", "fixed", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height = 50.0; })])),
@@ -748,7 +748,7 @@ pub(crate) mod tests {
             c("progress_bar", "circular", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 120.0; })])),
             c("progress_bar", "circular_small", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 60.0; p.text_mut().clear(); })])),
             c("progress_bar", "linear", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = false; p.height = 12.0; p.text_mut().clear(); })])),
-            // FlutterFlowTimer: its text.
+            // FullTimer: its text.
             c("timer", "default", s, col(vec![w(Kind::Timer, &|_| {})])),
             // signature: the room's width, its height.
             c("signature", "sized", s, col(vec![w(Kind::Signature, &|p| { p.height = 80.0; p.width_mode = SizeMode::Fixed; p.width = 160.0; })])),
@@ -756,11 +756,11 @@ pub(crate) mod tests {
             c("barcode", "qr", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("w", "120"), ("h", "120")]))])),
             // fl_chart in its Container.
             c("chart", "line", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "200"), ("h", "120")]))])),
-            // FFCalendar: a fixed month (no today mark), six weeks.
+            // FullCalendar: a fixed month (no today mark), six weeks.
             c("calendar", "fixed_weeks", [300.0, 340.0], col(vec![w(Kind::Calendar, &|p| spec(p, &[("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")]))])),
-            // FFButtonWidget of the Place Picker.
+            // FullButton of the Place Picker.
             c("place_picker", "default", s, col(vec![w(Kind::PlacePicker, &|_| {})])),
-            // FFEmbed stand-ins.
+            // FullEmbed stand-ins.
             c("embed", "ad_banner", s, col(vec![w(Kind::AdBanner, &|_| {})])),
             c("embed", "chat_page", s, col(vec![w(Kind::ChatPage, &|p| p.height = 100.0)])),
             c("embed", "mux_aspect", s, stretch(vec![w(Kind::MuxBroadcast, &|p| p.height_mode = SizeMode::Auto)])),
@@ -855,7 +855,7 @@ pub(crate) mod tests {
     }
 
     /// Calendar, DataTable and PaginatedDataTable drawn by the new engine, block 900 (conception § 3.18, contenu
-    /// réservé): FFCalendar's settings (months always fixed by an Initial Date: no today mark), Material's DataTable,
+    /// réservé): FullCalendar's settings (months always fixed by an Initial Date: no today mark), Material's DataTable,
     /// data_table_2's PaginatedDataTable2 with the project's headers and cells.
     fn table_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };

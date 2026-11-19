@@ -374,7 +374,7 @@ mod tests {
         crate::ai_builder::write_project_file(&dir, &crate::model::Project::blank("Odd")).unwrap();
         let before = std::fs::read_to_string(file(&dir)).unwrap();
         let refused = |name: &str, a: Value| call(&dir, name, &a).unwrap_err();
-        // Names the generated code can't use (`FFAppState().class`, `String get  => _;`, two fields `a`).
+        // Names the generated code can't use (`AppState().class`, `String get  => _;`, two fields `a`).
         // FlutterFlow's messages (variableNameValidator; its dialogs refuse these: shots/chasse-bugs/ff/C8).
         assert!(refused("update_app_state", json!({ "name": "class", "type": "String" })).contains("Cannot use \"class\" as it is a reserved keyword in Dart or already used by an existing library."));
         assert!(refused("update_app_state", json!({ "name": "", "type": "String" })).contains("Name cannot be empty"));

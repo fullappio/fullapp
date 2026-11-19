@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Form).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Form).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["spacing"]["default"], &props["spacing"]["bindable"]), (&json!(12.0), &json!("spacing")));
@@ -96,13 +96,13 @@ mod tests {
         p.pages[0].root.children.push(form);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "spacing": 20 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Form(\n") && code.contains("autovalidateMode: AutovalidateMode.disabled,\n"), "{code}");
         assert!(code.contains("child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,\n") && code.contains("].divide(SizedBox(height: 20.0)),\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["spacing"], json!(20.0));
         set(&mut p, json!({ "spacing": 0 })).unwrap();
-        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains(".divide("));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(".divide("));
         let e = set(&mut p, json!({ "spacing": "wide" })).unwrap_err();
         assert!(e.contains("\"spacing\" can't be \"wide\""), "{e}");
     }
@@ -119,7 +119,7 @@ mod tests {
         validate.params.insert("widget".into(), "7751".into());
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(validate)] });
         p.pages[0].root.children = vec![form, button];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Form(\n") && code.contains("key: _ffFormKeys['7751'] ??= GlobalKey<FormState>(),"), "{code}");
         assert!(code.contains("final formValid = _ffFormKeys['7751']?.currentState?.validate() ?? false;"), "{code}");
         assert!(code.contains("final Map<String, GlobalKey<FormState>> _ffFormKeys = {};") && !code.contains("dynamic formValid;"), "{code}");
@@ -140,6 +140,6 @@ mod tests {
         block.actions = vec![Action::Do(validate)];
         p.action_blocks.push(block);
         let blocks = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
-        assert!(blocks.contains("final formValid = false;") && !blocks.contains("_ffFormKeys"), "{blocks}");
+        assert!(blocks.contains("const formValid = false;") && !blocks.contains("FormKeys"), "{blocks}");
     }
 }

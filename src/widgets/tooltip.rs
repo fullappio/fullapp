@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Tooltip).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Tooltip).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["message"]["default"], &props["message"]["bindable"]), (&json!("Message..."), &json!("text")));
@@ -194,11 +194,11 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "message": "Help", "fontSize": 12, "triggerMode": "longPress", "preferredDirection": "up", "showOnFocus": true, "tailBaseWidth": 30,
             "backgroundColor": "#123456", "tooltipElevation": 2, "waitDuration": 200, "showDuration": 3000 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "            FFTooltipOnFocus(builder: (tooltipController) =>
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = "            FullTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: FlutterFlowTheme.of(context).bodyLarge.override(fontSize: 12.0))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: AppTheme.of(context).bodyLarge.override(fontSize: 12.0))),
               triggerMode: TooltipTriggerMode.longPress,
               preferredDirection: AxisDirection.up,
               backgroundColor: Color(0xFF123456),
@@ -219,8 +219,8 @@ mod tests {
         assert_eq!((&view["props"]["message"], &view["props"]["triggerMode"], &view["props"]["backgroundColor"]), (&json!("Help"), &json!("longPress"), &json!("#123456")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec") && !view["props"].as_object().unwrap().contains_key("form"), "{view}");
         set(&mut p, json!({ "showOnFocus": null, "triggerMode": "Manual" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(!code.contains("FFTooltipOnFocus(") && code.contains("triggerMode: TooltipTriggerMode.manual,\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("FullTooltipOnFocus(") && code.contains("triggerMode: TooltipTriggerMode.manual,\n"), "{code}");
         let e = set(&mut p, json!({ "preferredDirection": "left" })).unwrap_err();
         assert!(e.contains("\"preferredDirection\" is one of down, up"), "{e}");
     }
@@ -237,8 +237,8 @@ mod tests {
             tooltip.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         p.pages[0].root.children.push(tooltip);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("  waitDuration: Duration(milliseconds: (FFAppState().value).toInt()),\n"), "{code}");
-        assert!(code.contains("  showDuration: Duration(milliseconds: (FFAppState().count).toInt()),\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("  waitDuration: Duration(milliseconds: (AppState().value).toInt()),\n"), "{code}");
+        assert!(code.contains("  showDuration: Duration(milliseconds: (AppState().count).toInt()),\n"), "{code}");
     }
 }

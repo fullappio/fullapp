@@ -502,8 +502,8 @@ mod tests {
         use crate::model::{Action, VarType};
         let (mut p, list_id) = reorder_project();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFAppState().tasks = FFAppState().tasks.toList()..insert(reorderableNewIndex, FFAppState().tasks[reorderableOldIndex]);"), "{code}");
-        assert!(code.contains("FFAppState().tasks = FFAppState().tasks.toList()..removeAt(((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1)));"), "{code}");
+        assert!(code.contains("AppState().tasks = AppState().tasks.toList()..insert(reorderableNewIndex, AppState().tasks[reorderableOldIndex]);"), "{code}");
+        assert!(code.contains("AppState().tasks = AppState().tasks.toList()..removeAt(((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1)));"), "{code}");
         assert!(crate::diagnostics::of_project(&p).iter().all(|d| !d.message.contains("code expression")));
         // The preview: each action's value and index resolved with the variables, then the list operation.
         let moved = |old: usize, new: usize| {
@@ -533,12 +533,12 @@ mod tests {
     #[test]
     fn expressions_are_read_written_and_computed() {
         let e = parse("reorderableOldIndex < reorderableNewIndex ? reorderableOldIndex : reorderableOldIndex + 1").unwrap();
-        let name = |n: &str| if n == "tasks" { "FFAppState().tasks".to_string() } else { n.to_string() };
+        let name = |n: &str| if n == "tasks" { "AppState().tasks".to_string() } else { n.to_string() };
         assert_eq!(dart(&e, &name), "((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1))");
         let v = vars(&[("reorderableOldIndex", "3"), ("reorderableNewIndex", "1"), ("tasks", r#"["a","b","c","d"]"#)]);
         assert_eq!(eval(&e, &v).as_deref(), Some("4"));
         let item = parse("tasks[reorderableOldIndex]").unwrap();
-        assert_eq!(dart(&item, &name), "FFAppState().tasks[reorderableOldIndex]");
+        assert_eq!(dart(&item, &name), "AppState().tasks[reorderableOldIndex]");
         assert_eq!(eval(&item, &v).as_deref(), Some("d"));
         assert_eq!(eval(&parse("tasks.length - 1").unwrap(), &v).as_deref(), Some("3"));
         assert_eq!(eval(&parse("'n' + tasks.length").unwrap(), &v).as_deref(), Some("n4"));

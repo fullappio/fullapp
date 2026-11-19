@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichText).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::RichText).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["themeStyle"]["default"], json!("Body Medium"));
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(props["color"]["bindable"], json!("text_color"));
         assert_eq!(props["maxLines"]["bindable"], json!("max_lines"));
         assert_eq!(props["fontFamily"]["default"], json!(""));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichTextSpan).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::RichTextSpan).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPAN.props.len());
         assert_eq!(props["text"]["default"], json!("Hello World "));
@@ -531,25 +531,25 @@ mod tests {
         let rich = p.pages[0].root.find(id).unwrap();
         assert_eq!((rich.props.style().as_str(), rich.props.text_align(), rich.props.max_lines(), rich.props.button().font_family.as_str()), ("Title Large", TextAlignment::Center, 3, "Inter"));
         assert_eq!(*rich.children[0].props.color(), ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "            RichText(
               textScaler: MediaQuery.of(context).textScaler,
               text: TextSpan(
                 children: [
                   TextSpan(
                     text: 'Hi ',
-                    style: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFF5722), fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),
+                    style: AppTheme.of(context).bodyLarge.override(color: Color(0xFFFF5722), fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),
                   ),
                   TextSpan(
                     text: 'there',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondary),
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondary),
                     mouseCursor: SystemMouseCursors.click,
                     recognizer: TapGestureRecognizer()..onTap = () async {
                       context.safePop();
                     },
                   ),
                 ],
-                style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 20.0, fontFamily: 'Inter'),
+                style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primary, fontSize: 20.0, fontFamily: 'Inter'),
               ),
               textAlign: TextAlign.center,
               maxLines: 3,
@@ -593,9 +593,9 @@ mod tests {
         }
         p.pages[0].root.children.push(rich);
         let heading = p.theme.heading_font.clone();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let style = format!("style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: (FFAppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let style = format!("style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: (AppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
         assert!(code.contains(&style), "{code}");
-        assert!(code.contains("maxLines: (FFAppState().lines).toInt(),"), "{code}");
+        assert!(code.contains("maxLines: (AppState().lines).toInt(),"), "{code}");
     }
 }

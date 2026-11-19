@@ -1219,7 +1219,7 @@ mod tests {
     }
 
     /// A new PaginatedDataTable is Expanded, as FlutterFlow adds it (round20/code/DataTable.dart: `Expanded(child:
-    /// FlutterFlowDataTable<dynamic>(…))`, its Expansion strip on Expanded): without a Table Height its
+    /// FullDataTable<dynamic>(…))`, its Expansion strip on Expanded): without a Table Height its
     /// `PaginatedDataTable2` (a Column with an Expanded) then gets the page's bounded height instead of an unbounded
     /// one, which the app would throw on; the canvas has no constraint error for it any more. Without Expanded nor a
     /// height it is still the app's error.
@@ -1229,8 +1229,8 @@ mod tests {
         let table = Node::new(Kind::PaginatedDataTable);
         assert_eq!((table.props.flex, table.props.data_table().table_height), (1, None));
         p.pages[0].root.children.push(table);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let at = code.find("FlutterFlowDataTable<").expect("the table");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let at = code.find("FullDataTable<").expect("the table");
         let before: String = code[..at].chars().filter(|c| !c.is_whitespace()).collect();
         assert!(before.ends_with("Expanded(child:") || before.ends_with("Expanded(flex:1,child:"), "{code}");
         assert!(crate::layout::diagnose(&p).is_empty(), "{:?}", crate::layout::diagnose(&p));
@@ -1284,7 +1284,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PaginatedDataTable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PaginatedDataTable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["numRows"]["default"], Value::Null);
@@ -1304,12 +1304,12 @@ mod tests {
         for word in ["DataTableHeader", "num_columns", "Dynamic Column Index", "Generate Dynamic Children", "Selected Rows", "Data Table action"] {
             assert!(description.contains(word), "{word}");
         }
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DataTableHeader).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::DataTableHeader).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::HEADER.props.len());
         assert_eq!((&props["widthMode"]["default"], &props["fixedWidth"]["default"], &props["sortable"]["default"]), (&json!("auto"), &json!(100.0), &json!(false)));
         assert_eq!(props["widthMode"]["choices"], json!(["auto", "fixed", "fill"]));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DataTable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::DataTable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::DATA_TABLE.props.len());
         assert_eq!(props["columnLabels"]["default"], json!(["Name", "Role", "Status"]));
@@ -1337,14 +1337,14 @@ mod tests {
         let t = p.pages[0].root.find(id).unwrap().props.data_table();
         assert_eq!((t.num_rows, t.selectable, t.table_width, t.table_height, t.min_width), (Some(12), true, Some(50.0), Some(300.0), Some(f32::INFINITY)));
         assert_eq!((t.alternate_row_color.clone(), t.checkbox_check.clone()), (ColorRef::None, ColorRef::theme("Primary")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["data: List.generate(12, (index) => index),", "paginated: false,", "selectable: true,", "hidePaginator: true,", "showFirstLastButtons: true,",
             "width: MediaQuery.sizeOf(context).width * 0.5000,", "height: 300.0,", "minWidth: double.infinity,", "headingRowHeight: 64.0,", "dataRowHeight: 40.5,",
             "columnSpacing: 12.0,", "headingRowColor: Color(0xFF123456),", "borderRadius: BorderRadius.circular(0.0),", "addHorizontalDivider: false,",
-            "addTopAndBottomDivider: true,", "hideDefaultHorizontalDivider: false,", "verticalDividerColor: FlutterFlowTheme.of(context).alternate,",
-            "verticalDividerThickness: 2.0,", "checkboxCheckColor: FlutterFlowTheme.of(context).primary,", "checkboxUnselectedFillColor: null,",
+            "addTopAndBottomDivider: true,", "hideDefaultHorizontalDivider: false,", "verticalDividerColor: AppTheme.of(context).alternate,",
+            "verticalDividerThickness: 2.0,", "checkboxCheckColor: AppTheme.of(context).primary,", "checkboxUnselectedFillColor: null,",
             "onSelectChanged: onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null,",
-            "color: MaterialStateProperty.all(index % 2 == 0 ? FlutterFlowTheme.of(context).primaryBackground : FlutterFlowTheme.of(context).primaryBackground,),"] {
+            "color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         // The agent reads back what it wrote; the stored settings aren't shown again.
@@ -1373,7 +1373,7 @@ mod tests {
         let id = table.id;
         p.pages[0].root.children.push(table);
         set(&mut p, id, json!({ "tableWidth": "infinity%", "tableHeight": "infinity%", "minWidth": "infinity%" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for arg in ["width: double.infinity,", "height: double.infinity,", "minWidth: double.infinity,"] {
             assert!(code.contains(arg), "{arg}\n{code}");
         }
@@ -1392,12 +1392,12 @@ mod tests {
         set(&mut p, header, json!({ "widthMode": "fixed", "fixedWidth": 120.5, "sortable": true })).unwrap();
         let h = p.pages[0].root.find(header).unwrap();
         assert_eq!((h.props.width_mode, h.props.width, h.props.sortable()), (SizeMode::Fixed, 120.5, true));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("fixedWidth: 120.5,\n") && code.contains("onSort: onSortChanged,\n") && code.contains("sortIconColor: FlutterFlowTheme.of(context).primary,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("fixedWidth: 120.5,\n") && code.contains("onSort: onSortChanged,\n") && code.contains("sortIconColor: AppTheme.of(context).primary,"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(header).unwrap());
         assert_eq!((&view["props"]["widthMode"], &view["props"]["fixedWidth"], &view["props"]["sortable"]), (&json!("fixed"), &json!(120.5), &json!(true)));
         set(&mut p, header, json!({ "widthMode": "auto" })).unwrap();
-        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("fixedWidth:"));
+        assert!(!crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("fixedWidth:"));
         let e = set(&mut p, header, json!({ "widthMode": "wide" })).unwrap_err();
         assert!(e.contains("\"widthMode\" is one of auto, fixed, fill"), "{e}");
     }
@@ -1410,7 +1410,7 @@ mod tests {
         let id = table.id;
         p.pages[0].root.children.push(table);
         set(&mut p, id, json!({ "columnLabels": ["Id", "Name"], "rowCount": 5 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("columns: [DataColumn(label: Text('Id')), DataColumn(label: Text('Name'))],"), "{code}");
         assert!(code.contains("rows: List.generate(5, (i) => DataRow(cells: List.generate(2,"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -1436,12 +1436,12 @@ mod tests {
         let mut empty = Node::new(Kind::DataTable);
         empty.props.options_mut().clear();
         p.pages[0].root.children = vec![bound, empty];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("rows: List.generate((FFAppState().count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("rows: List.generate((AppState().count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
         assert!(!code.contains("columns: []") && code.contains("const SizedBox(),"), "{code}");
     }
 
-    /// Number of Rows is FlutterFlowDataTable's numRows; columns from a variable without any cell still give each
+    /// Number of Rows is FullDataTable's numRows; columns from a variable without any cell still give each
     /// row as many cells as headers.
     #[test]
     fn a_paginated_table_writes_num_rows_and_a_cell_per_column() {
@@ -1453,7 +1453,7 @@ mod tests {
         let headers = table.children.len();
         bind(&mut table, "num_columns");
         p.pages[0].root.children.push(table);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("numRows: 40,\n"), "{code}");
         assert!(!code.contains("cells: [].map") && code.matches("const SizedBox(),").count() >= headers, "{code}");
     }

@@ -581,9 +581,9 @@ mod tests {
     #[test]
     fn an_error_is_shown_at_its_line_in_the_editor() {
         let source = "import '/backend/backend.dart';\nimport 'package:flutter/material.dart';\n\nvoid f() {\n  x;\n}\n";
-        let exported = crate::sources::exported_source(&crate::codegen::Names::FLUTTERFLOW, source);
+        let exported = crate::sources::exported_source(&crate::codegen::Names::STANDARD, source);
         assert_eq!(exported.lines().nth(3), Some("  x;"));
-        assert_eq!(crate::sources::exported_lines(&crate::codegen::Names::FLUTTERFLOW, source)[3], 5);
+        assert_eq!(crate::sources::exported_lines(&crate::codegen::Names::STANDARD, source)[3], 5);
         assert_eq!(crate::sources::line_origins(source, &exported)[3], 5);
         // The standard style removes an unused import, adds one and says a line another way (codegen::standard).
         let code = "import '/core/util.dart';\nimport '/core/app_theme.dart';\nimport 'package:flutter/material.dart';\n\nvoid f(BuildContext context) {\n  final s = AppState();\n  x;\n}\n";

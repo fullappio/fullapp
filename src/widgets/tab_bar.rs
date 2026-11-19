@@ -900,7 +900,7 @@ mod tests {
     /// not exported: TabBarCodeGen writes only labelStyle / unselectedLabelStyle); their help says so.
     #[test]
     fn label_align_and_overflow_say_they_are_not_exported_as_in_the_original() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::TabBar).unwrap();
         for name in ["labelTextAlign", "labelOverflow", "unselectedLabelTextAlign", "unselectedLabelOverflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("as in the original") && help.contains("no effect on the tabs"), "{name}: {help}");
@@ -909,7 +909,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::TabBar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["tabBarStyle"]["default"], json!("indicator"));
@@ -934,10 +934,10 @@ mod tests {
         assert_eq!(props["keepAlive"]["default"], json!(false));
         // The tabs and pages are told in the description.
         let description = schema["description"].as_str().unwrap();
-        for word in ["Tab", "PlaceholderWidget", "TabBar Page", "FlutterFlowButtonTabBar", "On Tap"] {
+        for word in ["Tab", "PlaceholderWidget", "TabBar Page", "FullButtonTabBar", "On Tap"] {
             assert!(description.contains(word), "{word}");
         }
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Tab).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Tab).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::TAB.props.len());
         assert_eq!((&props["text"]["default"], &props["icon"]["default"], &props["iconColor"]["default"]), (&json!("Example Tab"), &json!(""), &Value::Null));
@@ -970,17 +970,17 @@ mod tests {
         assert_eq!((t.unselected_label_color.clone(), t.border_color.clone()), (ColorRef::None, ColorRef::None));
         assert_eq!((n.props.text_align(), n.props.text_overflow(), t.unselected_align, t.unselected_overflow),
             (TextAlignment::Center, Some(TextOverflowMode::Ellipsis), TextAlignment::End, Some(TextOverflowMode::Fade)));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["initialIndex: 2,", "child: FlutterFlowButtonTabBar(", "useToggleButtonStyle: true,", "isScrollable: true,", "labelColor: Color(0xFF123456),",
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["initialIndex: 2,", "child: FullButtonTabBar(", "useToggleButtonStyle: true,", "isScrollable: true,", "labelColor: Color(0xFF123456),",
             "unselectedLabelColor: Colors.transparent,", "labelPadding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),",
-            "labelStyle: FlutterFlowTheme.of(context).bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.50, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),",
-            "unselectedLabelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 1.0, lineHeight: 1.25, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0)]),",
-            "backgroundColor: FlutterFlowTheme.of(context).primary,", "unselectedBackgroundColor: Color(0xFFFF0000),", "unselectedBorderColor: FlutterFlowTheme.of(context).tertiary,",
+            "labelStyle: AppTheme.of(context).bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.50, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),",
+            "unselectedLabelStyle: AppTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 1.0, lineHeight: 1.25, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0)]),",
+            "backgroundColor: AppTheme.of(context).primary,", "unselectedBackgroundColor: Color(0xFFFF0000),", "unselectedBorderColor: AppTheme.of(context).tertiary,",
             "borderWidth: 3.0,", "borderRadius: 12.0,", "elevation: 2.0,", "buttonMargin: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0),",
             "padding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 4.0),", "physics: const NeverScrollableScrollPhysics(),", "KeepAliveWidgetWrapper(", "alignment: Alignment(1.0, 0),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
-        assert!(code.find("child: TabBarView(").unwrap() < code.find("child: FlutterFlowButtonTabBar(").unwrap());
+        assert!(code.find("child: TabBarView(").unwrap() < code.find("child: FullButtonTabBar(").unwrap());
         // The agent reads back what it wrote; the stored settings aren't shown again.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["tabBarStyle"], &view["props"]["labelPadding"], &view["props"]["tabBarPosition"]), (&json!("toggleButton"), &json!([4.0, 2.0, 4.0, 2.0]), &json!("bottom")));
@@ -990,8 +990,8 @@ mod tests {
         }
         // Null takes Label Padding out; the indicator style writes the indicator again.
         set(&mut p, id, json!({ "labelPadding": null, "tabBarStyle": "indicator", "indicatorWeight": 3, "indicatorColor": "Alternate", "isScrollable": true, "tabBarAlignment": -1 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["child: TabBar(", "tabAlignment: TabAlignment.start,", "indicatorColor: FlutterFlowTheme.of(context).alternate,", "indicatorWeight: 3.0,"] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["child: TabBar(", "tabAlignment: TabAlignment.start,", "indicatorColor: AppTheme.of(context).alternate,", "indicatorWeight: 3.0,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         assert!(!code.contains("labelPadding:"), "{code}");
@@ -1011,10 +1011,10 @@ mod tests {
         let tab = bar.children[2].id;
         p.pages[0].root.children.push(bar);
         set(&mut p, tab, json!({ "text": "Inbox", "icon": "inbox", "iconSize": 20, "iconColor": "#123456", "iconMargin": [0, 4, 0, 0] })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("text: 'Inbox',\n") && code.contains("icon: Icon(Icons.inbox, color: Color(0xFF123456), size: 20.0),\n") && code.contains("iconMargin: EdgeInsetsDirectional.fromSTEB(0.0, 4.0, 0.0, 0.0),\n"), "{code}");
         set(&mut p, tab, json!({ "alignHorizontally": true, "iconColor": null })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 4.0, 0.0, 0.0), child: Icon(Icons.inbox, size: 20.0)),\n") && code.contains("Tab(text: 'Inbox',),\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(tab).unwrap());
         assert_eq!((&view["props"]["text"], &view["props"]["icon"], &view["props"]["alignHorizontally"], &view["props"]["iconMargin"]),
@@ -1037,8 +1037,8 @@ mod tests {
         bar.props.bindings.insert("initial_tab_index".into(), serde_json::from_value(json!({ "source": "AppState", "name": "count", "ty": "Integer" })).unwrap());
         let tabs = crate::model::tab_bar_parts(&bar).0.len();
         p.pages[0].root.children.push(bar);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["letterSpacing: 0.25)".to_string(), "letterSpacing: 0.75)".to_string(), format!("initialIndex: (FFAppState().count).toInt().clamp(0, {}),", tabs - 1)] {
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for line in ["letterSpacing: 0.25)".to_string(), "letterSpacing: 0.75)".to_string(), format!("initialIndex: (AppState().count).toInt().clamp(0, {}),", tabs - 1)] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
     }

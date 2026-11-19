@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DragTarget).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::DragTarget).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["borderColor"]["default"], &props["borderColor"]["bindable"]), (&json!("Primary"), &json!("border_color")));
@@ -102,14 +102,14 @@ mod tests {
         p.pages[0].root.children.push(target);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "borderColor": "#123456", "borderRadius": 4 })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("DragTarget<Object>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
         assert!(code.contains("Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Color(0xFF123456)), borderRadius: BorderRadius.circular(4.0))),\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderColor"], &view["props"]["borderRadius"]), (&json!("#123456"), &json!(4.0)));
         assert!(!view["props"].as_object().unwrap().contains_key("radius"), "{view}");
         set(&mut p, json!({ "borderColor": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("border: Border.all(color: Colors.transparent)"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("border: Border.all(color: Colors.transparent)"));
         let e = set(&mut p, json!({ "borderRadius": "round" })).unwrap_err();
         assert!(e.contains("\"borderRadius\" can't be \"round\""), "{e}");
     }
@@ -125,7 +125,7 @@ mod tests {
         target.flows.push(ActionFlow { trigger: Trigger::OnAccept, actions: vec![Action::Do(snack)] });
         assert!(crate::inspector::triggers(&target).contains(&Trigger::OnAccept));
         p.pages[0].root.children.push(target);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("DragTarget<Object>(") && code.contains("onAcceptWithDetails: (details) async {") && code.contains("Dropped"), "{code}");
     }
 }

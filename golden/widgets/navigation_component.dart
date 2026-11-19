@@ -1,6 +1,6 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -10,15 +10,15 @@ import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class PagesCardWidget extends StatefulWidget {
-  const PagesCardWidget({super.key});
+class PagesCard extends StatefulWidget {
+  const PagesCard({super.key});
 
 
   @override
-  State<PagesCardWidget> createState() => _PagesCardWidgetState();
+  State<PagesCard> createState() => _PagesCardState();
 }
 
-class _PagesCardWidgetState extends State<PagesCardWidget> {
+class _PagesCardState extends State<PagesCard> {
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -28,7 +28,7 @@ class _PagesCardWidgetState extends State<PagesCardWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -37,7 +37,7 @@ class _PagesCardWidgetState extends State<PagesCardWidget> {
     super.dispose();
   }
   @override
-  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -95,8 +95,8 @@ class _PagesCardWidgetState extends State<PagesCardWidget> {
                       radius: 8.0,
                       dotWidth: 8.0,
                       dotHeight: 8.0,
-                      dotColor: FlutterFlowTheme.of(context).accent1,
-                      activeDotColor: FlutterFlowTheme.of(context).primary,
+                      dotColor: AppTheme.of(context).accent1,
+                      activeDotColor: AppTheme.of(context).primary,
                       paintStyle: PaintingStyle.fill,
                     ),
                   ),

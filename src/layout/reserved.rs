@@ -360,7 +360,7 @@ mod tests {
         assert_eq!(rect(&rows, id), [0.0, 0.0, 160.0, 90.0]);
     }
 
-    /// FFAudioPlayer without a title: 12 + 56 + 12 high, the room's width; a ChatPreview's two-line ListTile with
+    /// FullAudioPlayer without a title: 12 + 56 + 12 high, the room's width; a ChatPreview's two-line ListTile with
     /// short texts: 72 (longer ones wrap and make it taller, T6 `chat/preview_wraps`).
     #[test]
     fn audio_player_and_chat_preview_heights() {

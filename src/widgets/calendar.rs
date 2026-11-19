@@ -471,7 +471,7 @@ mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
 
-    /// The dates FFCalendar computes with Dart's `DateTime`: rolled-over months and days, weekdays, ISO weeks (2021-01-01
+    /// The dates FullCalendar computes with Dart's `DateTime`: rolled-over months and days, weekdays, ISO weeks (2021-01-01
     /// is in week 53 of 2020, 2020-12-31 too, 2021-01-04 in week 1), `DateTime.tryParse` of the panel's dates.
     #[test]
     fn dates_follow_dart() {
@@ -523,14 +523,14 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Calendar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Calendar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["rangeSelection"]["type"], &props["calendarStyle"]["choices"], &props["monthsShown"]["bindable"]),
             (&json!("boolean"), &json!(["modern", "classic"]), &json!("months")));
     }
 
-    /// The agent's look, selection, switches, sizes, dates, colours and styles reach FFCalendar; null gives the rows'
+    /// The agent's look, selection, switches, sizes, dates, colours and styles reach FullCalendar; null gives the rows'
     /// defaults back; a selection of another form reads back as its text.
     #[test]
     fn set_props_takes_flutter_names() {
@@ -542,13 +542,13 @@ mod tests {
         set(&mut p, json!({ "calendarStyle": "classic", "rangeSelection": true, "initialDate": "2026-11-13", "calendarColor": "#123456", "iconColor": "Tertiary",
             "weekView": true, "startOnMonday": true, "rowHeight": 48, "showHeader": false, "monthsShown": 2, "cellRadius": 4.5, "showOutsideDays": false, "fixedWeeks": true,
             "showWeekNumbers": true, "showNavigation": false, "bookedDates": "2026-11-20, 2026-11-21", "titleStyle": "Headline Small", "selectedDateStyle": "Title Large" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FFCalendar(rangeSelection: true, weekView: true, startOnMonday: true, rowHeight: 48.0, showHeader: false, monthsShown: 2, \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("FullCalendar(rangeSelection: true, weekView: true, startOnMonday: true, rowHeight: 48.0, showHeader: false, monthsShown: 2, \
             cellRadius: 4.5, showOutsideDays: false, fixedWeeks: true, showNavigation: false, showWeekNumbers: true, bookedDates: [DateTime.parse('2026-11-20'), \
-            DateTime.parse('2026-11-21')], titleStyle: FlutterFlowTheme.of(context).headlineSmall, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, \
-            dateStyle: FlutterFlowTheme.of(context).bodyMedium, selectedDateStyle: FlutterFlowTheme.of(context).titleLarge.override(color: Colors.white), \
-            todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: \
-            FlutterFlowTheme.of(context).bodyMedium, color: Color(0xFF123456), iconColor: FlutterFlowTheme.of(context).tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
+            DateTime.parse('2026-11-21')], titleStyle: AppTheme.of(context).headlineSmall, dayOfWeekStyle: AppTheme.of(context).labelMedium, \
+            dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleLarge.override(color: Colors.white), \
+            todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: \
+            AppTheme.of(context).bodyMedium, color: Color(0xFF123456), iconColor: AppTheme.of(context).tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
             classic: true, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["rangeSelection"], &view["props"]["showHeader"], &view["props"]["calendarColor"]), (&json!(true), &json!(false), &json!("#123456")));
@@ -556,12 +556,12 @@ mod tests {
         set(&mut p, json!({ "calendarStyle": null, "rangeSelection": null, "initialDate": null, "calendarColor": null, "iconColor": null, "weekView": null, "startOnMonday": null,
             "rowHeight": null, "showHeader": null, "monthsShown": null, "cellRadius": null, "showOutsideDays": null, "fixedWeeks": null, "showWeekNumbers": null,
             "showNavigation": null, "bookedDates": null, "titleStyle": null, "selectedDateStyle": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("FFCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, \
             showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], \
-            titleStyle: FlutterFlowTheme.of(context).titleMedium, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, dateStyle: FlutterFlowTheme.of(context).bodyMedium, \
-            selectedDateStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, \
-            bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: FlutterFlowTheme.of(context).bodyMedium, color: FlutterFlowTheme.of(context).primary, \
-            iconColor: FlutterFlowTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")));
+            titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, \
+            selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, \
+            bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, \
+            iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")));
         set(&mut p, json!({ "rangeSelection": "Sometimes" })).unwrap();
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));
@@ -569,7 +569,7 @@ mod tests {
         assert!(e.contains("\"showHeader\" can't be 3"), "{e}");
     }
 
-    /// The ⚙ of Initial Date, Booked Dates and Months Shown reach FFCalendar; a booked date Dart can't read is left out
+    /// The ⚙ of Initial Date, Booked Dates and Months Shown reach FullCalendar; a booked date Dart can't read is left out
     /// (not DateTime.parse, which throws); On Change actions run in onChange.
     #[test]
     fn variables_bad_dates_and_on_change_are_exported() {
@@ -588,9 +588,9 @@ mod tests {
         typed.flows.push(ActionFlow { trigger: Trigger::OnChanged, actions: vec![Action::ShowSnackBar { message: "Picked".into(), millis: 4000 }] });
         let id = typed.id;
         p.pages[0].root.children.extend([bound, typed]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("monthsShown: (FFAppState().count).toInt(),") && code.contains("bookedDates: ((FFAppState().days) as List? ?? const []).map((e) => e is DateTime ? e : \
-            DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: FFAppState().day,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("monthsShown: (AppState().count).toInt(),") && code.contains("bookedDates: ((AppState().days) as List? ?? const []).map((e) => e is DateTime ? e : \
+            DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: AppState().day,"), "{code}");
         assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
         assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _ffValues['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
     }

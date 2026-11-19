@@ -34,11 +34,11 @@ fn flex_exports_its_direction_like_the_original_generator() {
     flex.children.push(Node::new(Kind::Text));
     *flex.props.spacing_mut() = 4.0;
     project.pages[0].root.children.push(flex.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Flex(\n") && source.contains("direction: Axis.vertical,") && source.contains("SizedBox(height: 4.0)"));
     *flex.props.flex_horizontal_mut() = true;
     project.pages[0].root.children = vec![flex];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("direction: Axis.horizontal,") && source.contains("SizedBox(width: 4.0)"));
     assert!(balanced(&source));
     assert_eq!(Kind::Flex.label(), "Flex");
@@ -74,7 +74,7 @@ fn rich_text_exports_like_the_original_generator() {
     *rich.props.max_lines_mut() = 2;
     rich.children[1] = rich.children[1].clone().on_tap(Action::NavigateBack);
     project.pages[0].root.children.push(rich);
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // requiredImportsInternal 0x409edc, textWidgetCode 0x46e078, textSpanCodeBuild 0x46e2b4.
     assert!(source.contains("import 'package:flutter/gestures.dart';"));
     assert!(source.contains("RichText(\n") && source.contains("textScaler: MediaQuery.of(context).textScaler,"));
@@ -86,7 +86,7 @@ fn rich_text_exports_like_the_original_generator() {
     assert!(source.contains("textAlign: TextAlign.center,") && source.contains("maxLines: 2,"));
     assert!(balanced(&source));
     project.pages[0].root.children.clear();
-    assert!(!page_file(&project, &project.pages[0]).text.contains("gestures.dart"));
+    assert!(!widgets_page_file(&project, &project.pages[0]).text.contains("gestures.dart"));
 }
 
 #[test]
@@ -128,19 +128,19 @@ fn tab_bar_exports_like_the_original_generator() {
     bar.children[4] = bar.children[4].clone().on_tap(Action::NavigateBack);
     bar.children[1].children[0].children.push(Node::new(Kind::Text));
     project.pages[0].root.children.push(bar.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // TabBarCodeGen.internalGenerateCode 0x47ab14 and TabCodeGen 0x47a544.
     assert!(source.contains("DefaultTabController(\n") && source.contains("length: 3,") && source.contains("initialIndex: 0,"));
     assert!(source.contains("alignment: Alignment(0.0, 0),") && source.contains("child: TabBar(\n"));
-    assert!(source.contains("labelColor: FlutterFlowTheme.of(context).primaryText,"));
-    assert!(source.contains("unselectedLabelColor: FlutterFlowTheme.of(context).secondaryText,"));
-    assert!(source.contains("labelStyle: FlutterFlowTheme.of(context).titleMedium,") && source.contains("unselectedLabelStyle: FlutterFlowTheme.of(context).titleMedium,"));
-    assert!(source.contains("indicatorColor: FlutterFlowTheme.of(context).primary,") && !source.contains("indicatorWeight"));
+    assert!(source.contains("labelColor: AppTheme.of(context).primaryText,"));
+    assert!(source.contains("unselectedLabelColor: AppTheme.of(context).secondaryText,"));
+    assert!(source.contains("labelStyle: AppTheme.of(context).titleMedium,") && source.contains("unselectedLabelStyle: AppTheme.of(context).titleMedium,"));
+    assert!(source.contains("indicatorColor: AppTheme.of(context).primary,") && !source.contains("indicatorWeight"));
     assert!(source.contains("text: 'Tab 1',") && source.contains("icon: Icon(Icons.home, size: 24.0),"));
     assert!(source.contains("mainAxisAlignment: MainAxisAlignment.center,") && source.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 8.0, 0.0), child: Icon(Icons.star, size: 24.0)),") && source.contains("Tab(text: 'Tab 2',),"));
     assert!(source.contains("onTap: (i) async {") && source.contains("][i]();"));
     assert!(source.contains("child: TabBarView(") && source.contains("Expanded("));
-    assert!(!source.contains("NeverScrollableScrollPhysics") && !source.contains("flutter_flow_button_tabbar.dart"));
+    assert!(!source.contains("NeverScrollableScrollPhysics") && !source.contains("full_button_tab_bar.dart"));
     assert!(source.find("child: TabBar(").unwrap() < source.find("child: TabBarView(").unwrap());
     assert!(balanced(&source));
     bar.props.tab_bar_mut().style = crate::model::TabBarStyle::ToggleButton;
@@ -148,14 +148,14 @@ fn tab_bar_exports_like_the_original_generator() {
     bar.props.tab_bar_mut().prevent_swipe = true;
     bar.props.tab_bar_mut().initial_index = 7;
     project.pages[0].root.children = vec![bar];
-    let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("import '/flutter_flow/flutter_flow_button_tabbar.dart';") && source.contains("child: FlutterFlowButtonTabBar(") && source.contains("useToggleButtonStyle: true,"));
-    assert!(source.contains("backgroundColor: FlutterFlowTheme.of(context).accent1,") && source.contains("unselectedBorderColor: FlutterFlowTheme.of(context).alternate,"));
+    let source = widgets_page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("import '/core/widgets/full_button_tab_bar.dart';") && source.contains("child: FullButtonTabBar(") && source.contains("useToggleButtonStyle: true,"));
+    assert!(source.contains("backgroundColor: AppTheme.of(context).accent1,") && source.contains("unselectedBorderColor: AppTheme.of(context).alternate,"));
     assert!(source.contains("borderWidth: 2.0,") && source.contains("borderRadius: 8.0,") && source.contains("physics: const NeverScrollableScrollPhysics(),"));
     assert!(source.contains("initialIndex: 2,"));
-    assert!(source.find("child: TabBarView(").unwrap() < source.find("child: FlutterFlowButtonTabBar(").unwrap());
+    assert!(source.find("child: TabBarView(").unwrap() < source.find("child: FullButtonTabBar(").unwrap());
     assert!(balanced(&source));
-    assert!(all_files(&project).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart"));
+    assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_button_tab_bar.dart"));
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn tab_bar_rules_follow_the_original() {
     let bar_id = bar.id;
     let (second_tab, first_page) = (bar.children[2].id, bar.children[1].id);
     project.pages[0].root.children.push(bar);
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // shouldWrapInKeepAliveWidget 0x18d9e8 / wrapInKeepAliveWidget 0x18d980.
     assert_eq!(source.matches("KeepAliveWidgetWrapper(").count(), 3);
     assert!(source.contains("builder: (context) =>") && balanced(&source));
@@ -233,18 +233,18 @@ fn data_table_exports_its_headers_and_cells() {
     table.props.data_table_mut().selectable = true;
     let header = table.children[2].id;
     project.pages[0].root.children.push(table);
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // PaginatedDataTableCodeGen.internalGenerateCode 0x464bc0 and the column closure 0x4672c4.
-    assert!(source.contains("FlutterFlowDataTable<dynamic>(\n") && source.contains("columnsBuilder: (onSortChanged) => [") && source.contains("DataColumn2(\n") && source.contains("'Edit Header 1'") && source.contains("labelLarge"));
+    assert!(source.contains("FullDataTable<dynamic>(\n") && source.contains("columnsBuilder: (onSortChanged) => [") && source.contains("DataColumn2(\n") && source.contains("'Edit Header 1'") && source.contains("labelLarge"));
     assert!(source.contains("label: DefaultTextStyle.merge(") && source.contains("softWrap: true,"));
     assert!(source.contains("onSort: onSortChanged,") && source.contains("fixedWidth: 120.0,"));
     assert!(source.contains("dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(") && source.contains("'Edit Column 3'") && source.contains("bodyMedium"));
     assert!(source.contains("].map((c) => DataCell(c)).toList(),"));
-    assert!(source.contains("color: MaterialStateProperty.all(index % 2 == 0 ? FlutterFlowTheme.of(context).secondaryBackground : FlutterFlowTheme.of(context).primaryBackground,),"));
-    assert!(source.contains("headingRowColor: FlutterFlowTheme.of(context).primary,") && source.contains("selectable: true,"));
-    assert!(source.contains("import '/flutter_flow/flutter_flow_data_table.dart';") && source.contains("FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};"));
+    assert!(source.contains("color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),"));
+    assert!(source.contains("headingRowColor: AppTheme.of(context).primary,") && source.contains("selectable: true,"));
+    assert!(source.contains("import '/core/widgets/full_data_table.dart';") && source.contains("FullDataTableController<dynamic>> _ffDataTableControllers = {};"));
     assert!(balanced(&source));
-    assert!(all_files(&project).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart"));
+    assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
     // deleteChild 0xba0ce4: headers and cells stay.
     let ctx = egui::Context::default();
     let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
@@ -277,7 +277,7 @@ fn data_table_columns_can_follow_a_variable_like_the_original() {
     let outside = Node::new(Kind::Text);
     let outside_id = outside.id;
     project.pages[0].root.children.push(outside);
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // 0x464bc0: List.generate(<count>, (columnIndex) => …) for the headers and the cells, from
     // the first header and cell only; stateVarCode 0x3ebac0 reads `columnIndex`.
     assert!(source.contains("columnsBuilder: (onSortChanged) => List.generate(\n"), "{source}");
@@ -313,7 +313,7 @@ fn data_table_columns_can_follow_a_variable_like_the_original() {
     // Unbound: the static columns and no column index.
     let mut fixed = Project::blank("Fixed");
     fixed.pages[0].root.children.push(Node::new(Kind::PaginatedDataTable));
-    let fixed_source = page_file(&fixed, &fixed.pages[0]).text;
+    let fixed_source = widgets_page_file(&fixed, &fixed.pages[0]).text;
     assert!(fixed_source.contains("columnsBuilder: (onSortChanged) => [") && !fixed_source.contains("columnIndex"));
 }
 
@@ -334,7 +334,7 @@ fn shader_widgets_export_like_the_original() {
     tappable.props.shader_mut().animation_mode = crate::shaders::AnimationMode::Implicit;
     tappable.props.shader_mut().time = 0.5;
     project.pages[0].root.children = vec![wrapper, fill, tappable];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // 0x47421c / 0x47175c / 0x471434 and the property helpers.
     assert!(source.contains("RippleShaderWrap(\n") && source.contains("animationMode: ShaderAnimationMode.continuous,") && source.contains("'Shaded'"), "{source}");
     assert!(source.contains("params: ShaderParams(values: {'frequency': 1.5,") && source.contains("'gradientAngle': 110.41") && source.contains("'bgColor': Color(0xFF202329)"));
@@ -349,7 +349,7 @@ fn shader_widgets_export_like_the_original() {
     reset.params.insert("widget".into(), target.to_string());
     reset.params.insert("action".into(), "Reset Shader Animation".into());
     project.pages[0].root.children[2].flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(reset)] });
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains(&format!("animationMode: (_ffShaderAnimRunning['{target}'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,")), "{source}");
     assert!(source.contains(&format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = false);")) && source.contains("SchedulerBinding.instance.addPostFrameCallback((_) {"));
     assert!(source.contains("final Map<String, bool> _ffShaderAnimRunning = {};"));
@@ -389,8 +389,8 @@ fn gradient_and_auto_size_text_follow_the_original() {
     let mut radius = Node::new(Kind::Text);
     *radius.props.text_gradient_mut() = Some(crate::model::TextGradient { radial: true, radius: 1.25, ..Default::default() });
     project.pages[0].root.children = vec![gradient, radial, auto, radius];
-    let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("GradientText('") && source.contains("colors: [FlutterFlowTheme.of(context).primary,FlutterFlowTheme.of(context).secondary],"), "{source}");
+    let source = widgets_page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("GradientText('") && source.contains("colors: [AppTheme.of(context).primary,AppTheme.of(context).secondary],"), "{source}");
     assert!(source.contains("gradientDirection: GradientDirection.ltr,") && source.contains("gradientType: GradientType.linear,") && !source.contains("maxLines: 2,"));
     assert!(source.contains("gradientType: GradientType.radial,") && source.contains("radius: 0.5,") && source.contains("radius: 1.25,"));
     assert!(source.contains("AutoSizeText('") && source.contains("minFontSize: 10.0,") && !source.contains("AnimatedDefaultTextStyle("));
@@ -407,13 +407,13 @@ fn text_overflow_follows_the_original() {
     let mut plain = Node::new(Kind::Text);
     *plain.props.text_mut() = "Plain".into();
     project.pages[0].root.children = vec![plain.clone()];
-    assert!(!page_file(&project, &project.pages[0]).text.contains("overflow: TextOverflow"));
+    assert!(!widgets_page_file(&project, &project.pages[0]).text.contains("overflow: TextOverflow"));
     for (mode, dart) in [(crate::model::TextOverflowMode::Clip, "TextOverflow.clip"), (crate::model::TextOverflowMode::Ellipsis, "TextOverflow.ellipsis"),
         (crate::model::TextOverflowMode::Fade, "TextOverflow.fade"), (crate::model::TextOverflowMode::Visible, "TextOverflow.visible")] {
         let mut text = plain.clone();
         *text.props.text_overflow_mut() = Some(mode);
         project.pages[0].root.children = vec![text];
-        let source = page_file(&project, &project.pages[0]).text;
+        let source = widgets_page_file(&project, &project.pages[0]).text;
         assert!(source.contains(&format!("overflow: {dart},")), "{source}");
         assert!(balanced(&source));
     }
@@ -428,13 +428,13 @@ fn animated_text_follows_the_original() {
     *text.props.text_mut() = "Moving".into();
     *text.props.text_animation_mut() = Some(crate::model::TextAnimation::default());
     project.pages[0].root.children.push(text.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("AnimatedDefaultTextStyle(\n") && source.contains("duration: Duration(milliseconds: 600),") && !source.contains("curve: Curves."), "{source}");
     assert!(balanced(&source));
     text.props.text_animation_mut().as_mut().unwrap().curve = Some("Ease In Out".into());
     *text.props.selectable_mut() = true;
     project.pages[0].root.children = vec![text];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("curve: Curves.easeInOut,") && source.contains("SelectionArea(child:"));
     assert!(balanced(&source));
 }
@@ -451,12 +451,12 @@ fn radio_focus_border_follows_the_original() {
     focus.padding = 4.0;
     radio.inspector.focus_border = Some(focus);
     project.pages[0].root.children = vec![radio.clone()];
-    let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("focusBorder: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0), focusBorderRadius: BorderRadius.circular(0.0), focusBorderPadding: EdgeInsets.all(4.0), showBorderAroundRadioButtonAndText: false,"), "{source}");
-    assert!(!source.contains("FFFocusIndicator("));
+    let source = widgets_page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("focusBorder: Border.all(color: AppTheme.of(context).primary, width: 2.0), focusBorderRadius: BorderRadius.circular(0.0), focusBorderPadding: EdgeInsets.all(4.0), showBorderAroundRadioButtonAndText: false,"), "{source}");
+    assert!(!source.contains("FullFocusIndicator("));
     radio.inspector.focus_border.as_mut().unwrap().border_text = true;
     project.pages[0].root.children = vec![radio];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("focusBorderPadding: EdgeInsets.all(4.0), textStyle:") && !source.contains("showBorderAroundRadioButtonAndText"), "{source}");
 }
 
@@ -470,7 +470,7 @@ fn password_icon_follows_the_original() {
     *field.props.password_icon_traversal_mut() = false;
     let id = field.id;
     project.pages[0].root.children = vec![field.clone()];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains(&format!("obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),")), "{source}");
     assert!(source.contains("suffixIcon: InkWell(") && source.contains("focusNode: FocusNode(skipTraversal: !(false)),"));
     assert!(source.contains("? Icons.visibility_outlined : Icons.visibility_off_outlined,"));
@@ -484,9 +484,9 @@ fn password_icon_follows_the_original() {
     focus.color = ColorRef::theme("Primary");
     field.inspector.focus_border = Some(focus);
     project.pages[0].root.children = vec![field];
-    let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("suffixIcon: FFFocusIndicator(") && !source.contains("suffixIcon: InkWell("), "{source}");
-    assert!(source.contains("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';") || source.contains("flutter_flow_focusable_action_detector"));
+    let source = widgets_page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("suffixIcon: FullFocusIndicator(") && !source.contains("suffixIcon: InkWell("), "{source}");
+    assert!(source.contains("import '/core/widgets/full_focus_indicator.dart';"));
     assert!(balanced(&source));
 }
 
@@ -495,10 +495,10 @@ fn selectable_rich_text_follows_the_original() {
     // 0x46df44: with Enable Text Selection the RichText registers with the SelectionArea.
     let mut project = Project::blank("Rich");
     project.pages[0].root.children.push(Node::new(Kind::RichText));
-    let plain = page_file(&project, &project.pages[0]).text;
+    let plain = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!plain.contains("selectionRegistrar"));
     project.settings.insert("app.text_selection".into(), "true".into());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("final selectionRegistrar = SelectionContainer.maybeOf(context);") && source.contains("final richText = RichText("), "{source}");
     assert!(source.contains("selectionRegistrar: selectionRegistrar,") && source.contains("return MouseRegion(") && source.contains("child: richText,"));
     assert!(balanced(&source));
@@ -512,13 +512,13 @@ fn selectable_text_follows_the_original() {
     *text.props.text_mut() = "Copy me".into();
     *text.props.selectable_mut() = true;
     project.pages[0].root.children.push(text.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("SelectionArea(child:\n") && source.contains("'Copy me'"), "{source}");
     assert!(balanced(&source));
     project.settings.insert("app.text_selection".into(), "true".into());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!source.contains("SelectionArea(child:"));
-    assert!(all_files(&project).iter().any(|f| f.text.contains("SelectionArea(child: HomePageWidget())")));
+    assert!(all_files(&project).iter().any(|f| f.text.contains("SelectionArea(child: HomePage())")));
     let ctx = egui::Context::default();
     let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
     let mut tapped = text;
@@ -541,7 +541,7 @@ fn custom_shaders_export_like_the_original() {
     fill.props.shader_mut().asset = "/tmp/glow.frag".into();
     fill.props.shader_mut().uniforms = vec![1.5];
     project.pages[0].root.children = vec![wrap, fill];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     let path = crate::media::export_path("/tmp/glow.frag");
     assert!(path.starts_with("assets/shaders/glow_") && path.ends_with(".frag"));
     assert!(source.contains("ShaderWrap(") && source.contains(&format!("shaderPath: '{path}',")), "{source}");
@@ -584,18 +584,18 @@ fn slidable_list_tile_follows_the_original() {
     // ListTileCodeGen 0x45ab84 and SlidableActionWidgetCodeGen 0x474864.
     let mut project = Project::blank("Slide");
     project.pages[0].root.children.push(tile.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Slidable(\n") && source.contains("motion: const ScrollMotion(),") && source.contains("extentRatio: 0.25,"));
-    assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: FlutterFlowTheme.of(context).error,") && source.contains("icon: Icons.delete_outline_rounded,"));
+    assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: AppTheme.of(context).error,") && source.contains("icon: Icons.delete_outline_rounded,"));
     assert!(source.contains("onPressed: (_) { print('SlidableActionWidget pressed ...'); },"));
-    assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),"));
-    assert!(source.contains("subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),") && balanced(&source));
+    assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),"));
+    assert!(source.contains("subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),") && balanced(&source));
     // The ListTile's own arguments (round19/code/ListTile.dart).
-    assert!(source.contains("tileColor: FlutterFlowTheme.of(context).secondaryBackground,") && source.contains("dense: false,") && source.contains("contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),"));
+    assert!(source.contains("tileColor: AppTheme.of(context).secondaryBackground,") && source.contains("dense: false,") && source.contains("contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),"));
     let mut two = tile.clone();
     two.children.push(Node::new(Kind::SlidableActionWidget).on_tap(Action::NavigateBack));
     project.pages[0].root.children = vec![two];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("extentRatio: 0.5,") && source.contains("onPressed: (_) async {"));
 }
 
@@ -658,15 +658,15 @@ fn child_widget_parameters_follow_the_original() {
     assert_eq!(instance.children.len(), 1);
     assert_eq!((instance.children[0].kind, instance.children[0].name.as_str()), (Kind::PlaceholderWidget, "content"));
     // ChildSlotCodeGen 0x430ae4 and childSlotFieldsCode 0xb81a3c.
-    let component = component_file(&app.project, app.project.component(card_id).unwrap()).text;
+    let component = widgets_component_file(&app.project, app.project.component(card_id).unwrap()).text;
     assert!(component.contains("final Widget? content;") && component.contains("widget.content ?? const SizedBox.shrink(),"));
-    let page = page_file(&app.project, &app.project.pages[0]).text;
-    assert!(page.contains("CardShellWidget(content: const SizedBox.shrink())"));
+    let page = widgets_page_file(&app.project, &app.project.pages[0]).text;
+    assert!(page.contains("CardShell(content: const SizedBox.shrink())"));
     // _generateChildSlotParamsCode 0x188e10: a filled slot passes its widget.
     let slot_id = instance.children[0].id;
     app.root_mut().unwrap().find_mut(slot_id).unwrap().children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Inside".into()));
-    let page = page_file(&app.project, &app.project.pages[0]).text;
-    assert!(page.contains("CardShellWidget(content: Text('Inside'"));
+    let page = widgets_page_file(&app.project, &app.project.pages[0]).text;
+    assert!(page.contains("CardShell(content: Text('Inside'"));
     assert!(balanced(&page));
     // childSlotDeleteMessage 0xba1710.
     app.selected = Some(slot_id);
@@ -693,13 +693,13 @@ fn page_view_exports_like_the_original_generator() {
     view.props.page_view_mut().expansion_factor = 3.0;
     let mut project = Project::blank("Pager");
     project.pages[0].root.children.push(view.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;"));
     assert!(source.contains("Container(\n") && source.contains("child: Stack(") && source.contains("PageView(\n"));
     assert!(source.contains(&format!("controller: _ffPageControllers['{}'] ??= PageController(initialPage: 0),", view.id)));
     assert!(source.contains("scrollDirection: Axis.horizontal,") && source.contains("onPageChanged: (_) => safeSetState(() {}),"));
     assert!(source.contains("smooth_page_indicator.SmoothPageIndicator(") && source.contains("count: 3,") && source.contains("smooth_page_indicator.ExpandingDotsEffect("));
-    assert!(source.contains("dotColor: FlutterFlowTheme.of(context).accent1,") && source.contains("activeDotColor: FlutterFlowTheme.of(context).primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
+    assert!(source.contains("dotColor: AppTheme.of(context).accent1,") && source.contains("activeDotColor: AppTheme.of(context).primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
     assert!(balanced(&source));
     let mut swiping = view.clone();
     swiping.props.page_view_mut().allow_swipe = false;
@@ -707,14 +707,14 @@ fn page_view_exports_like_the_original_generator() {
     swiping.props.page_view_mut().keep_alive = true;
     swiping.flows.push(crate::model::ActionFlow { trigger: Trigger::OnPageSwipe, actions: vec![Action::NavigateBack] });
     project.pages[0].root.children = vec![swiping];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("physics: const NeverScrollableScrollPhysics(),") && !source.contains("SmoothPageIndicator") && !source.contains("smooth_page_indicator.dart"));
     assert_eq!(source.matches("onPageChanged:").count(), 1);
     assert_eq!(source.matches("KeepAliveWidgetWrapper(").count(), 3);
     let mut sliding = view.clone();
     sliding.props.page_view_mut().expansion_factor = 1.0;
     project.pages[0].root.children = vec![sliding];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("smooth_page_indicator.SlideEffect(") && !source.contains("expansionFactor"));
     assert!(balanced(&source));
 }
@@ -736,7 +736,7 @@ fn scrollable_flex_widgets_export_like_the_original() {
     flex.props.scroll_mut().scrollable = true;
     flex.props.scroll_mut().physics = crate::model::ScrollPhysics::Never;
     project.pages[0].root.children = vec![column, row, flex];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // generateInternalCodeFlex 0x4449f8.
     assert_eq!(source.matches("SingleChildScrollView(").count(), 3);
     assert!(source.contains("primary: false,") && source.contains("physics: const BouncingScrollPhysics(),") && source.contains("IntrinsicWidth(child:"));
@@ -770,7 +770,7 @@ fn scroll_to_exports_like_the_original_generator() {
     call.params.insert("curve".into(), "Ease In Out".into());
     let button = Node::new(Kind::Button).on_tap(Action::Do(call.clone()));
     project.pages[0].root.children = vec![list, button];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // scrollToPercentageActionCode 0x1159d5c and scrollableControllerCode 0x445b04.
     assert!(source.contains(&format!("controller: _ffScrollControllers['{list_id}'] ??= ScrollController(),")));
     assert!(source.contains(&format!("await _ffScrollControllers['{list_id}']?.animateTo(")));
@@ -820,7 +820,7 @@ fn scroll_to_index_exports_like_the_original_generator() {
     call.params.insert("animate".into(), "false".into());
     let button = Node::new(Kind::Button).on_tap(Action::Do(call.clone()));
     project.pages[0].root.children = vec![list.clone(), button];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // _generatePositionedListViewCode 0x45cb04 and scrollableStateCode 0x496b58.
     assert!(source.contains("return ScrollablePositionedList.separated("));
     assert!(source.contains(&format!("itemScrollController: _ffItemScrollControllers['{list_id}'] ??= ItemScrollController(),")));
@@ -842,7 +842,7 @@ fn scroll_to_index_exports_like_the_original_generator() {
     // A list that isn't moved by Scroll To Index stays a ListView.
     let mut plain = project.clone();
     plain.pages[0].root.children.truncate(1);
-    assert!(!page_file(&plain, &plain.pages[0]).text.contains("ScrollablePositionedList"));
+    assert!(!widgets_page_file(&plain, &plain.pages[0]).text.contains("ScrollablePositionedList"));
 }
 
 #[test]
@@ -872,7 +872,7 @@ fn reorderable_lists_export_like_the_original_generator() {
     let template = whole.children[0].id;
     let (whole_id, default_template) = (whole.id, default.children[0].id);
     project.pages[0].root.children = vec![default, whole, custom];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // ListViewCodeGen.internalGenerateCode 0x45b400.
     assert_eq!(source.matches("return ReorderableListView.builder(").count(), 3);
     assert_eq!(source.matches("proxyDecorator: (Widget child, int index, Animation<double> animation) => Material(color: Colors.transparent, child: child),").count(), 3);
@@ -881,7 +881,7 @@ fn reorderable_lists_export_like_the_original_generator() {
     // internalGeneratedChildCode 0x423b5c.
     assert!(source.contains(&format!("key: ValueKey(\"{default_template}\" + '_' + itemIndex.toString()),")) && source.contains("return Container("));
     assert!(source.contains("return MouseRegion(") && source.contains(&format!("key: ValueKey(\"{template}\" + '_' + itemIndex.toString()),")));
-    assert!(source.contains("return Stack(") && source.contains("alignment: AlignmentDirectional.centerEnd,") && source.contains("child: GripWidget(),"));
+    assert!(source.contains("return Stack(") && source.contains("alignment: AlignmentDirectional.centerEnd,") && source.contains("child: Grip(),"));
     // wrapInStartAtEnd 0x45c628.
     assert!(source.contains(&format!("if (true && !(_ffStartAtEndApplied['{whole_id}'] ?? false) && (_ffScrollControllers['{whole_id}']?.hasClients ?? false)) {{")));
     assert!(source.contains(&format!("scrollController: _ffScrollControllers['{whole_id}'] ??= ScrollController(),")));
@@ -906,7 +906,7 @@ fn reorderable_lists_export_like_the_original_generator() {
     log.props.list_view_mut().start_at_end = true;
     let log_id = log.id;
     project.pages[0].root.children = vec![log];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains(&format!("controller: _ffScrollControllers['{log_id}'] ??= ScrollController(),")) && source.contains(&format!("_ffScrollControllers['{log_id}']!.jumpTo(_ffScrollControllers['{log_id}']!.position.maxScrollExtent);")));
     assert!(balanced(&source));
 }
@@ -920,7 +920,7 @@ fn blur_hash_images_export_an_octo_image_placeholder() {
     image.props.spec.insert("blur_hash".into(), "true".into());
     image.props.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into());
     project.pages[0].root.children = vec![image];
-    let text = page_file(&project, &project.pages[0]).text;
+    let text = widgets_page_file(&project, &project.pages[0]).text;
     assert!(text.contains("OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png')"), "{text}");
     assert!(!text.contains("Image.network('https://example.com/a.png'"));
     assert!(crate::widgets::image::uses_blur_hash(&project));
@@ -943,7 +943,7 @@ fn list_separators_and_padding_follow_the_original_generator() {
     let source = |project: &Project, list: Node| {
         let mut project = project.clone();
         project.pages[0].root.children = vec![list];
-        page_file(&project, &project.pages[0]).text
+        widgets_page_file(&project, &project.pages[0]).text
     };
     // 0x45bbd4: Apply to Start & End pads the list's axis with the spacing.
     let both = source(&project, list(&|lv| lv.apply_to_start_end = true));
@@ -958,7 +958,7 @@ fn list_separators_and_padding_follow_the_original_generator() {
     assert!(source(&project, list(&|_| {})).contains("padding: EdgeInsets.zero,"));
     // _generateSeparatorComponentCode 0x45e210: the component in a SizedBox, instead of the spacing.
     let component = source(&project, list(&|lv| { lv.separator = SeparatorType::Component; lv.separator_component = divider_id; lv.separator_height = Some(12.0); lv.apply_to_start_end = true; }));
-    assert!(component.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDividerWidget())),"));
+    assert!(component.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),"));
     assert!(component.contains("padding: EdgeInsets.zero,"));
     assert!(balanced(&component));
     // ListViewCodeGen.projectErrorsInternal 0x4df278: only for lists that aren't reorderable.
@@ -989,7 +989,7 @@ fn list_scroll_triggers_export_like_the_original_generator() {
     let id = list.id;
     assert!(crate::inspector::triggers(&list).contains(&Trigger::OnScrolledToEnd));
     project.pages[0].root.children = vec![list];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // _wrapInScrollNotificationListener 0x45d174, around the Start at End wrapper.
     let listener = source.find("NotificationListener<ScrollNotification>(").unwrap();
     assert!(listener < source.find("WidgetsBinding.instance.addPostFrameCallback").unwrap());
@@ -999,7 +999,7 @@ fn list_scroll_triggers_export_like_the_original_generator() {
     assert!(source.contains(&format!("_ffScrollLastDirections['{id}'] = notification.direction;")));
     assert_eq!(source.matches("(() async {").count(), 3);
     assert!(source.contains("return false;") && source.contains("final Map<String, ScrollDirection> _ffScrollLastDirections = {};"));
-    assert!(source.contains("import 'package:flutter/rendering.dart';") && source.contains("import '/flutter_flow/ff_builtin_enums.dart';"));
+    assert!(source.contains("import 'package:flutter/rendering.dart';") && source.contains("import '/core/list_scroll_direction.dart';"));
     assert!(balanced(&source));
 }
 
@@ -1031,11 +1031,11 @@ fn list_action_inputs_follow_the_original() {
     assert!(crate::actions::action_input_errors(&direction).is_empty());
     let mut direction_project = Project::blank("Direction");
     direction_project.pages[0].root.children = vec![direction];
-    let direction_source = page_file(&direction_project, &direction_project.pages[0]).text;
-    assert!(direction_source.contains("final scrollDirection = notification.direction.ffScrollDirection;"));
-    assert!(all_files(&direction_project).iter().any(|f| f.path == "lib/flutter_flow/ff_builtin_enums.dart"));
+    let direction_source = widgets_page_file(&direction_project, &direction_project.pages[0]).text;
+    assert!(direction_source.contains("final scrollDirection = notification.direction.listScrollDirection;"));
+    assert!(all_files(&direction_project).iter().any(|f| f.path == "lib/core/list_scroll_direction.dart"));
     project.pages[0].root.children = vec![list.clone()];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Moved ${reorderableOldIndex} to ${reorderableNewIndex}"));
     assert!(source.contains("final scrollPixels = notification.metrics.pixels;") && source.contains("At ${scrollPixels}"));
     assert!(balanced(&source));
@@ -1079,7 +1079,7 @@ fn list_values_are_widget_state_like_the_original() {
     };
     // Reading the visible items makes the list positioned, with the item positions listener (0x45c818).
     project.pages[0].root.children = vec![list.clone(), bound("_FirstVisibleIndex_")];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("return ScrollablePositionedList.separated("));
     assert!(source.contains(&format!("(_ffItemPositionsListeners['{id}'] ??= ItemPositionsListener.create()).itemPositions.addListener(() {{")));
     assert!(source.contains("final indexes = positions.map((position) => position.index).toList()..sort();"));
@@ -1087,16 +1087,16 @@ fn list_values_are_widget_state_like_the_original() {
     assert!(balanced(&source));
     // Reading the scroll offset keeps a ListView, with the metrics listener (0x45cfc0) and the update blocks (0x45d344).
     project.pages[0].root.children = vec![list.clone(), bound("_ScrollOffset_"), bound("_FirstVisibleIndex_")];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!source.contains("ScrollablePositionedList") && source.contains("NotificationListener<ScrollMetricsNotification>("));
     assert!(source.contains("if (notification is ScrollUpdateNotification && notification.depth == 0) {"));
     assert!(source.contains(&format!("_ffScrollOffsetsRebuilt['{id}'] = _ffScrollOffsets['{id}'] ?? 0.0;")));
     assert!(balanced(&source));
     // Reading the direction (0x45d454).
     project.pages[0].root.children = vec![list, bound("_ScrollDirection_")];
-    let source = page_file(&project, &project.pages[0]).text;
-    assert!(source.contains(&format!("safeSetState(() => _ffScrollDirections['{id}'] = notification.direction.ffScrollDirection);")));
-    assert!(source.contains("import '/flutter_flow/ff_builtin_enums.dart';") && source.contains("final Map<String, FFScrollDirection> _ffScrollDirections = {};"));
+    let source = widgets_page_file(&project, &project.pages[0]).text;
+    assert!(source.contains(&format!("safeSetState(() => _ffScrollDirections['{id}'] = notification.direction.listScrollDirection);")));
+    assert!(source.contains("import '/core/list_scroll_direction.dart';") && source.contains("final Map<String, ListScrollDirection> _ffScrollDirections = {};"));
     assert!(balanced(&source));
 }
 
@@ -1119,9 +1119,9 @@ fn data_table_rows_can_be_generated_from_a_list() {
     item.ty = Some(VarType::String);
     table.children[cell_text].walk_mut(&mut |n| if n.kind == Kind::Text { n.props.bindings.insert("text".into(), item.clone()); });
     project.pages[0].root.children = vec![table.clone()];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // PaginatedDataTableCodeGen 0x464bc0: `data: <list>` and the item / index names.
-    assert!(source.contains("data: ((FFAppState().people) as List? ?? const []),"));
+    assert!(source.contains("data: ((AppState().people) as List? ?? const []),"));
     assert!(source.contains("dataRowBuilder: (person, personIndex, selected, onSelectChanged) => DataRow("));
     assert!(source.contains("color: MaterialStateProperty.all(personIndex % 2 == 0 ?"));
     assert!(balanced(&source));
@@ -1161,7 +1161,7 @@ fn data_table_values_are_widget_state_like_the_original() {
     binding.name = format!("{id}:_RowsPerPage_");
     text.props.bindings.insert("text".into(), binding);
     project.pages[0].root.children = vec![table, text];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     // stateVarCode 0x3ebac0.
     assert!(source.contains(&format!("_ffDataTableControllers['{id}']?.rowsPerPage ?? 0")));
     assert!(crate::variable_sources::dart(&selected.binding, &project).contains(".selectedRows.toList()"));
@@ -1286,7 +1286,7 @@ fn carousel_exports_like_the_original_generator() {
     assert_eq!((c.auto_play_duration_ms, c.auto_play_delay_ms, c.vertical), (800, 4000, false));
     let mut project = Project::blank("Slides");
     project.pages[0].root.children.push(carousel.clone());
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Container(\n") && source.contains("child: CarouselSlider("));
     assert!(source.contains(&format!("carouselController: _ffCarouselControllers['{}'] ??= CarouselSliderController(),", carousel.id)));
     assert!(source.contains("initialPage: 1,") && source.contains("disableCenter: true,") && source.contains("enlargeCenterPage: true,"));
@@ -1296,7 +1296,7 @@ fn carousel_exports_like_the_original_generator() {
     auto.props.carousel_mut().auto_play = true;
     auto.props.carousel_mut().shrink_factor = 0.0;
     project.pages[0].root.children = vec![auto];
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("autoPlayAnimationDuration: Duration(milliseconds: 800), autoPlayInterval: Duration(milliseconds: (800 + 4000)), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"));
     assert!(source.contains("enlargeCenterPage: false,") && balanced(&source));
 }
@@ -1314,7 +1314,7 @@ fn page_view_and_carousel_pages_follow_the_original() {
         single.children.truncate(1);
         let (view_id, only) = (single.id, single.children[0].id);
         project.pages[0].root.children.push(single);
-        let source = page_file(&project, &project.pages[0]).text;
+        let source = widgets_page_file(&project, &project.pages[0]).text;
         assert!(balanced(&source));
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
@@ -1368,7 +1368,7 @@ fn saved_rich_text_spans_become_span_widgets() {
 fn empty_spaced_layout_exports_a_typed_widget_list() {
     let mut project = Project::blank("Empty");
     *project.pages[0].root.props.spacing_mut() = 8.0;
-    let source = page_file(&project, &project.pages[0]).text;
+    let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("children: <Widget>["));
     assert!(source.contains("].divide(SizedBox(height: 8.0))"));
 }

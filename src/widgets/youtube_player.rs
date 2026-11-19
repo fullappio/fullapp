@@ -108,13 +108,13 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::YoutubePlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::YoutubePlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["url"]["type"], &props["mute"]["bindable"]), (&json!("string"), &json!("mute")));
     }
 
-    /// The agent's address and switches reach FFYoutubePlayer; null gives the rows' defaults back.
+    /// The agent's address and switches reach FullYoutubePlayer; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Youtube");
@@ -124,14 +124,14 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "url": "https://youtu.be/x", "mute": true, "showControls": false, "showFullScreen": false, "strictRelatedVideos": false,
             "pauseOnForwardNavigation": false })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFYoutubePlayer(url: 'https://youtu.be/x', width: null, height: null, mute: true, showControls: false, showFullScreen: false, \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullYoutubePlayer(url: 'https://youtu.be/x', width: null, height: null, mute: true, showControls: false, showFullScreen: false, \
             strictRelatedVideos: false, pauseOnNavigate: false),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["mute"], &view["props"]["pauseOnForwardNavigation"]), (&json!(true), &json!(false)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "url": null, "mute": null, "showControls": null, "showFullScreen": null, "strictRelatedVideos": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, \
             mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true, pauseOnNavigate: false),"));
         let e = set(&mut p, json!({ "mute": "yes" })).unwrap_err();
         assert!(e.contains("\"mute\" can't be"), "{e}");

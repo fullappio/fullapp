@@ -92,13 +92,13 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::WebView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::WebView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["html"]["bindable"], &props["loadFromHtml"]["type"]), (&json!("html"), &json!("boolean")));
     }
 
-    /// The agent's address, HTML and scrolling reach FFWebView; null gives the rows' defaults back.
+    /// The agent's address, HTML and scrolling reach FullWebView; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Web");
@@ -108,19 +108,19 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "url": "https://example.com", "loadFromHtml": true, "html": "<b>Hi</b>", "verticalScroll": true, "horizontalScroll": true,
             "bypassDomainRestrictions": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFWebView(url: 'https://example.com', html: '<b>Hi</b>', width: null, height: 500.0, verticalScroll: true, horizontalScroll: true, bypass: true),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullWebView(url: 'https://example.com', html: '<b>Hi</b>', width: null, height: 500.0, verticalScroll: true, horizontalScroll: true, bypass: true),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["loadFromHtml"], &view["props"]["html"]), (&json!(true), &json!("<b>Hi</b>")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "url": null, "loadFromHtml": null, "verticalScroll": null, "horizontalScroll": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, \
             verticalScroll: false, horizontalScroll: false, bypass: true),"));
         let e = set(&mut p, json!({ "html": 3 })).unwrap_err();
         assert!(e.contains("\"html\" can't be 3"), "{e}");
     }
 
-    /// Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass.
+    /// Bypass Domain Restrictions (and its ⚙) is FullWebView's bypass.
     #[test]
     fn bypass_is_exported() {
         let mut p = Project::blank("Web");
@@ -130,8 +130,8 @@ mod tests {
         let mut bound = Node::new(Kind::WebView);
         bound.props.bindings.insert("bypass".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children = vec![on, bound, Node::new(Kind::WebView)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: FFAppState().flag),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: AppState().flag),"), "{code}");
         assert!(code.contains("horizontalScroll: false),"), "{code}");
         assert!(crate::codegen::widgets_file(&p).text.contains("kIsWeb && widget.bypass"));
     }
@@ -147,7 +147,7 @@ mod tests {
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));"), "{widgets}");
         assert!(widgets.contains("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\n"), "{widgets}");
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::WebView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::WebView).unwrap();
         assert!(schema["props"]["bypassDomainRestrictions"]["help"].as_str().unwrap_or_default().contains("CORS proxy"));
     }
 }

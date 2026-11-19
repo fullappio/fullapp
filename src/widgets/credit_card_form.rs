@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CreditCardForm).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CreditCardForm).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["lineSpacing"]["bindable"], json!("spacing"));
@@ -133,7 +133,7 @@ mod tests {
     /// on a CreditCardForm.
     #[test]
     fn text_overflow_says_it_has_no_effect() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CreditCardForm).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CreditCardForm).unwrap();
         let help = schema["props"]["overflow"]["help"].as_str().unwrap();
         assert!(help.contains("no effect on a CreditCardForm") && help.contains("no such argument"), "{help}");
     }
@@ -149,8 +149,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("spacing").map(String::as_str), n.props.spec.get("border_type").map(String::as_str), n.props.spacing()), (Some("16"), Some("Underline"), Node::new(Kind::CreditCardForm).props.spacing()));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "            FFCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 15.0), borderType: 'Underline', filled: false, borderColor: Color(0xFFFF5722), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),\n";
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = "            FullCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: AppTheme.of(context).bodySmall.override(fontSize: 15.0), borderType: 'Underline', filled: false, borderColor: Color(0xFFFF5722), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),\n";
         assert!(code.contains(expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["lineSpacing"], &view["props"]["borderType"], &view["props"]["fillColor"], &view["props"]["contentPadding"]), (&json!(16), &json!("underline"), &json!(""), &json!([8, 4, 8, 4])));
@@ -165,15 +165,15 @@ mod tests {
         let mut card = Node::new(Kind::CreditCardForm);
         *card.props.text_align_mut() = crate::model::TextAlignment::Center;
         p.pages[0].root.children = vec![card, Node::new(Kind::CreditCardForm)];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("textAlign: ").count(), 1, "{code}");
-        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).bodyMedium, textAlign: TextAlign.center,"), "{code}");
+        assert!(code.contains("textStyle: AppTheme.of(context).bodyMedium, textAlign: TextAlign.center,"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert_eq!(widgets.matches("textAlign: textAlign,").count(), 3, "{widgets}");
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FFCreditCardForm as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullCreditCardForm as flutter_flow_widgets.dart builds it,
 /// `Column(min, [TextFormField('Card number'), SizedBox(height: spacing), Row([Expanded(TextFormField('MM/YY')),
 /// SizedBox(width: spacing), Expanded(TextFormField('CVV'))])])`, each field its `_decoration(label)` (the border
 /// type, `Colors.grey` without a border colour) through `layout::forms::text_form_field`.

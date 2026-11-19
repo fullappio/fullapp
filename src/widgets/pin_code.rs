@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PinCode).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["length"]["default"], json!(6));
@@ -229,7 +229,7 @@ mod tests {
     /// they have no effect on a PinCode.
     #[test]
     fn text_align_and_overflow_say_they_have_no_effect() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PinCode).unwrap();
         for name in ["textAlign", "overflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("no effect on a PinCode") && help.contains("PinCodeTextField has no such argument"), "{name}: {help}");
@@ -249,8 +249,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.columns(), n.props.spec.get("keyboard").map(String::as_str), n.props.spec.get("active").map(String::as_str), n.props.font_size()), (4, Some("Phone"), Some("#ff5722ff"), 20.0));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _ffFocus['{id}'],\n              length: 4,\n              textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: FlutterFlowTheme.of(context).primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: FlutterFlowTheme.of(context).secondary, errorBorderColor: FlutterFlowTheme.of(context).error, activeFillColor: FlutterFlowTheme.of(context).accent1, inactiveFillColor: FlutterFlowTheme.of(context).accent1, selectedFillColor: FlutterFlowTheme.of(context).accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n            ),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _ffFocus['{id}'],\n              length: 4,\n              textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: AppTheme.of(context).primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: AppTheme.of(context).secondary, errorBorderColor: AppTheme.of(context).error, activeFillColor: AppTheme.of(context).accent1, inactiveFillColor: AppTheme.of(context).accent1, selectedFillColor: AppTheme.of(context).accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["length"], &view["props"]["keyboardType"], &view["props"]["selectedColor"], &view["props"]["activeColor"]), (&json!(4), &json!("phone"), &json!(""), &json!("#FF5722")));
@@ -264,7 +264,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
         p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
         p.pages[0].root.children = nodes;
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
     fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
@@ -285,9 +285,9 @@ mod tests {
         bind(&mut bound, "font_size", "value", "Double");
         bind(&mut bound, "color", "tint", "Color");
         let code = bug_code(vec![plain, styled, bound]);
-        for expected in ["textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),",
-            "textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),",
-            "textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),"] {
+        for expected in ["textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),",
+            "textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),",
+            "textStyle: AppTheme.of(context).bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -301,8 +301,8 @@ mod tests {
         bind(&mut pin, "blink_ms", "count", "Integer");
         bind(&mut pin, "error_w", "value", "Double");
         let code = bug_code(vec![pin]);
-        for expected in ["animationDuration: Duration(milliseconds: (FFAppState().count).toInt()),", "blinkDuration: Duration(milliseconds: (FFAppState().count).toInt()),",
-            ", errorBorderWidth: (FFAppState().value).toDouble()"] {
+        for expected in ["animationDuration: Duration(milliseconds: (AppState().count).toInt()),", "blinkDuration: Duration(milliseconds: (AppState().count).toInt()),",
+            ", errorBorderWidth: (AppState().value).toDouble()"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }

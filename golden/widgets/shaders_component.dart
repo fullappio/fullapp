@@ -1,6 +1,6 @@
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -10,15 +10,15 @@ import 'package:material_palette/material_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class ShadedWidget extends StatefulWidget {
-  const ShadedWidget({super.key});
+class Shaded extends StatefulWidget {
+  const Shaded({super.key});
 
 
   @override
-  State<ShadedWidget> createState() => _ShadedWidgetState();
+  State<Shaded> createState() => _ShadedState();
 }
 
-class _ShadedWidgetState extends State<ShadedWidget> {
+class _ShadedState extends State<Shaded> {
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -27,7 +27,7 @@ class _ShadedWidgetState extends State<ShadedWidget> {
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    ffVariableServices.removeListener(_ffVariableChanged);
+    variableServices.removeListener(_ffVariableChanged);
     for (final node in _ffFocus.values) { node.dispose(); }
     for (final signature in _ffSignatures.values) { signature.dispose(); }
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
@@ -36,7 +36,7 @@ class _ShadedWidgetState extends State<ShadedWidget> {
     super.dispose();
   }
   @override
-  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -50,7 +50,7 @@ class _ShadedWidgetState extends State<ShadedWidget> {
           animationMode: ShaderAnimationMode.continuous,
           child:
             Text('In a component',
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
         ),
         LayoutBuilder(

@@ -3558,19 +3558,19 @@ mod tests {
         let p = list_operations_project();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         for line in [
-            "FFAppState().items = FFAppState().items.toList()..add(FFAppState().newItem);",
-            "FFAppState().items = FFAppState().items.toList()..remove('Milk');",
-            "FFAppState().items = FFAppState().items.toList()..removeAt(0);",
-            "FFAppState().items = FFAppState().items.toList()..insert(FFAppState().position, 'Jam ${FFAppState().newItem}');",
-            "FFAppState().items = FFAppState().items.toList()..[1] = 'Butter';",
-            "FFAppState().items = [];",
-            "FFAppState().ids = FFAppState().ids.toList()..add(FFAppState().position);",
-            "FFAppState().ids = FFAppState().ids.toList()..remove(7);",
-            "FFAppState().ids = FFAppState().ids.toList()..insert(FFAppState().position, 7);",
-            "FFAppState().ids = FFAppState().ids.toList()..[1] = 7;",
-            "FFAppState().ids = [];",
-            "FFAppState().ids = FFAppState().ids.toList()..removeAt(reorderableOldIndex);",
-            "FFAppState().ids = FFAppState().ids.toList()..insert(reorderableNewIndex, FFAppState().position);",
+            "AppState().items = AppState().items.toList()..add(AppState().newItem);",
+            "AppState().items = AppState().items.toList()..remove('Milk');",
+            "AppState().items = AppState().items.toList()..removeAt(0);",
+            "AppState().items = AppState().items.toList()..insert(AppState().position, 'Jam ${AppState().newItem}');",
+            "AppState().items = AppState().items.toList()..[1] = 'Butter';",
+            "AppState().items = [];",
+            "AppState().ids = AppState().ids.toList()..add(AppState().position);",
+            "AppState().ids = AppState().ids.toList()..remove(7);",
+            "AppState().ids = AppState().ids.toList()..insert(AppState().position, 7);",
+            "AppState().ids = AppState().ids.toList()..[1] = 7;",
+            "AppState().ids = [];",
+            "AppState().ids = AppState().ids.toList()..removeAt(reorderableOldIndex);",
+            "AppState().ids = AppState().ids.toList()..insert(reorderableNewIndex, AppState().position);",
         ] {
             assert!(code.contains(line), "missing {line}\n{code}");
         }
@@ -3665,13 +3665,13 @@ mod tests {
             for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
             dart_lines(&c, &crate::codegen::Gen::new(&project)).join("\n")
         };
-        assert!(lines("trigger_app_event", &[("event", "ping")]).starts_with("FFAppEventService.instance.triggerAppEvent(Ping(timestamp: DateTime.now(), waitForCompletion: true,)"));
+        assert!(lines("trigger_app_event", &[("event", "ping")]).starts_with("AppEventService.instance.triggerAppEvent(Ping(timestamp: DateTime.now(), waitForCompletion: true,)"));
         assert_eq!(lines("trigger_app_event", &[("event", "missing")]), "");
         let add = lines("add_local_app_event_handler", &[("event", "refresh list"), ("block", "reload")]);
-        assert!(add.contains("FFAppEventService.instance.localEventsStream.where((event) => event is RefreshList).cast<RefreshList>().listen((RefreshList event) async { await action_blocks.reload(context,); })"));
+        assert!(add.contains("AppEventService.instance.localEventsStream.where((event) => event is RefreshList).cast<RefreshList>().listen((RefreshList event) async { await action_blocks.reload(context,); })"));
         assert_eq!(lines("cancel_local_app_event_handler", &[("event", "refresh list")]), "_ffEventSubscriptions['RefreshList']?.cancel();");
         let events = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/app_events/app_events.dart").unwrap().text;
-        assert!(events.contains("class RefreshList extends FFAppEvent") && events.contains("scope: FFAppEventScope.LOCAL"));
+        assert!(events.contains("class RefreshList extends AppEvent") && events.contains("scope: AppEventScope.LOCAL"));
         assert!(events.contains("case Ping():\n      await action_blocks.onPing(context,);"));
         let blocks = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
         assert!(blocks.contains("Future onPing(BuildContext context, {dynamic data})"));
@@ -3690,9 +3690,9 @@ mod tests {
         assert!(dart_lines(&c, &crate::codegen::Gen::new(&project)).is_empty());
         c.params.insert("query".into(), "items".into());
         assert!(problems(&Action::Do(c.clone()), &project).is_empty());
-        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("ffClearQueryCacheNamed('{expected}');")]);
+        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("clearQueryCacheNamed('{expected}');")]);
         c.params.insert("key".into(), "user42".into());
-        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("ffClearQueryCacheNamed('{expected}', uniqueKey: 'user42');")]);
+        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("clearQueryCacheNamed('{expected}', uniqueKey: 'user42');")]);
     }
 
     /// T2 fixture (PLAN_PARITE.md): a project whose page runs every catalogue action, exported
@@ -3975,7 +3975,7 @@ mod tests {
         index_value.ty = Some(crate::model::VarType::String);
         index_list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "indexItem".into(), value: Some(index_value), max_items: 0 });
         let index_target = index_list.id.to_string();
-        // A paginated data table for the Data Table action (FlutterFlowDataTable, 0x464bc0).
+        // A paginated data table for the Data Table action (FullDataTable, 0x464bc0).
         let mut table = Node::new(Kind::PaginatedDataTable);
         // Its rows come from the indexItems list (data: <list>, PaginatedDataTableCodeGen 0x464bc0).
         let mut table_rows = crate::bindings::Binding::new(crate::bindings::Source::AppState, "indexItems");
@@ -4042,7 +4042,7 @@ mod tests {
         custom_wrap.props.shader_mut().asset = frag.to_string_lossy().to_string();
         custom_wrap.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(custom_wrap);
-        // Buttons with a keyboard focus border, solid and dashed (FFFocusIndicator, 0x1fb460).
+        // Buttons with a keyboard focus border, solid and dashed (FullFocusIndicator, 0x1fb460).
         for style in [crate::inspector::FocusBorderStyle::Unset, crate::inspector::FocusBorderStyle::DashDotted] {
             let mut focused = Node::new(Kind::Container);
             focused.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Focus".into(), millis: 4000 }] });

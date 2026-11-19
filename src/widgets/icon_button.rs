@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::IconButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::IconButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["buttonSize"]["default"], serde_json::json!(40.0));
@@ -229,8 +229,9 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button().disable_options), (25.0, Some("%"), true));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "FlutterFlowIconButton(\n              borderColor: Color(0xFF112233),\n              borderWidth: 1.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              hoverIconColor: Color(0xFF445566),\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 8.0,\n              buttonSize: MediaQuery.sizeOf(context).width * 0.25,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primaryText, size: 20.0),\n              onPressed: () async {\n                context.safePop();\n              },\n            ),";
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        // Disabled: no onTap, the disabled colour; the spinner can't show (no action waits): Flutter's widgets.
+        let expected = "Material(\n              color: AppTheme.of(context).alternate,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0), side: BorderSide(color: Color(0xFF112233), width: 1.5)),\n              clipBehavior: Clip.antiAlias,\n              child: InkWell(\n                onTap: null,\n                child: SizedBox(width: MediaQuery.sizeOf(context).width * 0.25, height: MediaQuery.sizeOf(context).width * 0.25, child: Center(child: Icon(Icons.star, color: AppTheme.of(context).primaryText, size: 20.0))),\n              ),\n            ),";
         assert!(code.contains(expected), "{code}");
         // The agent reads the size back as it wrote it.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -255,8 +256,8 @@ mod tests {
             button.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         p.pages[0].root.children.push(button);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("buttonSize: MediaQuery.sizeOf(context).width * 0.20,"), "{code}");
-        assert!(code.contains("borderColor: FFAppState().tint,") && code.contains("borderWidth: (FFAppState().w).toDouble(),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(width: MediaQuery.sizeOf(context).width * 0.20, height: MediaQuery.sizeOf(context).width * 0.20,"), "{code}");
+        assert!(code.contains("side: BorderSide(color: AppState().tint, width: (AppState().w).toDouble())"), "{code}");
     }
 }

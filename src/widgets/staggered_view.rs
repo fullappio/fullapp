@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::StaggeredView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::StaggeredView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["crossAxisCount"]["type"], json!("integer"));
@@ -189,8 +189,8 @@ mod tests {
         }
         view.inspector.additional_properties = "cacheExtent: 100.0,".into();
         p.pages[0].root.children.push(view);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("return MasonryGridView.count(crossAxisCount: (FFAppState().count).toInt(), mainAxisSpacing: (FFAppState().value).toDouble(), crossAxisSpacing: (FFAppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().count).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index],\ncacheExtent: 100.0,\n);"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("return MasonryGridView.count(crossAxisCount: (AppState().count).toInt(), mainAxisSpacing: (AppState().value).toDouble(), crossAxisSpacing: (AppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, (AppState().count).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index],\ncacheExtent: 100.0,\n);"), "{code}");
     }
 
     /// The agent's props reach the view and its Dart: three columns, both spacings, Start / End Spacing, Shrink Wrap
@@ -206,7 +206,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.columns(), n.props.spacing(), n.props.form().main_spacing), (3, 4.5, Some(6.0)));
         assert_eq!((n.props.spec.get("shrink_wrap").map(String::as_str), n.props.spec.get("scrollable").map(String::as_str)), (Some("true"), Some("false")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 6.0, crossAxisSpacing: 4.5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(0, 8.0, 0, 2.5), itemCount: children.length, itemBuilder: (context,index) => children[index]);"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("flutter_staggered_grid_view: 0.7.0"));
         // The agent reads back what it wrote; the stored fields the props hold aren't shown again.
@@ -219,7 +219,7 @@ mod tests {
         set(&mut p, json!({ "shrinkWrap": null, "scrollable": null, "mainAxisSpacing": null })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert!(n.props.spec.get("shrink_wrap").is_none() && n.props.spec.get("scrollable").is_none() && n.props.form().main_spacing.is_none());
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 4.5, crossAxisSpacing: 4.5, shrinkWrap: false, padding:"), "{code}");
         let e = set(&mut p, json!({ "scrollable": "sideways" })).unwrap_err();
         assert!(e.contains("\"scrollable\" can't be \"sideways\""), "{e}");

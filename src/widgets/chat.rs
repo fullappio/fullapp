@@ -391,20 +391,20 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, hint) in [(Kind::ChatPage, "Type message here"), (Kind::GenUIChat, "Ask me anything...")] {
-            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), super::CHAT_PROPS.len());
             assert_eq!((&props["hintText"]["default"], &props["bubbleColor"]["default"]), (&json!(hint), &json!("Primary")));
             assert_eq!((&props["hintText"]["bindable"], &props["bubbleColor"]["bindable"]), (&json!("hint"), &json!("fill")));
         }
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChatPreview).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ChatPreview).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PREVIEW_PROPS.len());
         assert_eq!((&props["title"]["default"], &props["subtitle"]["default"], &props["tileColor"]["default"]), (&json!("Sam"), &json!("See you tomorrow!"), &json!("Secondary Background")));
         assert_eq!((&props["title"]["bindable"], &props["tileColor"]["bindable"], &props["time"]["bindable"]), (&json!("text"), &json!("fill"), &json!("chat_time")));
     }
 
-    /// The agent's hint and bubble colour reach a ChatPage's and a GenUIChat's FFChat; a ChatPreview's title, subtitle,
+    /// The agent's hint and bubble colour reach a ChatPage's and a GenUIChat's FullChat; a ChatPreview's title, subtitle,
     /// time and tile colour reach its ListTile.
     #[test]
     fn set_props_takes_flutter_names() {
@@ -416,9 +416,9 @@ mod tests {
         set(&mut p, chat_id, json!({ "hintText": "Say hi", "bubbleColor": "#123456" })).unwrap();
         set(&mut p, genui_id, json!({ "hintText": "Ask", "bubbleColor": null, "height": 250.0 })).unwrap();
         set(&mut p, preview_id, json!({ "title": "Ada", "subtitle": "It's late", "tileColor": "Primary", "time": "9:41" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 420.0),") && code.contains("FFChat(ai: true, hintText: 'Ask', bubbleColor: Colors.transparent, height: 250.0),"), "{code}");
-        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: FlutterFlowTheme.of(context).primary),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 420.0),") && code.contains("FullChat(ai: true, hintText: 'Ask', bubbleColor: Colors.transparent, height: 250.0),"), "{code}");
+        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: AppTheme.of(context).titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: AppTheme.of(context).primary),"), "{code}");
         let root = &p.pages[0].root;
         let (chat, genui) = (root.find(chat_id).unwrap(), root.find(genui_id).unwrap());
         assert_eq!((chat.props.hint().as_str(), chat.props.fill()), ("Say hi", &crate::model::ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
@@ -433,7 +433,7 @@ mod tests {
     }
 
     /// Bug « ChatPage, GenUIChat » of PLAN_MIGRATION.md: the exported box carries the Input hint and the Bubble Color
-    /// (or their variables), not a stand-in box naming the chat; flutter_flow_widgets.dart has FFChat, its bubbles and
+    /// (or their variables), not a stand-in box naming the chat; flutter_flow_widgets.dart has FullChat, its bubbles and
     /// its input.
     #[test]
     fn a_chat_exports_its_hint_and_bubble_color() {
@@ -444,15 +444,15 @@ mod tests {
         chat.props.bindings.insert("hint".into(), serde_json::from_value(json!({ "source": "AppState", "name": "prompt" })).unwrap());
         chat.props.bindings.insert("fill".into(), serde_json::from_value(json!({ "source": "AppState", "name": "tint" })).unwrap());
         p.pages[0].root.children.extend([chat, genui]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(!code.contains("FFEmbed"), "{code}");
-        assert!(code.contains("FFChat(hintText: FFAppState().prompt, bubbleColor: FFAppState().tint, height: 420.0),"), "{code}");
-        assert!(code.contains("FFChat(ai: true, hintText: 'Ask me anything...', bubbleColor: FlutterFlowTheme.of(context).primary, height: 420.0),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("FullEmbed"), "{code}");
+        assert!(code.contains("FullChat(hintText: AppState().prompt, bubbleColor: AppState().tint, height: 420.0),"), "{code}");
+        assert!(code.contains("FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: AppTheme.of(context).primary, height: 420.0),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
-        assert!(widgets.contains("import 'flutter_flow_theme.dart';\n") && widgets.contains("class FFChat extends StatefulWidget"), "{widgets}");
+        assert!(widgets.contains("import 'app_theme.dart';\n") && widgets.contains("class FullChat extends StatefulWidget"), "{widgets}");
         assert!(widgets.contains("InputDecoration.collapsed(hintText: widget.hintText") && widgets.contains("color: mine ? bubble : theme.secondaryBackground"), "{widgets}");
         p.pages[0].root.children.clear();
-        assert!(!crate::codegen::widgets_file(&p).text.contains("FFChat"));
+        assert!(!crate::codegen::widgets_file(&p).text.contains("FullChat"));
     }
 
     /// A name from a variable gives the avatar the variable's first letter, not the stored name's.
@@ -463,12 +463,12 @@ mod tests {
         let mut preview = Node::new(Kind::ChatPreview);
         preview.props.bindings.insert("text".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name" })).unwrap());
         p.pages[0].root.children.push(preview);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text((FFAppState().name).toString().characters.take(1).toString())), title: Text(FFAppState().name,"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name,"), "{code}");
     }
 
     /// Bug « ChatPreview » of PLAN_MIGRATION.md: the time isn't always 12:30. A stored time is written as it is, a
-    /// DateTime variable through `ffChatTime` (the original's formattedDate, in flutter_flow_widgets.dart then), a
+    /// DateTime variable through `chatTime` (the original's formattedDate, in flutter_flow_widgets.dart then), a
     /// String variable as it is; an unset time stays 12:30.
     #[test]
     fn a_preview_time_comes_from_its_setting() {
@@ -480,19 +480,19 @@ mod tests {
         dated.props.bindings.insert("chat_time".into(), serde_json::from_value(json!({ "source": "AppState", "name": "sentAt" })).unwrap());
         text.props.bindings.insert("chat_time".into(), serde_json::from_value(json!({ "source": "AppState", "name": "label" })).unwrap());
         p.pages[0].root.children.extend([plain, stored, text]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("trailing: const Text('12:30'),") && code.contains("trailing: const Text('Mon'),") && code.contains("trailing: Text(FFAppState().label),"), "{code}");
-        assert!(!crate::codegen::widgets_file(&p).text.contains("ffChatTime"));
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("trailing: const Text('12:30'),") && code.contains("trailing: const Text('Mon'),") && code.contains("trailing: Text(AppState().label),"), "{code}");
+        assert!(!crate::codegen::widgets_file(&p).text.contains("chatTime"));
         p.pages[0].root.children.push(dated);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("trailing: Text(ffChatTime(FFAppState().sentAt)),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("trailing: Text(chatTime(AppState().sentAt)),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
-        assert!(widgets.contains("import 'package:intl/intl.dart' show DateFormat;\n") && widgets.contains("String ffChatTime(DateTime? dateTime) {"), "{widgets}");
+        assert!(widgets.contains("import 'package:intl/intl.dart' show DateFormat;\n") && widgets.contains("String chatTime(DateTime? dateTime) {"), "{widgets}");
     }
 
     /// In the preview, a chat's input line is its text field's room (between the hint's start and the send button,
     /// `Placed::parts`), the hint goes while something is typed, and the message sent is the list's last bubble (the
-    /// exported FFChat's `messages.add`), as the canvas drew them before its content was the new engine's.
+    /// exported FullChat's `messages.add`), as the canvas drew them before its content was the new engine's.
     #[test]
     fn the_preview_types_and_sends_in_the_chat() {
         use crate::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
@@ -526,7 +526,7 @@ mod tests {
         assert!(texts.contains(&hint) && texts.iter().any(|t| t == "Hello there"), "the sent message is a bubble: {texts:?}");
     }
 
-    /// The canvas's ChatPreview shows a DateTime variable as `ffChatTime` writes it (as the old drawing did), another
+    /// The canvas's ChatPreview shows a DateTime variable as `chatTime` writes it (as the old drawing did), another
     /// variable or a typed time as it is.
     #[test]
     fn the_canvas_formats_a_date_time_variable() {
@@ -551,7 +551,7 @@ mod tests {
         assert_eq!(shown(None, None), "12:30");
     }
 
-    /// The canvas shows a DateTime as `ffChatTime` does, anything else as it is.
+    /// The canvas shows a DateTime as `chatTime` does, anything else as it is.
     #[test]
     fn the_canvas_time_follows_the_original_format() {
         let now = super::parse_date_time("2026-11-17T15:05:00").unwrap();

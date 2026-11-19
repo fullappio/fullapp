@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RadioButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::RadioButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!("Option 1"));
@@ -226,8 +226,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("axis").map(String::as_str), n.props.spec.get("selected.custom").map(String::as_str), n.props.spec.get("width").map(String::as_str)), (Some("Horizontal"), Some("false"), Some("90.5")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FlutterFlowRadioButton(options: ['Yes', 'No'].toList(), onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}}, radioButtonColor: FlutterFlowTheme.of(context).secondary, direction: Axis.horizontal, initialValue: 'No', textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 16.0), optionHeight: 40.0, optionWidth: 90.5, spacing: 4.0, margin: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), alignment: WrapAlignment.center, buttonOnRight: true, toggleable: true,),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            FullRadioButton(options: ['Yes', 'No'].toList(), onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}}, radioButtonColor: AppTheme.of(context).secondary, direction: Axis.horizontal, initialValue: 'No', textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: 16.0), optionHeight: 40.0, optionWidth: 90.5, spacing: 4.0, margin: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), alignment: WrapAlignment.center, buttonOnRight: true, toggleable: true,),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["optionWidth"], &view["props"]["inactiveRadioButtonColor"]), (&json!("horizontal"), &json!(90.5), &json!("")));
@@ -244,7 +244,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
         p.pages[0].root.children = nodes;
-        crate::codegen::page_file(&p, &p.pages[0]).text
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
     }
 
     /// The ⚙ of an option ("option_1") gives that option in a DropDown, a RadioButton and a CheckboxGroup, as in
@@ -257,9 +257,9 @@ mod tests {
             n
         });
         let code = bug_project(nodes.into());
-        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'],"), "{code}");
-        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'].toList(),"), "{code}");
-        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'], initiallySelected"), "{code}");
+        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'],"), "{code}");
+        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'].toList(),"), "{code}");
+        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'], initiallySelected"), "{code}");
     }
 
     /// The ⚙ of Option Spacing, Option Height and Option Width are exported as the static values are, the last two
@@ -269,7 +269,7 @@ mod tests {
         let mut radio = Node::new(Kind::RadioButton);
         for key in ["spacing", "height", "width"] { bind(&mut radio, key, "value", "Double"); }
         let code = bug_project(vec![radio]);
-        assert!(code.contains("optionHeight: (FFAppState().value).toDouble(), optionWidth: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("optionHeight: (AppState().value).toDouble(), optionWidth: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(),"), "{code}");
         assert!(!code.contains("SizedBox("), "{code}");
     }
 }

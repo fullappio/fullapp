@@ -2227,7 +2227,7 @@ mod tests {
         assert!(!code.contains("hidden-"));
         assert_eq!(
             crate::custom::value_dart("{{env.apiBase}}", &Default::default(), &p),
-            "FFDevEnvironmentValues().apiBase"
+            "EnvironmentValues().apiBase"
         );
         p.settings
             .insert("lang.api_key".into(), "translation-token".into());
@@ -2524,7 +2524,7 @@ mod tests {
             .find(|f| f.path.contains("_widget.dart"))
             .unwrap()
             .text
-            .contains("FFLocalizations.of(context).getText"));
+            .contains("AppLocalizations.of(context).getText"));
         assert!(files
             .iter()
             .any(|f| f.path == "lib/l10n/app_fr.arb" && f.text.contains("Bonjour le monde")));
@@ -2533,7 +2533,7 @@ mod tests {
         second_page.nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
         p.pages.push(second_page);
         crate::localization::set_translation(&mut p,&crate::localization::key("Home"),"fr","Accueil".into());
-        assert!(crate::codegen::main_file(&p).text.contains(&format!("FFLocalizations.of(context).getText('{}'",crate::localization::key("Home"))));
+        assert!(crate::codegen::main_file(&p).text.contains(&format!("AppLocalizations.of(context).getText('{}'",crate::localization::key("Home"))));
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/project-setup-project.json");
         std::fs::write(path, serde_json::to_string_pretty(&p).unwrap()).unwrap();
         let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Request camera".into());

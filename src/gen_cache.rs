@@ -567,7 +567,7 @@ mod tests {
         }
         if kind == 15 {
             // A Lottie on one page and, later, the action of another tree that controls it: the Lottie's own file
-            // changes (FFLottieAnimation, actions::lottie_is_controlled).
+            // changes (FullLottieAnimation, actions::lottie_is_controlled).
             let lottie = Node::new(Kind::LottieAnimation);
             let id = lottie.id;
             let page = rng.below(p.pages.len());

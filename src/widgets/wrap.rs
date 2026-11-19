@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Wrap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::Wrap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["spacing"]["default"], serde_json::json!(8.0));
@@ -159,7 +159,7 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let f = p.pages[0].root.find(id).unwrap().props.form();
         assert_eq!((f.wrap_vertical, f.wrap_alignment.as_str(), f.run_alignment.as_str(), f.wrap_cross.as_str(), f.vertical_up, f.clip.as_str()), (true, "Space Evenly", "Start", "Center", true, "Anti Alias"));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Wrap(spacing: 6.0, runSpacing: 2.5, direction: Axis.vertical, alignment: WrapAlignment.spaceEvenly, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.center, verticalDirection: VerticalDirection.up, clipBehavior: Clip.antiAlias,\n"), "{code}");
         let e = crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "middle" }) }).unwrap_err();
         assert!(e.contains("\"alignment\" is one of start, end, center, spaceBetween, spaceAround, spaceEvenly"), "{e}");

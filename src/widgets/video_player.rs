@@ -287,19 +287,19 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::VideoPlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::VideoPlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["type"], &props["isAsset"]["label"]), (&json!("boolean"), &json!("Video Type")));
         assert_eq!((&props["looping"]["default"], &props["looping"]["bindable"]), (&Value::Null, &json!("loop")));
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::MediaDisplay).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::MediaDisplay).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::MEDIA.props.len());
         assert_eq!((&props["fit"]["choices"], &props["uiBuilderView"]["choices"]), (&json!(super::FIT_NAMES), &json!(["image", "video"])));
         assert_eq!(props["pauseOnForwardNavigation"]["bindable"], json!("pause_nav"));
     }
 
-    /// The agent's source, path, aspect ratio and switches reach FFVideoPlayer; null gives the rows' defaults back.
+    /// The agent's source, path, aspect ratio and switches reach FullVideoPlayer; null gives the rows' defaults back.
     #[test]
     fn set_props_takes_flutter_names_on_a_video_player() {
         let mut p = Project::blank("Video");
@@ -309,8 +309,8 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "isAsset": true, "path": "assets/videos/a.mp4", "aspectRatio": 1.5, "autoPlay": true, "looping": false, "showControls": false,
             "allowFullScreen": false, "allowPlaybackSpeedChanging": true, "loadOnPageLoad": false, "pauseOnForwardNavigation": false })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFVideoPlayer(path: 'assets/videos/a.mp4', isAsset: true, width: null, height: null, aspectRatio: 1.500, autoPlay: true, looping: false, \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullVideoPlayer(path: 'assets/videos/a.mp4', isAsset: true, width: null, height: null, aspectRatio: 1.500, autoPlay: true, looping: false, \
             showControls: false, allowFullScreen: false, allowPlaybackSpeedChanging: true, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("source").map(String::as_str), stored.spec.get("preload").map(String::as_str)), (Some("Asset"), Some("false")));
@@ -319,14 +319,14 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "isAsset": null, "path": null, "aspectRatio": null, "autoPlay": null, "looping": null, "showControls": null, "allowFullScreen": null,
             "allowPlaybackSpeedChanging": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, \
             width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false, \
             pauseOnNavigate: false, lazyLoad: true),"));
         let e = set(&mut p, json!({ "isAsset": 1 })).unwrap_err();
         assert!(e.contains("\"isAsset\" can't be 1"), "{e}");
     }
 
-    /// The agent's path, radius and fit reach the MediaDisplay's picture; a video path gives FFVideoPlayer with the
+    /// The agent's path, radius and fit reach the MediaDisplay's picture; a video path gives FullVideoPlayer with the
     /// video options.
     #[test]
     fn set_props_takes_flutter_names_on_a_media_display() {
@@ -336,14 +336,14 @@ mod tests {
         p.pages[0].root.children.push(media);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "path": "https://example.com/a.jpg", "borderRadius": 12, "fit": "fitWidth", "cached": true, "uiBuilderView": "video" })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, \
             height: 300.0, fit: BoxFit.fitWidth)),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video")));
         set(&mut p, json!({ "path": "https://example.com/a.mp4", "aspectRatio": 2, "autoPlay": true, "allowPlaybackSpeedChanging": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: 300.0, aspectRatio: 2.000, autoPlay: true, \
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FullVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: 300.0, aspectRatio: 2.000, autoPlay: true, \
             looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: true),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["uiBuilderView"], &view["props"]["borderRadius"], &view["props"]["cached"]), (&json!("video"), &json!(12), &json!(true)));
@@ -351,7 +351,7 @@ mod tests {
         assert!(e.contains("\"fit\" is one of"), "{e}");
     }
 
-    /// Load on Page Load and Pause on Forward Navigation (and its ⚙) are FFVideoPlayer's; a MediaDisplay's Cached picture
+    /// Load on Page Load and Pause on Forward Navigation (and its ⚙) are FullVideoPlayer's; a MediaDisplay's Cached picture
     /// is a CachedNetworkImage.
     #[test]
     fn the_players_take_their_navigation_and_loading_settings() {
@@ -366,9 +366,9 @@ mod tests {
         media.props.spec.insert("path".into(), "https://example.com/a.jpg".into());
         media.props.spec.insert("cached".into(), "true".into());
         p.pages[0].root.children = vec![video, youtube, media];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("allowPlaybackSpeedChanging: false, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
-        assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: FFAppState().flag),"), "{code}");
+        assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: AppState().flag),"), "{code}");
         assert!(code.contains("child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, height: 300.0, fit: BoxFit.cover)),"), "{code}");
         assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cached_network_image"));
         let widgets = crate::codegen::widgets_file(&p).text;
@@ -393,10 +393,10 @@ mod tests {
         let mut sample = Node::new(Kind::MediaDisplay);
         *sample.props.label_mut() = "https://picsum.photos/seed/321/600".into();
         p.pages[0].root.children = vec![asset, video, bound, sample];
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("child: Image.asset('assets/images/photo.png', width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.cover)),"), "{code}");
-        assert!(code.contains("FFVideoPlayer(path: 'assets/videos/loop.webm', isAsset: true,"), "{code}");
-        assert!(code.contains("child: Image.network(FFAppState().photo, width: 300.0,"), "{code}");
+        assert!(code.contains("FullVideoPlayer(path: 'assets/videos/loop.webm', isAsset: true,"), "{code}");
+        assert!(code.contains("child: Image.network(AppState().photo, width: 300.0,"), "{code}");
         assert!(code.contains("child: Image.network('https://picsum.photos/seed/321/600', width: 300.0,"), "{code}");
     }
 }

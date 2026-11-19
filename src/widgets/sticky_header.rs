@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::StickyHeader).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::StickyHeader).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["overlapHeaders"]["default"], &props["overlapHeaders"]["bindable"]), (&Value::Null, &json!("overlap")));
@@ -98,13 +98,13 @@ mod tests {
         p.pages[0].root.children.push(sticky);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "overlapHeaders": true })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("StickyHeader(overlapHeaders: true,\n") && code.contains("content: Column(mainAxisSize: MainAxisSize.min, children:\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["overlapHeaders"], json!(true));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "overlapHeaders": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("StickyHeader(overlapHeaders: false,\n"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("StickyHeader(overlapHeaders: false,\n"));
         let e = set(&mut p, json!({ "overlapHeaders": "yes" })).unwrap_err();
         assert!(e.contains("\"overlapHeaders\" can't be \"yes\""), "{e}");
     }
@@ -117,8 +117,8 @@ mod tests {
         let mut sticky = Node::new(Kind::StickyHeader);
         sticky.props.bindings.insert("overlap".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(sticky);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("StickyHeader(overlapHeaders: FFAppState().flag,\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("StickyHeader(overlapHeaders: AppState().flag,\n"), "{code}");
     }
 
     /// Without a scroll view above it the app throws (`Scrollable.of()`); the canvas reports it as a constraint error

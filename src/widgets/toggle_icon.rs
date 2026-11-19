@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ToggleIcon).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ToggleIcon).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["onIcon"]["default"], serde_json::json!("check_box"));
@@ -196,8 +196,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.checked(), n.props.form().off_icon.as_str(), n.props.form().off_icon_size), (true, "", Some(18.0)));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("ToggleIcon(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onPressed: () async {{\n                safeSetState(() {{ _ffValues['{id}'] = !(_ffValues['{id}'] as bool? ?? true); }});\n              }},\n              onIcon: Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0),\n              offIcon: Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("IconButton(\n              onPressed: () async {{\n                safeSetState(() {{ _ffValues['{id}'] = !(_ffValues['{id}'] as bool? ?? true); }});\n              }},\n              icon: (_ffValues['{id}'] as bool? ?? true) ? Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0) : Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
         assert!(code.contains(&expected), "{code}");
     }
 
@@ -214,8 +214,8 @@ mod tests {
             n
         };
         p.pages[0].root.children.extend([bound("AppState", "liked"), bound("PageState", "open")]);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("value: FFAppState().liked,\n              onPressed: () async {\n                safeSetState(() => FFAppState().liked = !FFAppState().liked);\n"), "{code}");
-        assert!(code.contains("value: open,\n              onPressed: () async {\n                safeSetState(() => open = !open);\n"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("onPressed: () async {\n                safeSetState(() => AppState().liked = !AppState().liked);\n              },\n              icon: AppState().liked ? "), "{code}");
+        assert!(code.contains("onPressed: () async {\n                safeSetState(() => open = !open);\n              },\n              icon: open ? "), "{code}");
     }
 }

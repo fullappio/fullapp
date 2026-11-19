@@ -17,7 +17,7 @@ class LatLng {
 
 /// A LatLng from a LatLng, "lat, lng" text, a map with lat / lng, or an object with latitude / longitude (a Firestore
 /// GeoPoint: a document's LatLng field); null otherwise.
-LatLng? ffLatLngOf(dynamic value) {
+LatLng? latLngOf(dynamic value) {
   if (value == null) return null;
   if (value is LatLng) return value;
   if (value is String) {

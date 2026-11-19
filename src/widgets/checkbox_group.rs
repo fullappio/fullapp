@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxGroup).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::CheckboxGroup).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));
@@ -160,8 +160,8 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("initial").map(String::as_str), n.props.spec.get("border").map(String::as_str)), (Some("Coffee\nIt's"), Some("#11223380")));
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FFCheckboxGroup(options: ['Tea', 'Coffee', 'It\\'s'], initiallySelected: ['Coffee', 'It\\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 6.5, textStyle: FlutterFlowTheme.of(context).bodyLarge.override(color: FlutterFlowTheme.of(context).primary), uncheckedTextStyle: FlutterFlowTheme.of(context).labelLarge.override(color: FlutterFlowTheme.of(context).error), activeColor: FlutterFlowTheme.of(context).secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }})),\n");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        let expected = format!("            FullCheckboxGroup(options: ['Tea', 'Coffee', 'It\\'s'], initiallySelected: ['Coffee', 'It\\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 6.5, textStyle: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primary), uncheckedTextStyle: AppTheme.of(context).labelLarge.override(color: AppTheme.of(context).error), activeColor: AppTheme.of(context).secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }})),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["checkboxBorderColor"], &view["props"]["borderRadius"], &view["props"]["checkColor"]), (&json!("#80112233"), &json!(6.5), &json!("")));
@@ -178,7 +178,7 @@ fn ticked(rt: Option<&crate::render::RtVal>, initial: &[String], options: &[Stri
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FFCheckboxGroup as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullCheckboxGroup as flutter_flow_widgets.dart builds it,
 /// `Column(min)` › for each option `Padding(itemPadding)` › `Row(min, [Checkbox, Padding(labelPadding, Text)])`;
 /// the Checkbox takes the theme's tap target and density (48 × 48 on a phone), drawn by `paint`, the label the text
 /// style (ticked, or without an unchecked style) or the unchecked style.

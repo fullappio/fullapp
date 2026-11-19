@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ComponentRef).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ComponentRef).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PROPS.len());
         assert_eq!((&props["component"]["default"], &props["parameters"]["default"], &props["parameters"]["type"]), (&json!(0), &json!({}), &json!("object")));
@@ -341,16 +341,16 @@ mod tests {
         p.pages[0].root.children.push(i);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "component": 77, "parameters": { "title": "Lamp", "count": 3, "tags": ["a", "b"] } })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ProductCardWidget(title: 'Lamp', count: 3, tags: <String>['a', 'b']),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("ProductCard(title: 'Lamp', count: 3, tags: <String>['a', 'b']),"), "{code}");
         set(&mut p, json!({ "parameters": { "count": null } })).unwrap();
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ProductCardWidget(title: 'Lamp', count: 1, tags: <String>['a', 'b']),"), "{code}");
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("ProductCard(title: 'Lamp', count: 1, tags: <String>['a', 'b']),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["component"], &view["props"]["parameters"]), (&json!(77), &json!({ "tags": "[\"a\",\"b\"]", "title": "Lamp" })));
         assert!(!view["props"].as_object().unwrap().contains_key("custom_args"), "{view}");
         set(&mut p, json!({ "parameters": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("ProductCardWidget(title: 'Product', count: 1, tags: <String>[]),"));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("ProductCard(title: 'Product', count: 1, tags: <String>[]),"));
         let e = set(&mut p, json!({ "parameters": "x" })).unwrap_err();
         assert!(e.contains("\"parameters\" can't be"), "{e}");
         assert!(set(&mut p, json!({ "component": "Card" })).is_err());
@@ -378,7 +378,7 @@ mod tests {
         slot.children.push(inside);
         i.children.push(slot);
         p.pages[0].root.children.push(i);
-        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("onBuy: (count) async {") && code.contains("Bought") && !code.contains("onLongPress:"), "{code}");
         let line = code.lines().find(|l| l.trim_start().starts_with("content: Text('Inside',")).unwrap_or_else(|| panic!("{code}"));
         let depth = line.len() - line.trim_start().len();
