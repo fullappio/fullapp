@@ -113,10 +113,51 @@ et l'IA écrit une page correcte sans avoir lu `FORMATS.md`.
 Aujourd'hui `FFAppState` est écrit en dur environ 380 fois dans 74 fichiers, `FlutterFlowTheme` autant, et une
 centaine d'autres noms (`FFButtonWidget`, `ffLatLngOf`, `flutter_flow_util`…) sont dispersés de la même façon.
 
-- ☐ Une table unique dans `src/codegen/names.rs` : état, thème, traductions, widgets, fonctions, fichiers, dossiers.
-- ☐ Le générateur, les widgets et les actions lisent cette table au lieu d'écrire le nom.
-- ☐ Les fichiers Dart embarqués (`src/*.dart`) prennent leurs noms dans la même table.
-- ☐ Les deux `thread_local` de `src/codegen/page.rs` (page et composant en cours) passent dans `Gen`.
+- ☑ Une table unique dans `src/codegen/names.rs` : `struct Names`, un jeu de noms par style d'export ;
+  `Names::FLUTTERFLOW` porte les noms actuels (133 champs : classes de l'app, widgets de `lib/flutter_flow/`, fonctions
+  et variables d'aide, fichiers et dossier de support, suffixes des classes et fichiers de pages et composants).
+- ☑ Le générateur, les widgets et les actions lisent cette table au lieu d'écrire le nom (`src/codegen/`,
+  `src/widgets/`, `actions.rs`, `action_exports*.rs`, `online_actions.rs`, `localization.rs`, `inspector_export.rs`,
+  `variable_sources.rs`, `schema.rs`, `custom.rs`, `sources.rs`…). `color`, `style`, `dart_str` et
+  `focus_border_props` reçoivent les noms.
+- ☑ Les fichiers Dart embarqués (`src/*.dart`) et les aides Dart tenues en texte (`widgets::dart_helpers`, corps de
+  `flutter_flow_widgets.dart`, `LOCALIZATION`, requêtes…) disent leurs noms par des jetons `«champ»`, remplacés par
+  `Names::apply` à l'écriture du fichier (530 jetons dans 54 fichiers).
+- ☑ Les deux `thread_local` de `src/codegen/page.rs` (page et composant en cours) passent dans `Gen` (`Gen::page`,
+  `Gen::component`, `Gen::root()`), avec les deux autres qui portaient un contexte de génération
+  (`actions::IN_ACTION_BLOCK` → `Gen::in_action_block`, `actions::OUTPUT_NAMES` → `Gen::output_names`) ;
+  `actions::dart_lines` reçoit le `Gen`. Un générateur fils (`Gen::child`, corps des callbacks) garde ce contexte.
+- ☑ Les textes qui décrivent le code exporté lisent la même table : descriptions et aides des widgets données à l'IA
+  (`widgets::schema`, outil MCP `get_schema`), instructions `AGENTS.md` de l'agent, modèles de custom code
+  (`custom::original_template`, `FUNCTION_IMPORTS`), import montré dans le panneau de droite.
+- ☑ Test `codegen::names::tests::no_exported_name_is_written_outside_the_table` : aucun nom de la table n'est écrit
+  dans une chaîne de `src/` (hors tests et commentaires) ni dans `src/*.dart` hors de la table, sauf les exceptions
+  justifiées de sa liste ; `every_token_names_a_field` : chaque jeton nomme un champ.
+
+Décisions prises en chemin (les plus simples) :
+
+- **Le style se lit dans le projet** : `Names::of(projet)` (toujours `FLUTTERFLOW` aujourd'hui) ; `Gen::names` le
+  porte pour l'arbre des widgets. Le réglage « Style du code » de la phase 4 n'aura qu'à changer `Names::of`.
+- **Deux façons de dire un nom** : dans un `format!`, un argument nommé (`{app_state}`, `app_state = n.app_state`) ;
+  dans un texte Dart fixe, un jeton `«app_state»` passé par `Names::apply` *avant* d'y mettre des données de
+  l'utilisateur (jamais après, pour ne rien remplacer dans ses textes).
+- **Hors de la table, volontairement** (test et exceptions) :
+  - l'import FlutterFlow (`ff_import.rs`) et l'archive « Download Project YAMLs » (`project_yaml.rs`), qui suivent le
+    format de FlutterFlow ; les modèles de custom code d'un projet importé gardent les noms de FlutterFlow ;
+  - l'ancien texte d'`AGENTS.md` (`ai_builder::agents_before_dart`), reconnu à son texte exact ;
+  - les paquets et services extérieurs : `flutterflow_colorpicker` et sa fonction `showFFColorPicker`, les dépôts
+    `github.com/FlutterFlow/…` du pubspec, l'en-tête OneSignal `FlutterFlow | Partner Integration` ;
+  - le nom du produit « FlutterFlow » dans des commentaires exportés (`// Automatic FlutterFlow imports` des custom
+    actions, « FlutterFlow's proxy »…) : avec le renommage du produit (phase 6) ;
+  - les champs privés `_ff…` des classes State (30 noms : `_ffValues`, `_ffFocus`…), les clés `'ff_<nom>'` des
+    valeurs persistées (les renommer perdrait l'état enregistré des apps) et `FF_BRIGHTNESS` (contrat avec Local
+    Run) : hors du relevé `FF[A-Z]… / ff[A-Z]…`, à décider en phase 4 ;
+  - les noms des fichiers sources `src/flutter_flow_*.dart` du dépôt (leur nom exporté vient de la table), les
+    uniformes GLSL `ffViewport`… du canevas (jamais exportés), la police `FFIcons` de l'éditeur.
+
+Mesures : avant, 765 chaînes hors tests citaient un nom `FF…`/`ff…`/`FlutterFlow…`/`flutter_flow…` (dont 125 le nom
+du produit) ; après, les seules sont la table, les exceptions ci-dessus et le nom du produit. T5 identique à l'octet ;
+`cargo test` : voir « Avancement ».
 
 **Terminé quand :** T5 est identique à l'octet près et plus aucun nom exporté n'est écrit en dur hors de la table.
 
@@ -230,4 +271,8 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
 
 ## Avancement
 
-Rien n'est commencé. Aucune ligne de code n'a été modifiée pour ce plan.
+- **Phase 2 · terminée** (19/11, branche `code-propre/phase-2-noms`, mabzawork) : table `codegen::Names`, branchée
+  dans tout le générateur, le Dart embarqué et les textes pour l'IA ; contexte de génération dans `Gen`. Portes :
+  T5 identique (11 projets + 3 intégrés), `cargo test` 1252 réussis / 0 échec / 24 ignorés (dont T4,
+  `panel_fingerprint`, et les deux tests de la table). Reste pour la phase 4 : les champs privés `_ff…`, les clés
+  `ff_…` persistées et le nom du produit dans les commentaires exportés (voir la phase 2).
