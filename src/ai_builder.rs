@@ -986,7 +986,7 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
 }
 
 /// `compact_node` for the Dart view (crate::dsl): each widget compared with a new one as Flutter has it
-/// (`dsl::dart_template`: a Container without colour and the size of its child…). Read back by `fix_node_dart`.
+/// (`dsl::dart_template`: a Container without colour and the size of its child…). Read back by `fix_tree` (dart).
 pub fn compact_node_dart(n: &crate::model::Node) -> serde_json::Value {
     let fresh = crate::dsl::dart_template(n.kind);
     let template = serde_json::to_value(&fresh).unwrap_or_default();
@@ -1030,30 +1030,92 @@ fn compact_node_with(n: &crate::model::Node, template: &serde_json::Value, fresh
     v
 }
 
-/// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones.
+/// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones. A
+/// binding under a key its widget doesn't have (`widgets::binding_problem`) is refused: it would do nothing.
 pub(crate) fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, |kind| serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default(), false)
+    fix_tree(v, seen, false, false, &KeptBindings::new())
 }
 
 /// `fix_node` for a page's root as `compact_page_root` gives it: completed from a new page's root.
 pub(crate) fn fix_page_root(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, crate::storage::page_root_template, false)
+    fix_tree(v, seen, true, false, &KeptBindings::new())
 }
 
-/// `fix_node` for the Dart view (`compact_node_dart`): completed from a new widget as Flutter has it.
-pub(crate) fn fix_node_dart(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, |kind| serde_json::to_value(crate::dsl::dart_template(kind)).unwrap_or_default(), true)
+/// The bindings under a key their widget doesn't have that a project already holds, by widget id: an old project
+/// keeps them (the project's diagnostics say each one, `binding_issues`); only one the agent adds is refused.
+pub(crate) type KeptBindings = std::collections::HashSet<(u64, String)>;
+
+/// A project's bindings under a key their widget doesn't have, as `KeptBindings`.
+pub(crate) fn kept_bindings(p: &crate::model::Project) -> KeptBindings {
+    let mut kept = KeptBindings::new();
+    for (owner, _, n, key, _) in binding_issues(p) {
+        kept.insert((if n == 0 { owner } else { n }, key));
+    }
+    kept
 }
 
-/// `fix_page_root` for the Dart view (`compact_page_root_dart`): its children as `fix_node_dart`.
-pub(crate) fn fix_page_root_dart(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, crate::storage::page_root_template, true)
+/// Each binding of a project under a key its widget (or page) doesn't have: the page or component, its name, the
+/// widget (0: the page itself), the key and what is wrong (`widgets::binding_problem`).
+pub(crate) fn binding_issues(p: &crate::model::Project) -> Vec<(u64, String, u64, String, String)> {
+    let mut out = vec![];
+    for pg in &p.pages {
+        for key in pg.bindings.keys().filter(|k| *k != PAGE_BINDING) {
+            out.push((pg.id, pg.name.clone(), 0, key.clone(), page_binding_problem(key)));
+        }
+    }
+    let roots = p.pages.iter().map(|pg| (pg.id, &pg.name, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.name, &c.root)));
+    for (owner, name, root) in roots {
+        root.walk(&mut |n| {
+            for key in n.props.bindings.keys() {
+                if let Some(problem) = crate::widgets::binding_problem(n.kind, key) {
+                    out.push((owner, name.clone(), n.id, key.clone(), problem));
+                }
+            }
+        });
+    }
+    out
+}
+
+/// The one binding a page has: its background colour (`codegen::page`).
+pub(crate) const PAGE_BINDING: &str = "background";
+
+/// What is wrong with a page's binding under another key than `PAGE_BINDING`.
+pub(crate) fn page_binding_problem(key: &str) -> String {
+    format!("bindings: a page has no binding '{key}', it would do nothing; a page binds only '{PAGE_BINDING}' (its background colour), a widget's binding is on the widget")
+}
+
+/// `fix_node` or `fix_page_root` (`page_root`), from a new widget as the Dart view has it (`dart`: as Flutter makes
+/// it, `compact_node_dart`) or the builder's, keeping the bindings `kept` (an old
+/// project's, by widget id) whose key their widget doesn't have.
+pub(crate) fn fix_tree(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, page_root: bool, dart: bool, kept: &KeptBindings) -> Result<(), String> {
+    let root = |kind| match page_root {
+        true => crate::storage::page_root_template(kind),
+        false => widget_template(kind, dart),
+    };
+    fix_node_with(v, seen, &root, dart, kept)
+}
+
+/// A new widget of the kind as the agent's views compare with: as Flutter has it (`dart`) or the builder's.
+fn widget_template(kind: crate::model::Kind, dart: bool) -> serde_json::Value {
+    match dart {
+        true => serde_json::to_value(crate::dsl::dart_template(kind)).unwrap_or_default(),
+        false => serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default(),
+    }
 }
 
 /// `fix_node`, the widget itself (not its children) completed from `template(kind)`.
-fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: impl Fn(crate::model::Kind) -> serde_json::Value, dart: bool) -> Result<(), String> {
+fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: &dyn Fn(crate::model::Kind) -> serde_json::Value, dart: bool, kept: &KeptBindings) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
+    let given = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+    if let Some(bindings) = v.pointer("/props/bindings").and_then(|b| b.as_object()) {
+        for key in bindings.keys().filter(|k| given == 0 || !kept.contains(&(given, k.to_string()))) {
+            if let Some(problem) = crate::widgets::binding_problem(kind, key) {
+                let label = if given == 0 { format!("{kind:?} (new)") } else { format!("{kind:?} #{given}") };
+                return Err(format!("{label}: {problem}"));
+            }
+        }
+    }
     let template = template(kind);
     // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
     // complete; stored names are read as they are.
@@ -1074,10 +1136,7 @@ fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet
     }
     if let Some(children) = v.get_mut("children").and_then(|c| c.as_array_mut()) {
         for c in children {
-            match dart {
-                true => fix_node_dart(c, seen)?,
-                false => fix_node(c, seen)?,
-            }
+            fix_node_with(c, seen, &|kind| widget_template(kind, dart), dart, kept)?;
         }
     }
     Ok(())
@@ -1224,7 +1283,13 @@ pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_iss
     let (before, errors): (Vec<String>, Vec<String>) = errors.into_iter().partition(|e| known.contains(e));
     // The warnings already there aren't listed again: only their number (the agent read them in known-issues.txt).
     let (warned_before, warnings): (Vec<String>, Vec<String>) = warnings.into_iter().partition(|w| known.contains(&format!("{KNOWN_WARNING}{w}")));
-    let errors: Vec<String> = unknown.into_iter().chain(errors).collect();
+    // A binding under a key its widget doesn't have is a warning of an old project (it opens and previews); one the
+    // agent added is refused, as the readers refuse it.
+    let dead: std::collections::HashSet<String> = binding_issues(p).into_iter().map(|(owner, _, node, _, message)| {
+        crate::diagnostics::describe(p, &crate::diagnostics::Diagnostic { severity: crate::diagnostics::Severity::Warning, message, at: Some((owner, node)), blocks_export: false, file: None })
+    }).collect();
+    let (added, warnings): (Vec<String>, Vec<String>) = warnings.into_iter().partition(|w| dead.contains(w));
+    let errors: Vec<String> = unknown.into_iter().chain(added).chain(errors).collect();
     let widgets: usize = p.pages.iter().map(|pg| { let mut n = 0; pg.root.walk(&mut |_| n += 1); n }).sum();
     let mut out = if errors.is_empty() {
         format!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, crate::codegen::all_files(p).len())
@@ -1281,6 +1346,9 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
     fill_missing(&mut v, &cur);
     let mut seen = std::collections::HashSet::new();
     let mut page_ids = std::collections::HashSet::new();
+    // The bindings the project already had under a key their widget doesn't have stay (its diagnostics say them);
+    // one the agent adds is refused.
+    let kept = kept_bindings(current);
     for list in ["pages", "components"] {
         if let Some(items) = v.get_mut(list).and_then(|x| x.as_array_mut()) {
             for item in items.iter_mut() {
@@ -1292,11 +1360,13 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
                 } else if item.get("id").and_then(|x| x.as_u64()).unwrap_or(0) == 0 {
                     item["id"] = serde_json::json!(crate::model::new_id());
                 }
+                let id = item.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+                let page_bindings = item.get("bindings").and_then(|b| b.as_object()).filter(|_| list == "pages");
+                if let Some(key) = page_bindings.into_iter().flat_map(|b| b.keys()).find(|k| *k != PAGE_BINDING && !kept.contains(&(id, k.to_string()))) {
+                    return Err(format!("{name}: {}", page_binding_problem(key)));
+                }
                 let root = item.get_mut("root").ok_or_else(|| format!("{name} has no \"root\" widget"))?;
-                match new_root {
-                    true => fix_page_root(root, &mut seen),
-                    false => fix_node(root, &mut seen),
-                }.map_err(|e| format!("{name}: {e}"))?;
+                fix_tree(root, &mut seen, new_root, false, &kept).map_err(|e| format!("{name}: {e}"))?;
             }
         }
     }
@@ -3179,6 +3249,31 @@ mod check_tests {
         assert!(report.contains("- Second: Navigate action for Second set to page that doesn't exist."), "{report}");
     }
 
+    /// The agent's project.json: an old binding under a key its widget doesn't have is a warning from before (the
+    /// check passes); one the agent adds is an error of the check.
+    #[test]
+    fn a_binding_the_widget_lacks_fails_the_check_only_when_added() {
+        use crate::bindings::{Binding, Source};
+        let dir = agent_dir("binding-keys");
+        let mut p = crate::model::Project::blank("Keys");
+        p.app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
+        let mut tile = crate::model::Node::new(crate::model::Kind::ListTile);
+        tile.props.bindings.insert("title".into(), Binding::new(Source::AppState, "userName"));
+        p.pages[0].root.children.push(tile);
+        write_project_file(&dir, &p).unwrap();
+        let file = dir.join(PROJECT_FILE);
+        let (ok, report) = check_report(&file);
+        assert!(ok && report.contains("1 warning already there before this change"), "{report}");
+        let mut text = crate::model::Node::new(crate::model::Kind::Text);
+        text.props.bindings.insert("title".into(), Binding::new(Source::AppState, "userName"));
+        let id = text.id;
+        p.pages[0].root.children.push(text);
+        std::fs::write(&file, crate::model::project_to_json(&p)).unwrap();
+        let (ok, report) = check_report(&file);
+        assert!(!ok && report.contains(&format!("- HomePage › Text #{id}: bindings: a Text has no binding 'title', it would do nothing;")), "{report}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A project file that isn't there was said "project.json isn't valid JSON".
     #[test]
     fn a_missing_project_file_is_said_missing() {
@@ -4062,7 +4157,7 @@ mod compact_tests {
         w.props.shader_mut().tap = TapAnimation { curve: Some("Ease In".into()), duration_ms: Some(800.0), delay_ms: Some(120.5), reverse: Some(false), invert: Some(true),
             range_start: Some(0.2), range_end: None };
         w.children.push(Node::new(Kind::Text));
-        bind(&mut w, "time", "Double");
+        bind(&mut w, "width", "Double");
         w.props.spec.insert("other".into(), "kept".into());
         nodes.push(w);
         // A preset set without its parameters (the wrapper's Ripple ones kept), Implicit.

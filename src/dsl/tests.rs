@@ -843,3 +843,93 @@ fn a_calendar_has_on_changed() {
     let written = page_to_dart(&p, &page);
     assert!(written.contains("onChanged: (value) => context.read<AppState>().day = value") && page_from_dart(&written, &p, Some(12)).unwrap().0 == page, "{written}");
 }
+
+/// A binding under a key its widget doesn't have did nothing and was taken without a word (T7 bench review:
+/// `'title'` on a ListTile, whose title is bound under 'text'): it is refused at its place, with the key meant.
+#[test]
+fn a_binding_under_a_key_the_widget_lacks_is_refused_where_it_is() {
+    let mut p = Project::blank("Keys");
+    p.app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
+    let page = |tile: &str| format!("Page(name: 'Profile', root: Column(children: [\n  {tile},\n]))");
+    let read = |tile: &str| page_from_dart(&page(tile), &p, None).map(|(pg, _)| pg).map_err(|e| errors_text(&e));
+    // The title's key: 'text' (the prop named title is bound under it).
+    let e = read("ListTile(title: 'Guest', bindings: {'title': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
+    assert_eq!(e, "2:39: ListTile (new): bindings: a ListTile has no binding 'title', it would do nothing; did you mean 'text'? (title is bound under 'text')");
+    // A Flutter name, a misspelt key: the nearest.
+    let e = read("Text('Hi', bindings: {'fontSize': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
+    assert!(e.contains("2:25: Text (new): bindings: a Text has no binding 'fontSize'") && e.ends_with("did you mean 'font_size'?"), "{e}");
+    let e = read("Text('Hi', bindings: {'colr': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
+    assert!(e.ends_with("did you mean 'color'?"), "{e}");
+    // Nothing near: the keys the widget has.
+    let e = read("Divider(bindings: {'zzz': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
+    assert!(e.contains("2:22: Divider (new): bindings: a Divider has no binding 'zzz', it would do nothing; a Divider binds border_width, color, and what every widget does: visible, width, height, flex"), "{e}");
+    // A prop that can't come from a variable says so.
+    let e = read("Text('Hi', bindings: {'textAlign': {'source': 'AppState', 'name': 'userName'}})").unwrap_err();
+    assert!(e.contains("textAlign can't come from a variable; a Text binds"), "{e}");
+    // The keys it has are read, in a widget's own or every widget's; a page binds only its background.
+    let tile = read("ListTile(title: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}, 'visible': {'source': 'AppState', 'name': 'userName'}})").unwrap();
+    assert_eq!(tile.root.children[0].props.bindings.keys().collect::<Vec<_>>(), ["text", "visible"]);
+    let e = page_from_dart("Page(name: 'P', bindings: {'color': {'source': 'AppState', 'name': 'userName'}}, root: Column())", &p, None).unwrap_err();
+    assert!(errors_text(&e).starts_with("1:28: Page: bindings: a page has no binding 'color'"), "{}", errors_text(&e));
+    // The same in one widget sent alone (get_page_dart with widget).
+    let (pg, _) = page_from_dart(&page("Text('Hi', id: 7)"), &p, None).unwrap();
+    p.pages.push(pg.clone());
+    let e = widget_from_dart("Text('Hi', id: 7, bindings: {'title': {'source': 'AppState', 'name': 'userName'}})", &p, pg.id, &pg.root, 7, true).unwrap_err();
+    assert!(errors_text(&e).starts_with("1:30: Text #7: bindings: a Text has no binding 'title'"), "{}", errors_text(&e));
+}
+
+/// Flutter's form of a binding, an argument set from a variable: its key is the prop's, and a prop that can't come
+/// from a variable says so instead of naming a key that would be refused.
+#[test]
+fn an_argument_set_from_a_variable_binds_the_props_key() {
+    let mut p = Project::blank("Keys");
+    p.app_state.push(crate::model::Variable::new("on", crate::model::VarType::Boolean, "true"));
+    p.app_state.push(crate::model::Variable::new("size", crate::model::VarType::Double, "12"));
+    let read = |w: &str| page_from_dart(&format!("Page(name: 'P', root: Column(children: [{w}]))"), &p, None).map(|(pg, _)| pg).map_err(|e| errors_text(&e));
+    let pg = read("Switch(value: context.watch<AppState>().on)").unwrap();
+    assert!(pg.root.children[0].props.bindings.contains_key("checked"));
+    let e = read("Text('Hi', fontSize: context.watch<AppState>().size)").unwrap_err();
+    assert!(e.contains("bindings: {'font_size': {'source': 'AppState', 'name': 'size'}}"), "{e}");
+    let e = read("Text('Hi', textAlign: context.watch<AppState>().size)").unwrap_err();
+    assert!(e.contains("textAlign can't come from a variable (the app state variable size): a Text binds"), "{e}");
+}
+
+/// An old project with a binding under a key its widget doesn't have opens and keeps it: its diagnostics say it at
+/// its widget, its page reads back the same, and only a binding the agent adds is refused.
+#[test]
+fn an_old_projects_binding_under_a_key_the_widget_lacks_stays_and_is_said() {
+    let mut p = Project::blank("Old");
+    p.app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
+    let mut tile = Node::new(Kind::ListTile);
+    tile.props.bindings.insert("title".into(), crate::bindings::Binding::new(crate::bindings::Source::AppState, "userName"));
+    let id = tile.id;
+    p.pages[0].root.children.push(tile);
+    let page = p.pages[0].id;
+    let p = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
+    assert!(p.pages[0].root.find(id).unwrap().props.bindings.contains_key("title"));
+    // Said at its widget, as a warning: the project still previews and exports.
+    let d: Vec<_> = crate::diagnostics::of_project(&p).into_iter().filter(|d| d.message.contains("'title'")).collect();
+    assert_eq!(d.len(), 1);
+    assert_eq!((d[0].at, d[0].blocks_export, d[0].severity), (Some((page, id)), false, crate::diagnostics::Severity::Warning));
+    assert_eq!(crate::diagnostics::describe(&p, &d[0]), format!("{} › ListTile #{id}: bindings: a ListTile has no binding 'title', it would do nothing; did you mean 'text'? (title is bound under 'text')", p.pages[0].name));
+    // Its page, as Dart and as the agent's project.json, reads back the same.
+    let text = page_to_dart(&p, &p.pages[0]);
+    assert!(page_from_dart(&text, &p, Some(page)).unwrap().0 == p.pages[0]);
+    let (loaded, unknown) = crate::ai_builder::load_agent_project_checked(&crate::model::project_to_json(&p), &p).unwrap();
+    assert!(unknown.is_empty() && loaded.pages[0] == p.pages[0]);
+    // One the agent adds on another widget is refused, in both.
+    let added = text.replacen("children: [", "children: [Text('Hi', bindings: {'title': {'source': 'AppState', 'name': 'userName'}}), ", 1);
+    assert!(errors_text(&page_from_dart(&added, &p, Some(page)).unwrap_err()).contains("Text (new): bindings: a Text has no binding 'title'"));
+    let mut json: serde_json::Value = serde_json::from_str(&crate::model::project_to_json(&p)).unwrap();
+    json["pages"][0]["root"]["children"].as_array_mut().unwrap().push(serde_json::json!({ "kind": "Text", "props": { "bindings": { "title": { "source": "AppState", "name": "userName" } } } }));
+    let e = crate::ai_builder::load_agent_project_checked(&json.to_string(), &p).unwrap_err();
+    assert!(e.contains("Text (new): bindings: a Text has no binding 'title'"), "{e}");
+}
+
+/// Every binding of every test project is under a key its widget has (else the readers would refuse their pages).
+#[test]
+fn every_test_projects_binding_has_a_key_of_its_widget() {
+    for (name, p) in test_projects() {
+        assert_eq!(crate::ai_builder::binding_issues(&p).iter().map(|i| i.4.clone()).collect::<Vec<_>>(), Vec::<String>::new(), "{name}");
+    }
+}

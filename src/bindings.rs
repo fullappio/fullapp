@@ -223,12 +223,16 @@ fn compatible(expected: VarType, choice: &Choice) -> bool {
         || (expected == VarType::String && matches!(choice.ty, VarType::ImagePath | VarType::Enum)))
 }
 
+/// The keys of the ⚙ buttons drawn on this thread (tests: `widgets::binding_keys` has each one a panel shows).
+#[cfg(test)]
+thread_local! { pub static SHOWN_KEYS: std::cell::RefCell<Vec<String>> = Default::default(); }
 pub fn button_id(node: u64, key: &str) -> egui::Id { egui::Id::new(("set_from_variable", node, key)) }
 
 /// The condition of "… Disable Options" (round13/switch/condition.png): a full-width box showing
 /// the bound variable, or "Unset" in red while it has none; a click opens "Set from Variable"
 /// (Type: Boolean) and the binding is kept under `key`.
 pub fn condition_box(ui: &mut egui::Ui, id: u64, key: &str, bindings: &mut Bindings, choices: &[Choice]) {
+    #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
     let bound = bindings.get(key).cloned();
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::click());
     let edge = if response.hovered() { egui::Color32::from_rgb(0x45, 0x4D, 0x55) } else { egui::Color32::from_rgb(0x33, 0x3C, 0x43) };
@@ -294,6 +298,7 @@ pub fn variable_button(ui: &mut egui::Ui, label: &str, id: u64, key: &'static st
 /// The variable button drawn in `rect` (a section title's ⚙).
 #[allow(clippy::too_many_arguments)]
 pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
+    #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
     let response = ui.interact(rect, button_id(id, key), egui::Sense::click());
     let orange = egui::Color32::from_rgb(221, 151, 109);
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}",
@@ -317,6 +322,7 @@ pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: 
 /// list tiles' Subtitle shows "Text" like the Title but binds "label").
 #[allow(clippy::too_many_arguments)]
 pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice], add: impl FnOnce(&mut egui::Ui)) {
+    #[cfg(test)] SHOWN_KEYS.with(|s| s.borrow_mut().push(key.to_string()));
     use crate::app::MUTED;
     ui.push_id(("property_binding", id, key), |ui| {
         ui.vertical(|ui| {

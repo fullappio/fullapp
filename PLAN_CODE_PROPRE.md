@@ -191,6 +191,21 @@ et l'écart restant est du niveau du bruit (un passage à l'autre : 1 contre 4 a
 se mesure là où l'agent écrit de zéro : 3 → 7 / 10 pages acceptées du premier coup. Pour départager les essais sur
 T7, il faudrait des demandes qui écrivent des pages neuves (comme 1, 7, 16, 18) et plusieurs passages.
 
+- ☑ **Liaison sous une clé que le widget n'a pas** (relevée par un relecteur du banc T7, branche
+  `code-propre/liaison-cle-inconnue`) : `bindings: {'title': …}` sur une ListTile (dont le titre se lie sous `'text'`)
+  était acceptée et ne faisait rien. Les clés de chaque widget sont dans `widgets::binding_keys` (celles des props du
+  registre, des lignes `spec` à ⚙, les communes, et celles que le panneau ou le code lit en plus) ; deux tests les
+  gardent complètes (chaque ⚙ du panneau d'un widget neuf, chaque liaison que son code lit). Une autre clé est refusée
+  avec un message situé qui donne la clé voulue (`did you mean 'text'? (title is bound under 'text')`, la plus proche)
+  ou la liste des clés du widget : lecteur des pages (forme carte et forme Flutter), outils MCP (`insert_widget`,
+  `replace_widget`, `add_page`, `set_props`), vue JSON (`ai_builder::fix_node`) et project.json de l'agent
+  (`--check-project`). **Décision :** un ancien projet qui en a une s'ouvre et la garde (même relu par ces chemins, sous
+  le même id) ; elle est un avertissement situé à son widget (pas une erreur : une erreur bloque l'aperçu), compté comme
+  erreur par `--check-project` seulement s'il n'était pas là avant le tour. Les signatures de panneaux et l'aller-retour JSON
+  des shaders liaient de telles clés (Time et Cache d'un ShaderWrapper, Use Proxy, Load on Page Load) : ils ne les
+  lient plus (le panneau les ignorait) ; les listes de diagnostics des shaders et des widgets spécialisés gardent les
+  leurs (Time, Cache, « Allow Interacting » de la GoogleMap), avec leur avertissement.
+
 Cette phase ne touche pas au code exporté : elle peut commencer tout de suite, en parallèle de la phase 1.
 
 **Terminé quand :** le banc T7 est meilleur qu'au départ sur la réussite, le nombre d'essais, le temps et les tokens,
@@ -1463,11 +1478,48 @@ sans parties sorties ni `StatelessWidget`) ; les références `golden/widgets/` 
 
 **Comment le rendu a été vérifié (mabzawork, Linux) :**
 
-{PAGES}
+1. *Banc des pages, l'app d'avant la bascule contre celle d'après* : avant toute modification (`cd13ce4`), le banc a
+   été passé en style standard (`PAGES_CODE_STYLE=standard`) et ses images et relevés de boîtes gardés à part
+   (`PAGES_REFS`, `flutter test --update-goldens`) ; puis repassé sur l'état final, même chose. **110 images et 110
+   relevés de boîtes (et d'erreurs) identiques à l'octet** sur les 11 projets, iPhone et Pixel : ni la bascule, ni la
+   garde `mounted`, ni les corrections d'analyse (Switch, couleurs du calendrier en `withAlpha`, Expandable sans
+   `Container`, structures…) ne changent ce que l'app dessine.
+2. *Le canevas* : le même banc dessine aussi chaque page avec le canevas, qui lisait jusqu'ici le code des widgets avec
+   les noms FlutterFlow (le style par défaut des projets) et les lit maintenant avec les noms standards. **110 images et
+   110 relevés de boîtes du canevas identiques à l'octet**, et le tableau des scores (`pages.md`) identique : le canevas
+   ne change pas.
+3. *`golden/widget_parity/`* : 60 états sur 60 identiques au pixel (inchangé), plus le contrôle négatif et les deux
+   tests de la garde `mounted` (63 tests).
 
-**Compilation :** {BUILD}
+**Compilation** (`golden/build_web.sh`, `flutter build web` en release, mabzawork, le banc T7 tournait en même temps) :
+10 projets sur 11 OK (ai_small 43 s, custom_sample 61 s, kitchen_sink 80 s, medica 41 s, online_actions 105 s,
+rendez_vous 59 s, sample 54 s, tiny 51 s, travel_app 40 s, vocostar 81 s) ; `tasks` échoue seulement sur la ligne
+fautive voulue de son code personnalisé (`è¨olpèok`) et compile sans elle (42 s). 11 min 22 s en tout. Vérification du
+code personnalisé (phase 3) : `a_type_error_in_a_custom_action_is_found_without_run` réussi (7,9 s) ;
+`--check-custom-code … --force` : vocostar 0 erreur (6,1 s), medica 0, custom_sample 0, tasks ses 5 erreurs de la
+ligne 8. `flutter build apk` n'a pas été lancé (pas de SDK Android sur mabzawork).
 
-**Banc T7 :** {T7}
+**Banc T7** ([détail](golden/agent_bench/results/2026-11-19-phase6-bascule.md)). 8 demandes de pages neuves ajoutées
+(25 à 32 : profil, réservation, statistiques, contact, FAQ, écrans d'accueil, abonnement, paramètres). Deux passages
+complets de l'état final (F1, F2), et deux passages du départ de la bascule (`cd13ce4`) sur les 8 nouvelles (B1, B2) ;
+notés à la main (2/1/0) par deux relecteurs à l'aveugle. `run.py` corrigé : il n'autorisait plus les outils du serveur
+MCP depuis qu'il s'appelle `fullapp`.
+
+| | réussite | refus FullApp | refus de permission | appels | durée | tokens entrée / sortie | coût |
+|---|---|---|---|---|---|---|---|
+| 1–24, arrivée phase 0 bis (C · D) | 45 · 47 / 48 | 2 · 2 | 3 · 3 | 337 · 328 | 1 473 · 1 483 s | 13,46 · 13,60 M / 108 · 105 k | 22,6 · 21,9 $ |
+| 1–24, bascule (F1 · F2) | **47 · 47 / 48** | 2 · 0 | 2 · 0 | 304 · 345 | 1 443 · 1 544 s | 13,68 · 14,81 M / 104 · 111 k | 21,5 · 23,3 $ |
+| 25–32, départ (B1 · B2) | 15 · 16 / 16 | 4 · 4 | 1 · 2 | 151 · 123 | 648 · 674 s | 5,69 · 5,51 M / 49 · 53 k | 9,6 · 9,4 $ |
+| 25–32, bascule (F1 · F2) | **16 · 16 / 16** | 4 · 1 | 1 · 0 | 133 · 109 | 708 · 559 s | 6,09 · 5,26 M / 53 · 43 k | 10,4 · 8,6 $ |
+
+En moyenne, sur les 24 premières : réussite 46 → 47 / 48, refus 2 → 1, refus de permission 3 → 1, durée +1 %, tokens
+d'entrée +5 %, de sortie +1 %, coût égal. Sur les pages neuves : réussite 15,5 → 16 / 16, refus 4 → 2,5, appels −12 %,
+durée −4 %, tokens d'entrée +1 %, de sortie −6 %, coût égal. La bascule ne touche pas ce que l'agent lit pour écrire
+les pages (format, outils, instructions : ceux de la phase 0 bis) ; le banc ne montre pas de recul, et les écarts
+restent du niveau du bruit d'un passage à l'autre. Les refus des pages neuves viennent d'arguments devinés sur le kind
+du builder (`CircleImage(image:)`, `Expandable(borderRadius:)`, `ListTile(leadingIconColor:)`) et de « Log Out » sans
+authentification, chacun corrigé au premier essai suivant. Relevé par un relecteur (départ, n° 26) : une liaison écrite
+sous une clé que le widget n'a pas (`'title'` sur une ListTile) est acceptée sans un mot ; à refuser au lecteur.
 
 **Pour l'agent suivant (écrire directement la forme standard ; fait : voir « Phase 6c » ci-dessous).** Ce que le générateur écrit encore dans l'ancienne forme,
 que les étapes de `standard::finish` traduisent : `AppState().x` (étape `standard_state` → `context.select` /
@@ -1692,6 +1744,28 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   `flowcraft-studio --mcp-server` qui le renomme en `fullapp/`. À refaire sur le Mac : les captures qui montrent le
   nom ou la marque (voir « Phase 6, partie produit »). Restent de la phase 6 : la bascule de la sortie, la recherche
   finale dans le code exporté et le banc T7.
+- **Phase 6 · la bascule : faite** (19/11, branche `code-propre/phase-6-bascule`, mabzawork) : un seul style d'export
+  (réglage, option `--code-style` et textes pour l'IA retirés ; format 7 qui lit et retire l'ancienne valeur) ;
+  l'ancienne sortie retirée de `src/` (branches FlutterFlow, réécriture inverse, jetons de style, fichiers
+  `flutter_flow_*.dart` renommés, Dart embarqué écrit dans sa forme exportée) ; `Names::FLUTTERFLOW` en lecture seule ;
+  une seule référence T5 (`golden/code/`, `golden/analyze/`), refaite une fois. Analyse : 5 / 56 / 211 → 5 / 56 / 35,
+  **aucun relevé du générateur** (`use_build_context_synchronously` 88 → 0 par la garde `context.mounted`, vérifiée
+  dans Flutter) ; ce qui reste vient du code personnalisé (VocoStar, `tasks`) ou des médias absents de `--generate`.
+  Recherche finale vide hors exceptions justifiées, à chaque `cargo test`. Barcode neuf : `https://fullapp.dev`.
+  Rendu : banc des pages avant / après la bascule 110 / 110 images et relevés identiques à l'octet (app et canevas),
+  `golden/widget_parity/` 63 / 63 ; `flutter build web` 10 / 11 (`tasks` : sa ligne fautive, OK sans elle).
+  Portes : `cargo test` 1312 réussis / 0 échec / 27 ignorés (T4 compris) ; T5 OK, analyse sans erreur du générateur ni
+  compte en hausse ; vérification de la phase 3 réussie. T7 (8 demandes de pages neuves ajoutées, deux passages notés à l'aveugle) : 47 · 47 / 48 sur les 24 premières (phase 0 bis :
+  45 · 47), 16 · 16 / 16 sur les pages neuves (départ de la bascule : 15 · 16), refus et appels un peu en baisse,
+  temps et tokens égaux à quelques pour cent.
+  **À faire sur le Mac** : `golden/pages/run.sh --check` (les références du Mac ont été faites avec la sortie
+  FlutterFlow ; sous Linux les deux sorties dessinent pareil, à confirmer avec les polices du Mac, sinon refaire avec
+  `golden/pages/run.sh` puis `PAGES_BASELINE=update`) ; T6 (`golden/canvas/`, le canevas n'a pas changé sous Linux :
+  110 / 110) ; T4 du panneau Barcode (`cargo test panel_fingerprint_barcode`, valeur affichée remplacée à la main) ;
+  les captures de l'audit qui montraient le choix « Style du code » (visionneuse du code, Réglages › Environnement ›
+  Flutter development setup) ; `flutter build apk` des 11 projets ; Local Run en mode sombre / clair (un seul
+  `--dart-define=APP_BRIGHTNESS`).
+
 - **Phase 6c · Le générateur écrit la forme finale : faite** (19/11, branche `code-propre/phase-6-generateur`,
   mabzawork) : champs privés, thème, état de l'app et traductions écrits directement dans leur forme exportée ; les
   traductions mot à mot de `standard::finish` (`rename_private_fields`, et pour le code généré `standard_theme`,

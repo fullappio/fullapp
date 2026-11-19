@@ -409,6 +409,41 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The tools that write a widget as JSON refuse a binding under a key the widget doesn't have, with the key meant
+    /// (as the Dart reader does): it would do nothing. One the widget already had stays.
+    #[test]
+    fn tools_refuse_a_binding_the_widget_lacks() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp-bindings");
+        std::fs::create_dir_all(dir.join("fullapp")).unwrap();
+        let mut p = Project::blank("Keys");
+        p.app_state.push(Variable::new("userName", VarType::String, "Ann"));
+        let mut old = Node::new(crate::model::Kind::ListTile);
+        old.props.bindings.insert("title".into(), crate::bindings::Binding::new(crate::bindings::Source::AppState, "userName"));
+        let old_id = old.id;
+        p.pages[0].root.children.push(old);
+        let page = p.pages[0].name.clone();
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let bound = |key: &str| json!({ key: { "source": "AppState", "name": "userName" } });
+        let said = "bindings: a ListTile has no binding 'title', it would do nothing; did you mean 'text'? (title is bound under 'text')";
+        let e = call(&dir, "insert_widget", &json!({ "page": page, "widget": { "kind": "ListTile", "props": { "bindings": bound("title") } } })).unwrap_err();
+        assert_eq!(e, format!("ListTile (new): {said}"));
+        let e = call(&dir, "add_page", &json!({ "name": "Other", "root": { "kind": "Column", "children": [{ "kind": "ListTile", "props": { "bindings": bound("title") } }] } })).unwrap_err();
+        assert_eq!(e, format!("ListTile (new): {said}"));
+        let e = call(&dir, "set_props", &json!({ "page": page, "widget_id": old_id, "props": { "bindings": { "title": bound("title")["title"], "label": bound("x")["x"], "dense": bound("x")["x"], "zz": bound("x")["x"] } } })).unwrap_err();
+        assert!(e.starts_with(&format!("Nothing was changed: ListTile #{old_id}: bindings: a ListTile has no binding 'zz'")), "{e}");
+        assert!(load(&dir).unwrap() == p, "a refused change changed the project");
+        // The keys it has are taken; the old one stays.
+        call(&dir, "insert_widget", &json!({ "page": page, "widget": { "kind": "ListTile", "props": { "bindings": bound("text") } } })).unwrap();
+        call(&dir, "set_props", &json!({ "page": page, "widget_id": old_id, "props": { "bindings": { "title": bound("title")["title"], "label": bound("x")["x"] } } })).unwrap();
+        let q = load(&dir).unwrap();
+        assert_eq!(q.pages[0].root.find(old_id).unwrap().props.bindings.keys().collect::<Vec<_>>(), ["label", "title"]);
+        assert!(q.pages[0].root.children[1].props.bindings.contains_key("text"));
+        // The JSON view's reader (ai_builder::fix_node) refuses it too.
+        let mut v = json!({ "kind": "ListTile", "id": 0, "props": { "bindings": bound("title") } });
+        assert_eq!(crate::ai_builder::fix_node(&mut v, &mut Default::default()).unwrap_err(), format!("ListTile (new): {said}"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn tools_edit_the_project() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp");
