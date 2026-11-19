@@ -812,3 +812,21 @@ fn flutter_names_on_the_builders_widgets() {
     let inspector = &list.root.children[0].inspector;
     assert!(inspector.dynamic.is_some() && inspector.widget_fields.get("primary").is_some_and(|f| f.value == "false"), "{inspector:?}");
 }
+
+/// An AppBar's title keeps a theme text style and a colour: given as the Text's own props they are read, what the bar
+/// can't keep is said (T7 bench, phase 0 bis, 2: fontSize and fontWeight were dropped without a word).
+#[test]
+fn an_app_bar_title_says_what_it_keeps() {
+    let p = small_project();
+    let read = |title: &str| {
+        let text = format!("Page(name: 'Try', root: Scaffold(appBar: AppBar(title: {title}), body: Column()))");
+        page_from_dart(&text, &p, None).map_err(|e| errors_text(&e)).unwrap()
+    };
+    let (page, warnings) = read("Text('Home', themeStyle: 'Headline Medium', color: 'Primary')");
+    let bar = page.app_bar.unwrap();
+    assert_eq!((bar.title_style.as_str(), &bar.text_color), ("Headline Medium", &crate::model::ColorRef::theme("Primary")));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (page, warnings) = read("Text('Home', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white))");
+    assert_eq!(page.app_bar.unwrap().text_color, crate::model::ColorRef::Custom([255, 255, 255, 255]));
+    assert!(warnings.len() == 2 && warnings.iter().all(|w| w.contains("the title keeps a theme text style and a colour only")), "{warnings:?}");
+}

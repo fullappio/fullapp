@@ -478,7 +478,23 @@ impl<'a> Lower<'a> {
         for a in &bar.args {
             match a.name.as_str() {
                 "title" => match self.text_of(&a.value) {
-                    Some((text, style)) => {
+                    Some((text, mut style)) => {
+                        // The builder's own props on the Text (`Text('…', themeStyle: 'Title Large', color: 'Primary')`).
+                        if let ExprKind::Call(t) = &a.value.kind {
+                            for x in &t.args {
+                                if x.name == "themeStyle" || x.name == "color" {
+                                    let value = self.prop_value(Kind::Text, &x.name, x.value.clone());
+                                    if let Some(j) = super::expr_json(&value) {
+                                        style.push((x.name.clone(), j));
+                                    }
+                                } else if !["style", "text", "textAlign", "maxLines", "overflow", "key"].contains(&x.name.as_str()) {
+                                    self.warn(x.pos, format!("AppBar: the title keeps a theme text style and a colour only; {} isn't kept", x.name));
+                                }
+                            }
+                        }
+                        for (k, _) in style.iter().filter(|(k, _)| !["themeStyle", "color"].contains(&k.as_str())) {
+                            self.warn(a.pos, format!("AppBar: the title keeps a theme text style and a colour only; its {k} isn't kept: choose the theme's style that has it (style: Theme.of(context).textTheme.headlineMedium)"));
+                        }
                         v["title"] = json!(text);
                         if let Some(t) = style.iter().find(|(k, _)| k == "themeStyle").and_then(|(_, x)| x.as_str()) {
                             v["title_style"] = json!(t);
