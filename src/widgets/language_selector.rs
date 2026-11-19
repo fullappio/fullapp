@@ -1,6 +1,6 @@
 //! LanguageSelector in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a Container holding a
-//! DropdownButton of the app's languages (`AppLocalizations.supportedLocales`, the project's localisation written by
-//! crate::localization), the current one chosen (`AppLocalizations.resolveCode`), `setAppLanguage` on change; each
+//! DropdownButton of the app's languages (`AppLanguage.supportedLocales`, the project's localisation written by
+//! crate::localization), the current one chosen (`AppLanguage.resolveCode`), `setAppLanguage` on change; each
 //! language with its flag (ffLanguageFlag: FlutterFlow's table of each language's country, its flag emoji or a
 //! picture, as flutterflow_ui's languageToCountryInfo; "fr" has the French flag) unless Hide Flags is on. Its
 //! colours, radius, border, flag size and gap, and its text style (the text block: props of crate::widgets::text, editor
@@ -155,9 +155,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if let Some(c) = g.spec_color(p, k, "icon") { dropdown = dropdown.arg("iconEnabledColor", c); }
     let dropdown = dropdown
         .arg("style", text_style)
-        .arg("value", &g.names.apply("«localizations».resolveCode(Localizations.localeOf(context))"))
+        .arg("value", "AppLanguage.resolveCode(Localizations.localeOf(context))")
         .arg("onChanged", "(v) { if (v != null) setAppLanguage(context, v); }")
-        .arg("items", format!("{localizations}.supportedLocales.map({item}).toList()", localizations = g.names.localizations));
+        .arg("items", format!("AppLanguage.supportedLocales.map({item}).toList()"));
     Call::new("Container")
         .one_line()
         .arg("width", w)

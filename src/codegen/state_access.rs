@@ -92,3 +92,33 @@ pub(crate) fn state_types(project: &Project) -> HashMap<String, String> {
     types
 }
 
+
+/// Whether `code` is only the mark of a value a build reads (a name, once the build selects it).
+pub(crate) fn is_build_mark(code: &str) -> bool {
+    code.strip_prefix(BUILD_MARK_START).and_then(|m| m.strip_suffix(BUILD_MARK_END)).is_some_and(|name| !name.contains(BUILD_MARK_END) && !name.contains(' '))
+}
+
+/// The mark of the order in which some code names the values a build reads (`/*@order a b*/`), when it writes them
+/// in another order: a translated text's arguments go in its placeholders' order, but the build selects the values in
+/// the order the text names them. Empty when `code` names none. The page's assembly takes it out.
+pub(crate) fn read_order(code: &str) -> String {
+    let names = marked_values(code);
+    if names.is_empty() { return String::new(); }
+    format!("{ORDER_MARK_START}{}{BUILD_MARK_END}", names.join(" "))
+}
+
+/// The values marked in `code`, in order.
+fn marked_values(code: &str) -> Vec<&str> {
+    let mut out = vec![];
+    let mut rest = code;
+    while let Some(i) = rest.find(BUILD_MARK_START) {
+        let after = &rest[i + BUILD_MARK_START.len()..];
+        let Some(end) = after.find(BUILD_MARK_END) else { break };
+        out.push(&after[..end]);
+        rest = &after[end..];
+    }
+    out
+}
+
+/// The mark of the order of some values a build reads (`read_order`).
+pub(crate) const ORDER_MARK_START: &str = "/*@order ";

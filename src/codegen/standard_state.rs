@@ -15,7 +15,7 @@
 //! (`custom_code_instance`, from `standard::custom_code`).
 
 use super::standard::{parts, Part};
-use super::state_access::{BUILD_MARK_END, BUILD_MARK_START, STATE_LOCAL};
+use super::state_access::{BUILD_MARK_END, BUILD_MARK_START, ORDER_MARK_START, STATE_LOCAL};
 use super::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -48,14 +48,24 @@ pub(crate) fn custom_code_instance(names: &Names, src: &str) -> String {
     out
 }
 
-/// The value a comment of the code marks as read by a build (`/*@state count*/` → `count`).
-fn marked(comment: &str) -> Option<&str> {
-    comment.strip_prefix(BUILD_MARK_START)?.strip_suffix(BUILD_MARK_END)
+/// What a comment of the code marks: a value read by a build (`/*@state count*/` → `count`), or the order in which some
+/// code names the values it reads (`/*@order a b*/`, crate::codegen::state_access::read_order).
+enum Mark<'a> {
+    Value(&'a str),
+    Order(Vec<&'a str>),
 }
 
-/// `src` with each mark of a value read (in a comment of its code) replaced by what `with` says of it: the value's name
-/// and whether the mark is alone in an interpolation that may lose its braces (`${count}` → `$count`, when what
-/// follows can't continue the name: `unnecessary_brace_in_string_interps`).
+fn marked(comment: &str) -> Option<Mark<'_>> {
+    if let Some(names) = comment.strip_prefix(ORDER_MARK_START) {
+        return Some(Mark::Order(names.strip_suffix(BUILD_MARK_END)?.split(' ').collect()));
+    }
+    Some(Mark::Value(comment.strip_prefix(BUILD_MARK_START)?.strip_suffix(BUILD_MARK_END)?))
+}
+
+/// `src` with each mark of a value read (in a comment of its code) replaced by what `with` says of it (`order`
+/// first sees the values an order mark names, which goes): the value's name, and whether the mark is alone in an
+/// interpolation that may lose its braces (`${count}` → `$count`, when what follows can't continue the name:
+/// `unnecessary_brace_in_string_interps`).
 fn replace_marks(src: &str, mut with: impl FnMut(&str) -> String) -> String {
     if !src.contains(BUILD_MARK_START) { return src.to_string(); }
     let mut out = String::with_capacity(src.len());
@@ -67,7 +77,14 @@ fn replace_marks(src: &str, mut with: impl FnMut(&str) -> String) -> String {
             // The `}` of the interpolation starts the string's text that follows.
             if let Some(rest) = text.strip_prefix('}') { out.push_str(rest); continue; }
         }
-        let Some(name) = (part == Part::Comment).then(|| marked(text)).flatten() else { out.push_str(text); continue };
+        let name = match (part == Part::Comment).then(|| marked(text)).flatten() {
+            Some(Mark::Value(name)) => name,
+            Some(Mark::Order(names)) => {
+                for name in names { with(name); }
+                continue;
+            }
+            None => { out.push_str(text); continue; }
+        };
         let local = with(name);
         let b = src.as_bytes();
         // `${` just before, `}` just after, and no letter after the `}`.

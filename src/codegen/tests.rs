@@ -534,8 +534,9 @@ fn t5_projects() -> Vec<(String, Project)> {
 
 /// The generator writes the code as it is exported (PLAN_CODE_PROPRE.md, phase 6c): before the passes over the whole
 /// export (`standard::finish`), no file it writes (the person's custom code aside) says FlutterFlow's forms that a
-/// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`, the app state by `AppState()`. And no mark
-/// of a value a build reads (`/*@state x*/`, crate::codegen::state_access) is left in the export.
+/// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`, the app state by `AppState()`, the texts by
+/// `getText(…)`, the language by `AppLocalizations`. And no mark of a value a build reads (`/*@state x*/`,
+/// crate::codegen::state_access) is left in the export.
 #[test]
 fn the_generator_writes_the_exported_forms() {
     let mut found = vec![];
@@ -545,7 +546,7 @@ fn the_generator_writes_the_exported_forms() {
             for (range, part) in standard::parts(&file.text) {
                 if !matches!(part, standard::Part::Code | standard::Part::Interpolation) { continue; }
                 let code = &file.text[range];
-                for form in ["AppTheme.of(", "AppState()"] {
+                for form in ["AppTheme.of(", "AppState()", "AppLocalizations.of(context).", "AppLocalizations.localeNotifier", "AppLocalizations.supportedLocales", "AppLocalizations.initialize", "AppLocalizations.resolveCode", "AppLocalizations.parseLocale", "AppLocalizations.storeLocale", "AppLocalizations.getStoredLocale", "AppLocalizations.defaultCode"] {
                     if code.contains(form) { found.push(format!("{name}/{}: {form}", file.path)); }
                 }
             }

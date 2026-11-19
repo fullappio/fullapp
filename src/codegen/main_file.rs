@@ -9,7 +9,7 @@ pub fn app_text_selection(project: &Project) -> bool {
 
 pub fn main_file(project: &Project) -> CodeFile {
     let n = &Names::STANDARD;
-    let Names { app_state, localizations, variable_services, .. } = *n;
+    let Names { app_state, variable_services, .. } = *n;
     let util = n.support(n.util_file);
     let mut t = format!("import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'app_state.dart';\nimport '{}';\nimport '{util}';\n", n.support(n.theme_file));
     for p in &project.pages {
@@ -27,7 +27,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     // The one AppState, provided at the top of the app (PLAN_CODE_PROPRE.md lot 4b).
     let new_state = format!("  await {app_state}.instance.initializePersistedState();");
     t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
-    let init_localizations = format!("  await {localizations}.initialize();");
+    let init_localizations = "  await AppLanguage.initialize();".to_string();
     t = t.replace(&new_state, &format!("{init_localizations}\n  await {variable_services}.initialize();\n{new_state}"));
     // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
     if let Some(users) = crate::action_exports::push_users_collection(project) {
@@ -42,7 +42,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     // MyApp keeps no state: a StatelessWidget with a constant constructor and a key (lot 4i,
     // `use_key_in_widget_constructors`).
-    t.push_str(&n.apply("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: «localizations».localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: «localizations».supportedLocales,\n      localeResolutionCallback: (device, supported) => «localizations».parseLocale(«localizations».resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
+    t.push_str(&n.apply("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: AppLanguage.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: AppLanguage.supportedLocales,\n      localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
     // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports).
     if crate::action_exports::uses_text_scale(project) {
         t = t.replace("import 'app_state.dart';\n", &format!("import 'app_state.dart';\nimport '{}';\n", n.support("action_utils.dart")));

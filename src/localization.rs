@@ -319,30 +319,42 @@ pub fn dart_string(text: &str) -> String {
     )
 }
 
+/// A text of the app in Dart: a string literal in a project with one language, else its translation by its name
+/// (lot 4d), `AppLocalizations.of(context)!.selectLocation`, or a call with its variables' values in the order of its
+/// placeholders, `AppLocalizations.of(context)!.hello(user.name.toString())`.
 pub fn expression(p: &Project, text: &str) -> String {
     let n = &crate::codegen::Names::STANDARD;
-    let fallback = crate::custom::string_dart(text, p);
+    let literal = || crate::custom::string_dart(text, p);
     if codes(p).len() == 1 && crate::settings::rows(p, "lang.translations").is_empty() {
-        return fallback;
+        return literal();
     }
     if text.is_empty() || crate::custom::decode(text).is_some() {
-        return fallback;
+        return literal();
     }
-    if !sources(p).iter().any(|s| s.text == text) {
-        return fallback;
+    let texts = sources(p);
+    if !texts.iter().any(|s| s.text == text) {
+        return literal();
     }
-    let mut vars = vec![];
-    for name in variables(text) {
-        let expression =
-            crate::custom::value_dart(&format!("{{{{{name}}}}}"), &Default::default(), p);
-        vars.push(format!("{}: ({expression}).toString()", dart_string(&name)));
+    let Some(name) = names_of(&texts).remove(&key(text)) else { return literal() };
+    let placeholders = standard_placeholders(text);
+    if placeholders.is_empty() {
+        return format!("{}.of(context)!.{name}", n.localizations);
     }
-    format!(
-        "{localizations}.of(context).getText({}, fallback: {fallback}, variables: {{{}}})",
-        dart_string(&key(text)),
-        vars.join(", "),
-        localizations = n.localizations,
-    )
+    let args: Vec<String> = placeholders.iter().map(|(variable, _)| {
+        let value = crate::custom::value_dart(&format!("{{{{{variable}}}}}"), &Default::default(), p);
+        to_string_dart(&value)
+    }).collect();
+    // The arguments are in the order of the placeholders (their names'); a build selects the values the text names in
+    // the order the text names them (crate::codegen::state_access::read_order).
+    let order = crate::codegen::read_order(&crate::custom::string_dart(text, p));
+    format!("{order}{}.of(context)!.{name}({})", n.localizations, args.join(", "))
+}
+
+/// A value as a text argument: `value.toString()`, in parentheses unless it is a name (`user.name.toString()`).
+fn to_string_dart(value: &str) -> String {
+    // A value a build selects is a name (`count`, crate::codegen::state_access).
+    let name = crate::codegen::is_build_mark(value) || !value.is_empty() && value.split('.').all(|w| !w.is_empty() && w.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$') && !w.starts_with(|c: char| c.is_ascii_digit()));
+    if name { format!("{value}.toString()") } else { format!("({value}).toString()") }
 }
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
@@ -387,9 +399,21 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
 /// in lowerCamelCase (`selectLocation` for « Select Location »), unique in the project. It names the text in the .arb
 /// files and in `AppLocalizations` (`AppLocalizations.of(context)!.selectLocation`).
 pub fn standard_names(p: &Project) -> BTreeMap<String, String> {
+    names_of(&sources(p))
+}
+
+/// The project's text whose name (`standard_names`) is `name`.
+pub fn text_named(p: &Project, name: &str) -> Option<String> {
+    let texts = sources(p);
+    let key = names_of(&texts).into_iter().find_map(|(key, n)| (n == name).then_some(key))?;
+    texts.into_iter().find(|s| s.key == key).map(|s| s.text)
+}
+
+/// `standard_names` of the project's texts (`sources`).
+fn names_of(texts: &[SourceText]) -> BTreeMap<String, String> {
     let mut taken = BTreeSet::new();
     let mut out = BTreeMap::new();
-    for source in sources(p) {
+    for source in texts {
         let base = text_name(&source.text);
         let mut name = base.clone();
         let mut n = 2;
@@ -397,7 +421,7 @@ pub fn standard_names(p: &Project) -> BTreeMap<String, String> {
             name = format!("{base}{n}");
             n += 1;
         }
-        out.insert(source.key, name);
+        out.insert(source.key.clone(), name);
     }
     out
 }
@@ -693,7 +717,7 @@ mod tests {
         // Text must be in the inventory to generate localization; repeated tokens use a single binding.
         p.pages[0].root.children.push(Node::new(Kind::Text).with(|props|*props.text_mut()="Hello {{name}} {{name}}".into()));
         let code = expression(&p,"Hello {{name}} {{name}}");
-        assert_eq!(code.matches("'name':").count(),1);
+        assert_eq!(code.matches(".toString()").count(),1,"{code}");
         let unknown = sources.iter().find(|s|s.text.contains("bookingCode")).unwrap();
         assert_eq!(undefined_variables(&p,unknown),["bookingCode"]);
         p.pages[0].state.push(Variable::new("bookingCode",VarType::String,"AB12"));

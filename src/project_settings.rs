@@ -2533,7 +2533,7 @@ mod tests {
         second_page.nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
         p.pages.push(second_page);
         crate::localization::set_translation(&mut p,&crate::localization::key("Home"),"fr","Accueil".into());
-        assert!(crate::codegen::main_file(&p).text.contains(&format!("AppLocalizations.of(context).getText('{}'",crate::localization::key("Home"))));
+        assert!(crate::codegen::main_file(&p).text.contains(&format!("AppLocalizations.of(context)!.{}",crate::localization::standard_names(&p)[&crate::localization::key("Home")])));
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/project-setup-project.json");
         std::fs::write(path, serde_json::to_string_pretty(&p).unwrap()).unwrap();
         let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Request camera".into());

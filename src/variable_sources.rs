@@ -1027,7 +1027,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             format!("(_values[{}] ?? {})", q(&b.name), crate::codegen::state_literal(ty, default_value(ty)))
         }
         Source::WidgetFocus => format!("(_focus[{}]?.hasFocus ?? false)", q(&b.name)),
-        Source::Internationalization => names.apply("«localizations».of(context).languageCode"),
+        Source::Internationalization => names.apply("«localizations».of(context)!.localeName"),
         Source::RemoteConfig => {
             let ty = project.remote_config.iter().find(|v| v.name == b.name).map(|v| v.ty).unwrap_or(String);
             format!("{variable_services}.remote{}({})", match ty { Integer => "Int", Double => "Double", Boolean => "Bool", DataType => "Json", _ => "String" }, q(&b.name), variable_services = names.variable_services)

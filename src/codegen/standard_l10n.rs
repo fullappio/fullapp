@@ -1,12 +1,13 @@
-//! The translations in the standard style (lot 4d, PLAN_CODE_PROPRE.md phase 4).
+//! The translations of the person's custom code (lot 4d, PLAN_CODE_PROPRE.md phases 4 and 6c).
 //!
-//! The generator writes a translated text as FlutterFlow's code does, `AppLocalizations.of(context).getText('txt_…',
-//! fallback: '…', variables: {…})` (crate::localization::expression), which the canvas also reads
-//! (crate::layout::forms::dart_shown). In the standard style the texts are Flutter's localizations: `flutter
-//! gen-l10n` makes `AppLocalizations` from the .arb files (crate::localization::standard_files), and this step of
-//! `standard::finish` says each text by its name: `AppLocalizations.of(context)!.selectLocation`, a text with
-//! variables a call, `AppLocalizations.of(context)!.hello(userName)`. The language chosen while the app runs is
-//! `AppLanguage` (lib/core/internationalization.dart): `AppLocalizations.localeNotifier` → `AppLanguage.localeNotifier`.
+//! The texts are Flutter's localizations: `flutter gen-l10n` makes `AppLocalizations` from the .arb files
+//! (crate::localization::standard_files). The generator says each text by its name
+//! (crate::localization::expression): `AppLocalizations.of(context)!.selectLocation`, a text with variables a call,
+//! `AppLocalizations.of(context)!.hello(userName)`; the language chosen while the app runs is `AppLanguage`
+//! (lib/core/internationalization.dart). The custom code written with FlutterFlow's localizations
+//! (`FFLocalizations.of(context).getText('txt_…', …)`, `AppLocalizations.of(context).getText(…)` once
+//! `standard::custom_code` renamed it) is said the same way by this step of `standard::finish`, over the person's code
+//! only; and every file that reads the texts imports what gen-l10n makes.
 
 use super::standard::{parts, Part};
 use super::*;
@@ -165,15 +166,15 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
     out
 }
 
-/// The standard style's translations over the export (a step of `standard::finish`): each text by its name, the
-/// language's members `AppLanguage`'s; a file that reads the texts imports what gen-l10n makes.
+/// The translations of the custom code, each text by its name and the language's members `AppLanguage`'s; a file that
+/// reads the texts imports what gen-l10n makes (a step of `standard::finish`).
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
     let class = Names::STANDARD.localizations;
     let names = crate::localization::standard_names(project);
     let texts: BTreeMap<String, String> = crate::localization::sources(project).into_iter().map(|s| (s.key, s.text)).collect();
     let import = "import '/l10n/app_localizations.dart';\n";
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && f.path.starts_with("lib/")) {
-        file.text = rewrite(&file.text, class, &names, &texts);
+        if file.path.starts_with("lib/custom_code/") { file.text = rewrite(&file.text, class, &names, &texts); }
         let uses = parts(&file.text).into_iter().any(|(r, p)| matches!(p, Part::Code | Part::Interpolation) && file.text[r].contains(&format!("{class}.")));
         if uses && !file.text.contains(import) {
             file.text = match file.text.find("import 'package:flutter/material.dart';\n") {

@@ -380,14 +380,16 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
 
 /// A list of string literals (`['a', 'b'].toList()`, `[ChipData('a'), …]`): each literal, or `None` when one is an
 /// expression (a variable).
-/// A text of the code as the app shows it: a literal, or a translated one (`AppLocalizations.of(context).getText('<key>',
-/// fallback: '<text>', …)`, a project with languages) in the language the canvas shows. The translated ones were read as
-/// their key (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
+/// A text of the code as the app shows it: a literal, or a translated one (`AppLocalizations.of(context)!.<name>`, a
+/// project with languages, crate::localization::expression) in the language the canvas shows: the project's text of
+/// that name, as the literal a project with one language would write. The translated ones were read as their key
+/// (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
 pub fn dart_shown(project: &crate::model::Project, v: &str) -> Option<String> {
     let n = &crate::codegen::Names::STANDARD;
-    if let Some(call) = v.trim().strip_prefix(&n.apply("«localizations».of(context).")) {
-        let d = Dart::parse(call).filter(|d| d.name == "getText")?;
-        return d.get("fallback").and_then(dart_string).map(|text| crate::localization::preview_text(project, &text));
+    if let Some(member) = v.trim().strip_prefix(&n.apply("«localizations».of(context)!.")) {
+        let name = member.split_once('(').map_or(member, |(name, _)| name);
+        let text = crate::localization::text_named(project, name)?;
+        return dart_string(&crate::custom::string_dart(&text, project)).map(|text| crate::localization::preview_text(project, &text));
     }
     dart_string(v)
 }
