@@ -132,7 +132,7 @@ class _Onboard00WidgetState extends State<Onboard00Widget> {
                       scrollDirection: Axis.horizontal,
                       children:
                         (() {
-                          final items613 = (((() { final dynamic v_appBoard = FFAppState().appBoard; return ((List.of(((((v_appBoard) as List? ?? const []).where((e) => (((((e as Map?)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as Map?)?['index'])(a), ((e) => (e as Map?)?['index'])(b))))); })()) as List? ?? const []);
+                          final items613 = (((() { final dynamic v_appBoard = FFAppState().appBoard; return ((List.of(((((v_appBoard) as List? ?? const []).where((e) => (((((e as dynamic)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['index'])(a), ((e) => (e as dynamic)?['index'])(b))))); })()) as List? ?? const []);
                           return List<Widget>.generate(items613.length, (appOnBoardIndex) {
                             final appOnBoard = items613[appOnBoardIndex];
                             return [

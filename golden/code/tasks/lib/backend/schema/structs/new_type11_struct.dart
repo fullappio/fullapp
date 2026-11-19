@@ -18,4 +18,6 @@ class NewType11Struct {
   Map<String, dynamic> toMap() => {
         'name': _name,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

@@ -82,6 +82,8 @@ class _IndexWidgetState extends State<IndexWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool mainView = false;
+
   @override
   void initState() {
     super.initState();

@@ -72,4 +72,6 @@ class RendezVousStruct {
         'heure': _heure,
         'notes': _notes,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

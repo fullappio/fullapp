@@ -81,6 +81,18 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool isRecordingAudio = false;
+  bool isDeleteAudio = false;
+  int audioCount = 0;
+  String audioPath = '';
+  List<dynamic> userClones = <dynamic>[];
+  int userClonesCount = 0;
+  bool isAudioReady = false;
+  String vocalType = '';
+  bool hasVocal = false;
+  String audioUnlock = 'false';
+  bool audioError = false;
+
   @override
   void initState() {
     super.initState();

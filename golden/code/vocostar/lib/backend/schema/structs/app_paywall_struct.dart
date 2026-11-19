@@ -72,4 +72,6 @@ class AppPaywallStruct {
         'play_store_monthly_id': _playStoreMonthlyId,
         'play_store_yearly_id': _playStoreYearlyId,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

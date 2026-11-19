@@ -135,4 +135,6 @@ class AppVocalsStruct {
         'audio_text': _audioText,
         'created_at': _createdAt,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

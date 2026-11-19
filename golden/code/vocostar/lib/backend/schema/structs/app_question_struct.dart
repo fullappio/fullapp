@@ -54,4 +54,6 @@ class AppQuestionStruct {
         'image': _image,
         'question': _question,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

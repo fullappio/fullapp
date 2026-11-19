@@ -117,4 +117,6 @@ class UserMediasStruct {
         'output': _output,
         'input': _input,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

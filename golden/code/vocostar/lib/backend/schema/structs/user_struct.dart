@@ -135,4 +135,6 @@ class UserStruct {
         'customCategories': _customCategories,
         'createdAt': _createdAt,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

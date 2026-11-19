@@ -90,6 +90,16 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool isPlayVocal = false;
+  bool isSend = false;
+  bool view = false;
+  int audioCount = 0;
+  bool isRecordingAudio = false;
+  bool isDeleteAudio = false;
+  String audioPath = '';
+  bool isAudioReady = false;
+  bool audioError = false;
+
   @override
   void initState() {
     super.initState();

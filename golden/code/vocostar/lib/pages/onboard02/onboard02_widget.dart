@@ -82,6 +82,11 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  List<String> selected = <String>[];
+  int numselected = 0;
+  int numtotal = 0;
+  List<String> answer = <String>[];
+
   @override
   void initState() {
     super.initState();
@@ -158,7 +163,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                         shrinkWrap: true,
                                         scrollDirection: Axis.vertical,
                                         children: (() {
-                                          final items525 = (((() { final dynamic v_appReponse = FFAppState().appReponse; final dynamic v_item_PageView_dbwljbn6 = (appQuestion)?.toString() ?? ''; return (((v_appReponse) as List? ?? const []).where((e) => (((((v_item_PageView_dbwljbn6 as Map?)?['name']).toString() == ((e as Map?)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
+                                          final items525 = (((() { final dynamic v_appReponse = FFAppState().appReponse; final dynamic v_item_PageView_dbwljbn6 = (appQuestion)?.toString() ?? ''; return (((v_appReponse) as List? ?? const []).where((e) => (((((v_item_PageView_dbwljbn6 as dynamic)?['name']).toString() == ((e as dynamic)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
                                           return List<Widget>.generate(items525.length, (reponseIndex) {
                                             final reponse = items525[reponseIndex];
                                             return [

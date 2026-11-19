@@ -99,4 +99,6 @@ class UserVocalsStruct {
         'job': _job,
         'created_at': _createdAt,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

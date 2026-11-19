@@ -81,6 +81,8 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  String selectMenu = '';
+
   @override
   void initState() {
     super.initState();
@@ -135,7 +137,7 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                   shrinkWrap: true,
                   scrollDirection: Axis.horizontal,
                   children: (() {
-                    final items560 = (((() { final dynamic v_appCategory = FFAppState().appCategory; return ((List.of(((((v_appCategory) as List? ?? const []).where((e) => (((((e as Map?)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as Map?)?['menu_index'])(a), ((e) => (e as Map?)?['menu_index'])(b))))); })()) as List? ?? const []);
+                    final items560 = (((() { final dynamic v_appMenu = FFAppState().appMenu; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
                     return List<Widget>.generate(items560.length, (menuIndex) {
                       final menu = items560[menuIndex];
                       return [
@@ -181,7 +183,7 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                               shrinkWrap: true,
                               scrollDirection: Axis.vertical,
                               children: (() {
-                                final items563 = (((() { final dynamic v_appUserMedias = FFAppState().appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as Map?)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                                final items563 = (((() { final dynamic v_appUserMedias = FFAppState().appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
                                 return List<Widget>.generate(items563.length, (getUserMediaIndex) {
                                   final getUserMedia = items563[getUserMediaIndex];
                                   return [

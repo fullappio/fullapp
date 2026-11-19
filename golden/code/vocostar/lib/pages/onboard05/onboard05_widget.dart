@@ -82,6 +82,10 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool ready = false;
+  int load = 0;
+  bool view = false;
+
   @override
   void initState() {
     super.initState();

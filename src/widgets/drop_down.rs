@@ -280,7 +280,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let multi_changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "vals");
     let multi_actions = multi_changed.lines().count() > 1;
     let mut c = Call::new("FlutterFlowDropDown<String>")
-        .arg("options", options::options_code(g, p, &options::written(g, p)))
+        .arg("options", options::options_code(g, p, &written(g, p)))
         .arg_callback("onChanged", head, body)
         .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())
         .arg("hintText", g.bound_text(p, "hint", p.hint()))
@@ -512,6 +512,15 @@ mod tests {
 /// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×
 /// height, icon size, 24))` › `Row(min)` › the picked option or the hint, `DefaultTextStyle` of the text style, the
 /// hint in `hintColor`). A hint makes the field non-empty (`isEmpty` false): no decoration hint.
+/// The options as written (`options::written`); with Add Option Labels the values are keys, written as they are (the
+/// labels are the translated texts: VocoStar's « fr » for « French »).
+fn written(g: &Gen, p: &crate::model::WidgetProps) -> Vec<String> {
+    if p.spec.get("option_labels").is_some_and(|v| v == "true") {
+        return p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| crate::codegen::state_literal(crate::model::VarType::String, o))).collect();
+    }
+    options::written(g, p)
+}
+
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::forms::{self as f, Dart, Field, FieldBorder};

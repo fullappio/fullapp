@@ -90,6 +90,14 @@ class _UserRecordTextWidgetState extends State<UserRecordTextWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool isPlayVocal = false;
+  bool isSend = false;
+  bool view = false;
+  String text = '';
+  int textCredits = 0;
+  int textCount = 0;
+  int textLength = 0;
+
   @override
   void initState() {
     super.initState();
@@ -160,7 +168,7 @@ class _UserRecordTextWidgetState extends State<UserRecordTextWidget> {
                   alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
                     FlutterFlowDropDown<String>(
-                      options: [FFLocalizations.of(context).getText('txt_cb9d8d82dc6a6857', fallback: 'Option 1', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8e82dc6a6a0a', fallback: 'Option 2', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8f82dc6a6bbd', fallback: 'Option 3', variables: {})],
+                      options: ['ar', 'zh', 'da', 'nl', 'en', 'fi', 'fr', 'de', 'el', 'he', 'hi', 'it', 'ja', 'ko', 'ms', 'no', 'pl', 'pt', 'ru', 'es', 'sw', 'sv', 'tr'],
                       onChanged: (val) async {
 safeSetState(() { _ffValues['469'] = val; });
 },
@@ -172,6 +180,7 @@ safeSetState(() { _ffValues['469'] = val; });
                       borderWidth: 0.0,
                       margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                       icon: Icon(Icons.keyboard_arrow_down_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
+                      optionLabels: [FFLocalizations.of(context).getText('txt_b884fa76bfc55429', fallback: 'Arabic', variables: {}), FFLocalizations.of(context).getText('txt_0e44968489e076a8', fallback: 'Chinese', variables: {}), FFLocalizations.of(context).getText('txt_d9c21e5f60d6bdd8', fallback: 'Danish', variables: {}), FFLocalizations.of(context).getText('txt_95d56e58f816d211', fallback: 'Dutch', variables: {}), FFLocalizations.of(context).getText('txt_4caed5b7a7e5d89b', fallback: 'English', variables: {}), FFLocalizations.of(context).getText('txt_c98b103772de63f4', fallback: 'Finnish', variables: {}), FFLocalizations.of(context).getText('txt_75a27f43413e02c5', fallback: 'French', variables: {}), FFLocalizations.of(context).getText('txt_63e71d20d1eaca93', fallback: 'German', variables: {}), FFLocalizations.of(context).getText('txt_cf00d48fd5953a03', fallback: 'Greek', variables: {}), FFLocalizations.of(context).getText('txt_6b61f8abf89586be', fallback: 'Hebrew', variables: {}), FFLocalizations.of(context).getText('txt_b6b268120592dc53', fallback: 'Hindi', variables: {}), FFLocalizations.of(context).getText('txt_d48cc52117f4d68b', fallback: 'Italian', variables: {}), FFLocalizations.of(context).getText('txt_dd35b688281b6dea', fallback: 'Japanese', variables: {}), FFLocalizations.of(context).getText('txt_94d61907ee22a8c1', fallback: 'Korean', variables: {}), FFLocalizations.of(context).getText('txt_c7eb080b96e244df', fallback: 'Malay', variables: {}), FFLocalizations.of(context).getText('txt_e0a782a8be8e018b', fallback: 'Norwegian', variables: {}), FFLocalizations.of(context).getText('txt_03f49e598ffb11cc', fallback: 'Polish', variables: {}), FFLocalizations.of(context).getText('txt_cf932840a69dbb7c', fallback: 'Portuguese', variables: {}), FFLocalizations.of(context).getText('txt_a30c12014e955946', fallback: 'Russian', variables: {}), FFLocalizations.of(context).getText('txt_f1868dc19e3917bb', fallback: 'Spanish', variables: {}), FFLocalizations.of(context).getText('txt_be90de083557ef3e', fallback: 'Swahili', variables: {}), FFLocalizations.of(context).getText('txt_ae185e6af80ec81e', fallback: 'Swedish', variables: {}), FFLocalizations.of(context).getText('txt_9d2d00982edafabb', fallback: 'Turkish', variables: {})],
                       textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                     ),
                 ),

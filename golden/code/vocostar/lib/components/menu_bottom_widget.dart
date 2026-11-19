@@ -33,6 +33,7 @@ class MenuBottomWidget extends StatefulWidget {
 }
 
 class _MenuBottomWidgetState extends State<MenuBottomWidget> {
+  List<dynamic> userVocalsReplay = <dynamic>[];
   final Map<String, dynamic> _ffValues = {'242': true};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};

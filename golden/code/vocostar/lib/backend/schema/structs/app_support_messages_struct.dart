@@ -45,4 +45,6 @@ class AppSupportMessagesStruct {
         'author_type': _authorType,
         'created_at': _createdAt,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

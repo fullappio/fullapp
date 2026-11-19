@@ -83,6 +83,10 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  List<String> selected = <String>[];
+  int numselected = 0;
+  int numtotal = 0;
+
   @override
   void initState() {
     super.initState();

@@ -45,4 +45,6 @@ class AppointmentStruct {
         'time': _time,
         'mode': _mode,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

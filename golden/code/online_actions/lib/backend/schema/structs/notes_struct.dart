@@ -27,4 +27,6 @@ class NotesStruct {
         'id': _id,
         'title': _title,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

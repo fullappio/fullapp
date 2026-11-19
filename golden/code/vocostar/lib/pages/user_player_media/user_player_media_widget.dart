@@ -89,6 +89,17 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  List<dynamic> userListVocal = <dynamic>[];
+  int mediaindex = 0;
+  bool player = false;
+  double progressUpdate = 0.0;
+  String timePosition = '';
+  String timeTotal = '';
+  String currentMediaName = '';
+  String currentMediaImage = 'false';
+  String currentMedia = '';
+  dynamic selectMedia = null;
+
   @override
   void initState() {
     super.initState();

@@ -45,4 +45,6 @@ class DoctorStruct {
         'address': _address,
         'fee': _fee,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

@@ -81,6 +81,8 @@ class _SettingsTicketWidgetState extends State<SettingsTicketWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  String messageText = '';
+
   @override
   void initState() {
     super.initState();

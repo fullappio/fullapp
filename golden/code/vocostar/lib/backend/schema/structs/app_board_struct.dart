@@ -54,4 +54,6 @@ class AppBoardStruct {
         'space': _space,
         'image': _image,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

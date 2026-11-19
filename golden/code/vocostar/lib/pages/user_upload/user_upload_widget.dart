@@ -87,6 +87,8 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  double progress = 0.0;
+
   @override
   void initState() {
     super.initState();

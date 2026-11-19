@@ -99,4 +99,6 @@ class AppCategoryStruct {
         'extra': _extra,
         'app_page': _appPage,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

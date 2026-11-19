@@ -26,10 +26,6 @@ pub(super) fn options_code(g: &Gen, p: &WidgetProps, written: &[String]) -> Stri
 /// The written options as Dart texts (each one translated when it has translations), or the variable set on one
 /// (its ⚙, "option_0", "option_1"…).
 pub(super) fn written(g: &Gen, p: &WidgetProps) -> Vec<String> {
-    // Values with labels (a DropDown's Add Option Labels) are keys: written as they are, the labels translated.
-    if p.spec.get("option_labels").is_some_and(|v| v == "true") {
-        return p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| crate::codegen::state_literal(crate::model::VarType::String, o))).collect();
-    }
     p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
 }
 

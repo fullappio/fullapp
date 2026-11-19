@@ -90,6 +90,14 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  int videoCount = 0;
+  bool isRecordingVideo = false;
+  bool isSwitchCamera = false;
+  bool isDeleteVideo = false;
+  String videoPath = '';
+  bool isVideoReady = false;
+  bool videoError = false;
+
   @override
   void initState() {
     super.initState();
