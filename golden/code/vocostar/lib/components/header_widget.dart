@@ -122,7 +122,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
-                            Icon(IconData(0xe801, fontFamily: 'MyFlutterApp'), color: FlutterFlowTheme.of(context).tertiary, size: 35.0),
+                            Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: FlutterFlowTheme.of(context).tertiary, size: 35.0),
                           ),
                         ],
                       ),
