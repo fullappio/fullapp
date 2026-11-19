@@ -1,4 +1,4 @@
-# Ce qui reste · 18 novembre 2026
+# Ce qui reste · 19 novembre 2026
 
 Tout ce que l'inventaire du programme original contient ([INVENTORY.md](INVENTORY.md) : 94 actions, 87 modules) est
 dans la reconstruction, sauf ce qui est listé ici. « Présent » ne veut pas dire « identique à 100 % » : ce qui a été
@@ -44,7 +44,16 @@ contenu de l'effet (icônes, images, dessin propre des widgets, graphiques : tou
 le widget Blur floute son enfant et, en mode Backdrop, ce qui est derrière lui ; les images décodées ne sont plus
 gardées en double.
 
-Plus rien dans cette section.
+Reste (relevé le 19/11 sur VocoStar, import d'une archive FlutterFlow, `flowcraft-studio --import`) :
+
+- **Actions que l'import ne lit pas encore** : 115 dans VocoStar, comptées dans le compte rendu de l'import
+  (« N actions (M left out) ») : déclencheurs autres que On Tap, On Double Tap et On Long Press, branches
+  conditionnelles, et types d'action que la lecture des actions de `src/ff_import.rs` ne connaît pas. L'éditeur et l'export les gèrent tous
+  (94 actions) ; seule leur lecture depuis l'archive manque.
+- **Messages traduits non importés** : textes des demandes d'autorisation (caméra, micro…), messages prédéfinis de
+  connexion et d'envoi de fichiers.
+- **Authentification personnalisée dans les appels d'API** : VocoStar signe ses appels avec le jeton de son propre
+  système de connexion ; l'import ne le relie pas, l'app exportée envoie un jeton vide.
 
 ## 3. À vérifier dans l'original (valeurs estimées)
 

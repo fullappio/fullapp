@@ -1033,8 +1033,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
     avec sa propre étape de format.
 - ☑ `Gen::widget()`, `extra_widget()` et la table `spec` sont supprimés : l'export passe uniquement par le registre
   (chantier G, fusion 75c4ab3). ◐ Le struct `Props` commun est allégé (format 5 : chaque widget ne garde que les
-  champs de son type ; widget 6–10 Ko → 2–4 Ko en mémoire ; medica 2 356 → 977 Ko sur disque) ; son remplacement par
-  des props par type est en cours (chantier H).
+  champs de son type ; widget 6–10 Ko → 2–4 Ko en mémoire ; medica 2 356 → 977 Ko sur disque). ☑ Le struct `Props`
+  commun est supprimé : chaque widget porte les props de son type (`model::WidgetProps`, accesseurs typés
+  `p.text()`, `p.text_mut()`… ; chantier H, `docs/phase4/props_par_type.md`).
 - ☑ `codegen.rs` ne garde que l'assemblage des fichiers, découpé en `src/codegen/` (14 modules, −5 223 lignes ;
   chantier G).
 - Portes : T1 à T5 après chaque famille.
@@ -1542,7 +1543,10 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   à part changerait le Dart exporté et l'éloignerait de l'original).
 - ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
   (le code personnalisé va dans `lib/custom_code/`) (fusion 66642d6).
-- ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
+- ◐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
+  **Décidé le 19/11 : gardés** tant que le passage T7 des demandes 21 à 24 n'a pas montré que les outils Dart
+  suffisent à l'agent ; ils sont dits « Deprecated ». Le banc T7 consomme le compte de la personne : il ne se lance
+  qu'avec son accord.
 - ☑ Mise à jour de MECHANICS.md (section « The rebuild as it stands… 18 November 2026 »), INVENTORY.md,
   RESTE_A_FAIRE.md (ne garde que l'impossible hors ligne et ce qui reste au canevas, traité par le chantier K) et
   mechanics.json (chantier I, fusion 98f1c37).
@@ -1575,6 +1579,29 @@ deuxième semaine.
 | Le texte Skia ne correspond pas à Flutter | Vérification en tout début de phase 5 sur le banc T6, avant de porter la mise en page |
 | Le sous-ensemble Dart est trop limité pour l'IA | Banc T7 dès le début de la phase 6 ; élargir le sous-ensemble selon les échecs mesurés |
 | La migration traîne et deux systèmes coexistent trop longtemps | Liste de suppression par widget ; chaque famille terminée retire l'ancien code |
+
+## État au 19/11/2026
+
+Tous les chantiers sont fusionnés dans `main` (e90d7c2) ; il ne reste ni branche ni worktree.
+
+| chantier | ce qu'il a fait |
+|---|---|
+| H · props par type | Le struct `Props` commun est supprimé ; chaque widget porte les props de son type (`model::WidgetProps`). |
+| J · vrais projets | medica et travel_app ouverts dans l'éditeur et comparés à l'app Flutter exportée ; **banc des pages** (`golden/pages/`, README) : chaque page des vrais projets dessinée par l'app et par le canevas, sur un iPhone et un Android ; règle des médias `media::local_path` (chemin absolu, puis relatif au fichier du projet, puis nom dans `<projet>.media/`). |
+| K · reste du canevas | Effets Blur, Saturate, Shimmer, Tint, perspective, Swipeable Stack, incohérences trouvées par la documentation (RESTE_A_FAIRE.md §2). |
+| L · Rive et flou | Dessin Rive complet en Rust (`src/rive_paint/`, Yoga de rive_common par `build.rs`), mesuré contre le runtime Dart sur 286 cas ; flou exact des calques et du Backdrop. |
+| M · chasse aux bugs | Export, panneaux, agent, MCP, fichiers : une quarantaine de bugs, chacun avec sa cause, son correctif, son test, comparé à FlutterFlow (`docs/chasse_bugs/RAPPORT.md` §1–6) ; dialogues de fichiers sans fenêtre sous les tests (`src/file_dialog.rs`) ; dossier et IDE ouverts sur chaque système. |
+| N · canevas et interactions | Balayage des 91 widgets (dépôt, sélection, réglages, annuler / rétablir, aperçu : `src/canvas_sweep.rs`, `src/preview_sweep.rs`) ; une vingtaine de bugs du canevas et de l'aperçu ; VocoStar refait depuis l'archive FlutterFlow, exporté qui compile et à 100 % des boîtes au banc des pages ; import des listes calculées, des appels d'API, de l'état des pages et des langues (7 langues, 226 traductions, `.arb` à l'export) (`docs/chasse_bugs/RAPPORT.md` §7). |
+
+Portes sur `main` (e90d7c2) : `cargo build` 34 avertissements ; `cargo test` 1249 réussis, 0 échec ; T4 110/110 ;
+T5 OK ; T6 boîtes 1018/1018 ; banc des pages : boîtes 100 % sur les 11 projets. Les références d'images (T6, banc des
+pages) sont refaites sur le Mac, seule référence de pixels.
+
+Reste, hors bugs (RESTE_A_FAIRE.md §2) : les actions que l'import FlutterFlow ne lit pas encore (115 dans VocoStar,
+comptées dans le compte rendu de l'import : déclencheurs autres que les taps, branches conditionnelles, types
+d'action non lus), les messages traduits d'autorisation, de connexion et d'envoi de fichiers, le jeton d'une
+authentification personnalisée dans les appels d'API ; les captures de l'original à faire sur le Mac
+(`docs/chasse_bugs/RAPPORT.md` §6) ; le passage T7 des demandes 21 à 24 (avec l'accord de la personne).
 
 ## Critères de fin
 

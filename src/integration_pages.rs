@@ -1274,11 +1274,21 @@ mod tests {
                 );
                 std::thread::sleep(std::time::Duration::from_millis(10));
             };
+            // On macOS (BSD) an accepted socket keeps the listener's non-blocking mode, unlike Linux: a read before the
+            // request arrived failed with WouldBlock (the test failed now and then on the Mac only).
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(std::time::Duration::from_secs(30)))
                 .unwrap();
             let mut buffer = [0; 8192];
-            let length = stream.read(&mut buffer).unwrap();
+            let mut length = 0;
+            while !buffer[..length].windows(4).any(|w| w == b"\r\n\r\n") && length < buffer.len() {
+                let read = stream.read(&mut buffer[length..]).unwrap();
+                if read == 0 {
+                    break;
+                }
+                length += read;
+            }
             let headers = String::from_utf8_lossy(&buffer[..length]).to_lowercase();
             assert!(headers.starts_with("get /rest/v1/ "));
             assert!(headers.contains("apikey: development-key"));

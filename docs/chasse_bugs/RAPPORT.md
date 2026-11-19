@@ -117,3 +117,35 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 5. Vérifier sur macOS que `panel_monkey_tests::every_left_tab_survives_odd_input` passe (R8).
 6. Dans FF, un composant dont un bouton est en pleine largeur, posé dans une Row : avertissement dans l'éditeur ? page
    vide à l'exécution comme medica ?
+
+## 7. Canevas, aperçu et vrais projets (branche `chasse-bugs-canevas`, chantier N, 18-19/11)
+
+Balayage des 91 widgets (`src/canvas_sweep.rs` : dépôt sur chaque parent, sélection, réglages, annuler / rétablir ;
+`src/preview_sweep.rs` : chaque widget dans l'aperçu) et banc des pages sur les 11 projets. Chaque correction a son
+test ; le détail est dans le message du commit cité.
+
+| Où | Bug | Correctif (commit) |
+|---|---|---|
+| Panneaux ConditionalBuilder, ChoiceChips | Dessiner le panneau d'un widget neuf modifiait le projet (étape d'annulation fantôme). | N'écrit qu'une fois modifié (`700be1e`) |
+| Icon, Text | Une taille de 100000 faisait paniquer egui (glyphe plus large que l'atlas). | Taille dessinée bornée (`700be1e`) |
+| PageView, FlippableCard | Remplis dans une Column non bornée, pages placées à NaN. | Positions finies ; boîtes NaN retirées sans changer la peinture (`700be1e`, `f123ed9`) |
+| Dépôt | Un dépôt sur un Container déjà plein était surligné puis refusé. | Va au premier ancêtre qui accepte le widget (`700be1e`) |
+| Arbre | Déplacer, envelopper, retirer ou ⌥↑↓ un onglet, une page de PageView, un emplacement de composant ou une cellule cassait la structure. | Opérations refusées ou faites sur le bon niveau (`700be1e`) |
+| Aperçu | Le tap allait au parent (Button dans un Container cliquable, PageView, Carousel). | Le widget le plus profond reçoit le tap (`440a46c`) |
+| Aperçu | Une page qui navigue vers elle-même au chargement figeait l'éditeur (tiny.json › Page2). | La suite de la file attend l'image suivante (`440a46c`) |
+| Aperçu | Transition de navigation sur fond noir. | La page quittée reste dessinée dessous, comme Flutter (`c67d1ad`) |
+| Composants | Un cycle indirect (A contient B qui montre A) était accepté : l'app exportée se construisait sans fin. | Refusé au dépôt, au collage et dans le panneau (`fdcec5d`) |
+| Calendar | Months Shown 100000 construisait 100000 mois (20 Go). | Au plus trois ans dessinés, l'export garde la valeur (`f123ed9`) |
+| Enregistrement d'un projet importé | Le format 5 perdait les listes générées et les valeurs UI Builder des champs liés. | Ces marques sont gardées (`2b24cb1`) |
+| Image importée sans chemin | Remplacée par la photo d'exemple dans le builder. | Rien n'est dessiné, comme FlutterFlow (`2b24cb1`) |
+| Expandable | La place de l'icône était réservée sans la dessiner. | Chevron dessiné (`f367221`) |
+| Polices d'icônes | Perdues quand le projet change de dossier ou de machine. | Lues par `media::local_path` (`f367221`) |
+| Export d'un composant | Entier ou Booléen passé à un paramètre texte ; visibilité sur un paramètre Booléen ; google_sign_in 7 incompatible. | `.toString()`, `(widget.job ?? false)`, `^6.2.1` : VocoStar compile (`80897a8`) |
+| Tests | `a_bound_span_shows_its_variables` instable : ids écrits à la main rencontrés par le compteur global. | En test, le compteur part de 2³² (`80897a8`) |
+| Chemins Lottie / Rive | Un chemin « assets/… » de FlutterFlow était réécrit selon le disque. | Gardé tel quel (`0f44cd6`) |
+| Banc des pages | La copie du projet gardait des actions que FlutterFlow ne sait pas générer (tiny). | Retirées de la copie (`f331633`) |
+| Import FlutterFlow (VocoStar) | Listes calculées, appels d'API, état des pages et des composants, actions des instances, langues et traductions ignorés ; une variable renommée lue sous son ancien nom ; une liste vide montrait son modèle ; lire un champ d'une liste de structures plantait l'app. | Importés et exportés ; variable lue par sa clé ; liste vide sans enfants ; `operator []` des structures (`1672add`, `840ae9b`, `a71ae5d`, `47d758c`) |
+| Menus, radios, cases, puces d'un projet traduit | Montraient la clé `txt_…` ou rien ; un menu montrait sa valeur au lieu de son libellé. | Texte dans la langue affichée, libellé du choix (`840ae9b`, `47d758c`) |
+
+Résultat : 1249 tests, T6 1018/1018 boîtes, banc des pages 100 % des boîtes sur les 11 projets (VocoStar 540/540).
+Ce qui reste de l'import est dans RESTE_A_FAIRE.md §2.
