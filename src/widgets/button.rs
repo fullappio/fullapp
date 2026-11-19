@@ -334,11 +334,11 @@ fn options(g: &Gen, n: &Node) -> Call {
         // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
         .arg("iconPadding", edge(&b.icon_padding))
         .arg_if(b.icon_trailing, "iconAlignment", || "IconAlignment.end".into())
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledTextColor", || color(&b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverTextColor", || color(&b.hover_text_color))
-        .arg_if(b.hover_style && b.hover_border_color != ColorRef::None, "hoverBorderSide", || format!("BorderSide(color: {}, width: 1.0)", color(&b.hover_border_color)));
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledTextColor", || color(g.names, &b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverTextColor", || color(g.names, &b.hover_text_color))
+        .arg_if(b.hover_style && b.hover_border_color != ColorRef::None, "hoverBorderSide", || format!("BorderSide(color: {}, width: 1.0)", color(g.names, &b.hover_border_color)));
     if let Some(e) = b.hover_elevation.filter(|_| b.hover_style) {
         o = o.arg("hoverElevation", format!("{e:.1}"));
     }
@@ -380,7 +380,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
         let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
     }
-    format!("{}.override(color: {}{extra})", style(p.style()), g.bound_color(p, "color", p.color()))
+    format!("{}.override(color: {}{extra})", style(g.names, p.style()), g.bound_color(p, "color", p.color()))
 }
 
 /// FFButtonWidget's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:

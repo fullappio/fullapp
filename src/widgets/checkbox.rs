@@ -181,7 +181,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body)
         .arg("activeColor", active.clone())
-        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
+        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
         .arg("checkColor", g.bound_color(p, "check_color", &f.check_color))
         .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
         .arg("shape", shape)
@@ -202,7 +202,7 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
             .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
             .arg_if(f.circular_check, "checkboxShape", || "const CircleBorder()".to_string())
             .arg("visualDensity", density(f))
-            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
+            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
     })
 }
 

@@ -328,7 +328,7 @@ fn arguments_map(c: &ActionCall, params: &[Parameter], p: &Project, ind: &str) -
     let entries: Vec<String> = params
         .iter()
         .filter(|a| !a.nullable || !c.get(&format!("arg:{}", a.name)).trim().is_empty())
-        .map(|a| format!("{ind}  {}: {},", dart_str(&a.name), value(c, &format!("arg:{}", a.name), a, p)))
+        .map(|a| format!("{ind}  {}: {},", dart_str(crate::codegen::Names::of(p), &a.name), value(c, &format!("arg:{}", a.name), a, p)))
         .collect();
     if entries.is_empty() { "{}".into() } else { format!("{{\n{}\n{ind}}}", entries.join("\n")) }
 }
@@ -389,10 +389,11 @@ fn block_call(name: &str, data: Option<&str>) -> String {
 
 /// The Dart of an action of this module (and of an API Call of a defined call), `out` its output's name; None for the
 /// other actions.
-pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
+pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<Vec<String>> {
     if !handles(c) && c.kind != "upload_signature" {
         return None;
     }
+    let p = g.project;
     let has_out = !c.output.trim().is_empty();
     // A text value: a variable ({{name}}) itself, else the text (translated when it is one of the app's).
     let text = |key: &str| {
@@ -548,7 +549,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             vec![
                 format!("final {out} = (() {{"),
                 "  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');".into(),
-                format!("  return {} + uri.path +", dart_str(&base)),
+                format!("  return {} + uri.path +", dart_str(g.names, &base)),
                 "      (uri.hasQuery ? '?${uri.query}' : '') +".into(),
                 "      (uri.hasFragment ? '#${uri.fragment}' : '');".into(),
                 "})();".into(),
@@ -575,7 +576,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             let creates = !matches!(c.get("type"), "Add Group Members" | "Remove Group Members");
             let mut lines = vec![if has_out && creates { format!("final {out} = await {call};") } else { format!("await {call};") }];
             // Navigate to Chat Page (pool 0x6bba8…0x6bbd8): the new chat becomes the chat page's, which opens.
-            if creates && c.get("navigate") == "true" && !crate::actions::IN_ACTION_BLOCK.with(|b| b.get()) {
+            if creates && c.get("navigate") == "true" && !g.in_action_block {
                 if let Some(page) = chat_page(p) {
                     let chat = if has_out { out.to_string() } else { "null".into() };
                     lines.push(format!("FFChatManager.instance.currentChat = {chat};"));
@@ -1615,7 +1616,7 @@ mod tests {
 
     fn lines(c: &Action, p: &Project) -> String {
         let Action::Do(c) = c else { panic!() };
-        crate::actions::dart_lines(c, p).join("\n")
+        crate::actions::dart_lines(c, &crate::codegen::Gen::new(p)).join("\n")
     }
 
     fn actions_of(p: &Project, button: u64) -> Vec<Action> {
@@ -1673,11 +1674,11 @@ mod tests {
         // Without an output name the response is named after the function (in camelCase), else "edgeFunction".
         let Action::Do(mut edge) = actions[2].clone() else { panic!() };
         edge.output.clear();
-        assert!(crate::actions::dart_lines(&edge, &p).join("\n").starts_with("final _greet = await Supabase.instance.client.functions.invoke("));
+        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&p)).join("\n").starts_with("final _greet = await Supabase.instance.client.functions.invoke("));
         let mut q = p.clone();
         for f in q.custom_code.iter_mut().filter(|f| f.name == "greet") { f.name = "--".into(); }
         edge.params.insert("name".into(), "--".into());
-        assert!(crate::actions::dart_lines(&edge, &q).join("\n").starts_with("final _edgeFunction = await Supabase.instance.client.functions.invoke("));
+        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&q)).join("\n").starts_with("final _edgeFunction = await Supabase.instance.client.functions.invoke("));
         assert_eq!(rpc_functions(&p), vec![RpcFunction { name: "add_numbers".into(), args: vec![
             (Parameter { name: "a".into(), ty: "int".into(), is_list: false, nullable: false }, false),
             (Parameter { name: "b".into(), ty: "int".into(), is_list: false, nullable: true }, true),
@@ -1746,7 +1747,7 @@ mod tests {
         assert!(code.contains("String transactionId = '';") && code.contains("String razorpayPaymentId = '';"));
         // Outside an exported flow a call has its own name.
         let Action::Do(stripe) = find_call(&p, "stripe_payment") else { panic!() };
-        assert!(crate::actions::dart_lines(&stripe, &p).join("\n").starts_with("String paymentId = '';"));
+        assert!(crate::actions::dart_lines(&stripe, &crate::codegen::Gen::new(&p)).join("\n").starts_with("String paymentId = '';"));
     }
 
     fn find_call(p: &Project, kind: &str) -> Action {
@@ -1770,7 +1771,7 @@ mod tests {
         assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes(height: "), "{upload}");
         let Action::Do(mut cropped) = files[0].clone() else { panic!() };
         cropped.params.insert("crop".into(), "true".into());
-        assert!(crate::actions::dart_lines(&cropped, &p).join("\n").contains("_ffSignatures['9201']?.toPngBytes();"));
+        assert!(crate::actions::dart_lines(&cropped, &crate::codegen::Gen::new(&p)).join("\n").contains("_ffSignatures['9201']?.toPngBytes();"));
         assert!(upload.contains("final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);"));
         let all = crate::codegen::all_files(&p);
         assert!(all.iter().any(|f| f.path == "lib/backend/firebase_storage/storage.dart"));
@@ -1891,7 +1892,7 @@ mod tests {
         for call in [&c, &e, &r] {
             let mut empty = call.clone();
             empty.params.clear();
-            assert!(crate::actions::dart_lines(&empty, &p).is_empty(), "{}", call.kind);
+            assert!(crate::actions::dart_lines(&empty, &crate::codegen::Gen::new(&p)).is_empty(), "{}", call.kind);
         }
     }
 

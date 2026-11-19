@@ -373,7 +373,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let num = |key: &str, d: f64| ws::text(p, k, key).trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(d);
     let map_type = match ws::text(p, k, "map_type").as_str() { "Satellite" => "satellite", "Terrain" => "terrain", "Hybrid" => "hybrid", _ => "normal" };
-    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(s) };
+    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(g.names, s) };
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
     // Markers: the LatLng ones, coloured with the marker colour's hue.

@@ -7,21 +7,21 @@ use super::*;
 /// generateFocusBorderProps (0x1fb7e4) for FFFocusIndicator: `border:` (Border.all, or
 /// FlutterFlowStyledBorder for a dotted / dashed / dash-dotted style, 0x1fbf70), `borderRadius:` and
 /// `padding:`; unset width or colour are left out.
-pub fn focus_border_props(f: &crate::inspector::FocusBorder) -> Vec<String> {
-    focus_border_props_named(f, "border", "borderRadius", "padding")
+pub fn focus_border_props(n: &Names, f: &crate::inspector::FocusBorder) -> Vec<String> {
+    focus_border_props_named(n, f, "border", "borderRadius", "padding")
 }
 
 /// generateFocusBorderProps with its borderPropName / radiusPropName / paddingPropName.
-pub fn focus_border_props_named(f: &crate::inspector::FocusBorder, border: &str, radius: &str, padding: &str) -> Vec<String> {
+pub fn focus_border_props_named(n: &Names, f: &crate::inspector::FocusBorder, border: &str, radius: &str, padding: &str) -> Vec<String> {
     let mut side = Vec::new();
-    if f.color != ColorRef::None { side.push(format!("color: {}", color(&f.color))); }
+    if f.color != ColorRef::None { side.push(format!("color: {}", color(n, &f.color))); }
     if let Some(w) = f.width { side.push(format!("width: {}", crate::shaders::dart_double(w as f64))); }
     let mut out = Vec::new();
     if f.style.styled() {
-        let mut parts = vec![format!("side: BorderSide({})", side.join(", ")), format!("style: {}", f.style.dart())];
+        let mut parts = vec![format!("side: BorderSide({})", side.join(", ")), format!("style: {}", f.style.dart(n))];
         if let Some(l) = f.dash_length.filter(|_| f.style != crate::inspector::FocusBorderStyle::Dotted) { parts.push(format!("dashLength: {}", crate::shaders::dart_double(l as f64))); }
         if let Some(g) = f.dash_gap { parts.push(format!("dashGap: {}", crate::shaders::dart_double(g as f64))); }
-        out.push(format!("{border}: FlutterFlowStyledBorder({}),", parts.join(", ")));
+        out.push(format!("{border}: {}({}),", n.styled_border, parts.join(", ")));
     } else {
         out.push(format!("{border}: Border.all({}),", side.join(", ")));
     }
@@ -43,6 +43,17 @@ pub(crate) struct Gen<'a> {
     pub(crate) uses_state: std::cell::Cell<bool>,
     /// Imports the code written so far needs, declared where it is built (crate::dart::Call::imports).
     pub(crate) imports: std::cell::RefCell<std::collections::BTreeSet<&'static str>>,
+    /// The names of the exported code, in the project's code style.
+    pub(crate) names: &'static Names,
+    /// The page whose file is being written (the form actions reach the fields of their page).
+    pub(crate) page: Option<u64>,
+    /// The component whose file is being written (Execute Callback calls its Action parameters).
+    pub(crate) component: Option<u64>,
+    /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
+    pub(crate) in_action_block: bool,
+    /// The numbered outputs of the flow being written (crate::actions::numbered_outputs), keyed by the call's address;
+    /// None outside a flow.
+    pub(crate) output_names: Option<std::collections::HashMap<usize, String>>,
 }
 
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
@@ -54,7 +65,30 @@ pub(crate) fn scroll_controller(id: u64) -> String {
 
 impl<'a> Gen<'a> {
     pub(crate) fn new(project: &'a Project) -> Self {
-        Gen { project, out: String::new(), uses_state: Default::default(), imports: Default::default() }
+        Gen {
+            project,
+            out: String::new(),
+            uses_state: Default::default(),
+            imports: Default::default(),
+            names: Names::of(project),
+            page: None,
+            component: None,
+            in_action_block: false,
+            output_names: None,
+        }
+    }
+
+    /// A generator of its own for a part of this one's code (a callback's body): the same page or component, action
+    /// block and flow.
+    pub(crate) fn child(&self) -> Gen<'a> {
+        Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), ..Gen::new(self.project) }
+    }
+
+    /// The root of the page or component whose code is being written.
+    pub(crate) fn root(&self) -> Option<&'a Node> {
+        let project: &'a Project = self.project;
+        self.page.and_then(|id| project.page(id)).map(|p| &p.root)
+            .or_else(|| self.component.and_then(|id| project.component(id)).map(|c| &c.root))
     }
 
     pub(crate) fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
@@ -83,7 +117,7 @@ impl<'a> Gen<'a> {
     }
 
     pub(crate) fn bound_color(&self, p: &WidgetProps, key: &str, value: &ColorRef) -> String {
-        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(value))
+        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(self.names, value))
     }
 
     pub(crate) fn number<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> crate::bindings::Number<T> {
@@ -198,11 +232,11 @@ impl<'a> Gen<'a> {
             let cache_name=if query.cache.enabled&&!query.cache.name.is_empty(){format!("{:?}:{}:{}",query.kind,query.source,query.cache.name)}else{format!("{}:{:?}:{}",n.id,query.kind,query.source)};
             // A request the Refresh Database Request action refreshes: its count is part of its key (crate::action_exports).
             if crate::action_exports::targets(self.project, &["refresh_database_request"]).contains(&n.id) {
-                self.line(ind, &format!("FFBackendQuery(requestKey: '${{ffQueryRequestKey({}, {values}, this, {})}}:${{ffBackendRefreshes['{}'] ?? 0}}',",state_literal(VarType::String,&cache_name),query.cache.scope == "App Level", n.id));
+                self.line(ind, &format!("{}(requestKey: '${{{}({}, {values}, this, {})}}:${{{}['{}'] ?? 0}}',",self.names.backend_query,self.names.query_request_key,state_literal(VarType::String,&cache_name),query.cache.scope == "App Level", self.names.backend_refreshes, n.id));
             } else {
-                self.line(ind, &format!("FFBackendQuery(requestKey: ffQueryRequestKey({}, {values}, this, {}),",state_literal(VarType::String,&cache_name),query.cache.scope == "App Level"));
+                self.line(ind, &format!("{}(requestKey: {}({}, {values}, this, {}),",self.names.backend_query,self.names.query_request_key,state_literal(VarType::String,&cache_name),query.cache.scope == "App Level"));
             }
-            self.line(ind + 1, &format!("stream: (limit) => ffBackendStream('{}', {values}, limit),", n.id));
+            self.line(ind + 1, &format!("stream: (limit) => {}('{}', {values}, limit),", self.names.backend_stream, n.id));
             self.line(ind + 1, &format!("cache: {}, overrideCache: {} == true, hideIfEmpty: {}, pageSize: {}, maxItems: {},", query.cache.enabled, crate::inspector::input_dart(&query.cache.override_cache, self.project), query.hide_if_empty,
                 if query.infinite_scroll { query.effective_page_size() } else { 0 }, query.limit));
             self.line(ind + 1, &format!("loading: {},", crate::inspector_export::query_widget(&query.loading,self.project,true)));
@@ -211,7 +245,7 @@ impl<'a> Gen<'a> {
             ind += 1;
         }
         if !n.animations.is_empty() {
-            self.line(ind, &format!("FFAnimatedWidget(id: '{}', {} child:", n.id, crate::inspector_export::animation_groups(n,self.project)));
+            self.line(ind, &format!("{}(id: '{}', {} child:", self.names.animated_widget, n.id, crate::inspector_export::animation_groups(n,self.project)));
             ind += 1;
         }
         for line in n.inspector.documentation.lines() { self.line(ind, &format!("// {line}")); }
@@ -221,7 +255,7 @@ impl<'a> Gen<'a> {
         }
         // A step of a walkthrough: its key, which the walkthrough points at (crate::action_exports).
         if crate::action_exports::is_walkthrough_target(self.project, n.id) {
-            self.line(ind, &format!("KeyedSubtree(key: ffWalkthroughKey('{}'), child:", n.id));
+            self.line(ind, &format!("KeyedSubtree(key: {}('{}'), child:", self.names.walkthrough_key, n.id));
             ind += 1;
         }
         if !n.inspector.testing_key.is_empty() {
@@ -269,7 +303,7 @@ impl<'a> Gen<'a> {
         // wrapWithFocusIndicator (0x1fb460): with a focus border the tap wrapper is an FFFocusIndicator.
         let focus = (crate::inspector::shows_focus_border(n) && !own.focus_border).then(|| n.inspector.focus_border.clone()).flatten();
         if tap.is_some()||has_other_gestures {
-            self.line(ind, if focus.is_some() { "FFFocusIndicator(" } else { "InkWell(" });
+            self.line(ind, &if focus.is_some() { format!("{}(", self.names.focus_indicator) } else { "InkWell(".into() });
             if let Some(acts)=&tap {
                 self.line(ind + 1, "onTap: () async {");
                 self.actions(ind + 2, acts);
@@ -281,7 +315,7 @@ impl<'a> Gen<'a> {
                 }
             }
             if let Some(f) = &focus {
-                for line in focus_border_props(f) {
+                for line in focus_border_props(self.names, f) {
                     self.line(ind + 1, &line);
                 }
             }
@@ -290,8 +324,8 @@ impl<'a> Gen<'a> {
         } else if let Some(f) = focus.as_ref().filter(|_| own.focus_indicator) {
             // ButtonCodeGen (0x41f93c): the button keeps its onPressed; the indicator only draws the
             // border while the button has keyboard focus.
-            self.line(ind, "FFFocusIndicator(");
-            for line in focus_border_props(f) {
+            self.line(ind, &format!("{}(", self.names.focus_indicator));
+            for line in focus_border_props(self.names, f) {
                 self.line(ind + 1, &line);
             }
             self.line(ind + 1, "child:");
@@ -333,7 +367,7 @@ impl<'a> Gen<'a> {
     /// The body of a callback (`variable` set to the new value, kept in `_ffValues`; the actions of `triggers`, On
     /// Toggled On / Off under their test), written at the margin on a generator of its own.
     pub(crate) fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
-        let mut g=Gen::new(self.project);
+        let mut g=self.child();
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _ffValues['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
             let conditional=match flow.trigger {Trigger::OnToggledOn=>Some(format!("{variable} == true")),Trigger::OnToggledOff=>Some(format!("{variable} == false")),_=>None};
@@ -429,7 +463,7 @@ impl<'a> Gen<'a> {
         let value = crate::variable_sources::dart(source, self.project);
         let value = if source.source == crate::bindings::Source::BackendQuery {
             let path = source.args.get("path").map(|v| v.value.as_str()).unwrap_or("$");
-            format!("ffQueryPath({value}, {})", state_literal(VarType::String, path))
+            format!("{}({value}, {})", self.names.query_path, state_literal(VarType::String, path))
         } else { value };
         let list = if dynamic.max_items > 0 { format!("(({value}) as List? ?? const []).take({}).toList()", dynamic.max_items) }
             else { format!("(({value}) as List? ?? const [])") };

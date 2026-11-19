@@ -1814,7 +1814,7 @@ mod nav_bar_component_tests {
         assert!(main.contains("if (i < 0 || i >= tabs.length) return;"));
         // Outside a component Execute Callback has nothing to call.
         let call = crate::actions::new_call(crate::actions::def("execute_callback").unwrap());
-        assert!(crate::actions::dart_lines(&call, &p)[0].starts_with("// Execute Callback"));
+        assert!(crate::actions::dart_lines(&call, &crate::codegen::Gen::new(&p))[0].starts_with("// Execute Callback"));
         // A broken choice falls back to the standard bar.
         p.settings.insert("navbar.component".into(), empty.id.to_string());
         assert!(nav_bar_component(&p).is_none());

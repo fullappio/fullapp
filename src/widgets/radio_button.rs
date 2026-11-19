@@ -118,10 +118,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))
         .arg("direction", format!("Axis.{}", if ws::text(p, k, "axis") == "Horizontal" { "horizontal" } else { "vertical" }))
-        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(p.form().initial_option.trim()));
+        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(g.names, p.form().initial_option.trim()));
     // 0x46ca64: the focus border goes to the radio button's own focus parameters.
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
-        for line in focus_border_props_named(f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
+        for line in focus_border_props_named(g.names, f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
             let (name, value) = line.trim_end_matches(',').split_once(": ").unwrap_or_default();
             c = c.arg(name, value);
         }

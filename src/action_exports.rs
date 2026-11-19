@@ -36,11 +36,6 @@ const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "
 /// The text form fields (cleared and set through their key and the page's `_ffValues`).
 const TEXT_FIELDS: &[Kind] = &[Kind::TextField, Kind::PinCode];
 
-/// Whether the actions are written in lib/actions/action_blocks.dart (no page state there).
-fn in_block() -> bool {
-    crate::actions::IN_ACTION_BLOCK.with(|b| b.get())
-}
-
 // ---------------------------------------------------------------- values
 
 fn param(name: &str, ty: &str, list: bool) -> Parameter {
@@ -67,7 +62,7 @@ fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
         return crate::custom::value_dart(v, &param("v", "dynamic", false), p);
     }
     if ty == VarType::DocumentReference && !list {
-        return format!("FirebaseFirestore.instance.doc({})", dart_str(v));
+        return format!("FirebaseFirestore.instance.doc({})", dart_str(crate::codegen::Names::of(p), v));
     }
     crate::custom::value_dart(v, &param("v", field_ty(ty), list), p)
 }
@@ -121,7 +116,7 @@ fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
         if let Some((col, value)) = f.split_once(op) {
             let col = col.trim();
             let field = t.fields.iter().find(|x| x.name == col)?;
-            return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
+            return Some(format!("{method}({}, {})", dart_str(crate::codegen::Names::of(p), col), field_value(value, field.ty, false, p)));
         }
     }
     None
@@ -139,9 +134,9 @@ fn auth_type(p: &Project) -> Option<&'static str> {
 }
 
 /// The widgets of the page or component being written whose kinds are `kinds`.
-fn owner_widgets(p: &Project, kinds: &[Kind]) -> Vec<u64> {
+fn owner_widgets(g: &crate::codegen::Gen, kinds: &[Kind]) -> Vec<u64> {
     let mut v = vec![];
-    if let Some(root) = crate::codegen::current_root(p) {
+    if let Some(root) = g.root() {
         root.walk(&mut |n| if kinds.contains(&n.kind) { v.push(n.id) });
     }
     v
@@ -181,7 +176,7 @@ fn writes_code(c: &ActionCall, p: &Project) -> bool {
     if !KINDS.contains(&c.kind.as_str()) || matches!(c.kind.as_str(), "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect") {
         return true;
     }
-    dart_lines(c, p, "output").is_none_or(|lines| !lines.is_empty())
+    dart_lines(c, &crate::codegen::Gen::new(p), "output").is_none_or(|lines| !lines.is_empty())
 }
 
 /// Whether the project's Firestore records are written (lib/backend/backend.dart).
@@ -337,7 +332,7 @@ mod tests {
         // The code is written while its page is (the form actions reach the fields of their page).
         let file = crate::codegen::page_file(p, p.page(page).unwrap()).text;
         let _ = file;
-        crate::actions::dart_lines(c, p).join("\n")
+        crate::actions::dart_lines(c, &crate::codegen::Gen::new(p)).join("\n")
     }
 
     /// No action of the catalogue exports a comment any more: every one of the sample project (which uses each, with
@@ -348,7 +343,7 @@ mod tests {
         let calls = page_calls(&p);
         for kind in KINDS.iter().chain(crate::online_actions::KINDS) {
             let (c, page) = calls.iter().find(|(c, _)| c.kind == *kind).unwrap_or_else(|| panic!("{kind} isn't in the sample"));
-            let code = crate::actions::dart_lines(c, &p).join("\n");
+            let code = crate::actions::dart_lines(c, &crate::codegen::Gen::new(&p)).join("\n");
             let page_code = crate::codegen::page_file(&p, p.page(*page).unwrap()).text;
             assert!(!code.trim().is_empty() || page_code.contains("ffFormValues") || matches!(*kind, "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect"), "{kind} writes nothing");
             assert!(!code.lines().any(|l| l.trim_start().starts_with("//") && !l.contains("Add the subscription") && !l.contains("in API Manager")), "{kind}: {code}");
@@ -398,7 +393,7 @@ mod tests {
         let calls = page_calls(&p);
         for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics"].contains(&c.kind.as_str())) {
             assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
-            assert!(crate::actions::dart_lines(c, &p).is_empty(), "{} writes code", c.kind);
+            assert!(crate::actions::dart_lines(c, &crate::codegen::Gen::new(&p)).is_empty(), "{} writes code", c.kind);
         }
         let login = calls.iter().find(|(c, _)| c.kind == "login").unwrap();
         assert_eq!(problems(&login.0, &p), vec!["Login cannot be used because authentication is not enabled.".to_string()]);

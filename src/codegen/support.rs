@@ -11,12 +11,13 @@ pub const FF_CORS_PROXIES: [(&str, &str); 3] = [
 ];
 
 pub fn util_file(project: &Project) -> CodeFile {
+    let n = Names::of(project);
     let mut file = CodeFile {
-        path: "lib/flutter_flow/flutter_flow_util.dart".into(),
-        text: "import 'dart:async';\nimport 'package:flutter/foundation.dart';\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nimport 'flutter_flow_widgets.dart';\nexport 'package:url_launcher/url_launcher.dart' show launchUrl;\n\n// Local Run passes --dart-define=FF_BRIGHTNESS=light|dark.
-const _ffBrightness = String.fromEnvironment('FF_BRIGHTNESS');\n\nfinal themeModeNotifier = ValueNotifier<ThemeMode>(_ffBrightness == 'dark' ? ThemeMode.dark : _ffBrightness == 'light' ? ThemeMode.light : ThemeMode.system);\n\nvoid setDarkModeSetting(BuildContext context, ThemeMode mode) => themeModeNotifier.value = mode;\n\nFuture launchURL(String url) async {\n  var uri = Uri.parse(url);\n  try {\n    await launchUrl(uri);\n  } catch (e) {\n    throw 'Could not launch $uri: $e';\n  }\n}\n\nDateTime get getCurrentTimestamp => DateTime.now();\n\nbool get isiOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;\n\n/// A periodic timer that can also fire once right away (Start Periodic Action).\nclass InstantTimer implements Timer {\n  InstantTimer._(this._inner, this._firedEarly);\n\n  static InstantTimer periodic({required Duration duration, required void Function(Timer timer) callback, bool startImmediately = true}) {\n    final inner = Timer.periodic(duration, callback);\n    final timer = InstantTimer._(inner, startImmediately);\n    if (startImmediately) {\n      scheduleMicrotask(() => callback(timer));\n    }\n    return timer;\n  }\n\n  final Timer _inner;\n  final bool _firedEarly;\n\n  @override\n  void cancel() => _inner.cancel();\n\n  @override\n  bool get isActive => _inner.isActive;\n\n  @override\n  int get tick => _inner.tick + (_firedEarly ? 1 : 0);\n}\n\nfinal Map<String, Timer> ffPeriodicTimers = {};\n\n/// Keeps a page's state while another tab or page is shown (Keep Tab State Alive).\nclass KeepAliveWidgetWrapper extends StatefulWidget {\n  const KeepAliveWidgetWrapper({super.key, required this.builder});\n\n  final WidgetBuilder builder;\n\n  @override\n  State<KeepAliveWidgetWrapper> createState() => _KeepAliveWidgetWrapperState();\n}\n\nclass _KeepAliveWidgetWrapperState extends State<KeepAliveWidgetWrapper> with AutomaticKeepAliveClientMixin {\n  @override\n  bool get wantKeepAlive => true;\n\n  @override\n  Widget build(BuildContext context) {\n    super.build(context);\n    return widget.builder(context);\n  }\n}\n\ndynamic soundPlayer;\n\nvoid showSnackbar(BuildContext context, String message, {int duration = 4}) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text(message), duration: Duration(seconds: duration)),\n  );\n}\n\nextension StatefulWidgetExtensions on State<StatefulWidget> {\n  void safeSetState(VoidCallback fn) {\n    if (mounted) {\n      // ignore: invalid_use_of_protected_member\n      setState(fn);\n    }\n  }\n}\n\nextension NavigationExtensions on BuildContext {\n  void safePop() {\n    // If there is only one route on the stack, go to the initial page instead of popping.\n    if (Navigator.of(this).canPop()) {\n      Navigator.of(this).pop();\n    } else {\n      Navigator.of(this).pushNamedAndRemoveUntil('/', (_) => false);\n    }\n  }\n\n  Future pushNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamed(name);
+        path: format!("lib/{}", n.support(n.util_file)),
+        text: n.apply("import 'dart:async';\nimport 'package:flutter/foundation.dart';\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nimport '«widgets_file»';\nexport 'package:url_launcher/url_launcher.dart' show launchUrl;\n\n// Local Run passes --dart-define=FF_BRIGHTNESS=light|dark.
+const _ffBrightness = String.fromEnvironment('FF_BRIGHTNESS');\n\nfinal themeModeNotifier = ValueNotifier<ThemeMode>(_ffBrightness == 'dark' ? ThemeMode.dark : _ffBrightness == 'light' ? ThemeMode.light : ThemeMode.system);\n\nvoid setDarkModeSetting(BuildContext context, ThemeMode mode) => themeModeNotifier.value = mode;\n\nFuture launchURL(String url) async {\n  var uri = Uri.parse(url);\n  try {\n    await launchUrl(uri);\n  } catch (e) {\n    throw 'Could not launch $uri: $e';\n  }\n}\n\nDateTime get getCurrentTimestamp => DateTime.now();\n\nbool get isiOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;\n\n/// A periodic timer that can also fire once right away (Start Periodic Action).\nclass InstantTimer implements Timer {\n  InstantTimer._(this._inner, this._firedEarly);\n\n  static InstantTimer periodic({required Duration duration, required void Function(Timer timer) callback, bool startImmediately = true}) {\n    final inner = Timer.periodic(duration, callback);\n    final timer = InstantTimer._(inner, startImmediately);\n    if (startImmediately) {\n      scheduleMicrotask(() => callback(timer));\n    }\n    return timer;\n  }\n\n  final Timer _inner;\n  final bool _firedEarly;\n\n  @override\n  void cancel() => _inner.cancel();\n\n  @override\n  bool get isActive => _inner.isActive;\n\n  @override\n  int get tick => _inner.tick + (_firedEarly ? 1 : 0);\n}\n\nfinal Map<String, Timer> «periodic_timers» = {};\n\n/// Keeps a page's state while another tab or page is shown (Keep Tab State Alive).\nclass KeepAliveWidgetWrapper extends StatefulWidget {\n  const KeepAliveWidgetWrapper({super.key, required this.builder});\n\n  final WidgetBuilder builder;\n\n  @override\n  State<KeepAliveWidgetWrapper> createState() => _KeepAliveWidgetWrapperState();\n}\n\nclass _KeepAliveWidgetWrapperState extends State<KeepAliveWidgetWrapper> with AutomaticKeepAliveClientMixin {\n  @override\n  bool get wantKeepAlive => true;\n\n  @override\n  Widget build(BuildContext context) {\n    super.build(context);\n    return widget.builder(context);\n  }\n}\n\ndynamic soundPlayer;\n\nvoid showSnackbar(BuildContext context, String message, {int duration = 4}) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text(message), duration: Duration(seconds: duration)),\n  );\n}\n\nextension StatefulWidgetExtensions on State<StatefulWidget> {\n  void safeSetState(VoidCallback fn) {\n    if (mounted) {\n      // ignore: invalid_use_of_protected_member\n      setState(fn);\n    }\n  }\n}\n\nextension NavigationExtensions on BuildContext {\n  void safePop() {\n    // If there is only one route on the stack, go to the initial page instead of popping.\n    if (Navigator.of(this).canPop()) {\n      Navigator.of(this).pop();\n    } else {\n      Navigator.of(this).pushNamedAndRemoveUntil('/', (_) => false);\n    }\n  }\n\n  Future pushNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamed(name);
 
-  Future goNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamedAndRemoveUntil(name, (_) => false);\n}\n\nextension ListDivideExt<T extends Widget> on Iterable<T> {\n  List<Widget> divide(Widget t) => isEmpty ? [] : (enumerate.map((e) => [e.value, t]).expand((i) => i).toList()..removeLast());\n  List<Widget> addToStart(Widget t) => [t, ...this];\n  List<Widget> addToEnd(Widget t) => [...this, t];\n  Iterable<MapEntry<int, T>> get enumerate => toList().asMap().entries;\n}\n".into(),
+  Future goNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamedAndRemoveUntil(name, (_) => false);\n}\n\nextension ListDivideExt<T extends Widget> on Iterable<T> {\n  List<Widget> divide(Widget t) => isEmpty ? [] : (enumerate.map((e) => [e.value, t]).expand((i) => i).toList()..removeLast());\n  List<Widget> addToStart(Widget t) => [t, ...this];\n  List<Widget> addToEnd(Widget t) => [...this, t];\n  Iterable<MapEntry<int, T>> get enumerate => toList().asMap().entries;\n}\n"),
     };
     file.text.push_str(&crate::responsive::dart_helpers(project.theme.breakpoints));
     file
@@ -46,7 +47,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     }
     let mut body = crate::widgets::support::body();
     if api {
-        body.push_str(API_HELPER);
+        body.push_str(&Names::of(project).apply(API_HELPER));
     }
     // Helpers of the widgets the project uses, with their imports.
     crate::widgets::support::helpers(project, &kinds, &mut head, &mut body);
@@ -54,13 +55,14 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     // duplicate_import warning.
     let mut seen = std::collections::HashSet::new();
     let head: String = head.lines().filter(|l| !l.starts_with("import ") || seen.insert(*l)).map(|l| format!("{l}\n")).collect();
-    CodeFile { path: "lib/flutter_flow/flutter_flow_widgets.dart".into(), text: head + &body }
+    let n = Names::of(project);
+    CodeFile { path: format!("lib/{}", n.support(n.widgets_file)), text: head + &body }
 }
 
 pub(super) const API_HELPER: &str = r#"
 /// API Call action: sends the request and returns status code and decoded JSON body.
-class FFApi {
-  static Future<FFApiResponse> call(String method, String url, {String body = ''}) async {
+class «api» {
+  static Future<«api_response»> call(String method, String url, {String body = ''}) async {
     final uri = Uri.parse(url);
     final headers = {'Content-Type': 'application/json'};
     late http.Response r;
@@ -86,7 +88,7 @@ class FFApi {
     } catch (_) {
       json = null;
     }
-    return FFApiResponse(json, r.statusCode);
+    return «api_response»(json, r.statusCode);
   }
 }
 "#;

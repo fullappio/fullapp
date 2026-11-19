@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn data_type_fields_of_any_name_generate() {
     let dt = DataType { name: "Saison".into(), fields: vec![Variable::new("été", VarType::String, ""), Variable::new("", VarType::Integer, "")], folder: String::new() };
-    let text = struct_file(&dt).text;
+    let text = struct_file(&Names::FLUTTERFLOW, &dt).text;
     assert!(text.contains("hasÉté()"), "{text}");
 }
 

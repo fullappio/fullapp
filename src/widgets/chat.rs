@@ -191,7 +191,7 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
     };
     Call::new("ListTile").one_line()
         .arg_call("leading", Call::new("CircleAvatar").arg_call("child", initial))
-        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style("Title Medium")))
+        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style(g.names, "Title Medium")))
         .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", p.label())))
         .arg("trailing", time_code(g, p))
         .arg("tileColor", g.bound_color(p, "fill", p.fill()))
@@ -358,7 +358,7 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
     let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
     let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
-    let title = style::dart_span(cx, &style("Title Medium"), name, style::BODY_LARGE);
+    let title = style::dart_span(cx, &style(crate::codegen::Names::of(cx.project), "Title Medium"), name, style::BODY_LARGE);
     let title = reserved::span_text(cx, title, TextAlign::Start, None);
     let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
     let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);

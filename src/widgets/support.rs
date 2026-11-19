@@ -168,7 +168,7 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
-        let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(url)).collect();
+        let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(crate::codegen::Names::of(project), url)).collect();
         body.push_str(&super::dart_helpers::PDF_HELPER.replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
     // ChatPage and GenUI Chat (FFChat), a ChatPreview's time from a DateTime variable (ffChatTime), AdBanner

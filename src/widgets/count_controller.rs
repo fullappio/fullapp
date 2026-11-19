@@ -229,7 +229,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("contentPadding", edge(&f.content_padding));
     // Container Properties (right/strips/counterbutton): the box around the controller, Border Color and Elevation
     // from their variables when they have some.
-    let fill = if *p.fill() == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", p.fill()) };
+    let fill = if *p.fill() == ColorRef::None { color(g.names, &ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", p.fill()) };
     let border = if *p.border_color() == ColorRef::None && !p.bindings.contains_key("border_color") { "Colors.transparent".to_string() } else { g.bound_color(p, "border_color", p.border_color()) };
     let shadow = match crate::bindings::dart_value(g.project, p, "elevation") {
         Some(_) => {

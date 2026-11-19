@@ -148,8 +148,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         (Some(v), Some((_, true))) => format!("(({v}) as List? ?? const []).map((e) => e is DateTime ? e : DateTime.tryParse(e.toString())).whereType<DateTime>().toList()"),
         (Some(v), Some((VarType::DateTime, false))) => format!("[{v}].whereType<DateTime>().toList()"),
         (Some(v), _) => format!("({v}).toString().split(RegExp(r'[,\\n]')).map((d) => DateTime.tryParse(d.trim())).whereType<DateTime>().toList()"),
-        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(d))).collect::<Vec<_>>().join(", ")),
-        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(d)) } else { format!("DateTime.tryParse({})", dart_str(d)) }).collect::<Vec<_>>().join(", ")),
+        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(g.names, d))).collect::<Vec<_>>().join(", ")),
+        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(g.names, d)) } else { format!("DateTime.tryParse({})", dart_str(g.names, d)) }).collect::<Vec<_>>().join(", ")),
     };
     let mut c = Call::new("FFCalendar")
         .one_line()
@@ -165,20 +165,20 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showNavigation", g.spec_on(p, k, "nav"))
         .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
         .arg("bookedDates", booked)
-        .arg("titleStyle", style(&ws::text(p, k, "title_style")))
-        .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
-        .arg("dateStyle", style(&ws::text(p, k, "date_style")))
-        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))))
-        .arg("todayDateStyle", style(&ws::text(p, k, "today_style")))
-        .arg("bookedDateStyle", style(&ws::text(p, k, "booked_style")))
-        .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
+        .arg("titleStyle", style(g.names, &ws::text(p, k, "title_style")))
+        .arg("dayOfWeekStyle", style(g.names, &ws::text(p, k, "dow_style")))
+        .arg("dateStyle", style(g.names, &ws::text(p, k, "date_style")))
+        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(g.names, &ws::text(p, k, "selected_style"))))
+        .arg("todayDateStyle", style(g.names, &ws::text(p, k, "today_style")))
+        .arg("bookedDateStyle", style(g.names, &ws::text(p, k, "booked_style")))
+        .arg("inactiveDateStyle", style(g.names, &ws::text(p, k, "inactive_style")));
     if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
     if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
     // Initial Date, or its variable (⚙): a date as it is, another value read as text.
     match (crate::bindings::dart_value(g.project, p, "initial"), var_type("initial")) {
         (Some(v), Some((VarType::DateTime, false))) => c = c.arg("initialDate", v),
         (Some(v), _) => c = c.arg("initialDate", format!("DateTime.tryParse(({v}).toString())")),
-        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))),
+        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(g.names, initial.trim()))),
         _ => {}
     }
     if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
@@ -342,7 +342,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let tint = color.unwrap_or(0xFF21_96F3);
     // `Icon(color: iconColor)`, else the IconButton's foreground (`_IconButtonDefaultsM3`: onSurfaceVariant).
     let icon_color = spec_color(cx, "icon_color").unwrap_or(crate::layout::forms::ON_SURFACE_VARIANT);
-    let text_style = |key: &str| style(&ws::text(p, k, key));
+    let text_style = |key: &str| style(crate::codegen::Names::of(cx.project), &ws::text(p, k, key));
     let selected_style = format!("{}.override(color: Colors.white)", text_style("selected_style"));
     let booked: Vec<i64> = ws::text(p, k, "booked").split(['\n', ',']).filter_map(parse_date).collect();
     // The focused day: the Initial Date (else today), then the last day picked (`_tap`: `focused = d`).

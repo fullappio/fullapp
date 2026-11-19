@@ -6,7 +6,7 @@
 use super::panel::{Cell, Editor, Row};
 use super::toggle::{disabled_color, DISABLED_ACTIVE_TRACK_COLOR, DISABLED_INACTIVE_THUMB_COLOR, DISABLED_INACTIVE_TRACK_COLOR};
 use super::{color_from, color_value, list_tile, toggle, PropSpec, PropType, WidgetSpec};
-use crate::codegen::{color, Gen};
+use crate::codegen::{color, Gen, Names};
 use crate::dart::Call;
 use crate::model::{ColorRef, FormExtras, Kind, Node, VarType};
 
@@ -125,9 +125,9 @@ static TILE_PANEL: [Row; 9] = [
 /// A switch's thumb and track colours through WidgetStateProperty when a disabled colour is set (round13/switch,
 /// swlt): disabled states take the "Disabled …" colours, the others the usual ones (`active` is the thumb's, with its
 /// variable).
-fn state_colors(f: &FormExtras, active: &str) -> Option<(String, String)> {
+fn state_colors(n: &Names, f: &FormExtras, active: &str) -> Option<(String, String)> {
     if !f.disable_options || f.disabled_colors.iter().all(|c| *c == ColorRef::None) { return None; }
-    let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
+    let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(n, c) };
     let [d_thumb, d_track, d_itrack, d_ithumb] = &f.disabled_colors;
     Some((
         format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? {} : {}) : (states.contains(WidgetState.selected) ? {active} : {}))",
@@ -147,7 +147,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let c = Call::new(if f.platform_android { "Switch" } else { "Switch.adaptive" }).one_line()
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body);
-    match state_colors(f, &active) {
+    match state_colors(g.names, f, &active) {
         Some((thumb, track)) => c.arg("thumbColor", thumb).arg("trackColor", track),
         None => c.arg("activeColor", active)
             .arg("activeTrackColor", g.bound_color(p, "active_track", &f.active_track_color))
@@ -163,7 +163,7 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
     let f = p.form();
     list_tile::code(g, n, if f.platform_android { "SwitchListTile" } else { "SwitchListTile.adaptive" }, |c| {
         let active = g.bound_color(p, "color", p.color());
-        match state_colors(f, &active) {
+        match state_colors(g.names, f, &active) {
             Some((thumb, track)) => c.arg_block(vec![(Some(0), format!("thumbColor: {thumb}, trackColor: {track},"))]),
             None => c.arg("activeThumbColor", active)
                 .arg("activeTrackColor", g.bound_color(p, "active_track", &f.active_track_color))

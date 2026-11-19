@@ -78,7 +78,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let controller = Call::new("SignatureController").one_line().trailing_comma()
         .arg("penStrokeWidth", format!("{:.1}", crate::model::signature_pen_width(p)))
         .arg("penColor", g.bound_color(p, "color", p.color()))
-        .arg("exportBackgroundColor", color(p.export_background()));
+        .arg("exportBackgroundColor", color(g.names, p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
         .arg("controller", format!("_ffSignatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))

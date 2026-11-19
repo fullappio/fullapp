@@ -425,7 +425,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t: &DataTableSettings = p.data_table();
     let (headers, cells) = crate::model::data_table_parts(n);
     let rows = t.num_rows.unwrap_or(t.builder_rows).max(1);
-    let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
+    let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(g.names, c) };
     // Rows generated from a list: `data: <list>` and the item / index names (dynamicVariableName 0x18788c).
     let generated = g.dynamic_items(n);
     let (item, index) = match &generated {
@@ -456,7 +456,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             g.line(at, "],");
         }
     });
-    let alternate = if t.alternate_row_color == ColorRef::None { color(&t.row_color) } else { color(&t.alternate_row_color) };
+    let alternate = if t.alternate_row_color == ColorRef::None { color(g.names, &t.row_color) } else { color(g.names, &t.alternate_row_color) };
     let cells_block = g.block(ind + 2, |g, at| {
         if dynamic_columns {
             g.line(at, "cells: List.generate(");
@@ -479,7 +479,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     let data_row = Call::new(&format!("({item}, {index}, selected, onSelectChanged) => DataRow"))
-        .arg("color", format!("MaterialStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(&t.row_color)))
+        .arg("color", format!("MaterialStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(g.names, &t.row_color)))
         .arg("selected", "selected")
         .arg("onSelectChanged", if t.rebuild_on_select { "onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null" } else { "onSelectChanged" })
         .arg_block(cells_block);

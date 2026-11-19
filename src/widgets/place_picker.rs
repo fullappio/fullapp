@@ -124,7 +124,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let from_string = p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String));
     let glyph = crate::bindings::dart_value(g.project, p, "icon").filter(|_| !from_string).or_else(|| chosen.map(|c| g.bound_icon(p, "icon", &c)));
     let icon_arg = match glyph {
-        Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Info"))),
+        Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Info"))),
             g.number(p, "icon_size", ws::num(p, k, "icon_size"))),
         None => "null".into(),
     };

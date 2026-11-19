@@ -128,7 +128,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Play in Background, by name (FFAudioPlayer reads assets_audio_player's PlayInBackground).
     let background = BACKGROUND.iter().find(|(label, _)| *label == ws::text(p, k, "background")).map_or("disabledRestoreOnForeground", |(_, name)| *name);
     if background != "disabledRestoreOnForeground" {
-        c = c.arg("playInBackground", crate::codegen::dart_str(background));
+        c = c.arg("playInBackground", crate::codegen::dart_str(g.names, background));
     }
     c
 }

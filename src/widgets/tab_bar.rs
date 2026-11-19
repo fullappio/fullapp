@@ -649,10 +649,10 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c = c.arg("unselectedLabelStyle", unselected);
     if button {
         c = c
-            .arg("backgroundColor", color(&t.fill_color))
-            .arg("unselectedBackgroundColor", color(&t.idle_fill_color))
-            .arg("borderColor", color(&t.border_color))
-            .arg("unselectedBorderColor", color(&t.idle_border_color))
+            .arg("backgroundColor", color(g.names, &t.fill_color))
+            .arg("unselectedBackgroundColor", color(g.names, &t.idle_fill_color))
+            .arg("borderColor", color(g.names, &t.border_color))
+            .arg("unselectedBorderColor", color(g.names, &t.idle_border_color))
             .arg("borderWidth", format!("{:.1}", t.border_width))
             .arg("borderRadius", format!("{:.1}", t.border_radius))
             .arg("elevation", format!("{:.1}", t.elevation))
@@ -699,7 +699,7 @@ fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
         let shadows: Vec<String> = t.unselected_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
     }
-    if extra.is_empty() { style(&t.unselected_style) } else { format!("{}.override({})", style(&t.unselected_style), extra.trim_end_matches(", ")) }
+    if extra.is_empty() { style(g.names, &t.unselected_style) } else { format!("{}.override({})", style(g.names, &t.unselected_style), extra.trim_end_matches(", ")) }
 }
 
 /// TabCodeGen.internalGenerateCode (0x47a544): `Tab(text, icon, iconMargin)`, or with "Align Horizontally" a centred
@@ -708,7 +708,7 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
     let p = &tab.props;
     let text = g.bound_text(p, "text", p.text());
     let icon = (!p.icon().is_empty()).then(|| {
-        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
+        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(g.names, p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
     });
     let margin = (p.padding != [0.0; 4]).then(|| edge(&p.padding));
     match icon {

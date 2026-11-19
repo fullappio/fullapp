@@ -453,7 +453,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
     let mut widget = if lv.empty_kind == "Image" {
         let source = lv.empty_image.trim();
         if source.is_empty() { return None; }
-        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
+        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(g.names, source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
     } else {
         g.project.component(lv.empty_component)?;
         let mut node = Node::new(Kind::ComponentRef);

@@ -44,8 +44,9 @@ impl FocusBorderStyle {
     }
     /// isStyledBorderStyle (0x1fc764): dotted, dashed and dash-dotted.
     pub fn styled(self) -> bool { matches!(self, Self::Dotted | Self::Dashed | Self::DashDotted) }
-    pub fn dart(self) -> &'static str {
-        match self { Self::Dotted => "FlutterFlowDashStyle.dotted", Self::Dashed => "FlutterFlowDashStyle.dashed", Self::DashDotted => "FlutterFlowDashStyle.dashDotted", _ => "FlutterFlowDashStyle.solid" }
+    pub fn dart(self, n: &crate::codegen::Names) -> String {
+        let style = match self { Self::Dotted => "dotted", Self::Dashed => "dashed", Self::DashDotted => "dashDotted", _ => "solid" };
+        format!("{}.{style}", n.dash_style)
     }
 }
 

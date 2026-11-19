@@ -622,7 +622,7 @@ fn output_base(c: &ActionCall) -> String {
 
 /// getActionOutputVariableName (0x11dd390) over a flow: a Stripe, Braintree, Razorpay or AdMob action alone of its
 /// class keeps its output name; with others, each is `"$base${rank + 1}"` (trimmed), its rank among them in the flow.
-/// Keyed by the call's address while the flow is exported (OUTPUT_NAMES).
+/// Keyed by the call's address while the flow is exported (crate::codegen::Gen::output_names).
 pub fn numbered_outputs(list: &[Action]) -> std::collections::HashMap<usize, String> {
     let mut by_kind: std::collections::BTreeMap<&str, Vec<&ActionCall>> = Default::default();
     walk(list, &mut |a| {
@@ -641,8 +641,8 @@ pub fn numbered_outputs(list: &[Action]) -> std::collections::HashMap<usize, Str
 
 /// The Dart name of a call's output: its number in the flow being exported (numbered_outputs), else its name, else
 /// the catalogue's.
-pub fn output_name(c: &ActionCall) -> String {
-    OUTPUT_NAMES.with(|m| m.borrow().as_ref().and_then(|m| m.get(&(c as *const ActionCall as usize)).cloned())).unwrap_or_else(|| ident(&output_base(c)))
+pub fn output_name(c: &ActionCall, g: &crate::codegen::Gen) -> String {
+    g.output_names.as_ref().and_then(|m| m.get(&(c as *const ActionCall as usize)).cloned()).unwrap_or_else(|| ident(&output_base(c)))
 }
 
 pub fn new_call(d: &ActionDef) -> ActionCall {
@@ -1403,16 +1403,17 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
 }
 
 /// Flutter lines for one catalogue action (the older ones go through codegen's own path).
-pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
+pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
+    let project = g.project;
     let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
-    let out = output_name(c);
+    let out = output_name(c, g);
     let comp = |k: &str| project.component(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let page = |k: &str| project.page(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let q = |s: &str| crate::localization::expression(project,s);
-    if let Some(lines) = crate::online_actions::dart_lines(c, project, &out) {
+    if let Some(lines) = crate::online_actions::dart_lines(c, g, &out) {
         return lines;
     }
-    if let Some(lines) = crate::action_exports::dart_lines(c, project, &out) {
+    if let Some(lines) = crate::action_exports::dart_lines(c, g, &out) {
         return lines;
     }
     match c.kind.as_str() {
@@ -1668,7 +1669,7 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
             let block = project.action_blocks.iter().find(|b| b.name == c.get("name"));
             let args: Vec<String> = block.map(|b| b.params.iter().filter_map(|v| {
                 let value = c.params.get(&format!("arg:{}", v.name)).map(|s| s.trim()).filter(|s| !s.is_empty())?;
-                Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(value) } else { value.to_string() }))
+                Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(g.names, value) } else { value.to_string() }))
             }).collect()).unwrap_or_default();
             vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))]
         }
@@ -1774,12 +1775,12 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
         // createClearSignatureCode 0x1141cc0: safeSetState(() { <signature>Controller?.clear(); });
         "clear_signatures" => vec![format!("safeSetState(() {{ _ffSignatures['{}']?.clear(); }});", c.get("widget"))],
         // The widget actions on their widget's controller (controller_fields).
-        "timer" | "validate_form" | "swipeable_stack" | "clear_swipeable_stack" | "flippable_card" | "lottie_animation" | "rive_animation" => widget_controller_lines(c, project, &out),
+        "timer" | "validate_form" | "swipeable_stack" | "clear_swipeable_stack" | "flippable_card" | "lottie_animation" | "rive_animation" => widget_controller_lines(c, g, &out),
         // Execute Callback: in a component with that Action parameter, `widget.<name>?.call(args)`
         // with each argument's value ("arg:<name>"); elsewhere there is no callback to call.
         "execute_callback" => {
             let name = c.get("name");
-            let param = crate::codegen::current_component().and_then(|id| project.component(id))
+            let param = g.component.and_then(|id| project.component(id))
                 .and_then(|comp| comp.root.inspector.component_parameters.iter().find(|v| v.ty == VarType::Action && v.name == name).cloned());
             match param {
                 Some(param) => {
@@ -1831,13 +1832,6 @@ pub fn controller_fields(project: &Project, root: &Node) -> String {
         .collect()
 }
 
-thread_local! {
-    /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
-    pub static IN_ACTION_BLOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// The numbered outputs of the flow being exported (numbered_outputs), None outside one.
-    pub static OUTPUT_NAMES: std::cell::RefCell<Option<std::collections::HashMap<usize, String>>> = const { std::cell::RefCell::new(None) };
-}
-
 /// Whether `id` is a widget of `kind` in the project.
 fn target_of(project: &Project, id: &str, kind: Kind) -> bool {
     id.parse::<u64>().ok().and_then(|id| crate::app::find_node(project, id)).is_some_and(|n| n.kind == kind)
@@ -1850,11 +1844,12 @@ pub fn lottie_is_controlled(project: &Project, id: u64) -> bool {
 
 /// A widget action on its widget's controller (controller_fields): nothing without a widget of its kind (Validate Form
 /// is then false).
-fn widget_controller_lines(c: &ActionCall, project: &Project, out: &str) -> Vec<String> {
+fn widget_controller_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Vec<String> {
+    let project = g.project;
     let id = c.get("widget");
     let kind = CONTROLLED.iter().find(|(_, actions, _)| actions.contains(&c.kind.as_str())).map_or(Kind::Timer, |(kind, _, _)| *kind);
     // An action block has no page state, so no controller to reach.
-    if !target_of(project, id, kind) || IN_ACTION_BLOCK.with(|b| b.get()) {
+    if !target_of(project, id, kind) || g.in_action_block {
         return if c.kind == "validate_form" { vec![format!("final {out} = false;")] } else { vec![] };
     }
     match c.kind.as_str() {
@@ -3633,7 +3628,7 @@ mod tests {
         let lines = |id: &str, params: &[(&str, &str)]| {
             let mut c = new_call(def(id).unwrap());
             for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
-            dart_lines(&c, &project).join("\n")
+            dart_lines(&c, &crate::codegen::Gen::new(&project)).join("\n")
         };
         assert!(lines("call_number", &[("number", "+331")]).starts_with("await launchUrl(Uri(scheme: 'tel', path: "));
         assert!(lines("send_email", &[]).contains("scheme: 'mailto'") && lines("send_email", &[]).contains(".join('&')"));
@@ -3666,7 +3661,7 @@ mod tests {
         let lines = |id: &str, params: &[(&str, &str)]| {
             let mut c = new_call(def(id).unwrap());
             for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
-            dart_lines(&c, &project).join("\n")
+            dart_lines(&c, &crate::codegen::Gen::new(&project)).join("\n")
         };
         assert!(lines("trigger_app_event", &[("event", "ping")]).starts_with("FFAppEventService.instance.triggerAppEvent(Ping(timestamp: DateTime.now(), waitForCompletion: true,)"));
         assert_eq!(lines("trigger_app_event", &[("event", "missing")]), "");
@@ -3690,12 +3685,12 @@ mod tests {
         project.pages[0].root.inspector.backend = Some(query);
         let mut c = new_call(def("clear_query_cache").unwrap());
         assert_eq!(problems(&Action::Do(c.clone()), &project), vec!["Clear query cache action called on a non-existent or inaccessible query.".to_string()]);
-        assert!(dart_lines(&c, &project).is_empty());
+        assert!(dart_lines(&c, &crate::codegen::Gen::new(&project)).is_empty());
         c.params.insert("query".into(), "items".into());
         assert!(problems(&Action::Do(c.clone()), &project).is_empty());
-        assert_eq!(dart_lines(&c, &project), vec![format!("ffClearQueryCacheNamed('{expected}');")]);
+        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("ffClearQueryCacheNamed('{expected}');")]);
         c.params.insert("key".into(), "user42".into());
-        assert_eq!(dart_lines(&c, &project), vec![format!("ffClearQueryCacheNamed('{expected}', uniqueKey: 'user42');")]);
+        assert_eq!(dart_lines(&c, &crate::codegen::Gen::new(&project)), vec![format!("ffClearQueryCacheNamed('{expected}', uniqueKey: 'user42');")]);
     }
 
     /// T2 fixture (PLAN_PARITE.md): a project whose page runs every catalogue action, exported

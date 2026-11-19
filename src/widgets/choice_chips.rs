@@ -236,15 +236,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let [_, ki, ks, ke, kb, kw] = chip_keys(selected);
         let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
         let mut parts = vec![format!("backgroundColor: {bg}")];
-        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(&l.icon_color))) { parts.push(format!("iconColor: {v}")); }
+        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(g.names, &l.icon_color))) { parts.push(format!("iconColor: {v}")); }
         if let Some(v) = bound(ks).or_else(|| l.icon_size.map(|s| format!("{s:.1}"))) { parts.push(format!("iconSize: {v}")); }
         parts.push(format!("elevation: {}", bound(ke).unwrap_or_else(|| format!("{:.1}", l.elevation))));
-        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
+        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(g.names, &l.border_color))) { parts.push(format!("borderColor: {v}")); }
         if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
         parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
         parts.push(format!("labelPadding: {}", edge(&l.padding)));
         // The label's text look (Selected / Unselected Text Style).
-        parts.push(format!("textStyle: {}", text_look_style(&l.text)));
+        parts.push(format!("textStyle: {}", text_look_style(g.names, &l.text)));
         format!("ChipStyle({})", parts.join(", "))
     };
     let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
@@ -254,7 +254,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
         Some(v) => format!("[{v}]"),
         None if c.initial_option.trim().is_empty() => "null".to_string(),
-        None => format!("[{}]", dart_str(c.initial_option.trim())),
+        None => format!("[{}]", dart_str(g.names, c.initial_option.trim())),
     };
     // Options from a list variable become chips of its values.
     let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => ChipData(label)).toList()")).unwrap_or_else(|| format!("[{}]", opts.join(", ")));

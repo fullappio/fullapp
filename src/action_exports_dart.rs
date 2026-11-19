@@ -103,7 +103,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         // callAiAgent and the media agents (pool 0x6c278…0x6c678): the agent's Cloud Function.
         "ai_agent" => {
             let Some(agent) = p.ai_agents.iter().find(|a| a.name == c.get("agent")).filter(|_| firebase(p)) else { return Some(vec![]) };
-            vec![format!("final {out} = await callAiAgent(context: context, prompt: {}, threadId: 'default', agentCloudFunctionName: {}, provider: {}, responseType: {},);", t("message"), dart_str(&agent_function(&agent.name)), dart_str(&agent.provider), dart_str(&agent.response_type))]
+            vec![format!("final {out} = await callAiAgent(context: context, prompt: {}, threadId: 'default', agentCloudFunctionName: {}, provider: {}, responseType: {},);", t("message"), dart_str(crate::codegen::Names::of(p), &agent_function(&agent.name)), dart_str(crate::codegen::Names::of(p), &agent.provider), dart_str(crate::codegen::Names::of(p), &agent.response_type))]
         }
         "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
             if !firebase(p) {

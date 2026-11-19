@@ -9,10 +9,10 @@ fn backend_file(p: &Project) -> String {
     let mut t = String::from("import 'package:cloud_firestore/cloud_firestore.dart';\n\nextension FFMapWithoutNulls on Map<String, dynamic> {\n  Map<String, dynamic> get withoutNulls =>\n      Map.fromEntries(entries.where((e) => e.value != null));\n}\n");
     for col in &p.collections {
         let class = record_class(&col.name);
-        t.push_str(&format!("\nclass {class} {{\n  {class}._(this.reference, this.snapshotData);\n\n  final DocumentReference reference;\n  final Map<String, dynamic> snapshotData;\n\n  static CollectionReference get collection =>\n      FirebaseFirestore.instance.collection({});\n\n  static {class} getDocumentFromData(\n          Map<String, dynamic> data, DocumentReference reference) =>\n      {class}._(reference, data);\n\n  static Future<{class}> getDocumentOnce(DocumentReference ref) => ref.get().then(\n      (s) => {class}._(ref, (s.data() as Map<String, dynamic>?) ?? {{}}));\n\n  static Stream<{class}> getDocument(DocumentReference ref) => ref.snapshots().map(\n      (s) => {class}._(ref, (s.data() as Map<String, dynamic>?) ?? {{}}));\n\n  dynamic operator [](String field) => snapshotData[field];\n", dart_str(&col.name)));
+        t.push_str(&format!("\nclass {class} {{\n  {class}._(this.reference, this.snapshotData);\n\n  final DocumentReference reference;\n  final Map<String, dynamic> snapshotData;\n\n  static CollectionReference get collection =>\n      FirebaseFirestore.instance.collection({});\n\n  static {class} getDocumentFromData(\n          Map<String, dynamic> data, DocumentReference reference) =>\n      {class}._(reference, data);\n\n  static Future<{class}> getDocumentOnce(DocumentReference ref) => ref.get().then(\n      (s) => {class}._(ref, (s.data() as Map<String, dynamic>?) ?? {{}}));\n\n  static Stream<{class}> getDocument(DocumentReference ref) => ref.snapshots().map(\n      (s) => {class}._(ref, (s.data() as Map<String, dynamic>?) ?? {{}}));\n\n  dynamic operator [](String field) => snapshotData[field];\n", dart_str(crate::codegen::Names::of(p), &col.name)));
         for f in &col.fields {
             let name = record_field(&f.name);
-            let key = dart_str(&f.name);
+            let key = dart_str(crate::codegen::Names::of(p), &f.name);
             let ty = record_type(f.ty);
             if f.is_list {
                 t.push_str(&format!("  late final List<{ty}> {name} =\n      (snapshotData[{key}] as List?)?.whereType<{ty}>().toList() ?? [];\n"));
@@ -30,7 +30,7 @@ fn backend_file(p: &Project) -> String {
             let ty = if f.is_list { format!("List<{ty}>?") } else if ty == "dynamic" { "dynamic".into() } else { format!("{ty}?") };
             format!("  {ty} {},\n", record_field(&f.name))
         }).collect();
-        let entries: Vec<String> = col.fields.iter().map(|f| format!("    {}: {},\n", dart_str(&f.name), record_field(&f.name))).collect();
+        let entries: Vec<String> = col.fields.iter().map(|f| format!("    {}: {},\n", dart_str(crate::codegen::Names::of(p), &f.name), record_field(&f.name))).collect();
         if args.is_empty() {
             t.push_str(&format!("\nMap<String, dynamic> create{class}Data() => <String, dynamic>{{}};\n"));
         } else {
@@ -57,7 +57,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     let mut add = |cond: bool, path: &str, text: String| if cond { v.push(CodeFile { path: path.into(), text }) };
     add(uses_records(p), "lib/backend/backend.dart", backend_file(p));
     if uses_auth(p) {
-        let users = dart_str(get(p, "auth.users_collection", "users").trim());
+        let users = dart_str(crate::codegen::Names::of(p), get(p, "auth.users_collection", "users").trim());
         add(true, "lib/auth/auth_util.dart", if auth_type(p) == Some("Supabase") { SUPABASE_AUTH.into() } else { FIREBASE_AUTH.replace("USERS_COLLECTION", &users) });
     }
     add(uses_cloud_calls(p), "lib/backend/cloud_functions/cloud_functions.dart", CLOUD_FUNCTIONS.into());
@@ -69,22 +69,22 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     add(uses(p, &["firebase_analytics"]) && firebase(p), "lib/backend/firebase_analytics/analytics.dart", ANALYTICS.into());
     if uses(p, &["trigger_push_notification"]) && firebase(p) {
         add(true, "lib/backend/push_notifications/push_notifications_util.dart", PUSH_UTIL.into());
-        add(true, "functions/push_notifications.js", PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(get(p, "auth.users_collection", "users").trim())));
+        add(true, "functions/push_notifications.js", PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(crate::codegen::Names::of(p), get(p, "auth.users_collection", "users").trim())));
     }
     if uses(p, &["stripe_payment"]) && firebase(p) {
-        let q = |k: &str| dart_str(&get(p, k, ""));
+        let q = |k: &str| dart_str(crate::codegen::Names::of(p), &get(p, k, ""));
         add(true, "lib/backend/stripe/payment_manager.dart", STRIPE_DART.replace("PROD", &(get(p, "stripe.test_mode", "false") != "true").to_string()).replace("PUBLISHABLE_KEY", &q("stripe.publishable")).replace("MERCHANT_ID", &q("stripe.apple_merchant_id")).replace("MERCHANT_NAME", &q("stripe.merchant")));
         add(true, "functions/stripe.js", STRIPE_JS.replace("SECRET_KEY", &serde_json::to_string(&get(p, "stripe.secret", "")).unwrap()));
     }
     if uses(p, &["braintree"]) && firebase(p) {
-        add(true, "lib/backend/braintree/payment_manager.dart", BRAINTREE_DART.replace("PROD", &(get(p, "braintree.sandbox", "false") == "true").to_string()).replace("TOKENIZATION_KEY", &dart_str(&get(p, "braintree.tokenization_key", ""))));
+        add(true, "lib/backend/braintree/payment_manager.dart", BRAINTREE_DART.replace("PROD", &(get(p, "braintree.sandbox", "false") == "true").to_string()).replace("TOKENIZATION_KEY", &dart_str(crate::codegen::Names::of(p), &get(p, "braintree.tokenization_key", ""))));
         let j = |k: &str| serde_json::to_string(&get(p, k, "")).unwrap();
         add(true, "functions/braintree.js", BRAINTREE_JS.replace("MERCHANT_ID", &j("braintree.merchant_id")).replace("PUBLIC_KEY", &j("braintree.public_key")).replace("PRIVATE_KEY", &j("braintree.private_key")).replace("IS_PROD", &(get(p, "braintree.sandbox", "false") == "true").to_string()));
     }
-    add(uses(p, &["razorpay"]), "lib/backend/razorpay/razorpay_payment.dart", RAZORPAY.replace("KEY_ID", &dart_str(&get(p, "razorpay.key_id", ""))));
+    add(uses(p, &["razorpay"]), "lib/backend/razorpay/razorpay_payment.dart", RAZORPAY.replace("KEY_ID", &dart_str(crate::codegen::Names::of(p), &get(p, "razorpay.key_id", ""))));
     add(uses(p, &["revenuecat"]), "lib/flutter_flow/revenue_cat_util.dart", REVENUE_CAT.into());
     add(uses(p, &["admob"]), "lib/flutter_flow/admob_util.dart", ADMOB.into());
-    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&get(p, "gemini.api_key", ""))).replace("ANDROID_KEY", &dart_str(&get(p, "gemini.android_key", ""))).replace("IOS_KEY", &dart_str(&get(p, "gemini.ios_key", ""))));
+    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(crate::codegen::Names::of(p), &get(p, "gemini.api_key", ""))).replace("ANDROID_KEY", &dart_str(crate::codegen::Names::of(p), &get(p, "gemini.android_key", ""))).replace("IOS_KEY", &dart_str(crate::codegen::Names::of(p), &get(p, "gemini.ios_key", ""))));
     if uses(p, &["onesignal"]) && firebase(p) {
         let j = |k: &str| serde_json::to_string(&get(p, k, "")).unwrap();
         add(true, "functions/onesignal.js", ONESIGNAL_JS.replace("APP_ID", &j("onesignal.app_id")).replace("API_KEY", &j("onesignal.api_key")));
@@ -135,7 +135,7 @@ fn action_utils(p: &Project) -> String {
     }
     if uses(p, &["algolia_search"]) {
         imports.extend(["import 'dart:convert';", "import 'package:http/http.dart' as http;"]);
-        body.push_str(&ALGOLIA.replace("APP_ID", &dart_str(&get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(&get(p, "algolia.search_key", ""))));
+        body.push_str(&ALGOLIA.replace("APP_ID", &dart_str(crate::codegen::Names::of(p), &get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(crate::codegen::Names::of(p), &get(p, "algolia.search_key", ""))));
     }
     if uses(p, &["refresh_database_request"]) {
         imports.insert("import '/flutter_flow/inspector_runtime.dart';");
@@ -159,9 +159,9 @@ fn walkthroughs_file(p: &Project) -> String {
         let steps: Vec<String> = tour.steps.iter().filter(|s| s.target != 0).map(|s| {
             let align = match s.placement.as_str() { "Top" => "ContentAlign.top", "Left" => "ContentAlign.left", "Right" => "ContentAlign.right", _ => "ContentAlign.bottom" };
             let shape = if s.shape == "Circle" { "ShapeLightFocus.Circle" } else { "ShapeLightFocus.RRect" };
-            format!("      TargetFocus(\n        identify: '{}',\n        keyTarget: ffWalkthroughKey('{}'),\n        shape: {shape},\n        paddingFocus: {:.1},\n        contents: [\n          TargetContent(\n            align: {align},\n            builder: (context, controller) => Column(\n              mainAxisSize: MainAxisSize.min,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: [\n                Text({}, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),\n                Text({}, style: const TextStyle(color: Colors.white)),\n              ],\n            ),\n          ),\n        ],\n      ),\n", s.id, s.target, s.padding, dart_str(&s.title), dart_str(&s.description))
+            format!("      TargetFocus(\n        identify: '{}',\n        keyTarget: ffWalkthroughKey('{}'),\n        shape: {shape},\n        paddingFocus: {:.1},\n        contents: [\n          TargetContent(\n            align: {align},\n            builder: (context, controller) => Column(\n              mainAxisSize: MainAxisSize.min,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: [\n                Text({}, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),\n                Text({}, style: const TextStyle(color: Colors.white)),\n              ],\n            ),\n          ),\n        ],\n      ),\n", s.id, s.target, s.padding, dart_str(crate::codegen::Names::of(p), &s.title), dart_str(crate::codegen::Names::of(p), &s.description))
         }).collect();
-        t.push_str(&format!("\nTutorialCoachMark create{}Walkthrough(BuildContext context) => TutorialCoachMark(\n    targets: [\n{}    ],\n    hideSkip: {},\n    textSkip: {},\n    opacityShadow: {:.2},\n  );\n", pascal(&tour.name), steps.join(""), !tour.skip, dart_str(if tour.skip_label.is_empty() { "SKIP" } else { &tour.skip_label }), tour.opacity as f64 / 100.0));
+        t.push_str(&format!("\nTutorialCoachMark create{}Walkthrough(BuildContext context) => TutorialCoachMark(\n    targets: [\n{}    ],\n    hideSkip: {},\n    textSkip: {},\n    opacityShadow: {:.2},\n  );\n", pascal(&tour.name), steps.join(""), !tour.skip, dart_str(crate::codegen::Names::of(p), if tour.skip_label.is_empty() { "SKIP" } else { &tour.skip_label }), tour.opacity as f64 / 100.0));
     }
     t
 }

@@ -1270,7 +1270,7 @@ mod tests {
         call.params.insert("arg:name".into(), "Grace".into());
         call.output = "greetResult".into();
         assert_eq!(
-            crate::actions::dart_lines(&call, &p),
+            crate::actions::dart_lines(&call, &crate::codegen::Gen::new(&p)),
             vec!["final greetResult = functions.greeting('Grace');"]
         );
         p.app_state

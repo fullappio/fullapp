@@ -288,7 +288,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("borderColor", g.bound_color(p, "border_color", p.border_color()))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius())))
         .arg_if(!p.form().initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
-            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form().initial_option.trim()))
+            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(g.names, p.form().initial_option.trim()))
         })
         .arg_if(p.form().disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
@@ -308,7 +308,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(g.spec_color(p, k, "focus_border").is_some(), "focusBorderColor", || g.spec_color(p, k, "focus_border").unwrap_or_default())
         .arg_if(offset || bound("offset_x") || bound("offset_y"), "menuOffset", || menu_offset.clone())
         // An icon from a String variable keeps the icon set (Gen::bound_icon).
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
         .arg_if(p.spec.get("option_labels").is_some_and(|v| v == "true"), "optionLabels", || {
             let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default();
             format!("[{}]", labels.join(", "))

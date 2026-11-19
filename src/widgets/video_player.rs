@@ -241,7 +241,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     let bound = crate::bindings::dart_value(g.project, p, "path");
     let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
     let asset = bound.is_none() && media_asset(&written);
-    let source = bound.clone().unwrap_or_else(|| dart_str(&written));
+    let source = bound.clone().unwrap_or_else(|| dart_str(g.names, &written));
     let cached = !asset && ws::on(p, k, "cached");
     let image = if asset { Call::new("Image.asset").inline(source) }
         else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {source}")) }

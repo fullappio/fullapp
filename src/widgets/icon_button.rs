@@ -121,10 +121,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let mut c = Call::new("FlutterFlowIconButton")
         .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
         .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(&b.hover_text_color));
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(g.names, &b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(g.names, &b.hover_text_color));
     match crate::bindings::dart_value(g.project, p, "show_loading") {
         Some(v) => c = c.arg("showLoadingIndicator", v),
         None if p.form().loading => c = c.arg("showLoadingIndicator", "true"),

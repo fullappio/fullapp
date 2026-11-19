@@ -71,7 +71,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let use_proxy = ws::on(p, k, "proxy");
     let proxy = if !use_proxy || !ws::on(p, k, "custom_proxy") { None }
         else if let Some(v) = crate::bindings::dart_value(g.project, p, "proxy_url") { Some(v) }
-        else { (!custom.trim().is_empty()).then(|| dart_str(custom.trim())) };
+        else { (!custom.trim().is_empty()).then(|| dart_str(g.names, custom.trim())) };
     Call::new("FFPdfViewer")
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))

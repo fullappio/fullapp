@@ -356,7 +356,7 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
     let trailing_bound = p.bindings.get("trailing_icon").is_some_and(|b| b.ty != Some(VarType::String));
     if !p.icon().is_empty() || trailing_bound {
         let size = if p.icon_size() > 0.0 { p.icon_size() } else { 24.0 };
-        let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
+        let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(g.names, &ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
         tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", p.icon())));
     }
     let k = crate::right::RADIUS_KEYS;

@@ -197,13 +197,15 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
 }
 
 /// The Dart of an action of this module, `out` its output's name; None for the others.
-pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
+pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<Vec<String>> {
     if !KINDS.contains(&c.kind.as_str()) {
         return None;
     }
+    let p = g.project;
     let has_out = !c.output.trim().is_empty();
     let t = |k: &str| text(c, k, p);
-    let block = in_block();
+    // In lib/actions/action_blocks.dart there is no page state.
+    let block = g.in_action_block;
     let set_state = |body: &str| if block { body.to_string() } else { format!("safeSetState(() {{ {body} }});") };
     let page_route = |k: &str| p.page(c.get(k).parse().unwrap_or(0)).map(|x| format!("{}Widget.routeName", pascal(&x.name)));
     Some(match c.kind.as_str() {
@@ -226,7 +228,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             }
             let data = match collection(p, c.get("collection")) {
                 Some(col) => create_data(c, col, p),
-                None => format!("{{{}}}", field_lines(c.get("fields")).iter().map(|(k, val)| format!("{}: {}", dart_str(k), field_value(val, VarType::String, false, p))).collect::<Vec<_>>().join(", ")),
+                None => format!("{{{}}}", field_lines(c.get("fields")).iter().map(|(k, val)| format!("{}: {}", dart_str(g.names, k), field_value(val, VarType::String, false, p))).collect::<Vec<_>>().join(", ")),
             };
             vec![format!("await {}.update({data});", reference_dart(c.get("document"), p))]
         }
@@ -241,7 +243,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             let Some(tb) = table(p, c.get("table")).filter(|_| supabase(p)) else { return Some(vec![]) };
             let class = format!("{}Table", pascal(&tb.name));
-            let data = || format!("{{{}}}", field_lines(c.get("fields")).iter().filter_map(|(k, val)| tb.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", dart_str(k), field_value(val, f.ty, f.is_list, p)))).collect::<Vec<_>>().join(", "));
+            let data = || format!("{{{}}}", field_lines(c.get("fields")).iter().filter_map(|(k, val)| tb.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", dart_str(g.names, k), field_value(val, f.ty, f.is_list, p)))).collect::<Vec<_>>().join(", "));
             let filter = filter_dart(c.get("filter"), tb, p);
             match c.kind.as_str() {
                 "insert_row" => vec![if has_out { format!("final {out} = await {class}().insert({});", data()) } else { format!("await {class}().insert({});", data()) }],
@@ -265,7 +267,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             if get(p, "sqlite.database", "").trim().is_empty() || c.get("query").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("final {out} = await ffSqliteRead({}, []);", dart_str(c.get("query").trim()))]
+            vec![format!("final {out} = await ffSqliteRead({}, []);", dart_str(g.names, c.get("query").trim()))]
         }
         // The refresh of a widget's request (RefreshRequest, pool 0x6eac8…0x6eb48): its request starts again.
         "refresh_database_request" => {
@@ -277,7 +279,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
                 return Some(vec![]);
             }
             let max = c.get("max").trim().parse::<i64>().unwrap_or(20).max(1);
-            vec![format!("final {out} = await ffAlgoliaSearch(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"))]
+            vec![format!("final {out} = await ffAlgoliaSearch(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(g.names, c.get("index").trim()), t("term"))]
         }
         // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
         "simple_search" => {
@@ -373,8 +375,8 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
                 return Some(vec![]);
             }
             let fields: Vec<u64> = match c.kind.as_str() {
-                "clear_text_fields" if c.get("widget").trim().is_empty() => owner_widgets(p, TEXT_FIELDS),
-                "reset_form_fields" => owner_widgets(p, crate::actions::FORM_FIELDS),
+                "clear_text_fields" if c.get("widget").trim().is_empty() => owner_widgets(g, TEXT_FIELDS),
+                "reset_form_fields" => owner_widgets(g, crate::actions::FORM_FIELDS),
                 _ => node(p, c.get("widget")).map(|n| vec![n.id]).unwrap_or_default(),
             };
             let mut body = vec![];
@@ -386,7 +388,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
                     "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues.remove('{id}'); {bump}") } else { format!("_ffValues.remove('{id}');") }),
                     "multiselect" => {
                         if !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips) { continue }
-                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")) };
+                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(g.names, o)).collect::<Vec<_>>().join(", ")) };
                         body.push(format!("_ffValues['{id}'] = {all};"));
                     }
                     _ => {
@@ -441,7 +443,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             if !firebase(p) || c.get("event").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))]
+            vec![format!("logFirebaseEvent({});", dart_str(g.names, c.get("event").trim()))]
         }
         // The Upload Data generator (pool 0x6a0b0…0x6a360): selectMedia(WithSourceBottomSheet), the upload of each file,
         // its messages; the uploaded URL kept for Clear Uploaded Data.
@@ -459,7 +461,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
             } else {
-                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
+                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(g.names, &get(p, "supabase.bucket", "")))
             };
             let keep = if block { String::new() } else { format!(" safeSetState(() => ffUploadedFileUrls['{out}'] = {out});") };
             vec![
@@ -490,7 +492,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
-            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page))]
+            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(g.names, &page))]
         }
         _ => return integration_lines(c, p, out),
     })
@@ -514,6 +516,6 @@ fn reference_dart(value: &str, p: &Project) -> String {
     if v.starts_with("{{") {
         crate::custom::value_dart(v, &param("document", "dynamic", false), p)
     } else {
-        format!("FirebaseFirestore.instance.doc({})", dart_str(v))
+        format!("FirebaseFirestore.instance.doc({})", dart_str(crate::codegen::Names::of(p), v))
     }
 }

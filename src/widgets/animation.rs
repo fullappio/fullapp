@@ -177,8 +177,8 @@ fn path(p: &WidgetProps, kind: Kind) -> String {
 /// export gives it (`media::export_path`, as an image).
 fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| match asset_path(p, kind) {
-        Some(file) => dart_str(&crate::media::export_path(&file)),
-        None => dart_str(&path(p, kind)),
+        Some(file) => dart_str(g.names, &crate::media::export_path(&file)),
+        None => dart_str(g.names, &path(p, kind)),
     })
 }
 
@@ -235,11 +235,11 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(dart_str).collect();
+    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| dart_str(g.names, s)).collect();
     let artboard = ws::text(p, k, "artboard");
     let mut rive = Call::new(&format!("RiveAnimation.{}", constructor(p, k))).inline(path_code(g, p, k));
     if !artboard.trim().is_empty() {
-        rive = rive.arg("artboard", dart_str(artboard.trim()));
+        rive = rive.arg("artboard", dart_str(g.names, artboard.trim()));
     }
     rive = rive.arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     if !animations.is_empty() {

@@ -5,7 +5,7 @@
 //! PlaceholderWidget child, crate::extra::sync_child_slots), or `const SizedBox.shrink()`. Every page file imports
 //! every component (`import`), a component file those its tree places (codegen::component_file).
 //!
-//! The component being generated (`codegen::current_component`, which Execute Callback reads) belongs to the
+//! The component being generated (`codegen::Gen::component`, which Execute Callback reads) belongs to the
 //! component's own file, not to its instances: it stays in crate::codegen (page.rs).
 //!
 //! The widget filling a slot is written at the instance's depth; an Action parameter is connected to a trigger whose flow

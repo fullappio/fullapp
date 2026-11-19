@@ -116,7 +116,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(dart_str).collect();
+    let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(|s| dart_str(g.names, s)).collect();
     let mut c = Call::new("FFCheckboxGroup").one_line()
         .arg("options", options::options_code(g, p, &options::written(g, p)))
         .arg("initiallySelected", format!("[{}]", initial.join(", ")))
