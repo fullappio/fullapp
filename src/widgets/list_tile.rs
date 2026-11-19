@@ -461,7 +461,7 @@ pub(super) fn paint_icon(r: &crate::render::Renderer, name: &str, rect: egui::Re
         return;
     }
     let size = rect.width().min(rect.height());
-    r.painter.text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, size), color);
+    r.painter.text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::render::atlas_safe_font(r.painter.ctx(), crate::icon_picker::font(name, size)), color);
 }
 
 #[cfg(test)]

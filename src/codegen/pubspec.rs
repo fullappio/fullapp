@@ -49,6 +49,15 @@ pub fn pubspec(project: &Project) -> CodeFile {
         text.push_str("  shaders:\n");
         for shader in shaders { text.push_str(&format!("    - {shader}\n")); }
     }
+    // The project's icon fonts (an import's custom icons: IconData(0xe801, fontFamily: 'MyFlutterApp')): without them
+    // the app drew an empty box for each.
+    let icon_fonts = crate::media::icon_fonts(project);
+    if !icon_fonts.is_empty() {
+        text.push_str("  fonts:\n");
+        for (family, file) in icon_fonts {
+            text.push_str(&format!("    - family: {}\n      fonts:\n        - asset: {}\n", serde_json::to_string(&family).unwrap(), crate::media::export_path(&file)));
+        }
+    }
     CodeFile { path: "pubspec.yaml".into(), text }
 }
 

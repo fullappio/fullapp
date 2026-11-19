@@ -102,21 +102,22 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('SettingsUser', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0), child:
@@ -126,14 +127,44 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
-                  ButtonSettingsWidget(text: 'Create Account', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Language', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Terms of use', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Privacy policy', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Support', firstIcon: '', lastIcon: ''),
+                  ButtonSettingsLargeWidget(textButton: FFLocalizations.of(context).getText('txt_801dbf3053a1f9e2', fallback: 'Upgrade plan', variables: {}), showLeft: true, textLeft: FFLocalizations.of(context).getText('txt_dbec36be4fdb5ac9', fallback: 'Remaining Credits : ', variables: {}), icon: 'custom:MyFlutterApp:e801:crownn', textRight: (FFAppState().userCredits).toString()),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(UserLinkAccountWidget.routeName);
+                    },
+                    child:
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_321c03399a143242', fallback: 'Create Account', variables: {}), firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(SettingsLanguageWidget.routeName);
+                    },
+                    child:
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_efcf950b3cc4fc3b', fallback: 'Language', variables: {}), firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(TermsOfUseWidget.routeName);
+                    },
+                    child:
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_cae799b026a32126', fallback: 'Terms of use', variables: {}), firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(PrivacyPolicyWidget.routeName);
+                    },
+                    child:
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_ef4999e4b768721f', fallback: 'Privacy policy', variables: {}), firstIcon: 'privacy_tip_outlined', lastIcon: 'arrow_forward_ios_rounded'),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(SettingsSupportWidget.routeName);
+                    },
+                    child:
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_3736464cf8d6fa08', fallback: 'Support', variables: {}), firstIcon: 'support_agent', lastIcon: 'arrow_forward_ios_rounded'),
+                  ),
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                    Text('Delete Account',
+                    Text(FFLocalizations.of(context).getText('txt_7d00063d92ed2821', fallback: 'Delete Account', variables: {}),
                       textAlign: TextAlign.center,
                       style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText),
                     ),

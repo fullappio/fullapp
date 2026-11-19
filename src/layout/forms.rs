@@ -380,6 +380,24 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
 
 /// A list of string literals (`['a', 'b'].toList()`, `[ChipData('a'), …]`): each literal, or `None` when one is an
 /// expression (a variable).
+/// A text of the code as the app shows it: a literal, or a translated one (`FFLocalizations.of(context).getText('<key>',
+/// fallback: '<text>', …)`, a project with languages) in the language the canvas shows. The translated ones were read as
+/// their key (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
+pub fn dart_shown(project: &crate::model::Project, v: &str) -> Option<String> {
+    if let Some(call) = v.trim().strip_prefix("FFLocalizations.of(context).") {
+        let d = Dart::parse(call).filter(|d| d.name == "getText")?;
+        return d.get("fallback").and_then(dart_string).map(|text| crate::localization::preview_text(project, &text));
+    }
+    dart_string(v)
+}
+
+/// A list of texts of the code (`dart_shown` each).
+pub fn dart_texts(project: &crate::model::Project, v: &str) -> Option<Vec<String>> {
+    let v = v.trim().trim_end_matches(".toList()");
+    let inner = v.strip_prefix('[')?.strip_suffix(']')?;
+    split_top(inner).into_iter().map(|item| dart_shown(project, item)).collect()
+}
+
 pub fn dart_strings(v: &str) -> Option<Vec<String>> {
     let v = v.trim().trim_end_matches(".toList()");
     let inner = v.strip_prefix('[')?.strip_suffix(']')?;

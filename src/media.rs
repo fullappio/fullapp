@@ -238,14 +238,29 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
             if n.kind == Kind::GoogleMap {
                 if let Some(image) = crate::widgets::google_map::marker_image_source(&n.props) { sources.insert(image); }
             }
+            // A Lottie or Rive file from the app's assets (Animation Source « Asset »): copied and declared like an
+            // image; the code reads it at its exported path (`widgets::animation`). It was written at the project's
+            // path (`vocostar.media/…`), never copied when the project didn't list it: the app couldn't load it.
+            if matches!(n.kind, Kind::LottieAnimation | Kind::RiveAnimation) && !n.props.bindings.contains_key("path") {
+                if let Some(path) = crate::widgets::animation::asset_path(&n.props, n.kind) { sources.insert(path); }
+            }
             // A custom shader's .frag file ("Shader Asset").
             if matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) && n.props.shader().custom && !n.props.shader().asset.trim().is_empty() {
                 sources.insert(n.props.shader().asset.trim().into());
             }
         });
     }
+    // The project's own icon fonts (« theme.icon_fonts »: the VocoStar crown), declared under `fonts:` (codegen::pubspec).
+    for (_, file) in icon_fonts(project) { sources.insert(file); }
     sources.retain(|s| !s.is_empty() && !is_remote(s));
     sources
+}
+
+/// The project's icon fonts: family → file (« theme.icon_fonts », an import's).
+pub fn icon_fonts(project: &Project) -> Vec<(String, String)> {
+    project.settings.get("theme.icon_fonts")
+        .and_then(|map| serde_json::from_str::<std::collections::BTreeMap<String, String>>(map).ok())
+        .map(|m| m.into_iter().filter(|(_, f)| !f.trim().is_empty()).collect()).unwrap_or_default()
 }
 
 /// Source-based suffix avoids collisions between files sharing a name.

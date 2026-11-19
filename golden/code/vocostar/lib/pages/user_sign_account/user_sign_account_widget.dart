@@ -103,14 +103,15 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).primary,
           automaticallyImplyLeading: false,
-          title: Text('UserSignAccount', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
@@ -119,74 +120,85 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
             Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 HeaderWidget(clean: false, menuVIew: false),
-                Container(
-                  width: double.infinity,
-                  height: 300.0,
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                  ),
-                  alignment: AlignmentDirectional(-1.0, 0.0),
-                  child:
-                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
-                      Text('Sign in account',
-                        style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 32.0),
-                      ),
+                Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                  Container(
+                    width: double.infinity,
+                    height: 300.0,
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
                     ),
+                    alignment: AlignmentDirectional(-1.0, 0.0),
+                    child:
+                      Align(alignment: AlignmentDirectional(0.0, -1.0), child:
+                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
+                          Text(FFLocalizations.of(context).getText('txt_e2c6909e5f0c47a8', fallback: 'Sign in account', variables: {}),
+                            style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 32.0),
+                          ),
+                        ),
+                      ),
+                  ),
                 ),
                 Container(
                   width: double.infinity,
+                  constraints: BoxConstraints(maxWidth: 560.0),
                   decoration: BoxDecoration(
                     color: FlutterFlowTheme.of(context).secondaryBackground,
                     borderRadius: BorderRadius.circular(10.0),
                     border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
                   ),
                   padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0),
-                  alignment: AlignmentDirectional(0.0, 0.0),
+                  alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
-                    Padding(padding: EdgeInsets.all(24.0), child:
-                      Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          FFButtonWidget(
-                            onPressed: () async {
-                            },
-                            text: 'Continue with Apple',
-                            icon: Icon(Icons.apple, size: 24.0),
-                            options: FFButtonOptions(
-                              iconPadding: EdgeInsets.all(0.0),
-                              width: double.infinity,
-                              height: 60.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0),
-                              color: FlutterFlowTheme.of(context).primary,
-                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
-                              elevation: 0.0,
-                              borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.0),
-                              borderRadius: BorderRadius.circular(12.0),
+                    Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                      Padding(padding: EdgeInsets.all(24.0), child:
+                        Column(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
+                              FFButtonWidget(
+                                onPressed: () async {
+                                  context.pushNamed(UserVocalsWidget.routeName);
+                                },
+                                text: FFLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
+                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
+                                options: FFButtonOptions(
+                                  iconPadding: EdgeInsets.all(0.0),
+                                  width: double.infinity,
+                                  height: 60.0,
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  color: FlutterFlowTheme.of(context).primary,
+                                  textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
+                                  elevation: 0.0,
+                                  borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.0),
+                                  borderRadius: BorderRadius.circular(12.0),
+                                ),
+                              ),
                             ),
-                          ),
-                          FFButtonWidget(
-                            onPressed: () async {
-                            },
-                            text: 'Continue with Google',
-                            icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                            options: FFButtonOptions(
-                              iconPadding: EdgeInsets.all(0.0),
-                              width: double.infinity,
-                              height: 60.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              color: FlutterFlowTheme.of(context).primary,
-                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
-                              elevation: 0.0,
-                              borderSide: BorderSide(color: Color(0xFF000000), width: 1.0),
-                              borderRadius: BorderRadius.circular(12.0),
+                            FFButtonWidget(
+                              onPressed: () async {
+                                context.pushNamed(UserVocalsWidget.routeName);
+                              },
+                              text: FFLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
+                              icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
+                              options: FFButtonOptions(
+                                iconPadding: EdgeInsets.all(0.0),
+                                width: double.infinity,
+                                height: 60.0,
+                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                color: FlutterFlowTheme.of(context).primary,
+                                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
+                                elevation: 0.0,
+                                borderSide: BorderSide(color: Color(0xFF000000), width: 1.0),
+                                borderRadius: BorderRadius.circular(12.0),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                 ),

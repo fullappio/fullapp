@@ -288,10 +288,26 @@ pub fn matching_pop(ops: &[Op], i: usize) -> usize {
 thread_local! {
     /// The paragraphs painted in the current pass of each context: (context, pass) → (text, rectangle on the screen).
     static PAINTED: std::cell::RefCell<(u64, u64, Vec<(String, egui::Rect)>)> = const { std::cell::RefCell::new((0, 0, Vec::new())) };
+    /// Painting what tests don't look for (`unrecorded`).
+    static UNRECORDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Paints with `f` without recording its paragraphs for the tests (`painted_texts`): the page a preview transition
+/// leaves, drawn under the page it shows.
+pub fn unrecorded<R>(f: impl FnOnce() -> R) -> R {
+    #[cfg(test)]
+    UNRECORDED.with(|u| u.set(true));
+    let r = f();
+    #[cfg(test)]
+    UNRECORDED.with(|u| u.set(false));
+    r
 }
 
 #[cfg(test)]
 fn record_texts(list: &DisplayList, ctx: &egui::Context, to_screen: &dyn Fn(Rect) -> egui::Rect) {
+    if UNRECORDED.with(|u| u.get()) {
+        return;
+    }
     let key = (super::text::app::context_token(ctx), ctx.cumulative_pass_nr());
     PAINTED.with(|p| {
         let mut p = p.borrow_mut();
@@ -644,7 +660,7 @@ fn paint_leaf(op: &Op, r: &mut Renderer, origin: egui::Pos2) {
             Op::OverflowBand { .. } => {}
             Op::ErrorHatch { rect } => hatch(&painter, to_screen(*rect).expand(0.5), s),
             Op::Glyph { rect, icon, size, color } => {
-                let font = crate::icon_picker::font(icon, *size as f32 * s);
+                let font = crate::render::atlas_safe_font(painter.ctx(), crate::icon_picker::font(icon, *size as f32 * s));
                 painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
             }
             Op::Path { .. } => {}
@@ -995,13 +1011,18 @@ fn hatch(painter: &egui::Painter, rc: egui::Rect, s: f32) {
 /// (what is scrolled out of view can't be hovered or picked), and its own scroll view's extent and axis.
 pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Vec<Placed> {
     let to_screen = |r: Rect| egui::Rect::from_min_size(origin + vec2(r.x as f32 * s, r.y as f32 * s), vec2(r.w as f32 * s, r.h as f32 * s));
+    let finite = |r: &egui::Rect| r.min.x.is_finite() && r.min.y.is_finite() && r.max.x.is_finite() && r.max.y.is_finite();
     cx.nodes
         .iter()
-        .map(|n| {
+        // A box its parent placed with an infinite extent (« BoxConstraints forces an infinite height », reported:
+        // centred at ∞ / 2, from the end at ∞ − ∞ = NaN) is not painted (`paint_egui` culls it); it isn't placed
+        // either: the editor hit, outlined and handled pages of a filled PageView at y = NaN.
+        .filter_map(|n| {
             let rect = screen_rect(cx, n.placed, &to_screen);
-            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).collect();
+            if !finite(&rect) { return None; }
+            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).map(|r| if finite(&r) { r } else { egui::Rect::from_min_size(rect.min, egui::Vec2::ZERO) }).collect();
             let (extent, horizontal) = scroll_of(cx, n.id, n.own);
-            Placed {
+            Some(Placed {
                 id: n.id,
                 kind: n.kind,
                 rect,
@@ -1010,7 +1031,7 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
                 scroll_extent: extent as f32,
                 scroll_horizontal: horizontal,
                 parts,
-            }
+            })
         })
         .collect()
 }

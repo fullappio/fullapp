@@ -81,6 +81,8 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  String selectMenu = '';
+
   @override
   void initState() {
     super.initState();
@@ -102,21 +104,22 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: false,
-          title: Text('UserLibrary', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: true),
             Container(
@@ -126,36 +129,44 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                 color: Colors.transparent,
               ),
               padding: EdgeInsets.all(10.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
                 ListView(
                   padding: EdgeInsets.zero,
                   primary: false,
                   shrinkWrap: true,
-                  scrollDirection: Axis.vertical,
-                  children: <Widget>[
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: '[generator variable]',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        height: 40.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontSize: 14.0),
-                        elevation: 0.0,
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                    ),
-                  ].divide(SizedBox(height: 7.0)),
+                  scrollDirection: Axis.horizontal,
+                  children: (() {
+                    final items560 = (((() { final dynamic v_appMenu = FFAppState().appMenu; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
+                    return List<Widget>.generate(items560.length, (menuIndex) {
+                      final menu = items560[menuIndex];
+                      return [
+                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
+                          FFButtonWidget(
+                            onPressed: () async {
+                            },
+                            text: (menu['name_language'])?.toString() ?? '',
+                            options: FFButtonOptions(
+                              iconPadding: EdgeInsets.all(0.0),
+                              height: 40.0,
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                              color: FlutterFlowTheme.of(context).secondaryBackground,
+                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
+                              elevation: 0.0,
+                              borderRadius: BorderRadius.circular(10.0),
+                            ),
+                          ),
+                        ),
+                      ].first;
+                    });
+                  })().divide(SizedBox(width: 7.0)),
                 ),
             ),
             Expanded(flex: 1, child:
               Column(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   Expanded(flex: 1, child:
                     [
@@ -163,17 +174,23 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                         decoration: BoxDecoration(
                           color: Colors.transparent,
                         ),
-                        alignment: AlignmentDirectional(0.0, 0.0),
+                        alignment: AlignmentDirectional(-1.0, -1.0),
                         child:
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
                             ListView(
-                              padding: EdgeInsets.zero,
+                              padding: EdgeInsets.fromLTRB(0, 0, 0, 150.0),
                               primary: false,
                               shrinkWrap: true,
                               scrollDirection: Axis.vertical,
-                              children: <Widget>[
-                                CardMediaListWidget(name: '', mediaType: '', job: false, vocalID: '', output: null, image: '', vocalType: '', progress: 0.0, createdAt: DateTime.now(), mediaID: ''),
-                              ].divide(SizedBox(height: 10.0)),
+                              children: (() {
+                                final items563 = (((() { final dynamic v_appUserMedias = FFAppState().appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                                return List<Widget>.generate(items563.length, (getUserMediaIndex) {
+                                  final getUserMedia = items563[getUserMediaIndex];
+                                  return [
+                                    CardMediaListWidget(name: (getUserMedia['vocal_display'])?.toString() ?? '', mediaType: (getUserMedia['media_type'])?.toString() ?? '', job: ((getUserMedia['job']) as bool?) ?? false, vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: null, image: (getUserMedia['vocal_image'])?.toString() ?? '', vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), mediaID: (getUserMedia['id'])?.toString() ?? ''),
+                                  ].first;
+                                });
+                              })().divide(SizedBox(height: 10.0)),
                             ),
                           ),
                       ),

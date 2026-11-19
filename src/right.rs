@@ -1710,7 +1710,11 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         .chain(app.page().into_iter().flat_map(|page| page.state.iter()))
         .filter(|v| !v.is_list).map(|v| (v.name.clone(), v.ty))
         .chain(app.project.env_values.iter().filter(|v|!v.private).map(|v|(format!("env.{}",v.name),v.ty))).collect();
-    let comps: Vec<(u64, String)> = app.project.components.iter().map(|c| (c.id, c.name.clone())).collect();
+    // An instance in a component can't show a component that shows that one (a cycle).
+    let editing_component = match app.editing { Editing::Component(id) => Some(id), _ => None };
+    let comps: Vec<(u64, String)> = app.project.components.iter()
+        .filter(|c| editing_component.is_none_or(|e| c.id != e && !crate::model::reaches_component(&app.project, &c.root, e)))
+        .map(|c| (c.id, c.name.clone())).collect();
     let component_definitions = app.project.components.clone();
     let spacing_tokens: Vec<(String, f32)> = crate::theme::token_rows(&app.project, "theme.spacing").into_iter()
         .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.parse::<f32>().ok()?))).collect();

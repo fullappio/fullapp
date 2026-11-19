@@ -181,6 +181,9 @@ pub struct Preview {
     pub loop_guard: u32,
     /// Transition of the page change in progress (type, milliseconds).
     pub transition: (String, f32),
+    /// The page that transition leaves, drawn under the new one while it comes in (Flutter keeps the previous route
+    /// painted under a fade or a slide: without it the preview faded in from a black screen).
+    pub from: Option<u64>,
     /// Set by a Navigate To action for the navigation it queues: (type, ms, allow back).
     pub next_nav: Option<(String, f32, bool)>,
     /// An item of a Reorderable ListView being dragged: (list, item index, pointer y at the start).
@@ -190,6 +193,9 @@ pub struct Preview {
     pub menu_search: String,
     /// A Tooltip showing: its widget and when it hides.
     pub tooltip: Option<(u64, f64)>,
+    /// The app's language once Set App Language or a Language Selector changed it (the app's `setAppLanguage`); the
+    /// translated texts follow it (`localization::set_running_language`).
+    pub language: Option<String>,
 }
 
 pub struct NewProjectDialog {
@@ -491,6 +497,17 @@ impl FlowApp {
                 .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
             app.left = LeftTab::Pages;
+            // Review aids: the page (or component) shown by name, the canvas's device, its rotation and its dark theme.
+            let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            if let Some(name) = arg("--page") {
+                if let Some(page) = app.project.pages.iter().find(|p| p.name == name) { app.editing = Editing::Page(page.id); }
+                else if let Some(c) = app.project.components.iter().find(|c| c.name == name) { app.editing = Editing::Component(c.id); }
+            }
+            if let Some(index) = arg("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
+            if args.iter().any(|a| a == "--landscape") { app.landscape = true; }
+            if args.iter().any(|a| a == "--canvas-dark") { app.canvas_dark = true; }
+            if args.iter().any(|a| a == "--no-frame") { app.canvas_frame = false; }
+            if args.iter().any(|a| a == "--no-safe-area") { app.canvas_safe_area = false; }
             if start_preview {
                 app.start_preview();
             }
@@ -907,6 +924,12 @@ impl FlowApp {
         if self.root().is_some_and(|root| crate::model::nests_tab_bar(root, parent, &node)) {
             refused = Some("Cannot place a Tab Bar inside another Tab Bar".to_string());
         }
+        // An instance of a component that shows the one being edited (directly or through others): a cycle.
+        if let Editing::Component(editing) = self.editing {
+            if crate::model::reaches_component(&self.project, &node, editing) {
+                refused = Some("A component can't contain itself".to_string());
+            }
+        }
         if let Some(root) = self.root_mut().filter(|_| refused.is_none()) {
             if let Some(p) = root.find_mut(parent) {
                 if let Some(why) = p.refusal(node.kind) {
@@ -944,6 +967,24 @@ impl FlowApp {
             }
         }
         self.insert_node(n, target);
+    }
+
+    /// Why `id` can't leave its parent for another one (a drag in the tree or on the canvas): what the original's
+    /// deleteChild refuses (delete_selected), and a Tab Bar's tabs and pages, which only its "Active Tab" selector
+    /// adds and removes. Moving them out left a Tab Bar with an odd child, an instance without its child slot, a
+    /// Page View without a page.
+    pub fn leaving_refusal(&self, id: u64) -> Option<String> {
+        let root = self.root()?;
+        let (parent, _) = root.parent_of(id)?;
+        let p = root.find(parent)?;
+        match p.kind {
+            Kind::PageView | Kind::Carousel if p.children.len() == 1 => Some("Cannot delete the only page".into()),
+            Kind::ComponentRef => Some("Can only delete child widgets by navigating inside the component".into()),
+            Kind::SlidableListTile if p.children.len() <= 1 => Some("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"".into()),
+            Kind::PaginatedDataTable => Some("Cannot delete header or cell data widgets. You are free, however, to modify their contents.".into()),
+            Kind::TabBar => Some("Add a tab in the \"Active Tab\" selector".into()),
+            _ => None,
+        }
     }
 
     pub fn delete_selected(&mut self) {
@@ -1019,6 +1060,9 @@ impl FlowApp {
     pub fn move_selected(&mut self, delta: i32) {
         let Some(id) = self.selected else { return };
         let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        // A Tab Bar alternates tab and page, a data table keeps its headers before their cells: ⌥↑ / ⌥↓ swapped a tab
+        // with a page (or a header with a cell) and broke them.
+        if self.root().and_then(|r| r.find(parent)).is_some_and(|p| matches!(p.kind, Kind::TabBar | Kind::PaginatedDataTable)) { return; }
         if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
             let j = i as i32 + delta;
             if j >= 0 && (j as usize) < p.children.len() {
@@ -1040,6 +1084,12 @@ impl FlowApp {
             return;
         }
         let old = root.parent_of(id);
+        if old.is_some_and(|(op, _)| op != parent) {
+            if let Some(why) = self.leaving_refusal(id) {
+                self.toast(why);
+                return;
+            }
+        }
         let Some(root) = self.root_mut() else { return };
         let Some(node) = root.remove(id) else { return };
         let mut idx = idx;
@@ -1067,6 +1117,18 @@ impl FlowApp {
     pub fn wrap_selected(&mut self, kind: Kind) {
         let Some(id) = self.selected else { return };
         let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        // The wrapper takes the widget's place: its parent must take the wrapper (a Tab Bar, a Rich Text, an
+        // instance's slots don't) and the wrapper the widget (a Tab, a span, a header only live in their parent).
+        let refusal = self.root().and_then(|root| {
+            let node = root.find(id)?;
+            let mut p = root.find(parent)?.clone();
+            p.children.retain(|c| c.id != id);
+            p.refusal(kind).or_else(|| Node::new(kind).refusal(node.kind)).or_else(|| crate::model::nests_tab_bar(root, parent, &Node::new(kind).kids(vec![node.clone()])).then(|| "Cannot place a Tab Bar inside another Tab Bar".to_string()))
+        });
+        if let Some(why) = refusal {
+            self.toast(why);
+            return;
+        }
         let Some(root) = self.root_mut() else { return };
         let Some(node) = root.remove(id) else { return };
         let mut w = Node::new(kind);
@@ -1439,7 +1501,7 @@ impl FlowApp {
         };
         let mut rt = Runtime::from_project(&self.project);
         for v in &self.project.app_state {
-            rt.app_state.insert(v.name.clone(), v.default.clone());
+            rt.app_state.insert(v.name.clone(), crate::render::initial_value(v));
         }
         let mut pv = Preview {
             rt,
@@ -1463,8 +1525,10 @@ impl FlowApp {
             sheet: None,
             loop_guard: 0,
             transition: ("None".into(), 0.0),
+            from: None,
             next_nav: None,
             reorder: None,
+            language: None,
         };
         if let Some(p) = self.project.page(first) {
             pv.queue.extend(p.on_load.iter().cloned());
@@ -1489,7 +1553,11 @@ impl FlowApp {
                 }
             }
         }
-        while time >= pv.wait_until {
+        // A page's On Page Load runs after its first frame (FlutterFlow's `addPostFrameCallback`): after a navigation
+        // the rest of the queue waits for the next frame. A page whose On Page Load navigates to itself (golden
+        // tiny.json, Page2) ran its actions forever in one frame: the builder froze, then the system killed it.
+        let mut navigated = false;
+        while time >= pv.wait_until && !navigated {
             // dialogs, sheets and confirmations are awaited before the next action
             if pv.dialog.is_some() || pv.confirm.is_some() || pv.sheet.is_some() {
                 break;
@@ -1504,6 +1572,7 @@ impl FlowApp {
                         let (kind, ms, allow_back) = pv.next_nav.take().unwrap_or((crate::actions::TRANSITION_DEFAULT.into(), crate::actions::TRANSITION_DEFAULT_MS, true));
                         pv.transition = (kind, ms);
                         let is_nav = self.project.show_nav_bar && pg.nav_item.is_some();
+                        pv.from = pv.stack.last().copied();
                         if is_nav || !allow_back {
                             pv.stack = vec![page];
                         } else {
@@ -1512,10 +1581,12 @@ impl FlowApp {
                         pv.t0 = time;
                         pv.queue.extend(pg.on_load.iter().cloned());
                         pv.rt.page_state = page_state_defaults(pg);
+                        navigated = true;
                     }
                 }
                 Action::NavigateBack => {
                     // safePop (generator template at 0x3f65bb8): pop if possible, else go('/')
+                    pv.from = pv.stack.last().copied();
                     if pv.stack.len() > 1 {
                         pv.stack.pop();
                     } else {
@@ -1532,6 +1603,7 @@ impl FlowApp {
                         }
                     }
                     pv.t0 = time;
+                    navigated = true;
                 }
                 Action::ShowSnackBar { message, millis } => {
                     let msg = pv.rt.resolve(&message);
@@ -2263,6 +2335,7 @@ impl FlowApp {
             self.shortcuts(ctx);
         }
         self.run_preview_actions(ctx);
+        crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
 
         // Import completed generations even when the person has returned to the home page.
         let imported = crate::ai_builder::apply_pending(self);

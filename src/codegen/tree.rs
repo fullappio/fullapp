@@ -125,12 +125,32 @@ impl<'a> Gen<'a> {
         self.node_inner(n, ind, true);
     }
 
+    /// Whether the widget `id` is a child of a Row, Column or Flex (where Expanded / Flexible apply); a widget the
+    /// project doesn't hold (one the generator makes) keeps its wrapper.
+    fn in_flex(&self, id: u64) -> bool {
+        let roots = self.project.pages.iter().map(|p| &p.root).chain(self.project.components.iter().map(|c| &c.root));
+        for root in roots {
+            if let Some((parent, _)) = root.parent_of(id) {
+                return root.find(parent).is_none_or(|p| matches!(p.kind, Kind::Row | Kind::Column | Kind::Flex));
+            }
+            if root.id == id { return true; }
+        }
+        true
+    }
+
     fn visibility_condition(&self, n: &Node) -> Option<String> {
         let mut conditions = vec![];
         if let Some(value) = crate::bindings::dart_value(self.project, &n.props, "visible") { conditions.push(value); }
         else if !n.props.visible { return Some("false".into()); }
         if !n.props.visible_if.is_empty() {
-            conditions.push(crate::custom::value_dart(&format!("{{{{{}}}}}", n.props.visible_if), &Default::default(), self.project));
+            // A Boolean parameter of the component the widget is in (an import keeps its name): `widget.job`, not
+            // `job`, which isn't defined in the component's state (VocoStar CardCloneList didn't compile).
+            let parameter = self.project.components.iter().find(|c| c.root.find(n.id).is_some())
+                .and_then(|c| c.root.inspector.component_parameters.iter().find(|v| v.name == n.props.visible_if && v.ty == VarType::Boolean && !v.is_list));
+            conditions.push(match parameter {
+                Some(v) => format!("(widget.{} ?? false)", crate::codegen::camel(&v.name)),
+                None => crate::custom::value_dart(&format!("{{{{{}}}}}", n.props.visible_if), &Default::default(), self.project),
+            });
         }
         if !n.props.responsive_visibility.all() {
             conditions.push(n.props.responsive_visibility.dart());
@@ -157,6 +177,22 @@ impl<'a> Gen<'a> {
             .map(|f| f.actions.clone());
         let base = ind;
         let mut ind = ind;
+        // Expanded / Flexible first, the direct child of its Row, Column or Flex (only a Visibility may stand around
+        // it): written inside an animation (FadeTransition), an Opacity, a Semantics or a backend query it was
+        // Flutter's « Incorrect use of ParentDataWidget » (VocoStar onboard05's animated Text). Elsewhere (a
+        // ListView's child, an import's « expandedType: EXPANDED » under a list) it isn't written: the canvas, as
+        // Flutter's layout, ignores it there (VocoStar SettingsSupport, UserPlayerMedia).
+        let flexed = (n.props.flex > 0 || n.props.bindings.contains_key("flex")) && !own.flex && self.in_flex(n.id);
+        let mut visibility = check_visibility.then(|| self.visibility_condition(n)).flatten();
+        if flexed {
+            if let Some(cond) = visibility.take() {
+                self.line(ind, &format!("Visibility(visible: {cond}, child:"));
+                ind += 1;
+            }
+            let wrapper = if n.props.flexible { "Flexible" } else { "Expanded" };
+            self.line(ind, &format!("{wrapper}(flex: {}, child:", self.integer(&n.props, "flex", n.props.flex)));
+            ind += 1;
+        }
         if let Some(query) = &n.inspector.backend {
             let values = crate::inspector_export::query_values(query, self.project);
             let cache_name=if query.cache.enabled&&!query.cache.name.is_empty(){format!("{:?}:{}:{}",query.kind,query.source,query.cache.name)}else{format!("{}:{:?}:{}",n.id,query.kind,query.source)};
@@ -196,13 +232,8 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("Semantics(label: {}, excludeSemantics: {}, child:", state_literal(VarType::String, &n.inspector.semantic_label), n.inspector.exclude_semantics));
             ind += 1;
         }
-        if let Some(cond) = check_visibility.then(|| self.visibility_condition(n)).flatten() {
+        if let Some(cond) = visibility {
             self.line(ind, &format!("Visibility(visible: {cond}, child:"));
-            ind += 1;
-        }
-        if (n.props.flex > 0 || n.props.bindings.contains_key("flex")) && !own.flex {
-            let wrapper = if n.props.flexible { "Flexible" } else { "Expanded" };
-            self.line(ind, &format!("{wrapper}(flex: {}, child:", self.integer(&n.props, "flex", n.props.flex)));
             ind += 1;
         }
         // A size bound to a variable, in a SizedBox around the widget unless the widget writes it itself.

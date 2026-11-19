@@ -230,6 +230,113 @@ fn declared_type(t: &Value) -> (VarType, String, bool) {
     if scalar == "DataStruct" && !structure.is_empty() { (VarType::DataType, structure, list) } else { (var_type(&scalar), String::new(), list) }
 }
 
+/// The API groups (`api-group/id-<key>.yaml`: name, base URL) and their calls (`api-group-endpoint/`), with the
+/// calls on their own (`api-endpoint/`): method, URL, headers, query parameters, body, variables and named JSON paths.
+/// Before, none was read: the lists filled by a call (VocoStar's clones) had no source. Test values aren't kept (an
+/// access token in VocoStar's).
+fn api_calls(files: &BTreeMap<String, String>, project: &mut Project) {
+    let mut groups: BTreeMap<String, String> = BTreeMap::new();
+    for (path, text) in files.iter().filter(|(k, _)| k.starts_with("api-group/") && k.ends_with(".yaml") && k.matches('/').count() == 1) {
+        let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+        let Some(name) = text_of(&v, "identifier.name") else { continue };
+        let key = text_of(&v, "identifier.key").unwrap_or_else(|| path.trim_start_matches("api-group/id-").trim_end_matches(".yaml").into());
+        let headers = v.get("sharedSettings").and_then(|s| s.get("headers")).and_then(Value::as_array).cloned().unwrap_or_default()
+            .iter().filter_map(|h| h.as_str().and_then(header)).collect();
+        groups.insert(key, name.clone());
+        if !project.api_groups.iter().any(|g| g.name == name) {
+            project.api_groups.push(crate::schema::ApiGroup { name, base_url: text_of(&v, "baseUrl").unwrap_or_default(), headers });
+        }
+    }
+    for (_, text) in files.iter().filter(|(k, _)| (k.contains("/api-group-endpoint/") || k.starts_with("api-endpoint/")) && k.ends_with(".yaml")) {
+        let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+        let Some(name) = text_of(&v, "identifier.name") else { continue };
+        if project.api_calls.iter().any(|c| c.name == name) { continue; }
+        let list = |key: &str| v.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+        let variables: Vec<crate::schema::ApiVariable> = list("variables").iter().filter_map(|x| Some(crate::schema::ApiVariable {
+            name: text_of(x, "identifier.name")?,
+            ty: var_type(&text_of(x, "type").unwrap_or_default()),
+            is_list: flag(x, "isList").unwrap_or(false),
+            default: text_of(x, "value.inputValue.serializedValue").unwrap_or_default(),
+            test: String::new(),
+        })).collect();
+        // The body names its variables « <name> », the rebuild « [name] » (as in the URL and headers).
+        let mut body = text_of(&v, "body").unwrap_or_default();
+        for x in &variables { body = body.replace(&format!("<{}>", x.name), &format!("[{}]", x.name)); }
+        let call = crate::schema::ApiCall {
+            name,
+            group: text_of(&v, "groupIdentifier.key").and_then(|k| groups.get(&k).cloned()).unwrap_or_default(),
+            method: text_of(&v, "callType").unwrap_or_else(|| "GET".into()),
+            url: text_of(&v, "url").unwrap_or_default(),
+            headers: list("headers").iter().filter_map(|h| h.as_str().and_then(header)).collect(),
+            query: list("parameters").iter().filter_map(|x| Some(crate::schema::KeyValue {
+                key: text_of(x, "identifier.name")?,
+                value: format!("[{}]", text_of(x, "variableIdentifier.name")?),
+            })).collect(),
+            body_type: match text_of(&v, "bodyType").as_deref() { Some("JSON") => "JSON", Some("TEXT") => "Text", Some("X_WWW_FORM_URL_ENCODED") => "X-WWW-FORM-URL-ENCODED", Some("MULTIPART") => "Multipart", _ => "None" }.into(),
+            body,
+            variables,
+            json_paths: list("jsonPathDefinitions").iter().filter_map(|x| Some(crate::schema::KeyValue { key: text_of(x, "identifier.name")?, value: text_of(x, "jsonPath.jsonPath")? })).collect(),
+            private: flag(&v, "endpointSettings.makePrivate").unwrap_or(false),
+            cache: flag(&v, "endpointSettings.cacheResults").unwrap_or(false),
+            decode_json: !flag(&v, "endpointSettings.doNotDecodeJson").unwrap_or(false),
+            escape: flag(&v, "endpointSettings.escapeVariablesInRequestBody").unwrap_or(true),
+            streaming: flag(&v, "endpointSettings.isStreamingApi").unwrap_or(false),
+        };
+        project.api_calls.push(call);
+    }
+}
+
+/// The app's languages (`languages.yaml`: the list, the primary one, the one the builder shows) and the texts'
+/// translations (`languages/translation/id-<key>.yaml`), keyed by their text in the primary language as the widgets
+/// keep it (`localization::key`). Before, none was read: VocoStar (7 languages, 226 translated texts) came in English
+/// only, its language page switching nothing.
+fn languages(files: &BTreeMap<String, String>, project: &mut Project) {
+    let Some(v) = yaml(files, "languages.yaml") else { return };
+    let codes: Vec<String> = v.get("languages").and_then(Value::as_array).cloned().unwrap_or_default().iter()
+        .filter_map(|l| text_of(l, "language")).collect();
+    if codes.is_empty() { return; }
+    let primary = text_of(&v, "primaryLanguage.language").filter(|c| codes.contains(c)).unwrap_or_else(|| codes[0].clone());
+    let name = |code: &str| crate::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.to_string());
+    // The primary language first: the exported app falls back to it.
+    let ordered: Vec<Vec<String>> = std::iter::once(&primary).chain(codes.iter().filter(|c| **c != primary)).map(|c| vec![c.clone(), name(c)]).collect();
+    crate::settings::set_rows(project, "lang.list", &ordered);
+    project.settings.insert("lang.default".into(), primary.clone());
+    if let Some(display) = text_of(&v, "displayLanguage.language").filter(|c| codes.contains(c)) { project.settings.insert("lang.preview".into(), display); }
+    let mut rows = vec![];
+    for (_, text) in files.iter().filter(|(k, _)| k.starts_with("languages/translation/") && k.ends_with(".yaml")) {
+        let Ok(t) = crate::yaml_edit::to_json(text) else { continue };
+        let all: Vec<(String, String)> = t.get("translations").and_then(Value::as_array).cloned().unwrap_or_default().iter()
+            .filter_map(|x| Some((text_of(x, "language.language")?, text_of(x, "text")?))).collect();
+        let Some((_, source)) = all.iter().find(|(c, _)| *c == primary).filter(|(_, s)| !s.trim().is_empty()) else { continue };
+        let key = crate::localization::key(source);
+        for (code, translated) in all.iter().filter(|(c, t)| *c != primary && !t.trim().is_empty()) {
+            let row = vec![key.clone(), code.clone(), translated.clone()];
+            if !rows.contains(&row) { rows.push(row); }
+        }
+    }
+    if !rows.is_empty() { crate::settings::set_rows(project, "lang.translations", &rows); }
+}
+
+/// « Authorization: Bearer [token] » as a header's name and value.
+fn header(line: &str) -> Option<crate::schema::KeyValue> {
+    let (key, value) = line.split_once(':')?;
+    Some(crate::schema::KeyValue { key: key.trim().into(), value: value.trim().into() })
+}
+
+/// A field of a generated list's item (FlutterFlow's GENERATOR_VARIABLE, its struct fields in `operations`):
+/// « item@<the list's key>.<field>.<field> », bound to that list's item once the list is built (`Reader::node`). None
+/// for another operation on it.
+fn item_binding(var: &Value, ty: VarType) -> Option<Binding> {
+    let key = text_of(var, "nodeKeyRef.key")?;
+    let mut name = format!("item@{key}");
+    for op in var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default() {
+        name = format!("{name}.{}", text_of(&op, "accessDataStructField.fieldIdentifier.name")?);
+    }
+    let mut b = Binding::new(Source::DynamicItem, name);
+    b.ty = Some(ty);
+    Some(b)
+}
+
 /// A component's or page's parameters (`params:` with identifier, default and data type).
 fn parameters(meta: &Value) -> Vec<Variable> {
     let Some(Value::Object(params)) = meta.get("params") else { return vec![] };
@@ -238,6 +345,20 @@ fn parameters(meta: &Value) -> Vec<Variable> {
         let ty = var_type(&text_of(v, "dataType.scalarType").unwrap_or_default());
         let mut var = Variable::new(&name, ty, &text_of(v, "defaultValue.serializedValue").unwrap_or_default());
         var.is_list = at(v, "dataType.listType").is_some();
+        Some(var)
+    }).collect()
+}
+
+/// A page's or component's state variables (`classModel.stateFields`: name, type, default). They weren't read: the
+/// lists and texts reading them (VocoStar's « selectMenu ») named variables the export didn't declare.
+fn state_fields(meta: &Value) -> Vec<Variable> {
+    let Some(Value::Array(fields)) = at(meta, "classModel.stateFields") else { return vec![] };
+    fields.iter().filter_map(|f| {
+        let name = text_of(f, "parameter.identifier.name")?;
+        let (ty, structure, list) = declared_type(at(f, "parameter.dataType").unwrap_or(&Value::Null));
+        let mut var = Variable::new(&name, ty, &text_of(f, "parameter.defaultValue.serializedValue").unwrap_or_default());
+        var.data_type = structure;
+        var.is_list = list;
         Some(var)
     }).collect()
 }
@@ -339,11 +460,121 @@ fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, S
 }
 
 impl Reader<'_> {
+    /// The state variable (app, page or component state) a value reads, by its key: a reference keeps the name the
+    /// variable had when it was made (VocoStar's « menu » list reads « appCategory », renamed « appMenu »: the export
+    /// didn't compile).
+    fn local_name(&self, var: &Value) -> Option<String> {
+        text_of(var, "baseVariable.localState.fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned())
+            .or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
+    }
+
     /// The name a widget gives its generated children ("generatorVariable.identifier.name").
     fn generator_name(&self, key: &str) -> Option<String> {
         let suffix = format!("/id-{key}.yaml");
         let path = self.files.keys().find(|p| p.ends_with(&suffix))?;
         text_of(&yaml(self.files, path)?, "generatorVariable.identifier.name")
+    }
+
+    /// A FlutterFlow value (a variable with its operations, a function call: condition, combination, conditional value,
+    /// text joined from parts, a literal) as a `code_expr` expression, the variables it reads put in `args` (name →
+    /// variable). `lambda` names the item of the list being filtered or sorted (FlutterFlow's LIST_MAP). None when it
+    /// uses something the rebuild can't compute (an API response, a custom function, another operation).
+    fn code_of(&self, v: &Value, owner: Option<u64>, lambda: Option<&str>, args: &mut BTreeMap<String, Input>) -> Option<String> {
+        let quote = |t: &str| format!("'{}'", t.replace('\\', "\\\\").replace('\'', "\\'"));
+        if let Some(input) = v.get("inputValue") {
+            return Some(quote(&text_of(input, "serializedValue").or_else(|| input.as_str().map(str::to_string)).unwrap_or_default()));
+        }
+        let v = v.get("variable").unwrap_or(v);
+        let arg = |args: &mut BTreeMap<String, Input>, name: &str, b: Binding| -> String {
+            let key: String = format!("v_{}", name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>());
+            args.entry(key.clone()).or_insert(Input { ty: VarType::Json, value: String::new(), variable: Some(Box::new(b)) });
+            key
+        };
+        let mut code = match text_of(v, "source")?.as_str() {
+            "LOCAL_STATE" => {
+                let name = self.local_name(v)?;
+                let b = match text_of(v, "baseVariable.localState.stateVariableType").as_deref() {
+                    Some("APP_STATE") => Binding::new(Source::AppState, &name),
+                    Some("WIDGET_CLASS_STATE") => match owner {
+                        Some(component) => { let mut b = Binding::new(Source::ComponentState, &name); b.page = Some(component); b }
+                        None => Binding::new(Source::PageState, &name),
+                    },
+                    _ => return None,
+                };
+                arg(args, &name, b)
+            }
+            "WIDGET_CLASS_PARAMETER" => {
+                let (name, _) = self.parameter_of(v, owner)?;
+                let b = match owner {
+                    Some(component) => { let mut b = Binding::new(Source::ComponentParameter, &name); b.page = Some(component); b }
+                    None => Binding::new(Source::PageParameter, &name),
+                };
+                arg(args, &name, b)
+            }
+            "LIST_MAP" => lambda?.to_string(),
+            // The item of a list around this one: bound once that list is built (`node`).
+            "GENERATOR_VARIABLE" => {
+                let key = text_of(v, "nodeKeyRef.key")?;
+                arg(args, &format!("item_{key}"), Binding::new(Source::DynamicItem, format!("item@{key}")))
+            }
+            "FUNCTION_CALL" => {
+                let call = v.get("functionCall")?;
+                if let Some(cv) = call.get("conditionalValue") {
+                    let mut out = self.code_of(cv.get("elseValue")?, owner, lambda, args)?;
+                    for case in cv.get("ifConditionalValues")?.as_array()?.iter().rev() {
+                        let c = self.code_of(case.get("condition")?, owner, lambda, args)?;
+                        let value = self.code_of(case.get("value")?, owner, lambda, args)?;
+                        out = format!("({c} ? {value} : {out})");
+                    }
+                    out
+                } else if call.get("stringInterpolation").is_some() {
+                    let parts: Option<Vec<String>> = call.get("values")?.as_array()?.iter().map(|part| self.code_of(part, owner, lambda, args)).collect();
+                    format!("({})", parts?.join(" + "))
+                } else if let Some(op) = text_of(call, "combineConditions.operator") {
+                    let parts: Option<Vec<String>> = call.get("values")?.as_array()?.iter().map(|part| self.code_of(part, owner, lambda, args)).collect();
+                    format!("({})", parts?.join(if op == "OR_OP" { " || " } else { " && " }))
+                } else {
+                    let values: Option<Vec<String>> = call.get("values")?.as_array()?.iter().map(|part| self.code_of(part, owner, lambda, args)).collect();
+                    let values = values?;
+                    let (a, b) = (values.first()?, values.get(1));
+                    match (text_of(call, "condition.relation")?.as_str(), b) {
+                        ("EQUAL_TO", Some(b)) => format!("({a} == {b})"),
+                        ("NOT_EQUAL_TO", Some(b)) => format!("({a} != {b})"),
+                        ("LESS_THAN", Some(b)) => format!("({a} < {b})"),
+                        ("LESS_THAN_OR_EQUAL_TO", Some(b)) => format!("({a} <= {b})"),
+                        ("GREATER_THAN", Some(b)) => format!("({a} > {b})"),
+                        ("GREATER_THAN_OR_EQUAL_TO", Some(b)) => format!("({a} >= {b})"),
+                        ("EXISTS_AND_NON_EMPTY", _) => format!("({a} != '' && {a} != 'null' && {a} != '[]')"),
+                        ("DOES_NOT_EXIST_OR_IS_EMPTY", _) => format!("({a} == '' || {a} == 'null' || {a} == '[]')"),
+                        _ => return None,
+                    }
+                }
+            }
+            _ => return None,
+        };
+        // The items' name in a lambda nested in another: e, e2, e3…
+        let inner = match lambda { None => "e".to_string(), Some(l) => format!("{l}2") };
+        for op in v.get("operations").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let Some(field) = text_of(&op, "accessDataStructField.fieldIdentifier.name") {
+                code = format!("{code}.{field}");
+            } else if let Some(cond) = op.get("listWhereOperation").and_then(|w| w.get("conditionVariable")) {
+                let c = self.code_of(cond, owner, Some(&inner), args)?;
+                code = format!("{code}.where({inner} => {c})");
+            } else if let Some(sort) = op.get("listSortOperation") {
+                let key = self.code_of(sort.get("sortKey")?, owner, Some(&inner), args)?;
+                let desc = sort.get("descending").and_then(Value::as_bool).unwrap_or(false) || text_of(sort, "sortOrder").as_deref() == Some("DESCENDING");
+                code = format!("{code}.{}({inner} => {key})", if desc { "sortByDesc" } else { "sortBy" });
+            } else if let Some(unique) = op.get("listUniqueOperation") {
+                let key = self.code_of(unique.get("uniqueKey")?, owner, Some(&inner), args)?;
+                code = format!("{code}.uniqueBy({inner} => {key})");
+            } else if let Some(contains) = op.get("listContains") {
+                let element = self.code_of(contains.get("element")?, owner, lambda, args)?;
+                code = format!("{code}.contains({element})");
+            } else {
+                return None;
+            }
+        }
+        Some(code)
     }
 
     /// The component parameter a variable points at, by its key (else its name), with its type.
@@ -371,6 +602,12 @@ impl Reader<'_> {
     /// property it sets); true when it was.
     fn bind_parameter(&mut self, p: &mut WidgetProps, key: &str, value: Option<&Value>, owner: Option<u64>, ty: VarType) -> bool {
         let Some(var) = value.and_then(|v| v.get("variable")) else { return false };
+        // A field of a generated list's item (VocoStar UserLibrary's media images): the item's value in the app.
+        if text_of(var, "source").as_deref() == Some("GENERATOR_VARIABLE") {
+            let Some(b) = item_binding(var, ty) else { return false };
+            p.bindings.insert(key.into(), b);
+            return true;
+        }
         let (Some(component), Some((name, _))) = (owner, self.parameter_of(var, owner)) else { return false };
         if text_of(var, "source").as_deref() != Some("WIDGET_CLASS_PARAMETER") { return false; }
         let mut b = Binding::new(Source::ComponentParameter, &name);
@@ -385,10 +622,14 @@ impl Reader<'_> {
     /// "[vocalName]" (VocoStar UserRecordAudio's header, 2026-11-15).
     fn passed_variable(&mut self, var: &Value, owner: Option<u64>, ty: VarType) -> Option<Input> {
         let source = text_of(var, "source").unwrap_or_default();
-        // A generated list's item field: the component shows its own defaults in the builder
-        // (VocoStar UserVocals' cards read "voiceName" with their photo), so nothing is passed.
-        if source == "GENERATOR_VARIABLE" { return None; }
-        let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
+        // A generated list's item field: passed to the instance (its value in the app); the builder still shows the
+        // component's own defaults (VocoStar UserVocals' cards read "voiceName" with their photo).
+        if source == "GENERATOR_VARIABLE" {
+            let b = item_binding(var, ty)?;
+            let shown = text_of(var, "uiBuilderValue.serializedValue").filter(|v| !v.trim().is_empty()).unwrap_or_default();
+            return Some(Input { ty, value: shown, variable: Some(Box::new(b)) });
+        }
+        let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
         let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
         let binding = match source.as_str() {
@@ -479,11 +720,10 @@ impl Reader<'_> {
         }
         // A field of the generated list's item: bound to it (the list's id is set once it's built).
         if source == "GENERATOR_VARIABLE" {
-            let ops = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
             let field_name = text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name");
-            if let (1, Some(field)) = (ops.len(), field_name.clone()) {
-                let mut b = Binding::new(Source::DynamicItem, format!("item.{field}"));
-                b.ty = Some(VarType::String);
+            // Bound to the item's field on `field` (the property: « text »). It was stored under the struct field's name
+            // (« title »), which no widget reads: the text never showed the item's value.
+            if let Some(b) = item_binding(var, VarType::String) {
                 p.bindings.insert(field.into(), b);
             }
             if let Some(shown) = fallback { return Some(shown); }
@@ -495,7 +735,7 @@ impl Reader<'_> {
         }
         let declared = self.parameter_of(var, owner);
         let parameter = declared.as_ref().map(|(n, _)| n.clone());
-        let state = text_of(var, "baseVariable.localState.fieldIdentifier.name");
+        let state = self.local_name(var);
         // A value transformed on the way (a list filtered and counted, a field of a struct, code)
         // isn't the variable itself: it shows as "[name]" rather than bound to the wrong thing.
         let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty())) && v.get("codeExpression").is_none();
@@ -552,6 +792,7 @@ impl Reader<'_> {
                     if let Some(value) = value { n.props.custom_args_mut().insert(param, value); }
                 }
             }
+            n.flows = self.flows(dir, &key);
             return Some(n);
         }
         // A component instance.
@@ -582,6 +823,9 @@ impl Reader<'_> {
                 self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
             }
             n.children = kids.into_iter().filter(|c| c.kind == Kind::PlaceholderWidget).collect();
+            // Its own actions (VocoStar's language rows: Set App Language, then userUpdateMe): they were left out with
+            // every instance's.
+            n.flows = self.flows(dir, &key);
             return Some(n);
         }
         // A placeholder (a builder's branch) or the app bar (read by the page): what it holds.
@@ -617,10 +861,12 @@ impl Reader<'_> {
             if let Some(head) = slot("header") {
                 if let Some(t) = first_text_node(&head) {
                     *n.props.text_mut() = t.props.text().clone();
-                    *n.props.style_mut() = t.props.style().clone();
-                    *n.props.font_size_mut() = t.props.font_size();
-                    *n.props.bold_mut() = t.props.bold();
-                    *n.props.color_mut() = t.props.color().clone();
+                    // Kept as the Expandable's own header settings (an Expandable has no style of its own: these
+                    // were dropped on saving, and the header was exported in Title Medium).
+                    n.props.spec.insert("header_style".into(), t.props.style().clone());
+                    if t.props.font_size() > 0.0 { n.props.spec.insert("header_size".into(), t.props.font_size().to_string()); }
+                    if t.props.bold() { n.props.spec.insert("header_bold".into(), "true".into()); }
+                    if *t.props.color() != ColorRef::None { n.props.spec.insert("header_color".into(), crate::widget_specs::encode_color(t.props.color())); }
                     if t.props.spec.contains_key("weight_regular") { n.props.spec.insert("weight_regular".into(), "1".into()); }
                     n.props.spec.insert("header_padding".into(), t.props.padding.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","));
                 }
@@ -646,6 +892,28 @@ impl Reader<'_> {
             // One condition per branch but the last (ELSE), so the panel lists them all.
             if n.children.len() > 2 { n.props.spec.insert("else_if".into(), vec![String::new(); n.children.len() - 2].join("\n")); }
         }
+        // A backend query calling an API (« databaseRequest.apiCall »: VocoStar's clones): kept with the values passed to
+        // the call; what reads its response (« query@<this widget's key> ») points at it.
+        if let Some(call) = file.get("databaseRequest").and_then(|d| d.get("apiCall")) {
+            if let Some(source) = text_of(call, "endpointIdentifier.name") {
+                let mut arguments = BTreeMap::new();
+                for x in call.get("variables").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let Some(name) = text_of(&x, "variableIdentifier.name") else { continue };
+                    let declared = VarType::String;
+                    if let Some(input) = x.get("variable").and_then(|var| self.passed_variable(var, owner, declared)) { arguments.insert(name, input); }
+                    else if let Some(value) = text_of(&x, "inputValue.serializedValue") { arguments.insert(name, Input::literal(declared, value)); }
+                }
+                n.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source, arguments, ..Default::default() });
+                let (id, placeholder) = (n.id, format!("query@{key}"));
+                for child in n.children.iter_mut() {
+                    child.walk_mut(&mut |c| {
+                        let mut point = |b: &mut Binding| if b.source == Source::BackendQuery && b.name == placeholder { b.name = format!("query{id}"); b.page = Some(id); };
+                        c.props.bindings.values_mut().for_each(&mut point);
+                        if let Some(b) = c.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) { point(b); }
+                    });
+                }
+            }
+        }
         // Generated children ("generatorVariable"): from an app state list, kept as the list's
         // source; the fields its template shows point at this list.
         if let Some(generator) = file.get("generatorVariable") {
@@ -654,23 +922,64 @@ impl Reader<'_> {
             n.props.spec.insert("generator".into(), name.clone());
             let var = generator.get("variable").cloned().unwrap_or(Value::Null);
             let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
-            let state = text_of(&var, "baseVariable.localState.fieldIdentifier.name");
+            let state = self.local_name(&var);
             if let (Some(state), true, Some("APP_STATE")) = (state, plain, text_of(&var, "baseVariable.localState.stateVariableType").as_deref()) {
                 let mut b = Binding::new(Source::AppState, &state);
                 b.ty = Some(VarType::String);
                 n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
+            } else if let (Some("API_CALL"), Some(query)) = (text_of(&var, "source").as_deref(), text_of(&var, "nodeKeyRef.key")) {
+                // The response of the query of a widget around it (« apiResponseField: DATA_STRUCT », the call's
+                // list): pointed at once that widget is built (above).
+                let mut b = Binding::new(Source::BackendQuery, format!("query@{query}"));
+                b.ty = Some(VarType::Json);
+                n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
+            } else {
+                // Filtered, sorted or chosen by conditions (« getUserMedia », « appOnBoard », « menu »…): computed by a code
+                // expression over the variables it reads (`code_of`). Before, these lists showed their template once in the
+                // app, with empty values (VocoStar's library, clones, vocals, onboarding).
+                let mut args = BTreeMap::new();
+                if let Some(code) = self.code_of(&var, owner, None, &mut args) {
+                    args.insert("expression".into(), Input { ty: VarType::String, value: code, variable: None });
+                    let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
+                    b.args = args;
+                    b.ty = Some(VarType::Json);
+                    n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
+                }
             }
             let id = n.id;
             let generates = n.inspector.dynamic.is_some();
+            // The fields of the item its template shows (« item@<this list's key>.title », `item_binding`): bound to this
+            // list's item, in the widgets' props, the values passed to components and the lists nested in it.
+            let prefix = format!("item@{key}");
+            let bind = |b: &mut Binding| {
+                if b.source != Source::DynamicItem { return; }
+                if let Some(rest) = b.name.strip_prefix(&prefix).filter(|r| r.is_empty() || r.starts_with('.')) {
+                    b.name = format!("{name}{rest}");
+                    b.page = Some(id);
+                } else if b.page.is_none() && b.name.starts_with("item.") {
+                    b.name = b.name.replacen("item.", &format!("{name}."), 1);
+                    b.page = Some(id);
+                }
+            };
             for child in n.children.iter_mut() {
                 child.walk_mut(&mut |c| {
-                    // A list the rebuild can't generate (filtered or sorted on the way) leaves its
-                    // fields as their labels: no item variable exists in the generated code.
-                    if !generates { c.props.bindings.retain(|_, b| b.source != Source::DynamicItem || b.page.is_some()); return; }
-                    for b in c.props.bindings.values_mut() {
-                        if b.source == Source::DynamicItem && b.page.is_none() {
-                            b.page = Some(id);
-                            b.name = b.name.replacen("item.", &format!("{name}."), 1);
+                    if !generates {
+                        // A list the rebuild can't generate leaves its fields as their labels: no item variable exists in
+                        // the generated code.
+                        let ours = |b: &Binding| b.source == Source::DynamicItem && (b.name.strip_prefix(&prefix).is_some_and(|r| r.is_empty() || r.starts_with('.')) || (b.page.is_none() && b.name.starts_with("item.")));
+                        c.props.bindings.retain(|_, b| !ours(b));
+                        for input in c.inspector.component_arguments.values_mut() {
+                            if input.variable.as_deref().is_some_and(ours) { input.variable = None; }
+                        }
+                        return;
+                    }
+                    for b in c.props.bindings.values_mut() { bind(b); }
+                    for input in c.inspector.component_arguments.values_mut() {
+                        if let Some(b) = input.variable.as_deref_mut() { bind(b); }
+                    }
+                    if let Some(d) = c.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) {
+                        for input in d.args.values_mut() {
+                            if let Some(b) = input.variable.as_deref_mut() { bind(b); }
                         }
                     }
                 });
@@ -721,6 +1030,12 @@ impl Reader<'_> {
             if flag(nav, "isNavigateBack") == Some(true) { return Some(Action::NavigateBack); }
             return text_of(nav, "pageNodeKeyRef.key").and_then(|k| self.page_ids.get(&k)).map(|page| Action::NavigateTo { page: *page });
         }
+        // « Set App Language » (VocoStar's language page: one per language).
+        if let Some(code) = v.get("setAppLanguage").and_then(|l| text_of(l, "language.language")) {
+            let mut call = crate::actions::new_call(crate::actions::def("set_app_language")?);
+            call.params.insert("language".into(), code);
+            return Some(Action::Do(call));
+        }
         if let Some(wait) = v.get("waitAction") {
             return num(wait, "durationMillisValue.inputValue").map(|ms| Action::Wait { millis: ms as u32 });
         }
@@ -761,7 +1076,9 @@ impl Reader<'_> {
         }
         match text_of(v, "expanded.expandedType").as_deref() {
             Some("EXPANDED") => p.flex = 1,
-            Some("FLEXIBLE") => p.flexible = true,
+            // Flexible(flex: 1): the flag alone left flex 0, which neither the canvas nor the export applies (VocoStar
+            // onboard01's bottom Column: « non-zero flex but incoming height constraints are unbounded » in the app).
+            Some("FLEXIBLE") => { p.flex = 1; p.flexible = true; }
             Some("UNEXPANDED") => p.flex = 0,
             _ => {}
         }
@@ -1050,6 +1367,22 @@ impl Reader<'_> {
             Kind::DropDown => {
                 let d = v.get("dropDown").cloned().unwrap_or(Value::Null);
                 if let Some(Value::Array(options)) = at(&d, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "serializedValue"))).collect(); }
+                // Options with values and labels (« optionsHasKeyValues »: VocoStar's language menu, « fr » shown as
+                // « French », translated): the values, then the labels shown for them. Both were left out: the menu was
+                // empty.
+                if let Some(Value::Array(values)) = at(&d, "optionsValues.values") {
+                    *p.options_mut() = values.iter().filter_map(|o| text_of(o, "serializedValue").or_else(|| text_of(o, "inputValue"))).collect();
+                }
+                if let Some(Value::Array(labels)) = at(&d, "optionsLabels.values") {
+                    let labels: Vec<String> = labels.iter().map(|o| text_of(o, "translatableText.textValue.inputValue").or_else(|| text_of(o, "textValue.inputValue"))
+                        .or_else(|| text_of(o, "serializedValue")).unwrap_or_default().replace('\n', " ")).collect();
+                    if !labels.is_empty() {
+                        p.spec.insert("option_labels".into(), "true".into());
+                        p.spec.insert("option_label_list".into(), labels.join("\n"));
+                    }
+                }
+                if let Some(hint) = text_of(&d, "searchHintText.textValue.inputValue") { p.spec.insert("search_hint".into(), hint); }
+                if flag(&d, "isSearchable") == Some(true) { p.spec.insert("search".into(), "true".into()); }
                 if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { *p.hint_mut() = s; }
                 // An initial option chosen by conditions: the builder labels it by how many it
                 // weighs (VocoStar UserRecordText: "[If/Then/Else (7 Conditions) Label]", six
@@ -1238,6 +1571,8 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let _ = path;
         if !project.data_types.iter().any(|d| d.name == struct_name) { project.data_types.push(DataType { name: struct_name, fields, folder: String::new() }); }
     }
+    api_calls(&files, &mut project);
+    languages(&files, &mut project);
     if let Some(Value::Array(fields)) = yaml(&files, "app-state.yaml").and_then(|v| v.get("fields").cloned()) {
         for f in &fields {
             let Some(name) = text_of(f, "parameter.identifier.name") else { continue };
@@ -1248,6 +1583,15 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             var.persisted = flag(f, "persisted").unwrap_or(false);
             if let Some(key) = text_of(f, "parameter.identifier.key") { reader.state_keys.insert(key, name.clone()); }
             if !project.app_state.iter().any(|v| v.name == name) { project.app_state.push(var); }
+        }
+    }
+
+    // The pages' and components' state variables by key (references name them by key: `Reader::local_name`).
+    for (path, text) in files.iter().filter(|(k, _)| (k.starts_with("page/id-") || k.starts_with("component/id-")) && k.ends_with(".yaml") && k.matches('/').count() == 1) {
+        let Ok(meta) = crate::yaml_edit::to_json(text) else { continue };
+        let _ = path;
+        for f in at(&meta, "classModel.stateFields").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) { reader.state_keys.entry(key).or_insert(name); }
         }
     }
 
@@ -1305,6 +1649,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             if root.name.is_empty() { root.name = name; }
         }
         root.inspector.component_parameters = parameters(&meta);
+        root.inspector.component_state = state_fields(&meta);
         if let Some(d) = text_of(&meta, "description") { root.inspector.description = d; }
         components.push(Component { id, name: text_of(&meta, "name").unwrap_or_else(|| key.clone()), root });
     }
@@ -1324,6 +1669,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let mut page = Page::new(&page_name);
         page.description = text_of(&meta, "description").unwrap_or_default();
         page.params = parameters(&meta);
+        page.state = state_fields(&meta);
         let scaffold = outline.get("node").cloned().unwrap_or(Value::Null);
         let scaffold_props = yaml(&files, &format!("{dir}/id-{key}.yaml")).and_then(|f| f.get("props").cloned()).unwrap_or(Value::Null);
         if let Some(c) = colour(&scaffold_props, "scaffold.backgroundColorValue") { page.background = c; }
@@ -1734,6 +2080,125 @@ mod tests {
         // A Font Awesome 5 name keeps its code point (62000 = f230), which the 6 font draws.
         assert_eq!(page.root.children[1].props.icon(), "fas:redoAlt:f230");
         assert_eq!(page.root.children[2].props.icon(), "custom:MyFlutterApp:e801:crownn");
+    }
+
+    /// VocoStar's languages, the actions on component instances, the API calls and the lists computed from app state or
+    /// from a call's response: read, shown and exported (none of it came over before 2026-11-19).
+    #[test]
+    fn languages_instance_actions_api_calls_and_computed_lists_come_over() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("languages.yaml", "languages:\n  - language: en\n  - language: fr\n  - language: ko\nprimaryLanguage:\n  language: en\ndisplayLanguage:\n  language: en\n");
+        put("languages/translation/id-t1.yaml", "translationIdentifier:\n  key: t1\ntranslations:\n  - language:\n      language: en\n    text: Hello\n  - language:\n      language: fr\n    text: Bonjour\n  - language:\n      language: ko\n    text: 안녕하세요\n");
+        put("data-structs/id-d1.yaml", "identifier:\n  name: board\n  key: d1\nfields:\n  - identifier:\n      name: title\n    dataType:\n      scalarType: String\n  - identifier:\n      name: space\n    dataType:\n      scalarType: String\n  - identifier:\n      name: index\n    dataType:\n      scalarType: Integer\n");
+        put("app-state.yaml", "fields:\n  - parameter:\n      identifier:\n        name: boards\n        key: s1\n      dataType:\n        listType:\n          scalarType: DataStruct\n        subType:\n          dataStructIdentifier:\n            name: board\n");
+        put("api-group/id-g1.yaml", "identifier:\n  name: Gateway\n  key: g1\nbaseUrl: https://api.example.com\nsharedSettings: {}\n");
+        put("api-group/id-g1/api-group-endpoint/id-e1.yaml", "identifier:\n  name: get Items\n  key: e1\nurl: /items\ncallType: POST\nvariables:\n  - identifier:\n      name: BearerAuth\n    type: String\n    testValue: secret\n  - identifier:\n      name: kind\n    type: String\nheaders:\n  - \"Authorization: Bearer [BearerAuth]\"\nbodyType: JSON\nbody: \"{\\\"kind\\\": \\\"<kind>\\\"}\"\nparameters:\n  - identifier:\n      name: k\n    variableIdentifier:\n      name: kind\ngroupIdentifier:\n  key: g1\njsonPathDefinitions:\n  - identifier:\n      name: results\n    jsonPath:\n      jsonPath: $.results\n");
+        put("component/id-Container_c1.yaml", "name: Card\nparams:\n  k1:\n    identifier:\n      name: title\n      key: k1\n    dataType:\n      scalarType: String\n");
+        put("component/id-Container_c1/component-widget-tree-outline.yaml", "node:\n  key: Container_c1\n  children:\n    - key: Text_t1\n");
+        put("component/id-Container_c1/component-widget-tree-outline/node/id-Container_c1.yaml", "key: Container_c1\ntype: Container\nname: Card\nisDummyRoot: true\n");
+        put("component/id-Container_c1/component-widget-tree-outline/node/id-Text_t1.yaml",
+            "key: Text_t1\ntype: Text\nprops:\n  text:\n    textValue:\n      variable:\n        source: WIDGET_CLASS_PARAMETER\n        baseVariable:\n          widgetClass:\n            paramIdentifier:\n              name: title\n              key: k1\n");
+        put("page/id-Scaffold_p1.yaml", "name: Home\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: Column_b1\n    children:\n      - key: Container_i1\n      - key: ListView_l1\n        children:\n          - key: Text_t2\n      - key: Container_q1\n        children:\n          - key: ListView_l2\n            children:\n              - key: Text_t3\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n");
+        put(&format!("{dir}/id-Column_b1.yaml"), "key: Column_b1\ntype: Column\n");
+        put(&format!("{dir}/id-Container_i1.yaml"), "key: Container_i1\ntype: Container\nname: French\ncomponentClassKeyRef:\n  key: Container_c1\nparameterValues:\n  parameterPasses:\n    k1:\n      paramIdentifier:\n        name: title\n        key: k1\n      inputValue:\n        translatableText:\n          translationIdentifier:\n            key: t1\n          textValue:\n            inputValue: Hello\n");
+        put(&format!("{dir}/id-Container_i1/trigger_actions/id-ON_TAP.yaml"), "rootAction:\n  key: r1\n  action:\n    key: a1\ntrigger:\n  triggerType: ON_TAP\n");
+        put(&format!("{dir}/id-Container_i1/trigger_actions/id-ON_TAP/action/id-a1.yaml"), "setAppLanguage:\n  language:\n    language: ko\nkey: a1\n");
+        let field = |name: &str| format!("            operations:\n              - accessDataStructField:\n                  fieldIdentifier:\n                    name: {name}\n");
+        put(&format!("{dir}/id-ListView_l1.yaml"), &format!("key: ListView_l1\ntype: ListView\ngeneratorVariable:\n  identifier:\n    name: boardItem\n  variable:\n    source: LOCAL_STATE\n    baseVariable:\n      localState:\n        fieldIdentifier:\n          name: boards\n          key: s1\n        stateVariableType: APP_STATE\n    operations:\n      - listWhereOperation:\n          conditionVariable:\n            source: FUNCTION_CALL\n            functionCall:\n              values:\n                - variable:\n                    source: LIST_MAP\n                    baseVariable:\n                      listMap: {{}}\n                    operations:\n                      - accessDataStructField:\n                          fieldIdentifier:\n                            name: space\n                - inputValue:\n                    serializedValue: onboarding\n              condition:\n                relation: EQUAL_TO\n      - listSortOperation:\n          sortKey:\n            source: LIST_MAP\n            baseVariable:\n              listMap: {{}}\n{}", field("index")));
+        put(&format!("{dir}/id-Text_t2.yaml"), "key: Text_t2\ntype: Text\nprops:\n  text:\n    textValue:\n      variable:\n        source: GENERATOR_VARIABLE\n        nodeKeyRef:\n          key: ListView_l1\n        operations:\n          - accessDataStructField:\n              fieldIdentifier:\n                name: title\n");
+        put(&format!("{dir}/id-Container_q1.yaml"), "key: Container_q1\ntype: Container\ndatabaseRequest:\n  apiCall:\n    endpointIdentifier:\n      name: get Items\n      key: e1\n    variables:\n      - variableIdentifier:\n          name: kind\n        inputValue:\n          serializedValue: clone\n");
+        put(&format!("{dir}/id-ListView_l2.yaml"), "key: ListView_l2\ntype: ListView\ngeneratorVariable:\n  identifier:\n    name: clone\n  variable:\n    source: API_CALL\n    baseVariable:\n      apiCall: {}\n    operations:\n      - apiResponseField:\n          responseField: DATA_STRUCT\n    nodeKeyRef:\n      key: Container_q1\n");
+        put(&format!("{dir}/id-Text_t3.yaml"), "key: Text_t3\ntype: Text\nprops:\n  text:\n    textValue:\n      variable:\n        source: GENERATOR_VARIABLE\n        nodeKeyRef:\n          key: ListView_l2\n        operations:\n          - accessDataStructField:\n              fieldIdentifier:\n                name: name\n");
+        let (project, report) = project_from(&files).unwrap();
+        // Languages: the list (primary first), the primary one, the translations keyed by the primary text.
+        assert_eq!(crate::localization::codes(&project), vec!["en", "fr", "ko"]);
+        let hello = crate::localization::sources(&project).into_iter().find(|s| s.text == "Hello").expect("the text passed to the card is translatable");
+        assert_eq!(crate::localization::translation(&project, &hello, "fr"), "Bonjour");
+        assert_eq!(crate::localization::translation(&project, &hello, "ko"), "안녕하세요");
+        // The instance's action.
+        let page = &project.pages[0];
+        let card = &page.root.children[0];
+        assert_eq!(card.kind, Kind::ComponentRef);
+        let Some(Action::Do(call)) = card.flows.first().and_then(|f| f.actions.first()) else { panic!("{:?}", card.flows) };
+        assert_eq!((call.kind.as_str(), call.get("language")), ("set_app_language", "ko"));
+        // The API call, without its test value; the body's « <kind> » as « [kind] ».
+        let api = &project.api_calls[0];
+        assert_eq!((api.name.as_str(), api.group.as_str(), api.method.as_str(), api.url.as_str()), ("get Items", "Gateway", "POST", "/items"));
+        assert_eq!(project.api_groups[0].base_url, "https://api.example.com");
+        assert_eq!((api.headers[0].key.as_str(), api.headers[0].value.as_str()), ("Authorization", "Bearer [BearerAuth]"));
+        assert_eq!((api.query[0].key.as_str(), api.query[0].value.as_str()), ("k", "[kind]"));
+        assert_eq!(api.body, "{\"kind\": \"[kind]\"}");
+        assert!(api.variables.iter().all(|v| v.test.is_empty()));
+        assert_eq!((api.json_paths[0].key.as_str(), api.json_paths[0].value.as_str()), ("results", "$.results"));
+        // The list filtered and sorted from app state: a code expression, its item's field on the text.
+        let list = &page.root.children[1];
+        let dynamic = list.inspector.dynamic.as_ref().expect("generated");
+        let value = dynamic.value.as_ref().unwrap();
+        assert_eq!((value.source, value.name.as_str()), (Source::CustomExpression, crate::variable_sources::CODE));
+        assert_eq!(value.args["expression"].value, "v_boards.where(e => (e.space == 'onboarding')).sortBy(e => e.index)");
+        let title = &list.children[0].props.bindings["text"];
+        assert_eq!((title.source, title.name.as_str(), title.page), (Source::DynamicItem, "boardItem.title", Some(list.id)));
+        let mut rt = crate::render::Runtime::default();
+        rt.app_state.insert("boards".into(), r#"[{"title":"B","space":"onboarding","index":2},{"title":"X","space":"home","index":0},{"title":"A","space":"onboarding","index":1}]"#.into());
+        let items = crate::inspector::list_values(dynamic, &project, &rt).unwrap();
+        assert_eq!(items.iter().map(|i| i["title"].as_str().unwrap()).collect::<Vec<_>>(), ["A", "B"]);
+        // The list of the call's response: the query of the Container around it.
+        let query = &page.root.children[2];
+        let backend = query.inspector.backend.as_ref().expect("the API query");
+        assert_eq!((backend.kind, backend.source.as_str()), (crate::inspector::QueryKind::Api, "get Items"));
+        assert_eq!(backend.arguments["kind"].value, "clone");
+        let clones = &query.children[0];
+        let from = clones.inspector.dynamic.as_ref().and_then(|d| d.value.as_ref()).unwrap();
+        assert_eq!((from.source, from.name.clone(), from.page), (Source::BackendQuery, format!("query{}", query.id), Some(query.id)));
+        assert_eq!(clones.children[0].props.bindings["text"].name, "clone.name");
+        assert_eq!(report.actions, 1);
+        // Exported: the list from the expression, the item's field, the translated text passed to the card, the language.
+        let code = crate::codegen::page_file(&project, page).text;
+        for part in ["List<Widget>.generate(", "boardItem['title']", "FFLocalizations.of(context).getText(", "setAppLanguage(context, 'ko')", ".where((e) =>"] {
+            assert!(code.contains(part), "{part}\n{code}");
+        }
+    }
+
+    /// A menu with values and labels (VocoStar UserRecordText's languages: « fr » shown as « French », translated): both
+    /// come over, its labels translated with the project; it was empty.
+    #[test]
+    fn a_drop_down_keeps_its_values_and_translated_labels() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("languages.yaml", "languages:\n  - language: en\n  - language: fr\nprimaryLanguage:\n  language: en\n");
+        put("languages/translation/id-t1.yaml", "translations:\n  - language:\n      language: en\n    text: French\n  - language:\n      language: fr\n    text: Français\n");
+        put("page/id-Scaffold_p1.yaml", "name: Home\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: DropDown_d1\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n");
+        put(&format!("{dir}/id-DropDown_d1.yaml"), "key: DropDown_d1\ntype: DropDown\nprops:\n  dropDown:\n    optionsHasKeyValues: true\n    searchHintText:\n      textValue:\n        inputValue: Find...\n    optionsLabels:\n      values:\n        - translatableText:\n            textValue:\n              inputValue: English\n        - translatableText:\n            textValue:\n              inputValue: French\n    optionsValues:\n      values:\n        - serializedValue: en\n        - serializedValue: fr\n");
+        let (project, _) = project_from(&files).unwrap();
+        let menu = &project.pages[0].root;
+        assert_eq!(menu.kind, Kind::DropDown);
+        assert_eq!(menu.props.options(), &vec!["en".to_string(), "fr".into()]);
+        assert_eq!((menu.props.spec["option_labels"].as_str(), menu.props.spec["option_label_list"].as_str(), menu.props.spec["search_hint"].as_str()), ("true", "English\nFrench", "Find..."));
+        let code = crate::codegen::page_file(&project, &project.pages[0]).text;
+        assert!(code.contains("options: ['en', 'fr']") && code.contains("optionLabels: [FFLocalizations.of(context).getText("), "{code}");
+        let french = crate::localization::sources(&project).into_iter().find(|s| s.text == "French").unwrap();
+        assert_eq!(crate::localization::translation(&project, &french, "fr"), "Français");
+    }
+
+    /// « expandedType: FLEXIBLE » is Flexible(flex: 1): the flag alone left flex 0 (VocoStar onboard01's bottom Column).
+    #[test]
+    fn a_flexible_widget_gets_its_flex() {
+        let mut p = WidgetProps::default();
+        let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
+        let files = BTreeMap::new();
+        let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report::default() };
+        reader.common(&mut p, &v);
+        assert_eq!((p.flex, p.flexible), (1, true));
     }
 
     #[test]

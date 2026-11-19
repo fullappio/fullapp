@@ -307,6 +307,9 @@ pub(super) fn with_opacity(c: u32, opacity: f64) -> u32 {
 /// 45 % (Classic: circles); out of the month the Inactive Date Style, a booked day the Booked Date Style, today the
 /// Today Date Style. Today is the system's date (the app's `DateTime.now()`); the days picked are the preview's
 /// (`RtVal.sel`, `.num`: days of the first month shown, as the canvas's taps keep them).
+/// The months the canvas and the preview draw at most (`build`).
+const MAX_MONTHS_DRAWN: i64 = 36;
+
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::codegen::style;
     use crate::layout::compose::{self, ContainerSpec};
@@ -322,7 +325,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let k = n.kind;
     let on = |key: &str| ws::on(p, k, key);
     let row_h = ws::num(p, k, "row_h") as f64;
-    let months = (ws::num(p, k, "months").round() as i64).max(1);
+    // At most three years drawn (the export keeps the value typed): Months Shown 100000 built 100000 months of cells,
+    // 20 GB, and the builder was killed. Three years are already far below the screen.
+    let months = (ws::num(p, k, "months").round() as i64).clamp(1, MAX_MONTHS_DRAWN);
     let cell_radius = ws::num(p, k, "cell_radius") as f64;
     let classic = ws::text(p, k, "style") == "Classic";
     let (monday, fixed, week_view, outside, week_numbers) = (on("monday"), on("fixed"), on("week"), on("outside"), on("week_numbers"));

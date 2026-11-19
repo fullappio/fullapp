@@ -62,15 +62,15 @@ class _MyAppState extends State<MyApp> {
       darkTheme: ThemeData(brightness: Brightness.dark),
       initialRoute: UserVocalsWidget.routeName,
       routes: {
-        '/': (context) => UserVocalsWidget(),
+        '/': (context) => NavBarPage(initialPage: 'UserVocals'),
         SettingsLanguageWidget.routeName: (context) => SettingsLanguageWidget(),
         UserPlayerMediaWidget.routeName: (context) => UserPlayerMediaWidget(),
         Onboard01Widget.routeName: (context) => Onboard01Widget(),
-        UserVocalsWidget.routeName: (context) => UserVocalsWidget(),
+        UserVocalsWidget.routeName: (context) => NavBarPage(initialPage: 'UserVocals'),
         UserLinkAccountWidget.routeName: (context) => UserLinkAccountWidget(),
         Onboard05Widget.routeName: (context) => Onboard05Widget(),
         PrivacyPolicyWidget.routeName: (context) => PrivacyPolicyWidget(),
-        UserCloneWidget.routeName: (context) => UserCloneWidget(),
+        UserCloneWidget.routeName: (context) => NavBarPage(initialPage: 'UserClone'),
         UserRecordAudioWidget.routeName: (context) => UserRecordAudioWidget(),
         SettingsUserWidget.routeName: (context) => SettingsUserWidget(),
         UserRecordTextWidget.routeName: (context) => UserRecordTextWidget(),
@@ -79,7 +79,7 @@ class _MyAppState extends State<MyApp> {
         Onboard02Widget.routeName: (context) => Onboard02Widget(),
         TermsOfUseWidget.routeName: (context) => TermsOfUseWidget(),
         SettingsTicketWidget.routeName: (context) => SettingsTicketWidget(),
-        UserLibraryWidget.routeName: (context) => UserLibraryWidget(),
+        UserLibraryWidget.routeName: (context) => NavBarPage(initialPage: 'UserLibrary'),
         SettingsSupportWidget.routeName: (context) => SettingsSupportWidget(),
         Onboard00Widget.routeName: (context) => Onboard00Widget(),
         Onboard03Widget.routeName: (context) => Onboard03Widget(),
@@ -89,6 +89,42 @@ class _MyAppState extends State<MyApp> {
       },
       ),
       ),
+    );
+  }
+}
+
+class NavBarPage extends StatefulWidget {
+  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);
+  final String? initialPage;
+  final bool disableResizeToAvoidBottomInset;
+
+  @override
+  _NavBarPageState createState() => _NavBarPageState();
+}
+
+class _NavBarPageState extends State<NavBarPage> {
+  late String _currentPageName = widget.initialPage ?? 'UserClone';
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = {
+      'UserClone': UserCloneWidget(),
+      'UserVocals': UserVocalsWidget(),
+      'UserLibrary': UserLibraryWidget(),
+    };
+    return Scaffold(
+      resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
+      body: tabs[_currentPageName],
+      bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? SafeArea(top: false, child: Container(
+        height: 77.0,
+        margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+        decoration: BoxDecoration(color: Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: Offset(0, -0.0))]),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserVocals'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserVocals' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.graphic_eq, size: 26.0, color: (_currentPageName == 'UserVocals' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserLibrary'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserLibrary' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.folder_rounded, size: 26.0, color: (_currentPageName == 'UserLibrary' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+        ]),
+      )) : null,
     );
   }
 }

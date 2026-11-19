@@ -275,8 +275,14 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
 pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "width", "height_mode", "height", "padding", "flex", "flexible",
     "visible", "visible_if", "responsive_visibility", "opacity", "show_in_builder"];
 
-/// The spec entries every widget has: its own alignment (the Align around it) and its size's % units.
-pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit"];
+/// The spec entries every widget has: its own alignment (the Align around it) and its size's % units; then what the
+/// FlutterFlow import marks for the builder's view (`ff_import`): a list generated from a variable ("generator"), an
+/// image without a path ("image_unset"), a text written lighter than its style ("weight_regular"), a Container that
+/// hands its size to its child ("fill_child"), an Expandable header's padding, a DropDown's builder label. Format 5
+/// kept only a kind's own keys: saving an imported project dropped them all, and the reopened project lost its
+/// generated lists' copies and its builder values (VocoStar, compared with FlutterFlow).
+pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit",
+    "generator", "image_unset", "weight_regular", "fill_child", "header_padding", "initial_label"];
 
 /// The stored fields of a kind (project format 5, docs/phase4/props_par_type.md): the common ones, those of its
 /// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
@@ -292,7 +298,8 @@ impl OwnFields {
         self.top.contains(field)
     }
     pub fn has_spec(&self, key: &str) -> bool {
-        self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
+        // "builder_<field>": the UI Builder value the import gives a bound field (`bindings::resolve_in`), any kind.
+        key.starts_with("builder_") || self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
     }
 }
 

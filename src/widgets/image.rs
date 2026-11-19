@@ -546,8 +546,14 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &WidgetProps) -> (Option<Strin
     let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
     let builder = cx.mode == crate::layout::Mode::Builder;
     let mut shown = if (p.image_path().trim().is_empty() || label(p.image_path())) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path().clone() };
+    // An imported image without a path (spec "image_unset", FlutterFlow's empty network image): the original's builder
+    // draws nothing (VocoStar index, compared with FlutterFlow).
+    if builder && shown.trim().is_empty() && p.spec.contains_key("image_unset") {
+        return (None, None);
+    }
     // No path and no variable: the sample photo the export writes (`picture`), not an empty box (travel_app's cards).
-    if shown.trim().is_empty() && p.image_path().trim().is_empty() && !p.bindings.contains_key("image_path") {
+    // (A resolved image has lost its bindings: `IMAGE_FROM_VARIABLE` says its path came from one, empty when the app runs.)
+    if shown.trim().is_empty() && p.image_path().trim().is_empty() && !p.bindings.contains_key("image_path") && !p.spec.contains_key(crate::layout::build::IMAGE_FROM_VARIABLE) {
         shown = sample_photo(p);
     }
     let source = cx.rt.resolve(&shown).trim().to_string();
@@ -567,6 +573,16 @@ fn image_leaf(cx: &mut crate::layout::BuildCx, p: &WidgetProps, width: Option<f6
     // A picture that failed to load: the errorBuilder's broken-image icon, or Flutter's debug error widget.
     if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form().error_image)) {
         return error;
+    }
+    // A path from a variable that is empty when the app runs: the export's `AssetImage('')` fails with Flutter's debug
+    // error (VocoStar's cards in a list without data: 90 × 17 in the app, an empty 90 × 90 here before).
+    let unset = |v: &str| v.trim().is_empty() || (v.trim().starts_with('[') && v.trim().ends_with(']'));
+    if source.is_none() && cx.preview() && p.spec.contains_key(crate::layout::build::IMAGE_FROM_VARIABLE) && unset(p.image_path()) {
+        if p.form().error_image {
+            let icon = crate::widgets::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
+            return crate::layout::compose::center(&mut cx.tree, Some(icon));
+        }
+        return crate::layout::reserved::error_box(cx, "Unable to load asset: \"\".\nThe asset does not exist or has empty data.".into());
     }
     let b = crate::layout::compose::single(&mut cx.tree, crate::layout::Prim::Custom(std::rc::Rc::new(ImageBox { width, height, natural })), None, "Image");
     if let Some(source) = source {

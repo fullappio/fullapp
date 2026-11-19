@@ -83,6 +83,10 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  List<String> selected = <String>[];
+  int numselected = 0;
+  int numtotal = 0;
+
   @override
   void initState() {
     super.initState();
@@ -104,23 +108,24 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
-          iconTheme: IconThemeData(color: Color(0xFFFFFFFF)),
-          title: Text('onboard04', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          iconTheme: IconThemeData(color: Color(0xFF000000)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderOnBoardingWidget(),
             Expanded(flex: 1, child:
@@ -132,11 +137,9 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                        width: 300.0,
-                        height: 200.0,
                         fit: BoxFit.cover,
                       )),
                   ),
@@ -146,13 +149,13 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(FFAppState().appBoard,
+                        Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                         ),
-                        Text(FFAppState().appBoard,
+                        Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                         ),
-                      ].divide(SizedBox(height: 15.0)),
+                      ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                     ),
                   ),
                 ],
@@ -162,12 +165,13 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
               Column(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   FFButtonWidget(
                     onPressed: () async {
+                      context.pushNamed(Onboard05Widget.routeName);
                     },
-                    text: 'Maybe Later',
+                    text: FFLocalizations.of(context).getText('txt_a09c121fddea4dc5', fallback: 'Maybe Later', variables: {}),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
                       width: MediaQuery.sizeOf(context).width * 1.00,
@@ -182,8 +186,9 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                   ),
                   FFButtonWidget(
                     onPressed: () async {
+                      context.pushNamed(Onboard05Widget.routeName);
                     },
-                    text: 'Enable Notifications',
+                    text: FFLocalizations.of(context).getText('txt_f0561c87ea5f069e', fallback: 'Enable Notifications', variables: {}),
                     icon: Icon(FontAwesomeIcons.solidBell.data, size: 24.0),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
@@ -197,7 +202,7 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                       borderRadius: BorderRadius.circular(10.0),
                     ),
                   ),
-                ].divide(SizedBox(height: 10.0)),
+                ].divide(SizedBox(height: 10.0)).addToEnd(SizedBox(height: 15.0)),
               ),
             ),
           ],

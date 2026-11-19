@@ -6,6 +6,8 @@ export 'dart:ui' show ImageFilter;
 export 'package:percent_indicator/percent_indicator.dart';
 export 'package:expandable/expandable.dart';
 export 'package:lottie/lottie.dart' show Lottie, FrameRate;
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart' show Factory, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -961,6 +963,38 @@ class _FFCalendarState extends State<FFCalendar> {
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
         for (var m = 0; m < widget.monthsShown; m++) _month(DateTime(focused.year, focused.month + m, 1), m == 0),
       ]);
+}
+
+/// API Call action: sends the request and returns status code and decoded JSON body.
+class FFApi {
+  static Future<FFApiResponse> call(String method, String url, {String body = ''}) async {
+    final uri = Uri.parse(url);
+    final headers = {'Content-Type': 'application/json'};
+    late http.Response r;
+    switch (method) {
+      case 'POST':
+        r = await http.post(uri, headers: headers, body: body);
+        break;
+      case 'PUT':
+        r = await http.put(uri, headers: headers, body: body);
+        break;
+      case 'PATCH':
+        r = await http.patch(uri, headers: headers, body: body);
+        break;
+      case 'DELETE':
+        r = await http.delete(uri, headers: headers);
+        break;
+      default:
+        r = await http.get(uri, headers: headers);
+    }
+    dynamic json;
+    try {
+      json = jsonDecode(r.body);
+    } catch (_) {
+      json = null;
+    }
+    return FFApiResponse(json, r.statusCode);
+  }
 }
 
 /// WebView (right/webview): webview_flutter, a URL or HTML, optional forced scrolling.

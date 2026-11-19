@@ -1012,6 +1012,12 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             pv.snack = Some(("Open Run → Dart Preview to execute custom Dart code".into(), time + 4.0));
         }
         "hide_snack_bar" => pv.snack = None,
+        // The app's texts switch to that language (they stayed in the Display Language: VocoStar's language page
+        // changed nothing in the preview).
+        "set_app_language" => {
+            let code = c.get("language").replace('-', "_");
+            if crate::localization::codes(project).contains(&code) { pv.language = Some(code); } else { note = format!("{code} isn't one of the app's languages"); }
+        }
         "navigate_to" => {
             // reached only when the page is missing (otherwise the older NavigateTo path runs it)
             note = "no page selected".into();
@@ -1970,6 +1976,8 @@ struct Info {
     widgets: Vec<(u64, Kind, String)>,
     outputs: Vec<String>,
     sources: Vec<crate::sources::SourceFile>,
+    /// The project's languages (App Settings › Languages), for Set App Language.
+    languages: Vec<String>,
 }
 
 enum Op {
@@ -2460,6 +2468,14 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
                 *val = b.to_string();
             }
         }
+        // Set App Language offers the project's languages (VocoStar's Korean wasn't in the fixed list).
+        P::Choice(_) if pd.key == "language" && !info.languages.is_empty() => {
+            egui::ComboBox::from_id_salt(id).selected_text(val.as_str()).width(220.0).show_ui(ui, |ui| {
+                for code in &info.languages {
+                    ui.selectable_value(val, code.clone(), code);
+                }
+            });
+        }
         P::Choice(opts) => {
             egui::ComboBox::from_id_salt(id).selected_text(val.as_str()).width(220.0).show_ui(ui, |ui| {
                 for o in opts {
@@ -2828,6 +2844,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                     page_vars: app.project.page(page_id).map(|p| p.state.iter().map(|v| v.name.clone()).collect()).unwrap_or_default(),
                     widgets: { let mut w = vec![]; if let Some(root) = app.root() { root.walk(&mut |n| w.push((n.id, n.kind, n.display_name()))); } w },
                     outputs: vec![], sources: app.project.custom_code.clone(),
+                    languages: crate::localization::codes(&app.project),
                 };
                 let mut call = c.clone();
                 let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
@@ -2979,6 +2996,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         widgets,
         outputs,
         sources: app.project.custom_code.clone(),
+        languages: crate::localization::codes(&app.project),
     };
     let target_name = match ed.target {
         FlowTarget::Widget(id) => app.root().and_then(|r| r.find(id)).map(|n| n.display_name()).unwrap_or_default(),

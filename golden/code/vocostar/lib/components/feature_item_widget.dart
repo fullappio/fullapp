@@ -41,33 +41,26 @@ class _FeatureItemWidgetState extends State<FeatureItemWidget> {
   @override
   Widget build(BuildContext context) {
     return
-    Container(
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-      ),
-      alignment: AlignmentDirectional(0.0, 0.0),
-      child:
-        Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 32.0,
-              height: 32.0,
-              decoration: BoxDecoration(
-                color: FlutterFlowTheme.of(context).primary,
-                borderRadius: BorderRadius.circular(9999.0),
-              ),
-              alignment: AlignmentDirectional(0.0, 0.0),
-              child:
-                Icon(Icons.translate_rounded, color: FlutterFlowTheme.of(context).primary, size: 18.0),
-            ),
-            Text((widget.label ?? ''),
-              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-            ),
-          ].divide(SizedBox(width: 16.0)),
+    Row(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Container(
+          width: 32.0,
+          height: 32.0,
+          decoration: BoxDecoration(
+            color: FlutterFlowTheme.of(context).primary,
+            borderRadius: BorderRadius.circular(9999.0),
+          ),
+          alignment: AlignmentDirectional(0.0, 0.0),
+          child:
+            Icon(Icons.check_rounded, color: FlutterFlowTheme.of(context).alternate, size: 18.0),
         ),
+        Text((widget.label ?? ''),
+          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+        ),
+      ].divide(SizedBox(width: 16.0)),
     );
   }
 }

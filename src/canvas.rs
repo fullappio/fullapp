@@ -926,6 +926,27 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                         Some((parent, if after { i + 1 } else { i }, prect))
                     }
                 });
+                // A target that would refuse the widget (a Container that already has its child, a Tab Bar under a
+                // Tab Bar…) was outlined as a drop target, then the drop only toasted a refusal: the widget goes after
+                // the branch, in the first ancestor that takes it, and that one is outlined.
+                let dropped: Option<Node> = match &*item {
+                    DragItem::New(k) => Some(Node::new(*k)),
+                    DragItem::Component(_) => Some(Node::new(Kind::ComponentRef)),
+                    DragItem::CustomWidget(_) => Some(Node::new(Kind::CustomWidget)),
+                    DragItem::Move(_) => moving.cloned(),
+                    DragItem::PageElement(_) => None,
+                };
+                let target = match (target, dropped, root_now.as_ref()) {
+                    (Some(t), Some(node), Some(root)) => {
+                        let takes = |parent: u64| root.find(parent).is_some_and(|p| p.can_take(node.kind)) && !crate::model::nests_tab_bar(root, parent, &node);
+                        let mut at = Some(t);
+                        while let Some((parent, _, _)) = at.filter(|(parent, _, _)| !takes(*parent)) {
+                            at = root.parent_of(parent).map(|(up, i)| (up, i + 1, out.placed.iter().find(|p| p.id == up).map(|p| p.rect).unwrap_or(t.2)));
+                        }
+                        at
+                    }
+                    (t, _, _) => t,
+                };
                 if let Some((_, _, r)) = target {
                     body_clip.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.0, Color32::from_rgb(0x3C, 0xD6, 0xC0)), StrokeKind::Outside);
                 }
@@ -1473,6 +1494,11 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
         ui.ctx().request_repaint();
     }
+    // The page the transition leaves stays under the one coming in.
+    if let Some(from) = pv.from.filter(|_| tt < 1.0 && tkind != "None").and_then(|id| app.project.page(id)).cloned() {
+        let under = ScreenArgs { root: &from.root, page: Some(&from), anim_t0: pv.t0 - 10.0, can_go_back: pv.stack.len() > 2, ..args };
+        crate::layout::paint::unrecorded(|| draw_screen(&painter.with_clip_rect(screen_rect), screen_rect, &under));
+    }
     let out = draw_screen(&screen_painter, shown, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
     // The wheel over a scrollable moves it (its deepest one), not the page.
@@ -1568,7 +1594,12 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             Some((p.id, items, zones))
         })
         .collect();
-    for pl in &out.placed {
+    // The engine places a node's children before it; egui gives a click to the region registered last. Registered
+    // from the outermost in, the deepest widget is on top and wins the tap, as in Flutter's gesture arena (a Button in
+    // a Container with On Tap, in a Page View or a Carousel ran the parent's tap instead of its own).
+    let mut order: Vec<&crate::render::Placed> = out.placed.iter().collect();
+    order.sort_by_key(|p| p.depth);
+    for pl in order {
         let Some(node) = crate::app::find_node(&app.project, pl.id) else { continue };
         let r = pl.rect.intersect(out.body);
         if !r.is_positive() {
@@ -2091,10 +2122,14 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let query = pv.menu_search.to_lowercase();
                 // A LanguageSelector lists the app's languages by name (`localization::codes`, `ffLanguageName`: what its
                 // build shows).
-                let options = if k == Kind::LanguageSelector {
+                let options: Vec<String> = if k == Kind::LanguageSelector {
                     crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
                 } else {
-                    p.options().clone()
+                    // Each option as the app shows it: its label when it has one (Add Option Labels), in the language
+                    // shown (VocoStar's language menu listed « ar », « zh »…).
+                    let labels: Vec<String> = p.spec.get("option_labels").filter(|v| *v == "true").and_then(|_| p.spec.get("option_label_list"))
+                        .map(|l| l.split('\n').map(str::to_string).collect()).unwrap_or_default();
+                    p.options().iter().enumerate().map(|(i, o)| crate::localization::preview_text(&app.project, labels.get(i).filter(|l| !l.is_empty()).unwrap_or(o))).collect()
                 };
                 let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
@@ -2146,6 +2181,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                         } else {
                             v.sel = Some(*i);
                             picked = true;
+                            // A Language Selector sets the app's language (`setAppLanguage` in its onChanged).
+                            if k == Kind::LanguageSelector { pv.language = crate::localization::codes(&app.project).get(*i).cloned(); }
                         }
                         for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected) {
                             pv.queue.extend(f.actions.clone());

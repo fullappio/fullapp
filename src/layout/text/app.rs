@@ -113,6 +113,17 @@ impl AppTextEngine {
 thread_local! {
     /// The T6 bench (`canvas_t6`): the fonts `flutter test` has (`set_test_fonts`).
     static TEST_FONTS: Cell<bool> = const { Cell::new(false) };
+    /// The other families the bench's app has (the page bench copies a project's Google families into its
+    /// test_fonts/: VocoStar's Rubik), kept by the canvas as the app keeps them (`set_test_families`).
+    static TEST_EXTRA: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The families besides Inter and Inter Tight that the bench's app loads (`pages_bench::bench_families`): drawn with
+/// their own files, not `FlutterTest`. Without them the canvas drew VocoStar's Rubik texts in FlutterTest, twice as
+/// wide as the app's (« xffg » 129 dp against 67).
+#[cfg(test)]
+pub fn set_test_families(families: Vec<String>) {
+    TEST_EXTRA.with(|t| *t.borrow_mut() = families);
 }
 
 /// The families the T6 bench's Flutter test loads (google_fonts from `golden/canvas/test_fonts/`).
@@ -151,7 +162,7 @@ impl TextEngine for AppTextEngine {
             self.settle_emoji();
         }
         for span in spec.spans.iter_mut().chain(spec.root.iter_mut()) {
-            if test_fonts && !TEST_FAMILIES.contains(&span.font_family.as_str()) {
+            if test_fonts && !TEST_FAMILIES.contains(&span.font_family.as_str()) && !TEST_EXTRA.with(|t| t.borrow().iter().any(|f| *f == span.font_family)) {
                 span.font_family = "FlutterTest".into();
                 span.font_family_fallback.clear();
                 continue;

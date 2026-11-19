@@ -82,6 +82,8 @@ class _IndexWidgetState extends State<IndexWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool mainView = false;
+
   @override
   void initState() {
     super.initState();
@@ -103,14 +105,15 @@ class _IndexWidgetState extends State<IndexWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0x00010000),
           automaticallyImplyLeading: false,
-          title: Text('index', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
@@ -118,7 +121,7 @@ class _IndexWidgetState extends State<IndexWidget> {
           Column(
             mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               HeaderWidget(clean: true, menuVIew: false),
               Expanded(flex: 1, child:
@@ -130,11 +133,9 @@ class _IndexWidgetState extends State<IndexWidget> {
                       decoration: BoxDecoration(
                         color: Colors.transparent,
                       ),
-                      alignment: AlignmentDirectional(0.0, 0.0),
+                      alignment: AlignmentDirectional(-1.0, -1.0),
                       child:
                         ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                          width: 300.0,
-                          height: 200.0,
                           fit: BoxFit.contain,
                         )),
                     ),
@@ -144,10 +145,10 @@ class _IndexWidgetState extends State<IndexWidget> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('YOUR VOICE UNLIMITED',
+                          Text(FFLocalizations.of(context).getText('txt_bf3f8a57f63f997f', fallback: 'YOUR VOICE UNLIMITED', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 36.0, fontWeight: FontWeight.w600),
                           ),
-                          Text('Transform your voice into any celebrity or character. Clone it. Generate HD content. In seconds.',
+                          Text(FFLocalizations.of(context).getText('txt_7328861264685b69', fallback: 'Transform your voice into any celebrity or character. Clone it. Generate HD content. In seconds.', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 18.0),
                           ),
                         ].divide(SizedBox(height: 7.0)),
@@ -160,23 +161,25 @@ class _IndexWidgetState extends State<IndexWidget> {
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Get Started',
-                      icon: Icon(Icons.navigate_next_rounded, size: 24.0),
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: double.infinity,
-                        height: 60.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).tertiary,
-                        textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).alternate),
-                        elevation: 0.0,
-                        borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                        borderRadius: BorderRadius.circular(10.0),
+                    Align(alignment: AlignmentDirectional(0.0, 1.0), child:
+                      FFButtonWidget(
+                        onPressed: () async {
+                        },
+                        text: FFLocalizations.of(context).getText('txt_15361efa1eef6aee', fallback: 'Get Started', variables: {}),
+                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
+                        options: FFButtonOptions(
+                          iconPadding: EdgeInsets.all(0.0),
+                          width: double.infinity,
+                          height: 60.0,
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          color: FlutterFlowTheme.of(context).tertiary,
+                          textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).alternate, fontWeight: FontWeight.w500),
+                          elevation: 0.0,
+                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
                       ),
                     ),
                     Row(
@@ -184,10 +187,10 @@ class _IndexWidgetState extends State<IndexWidget> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Text('Already have an account?',
+                        Text(FFLocalizations.of(context).getText('txt_205b3e04ad286caa', fallback: 'Already have an account?', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898)),
                         ),
-                        Text('Log In',
+                        Text(FFLocalizations.of(context).getText('txt_ca974356724f8230', fallback: 'Log In', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontWeight: FontWeight.w600),
                         ),
                       ].divide(SizedBox(width: 10.0)),

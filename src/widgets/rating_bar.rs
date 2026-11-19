@@ -207,6 +207,6 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     for (i, cell) in cells(n, rect).into_iter().enumerate() {
         let c = pos2(cell.center().x, cell.center().y);
         let on = (i as f32) < v;
-        r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, p.icon_size() * s), if on { r.color(p.color()) } else { r.tc("Accent 1") });
+        r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::render::atlas_safe_font(r.painter.ctx(), crate::icon_picker::font(name, p.icon_size() * s)), if on { r.color(p.color()) } else { r.tc("Accent 1") });
     }
 }

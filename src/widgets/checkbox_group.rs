@@ -187,8 +187,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     use crate::layout::geom::Edges;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
-    let initial = d.get("initiallySelected").and_then(f::dart_strings).unwrap_or_default();
+    let options = d.get("options").and_then(|v| f::dart_texts(cx.project, v)).unwrap_or_else(|| n.props.options().clone());
+    let initial = d.get("initiallySelected").and_then(|v| f::dart_texts(cx.project, v)).unwrap_or_default();
     let item_padding = d.get("itemPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
     let label_padding = d.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
     let size = f::toggle_size(f::tap_target_padded(cx), false);

@@ -28,6 +28,9 @@ pub enum Platform {
     Ios,
 }
 
+/// The spec mark of a resolved image whose path came from a variable (`BuildCx::resolved`, `widgets::image`).
+pub const IMAGE_FROM_VARIABLE: &str = "__image_from_variable";
+
 impl Platform {
     pub fn of_device(name: &str) -> Platform {
         if name.starts_with("iPhone") { Platform::Ios } else { Platform::Android }
@@ -186,7 +189,30 @@ impl<'a> BuildCx<'a> {
             return n.clone();
         }
         let mut r = n.clone();
-        r.props = crate::bindings::resolve_in(&n.props, Some(self.project), self.rt, self.viewport(), self.dark);
+        // The UI Builder values an import gives bound fields (« builder_<field> ») stand in for an empty value in the
+        // editor only: the app (and the canvas drawing it, Exact) shows the value the variable has.
+        let mut props = n.props.clone();
+        if self.preview() {
+            props.spec.retain(|k, _| !k.starts_with("builder_"));
+            // App state never set: the app's initial value (0 for a number: `render::initial_value`).
+            let unset: Vec<&crate::model::Variable> = props.bindings.values()
+                .filter(|b| b.source == crate::bindings::Source::AppState)
+                .filter_map(|b| self.project.app_state.iter().find(|v| v.name == b.name))
+                .filter(|v| self.rt.app_state.get(&v.name).is_none_or(|x| x.trim().is_empty()) && crate::render::initial_value(v) != v.default)
+                .collect();
+            if !unset.is_empty() {
+                let mut rt = self.rt.clone();
+                for v in unset { rt.app_state.insert(v.name.clone(), crate::render::initial_value(v)); }
+                r.props = crate::bindings::resolve_in(&props, Some(self.project), &rt, self.viewport(), self.dark);
+                if n.props.bindings.contains_key("image_path") { r.props.spec.insert(IMAGE_FROM_VARIABLE.into(), "1".into()); }
+                return r;
+            }
+        }
+        r.props = crate::bindings::resolve_in(&props, Some(self.project), self.rt, self.viewport(), self.dark);
+        // The resolved props lose their bindings: an image keeps that its path came from a variable (`widgets::image`).
+        if n.props.bindings.contains_key("image_path") {
+            r.props.spec.insert(IMAGE_FROM_VARIABLE.into(), "1".into());
+        }
         r
     }
 

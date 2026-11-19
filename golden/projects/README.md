@@ -19,6 +19,20 @@ Rien d'autre : pas d'ancien dossier d'export (`~/FlowCraft Projects/<paquet>/ass
 qui n'appartient pas au projet), pas de recherche sur le disque. Un média introuvable est une erreur de l'export
 (« Image unavailable ») et l'app montre l'erreur de Flutter.
 
-Ici, les médias sont dans `ai_small.media/` et `medica.media/`, désignés par un chemin relatif au projet
+Ici, les médias sont dans `ai_small.media/`, `medica.media/` et `vocostar.media/`, désignés par un chemin relatif au projet
 (`medica.media/doctor_lea_1d7c830b55cbb775.jpg`) : les portes donnent le même résultat sur toutes les machines. Le nom
 du fichier exporté se calcule sur ce chemin (`media::export_path`), donc ne dépend pas non plus de la machine.
+
+## vocostar.json : refait depuis l'archive de FlutterFlow (18/11)
+
+L'ancien fichier venait d'un import enregistré quand le format 5 jetait les marques de l'import (listes générées,
+valeurs UI Builder, image sans chemin…) et sans les variables d'état ni le code personnalisé du projet : comparé aux
+captures de FlutterFlow (`evidence/rubriques20261114/rebuild-after/21-vocostar-captures/flutterflow/`), presque chaque
+page différait. Il est refait avec l'importeur depuis l'export YAML du 15/11 (`vocal-transform-z2j7dp_yamls (1).zip`,
+sur le Mac dans ~/Downloads) :
+
+    flowcraft-studio --flutterflow-to-project "vocal-transform-z2j7dp_yamls (1).zip" vocostar.json
+
+puis les fichiers du projet téléchargés depuis le stockage de FlutterFlow (logo, police d'icônes MyFlutterApp, Lottie)
+copiés dans `vocostar.media/` sous un nom relatif. Son export passe maintenant (« ok »).
+

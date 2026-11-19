@@ -1885,8 +1885,22 @@ fn ai_selector(app: &FlowApp, node: &Node) -> String {
 }
 
 /// "Remove Widget": the widget leaves the tree and its children take its place.
-fn remove_keep_children(app: &mut FlowApp, id: u64) {
+pub(crate) fn remove_keep_children(app: &mut FlowApp, id: u64) {
     let Some((parent, index)) = app.root().and_then(|r| r.parent_of(id)) else { return };
+    // Without a child it is a delete (the only page of a Page View stays); with one, the child takes its place, so the
+    // parent must take it: a span of a Rich Text, the action of a slidable tile, a Tab Bar's tab don't go to a Column.
+    let refusal = app.root().and_then(|root| {
+        let node = root.find(id)?;
+        let mut p = root.find(parent)?.clone();
+        if node.children.is_empty() { return app.leaving_refusal(id); }
+        p.children.retain(|c| c.id != id);
+        node.children.iter().find_map(|c| { let why = p.refusal(c.kind); p.children.push(c.clone()); why })
+            .or_else(|| (p.kind == Kind::TabBar).then(|| "Add a tab in the \"Active Tab\" selector".to_string()))
+    });
+    if let Some(why) = refusal {
+        app.toast(why);
+        return;
+    }
     let Some(root) = app.root_mut() else { return };
     let Some(node) = root.remove(id) else { return };
     if let Some(p) = root.find_mut(parent) {

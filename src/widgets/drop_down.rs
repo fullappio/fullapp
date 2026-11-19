@@ -280,7 +280,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let multi_changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "vals");
     let multi_actions = multi_changed.lines().count() > 1;
     let mut c = Call::new("FlutterFlowDropDown<String>")
-        .arg("options", options::options_code(g, p, &options::written(g, p)))
+        .arg("options", options::options_code(g, p, &written(g, p)))
         .arg_callback("onChanged", head, body)
         .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())
         .arg("hintText", g.bound_text(p, "hint", p.hint()))
@@ -512,6 +512,15 @@ mod tests {
 /// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×
 /// height, icon size, 24))` › `Row(min)` › the picked option or the hint, `DefaultTextStyle` of the text style, the
 /// hint in `hintColor`). A hint makes the field non-empty (`isEmpty` false): no decoration hint.
+/// The options as written (`options::written`); with Add Option Labels the values are keys, written as they are (the
+/// labels are the translated texts: VocoStar's « fr » for « French »).
+fn written(g: &Gen, p: &crate::model::WidgetProps) -> Vec<String> {
+    if p.spec.get("option_labels").is_some_and(|v| v == "true") {
+        return p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| crate::codegen::state_literal(crate::model::VarType::String, o))).collect();
+    }
+    options::written(g, p)
+}
+
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::forms::{self as f, Dart, Field, FieldBorder};
@@ -519,12 +528,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{StackFit, StackSpec};
     use crate::layout::tree::BorderSide;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
+    let project = cx.project;
+    let options = d.get("options").and_then(|v| f::dart_texts(project, v)).unwrap_or_else(|| n.props.options().clone());
+    // Add Option Labels: each option shows its label (VocoStar's languages: « French » for « fr »).
+    let labels = d.get("optionLabels").and_then(|v| f::dart_texts(project, v)).unwrap_or_default();
     let picked = f::rt_val(cx, n).and_then(|v| v.sel).or_else(|| {
-        let initial = d.get("initialOption").and_then(f::dart_string)?;
+        let initial = d.get("initialOption").and_then(|v| f::dart_shown(project, v))?;
         options.iter().position(|o| *o == initial)
     });
-    let hint = d.get("hintText").and_then(f::dart_string);
+    let hint = d.get("hintText").and_then(|v| f::dart_shown(project, v));
     let style = d.get("textStyle").unwrap_or("").to_string();
     // DefaultTextStyle(style: textStyle): the theme style alone, without Material's height and spacing.
     let mut span = crate::layout::style::dart_span(cx, &style, String::new(), crate::layout::style::BODY_MEDIUM);
@@ -535,7 +547,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let icon_size = icon.as_ref().and_then(|i| i.num("size")).unwrap_or(24.0);
     let button_h = line.max(icon_size).max(24.0);
     let shown = match (picked, &hint) {
-        (Some(i), _) => options.get(i).cloned(),
+        (Some(i), _) => labels.get(i).filter(|l| !l.is_empty()).or(options.get(i)).cloned(),
         (None, Some(h)) => {
             span.color = Some(0x9900_0000);
             Some(h.clone())

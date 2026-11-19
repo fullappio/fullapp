@@ -28,6 +28,18 @@ void main() {
   setUpAll(() async {
     final loader = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await loader.load();
+    // Every other font the app declares (FontManifest.json: Font Awesome's, a project's icon font): the app loads
+    // them itself, flutter test doesn't, and their icons were drawn as empty boxes (VocoStar's rows, its crown).
+    final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
+    for (final entry in manifest.cast<Map<String, dynamic>>()) {
+      final family = entry['family'] as String;
+      if (family == 'MaterialIcons') continue;
+      final fonts = FontLoader(family);
+      for (final font in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+        fonts.addFont(rootBundle.load(font['asset'] as String));
+      }
+      await fonts.load();
+    }
     // Emoji, as in T6 (golden/canvas/test/canvas_test.dart).
     for (final family in ['Inter', 'InterTight']) {
       await (FontLoader(family)..addFont(rootBundle.load('test_fonts/TwemojiMozilla.ttf'))).load();
@@ -104,6 +116,13 @@ Future<void> _guarded(void Function(Object) record, Future<void> Function() body
   return done.future;
 }
 
+/// The fonts google_fonts is loading, at most 30 s: a family missing from test_fonts/ (no network here) fails the
+/// page with that reason instead of keeping it waiting until its test's time runs out.
+Future<void> _fonts(WidgetTester tester) async {
+  await tester.runAsync(() => GoogleFonts.pendingFonts().timeout(const Duration(seconds: 30),
+      onTimeout: () => throw StateError('google_fonts: a family the page uses is not in test_fonts/')));
+}
+
 /// Settles the frames; a page with an endless animation (a progress indicator…) is taken as it stands.
 Future<void> _settle(WidgetTester tester) async {
   try {
@@ -119,7 +138,7 @@ Future<String> _show(WidgetTester tester, BenchPage page, void Function() leavin
   final app = await tester.runAsync(() => pagesBenchApp());
   _boundary = GlobalKey();
   await tester.pumpWidget(RepaintBoundary(key: _boundary, child: app!));
-  await tester.runAsync(() => GoogleFonts.pendingFonts());
+  await _fonts(tester);
   await _settle(tester);
   final initial = tester.widget<MaterialApp>(find.byType(MaterialApp, skipOffstage: false)).initialRoute;
   if (initial != page.route) {
@@ -128,7 +147,7 @@ Future<String> _show(WidgetTester tester, BenchPage page, void Function() leavin
     unawaited(navigator.pushNamedAndRemoveUntil(page.route, (_) => false));
     await _settle(tester);
   }
-  await tester.runAsync(() => GoogleFonts.pendingFonts());
+  await _fonts(tester);
   await _settle(tester);
   // Pictures decode outside the test's fake async zone: wait for them (as T6 does).
   final images = find.byType(Image, skipOffstage: false).evaluate().toList();

@@ -45,4 +45,6 @@ class DestinationStruct {
         'price': _price,
         'photo': _photo,
       };
+
+  dynamic operator [](String key) => toMap()[key];
 }

@@ -90,6 +90,16 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool isPlayVocal = false;
+  bool isSend = false;
+  bool view = false;
+  int audioCount = 0;
+  bool isRecordingAudio = false;
+  bool isDeleteAudio = false;
+  String audioPath = '';
+  bool isAudioReady = false;
+  bool audioError = false;
+
   @override
   void initState() {
     super.initState();
@@ -111,23 +121,24 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(1.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: false,
-          title: Text('UserRecordAudio', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
-        ),
+          toolbarHeight: 1.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderMediaWidget(vocalImage: 'https://', vocalAuUn: 'https://', menu: 'audio', vocalName: 'name', vocalType: '', vocalAuVi: 'https://', headerType: 'recorder', vocalAuTx: 'https://', vocalID: 'id', vocalAuAu: 'https://'),
+            HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: FFLocalizations.of(context).getText('txt_ed4dde8cf0d45559', fallback: 'audio', variables: {}), vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               height: 120.0,
@@ -137,11 +148,13 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
                 border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
               ),
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+                Container(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
+                  custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: Color(0x00000000), recordingColor: Color(0x00000000), backgroundColor: Color(0x00000000), fontSize: 18.0, iconSize: 45.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
+                    onRecordComplete: null,
+                    onAudioAutoStop: null,
+                    onAudioError: null,
                   ),
                 ),
             ),
@@ -150,103 +163,113 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Container(
-                          height: 100.0,
-                          decoration: BoxDecoration(
-                            color: Colors.transparent,
+                        Flexible(flex: 1, child:
+                          Container(
+                            height: 100.0,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
+                            ),
+                            alignment: AlignmentDirectional(-1.0, -1.0),
+                            child:
+                              [
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: <Widget>[
+                                    Flexible(flex: 1, child:
+                                      [
+                                        FFButtonWidget(
+                                          onPressed: () async {
+                                          },
+                                          text: FFLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
+                                          icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
+                                          options: FFButtonOptions(
+                                            iconColor: FlutterFlowTheme.of(context).error,
+                                            iconPadding: EdgeInsets.all(0.0),
+                                            width: MediaQuery.sizeOf(context).width * 1.00,
+                                            height: 60.0,
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            color: FlutterFlowTheme.of(context).primary,
+                                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
+                                            elevation: 0.0,
+                                            borderRadius: BorderRadius.circular(10.0),
+                                          ),
+                                        ),
+                                        FFButtonWidget(
+                                          onPressed: () async {
+                                          },
+                                          text: FFLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
+                                          icon: Icon(Icons.stop_sharp, size: 26.0),
+                                          options: FFButtonOptions(
+                                            iconPadding: EdgeInsets.all(0.0),
+                                            width: MediaQuery.sizeOf(context).width * 1.00,
+                                            height: 60.0,
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            color: FlutterFlowTheme.of(context).primaryText,
+                                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).primaryBackground),
+                                            elevation: 0.0,
+                                            borderRadius: BorderRadius.circular(10.0),
+                                          ),
+                                        ),
+                                      ][0],
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: <Widget>[
+                                    FFButtonWidget(
+                                      onPressed: () async {
+                                        await Future.delayed(const Duration(milliseconds: 600));
+                                      },
+                                      text: FFLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
+                                      icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
+                                      options: FFButtonOptions(
+                                        iconColor: FlutterFlowTheme.of(context).secondaryText,
+                                        iconPadding: EdgeInsets.all(0.0),
+                                        width: 160.0,
+                                        height: 60.0,
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        color: FlutterFlowTheme.of(context).secondaryBackground,
+                                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText),
+                                        elevation: 0.0,
+                                        borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondaryBackground, width: 1.0),
+                                        borderRadius: BorderRadius.circular(10.0),
+                                      ),
+                                    ),
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0), child:
+                                      FFButtonWidget(
+                                        onPressed: () async {
+                                        },
+                                        text: FFLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}),
+                                        icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
+                                        options: FFButtonOptions(
+                                          iconColor: FlutterFlowTheme.of(context).alternate,
+                                          iconPadding: EdgeInsets.all(0.0),
+                                          width: 160.0,
+                                          height: 60.0,
+                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                          color: FlutterFlowTheme.of(context).primary,
+                                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
+                                          elevation: 0.0,
+                                          borderRadius: BorderRadius.circular(10.0),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ][0],
                           ),
-                          alignment: AlignmentDirectional(0.0, 0.0),
-                          child:
-                            [
-                              Row(
-                                mainAxisSize: MainAxisSize.max,
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: <Widget>[
-                                  [
-                                    FFButtonWidget(
-                                      onPressed: () async {
-                                      },
-                                      text: 'Record',
-                                      icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
-                                      options: FFButtonOptions(
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        width: MediaQuery.sizeOf(context).width * 1.00,
-                                        height: 60.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: FlutterFlowTheme.of(context).primary,
-                                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
-                                        elevation: 0.0,
-                                        borderRadius: BorderRadius.circular(10.0),
-                                      ),
-                                    ),
-                                    FFButtonWidget(
-                                      onPressed: () async {
-                                      },
-                                      text: 'Stop',
-                                      icon: Icon(Icons.stop_sharp, size: 24.0),
-                                      options: FFButtonOptions(
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        width: MediaQuery.sizeOf(context).width * 1.00,
-                                        height: 60.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: FlutterFlowTheme.of(context).primaryText,
-                                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).primaryBackground),
-                                        elevation: 0.0,
-                                        borderRadius: BorderRadius.circular(10.0),
-                                      ),
-                                    ),
-                                  ][0],
-                                ],
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.max,
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: <Widget>[
-                                  FFButtonWidget(
-                                    onPressed: () async {
-                                    },
-                                    text: 'Reset',
-                                    icon: Icon(FontAwesomeIcons.rotateRight.data, size: 24.0),
-                                    options: FFButtonOptions(
-                                      iconPadding: EdgeInsets.all(0.0),
-                                      width: 160.0,
-                                      height: 60.0,
-                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText),
-                                      elevation: 0.0,
-                                      borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondaryBackground, width: 1.0),
-                                      borderRadius: BorderRadius.circular(10.0),
-                                    ),
-                                  ),
-                                  FFButtonWidget(
-                                    onPressed: () async {
-                                    },
-                                    text: 'Generate ',
-                                    icon: Icon(Icons.auto_awesome_sharp, size: 24.0),
-                                    options: FFButtonOptions(
-                                      iconPadding: EdgeInsets.all(0.0),
-                                      width: 160.0,
-                                      height: 60.0,
-                                      padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0),
-                                      color: FlutterFlowTheme.of(context).primary,
-                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
-                                      elevation: 0.0,
-                                      borderRadius: BorderRadius.circular(10.0),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ][0],
                         ),
                       ],
                     ),

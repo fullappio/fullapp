@@ -326,6 +326,18 @@ mod tests {
         assert_eq!(shown, 3, "{shapes}");
     }
 
+    /// The fixtures' hand-written ids never meet an id the shared counter gives (`model::NEXT_ID`): with the
+    /// RichText around the bound span given the span's id, the panel shown was the RichText's and no row read its
+    /// variable (the failure of `a_bound_span_shows_its_variables` under load).
+    #[test]
+    fn fixture_ids_never_meet_new_ids() {
+        assert!(crate::model::new_id() > 1 << 32);
+        let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
+        let mut ids = vec![];
+        node.walk(&mut |n| ids.push(n.id));
+        assert_eq!(ids.iter().filter(|i| **i == id).count(), 1, "{ids:?}");
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

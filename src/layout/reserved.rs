@@ -141,9 +141,6 @@ pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: c
 /// center, style: TextStyle(shadows: [Shadow(blurRadius: 1)]))`. Not sized like the picture: the `Image`'s width and
 /// height are the `RawImage`'s, which isn't built. `None` while the picture loads or once it has, and in the editor.
 pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<BoxId> {
-    use super::prim::{LeafRule, StackSpec};
-    use super::sketch::{Cap, Path, SketchPaint};
-    use super::tree::Positioned;
     if !cx.preview() || source.is_empty() {
         return None;
     }
@@ -153,6 +150,15 @@ pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<
         let icon = crate::widgets::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
         return Some(compose::center(&mut cx.tree, Some(icon)));
     }
+    Some(error_box(cx, crate::media::error_text(source, &error)))
+}
+
+/// Flutter's debug image error (`Image._debugBuildErrorWidget`): a red-crossed placeholder of at most 400 × 400 under
+/// the error's text, fitted, in a Stack.
+pub fn error_box(cx: &mut BuildCx, message: String) -> BoxId {
+    use super::prim::{LeafRule, StackSpec};
+    use super::sketch::{Cap, Path, SketchPaint};
+    use super::tree::Positioned;
     let placeholder = compose::leaf(&mut cx.tree, LeafRule::Biggest);
     cx.tree.node_mut(placeholder).origin.flutter = "Placeholder";
     let cross: super::sketch::SketchFn = Rc::new(|r: super::geom::Rect| {
@@ -163,12 +169,12 @@ pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<
     cx.special.insert(placeholder, Special::Sketch(cross));
     let placeholder = compose::limited_box(&mut cx.tree, 400.0, 400.0, Some(placeholder));
     let placeholder = compose::positioned(&mut cx.tree, Positioned::FILL, placeholder);
-    let mut span = super::style::material_span(crate::media::error_text(source, &error), cx.text_inherit, None, 400, None);
+    let mut span = super::style::material_span(message, cx.text_inherit, None, 400, None);
     span.shadows = vec![super::text::TextShadow { color: 0xFF00_0000, dx: 0.0, dy: 0.0, blur_radius: 1.0 }];
     let text = span_text(cx, span, super::text::TextAlign::Center, None);
     let fitted = compose::fitted_box(&mut cx.tree, Some(text));
     let padded = compose::padding(&mut cx.tree, super::geom::Edges::all(4.0), Some(fitted));
-    Some(compose::stack(&mut cx.tree, StackSpec { alignment: super::geom::Alignment::CENTER, ..StackSpec::default() }, &[placeholder, padded]))
+    compose::stack(&mut cx.tree, StackSpec { alignment: super::geom::Alignment::CENTER, ..StackSpec::default() }, &[placeholder, padded])
 }
 
 /// `RenderErrorBox.paint` in debug (an `ErrorWidget`, a package's error): dark red, the message in bold yellow

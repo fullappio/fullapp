@@ -142,7 +142,11 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
     };
     let width = crate::settings::get(project, "navbar.width", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
         .map(|v| format!("width: {v:.1}, ")).unwrap_or_default();
-    let mut text = format!("SafeArea(top: false, child: Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", if floating {12} else {0}, if floating {5} else {0}, elevation * 3.0);
+    // The floating bar's margin (« navbar.margin », x,y, as the canvas draws it: settings_visual): it was 12 × 5 whatever
+    // the setting, and VocoStar's bar across the width (0,0) left its pages 10 dp shorter in the app than on the canvas.
+    let margin_xy: Vec<f32> = crate::settings::get(project, "navbar.margin", "12,5").split(',').filter_map(|v| v.trim().parse().ok()).filter(|v: &f32| v.is_finite()).collect();
+    let (margin_x, margin_y) = if floating { (margin_xy.first().copied().unwrap_or(12.0).max(0.0), margin_xy.get(1).copied().unwrap_or(5.0).max(0.0)) } else { (0.0, 0.0) };
+    let mut text = format!("SafeArea(top: false, child: Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", crate::codegen::dart_f32(margin_x).trim_end_matches(".0"), crate::codegen::dart_f32(margin_y).trim_end_matches(".0"), elevation * 3.0);
     for page in pages {
         let item = page.nav_item.as_ref().unwrap();
         let name = pascal(&page.name);

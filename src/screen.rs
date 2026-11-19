@@ -349,7 +349,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 FontId::new(crate::settings_visual::number(a.project, "appbar.title_size", 22.0, 10.0, 48.0) * s, bold_family())
             } else {
                 let st = a.project.theme.style(&ab.title_style);
-                FontId::new(st.size * s, if st.bold { bold_family() } else { egui::FontFamily::Proportional })
+                crate::render::atlas_safe_font(clip.ctx(), FontId::new(st.size * s, if st.bold { bold_family() } else { egui::FontFamily::Proportional }))
             };
             if ab.center_title {
                 clip.text(row.center(), Align2::CENTER_CENTER, crate::localization::preview_text(a.project,&ab.title), font, tc);

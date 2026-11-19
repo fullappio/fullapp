@@ -103,6 +103,15 @@ impl Runtime {
     }
 }
 
+/// A variable's value before anything sets it, as the generated app starts it: its default, else for a number or a
+/// Boolean the type's zero (`int _userCredits = 0;`). The exact canvas had an empty text where the app shows « 0 »
+/// (VocoStar's Remaining Credits); the editor keeps the empty value (a bound size keeps the widget's own).
+pub fn initial_value(v: &crate::model::Variable) -> String {
+    use crate::model::VarType;
+    if !v.default.trim().is_empty() || v.is_list { return v.default.clone(); }
+    match v.ty { VarType::Integer => "0".into(), VarType::Double => "0.0".into(), VarType::Boolean => "false".into(), _ => v.default.clone() }
+}
+
 #[derive(Clone, Debug)]
 pub struct Placed {
     pub id: u64,
@@ -173,6 +182,15 @@ pub fn resolve_text(project: &Project, rt: &Runtime, text: &str) -> String {
 
 pub fn c32(c: [u8; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3])
+}
+
+/// A font for egui text drawn on the canvas, no larger than egui's font atlas can hold: a glyph wider than the atlas
+/// panics in egui (« Tried to allocate a … wide glyph »), and an Icon Size or a font size typed as 100000 must not
+/// close the builder. What such a glyph would show is far larger than the screen anyway.
+pub fn atlas_safe_font(ctx: &egui::Context, font: egui::FontId) -> egui::FontId {
+    let max = ctx.fonts(|f| f.max_texture_side()) as f32 / ctx.pixels_per_point().max(0.1) / 2.0;
+    let size = if font.size.is_finite() { font.size.clamp(0.0, max) } else { 0.0 };
+    egui::FontId { size, ..font }
 }
 
 /// Glyph used to draw a named icon (Material icon names, drawn with the fonts we ship).

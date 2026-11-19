@@ -6,7 +6,14 @@ use std::collections::BTreeMap;
 mod props;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(not(test))]
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// Tests write ids by hand (a span 4265, a T6 block 519000…) beside widgets made with `new_id`, from this counter
+/// shared by every test running in parallel: when the others had brought it to 4265 just as a fixture made its
+/// RichText, two widgets had that id and the panel shown was the wrong one (`a_bound_span_shows_its_variables`
+/// failed now and then on a loaded machine). The counter starts above every hand-written id.
+#[cfg(test)]
+static NEXT_ID: AtomicU64 = AtomicU64::new(1 << 32);
 
 pub fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
@@ -1486,6 +1493,27 @@ impl Default for TabBarSettings {
             active: 0,
         }
     }
+}
+
+/// Whether `node` shows `target`, through its instances and the components they show in turn: putting it inside
+/// `target` would make a component that contains itself (the exported widgets build each other without end).
+pub fn reaches_component(project: &Project, node: &Node, target: u64) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![node];
+    while let Some(n) = todo.pop() {
+        let mut found = false;
+        n.walk(&mut |c| {
+            if c.kind == Kind::ComponentRef {
+                let id = c.props.component();
+                if id == target { found = true; }
+                if seen.insert(id) {
+                    if let Some(component) = project.component(id) { todo.push(&component.root); }
+                }
+            }
+        });
+        if found { return true; }
+    }
+    false
 }
 
 /// A TabBar's children alternate tab and page (tabChildren 0x47c144 keeps even

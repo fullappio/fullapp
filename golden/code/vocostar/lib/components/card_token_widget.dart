@@ -46,81 +46,78 @@ class _CardTokenWidgetState extends State<CardTokenWidget> {
     return
     Container(
       decoration: BoxDecoration(
-        color: Colors.transparent,
+        color: FlutterFlowTheme.of(context).secondaryBackground,
+        borderRadius: BorderRadius.circular(10.0),
+        border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 2.0)),
       ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0),
+      alignment: AlignmentDirectional(-1.0, -1.0),
       child:
-        Container(
-          decoration: BoxDecoration(
-            color: FlutterFlowTheme.of(context).secondaryBackground,
-            borderRadius: BorderRadius.circular(10.0),
-            border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 2.0)),
-          ),
-          padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 7.0, 15.0, 7.0), child:
-              Stack(
-                alignment: AlignmentDirectional(-1.0, -1.0),
+        Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 7.0, 15.0, 7.0), child:
+          Stack(
+            alignment: AlignmentDirectional(-1.0, -1.0),
+            children: <Widget>[
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Column(
+                  Row(
                     mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('[function call]',
-                                style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0, fontWeight: FontWeight.w600),
-                              ),
-                            ].divide(SizedBox(height: 4.0)),
+                          Text(FFLocalizations.of(context).getText('txt_09612b07b5ecb5a5', fallback: '[]', variables: {}),
+                            style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0, fontWeight: FontWeight.w600),
                           ),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(9999.0),
-                            ),
-                            alignment: AlignmentDirectional(0.0, 0.0),
-                            child:
-                              Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 8.0, 16.0, 8.0), child:
-                                Text('BEST VALUE',
-                                  style: FlutterFlowTheme.of(context).labelSmall.override(color: FlutterFlowTheme.of(context).primary),
-                                ),
-                              ),
-                          ),
-                        ],
+                        ].divide(SizedBox(height: 4.0)),
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Color(0x00000000),
+                          borderRadius: BorderRadius.circular(9999.0),
+                        ),
+                        alignment: AlignmentDirectional(-1.0, -1.0),
+                        child:
+                          Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 8.0, 16.0, 8.0), child:
+                            Text(FFLocalizations.of(context).getText('txt_e24c974413f3f66a', fallback: 'BEST VALUE', variables: {}),
+                              style: FlutterFlowTheme.of(context).labelSmall.override(color: FlutterFlowTheme.of(context).primary),
+                            ),
+                          ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text((widget.price ?? ''),
-                                style: FlutterFlowTheme.of(context).headlineMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0),
-                              ),
-                            ],
+                          Text((widget.price ?? ''),
+                            style: FlutterFlowTheme.of(context).headlineMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w400),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  Icon(Icons.diamond_rounded, color: FlutterFlowTheme.of(context).primary, size: 65.0),
                 ],
               ),
-            ),
+              Opacity(opacity: 0.05, child:
+                Align(alignment: AlignmentDirectional(1.0, 0.0), child:
+                  Icon(Icons.diamond_rounded, color: FlutterFlowTheme.of(context).primary, size: 65.0),
+                ),
+              ),
+            ],
+          ),
         ),
     );
   }

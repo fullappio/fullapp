@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    stored: &["spec.outer_padding"],
     description: "A button with a text and an optional icon (FlutterFlow's FFButtonWidget and its FFButtonOptions); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,

@@ -384,7 +384,7 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
             };
             if let Some(t) = shown {
                 let c = if ch.is_some() { text_col } else { this.tc("Secondary Text") };
-                painter.text(r.center(), Align2::CENTER_CENTER, t, FontId::new(font_px, bold_family()), c);
+                painter.text(r.center(), Align2::CENTER_CENTER, t, crate::render::atlas_safe_font(painter.ctx(), FontId::new(font_px, bold_family())), c);
             }
             // Show Cursor: the field being typed in blinks a caret (Cursor Color, else the
             // Selected Color), unless the code is Read Only.

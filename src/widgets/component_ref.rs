@@ -176,9 +176,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         } else if let Some(input) = n.inspector.component_arguments.get(&v.name) {
             // A typed value is written as a value of the parameter's type: an import may have kept it as text
             // (VocoStar's Header: `clean: 'true'` for a Boolean, `amount: '500000'` for a Double didn't compile).
-            match input.variable {
+            match &input.variable {
+                // A number or a Boolean passed to a String parameter: FlutterFlow writes it converted (VocoStar's
+                // `textRight: FFAppState().userCredits`, an int, didn't compile).
+                Some(b) if v.ty == VarType::String && !v.is_list && bound_scalar(b, project).is_some_and(|t| matches!(t, VarType::Integer | VarType::Double | VarType::Boolean)) =>
+                    format!("({}).toString()", crate::inspector::input_dart(input, project)),
                 Some(_) => crate::inspector::input_dart(input, project),
                 None if v.is_list => list_literal(v.ty, &input.value),
+                // A text: in the app's language (FFLocalizations) when the project is translated.
+                None if v.ty == VarType::String => crate::localization::expression(project, &input.value),
                 None => state_literal(v.ty, &input.value),
             }
         } else {
@@ -188,6 +194,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         call = call.arg(&camel(&v.name), value);
     }
     Some(call)
+}
+
+/// The type of a variable an argument is bound to, when it is one value (not a list).
+fn bound_scalar(b: &crate::bindings::Binding, project: &crate::model::Project) -> Option<VarType> {
+    // The variable's own type: an import types the binding as the parameter (String) it is passed to.
+    let declared = crate::bindings::declared(project, b);
+    if declared.is_some_and(|v| v.is_list) || !b.operation.is_empty() { return None; }
+    declared.map(|v| v.ty).or(b.ty)
 }
 
 /// An instance of a deleted component (the project lists the error, `missing_component`): a placeholder that compiles,
@@ -257,7 +271,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let value = n.inspector.component_arguments.get(&parameter.name)
             .and_then(|input| match &input.variable {
                 Some(_) if !cx.preview() && input.value.starts_with('[') && input.value.ends_with(']') => Some(input.value.clone()),
-                Some(binding) => crate::variable_sources::evaluate(binding, Some(project), cx.rt, cx.viewport(), cx.dark),
+                Some(binding) => {
+                    let value = crate::variable_sources::evaluate(binding, Some(project), cx.rt, cx.viewport(), cx.dark);
+                    // App state never set: the app's initial value (0 for a number), as for a widget's own bindings
+                    // (`BuildCx::resolved`): VocoStar's credits passed to ButtonSettingsLarge showed nothing.
+                    let unset = value.as_deref().is_none_or(|v| v.trim().is_empty());
+                    match project.app_state.iter().find(|v| v.name == binding.name) {
+                        Some(variable) if cx.preview() && unset && binding.source == crate::bindings::Source::AppState && binding.operation.is_empty() => Some(crate::render::initial_value(variable)),
+                        _ => value,
+                    }
+                }
                 None => Some(cx.rt.resolve(&input.value)),
             })
             .unwrap_or_else(|| parameter.default.clone());

@@ -81,6 +81,18 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
+  bool isRecordingAudio = false;
+  bool isDeleteAudio = false;
+  int audioCount = 0;
+  String audioPath = '';
+  List<dynamic> userClones = <dynamic>[];
+  int userClonesCount = 0;
+  bool isAudioReady = false;
+  String vocalType = '';
+  bool hasVocal = false;
+  String audioUnlock = 'false';
+  bool audioError = false;
+
   @override
   void initState() {
     super.initState();
@@ -102,23 +114,26 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: false,
-          title: Text('UserClone', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: true),
+            Align(alignment: AlignmentDirectional(0.0, -0.5), child:
+              HeaderWidget(clean: false, menuVIew: true),
+            ),
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               decoration: BoxDecoration(
@@ -127,7 +142,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
               ),
               padding: EdgeInsets.all(10.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
                 Padding(padding: EdgeInsets.all(20.0), child:
                   Column(
@@ -135,11 +150,11 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('Clone Your Voice',
+                      Text(FFLocalizations.of(context).getText('txt_fea8af66010f0fb7', fallback: 'Clone Your Voice', variables: {}),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0, fontWeight: FontWeight.w600),
                       ),
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                        Text('For a hyper-realistic AI clone, record clear speech in a quiet environment without background noise.',
+                        Text(FFLocalizations.of(context).getText('txt_8e5a41ace9214ae0', fallback: 'For a hyper-realistic AI clone, record clear speech in a quiet environment without background noise.', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
                         ),
                       ),
@@ -154,11 +169,13 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
               ),
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 10.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+                Container(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
+                  custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: Color(0x00000000), recordingColor: Color(0x00000000), backgroundColor: Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
+                    onRecordComplete: null,
+                    onAudioAutoStop: null,
+                    onAudioError: null,
                   ),
                 ),
             ),
@@ -167,9 +184,10 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 FFButtonWidget(
                   onPressed: () async {
                   },
-                  text: 'Record',
+                  text: FFLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
                   icon: Icon(Icons.fiber_manual_record_rounded, size: 24.0),
                   options: FFButtonOptions(
+                    iconColor: FlutterFlowTheme.of(context).error,
                     iconPadding: EdgeInsets.all(0.0),
                     width: MediaQuery.sizeOf(context).width * 1.00,
                     height: 60.0,
@@ -190,7 +208,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                         FFButtonWidget(
                           onPressed: () async {
                           },
-                          text: 'Stop',
+                          text: FFLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
                           icon: Icon(Icons.stop_sharp, size: 24.0),
                           options: FFButtonOptions(
                             iconPadding: EdgeInsets.all(0.0),
@@ -213,8 +231,9 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                     children: <Widget>[
                       FFButtonWidget(
                         onPressed: () async {
+                          await Future.delayed(const Duration(milliseconds: 600));
                         },
-                        text: 'Reset',
+                        text: FFLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
                         options: FFButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
                           width: MediaQuery.sizeOf(context).width * 0.45,
@@ -229,7 +248,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                       FFButtonWidget(
                         onPressed: () async {
                         },
-                        text: 'Clone',
+                        text: FFLocalizations.of(context).getText('txt_5e2654fb8587f442', fallback: 'Clone', variables: {}),
                         icon: Icon(Icons.auto_awesome, size: 24.0),
                         options: FFButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
@@ -252,26 +271,38 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Expanded(flex: 1, child:
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                        ),
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child:
-                          Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                            ListView(
-                              padding: EdgeInsets.zero,
-                              primary: false,
-                              shrinkWrap: true,
-                              scrollDirection: Axis.vertical,
-                              children: <Widget>[
-                                CardCloneListWidget(vocalType: '', name: '', job: false, vocalID: '', image: '', progress: 0.0, createdAt: DateTime.now(), audio: '', unaudio: ''),
-                              ].divide(SizedBox(height: 10.0)),
-                            ),
+                      FFBackendQuery(requestKey: ffQueryRequestKey('425:Api:get User Vocals', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
+                        stream: (limit) => ffBackendStream('425', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
+                        cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
+                        loading: Center(child: Padding(padding: EdgeInsets.all(0), child: const Center(child: CircularProgressIndicator()))),
+                        builder: (context, query425) =>
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
                           ),
+                          alignment: AlignmentDirectional(-1.0, -1.0),
+                          child:
+                            Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
+                              ListView(
+                                padding: EdgeInsets.fromLTRB(0, 0, 0, 120.0),
+                                primary: false,
+                                shrinkWrap: true,
+                                scrollDirection: Axis.vertical,
+                                children: (() {
+                                  final items424 = ((ffQueryPath(query425, '\$')) as List? ?? const []);
+                                  return List<Widget>.generate(items424.length, (userCloneIndex) {
+                                    final userClone = items424[userCloneIndex];
+                                    return [
+                                      CardCloneListWidget(vocalType: FFLocalizations.of(context).getText('txt_dc548b3c9c97b99a', fallback: '[vocalType]', variables: {}), name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
+                                    ].first;
+                                  });
+                                })().divide(SizedBox(height: 10.0)),
+                              ),
+                            ),
+                        ),
                       ),
                     ),
                   ],

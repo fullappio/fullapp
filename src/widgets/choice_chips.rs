@@ -136,7 +136,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     let p = &mut *ctx.props;
     icons.truncate(p.options().len());
-    if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
+    // The fields padded with empty icons are no edit: drawing the panel of new chips must not write "\n\n".
+    let set = |v: &[String]| v[..v.iter().rposition(|s| !s.is_empty()).map_or(0, |i| i + 1)].to_vec();
+    if set(&icons) != set(&before) { p.spec.insert("option_icons".into(), icons.join("\n")); }
     ui.separator();
     let c = p.chips_mut();
     options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);
@@ -339,13 +341,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{forms::ChipSpec, Prim, TextOverflow};
     use crate::layout::tree::{Border, BorderSide, Decoration, DecorationPosition, Paint};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
+    let options = d.get("options").and_then(|v| f::dart_texts(cx.project, v)).unwrap_or_else(|| n.props.options().clone());
     let rt = f::rt_val(cx, n);
     let picked: Vec<usize> = match rt {
         Some(v) if v.sel.is_some() => v.sel.into_iter().collect(),
         Some(v) if !v.multi.is_empty() => v.multi.clone(),
         _ => {
-            let initial = d.get("initiallySelected").and_then(f::dart_strings).unwrap_or_default();
+            let initial = d.get("initiallySelected").and_then(|v| f::dart_texts(cx.project, v)).unwrap_or_default();
             options.iter().enumerate().filter(|(_, o)| initial.contains(o)).map(|(i, _)| i).collect()
         }
     };

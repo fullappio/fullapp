@@ -104,21 +104,22 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('SettingsSupport', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:
@@ -128,7 +129,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  Text('Frequently Asked Questions',
+                  Text(FFLocalizations.of(context).getText('txt_0f2baa0fa0ce10a9', fallback: 'Frequently Asked Questions', variables: {}),
                     style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0, fontWeight: FontWeight.w600),
                   ),
                   Container(
@@ -136,7 +137,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                       color: FlutterFlowTheme.of(context).secondaryBackground,
                       borderRadius: BorderRadius.circular(10.0),
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
                         ListView(
@@ -145,126 +146,118 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                           shrinkWrap: true,
                           scrollDirection: Axis.vertical,
                           children: <Widget>[
-                            Expanded(flex: 1, child:
-                              Container(
-                                width: double.infinity,
-                                child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1875'] ??= ExpandableController(initialExpanded: false),
-                                  child: ExpandablePanel(
-                                    header: Text('How do I cancel my subscription ?', style: FlutterFlowTheme.of(context).titleMedium),
-                                    collapsed: Container(),
-                                    expanded: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                                          Text('You can cancel your subscription at any time through the subscription settings in your user account. Access these settings directly in the app or via the app store where you downloaded VoooStar',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
-                                          ),
+                            Container(
+                              width: double.infinity,
+                              child: ExpandableNotifier(
+                                controller: _ffExpandableControllers['576'] ??= ExpandableController(initialExpanded: false),
+                                child: ExpandablePanel(
+                                  header: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_051c6946dbac44cf', fallback: 'How do I cancel my subscription ?', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w400))),
+                                  collapsed: Container(),
+                                  expanded: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                                        Text(FFLocalizations.of(context).getText('txt_e7bf71510ec1a643', fallback: 'You can cancel your subscription at any time through the subscription settings in your user account. Access these settings directly in the app or via the app store where you downloaded VoooStar', variables: {}),
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
                                         ),
-                                      ],
-                                    ),
-                                    theme: ExpandableThemeData(
-                                      tapHeaderToExpand: true,
-                                      tapBodyToExpand: false,
-                                      tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
-                                      hasIcon: true,
-                                      expandIcon: Icons.expand_more,
-                                      collapseIcon: Icons.expand_less,
-                                    ),
+                                      ),
+                                    ],
+                                  ),
+                                  theme: ExpandableThemeData(
+                                    tapHeaderToExpand: true,
+                                    tapBodyToExpand: false,
+                                    tapBodyToCollapse: false,
+                                    headerAlignment: ExpandablePanelHeaderAlignment.top,
+                                    hasIcon: true,
+                                    expandIcon: Icons.expand_more,
+                                    collapseIcon: Icons.expand_less,
                                   ),
                                 ),
                               ),
                             ),
-                            Expanded(flex: 1, child:
-                              Container(
-                                width: double.infinity,
-                                child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1877'] ??= ExpandableController(initialExpanded: false),
-                                  child: ExpandablePanel(
-                                    header: Text('If I cancel my subscription, will I be charged ?', style: FlutterFlowTheme.of(context).titleMedium),
-                                    collapsed: Container(),
-                                    expanded: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                                          Text('No, You will not incur any changes if you decide to cancel your subscription',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText),
-                                          ),
+                            Container(
+                              width: double.infinity,
+                              child: ExpandableNotifier(
+                                controller: _ffExpandableControllers['579'] ??= ExpandableController(initialExpanded: false),
+                                child: ExpandablePanel(
+                                  header: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_fce168264ebfce1f', fallback: 'If I cancel my subscription, will I be charged ?', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w400))),
+                                  collapsed: Container(),
+                                  expanded: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                                        Text(FFLocalizations.of(context).getText('txt_7c3121c1d03ef117', fallback: 'No, You will not incur any changes if you decide to cancel your subscription', variables: {}),
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText),
                                         ),
-                                      ],
-                                    ),
-                                    theme: ExpandableThemeData(
-                                      tapHeaderToExpand: true,
-                                      tapBodyToExpand: false,
-                                      tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
-                                      hasIcon: true,
-                                      expandIcon: Icons.expand_more,
-                                      collapseIcon: Icons.expand_less,
-                                    ),
+                                      ),
+                                    ],
+                                  ),
+                                  theme: ExpandableThemeData(
+                                    tapHeaderToExpand: true,
+                                    tapBodyToExpand: false,
+                                    tapBodyToCollapse: false,
+                                    headerAlignment: ExpandablePanelHeaderAlignment.top,
+                                    hasIcon: true,
+                                    expandIcon: Icons.expand_more,
+                                    collapseIcon: Icons.expand_less,
                                   ),
                                 ),
                               ),
                             ),
-                            Expanded(flex: 1, child:
-                              Container(
-                                width: double.infinity,
-                                child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1879'] ??= ExpandableController(initialExpanded: false),
-                                  child: ExpandablePanel(
-                                    header: Text('How are the payments processed ? ', style: FlutterFlowTheme.of(context).titleMedium),
-                                    collapsed: Container(),
-                                    expanded: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                                          Text('The Payments processed through your App Store accounts, where you have already registered your payments details',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
-                                          ),
+                            Container(
+                              width: double.infinity,
+                              child: ExpandableNotifier(
+                                controller: _ffExpandableControllers['582'] ??= ExpandableController(initialExpanded: false),
+                                child: ExpandablePanel(
+                                  header: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_a50f9c537075782a', fallback: 'How are the payments processed ? ', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w400))),
+                                  collapsed: Container(),
+                                  expanded: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                                        Text(FFLocalizations.of(context).getText('txt_81353fe8cbd1341d', fallback: 'The Payments processed through your App Store accounts, where you have already registered your payments details', variables: {}),
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
                                         ),
-                                      ],
-                                    ),
-                                    theme: ExpandableThemeData(
-                                      tapHeaderToExpand: true,
-                                      tapBodyToExpand: false,
-                                      tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
-                                      hasIcon: true,
-                                      expandIcon: Icons.expand_more,
-                                      collapseIcon: Icons.expand_less,
-                                    ),
+                                      ),
+                                    ],
+                                  ),
+                                  theme: ExpandableThemeData(
+                                    tapHeaderToExpand: true,
+                                    tapBodyToExpand: false,
+                                    tapBodyToCollapse: false,
+                                    headerAlignment: ExpandablePanelHeaderAlignment.top,
+                                    hasIcon: true,
+                                    expandIcon: Icons.expand_more,
+                                    collapseIcon: Icons.expand_less,
                                   ),
                                 ),
                               ),
                             ),
-                            Expanded(flex: 1, child:
-                              Container(
-                                width: double.infinity,
-                                child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1881'] ??= ExpandableController(initialExpanded: false),
-                                  child: ExpandablePanel(
-                                    header: Text('Are my credit card details kept secure ?', style: FlutterFlowTheme.of(context).titleMedium),
-                                    collapsed: Container(),
-                                    expanded: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 20.0), child:
-                                          Text('Rest assured that your credit card details are protected by the secure systems of the  Store. All payments are conducted through their secure payment system, ensuring the safety of your information.',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
-                                          ),
+                            Container(
+                              width: double.infinity,
+                              child: ExpandableNotifier(
+                                controller: _ffExpandableControllers['585'] ??= ExpandableController(initialExpanded: false),
+                                child: ExpandablePanel(
+                                  header: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_8c3fbe096dee6a1e', fallback: 'Are my credit card details kept secure ?', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w400))),
+                                  collapsed: Container(),
+                                  expanded: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 20.0), child:
+                                        Text(FFLocalizations.of(context).getText('txt_8669cad2a6e8479f', fallback: 'Rest assured that your credit card details are protected by the secure systems of the  Store. All payments are conducted through their secure payment system, ensuring the safety of your information.', variables: {}),
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0),
                                         ),
-                                      ],
-                                    ),
-                                    theme: ExpandableThemeData(
-                                      tapHeaderToExpand: true,
-                                      tapBodyToExpand: false,
-                                      tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
-                                      hasIcon: true,
-                                      expandIcon: Icons.expand_more,
-                                      collapseIcon: Icons.expand_less,
-                                    ),
+                                      ),
+                                    ],
+                                  ),
+                                  theme: ExpandableThemeData(
+                                    tapHeaderToExpand: true,
+                                    tapBodyToExpand: false,
+                                    tapBodyToCollapse: false,
+                                    headerAlignment: ExpandablePanelHeaderAlignment.top,
+                                    hasIcon: true,
+                                    expandIcon: Icons.expand_more,
+                                    collapseIcon: Icons.expand_less,
                                   ),
                                 ),
                               ),
@@ -273,8 +266,14 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                         ),
                       ),
                   ),
-                  Text('Can\'t find what your are looking for ?',
-                    style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(SettingsTicketWidget.routeName);
+                    },
+                    child:
+                    Text(FFLocalizations.of(context).getText('txt_3539ec10443ffca5', fallback: 'Can\'t find what your are looking for ?', variables: {}),
+                      style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
+                    ),
                   ),
                 ].divide(SizedBox(height: 20.0)),
               ),

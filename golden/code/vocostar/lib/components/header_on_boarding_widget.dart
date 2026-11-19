@@ -40,52 +40,47 @@ class _HeaderOnBoardingWidgetState extends State<HeaderOnBoardingWidget> {
   Widget build(BuildContext context) {
     return
     Container(
+      width: MediaQuery.sizeOf(context).width * 1.00,
+      height: 40.0,
       decoration: BoxDecoration(
-        color: Color(0x00000000),
+        color: Colors.transparent,
       ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      alignment: AlignmentDirectional(-1.0, -1.0),
       child:
-        Container(
-          width: MediaQuery.sizeOf(context).width * 1.00,
-          height: 40.0,
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-          ),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
-            Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                  Row(
+        Column(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+              Row(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  Column(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
-                      Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Container(
-                            width: MediaQuery.sizeOf(context).width * 0.90,
-                            height: 30.0,
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
-                            ),
-                            alignment: AlignmentDirectional(0.0, 0.0),
-                            child:
-                              LinearPercentIndicator(percent: 0.50, lineHeight: 12.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).tertiary, backgroundColor: Color(0xFF747474), barRadius: Radius.circular(6.0), padding: EdgeInsets.zero),
+                      Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                        Container(
+                          width: MediaQuery.sizeOf(context).width * 0.90,
+                          height: 30.0,
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
                           ),
-                        ],
+                          alignment: AlignmentDirectional(-1.0, -1.0),
+                          child:
+                            LinearPercentIndicator(percent: 0.10, lineHeight: 7.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).tertiary, backgroundColor: Color(0xFF747474), barRadius: Radius.circular(3.5), padding: EdgeInsets.zero),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+          ],
         ),
     );
   }

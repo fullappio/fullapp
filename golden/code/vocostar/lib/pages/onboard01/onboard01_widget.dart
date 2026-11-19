@@ -103,21 +103,22 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).alternate,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('onboard01', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderOnBoardingWidget(),
             Stack(
@@ -128,11 +129,9 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
                   decoration: BoxDecoration(
                     color: Colors.transparent,
                   ),
-                  alignment: AlignmentDirectional(0.0, 0.0),
+                  alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
                     ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                      width: 300.0,
-                      height: 200.0,
                       fit: BoxFit.cover,
                     )),
                 ),
@@ -142,42 +141,47 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(FFAppState().appBoard,
+                      Text(FFLocalizations.of(context).getText('txt_572abb5432c8d438', fallback: 'xffg', variables: {}),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                       ),
-                      Text(FFAppState().appBoard,
+                      Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                       ),
-                    ].divide(SizedBox(height: 15.0)),
+                    ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                   ),
                 ),
               ],
             ),
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-              Column(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(flex: 1, child:
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Continue',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: MediaQuery.sizeOf(context).width * 1.00,
-                        height: 60.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                        color: FlutterFlowTheme.of(context).tertiary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
-                        elevation: 0.0,
-                        borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                        borderRadius: BorderRadius.circular(10.0),
+            Flexible(flex: 1, child:
+              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(flex: 1, child:
+                      Align(alignment: AlignmentDirectional(0.0, 1.0), child:
+                        FFButtonWidget(
+                          onPressed: () async {
+                            context.pushNamed(Onboard02Widget.routeName);
+                          },
+                          text: FFLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
+                          options: FFButtonOptions(
+                            iconPadding: EdgeInsets.all(0.0),
+                            width: MediaQuery.sizeOf(context).width * 1.00,
+                            height: 60.0,
+                            padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                            color: FlutterFlowTheme.of(context).tertiary,
+                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
+                            elevation: 0.0,
+                            borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                            borderRadius: BorderRadius.circular(10.0),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
