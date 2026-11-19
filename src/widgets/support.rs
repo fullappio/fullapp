@@ -2,7 +2,7 @@
 //! them, the files of lib/flutter_flow/ they need, the body of flutter_flow_widgets.dart and the helpers of the widgets
 //! a project uses (crate::widgets::dart_helpers), with the imports those helpers need.
 
-use crate::codegen::{dart_str, CodeFile, FF_CORS_PROXIES};
+use crate::codegen::{dart_str, CodeFile, Names, FF_CORS_PROXIES};
 use crate::model::{Kind, Node, Project};
 use std::collections::{BTreeSet, HashSet};
 
@@ -28,23 +28,25 @@ struct TreeImports {
     badge: String,
 }
 
-fn tree_imports(root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
+fn tree_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
     let when = |on: bool, line: String| if on { line } else { String::new() };
+    // The imports are said with tokens («field», crate::codegen::Names::apply).
+    let import = |path: &str| format!("import '{}';\n", n.apply(path));
     TreeImports {
         rich_text: when(uses_kind(root, Kind::RichText), format!("import '{}';\n", super::rich_text::GESTURES_IMPORT)),
         // TabBarCodeGen.requiredImportsInternal (0x40a5cc), for the button styles (crate::widgets::tab_bar).
-        tab_bar: when(super::tab_bar::uses_button_tab_bar(root), format!("import '{}';\n", super::tab_bar::BUTTON_TAB_BAR_IMPORT)),
-        focus: when(crate::codegen::uses_focus_border(root), "import '/flutter_flow/flutter_flow_focusable_action_detector.dart';\nimport '/flutter_flow/flutter_flow_styled_border.dart';\n".into()),
+        tab_bar: when(super::tab_bar::uses_button_tab_bar(root), import(super::tab_bar::BUTTON_TAB_BAR_IMPORT)),
+        focus: when(crate::codegen::uses_focus_border(root), import("/«support_dir»/«focusable_action_detector_file»") + &import(super::container::STYLED_BORDER_IMPORT)),
         // TextCodeGen.requiredImportsInternal (0x40a73c) and DividerCodeGen.requiredImportsInternal (0x406c60): declared by
         // the code of a Text (crate::widgets::text) or of a divider whose line isn't solid (crate::widgets::divider).
         declared: [super::text::AUTO_SIZE_IMPORT, super::text::GRADIENT_IMPORT, super::divider::STYLED_IMPORT, super::container::STYLED_BORDER_IMPORT].into_iter()
             // The focus border's imports already hold the styled border's.
             .filter(|import| declared.contains(import) && !(*import == super::container::STYLED_BORDER_IMPORT && crate::codegen::uses_focus_border(root)))
-            .map(|import| format!("import '{import}';\n")).collect(),
+            .map(|path| import(path)).collect(),
         // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widgets::shader.
         shader: when(super::shader::uses_shaders(root), format!("import '{}';\n", super::shader::IMPORT)),
         // PaginatedDataTableCodeGen.requiredImportsInternal (0x409aa8).
-        data_table: when(uses_kind(root, Kind::PaginatedDataTable), "import '/flutter_flow/flutter_flow_data_table.dart';\n".into()),
+        data_table: when(uses_kind(root, Kind::PaginatedDataTable), import("/«support_dir»/«data_table_file»")),
         page_indicator: when(super::page_view::uses_page_indicator(root), format!("{}\n", super::page_view::PAGE_INDICATOR_IMPORT)),
         // BadgeCodeGen: the badges package with its prefix (crate::widgets::badge).
         badge: when(uses_kind(root, Kind::Badge), format!("{}\n", super::badge::IMPORT)),
@@ -52,26 +54,26 @@ fn tree_imports(root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
 }
 
 /// ScrollDirection (On Scroll Direction Changed) comes from the rendering library.
-fn scroll_direction_imports(root: &Node) -> &'static str {
-    if super::list_view::imports_scroll_direction(root) { "import 'package:flutter/rendering.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\n" } else { "" }
+fn scroll_direction_imports(n: &Names, root: &Node) -> String {
+    if super::list_view::imports_scroll_direction(root) { n.apply("import 'package:flutter/rendering.dart';\nimport '/«support_dir»/«builtin_enums_file»';\n") } else { String::new() }
 }
 
 /// The imports a page's widgets need: those before `package:flutter/material.dart`, then those after it (a TextField's
 /// input mask).
-pub fn page_imports(root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
-    let i = tree_imports(root, declared);
+pub fn page_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
+    let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.tab_bar, i.focus, i.declared, i.shader, i.data_table, i.page_indicator, i.badge].concat();
     fn masked(n: &Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
-    let mut after = scroll_direction_imports(root).to_string();
+    let mut after = scroll_direction_imports(n, root);
     if masked(root) { after.push_str("import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';\n"); }
     (before, after)
 }
 
 /// The imports a component's widgets need, before and after `package:flutter/material.dart` (in the component's order).
-pub fn component_imports(root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
-    let i = tree_imports(root, declared);
+pub fn component_imports(n: &Names, root: &Node, declared: &BTreeSet<&'static str>) -> (String, String) {
+    let i = tree_imports(n, root, declared);
     let before = [i.rich_text, i.page_indicator, i.badge, i.focus, i.declared, i.shader, i.data_table, i.tab_bar].concat();
-    (before, scroll_direction_imports(root).to_string())
+    (before, scroll_direction_imports(n, root))
 }
 
 /// The components the tree under `root` places: its instances' and its lists' Empty List widgets.
@@ -87,21 +89,23 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
 /// The files of lib/flutter_flow/ the project's widgets need: the button-style TabBar, the focus border's, the built-in
 /// enums of On Scroll Direction Changed, the data table.
 pub fn files(project: &Project) -> Vec<CodeFile> {
+    let n = Names::of(project);
+    let file = |name: &str, text: &str| CodeFile { path: format!("lib/{}", n.support(name)), text: n.apply(text) };
     let mut v = vec![];
     if roots(project).any(super::tab_bar::uses_button_tab_bar) {
-        v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_button_tabbar.dart".into(), text: include_str!("../flutter_flow_button_tabbar.dart").into() });
+        v.push(file(n.button_tab_bar_file, include_str!("../flutter_flow_button_tabbar.dart")));
     }
     if roots(project).any(crate::codegen::uses_focus_border) {
-        v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_focusable_action_detector.dart".into(), text: include_str!("../flutter_flow_focusable_action_detector.dart").into() });
+        v.push(file(n.focusable_action_detector_file, include_str!("../flutter_flow_focusable_action_detector.dart")));
     }
     if roots(project).any(|root| crate::codegen::uses_focus_border(root) || super::container::uses_styled_border(root)) {
-        v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_styled_border.dart".into(), text: include_str!("../flutter_flow_styled_border.dart").into() });
+        v.push(file(n.styled_border_file, include_str!("../flutter_flow_styled_border.dart")));
     }
     if roots(project).any(super::list_view::imports_scroll_direction) {
-        v.push(CodeFile { path: "lib/flutter_flow/ff_builtin_enums.dart".into(), text: include_str!("../ff_builtin_enums.dart").into() });
+        v.push(file(n.builtin_enums_file, include_str!("../ff_builtin_enums.dart")));
     }
     if roots(project).any(|root| uses_kind(root, Kind::PaginatedDataTable)) {
-        v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_data_table.dart".into(), text: include_str!("../flutter_flow_data_table.dart").into() });
+        v.push(file(n.data_table_file, include_str!("../flutter_flow_data_table.dart")));
     }
     v
 }
@@ -125,17 +129,18 @@ pub fn package_imports(file: &mut CodeFile) {
 /// The helpers of the widgets the project uses (`kinds`), added to flutter_flow_widgets.dart's body with the imports
 /// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
+    let n = Names::of(project);
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
-        body.push_str(super::dart_helpers::VIDEO_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::VIDEO_HELPER));
     }
     if kinds.contains(&Kind::AudioPlayer) {
         head.push_str("import 'package:assets_audio_player/assets_audio_player.dart';\n");
-        body.push_str(super::dart_helpers::AUDIO_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::AUDIO_HELPER));
     }
     if kinds.contains(&Kind::YoutubePlayer) {
         head.push_str("import 'package:youtube_player_iframe/youtube_player_iframe.dart';\n");
-        body.push_str(super::dart_helpers::YOUTUBE_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::YOUTUBE_HELPER));
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
         // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
@@ -143,62 +148,62 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
     // The Language Selector's flags (crate::widgets::language_selector).
     if kinds.contains(&Kind::LanguageSelector) {
-        body.push_str(include_str!("../language_flags.dart"));
+        body.push_str(&n.apply(include_str!("../language_flags.dart")));
     }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
-        body.push_str(super::dart_helpers::WEBVIEW_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::WEBVIEW_HELPER));
     }
     if kinds.contains(&Kind::LottieAnimation) {
         head.push_str("import 'package:lottie/lottie.dart' show LottieComposition;\n");
-        body.push_str(super::dart_helpers::LOTTIE_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::LOTTIE_HELPER));
     }
     if kinds.contains(&Kind::Tooltip) {
         head.push_str("import 'package:aligned_tooltip/aligned_tooltip.dart';\n");
-        body.push_str(super::dart_helpers::TOOLTIP_FOCUS_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::TOOLTIP_FOCUS_HELPER));
     }
     if kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/flutter_flow/lat_lng.dart';\n");
-        body.push_str(super::dart_helpers::GOOGLE_MAP_HELPER);
+        head.push_str(&n.apply("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/«support_dir»/lat_lng.dart';\n"));
+        body.push_str(&n.apply(super::dart_helpers::GOOGLE_MAP_HELPER));
     }
     if kinds.contains(&Kind::PlacePicker) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
-        if !kinds.contains(&Kind::GoogleMap) { head.push_str("import '/flutter_flow/lat_lng.dart';\n"); }
-        body.push_str(super::dart_helpers::PLACE_PICKER_HELPER);
+        if !kinds.contains(&Kind::GoogleMap) { head.push_str(&n.apply("import '/«support_dir»/lat_lng.dart';\n")); }
+        body.push_str(&n.apply(super::dart_helpers::PLACE_PICKER_HELPER));
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
-        let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(crate::codegen::Names::of(project), url)).collect();
-        body.push_str(&super::dart_helpers::PDF_HELPER.replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
+        let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(n, url)).collect();
+        body.push_str(&n.apply(super::dart_helpers::PDF_HELPER).replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
     // ChatPage and GenUI Chat (FFChat), a ChatPreview's time from a DateTime variable (ffChatTime), AdBanner
     // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
     if kinds.contains(&Kind::ChatPage) || kinds.contains(&Kind::GenUIChat) {
-        head.push_str("import 'flutter_flow_theme.dart';\n");
-        body.push_str(super::dart_helpers::CHAT_HELPER);
+        head.push_str(&n.apply("import '«theme_file»';\n"));
+        body.push_str(&n.apply(super::dart_helpers::CHAT_HELPER));
     }
     if super::chat::uses_date_time(project) {
         head.push_str("import 'package:intl/intl.dart' show DateFormat;\n");
-        body.push_str(super::dart_helpers::CHAT_TIME_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::CHAT_TIME_HELPER));
     }
     if kinds.contains(&Kind::AdBanner) {
         head.push_str("import 'dart:io' show Platform;\nimport 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:flutter/scheduler.dart' show SchedulerBinding;\nimport 'package:google_mobile_ads/google_mobile_ads.dart';\n");
-        body.push_str(super::dart_helpers::AD_BANNER_HELPER);
+        body.push_str(&n.apply(super::dart_helpers::AD_BANNER_HELPER));
     }
 }
 
 /// The start of flutter_flow_widgets.dart's body: the helpers every project gets (the Calendar's too).
-pub fn body() -> String {
-    let mut body = WIDGETS_BODY.to_string();
-    body.push_str(super::dart_helpers::CALENDAR_HELPER);
+pub fn body(n: &Names) -> String {
+    let mut body = n.apply(WIDGETS_BODY);
+    body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
 }
 
 
 pub(crate) const WIDGETS_BODY: &str = r#"
 
-class FFApiResponse {
-  const FFApiResponse(this.jsonBody, this.statusCode);
+class «api_response» {
+  const «api_response»(this.jsonBody, this.statusCode);
   final dynamic jsonBody;
   final int statusCode;
   // Whether we received a 2xx status (which generally marks success).
@@ -215,8 +220,8 @@ class TransitionInfo {
 enum PageTransitionType { fade, rightToLeft, leftToRight, topToBottom, bottomToTop, scale }
 
 /// Stand-in for media and online widgets (video, maps, web views, chat): shows what it is and opens its link.
-class FFEmbed extends StatelessWidget {
-  const FFEmbed({super.key, required this.kind, this.url = '', this.width, this.height = 200});
+class «embed» extends StatelessWidget {
+  const «embed»({super.key, required this.kind, this.url = '', this.width, this.height = 200});
   final String kind;
   final String url;
   final double? width;
@@ -237,12 +242,12 @@ class FFEmbed extends StatelessWidget {
       );
 }
 
-class FFSwipeableStack extends StatefulWidget {
-  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40), this.cardPadding = EdgeInsets.zero, this.controller});
+class «swipeable_stack» extends StatefulWidget {
+  const «swipeable_stack»({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40), this.cardPadding = EdgeInsets.zero, this.controller});
   final List<Widget> children;
   /// Card Padding, around each card.
   final EdgeInsetsGeometry cardPadding;
-  final FFSwipeableStackController? controller;
+  final «swipeable_stack_controller»? controller;
   final double height;
   final bool loop;
   final String direction;
@@ -253,12 +258,12 @@ class FFSwipeableStack extends StatefulWidget {
   final Offset backCardOffset;
 
   @override
-  State<FFSwipeableStack> createState() => _FFSwipeableStackState();
+  State<«swipeable_stack»> createState() => _«swipeable_stack»State();
 }
 
-/// The Swipeable Stack actions (a swipe in each direction, Undo) and Reset Swipeable Stack on an FFSwipeableStack.
-class FFSwipeableStackController {
-  _FFSwipeableStackState? _state;
+/// The Swipeable Stack actions (a swipe in each direction, Undo) and Reset Swipeable Stack on an «swipeable_stack».
+class «swipeable_stack_controller» {
+  _«swipeable_stack»State? _state;
   void swipeLeft() => _state?._next();
   void swipeRight() => _state?._next();
   void swipeUp() => _state?._next();
@@ -267,7 +272,7 @@ class FFSwipeableStackController {
   void reset() => _state?._reset();
 }
 
-class _FFSwipeableStackState extends State<FFSwipeableStack> {
+class _«swipeable_stack»State extends State<«swipeable_stack»> {
   int top = 0;
   Offset drag = Offset.zero;
   final List<int> history = [];
@@ -279,7 +284,7 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
   }
 
   @override
-  void didUpdateWidget(FFSwipeableStack old) {
+  void didUpdateWidget(«swipeable_stack» old) {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       if (old.controller?._state == this) old.controller?._state = null;
@@ -353,8 +358,8 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
   }
 }
 
-class FFTableSource extends DataTableSource {
-  FFTableSource({required this.rows, required this.cells, this.rowColor, this.alternateRowColor});
+class «table_source» extends DataTableSource {
+  «table_source»({required this.rows, required this.cells, this.rowColor, this.alternateRowColor});
   final int rows;
   final List<Widget> Function(int index) cells;
   final Color? rowColor;
@@ -373,8 +378,8 @@ class FFTableSource extends DataTableSource {
   int get selectedRowCount => 0;
 }
 
-class FFCheckboxGroup extends StatefulWidget {
-  const FFCheckboxGroup({super.key, required this.options, this.initiallySelected = const [], this.disabled = false, this.activeColor, this.checkColor, this.checkboxBorderColor, this.borderRadius = 4, this.itemPadding = EdgeInsets.zero, this.labelPadding = EdgeInsets.zero, this.textStyle, this.uncheckedTextStyle, this.onChanged});
+class «checkbox_group» extends StatefulWidget {
+  const «checkbox_group»({super.key, required this.options, this.initiallySelected = const [], this.disabled = false, this.activeColor, this.checkColor, this.checkboxBorderColor, this.borderRadius = 4, this.itemPadding = EdgeInsets.zero, this.labelPadding = EdgeInsets.zero, this.textStyle, this.uncheckedTextStyle, this.onChanged});
   final TextStyle? uncheckedTextStyle;
   final List<String> options;
   final List<String> initiallySelected;
@@ -389,10 +394,10 @@ class FFCheckboxGroup extends StatefulWidget {
   final void Function(List<String>)? onChanged;
 
   @override
-  State<FFCheckboxGroup> createState() => _FFCheckboxGroupState();
+  State<«checkbox_group»> createState() => _«checkbox_group»State();
 }
 
-class _FFCheckboxGroupState extends State<FFCheckboxGroup> {
+class _«checkbox_group»State extends State<«checkbox_group»> {
   late final selected = <String>{...widget.initiallySelected};
 
   @override
@@ -420,8 +425,8 @@ class _FFCheckboxGroupState extends State<FFCheckboxGroup> {
       ]);
 }
 
-class FFCreditCardForm extends StatelessWidget {
-  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.textAlign = TextAlign.start, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
+class «credit_card_form» extends StatelessWidget {
+  const «credit_card_form»({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.textAlign = TextAlign.start, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
   final bool obscureNumber;
   final bool obscureCvv;
   final double spacing;
@@ -454,8 +459,8 @@ class FFCreditCardForm extends StatelessWidget {
       ]);
 }
 
-class FFButtonOptions {
-  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
+class «button_options» {
+  const «button_options»({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
   final BorderSide? hoverBorderSide;
   final double? hoverElevation;
   final Color? iconColor;
@@ -478,19 +483,19 @@ class FFButtonOptions {
   final TextOverflow? textOverflow;
 }
 
-class FFButtonWidget extends StatefulWidget {
-  const FFButtonWidget({super.key, required this.text, required this.onPressed, this.icon, required this.options, this.showLoadingIndicator = true});
+class «button» extends StatefulWidget {
+  const «button»({super.key, required this.text, required this.onPressed, this.icon, required this.options, this.showLoadingIndicator = true});
   final String text;
   final Future Function()? onPressed;
   final Widget? icon;
-  final FFButtonOptions options;
+  final «button_options» options;
   final bool showLoadingIndicator;
 
   @override
-  State<FFButtonWidget> createState() => _FFButtonWidgetState();
+  State<«button»> createState() => _«button»State();
 }
 
-class _FFButtonWidgetState extends State<FFButtonWidget> {
+class _«button»State extends State<«button»> {
   bool loading = false;
 
   Future<void> _press() async {
@@ -539,8 +544,8 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
   }
 }
 
-class FlutterFlowIconButton extends StatefulWidget {
-  const FlutterFlowIconButton({super.key, required this.icon, this.onPressed, this.borderRadius = 20, this.buttonSize = 40, this.fillColor, this.borderColor, this.borderWidth, this.disabled = false, this.disabledColor, this.disabledIconColor, this.hoverColor, this.hoverIconColor, this.showLoadingIndicator = false});
+class «icon_button» extends StatefulWidget {
+  const «icon_button»({super.key, required this.icon, this.onPressed, this.borderRadius = 20, this.buttonSize = 40, this.fillColor, this.borderColor, this.borderWidth, this.disabled = false, this.disabledColor, this.disabledIconColor, this.hoverColor, this.hoverIconColor, this.showLoadingIndicator = false});
   final Widget icon;
   final Future Function()? onPressed;
   final double borderRadius;
@@ -556,10 +561,10 @@ class FlutterFlowIconButton extends StatefulWidget {
   final bool showLoadingIndicator;
 
   @override
-  State<FlutterFlowIconButton> createState() => _FlutterFlowIconButtonState();
+  State<«icon_button»> createState() => _«icon_button»State();
 }
 
-class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
+class _«icon_button»State extends State<«icon_button»> {
   bool loading = false;
   bool hovered = false;
 
@@ -590,8 +595,8 @@ class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
   }
 }
 
-class FlutterFlowDropDown<T> extends StatefulWidget {
-  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero, this.textOverflow});
+class «drop_down»<T> extends StatefulWidget {
+  const «drop_down»({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero, this.textOverflow});
   final double borderWidth;
   final EdgeInsetsGeometry? margin;
   // The box is outlined, so there is no underline to hide; kept for the settings it's given.
@@ -620,10 +625,10 @@ class FlutterFlowDropDown<T> extends StatefulWidget {
   final TextStyle? textStyle;
 
   @override
-  State<FlutterFlowDropDown<T>> createState() => _FlutterFlowDropDownState<T>();
+  State<«drop_down»<T>> createState() => _«drop_down»State<T>();
 }
 
-class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
+class _«drop_down»State<T> extends State<«drop_down»<T>> {
   late T? value = widget.initialOption;
   final selected = <T>[];
 
@@ -703,8 +708,8 @@ class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
   }
 }
 
-class FlutterFlowRadioButton extends StatefulWidget {
-  const FlutterFlowRadioButton({super.key, required this.options, this.onChanged, this.radioButtonColor, this.direction = Axis.vertical, this.focusBorder, this.focusBorderRadius, this.focusBorderPadding, this.showBorderAroundRadioButtonAndText = true, this.initialValue, this.textStyle, this.selectedTextStyle, this.inactiveRadioButtonColor, this.optionHeight, this.optionWidth, this.spacing = 0, this.margin = EdgeInsets.zero, this.alignment = WrapAlignment.start, this.buttonOnRight = false, this.toggleable = false, this.isDisabled = false});
+class «radio_button» extends StatefulWidget {
+  const «radio_button»({super.key, required this.options, this.onChanged, this.radioButtonColor, this.direction = Axis.vertical, this.focusBorder, this.focusBorderRadius, this.focusBorderPadding, this.showBorderAroundRadioButtonAndText = true, this.initialValue, this.textStyle, this.selectedTextStyle, this.inactiveRadioButtonColor, this.optionHeight, this.optionWidth, this.spacing = 0, this.margin = EdgeInsets.zero, this.alignment = WrapAlignment.start, this.buttonOnRight = false, this.toggleable = false, this.isDisabled = false});
   final bool toggleable;
   final bool isDisabled;
   final String? initialValue;
@@ -728,10 +733,10 @@ class FlutterFlowRadioButton extends StatefulWidget {
   final bool showBorderAroundRadioButtonAndText;
 
   @override
-  State<FlutterFlowRadioButton> createState() => _FlutterFlowRadioButtonState();
+  State<«radio_button»> createState() => _«radio_button»State();
 }
 
-class _FlutterFlowRadioButtonState extends State<FlutterFlowRadioButton> {
+class _«radio_button»State extends State<«radio_button»> {
   late String? value = widget.initialValue;
 
   @override
@@ -815,8 +820,8 @@ class ChipStyle {
   final EdgeInsetsGeometry? labelPadding;
 }
 
-class FlutterFlowChoiceChips extends StatefulWidget {
-  const FlutterFlowChoiceChips({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const ChipStyle(), this.unselectedChipStyle = const ChipStyle()});
+class «choice_chips» extends StatefulWidget {
+  const «choice_chips»({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const ChipStyle(), this.unselectedChipStyle = const ChipStyle()});
   final List<ChipData> options;
   final void Function(List<String>?)? onChanged;
   final double chipSpacing;
@@ -829,10 +834,10 @@ class FlutterFlowChoiceChips extends StatefulWidget {
   final ChipStyle unselectedChipStyle;
 
   @override
-  State<FlutterFlowChoiceChips> createState() => _FlutterFlowChoiceChipsState();
+  State<«choice_chips»> createState() => _«choice_chips»State();
 }
 
-class _FlutterFlowChoiceChipsState extends State<FlutterFlowChoiceChips> {
+class _«choice_chips»State extends State<«choice_chips»> {
   late List<String> selected = List.of(widget.initiallySelected ?? const []);
 
   void _toggle(String label) {
@@ -875,8 +880,8 @@ class _FlutterFlowChoiceChipsState extends State<FlutterFlowChoiceChips> {
       );
 }
 
-class FlutterFlowCountController extends StatefulWidget {
-  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+class «count_controller» extends StatefulWidget {
+  const «count_controller»({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -894,10 +899,10 @@ class FlutterFlowCountController extends StatefulWidget {
   final EdgeInsetsGeometry contentPadding;
 
   @override
-  State<FlutterFlowCountController> createState() => _FlutterFlowCountControllerState();
+  State<«count_controller»> createState() => _«count_controller»State();
 }
 
-class _FlutterFlowCountControllerState extends State<FlutterFlowCountController> {
+class _«count_controller»State extends State<«count_controller»> {
   late int count = widget.count;
 
   bool get canDecrement => widget.minimum == null || count - widget.stepSize >= widget.minimum!;
@@ -919,9 +924,9 @@ class _FlutterFlowCountControllerState extends State<FlutterFlowCountController>
       );
 }
 
-class FlutterFlowTimer extends StatefulWidget {
-  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
-  final FlutterFlowTimerController? controller;
+class «timer» extends StatefulWidget {
+  const «timer»({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
+  final «timer_controller»? controller;
   final int initialTime;
   final TextStyle? style;
   final TextAlign? textAlign;
@@ -931,12 +936,12 @@ class FlutterFlowTimer extends StatefulWidget {
   final int updateInterval;
 
   @override
-  State<FlutterFlowTimer> createState() => _FlutterFlowTimerState();
+  State<«timer»> createState() => _«timer»State();
 }
 
-/// The Timer actions on a FlutterFlowTimer: Start, Pause, Reset (to its initial time) and Stop (paused and reset).
-class FlutterFlowTimerController {
-  _FlutterFlowTimerState? _state;
+/// The Timer actions on a «timer»: Start, Pause, Reset (to its initial time) and Stop (paused and reset).
+class «timer_controller» {
+  _«timer»State? _state;
   void start() => _state?._start();
   void pause() => _state?._pause();
   void reset() => _state?._reset();
@@ -946,7 +951,7 @@ class FlutterFlowTimerController {
   }
 }
 
-class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
+class _«timer»State extends State<«timer»> {
   late int ms = widget.initialTime;
   Timer? timer;
 
@@ -957,7 +962,7 @@ class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
   }
 
   @override
-  void didUpdateWidget(FlutterFlowTimer old) {
+  void didUpdateWidget(«timer» old) {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       if (old.controller?._state == this) old.controller?._state = null;

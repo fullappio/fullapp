@@ -24,7 +24,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-const Map<String, Object> ffLanguageFlags = {
+const Map<String, Object> «language_flags» = {
   "aa": "dj",
   "af": "za",
   "ak": "gh",
@@ -190,8 +190,8 @@ const Map<String, Object> ffLanguageFlags = {
 /// The flag of a language, as FlutterFlow's language selector shows it (flutterflow_ui's languageToCountryInfo: a
 /// language's country, whose flag emoji emoji_flag_converter makes, or a picture for a language without one); the
 /// locale's own country when the table has none.
-Widget? ffLanguageFlag(Locale locale, double size) {
-  final info = ffLanguageFlags[locale.toString()] ?? ffLanguageFlags[locale.languageCode] ?? locale.countryCode?.toLowerCase();
+Widget? «language_flag»(Locale locale, double size) {
+  final info = «language_flags»[locale.toString()] ?? «language_flags»[locale.languageCode] ?? locale.countryCode?.toLowerCase();
   if (info is String && info.length == 2) {
     final region = info.toUpperCase();
     return Text(String.fromCharCodes(region.codeUnits.map((c) => c + 127397)), style: TextStyle(fontSize: size));
@@ -200,7 +200,7 @@ Widget? ffLanguageFlag(Locale locale, double size) {
   return null;
 }
 
-const Map<String, String> ffLanguageNames = {
+const Map<String, String> «language_names» = {
   "aa": "Afaraf",
   "af": "Afrikaans",
   "ak": "Akan",
@@ -383,4 +383,4 @@ const Map<String, String> ffLanguageNames = {
 
 /// A language's name as FlutterFlow's language selector shows it (flutterflow_ui's language list: « français »), its
 /// code when the list has none.
-String ffLanguageName(Locale locale) => ffLanguageNames[locale.toString()] ?? ffLanguageNames[locale.languageCode] ?? locale.toString();
+String «language_name»(Locale locale) => «language_names»[locale.toString()] ?? «language_names»[locale.languageCode] ?? locale.toString();

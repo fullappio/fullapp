@@ -52,7 +52,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
         t.push_str(&format!("import '/{}';\n", n.page_path(&other.name)));
     }
     // The imports the widgets need, around Material's (crate::widgets::support).
-    let (before, after) = crate::widgets::support::page_imports(&page.root, &g.imports.borrow());
+    let (before, after) = crate::widgets::support::page_imports(n, &page.root, &g.imports.borrow());
     t.push_str(&before);
     t.push_str("import 'package:flutter/material.dart';\n");
     t.push_str(&after);
@@ -191,7 +191,7 @@ pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile
         support = n.support_imports(),
     );
     // The imports the widgets need, around Material's (crate::widgets::support).
-    let (before, after) = crate::widgets::support::component_imports(&c.root, &g.imports.borrow());
+    let (before, after) = crate::widgets::support::component_imports(n, &c.root, &g.imports.borrow());
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
     let replacement = format!("{marker}{}  @override\n  void initState() {{ super.initState(); {}.addListener(_ffVariableChanged); for (final node in _ffFocus.values) {{ node.addListener(_ffVariableChanged); }} }}\n", crate::variable_sources::widget_fields(&c.root, project), n.variable_services);

@@ -1,16 +1,16 @@
 // A box border that can be solid, dotted, dashed or dash-dotted, for the focus border and the
 // Container's Border Style of the exported app, on all sides or some (the original generates
-// lib/flutter_flow/flutter_flow_styled_border.dart with the same names). Written for the rebuild.
+// lib/«support_dir»/«styled_border_file» with the same names). Written for the rebuild.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-enum FlutterFlowDashStyle { solid, dotted, dashed, dashDotted }
+enum «dash_style» { solid, dotted, dashed, dashDotted }
 
-class FlutterFlowStyledBorder extends BoxBorder {
-  const FlutterFlowStyledBorder({
+class «styled_border» extends BoxBorder {
+  const «styled_border»({
     this.side = const BorderSide(),
-    this.style = FlutterFlowDashStyle.solid,
+    this.style = «dash_style».solid,
     this.dashLength,
     this.dashGap,
     this.showTop = true,
@@ -20,7 +20,7 @@ class FlutterFlowStyledBorder extends BoxBorder {
   });
 
   final BorderSide side;
-  final FlutterFlowDashStyle style;
+  final «dash_style» style;
   final double? dashLength;
   final double? dashGap;
   final bool showTop;
@@ -48,7 +48,7 @@ class FlutterFlowStyledBorder extends BoxBorder {
       );
 
   @override
-  ShapeBorder scale(double t) => FlutterFlowStyledBorder(
+  ShapeBorder scale(double t) => «styled_border»(
         side: side.scale(t),
         style: style,
         dashLength: dashLength == null ? null : dashLength! * t,
@@ -94,7 +94,7 @@ class FlutterFlowStyledBorder extends BoxBorder {
     } else {
       path.addRect(inner);
     }
-    if (style == FlutterFlowDashStyle.solid) {
+    if (style == «dash_style».solid) {
       canvas.drawPath(path, paint);
       return;
     }
@@ -103,8 +103,8 @@ class FlutterFlowStyledBorder extends BoxBorder {
     final dash = dashLength ?? side.width * 3;
     final gap = dashGap ?? side.width * 2;
     final pattern = switch (style) {
-      FlutterFlowDashStyle.dotted => [dot, gap],
-      FlutterFlowDashStyle.dashed => [dash, gap],
+      «dash_style».dotted => [dot, gap],
+      «dash_style».dashed => [dash, gap],
       _ => [dash, gap, dot, gap],
     };
     for (final metric in path.computeMetrics()) {

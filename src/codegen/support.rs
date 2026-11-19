@@ -45,7 +45,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
-    let mut body = crate::widgets::support::body();
+    let mut body = crate::widgets::support::body(Names::of(project));
     if api {
         body.push_str(&Names::of(project).apply(API_HELPER));
     }

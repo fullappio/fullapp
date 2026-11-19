@@ -560,7 +560,7 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
 
 /// The support file's import, which a page or component with a bar in the button styles needs
 /// (TabBarCodeGen.requiredImportsInternal 0x40a5cc).
-pub const BUTTON_TAB_BAR_IMPORT: &str = "/flutter_flow/flutter_flow_button_tabbar.dart";
+pub const BUTTON_TAB_BAR_IMPORT: &str = "/«support_dir»/«button_tab_bar_file»";
 
 /// Whether a tree holds a TabBar drawn as buttons, which needs flutter_flow_button_tabbar.dart.
 pub fn uses_button_tab_bar(root: &Node) -> bool {
@@ -617,7 +617,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg("length", tabs.len().to_string())
         .arg("initialIndex", initial)
         // A TabBar the Tab Bar action moves: its Column's key, under the DefaultTabController (crate::action_exports).
-        .arg_call("child", Call::new("Column").arg_if(crate::action_exports::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("ffTabKey('{}')", n.id)).arg_list("children", children))
+        .arg_call("child", Call::new("Column").arg_if(crate::action_exports::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("{tab_key}('{}')", n.id, tab_key = g.names.tab_key)).arg_list("children", children))
 }
 
 /// The bar for a call written at `ind`: `Align(alignment: Alignment(x, 0), child: TabBar(…))`, or a
@@ -629,7 +629,7 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t = p.tab_bar();
     let (tabs, _) = crate::model::tab_bar_parts(n);
     let button = t.style != TabBarStyle::Indicator;
-    let mut c = Call::new(if button { "FlutterFlowButtonTabBar" } else { "TabBar" })
+    let mut c = Call::new(if button { g.names.button_tab_bar } else { "TabBar" })
         .arg_if(button, "useToggleButtonStyle", || (t.style == TabBarStyle::ToggleButton).to_string())
         // round18/tabbar-code.dart, round19/code/TabBar-button.dart: isScrollable only when on.
         .arg_if(t.scrollable, "isScrollable", || "true".into())

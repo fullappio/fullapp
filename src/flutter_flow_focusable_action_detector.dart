@@ -1,10 +1,10 @@
 // Keyboard focus for a tappable widget with a visible border while it has focus, for the exported
-// app (the original generates FFFocusIndicator in
-// lib/flutter_flow/flutter_flow_focusable_action_detector.dart). Written for the rebuild.
+// app (the original generates «focus_indicator» in
+// lib/«support_dir»/«focusable_action_detector_file»). Written for the rebuild.
 import 'package:flutter/material.dart';
 
-class FFFocusIndicator extends StatefulWidget {
-  const FFFocusIndicator({
+class «focus_indicator» extends StatefulWidget {
+  const «focus_indicator»({
     super.key,
     this.onTap,
     this.onDoubleTap,
@@ -28,10 +28,10 @@ class FFFocusIndicator extends StatefulWidget {
   final Widget Function(FocusNode focusNode)? builder;
 
   @override
-  State<FFFocusIndicator> createState() => _FFFocusIndicatorState();
+  State<«focus_indicator»> createState() => _«focus_indicator»State();
 }
 
-class _FFFocusIndicatorState extends State<FFFocusIndicator> {
+class _«focus_indicator»State extends State<«focus_indicator»> {
   final FocusNode _focusNode = FocusNode();
   bool _showBorder = false;
 

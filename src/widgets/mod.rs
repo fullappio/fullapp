@@ -2837,7 +2837,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart").collect();
         assert_eq!(support.len(), 1);
-        assert_eq!(support[0].text, include_str!("../flutter_flow_data_table.dart"));
+        assert_eq!(support[0].text, crate::codegen::Names::FLUTTERFLOW.apply(include_str!("../flutter_flow_data_table.dart")));
         // Without a Paginated Data Table (a DataTable alone): no support file, no data_table_2.
         p.pages[0].root.children.retain(|n| n.kind == Kind::DataTable);
         p.components.clear();
@@ -3027,7 +3027,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart").collect();
         assert_eq!(support.len(), 1);
-        assert_eq!(support[0].text, include_str!("../flutter_flow_button_tabbar.dart"));
+        assert_eq!(support[0].text, crate::codegen::Names::FLUTTERFLOW.apply(include_str!("../flutter_flow_button_tabbar.dart")));
         // Only the button styles need the support file: indicator bars alone don't.
         p.pages[0].root.children.retain(|n| n.props.tab_bar().style == TabBarStyle::Indicator);
         p.components.clear();

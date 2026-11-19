@@ -33,7 +33,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 const BORDER_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted"), ("Dashdotted", "dashdotted")];
 const BORDER_STYLE_NAMES: &[&str] = &["solid", "dashed", "dotted", "dashdotted"];
 /// The helper a dotted, dashed or dash-dotted border is drawn with (also the focus border's).
-pub const STYLED_BORDER_IMPORT: &str = "/flutter_flow/flutter_flow_styled_border.dart";
+pub const STYLED_BORDER_IMPORT: &str = "/«support_dir»/«styled_border_file»";
 
 /// The border's FlutterFlowDashStyle when it isn't solid.
 fn dash_style(style: &str) -> Option<&'static str> {
@@ -437,11 +437,11 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
         // Not solid: the original's FlutterFlowStyledBorder, dashes 6.0 and gaps 4.0 (no dash length for dots), the
         // sides left out as `showTop: false`… (ff2/code/D2-D4/home_page_widget.dart 800-846). It was written solid.
         d = if let Some(style) = dash_style(&x.border_style) {
-            let mut parts = vec![format!("side: {side}"), format!("style: FlutterFlowDashStyle.{style}")];
+            let mut parts = vec![format!("side: {side}"), format!("style: {dash_style}.{style}", dash_style = g.names.dash_style)];
             if style != "dotted" { parts.push("dashLength: 6.0".into()); }
             parts.push("dashGap: 4.0".into());
             for (name, on) in ["showTop", "showRight", "showBottom", "showLeft"].iter().zip(x.border_sides) { if !on { parts.push(format!("{name}: false")); } }
-            d.arg("border", format!("FlutterFlowStyledBorder({})", parts.join(", "))).import(STYLED_BORDER_IMPORT)
+            d.arg("border", format!("{styled_border}({})", parts.join(", "), styled_border = g.names.styled_border)).import(STYLED_BORDER_IMPORT)
         } else if x.border_sides == [true; 4] {
             d.arg("border", format!("Border.fromBorderSide({side})"))
         } else {
