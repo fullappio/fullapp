@@ -71,7 +71,11 @@ fn standard_theme(project: &Project, t: &mut String) {
     t.push_str(&format!("/// The app's light and dark themes (Theme in the editor), given to MaterialApp in main.dart.\n///\n/// Material's colour scheme and text theme are Flutter's defaults, which the Material widgets use where the app\n/// sets no colour or style of its own. The project's colours and text styles are theme extensions, read from the\n/// theme of the mode the app is in: `context.appColors.primary`, `context.appTextStyles.bodyMedium`.\nabstract final class {theme} {{\n", theme = n.theme));
     for (mode, brightness, dark) in [("light", "light", false), ("dark", "dark", true)] {
         let scrollbar = scrollbar_theme(project, dark).map(|s| format!("scrollbarTheme: {s}, ")).unwrap_or_default();
-        t.push_str(&format!("  static final ThemeData {mode} = ThemeData(brightness: Brightness.{brightness}, {scrollbar}extensions: {});\n", extensions.replace("MODE", mode)));
+        // A getter, a new ThemeData each time MaterialApp is built (as FlutterFlow's style writes it in main.dart): a
+        // ThemeData keeps the platform of when it was made (`ThemeData.platform`, which Switch.adaptive and the page
+        // transitions read). A `static final` one kept the first platform it saw (the page bench's iPhone, then its
+        // Pixel drew iOS switches).
+        t.push_str(&format!("  static ThemeData get {mode} => ThemeData(brightness: Brightness.{brightness}, {scrollbar}extensions: {});\n", extensions.replace("MODE", mode)));
     }
     t.push_str("}\n\n");
     t.push_str("/// The project's colours and text styles in the theme around a widget.\nextension AppThemeContext on BuildContext {\n  /// The project's colours (Theme › Colors) in the app's mode: `context.appColors.primary`.\n  AppColors get appColors => Theme.of(this).extension<AppColors>()!;\n");

@@ -383,15 +383,23 @@ pub(crate) mod tests {
     fn bench_app(main: &str) -> String {
         let body = main.split_once("void main() async {").map(|(_, b)| b).unwrap_or_else(|| panic!("no main() in main.dart"));
         let body = body.split_once("\n}\n").map(|(b, _)| b).unwrap_or(body);
+        // `runApp(…);` may span several lines (the standard style's `MultiProvider(…)`): its argument, brackets matched.
+        let run = body.find("runApp(").unwrap_or_else(|| panic!("no runApp in main()"));
+        let mut depth = 0usize;
+        let mut end = run;
+        for (i, c) in body[run..].char_indices() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => { depth -= 1; if depth == 0 { end = run + i; break; } }
+                _ => {}
+            }
+        }
+        let app = Some(body[run + "runApp(".len()..end].trim().trim_end_matches(',').to_string());
+        let body = format!("{}{}", &body[..run], body[end + 1..].trim_start_matches(';'));
         let mut lines = vec![];
-        let mut app = None;
         for line in body.lines() {
             let t = line.trim();
             if t.is_empty() || t == "WidgetsFlutterBinding.ensureInitialized();" { continue; }
-            if let Some(rest) = t.strip_prefix("runApp(") {
-                app = Some(rest.strip_suffix(");").unwrap_or(rest).to_string());
-                continue;
-            }
             // A service that can't start without its backend or the device (Supabase, RevenueCat, notifications) doesn't
             // keep the app from showing its pages: each step may fail or hang (10 s), as the test has neither.
             if t.starts_with("final ") || t.starts_with("var ") || t.starts_with("late ") || t.starts_with("const ") || !t.ends_with(';') {
@@ -438,7 +446,8 @@ pub(crate) mod tests {
             let _ = std::fs::remove_dir_all(dir.join("assets"));
             let files = crate::codegen::all_files(&p);
             let keyed_code: String = files.iter().filter(|f| f.path.ends_with(".dart")).map(|f| f.text.as_str()).collect();
-            for f in files.iter().filter(|f| f.path.starts_with("lib/")) {
+            // lib/ and the standard style's l10n.yaml (gen-l10n makes lib/l10n/app_localizations.dart at `pub get`).
+            for f in files.iter().filter(|f| f.path.starts_with("lib/") || f.path == "l10n.yaml") {
                 let mut text = f.text.clone();
                 if f.path == "lib/main.dart" {
                     text.push_str(&bench_app(&f.text));
@@ -488,7 +497,7 @@ pub(crate) mod tests {
             let mut pages = String::new();
             for page in &p.pages {
                 let file = crate::codegen::page_file(&p, page);
-                let class = file.text.lines().find_map(|l| l.strip_prefix("class ")?.split_once(" extends StatefulWidget").map(|(c, _)| c.to_string()))
+                let class = file.text.lines().find_map(|l| l.strip_prefix("class ")?.split_once(" extends State").filter(|(c, _)| !c.starts_with('_')).map(|(c, _)| c.to_string()))
                     .unwrap_or_else(|| panic!("no page class in {}", file.path));
                 imports.push_str(&format!("import '{}' as p{};\n", file.path.trim_start_matches("lib/"), page.id));
                 // Only the nodes the app builds under their key (as T6, canvas_t6::tests::unbuilt): not a tab of a
