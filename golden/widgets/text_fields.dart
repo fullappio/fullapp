@@ -29,28 +29,28 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {'9401': '', '9402': '', '9403': '', '9404': '', '9405': '', '9406': '', '9407': '', '9408': '', '9409': '', '9410': '', '9411': '', '9412': '', '9413': '', '9414': ''};
-  final Map<String, FocusNode> _ffFocus = {'9401': FocusNode(), '9402': FocusNode(), '9403': FocusNode(), '9404': FocusNode(), '9405': FocusNode(), '9406': FocusNode(), '9407': FocusNode(), '9408': FocusNode(), '9409': FocusNode(), '9410': FocusNode(), '9411': FocusNode(), '9412': FocusNode(), '9413': FocusNode(), '9414': FocusNode()};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {'9401': '', '9402': '', '9403': '', '9404': '', '9405': '', '9406': '', '9407': '', '9408': '', '9409': '', '9410': '', '9411': '', '9412': '', '9413': '', '9414': ''};
+  final Map<String, FocusNode> _focus = {'9401': FocusNode(), '9402': FocusNode(), '9403': FocusNode(), '9404': FocusNode(), '9405': FocusNode(), '9406': FocusNode(), '9407': FocusNode(), '9408': FocusNode(), '9409': FocusNode(), '9410': FocusNode(), '9411': FocusNode(), '9412': FocusNode(), '9413': FocusNode(), '9414': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -82,10 +82,10 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             TextFormField(
-              initialValue: (_ffValues['9401'] ?? '').toString(),
-              focusNode: _ffFocus['9401'],
+              initialValue: (_values['9401'] ?? '').toString(),
+              focusNode: _focus['9401'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9401'] = v; });
+safeSetState(() { _values['9401'] = v; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Typed'), duration: Duration(milliseconds: 4000)),
@@ -103,17 +103,17 @@ ScaffoldMessenger.of(context).showSnackBar(
               style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(onFieldSubmitted: (value) async {
-safeSetState(() { _ffValues['9402'] = value; });
+safeSetState(() { _values['9402'] = value; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Sent'), duration: Duration(milliseconds: 2000)),
 );
 context.safePop();
 },
-              initialValue: (_ffValues['9402'] ?? 'It\'s me').toString(),
-              focusNode: _ffFocus['9402'],
+              initialValue: (_values['9402'] ?? 'It\'s me').toString(),
+              focusNode: _focus['9402'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9402'] = v; });
+safeSetState(() { _values['9402'] = v; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Changed'), duration: Duration(milliseconds: 4000)),
@@ -137,19 +137,19 @@ keyboardType: TextInputType.emailAddress,
 textInputAction: TextInputAction.next,
 ),
             TextFormField(
-              initialValue: (_ffValues['9403'] ?? '').toString(),
-              focusNode: _ffFocus['9403'],
+              initialValue: (_values['9403'] ?? '').toString(),
+              focusNode: _focus['9403'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9403'] = v; });
+safeSetState(() { _values['9403'] = v; });
 },
-              obscureText: !(_ffValues['9403_visibility'] as bool? ?? false),
+              obscureText: !(_values['9403_visibility'] as bool? ?? false),
               decoration: InputDecoration(
                 suffixIcon: FullFocusIndicator(
-                  onTap: () async { safeSetState(() => _ffValues['9403_visibility'] = !(_ffValues['9403_visibility'] as bool? ?? false)); },
+                  onTap: () async { safeSetState(() => _values['9403_visibility'] = !(_values['9403_visibility'] as bool? ?? false)); },
                   border: Border.all(color: AppTheme.of(context).primary, width: 2.0),
                   borderRadius: BorderRadius.circular(8.0),
                   padding: EdgeInsets.all(2.0),
-                  child: Icon((_ffValues['9403_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
+                  child: Icon((_values['9403_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
                 ),
                 labelText: 'Password',
                 labelStyle: AppTheme.of(context).labelMedium,
@@ -163,17 +163,17 @@ safeSetState(() { _ffValues['9403'] = v; });
 autofillHints: [AutofillHints.password],
 ),
             TextFormField(
-              initialValue: (_ffValues['9404'] ?? '').toString(),
-              focusNode: _ffFocus['9404'],
+              initialValue: (_values['9404'] ?? '').toString(),
+              focusNode: _focus['9404'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9404'] = v; });
+safeSetState(() { _values['9404'] = v; });
 },
-              obscureText: !(_ffValues['9404_visibility'] as bool? ?? false),
+              obscureText: !(_values['9404_visibility'] as bool? ?? false),
               decoration: InputDecoration(
                 suffixIcon: InkWell(
-                  onTap: () async { safeSetState(() => _ffValues['9404_visibility'] = !(_ffValues['9404_visibility'] as bool? ?? false)); },
+                  onTap: () async { safeSetState(() => _values['9404_visibility'] = !(_values['9404_visibility'] as bool? ?? false)); },
                   focusNode: FocusNode(skipTraversal: !(false)),
-                  child: Icon((_ffValues['9404_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
+                  child: Icon((_values['9404_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),
                 ),
                 labelText: 'Label here...',
                 labelStyle: AppTheme.of(context).labelMedium,
@@ -185,10 +185,10 @@ safeSetState(() { _ffValues['9404'] = v; });
               style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(
-              initialValue: (_ffValues['9405'] ?? '').toString(),
-              focusNode: _ffFocus['9405'],
+              initialValue: (_values['9405'] ?? '').toString(),
+              focusNode: _focus['9405'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9405'] = v; });
+safeSetState(() { _values['9405'] = v; });
 },
               obscureText: true,
               decoration: InputDecoration(
@@ -202,10 +202,10 @@ safeSetState(() { _ffValues['9405'] = v; });
               style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             TextFormField(
-              initialValue: (_ffValues['9406'] ?? '').toString(),
-              focusNode: _ffFocus['9406'],
+              initialValue: (_values['9406'] ?? '').toString(),
+              focusNode: _focus['9406'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9406'] = v; });
+safeSetState(() { _values['9406'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(suffixIcon: IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => safeSetState(() {}),), 
@@ -227,10 +227,10 @@ inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9]')), MaskTextIn
 textCapitalization: TextCapitalization.words,
 ),
             TextFormField(
-              initialValue: (_ffValues['9407'] ?? '').toString(),
-              focusNode: _ffFocus['9407'],
+              initialValue: (_values['9407'] ?? '').toString(),
+              focusNode: _focus['9407'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9407'] = v; });
+safeSetState(() { _values['9407'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -246,10 +246,10 @@ safeSetState(() { _ffValues['9407'] = v; });
 keyboardType: TextInputType.numberWithOptions(decimal: true),
 ),
             TextFormField(
-              initialValue: (_ffValues['9408'] ?? '').toString(),
-              focusNode: _ffFocus['9408'],
+              initialValue: (_values['9408'] ?? '').toString(),
+              focusNode: _focus['9408'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9408'] = v; });
+safeSetState(() { _values['9408'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -270,10 +270,10 @@ minLines: 2,
 maxLines: 5,
 ),
             TextFormField(
-              initialValue: (_ffValues['9409'] ?? '').toString(),
-              focusNode: _ffFocus['9409'],
+              initialValue: (_values['9409'] ?? '').toString(),
+              focusNode: _focus['9409'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9409'] = v; });
+safeSetState(() { _values['9409'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -297,10 +297,10 @@ safeSetState(() { _ffValues['9409'] = v; });
               textAlign: TextAlign.end,
             ),
             TextFormField(
-              initialValue: (_ffValues['9410'] ?? '').toString(),
-              focusNode: _ffFocus['9410'],
+              initialValue: (_values['9410'] ?? '').toString(),
+              focusNode: _focus['9410'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9410'] = v; });
+safeSetState(() { _values['9410'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -317,10 +317,10 @@ safeSetState(() { _ffValues['9410'] = v; });
             ),
             SizedBox(width: (AppState().value).toDouble(), height: null, child:
               TextFormField(
-                initialValue: (_ffValues['9411'] ?? AppState().value).toString(),
-                focusNode: _ffFocus['9411'],
+                initialValue: (_values['9411'] ?? AppState().value).toString(),
+                focusNode: _focus['9411'],
                 onChanged: (v) async {
-safeSetState(() { _ffValues['9411'] = v; });
+safeSetState(() { _values['9411'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
@@ -344,13 +344,13 @@ ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Focus'), duration: Duration(milliseconds: 4000)),
 );
 }, child:             TextFormField(onFieldSubmitted: (value) async {
-safeSetState(() { _ffValues['9412'] = value; });
+safeSetState(() { _values['9412'] = value; });
 context.safePop();
 },
-              initialValue: (_ffValues['9412'] ?? '').toString(),
-              focusNode: _ffFocus['9412'],
+              initialValue: (_values['9412'] ?? '').toString(),
+              focusNode: _focus['9412'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9412'] = v; });
+safeSetState(() { _values['9412'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -366,10 +366,10 @@ safeSetState(() { _ffValues['9412'] = v; });
 maxLength: 10,
 )),
             TextFormField(
-              initialValue: (_ffValues['9413'] ?? '').toString(),
-              focusNode: _ffFocus['9413'],
+              initialValue: (_values['9413'] ?? '').toString(),
+              focusNode: _focus['9413'],
               onChanged: (v) async {
-safeSetState(() { _ffValues['9413'] = v; });
+safeSetState(() { _values['9413'] = v; });
 },
               obscureText: false,
               decoration: InputDecoration(
@@ -388,10 +388,10 @@ enableSuggestions: false,
 ),
             SizedBox(width: 240.0, child:
               TextFormField(
-                initialValue: (_ffValues['9414'] ?? '').toString(),
-                focusNode: _ffFocus['9414'],
+                initialValue: (_values['9414'] ?? '').toString(),
+                focusNode: _focus['9414'],
                 onChanged: (v) async {
-safeSetState(() { _ffValues['9414'] = v; });
+safeSetState(() { _values['9414'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(

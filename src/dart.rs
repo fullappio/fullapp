@@ -2,7 +2,7 @@
 //! printed in the generator's layout.
 //!
 //! Three retouches still read a widget's printed text back and change it, after `Gen::widget` (codegen/tree.rs,
-//! `Gen::node`): `Gen::widget_callbacks` turns a form widget's `(v) => safeSetState(() { _ffValues[…] = v; })` into
+//! `Gen::node`): `Gen::widget_callbacks` turns a form widget's `(v) => safeSetState(() { _values[…] = v; })` into
 //! the callback running its On Changed / On Selected / On Toggled actions, and puts the whole widget in
 //! `Focus(onFocusChange: …, child: …)` for On Focus Change; `inspector::apply_advanced` replaces an argument the
 //! widget wrote with its default (`mainAxisSize: MainAxisSize.max,`) or adds the Advanced Flutter Properties before

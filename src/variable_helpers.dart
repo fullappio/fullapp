@@ -22,11 +22,11 @@ String «random_string»(int min, int max, bool lower, bool upper, bool digits) 
   return List.generate(«random_int»(min, max), (_) => chars[_random.nextInt(chars.length)]).join();
 }
 // Original RandomDataModule.contribute, 0x1058014 (7.2.41).
-const _ffFirstNames = /*FF_FIRST_NAMES*/;
-const _ffLastNames = /*FF_LAST_NAMES*/;
+const _firstNames = /*FF_FIRST_NAMES*/;
+const _lastNames = /*FF_LAST_NAMES*/;
 String «random_name»(String type) => [
-  if (type != 'Last Name') _ffFirstNames[_random.nextInt(_ffFirstNames.length)],
-  if (type != 'First Name') _ffLastNames[_random.nextInt(_ffLastNames.length)],
+  if (type != 'Last Name') _firstNames[_random.nextInt(_firstNames.length)],
+  if (type != 'First Name') _lastNames[_random.nextInt(_lastNames.length)],
 ].join(' ');
 String «random_image»(int width, int height) => 'https://picsum.photos/seed/${_random.nextInt(1000)}/$width/$height';
 Color «random_color»() => Color.fromARGB(255, _random.nextInt(255), _random.nextInt(255), _random.nextInt(255));

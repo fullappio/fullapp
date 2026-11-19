@@ -1,5 +1,5 @@
 //! TextField in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): a TextFormField whose text the page keeps
-//! in `_ffValues` (its focus node in `_ffFocus`, crate::variable_sources::widget_fields), with its initial value, text
+//! in `_values` (its focus node in `_focus`, crate::variable_sources::widget_fields), with its initial value, text
 //! style (the text props of crate::widgets::text), label, hint and their custom styles (spec rows, `ROWS`), the
 //! InputDecoration rows, a prefix icon and the password field with its eye icon. On Change and On Submit run their
 //! actions in onChanged / onFieldSubmitted (On Focus Change is the Focus around it, `Gen::widget_callbacks`).
@@ -274,7 +274,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         call = call.inline(format!("onFieldSubmitted: (value) async {{\n{body}}}"));
     }
     // The eye icon flips a visibility flag.
-    let visible = format!("(_ffValues['{}_visibility'] as bool? ?? false)", n.id);
+    let visible = format!("(_values['{}_visibility'] as bool? ?? false)", n.id);
     let eye = p.obscure() && p.password_toggle();
     let changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "v");
     let base = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
@@ -287,9 +287,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Initial Value, or its variable (⚙ "value").
     let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(g.names, &p.text_field().initial_value));
     // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
-    let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_ffValues['{}#'] ?? 0}}')", n.id, n.id))
-        .arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
-        .arg("focusNode", format!("_ffFocus['{}']", n.id))
+    let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_values['{}#'] ?? 0}}')", n.id, n.id))
+        .arg("initialValue", format!("(_values['{}'] ?? {initial}).toString()", n.id))
+        .arg("focusNode", format!("_focus['{}']", n.id))
         .arg_callback("onChanged", "(v) async {".into(), changed.lines().map(String::from).collect())
         .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure().to_string() })
         .arg_call("decoration", decoration(g, n, eye.then_some(visible.as_str())))
@@ -311,7 +311,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     let tf = p.text_field();
     let mut call = Call::new("InputDecoration");
     if let Some(visible) = visible {
-        let flip = format!("() async {{ safeSetState(() => _ffValues['{}_visibility'] = !{visible}); }}", n.id);
+        let flip = format!("() async {{ safeSetState(() => _values['{}_visibility'] = !{visible}); }}", n.id);
         let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,)");
         let icon = match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
             // wrapWithFocusIndicator at 0x4805f8.
@@ -416,7 +416,7 @@ pub(crate) fn join_formatters(arguments: &mut Vec<String>) {
 /// own TextFormField (the one holding its focus node), whatever wraps it (Focus of On Focus Change, SizedBox) and
 /// whatever its actions write.
 pub(crate) fn insert_advanced(code: &str, id: u64, arguments: &str) -> String {
-    let Some(marker) = code.find(&format!("focusNode: _ffFocus['{id}']")) else { return code.into() };
+    let Some(marker) = code.find(&format!("focusNode: _focus['{id}']")) else { return code.into() };
     let field = code[..marker].rmatch_indices("TextFormField(").map(|(i, _)| i + "TextFormField".len())
         .find(|&open| crate::inspector::closing_paren(code, open).is_some_and(|close| close > marker));
     match field {
@@ -465,7 +465,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.text_field().border_type.as_str(), n.props.text_field().not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            TextFormField(\n              initialValue: (_ffValues['{id}'] ?? 'Ada').toString(),\n              focusNode: _ffFocus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _ffValues['{id}_visibility'] = !(_ffValues['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_ffValues['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: AppTheme.of(context).labelMedium.override(fontSize: 12.0, color: AppTheme.of(context).primary),\n                hintStyle: AppTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
+        let expected = format!("            TextFormField(\n              initialValue: (_values['{id}'] ?? 'Ada').toString(),\n              focusNode: _focus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              obscureText: !(_values['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _values['{id}_visibility'] = !(_values['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_values['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: AppTheme.of(context).labelMedium.override(fontSize: 12.0, color: AppTheme.of(context).primary),\n                hintStyle: AppTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderType"], &view["props"]["contentPadding"], &view["props"]["labelFontSize"], &view["props"]["filled"]), (&json!("underline"), &json!([8.0, 4.0, 8.0, 4.0]), &json!(12), &json!(false)));
@@ -527,8 +527,8 @@ mod tests {
         let number_id = number.id;
         p.pages[0].root.children = vec![field, number];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("initialValue: (_ffValues['{id}'] ?? AppState().name).toString(),")), "{code}");
-        assert!(code.contains(&format!("initialValue: (_ffValues['{number_id}'] ?? AppState().value).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_values['{id}'] ?? AppState().name).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_values['{number_id}'] ?? AppState().value).toString(),")), "{code}");
     }
 
     /// A fixed width (in pixels or in % of the screen) sizes the field, as a width from a variable does, once (bug:

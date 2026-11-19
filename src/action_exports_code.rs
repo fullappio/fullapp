@@ -382,14 +382,14 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let mut body = vec![];
             for id in fields {
                 let Some(n) = crate::app::find_node(p, id) else { continue };
-                let bump = format!("_ffValues['{id}#'] = ((_ffValues['{id}#'] as int?) ?? 0) + 1;");
+                let bump = format!("_values['{id}#'] = ((_values['{id}#'] as int?) ?? 0) + 1;");
                 match c.kind.as_str() {
-                    "clear_text_fields" => body.push(format!("_ffValues['{id}'] = ''; {bump}")),
-                    "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues.remove('{id}'); {bump}") } else { format!("_ffValues.remove('{id}');") }),
+                    "clear_text_fields" => body.push(format!("_values['{id}'] = ''; {bump}")),
+                    "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_values.remove('{id}'); {bump}") } else { format!("_values.remove('{id}');") }),
                     "multiselect" => {
                         if !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips) { continue }
                         let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(g.names, o)).collect::<Vec<_>>().join(", ")) };
-                        body.push(format!("_ffValues['{id}'] = {all};"));
+                        body.push(format!("_values['{id}'] = {all};"));
                     }
                     _ => {
                         let value = c.get("value");
@@ -400,7 +400,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                             Kind::CheckboxGroup | Kind::ChoiceChips => field_value(value, VarType::String, true, p),
                             _ => text(c, "value", p),
                         };
-                        body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues['{id}'] = {v}; {bump}") } else { format!("_ffValues['{id}'] = {v};") });
+                        body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_values['{id}'] = {v}; {bump}") } else { format!("_values['{id}'] = {v};") });
                     }
                 }
             }

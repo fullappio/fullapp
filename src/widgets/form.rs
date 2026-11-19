@@ -2,7 +2,7 @@
 //! a Column that stretches them, Spacing apart (two TextFields and a Submit button on a new one,
 //! extra::default_children). The Validate Form action (actions.rs) checks the TextFields in it.
 //!
-//! Fixed (PLAN_MIGRATION.md, bugs): the Form's key is kept in the state by widget id (`_ffFormKeys`), and Validate Form
+//! Fixed (PLAN_MIGRATION.md, bugs): the Form's key is kept in the state by widget id (`_formKeys`), and Validate Form
 //! validates it (it was exported as a comment and `dynamic formValid;`).
 
 use super::panel::{Editor, PanelCtx, Row};
@@ -51,7 +51,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let sep = (p.spacing() > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing())));
     let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, ind + 1, sep));
-    Call::new("Form").arg("key", format!("_ffFormKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
+    Call::new("Form").arg("key", format!("_formKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
 }
 
 /// `Form(key, autovalidateMode, child: Column(mainAxisSize: min, crossAxisAlignment: stretch, children: [...]
@@ -120,9 +120,9 @@ mod tests {
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(validate)] });
         p.pages[0].root.children = vec![form, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Form(\n") && code.contains("key: _ffFormKeys['7751'] ??= GlobalKey<FormState>(),"), "{code}");
-        assert!(code.contains("final formValid = _ffFormKeys['7751']?.currentState?.validate() ?? false;"), "{code}");
-        assert!(code.contains("final Map<String, GlobalKey<FormState>> _ffFormKeys = {};") && !code.contains("dynamic formValid;"), "{code}");
+        assert!(code.contains("Form(\n") && code.contains("key: _formKeys['7751'] ??= GlobalKey<FormState>(),"), "{code}");
+        assert!(code.contains("final formValid = _formKeys['7751']?.currentState?.validate() ?? false;"), "{code}");
+        assert!(code.contains("final Map<String, GlobalKey<FormState>> _formKeys = {};") && !code.contains("dynamic formValid;"), "{code}");
     }
 
     /// In an app action block (no page state), a widget action reaches no controller; a page without the widget

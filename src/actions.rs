@@ -1507,7 +1507,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         // off, then on again after the next frame.
         "shader_animation" if c.get("widget").is_empty() => vec![],
         "shader_animation" => {
-            let flag = format!("_ffShaderAnimRunning['{}']", c.get("widget"));
+            let flag = format!("_shaderAnimRunning['{}']", c.get("widget"));
             match c.get("action") {
                 "Stop Shader Animation" => vec![format!("safeSetState(() => {flag} = false);")],
                 "Reset Shader Animation" => vec![
@@ -1565,7 +1565,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         // CarouselSliderController) moves to the next or previous page, or to the page index (at least 0).
         "page_view" | "carousel" => {
             let target = c.get("widget");
-            let (kind, map) = if c.kind == "page_view" { (Kind::PageView, "_ffPageControllers") } else { (Kind::Carousel, "_ffCarouselControllers") };
+            let (kind, map) = if c.kind == "page_view" { (Kind::PageView, "_pageControllers") } else { (Kind::Carousel, "_carouselControllers") };
             if crate::app::find_node(project, target.parse().unwrap_or(0)).is_none_or(|n| n.kind != kind) {
                 return vec![format!("// {label}: no {} selected", if c.kind == "page_view" { "page view" } else { "carousel" })];
             }
@@ -1591,7 +1591,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             if target.is_empty() {
                 return vec![];
             }
-            let controller = format!("_ffScrollControllers['{target}']");
+            let controller = format!("_scrollControllers['{target}']");
             let max = format!("{controller}!.position.maxScrollExtent");
             let value = scroll_fraction(c);
             let offset: f64 = c.get("offset").trim().parse().unwrap_or(0.0);
@@ -1618,7 +1618,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             if target.is_empty() {
                 return vec![];
             }
-            let controller = format!("_ffItemScrollControllers['{target}']");
+            let controller = format!("_itemScrollControllers['{target}']");
             let index = c.get("index").trim().parse::<f64>().unwrap_or(0.0).max(0.0) as i64;
             let alignment = if c.get("alignment") == "Center" { "0.5" } else { "0.0" };
             if c.get("animate") != "true" {
@@ -1645,7 +1645,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             if !exists {
                 return vec![];
             }
-            let controller = format!("_ffDataTableControllers['{target}']");
+            let controller = format!("_dataTableControllers['{target}']");
             let int = |key: &str| c.get(key).trim().parse::<i64>().unwrap_or(0);
             match c.get("type") {
                 "Update Sorting" => vec![format!("{controller}?.updateSort(columnIndex: {}, ascending: {},);", int("column"), c.get("ascending") != "false")],
@@ -1724,12 +1724,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let data = if event.data_type.is_empty() { "" } else { " data: event.data," };
             let body = if block.is_empty() { String::new() } else { format!(" await action_blocks.{}(context,{data});", ident(block)) };
             vec![
-                format!("_ffEventSubscriptions['{class}']?.cancel();"),
-                format!("_ffEventSubscriptions['{class}'] = {app_event_service}.instance.localEventsStream.where((event) => event is {class}).cast<{class}>().listen(({class} event) async {{{body} }});", app_event_service = g.names.app_event_service),
+                format!("_eventSubscriptions['{class}']?.cancel();"),
+                format!("_eventSubscriptions['{class}'] = {app_event_service}.instance.localEventsStream.where((event) => event is {class}).cast<{class}>().listen(({class} event) async {{{body} }});", app_event_service = g.names.app_event_service),
             ]
         }
         // cancelLocalAppEventHandlerCode 0x1140a74: <subscription>?.cancel();
-        "cancel_local_app_event_handler" => vec![format!("_ffEventSubscriptions['{}']?.cancel();", crate::codegen::pascal(c.get("event")))],
+        "cancel_local_app_event_handler" => vec![format!("_eventSubscriptions['{}']?.cancel();", crate::codegen::pascal(c.get("event")))],
         // createPeriodicActionCode 0x115d9e4: InstantTimer.periodic(duration, callback, startImmediately).
         "start_periodic_action" => {
             let name = ident(c.get("name"));
@@ -1775,7 +1775,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         // StopSoundActionCodeGen::generateCode 0x115e2cc: <player>?.stop();
         "stop_sound" => vec!["soundPlayer?.stop();".into()],
         // createClearSignatureCode 0x1141cc0: safeSetState(() { <signature>Controller?.clear(); });
-        "clear_signatures" => vec![format!("safeSetState(() {{ _ffSignatures['{}']?.clear(); }});", c.get("widget"))],
+        "clear_signatures" => vec![format!("safeSetState(() {{ _signatures['{}']?.clear(); }});", c.get("widget"))],
         // The widget actions on their widget's controller (controller_fields).
         "timer" | "validate_form" | "swipeable_stack" | "clear_swipeable_stack" | "flippable_card" | "lottie_animation" | "rive_animation" => widget_controller_lines(c, g, &out),
         // Execute Callback: in a component with that Action parameter, `widget.<name>?.call(args)`
@@ -1803,12 +1803,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
 /// The widget kinds whose actions reach a controller kept in the state by widget id: (kind, its actions, the map, its
 /// declaration, said with tokens: crate::codegen::Names::apply).
 const CONTROLLED: [(Kind, &[&str], &str); 6] = [
-    (Kind::Timer, &["timer"], "  final Map<String, «timer_controller»> _ffTimerControllers = {};\n"),
-    (Kind::Form, &["validate_form"], "  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};\n"),
-    (Kind::SwipeableStack, &["swipeable_stack", "clear_swipeable_stack"], "  final Map<String, «swipeable_stack_controller»> _ffSwipeableStackControllers = {};\n"),
-    (Kind::FlippableCard, &["flippable_card"], "  final Map<String, FlipCardController> _ffFlipCardControllers = {};\n"),
-    (Kind::LottieAnimation, &["lottie_animation"], "  final Map<String, «lottie_controller»> _ffLottieControllers = {};\n"),
-    (Kind::RiveAnimation, &["rive_animation"], "  final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};\n"),
+    (Kind::Timer, &["timer"], "  final Map<String, «timer_controller»> _timerControllers = {};\n"),
+    (Kind::Form, &["validate_form"], "  final Map<String, GlobalKey<FormState>> _formKeys = {};\n"),
+    (Kind::SwipeableStack, &["swipeable_stack", "clear_swipeable_stack"], "  final Map<String, «swipeable_stack_controller»> _swipeableStackControllers = {};\n"),
+    (Kind::FlippableCard, &["flippable_card"], "  final Map<String, FlipCardController> _flipCardControllers = {};\n"),
+    (Kind::LottieAnimation, &["lottie_animation"], "  final Map<String, «lottie_controller»> _lottieControllers = {};\n"),
+    (Kind::RiveAnimation, &["rive_animation"], "  final Map<String, List<RiveAnimationController>> _riveControllers = {};\n"),
 ];
 
 /// The maps of the widgets' controllers that the widget actions reach (Timer, Validate Form, Swipeable Stack, Reset
@@ -1858,21 +1858,21 @@ fn widget_controller_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -
         // The Timer action's types (Start, Pause, Reset, Stop), as the preview runs them.
         "timer" => {
             let method = match c.get("action") { "Pause" => "pause", "Reset" => "reset", "Stop" => "stop", _ => "start" };
-            vec![format!("_ffTimerControllers['{id}']?.{method}();")]
+            vec![format!("_timerControllers['{id}']?.{method}();")]
         }
-        "validate_form" => vec![format!("final {out} = _ffFormKeys['{id}']?.currentState?.validate() ?? false;")],
+        "validate_form" => vec![format!("final {out} = _formKeys['{id}']?.currentState?.validate() ?? false;")],
         "swipeable_stack" => {
             let method = match c.get("action") { "Swipe Right" => "swipeRight", "Swipe Up" => "swipeUp", "Swipe Down" => "swipeDown", "Undo" => "undo", _ => "swipeLeft" };
-            vec![format!("_ffSwipeableStackControllers['{id}']?.{method}();")]
+            vec![format!("_swipeableStackControllers['{id}']?.{method}();")]
         }
-        "clear_swipeable_stack" => vec![format!("_ffSwipeableStackControllers['{id}']?.reset();")],
-        "flippable_card" => vec![format!("await _ffFlipCardControllers['{id}']?.toggleCard();")],
+        "clear_swipeable_stack" => vec![format!("_swipeableStackControllers['{id}']?.reset();")],
+        "flippable_card" => vec![format!("await _flipCardControllers['{id}']?.toggleCard();")],
         "lottie_animation" => {
             let method = match c.get("action") { "Pause" => "pause", "Stop" => "stop", _ => "play" };
-            vec![format!("_ffLottieControllers['{id}']?.{method}();")]
+            vec![format!("_lottieControllers['{id}']?.{method}();")]
         }
         // Rive Animation: its animations' controllers play or pause.
-        _ => vec![format!("for (final controller in _ffRiveControllers['{id}'] ?? <RiveAnimationController>[]) {{ controller.isActive = {}; }}", c.get("action") != "Pause")],
+        _ => vec![format!("for (final controller in _riveControllers['{id}'] ?? <RiveAnimationController>[]) {{ controller.isActive = {}; }}", c.get("action") != "Pause")],
     }
 }
 
@@ -3640,7 +3640,7 @@ mod tests {
         assert!(lines("biometric_verification", &[("biometric_only", "true")]).contains("AuthenticationOptions(biometricOnly: true)"));
         assert!(lines("play_sound", &[("audio", "ding.mp3"), ("volume", "0.5")]).contains("soundPlayer!.setVolume(0.5);\nsoundPlayer!.setAsset('assets/audios/ding.mp3')"));
         assert_eq!(lines("stop_sound", &[]), "soundPlayer?.stop();");
-        assert_eq!(lines("clear_signatures", &[("widget", "7")]), "safeSetState(() { _ffSignatures['7']?.clear(); });");
+        assert_eq!(lines("clear_signatures", &[("widget", "7")]), "safeSetState(() { _signatures['7']?.clear(); });");
         // Upload Signature of a signature that doesn't exist writes nothing (the original reports it as an error); its
         // code with one is crate::online_actions's tests'.
         assert_eq!(lines("upload_signature", &[("widget", "7")]), "");
@@ -3670,7 +3670,7 @@ mod tests {
         assert_eq!(lines("trigger_app_event", &[("event", "missing")]), "");
         let add = lines("add_local_app_event_handler", &[("event", "refresh list"), ("block", "reload")]);
         assert!(add.contains("AppEventService.instance.localEventsStream.where((event) => event is RefreshList).cast<RefreshList>().listen((RefreshList event) async { await action_blocks.reload(context,); })"));
-        assert_eq!(lines("cancel_local_app_event_handler", &[("event", "refresh list")]), "_ffEventSubscriptions['RefreshList']?.cancel();");
+        assert_eq!(lines("cancel_local_app_event_handler", &[("event", "refresh list")]), "_eventSubscriptions['RefreshList']?.cancel();");
         let events = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/app_events/app_events.dart").unwrap().text;
         assert!(events.contains("class RefreshList extends AppEvent") && events.contains("scope: AppEventScope.LOCAL"));
         assert!(events.contains("case Ping():\n      await action_blocks.onPing(context,);"));

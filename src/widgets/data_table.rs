@@ -10,7 +10,7 @@
 //! row count. "Number of Columns" may come from a variable (binding "num_columns"): the first header and cell are then
 //! repeated with List.generate, each reading the Dynamic Column Index. The table's Widget State values (selected rows,
 //! sort column, order, rows per page: crate::variable_sources) and the Data Table action (crate::actions) read its
-//! controller `_ffDataTableControllers['<id>']`.
+//! controller `_dataTableControllers['<id>']`.
 //!
 //! The panel's sections (FFPaginatedDataTableClass.internalPropertyEditors 0xd6eb40) follow Value Key; the table has
 //! no section of the common title. A header is a child kind: its panel replaces the whole panel (`header_panel`).
@@ -489,7 +489,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     };
     let sortable = headers.iter().any(|h| h.props.sortable());
     Call::new(&g.names.apply("«data_table»<dynamic>"))
-        .arg("controller", format!("_ffDataTableControllers['{}'] ??= {data_table_controller}<dynamic>()", n.id, data_table_controller = g.names.data_table_controller))
+        .arg("controller", format!("_dataTableControllers['{}'] ??= {data_table_controller}<dynamic>()", n.id, data_table_controller = g.names.data_table_controller))
         .arg("data", data)
         .arg_if(t.num_rows.is_some(), "numRows", || t.num_rows.unwrap_or_default().to_string())
         .arg_block(columns_builder)

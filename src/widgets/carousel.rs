@@ -2,7 +2,7 @@
 //!
 //! A Carousel is CarouselCodeGen.internalGenerateCode (0x422410): a Container sized like the widget (width / height,
 //! the common stored fields) holding a carousel_slider CarouselSlider of its items (or the generated list), its
-//! controller in the page state (`_ffCarouselControllers`, crate::variable_sources, only where a carousel is) and its
+//! controller in the page state (`_carouselControllers`, crate::variable_sources, only where a carousel is) and its
 //! CarouselOptions. The package (carousel_slider, exported by widgets.dart) is named in its registry entry (`WidgetSpec::packages`);
 //! the Control Carousel action stays in actions.rs. Its children are its pages: each a PlaceholderWidget ("Carousel
 //! Page") holding the item (three photos on a new Carousel, extra::default_children; the last page can't be deleted,
@@ -128,7 +128,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// `Container(width, height, child: CarouselSlider(items:` its children or the generated list, the controller
-/// (`_ffCarouselControllers`), `options: CarouselOptions(…)))` for a call written at `ind`: the initial page (at most
+/// (`_carouselControllers`), `options: CarouselOptions(…)))` for a call written at `ind`: the initial page (at most
 /// the last), the viewport fraction and enlarge factor as stored (`{}`: `0.5`, `0`), disableCenter and enlargeCenterPage
 /// from the switches, the loop, the axis, autoPlay, and with it (or its variable) its settings on one line, the replay
 /// switch written negated (0x422c80: `^ 16` on the boolean). Each setting with a ⚙ may be its variable.
@@ -160,7 +160,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     }
     let slider = Call::new("CarouselSlider")
         .arg_block(items)
-        .arg("carouselController", format!("_ffCarouselControllers['{}'] ??= CarouselSliderController()", n.id))
+        .arg("carouselController", format!("_carouselControllers['{}'] ??= CarouselSliderController()", n.id))
         .arg_call("options", options);
     let mut container = Call::new("Container");
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { container = container.arg("width", w); }
@@ -275,7 +275,7 @@ mod tests {
         assert!(c.vertical && !c.loop_items && c.center_items && c.auto_play && c.replay);
         assert_eq!((c.initial_index, c.viewport_fraction, c.shrink_factor, c.auto_play_duration_ms, c.auto_play_delay_ms), (9, 0.8, 0.0, 1200, 3000));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["child: CarouselSlider(", &format!("carouselController: _ffCarouselControllers['{id}'] ??= CarouselSliderController(),"), "initialPage: 2,", "viewportFraction: 0.8,",
+        for line in ["child: CarouselSlider(", &format!("carouselController: _carouselControllers['{id}'] ??= CarouselSliderController(),"), "initialPage: 2,", "viewportFraction: 0.8,",
             "disableCenter: false,", "enlargeCenterPage: false,", "enlargeFactor: 0,", "enableInfiniteScroll: false,", "scrollDirection: Axis.vertical,", "autoPlay: true,",
             "autoPlayAnimationDuration: Duration(milliseconds: 1200), autoPlayInterval: Duration(milliseconds: (1200 + 3000)), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: false,"] {
             assert!(code.contains(line), "{line}\n{code}");

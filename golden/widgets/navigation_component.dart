@@ -19,25 +19,25 @@ class PagesCard extends StatefulWidget {
 }
 
 class _PagesCardState extends State<PagesCard> {
-  final Map<String, FocusNode> _ffFocus = {};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, dynamic> _ffCarouselControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, dynamic> _carouselControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
-  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -54,7 +54,7 @@ class _PagesCardState extends State<PagesCard> {
               children: [
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                   PageView(
-                    controller: _ffPageControllers['7402'] ??= PageController(initialPage: 0),
+                    controller: _pageControllers['7402'] ??= PageController(initialPage: 0),
                     scrollDirection: Axis.horizontal,
                     children: [
                       Column(
@@ -83,11 +83,11 @@ class _PagesCardState extends State<PagesCard> {
                 ),
                 Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                   smooth_page_indicator.SmoothPageIndicator(
-                    controller: _ffPageControllers['7402'] ??= PageController(initialPage: 0),
+                    controller: _pageControllers['7402'] ??= PageController(initialPage: 0),
                     count: 3,
                     axisDirection: Axis.horizontal,
                     onDotClicked: (i) async {
-                      await _ffPageControllers['7402']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                      await _pageControllers['7402']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                       safeSetState(() {});
                     },
                     effect: smooth_page_indicator.SlideEffect(
@@ -127,7 +127,7 @@ class _PagesCardState extends State<PagesCard> {
                   fit: BoxFit.cover,
                 )),
               ],
-            carouselController: _ffCarouselControllers['7403'] ??= CarouselSliderController(),
+            carouselController: _carouselControllers['7403'] ??= CarouselSliderController(),
             options: CarouselOptions(
               initialPage: 1,
               viewportFraction: 0.5,

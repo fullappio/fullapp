@@ -489,7 +489,7 @@ fn custom_action_arguments_are_its_parameters() {
 
 /// A widget's value read by an action (T7 bench, second pass, 1 and 18: an action couldn't read what was typed in a
 /// TextField): `{{widget:<name>}}` names it (a new widget has no id yet), the reader writes its id, the files show the
-/// id and read back the same; the export reads the page's `_ffValues`, as a Widget State binding does; the preview too.
+/// id and read back the same; the export reads the page's `_values`, as a Widget State binding does; the preview too.
 #[test]
 fn actions_read_a_widgets_value() {
     let mut p = small_project();
@@ -513,12 +513,12 @@ fn actions_read_a_widgets_value() {
     let (back, warnings) = page_from_dart(&written, &p, Some(12)).unwrap();
     assert!(back == page && warnings.is_empty());
     assert_eq!(page_to_dart(&p, &back), written);
-    // The export: the value the TextField keeps in _ffValues, in a text, as a value and in a condition.
+    // The export: the value the TextField keeps in _values, in a text, as a value and in a condition.
     p.pages[0] = page.clone();
     let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-    let value = format!("(((_ffValues['{field}'] ?? ''))?.toString() ?? '')");
+    let value = format!("(((_values['{field}'] ?? ''))?.toString() ?? '')");
     assert!(code.contains(&format!("appState.userEmail = '${{{value}}}';")), "{code}");
-    assert!(code.contains(&format!("appState.volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
+    assert!(code.contains(&format!("appState.volume = ((((_values['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
     assert!(code.contains(&format!("if (({value} == null || '${{{value}}}'.isEmpty)) {{")), "{code}");
     assert!(code.contains(&format!("'Saved ${{{value}}}'")), "{code}");
     // The preview reads what was typed.

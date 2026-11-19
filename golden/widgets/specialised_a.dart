@@ -29,29 +29,29 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {'82041': ''};
-  final Map<String, FocusNode> _ffFocus = {'82041': FocusNode()};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, FullTimerController> _ffTimerControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {'82041': ''};
+  final Map<String, FocusNode> _focus = {'82041': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, FullTimerController> _timerControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -89,12 +89,12 @@ class _HomePageState extends State<HomePage> {
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
             CircularPercentIndicator(percent: (AppState().value).toDouble(), radius: (AppState().value) / 2, lineWidth: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, startAngle: AppState().value, center: Text(AppState().name, style: AppTheme.of(context).headlineSmall.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())), progressColor: AppState().tint, backgroundColor: AppState().tint),
             LinearPercentIndicator(percent: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, center: Text((AppState().count).toString(), style: AppTheme.of(context).headlineSmall), progressColor: AppState().tint, backgroundColor: AppState().tint, barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),
-            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8101'] ??= FullTimerController()),
-            FullTimer(initialTime: 90500, style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _ffTimerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _ffTimerControllers['8103'] ??= FullTimerController()),
+            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8101'] ??= FullTimerController()),
+            FullTimer(initialTime: 90500, style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _timerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                _ffTimerControllers['8101']?.start();
+                _timerControllers['8101']?.start();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -171,10 +171,10 @@ enableFeedback: true,
               showDuration: const Duration(milliseconds: 1500),
               child:
                 TextFormField(
-                  initialValue: (_ffValues['82041'] ?? '').toString(),
-                  focusNode: _ffFocus['82041'],
+                  initialValue: (_values['82041'] ?? '').toString(),
+                  focusNode: _focus['82041'],
                   onChanged: (v) async {
-safeSetState(() { _ffValues['82041'] = v; });
+safeSetState(() { _values['82041'] = v; });
 },
                   obscureText: false,
                   decoration: InputDecoration(

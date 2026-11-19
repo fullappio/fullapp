@@ -1,5 +1,5 @@
 //! Slider in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): Material's Slider (Slider.adaptive unless
-//! Platform Type is Android, as a new Slider is), its value kept in `_ffValues` (crate::widgets::value). Platform Type
+//! Platform Type is Android, as a new Slider is), its value kept in `_values` (crate::widgets::value). Platform Type
 //! stays drawn by right.rs, in the Platform section it shares with Switch and SwitchListTile.
 //!
 //! With Round Value (on for a new Slider) onChanged rounds the value, keeps it, then runs the actions; from a variable
@@ -120,7 +120,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     // From a variable (Initial Value's ⚙), the thumb starts there, then follows the value the page keeps.
-    let value = if p.bindings.contains_key("value") { format!("((_ffValues['{}'] as num?)?.toDouble() ?? {})", n.id, g.number(p, "value", p.value())) } else { value::double(g, n) };
+    let value = if p.bindings.contains_key("value") { format!("((_values['{}'] as num?)?.toDouble() ?? {})", n.id, g.number(p, "value", p.value())) } else { value::double(g, n) };
     let (min, max) = (g.number(p, "min", p.min()), g.number(p, "max", p.max()));
     let mut c = Call::new(if f.platform_android { "Slider" } else { "Slider.adaptive" }).one_line()
         .arg("min", format!("{min:.1}"))
@@ -144,7 +144,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c = if f.disabled {
         c.arg("onChanged", "null")
     } else if f.round_value && body.len() == 1 {
-        c.arg("onChanged", format!("(v) => safeSetState(() {{ _ffValues['{}'] = double.parse(v.toStringAsFixed({})); }})", n.id, f.decimals))
+        c.arg("onChanged", format!("(v) => safeSetState(() {{ _values['{}'] = double.parse(v.toStringAsFixed({})); }})", n.id, f.decimals))
     } else if f.round_value {
         // Rounded, kept, then the actions (round19/code/Slider.dart rounds `newValue` first).
         c.arg_callback("onChanged", head, std::iter::once(format!("v = double.parse(v.toStringAsFixed({}));", f.decimals)).chain(body).collect())
@@ -188,7 +188,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.value(), n.props.form().step, n.props.form().decimals), (2.5, Some(0.5), 1));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("Slider.adaptive(min: -5.0, max: 20.0, value: ((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 50, label: (((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5)).toStringAsFixed(1), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}),");
+        let expected = format!("Slider.adaptive(min: -5.0, max: 20.0, value: ((_values['{id}'] as num?)?.toDouble() ?? 2.5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 50, label: (((_values['{id}'] as num?)?.toDouble() ?? 2.5)).toStringAsFixed(1), onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}),");
         assert!(code.contains(&expected), "{code}");
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "disabled": true }) }).unwrap();
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("onChanged: null)"));
@@ -215,7 +215,7 @@ mod tests {
         let id = slider.id;
         let code = bug_code(vec![slider]);
         let changed = &code[code.find("onChanged: ").expect(&code)..];
-        assert!(changed.starts_with(&format!("onChanged: (v) async {{\nv = double.parse(v.toStringAsFixed(2));\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n")), "{code}");
+        assert!(changed.starts_with(&format!("onChanged: (v) async {{\nv = double.parse(v.toStringAsFixed(2));\nsafeSetState(() {{ _values['{id}'] = v; }});\n")), "{code}");
         assert!(changed.contains("Slid"), "{code}");
     }
 
@@ -227,7 +227,7 @@ mod tests {
         bind(&mut slider, "value");
         let id = slider.id;
         let code = bug_code(vec![slider]);
-        assert!(code.contains(&format!("value: ((_ffValues['{id}'] as num?)?.toDouble() ?? (AppState().value).toDouble()),")), "{code}");
+        assert!(code.contains(&format!("value: ((_values['{id}'] as num?)?.toDouble() ?? (AppState().value).toDouble()),")), "{code}");
     }
 
     /// With Step Size, the divisions come from the limits' variables when they have some (bug: from the panel's

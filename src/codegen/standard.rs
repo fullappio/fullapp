@@ -1,6 +1,5 @@
 //! The passes over the whole export (PLAN_CODE_PROPRE.md phases 4 and 6), run by `all_files` after every file is
-//! written (`finish`): the State classes' private fields lose their `_ff`
-//! (`_ffValues` → `_values`), the widgets of FullApp go to a file each and the helpers to a file by subject
+//! written (`finish`): the widgets of FullApp go to a file each and the helpers to a file by subject
 //! (lots 4f, 4g: `split_support`), and each Dart file keeps only the imports it uses (lot 4a). The custom code written for
 //! FlutterFlow's names says the standard ones (`custom_code`, called by crate::sources when it exports the code).
 //!
@@ -16,9 +15,6 @@ pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
     super::standard_state::finish(names, files);
     super::standard_theme::finish(project, files);
     super::standard_l10n::finish(project, files);
-    for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
-        file.text = rename_private_fields(names, &file.text);
-    }
     let written = split_support(names, files);
     prune_imports(files);
     drop_unused(files, &written);
@@ -157,19 +153,6 @@ pub(crate) fn rename_identifiers(src: &str, rename: impl Fn(&str) -> Option<Stri
         }
     }
     out
-}
-
-// ---------------------------------------------------------------- private fields
-
-/// `_ffValues` → `_values` (the table's `private_prefix`): the State classes' private fields and helpers.
-fn rename_private_fields(names: &Names, src: &str) -> String {
-    let old = Names::FLUTTERFLOW.private_prefix;
-    if !src.contains(old) { return src.to_string(); }
-    rename_identifiers(src, |word| {
-        let rest = word.strip_prefix(old)?;
-        let first = rest.chars().next().filter(|c| c.is_ascii_uppercase())?;
-        Some(format!("{}{}{}", names.private_prefix, first.to_ascii_lowercase(), &rest[1..]))
-    })
 }
 
 // ---------------------------------------------------------------- the custom code
@@ -954,10 +937,10 @@ mod tests {
 
     #[test]
     fn identifiers_are_renamed_in_code_only() {
-        let src = "final _ffValues = {}; // _ffValues\nText('_ffValues ${_ffValues[1]} $_ffFocus', r'$_ffValues');\n";
-        let out = rename_private_fields(&Names::STANDARD, src);
-        assert_eq!(out, "final _values = {}; // _ffValues\nText('_ffValues ${_values[1]} $_focus', r'$_ffValues');\n");
-        assert_eq!(rename_private_fields(&Names::STANDARD, "'''a ${b('}')} c''' _ffX"), "'''a ${b('}')} c''' _x");
+        let src = "final _a = {}; // _a\nText('_a ${_a[1]} $_a', r'$_a');\n";
+        let out = rename_identifiers(src, |w| (w == "_a").then(|| "_b".to_string()));
+        assert_eq!(out, "final _b = {}; // _a\nText('_a ${_b[1]} $_b', r'$_a');\n");
+        assert_eq!(rename_identifiers("'''a ${b('}')} c''' _a", |w| (w == "_a").then(|| "_b".to_string())), "'''a ${b('}')} c''' _b");
     }
 
     /// Custom code written with FlutterFlow's names says the standard ones; strings and comments are kept.

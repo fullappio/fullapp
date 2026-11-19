@@ -6,7 +6,7 @@
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): Card Padding (cardPadding) and the ⚙ of Card Display Count, Swipe Threshold, Max
 //! Angle and the Back Card Offset are exported (they were shown and saved only); the Swipeable Stack actions reach the
-//! stack's controller (`_ffSwipeableStackControllers`; they were exported as comments).
+//! stack's controller (`_swipeableStackControllers`; they were exported as comments).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -95,7 +95,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         c = c.inline(format!("cardPadding: {}", crate::codegen::edge(&pad)));
     }
     // The Swipeable Stack actions' controller (actions::controller_fields).
-    c.inline(format!("controller: _ffSwipeableStackControllers['{}'] ??= {swipeable_stack_controller}()", n.id, swipeable_stack_controller = g.names.swipeable_stack_controller))
+    c.inline(format!("controller: _swipeableStackControllers['{}'] ??= {swipeable_stack_controller}()", n.id, swipeable_stack_controller = g.names.swipeable_stack_controller))
         .inline("children:")
         .open()
         .children(cards)
@@ -218,7 +218,7 @@ mod tests {
             "backCardOffsetY": -6, "cardPadding": [1, 2, 3, 4], "activePage": 2 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 5, nextCardScale: 0.75, maxAngle: 15.0, threshold: 0.25, backCardOffset: const Offset(2.0, -6.0), \
-            cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), controller: _ffSwipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")), "{code}");
+            cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), controller: _swipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")), "{code}");
         let spec = &p.pages[0].root.find(id).unwrap().props.spec;
         assert_eq!((spec.get("direction").map(String::as_str), spec.get("card_pad").map(String::as_str), spec.get("active_page").map(String::as_str)), (Some("Vertical"), Some("1,2,3,4"), Some("2")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -227,7 +227,7 @@ mod tests {
         set(&mut p, json!({ "loop": null, "direction": null, "displayCount": null, "nextCardScale": null, "threshold": null, "maxAngle": null, "backCardOffsetX": null, "backCardOffsetY": null })).unwrap();
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, \
             backCardOffset: const Offset(0.0, 40.0), cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), \
-            controller: _ffSwipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")));
+            controller: _swipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
         assert!(e.contains("\"direction\" is one of all, horizontal, vertical"), "{e}");
     }
@@ -252,8 +252,8 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("displayCount: (AppState().value).round(), nextCardScale: 0.90, maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), \
             backCardOffset: Offset(0.0, (AppState().value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
-            controller: _ffSwipeableStackControllers['7731'] ??= FullSwipeableStackController(), children:"), "{code}");
-        for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_ffSwipeableStackControllers['7731']?.{method}();")), "{code}"); }
+            controller: _swipeableStackControllers['7731'] ??= FullSwipeableStackController(), children:"), "{code}");
+        for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_swipeableStackControllers['7731']?.{method}();")), "{code}"); }
         assert!(!code.contains("needs its online service"), "{code}");
     }
 

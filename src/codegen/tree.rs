@@ -64,7 +64,7 @@ pub(crate) struct Gen<'a> {
 /// with the page (scrollableInitStateCode 0x496a74 / scrollableDisposeCode 0x496990; the
 /// page's PrimaryScrollController is only used when an app bar needs it, not modelled).
 pub(crate) fn scroll_controller(id: u64) -> String {
-    format!("_ffScrollControllers['{id}'] ??= ScrollController()")
+    format!("_scrollControllers['{id}'] ??= ScrollController()")
 }
 
 impl<'a> Gen<'a> {
@@ -380,11 +380,11 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// The body of a callback (`variable` set to the new value, kept in `_ffValues`; the actions of `triggers`, On
+    /// The body of a callback (`variable` set to the new value, kept in `_values`; the actions of `triggers`, On
     /// Toggled On / Off under their test), written at the margin on a generator of its own.
     pub(crate) fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
         let mut g=self.child();
-        if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _ffValues['{}'] = {variable}; }});",n.id));}
+        if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _values['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
             let conditional=match flow.trigger {Trigger::OnToggledOn=>Some(format!("{variable} == true")),Trigger::OnToggledOff=>Some(format!("{variable} == false")),_=>None};
             if let Some(condition)=conditional.as_ref(){g.line(0,&format!("if ({condition}) {{"));}
@@ -399,7 +399,7 @@ impl<'a> Gen<'a> {
     fn widget_callbacks(&self,n:&Node,code:&str)->String {
         let mut code=code.to_string();
         for variable in ["v","val","c"] {
-            let old=format!("({variable}) => safeSetState(() {{ _ffValues['{}'] = {variable}; }})",n.id);
+            let old=format!("({variable}) => safeSetState(() {{ _values['{}'] = {variable}; }})",n.id);
             if code.contains(&old) {
                 let body=self.callback_body(n,&[Trigger::OnChanged,Trigger::OnSelected,Trigger::OnToggledOn,Trigger::OnToggledOff],variable);
                 code=code.replace(&old,&format!("({variable}) async {{\n{body}}}"));

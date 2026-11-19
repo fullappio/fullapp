@@ -33,7 +33,7 @@ pub const KINDS: &[&str] = &[
 
 const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user"];
 
-/// The text form fields (cleared and set through their key and the page's `_ffValues`).
+/// The text form fields (cleared and set through their key and the page's `_values`).
 const TEXT_FIELDS: &[Kind] = &[Kind::TextField, Kind::PinCode];
 
 // ---------------------------------------------------------------- values
@@ -352,7 +352,7 @@ mod tests {
         assert!(!source.contains("needs its online service set up"), "the comment fallback is back");
         // Every page's code holds the form actions' writes.
         let actions_page = crate::codegen::page_file(&p, p.page(9500).unwrap()).text;
-        for expected in ["_ffValues['9401'] = ''; _ffValues['9401#']", "_ffValues['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_ffValues['9401#'] ?? 0}')", "animateTab('9403', 1);", "key: tabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: walkthroughKey('9501'), child:", ":${backendRefreshes['9405'] ?? 0}'"] {
+        for expected in ["_values['9401'] = ''; _values['9401#']", "_values['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_values['9401#'] ?? 0}')", "animateTab('9403', 1);", "key: tabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: walkthroughKey('9501'), child:", ":${backendRefreshes['9405'] ?? 0}'"] {
             assert!(actions_page.contains(expected), "{expected} missing");
         }
     }

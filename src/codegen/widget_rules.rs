@@ -15,7 +15,7 @@
 //!    `widget.x` becomes `x`.
 //! 4. **Big builds cut into named widgets** (`split_builds`, see there).
 //!
-//! The generator writes the private fields `_ff…` here (`standard::finish` renames them later), and the app state as
+//! The generator writes the private fields as they are exported (`_values`, `_focus`…), and the app state as
 //! `AppState()` (`standard_state` turns each build's reads into `context.select` later, in every build of the file).
 
 use super::dart_tokens::tokens;
@@ -80,25 +80,25 @@ fn bare(text: &str, name: &str) -> bool {
 
 /// Rule 1: the State fields, the listener and the Scaffold's key the code doesn't use.
 fn unused_state(n: &Names, mut text: String) -> String {
-    let field = regex::Regex::new(r"(?m)^  final Map<String, .*> (_ff[A-Za-z]+) = \{.*\};\n").unwrap();
+    let field = regex::Regex::new(r"(?m)^  final Map<String, .*> (_[a-z][A-Za-z]+) = \{.*\};\n").unwrap();
     let fields: Vec<(String, String)> = field.captures_iter(&text).map(|c| (c[0].to_string(), c[1].to_string())).collect();
     for (line, name) in fields {
         let mut without = text.replacen(&line, "", 1);
         let dispose = regex::Regex::new(&format!(r"(?m)^    for \(final \w+ in {name}\.values\) \{{ .* \}}\n")).unwrap();
         without = dispose.replace_all(&without, "").into_owned();
-        for listener in [format!("    for (final node in {name}.values) {{ node.addListener(_ffVariableChanged); }}\n"), format!(" for (final node in {name}.values) {{ node.addListener(_ffVariableChanged); }}")] {
+        for listener in [format!("    for (final node in {name}.values) {{ node.addListener(_variableChanged); }}\n"), format!(" for (final node in {name}.values) {{ node.addListener(_variableChanged); }}")] {
             without = without.replace(&listener, "");
         }
         if !says(&without, &name) { text = without; }
     }
     // The variable services' listener: kept when the code reads them or a focus node calls it.
     let services = n.variable_services;
-    let add = [format!("    {services}.addListener(_ffVariableChanged);\n"), format!(" {services}.addListener(_ffVariableChanged);")];
-    let remove = format!("    {services}.removeListener(_ffVariableChanged);\n");
-    let method = "  void _ffVariableChanged() { if (mounted) setState(() {}); }\n";
+    let add = [format!("    {services}.addListener(_variableChanged);\n"), format!(" {services}.addListener(_variableChanged);")];
+    let remove = format!("    {services}.removeListener(_variableChanged);\n");
+    let method = "  void _variableChanged() { if (mounted) setState(() {}); }\n";
     let mut without = text.replace(&remove, "").replacen(method, "", 1);
     for a in &add { without = without.replace(a.as_str(), ""); }
-    if !says(&without, services) && !says(&without, "_ffVariableChanged") { text = without; }
+    if !says(&without, services) && !says(&without, "_variableChanged") { text = without; }
     // The Scaffold's key, when no action opens or closes a drawer.
     let key_field = "  final scaffoldKey = GlobalKey<ScaffoldState>();\n";
     let key_use = "        key: scaffoldKey,\n";
@@ -464,7 +464,7 @@ fn split_builds(class: &str, root: &Node, state: &[String], text: String) -> Str
 mod tests {
     use super::*;
 
-    const PAGE: &str = "class P extends StatefulWidget {\n  const P({super.key, this.title});\n  final String? title;\n\n  static String routeName = 'P';\n\n  @override\n  State<P> createState() => _PState();\n}\n\nclass _PState extends State<P> {\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n  final Map<String, FocusNode> _ffFocus = {};\n  final Map<String, ScrollController> _ffScrollControllers = {};\n  void _ffVariableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    variableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.dispose(); }\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() {\n    super.initState();\n    variableServices.addListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }\n    SchedulerBinding.instance.addPostFrameCallback((_) async {\n    });\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n        key: scaffoldKey,\n        body: Text(widget.title ?? ''),\n    );\n  }\n}\n";
+    const PAGE: &str = "class P extends StatefulWidget {\n  const P({super.key, this.title});\n  final String? title;\n\n  static String routeName = 'P';\n\n  @override\n  State<P> createState() => _PState();\n}\n\nclass _PState extends State<P> {\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n  final Map<String, FocusNode> _focus = {};\n  final Map<String, ScrollController> _scrollControllers = {};\n  void _variableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    variableServices.removeListener(_variableChanged);\n    for (final node in _focus.values) { node.dispose(); }\n    for (final controller in _scrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() {\n    super.initState();\n    variableServices.addListener(_variableChanged);\n    for (final node in _focus.values) { node.addListener(_variableChanged); }\n    SchedulerBinding.instance.addPostFrameCallback((_) async {\n    });\n  }\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n        key: scaffoldKey,\n        body: Text(widget.title ?? ''),\n    );\n  }\n}\n";
 
     #[test]
     fn widget_x_is_x_in_the_code_only() {
@@ -479,9 +479,9 @@ mod tests {
 
     #[test]
     fn a_page_with_state_keeps_it_and_only_what_it_uses() {
-        let page = PAGE.replace("body: Text(widget.title ?? '')", "body: ListView(controller: _ffScrollControllers['3'] ??= ScrollController(), children: [Text(widget.title ?? '')]), onTap: () { periodicTimers['tick'] = InstantTimer.periodic(duration: d, callback: (t) async {}); }");
+        let page = PAGE.replace("body: Text(widget.title ?? '')", "body: ListView(controller: _scrollControllers['3'] ??= ScrollController(), children: [Text(widget.title ?? '')]), onTap: () { periodicTimers['tick'] = InstantTimer.periodic(duration: d, callback: (t) async {}); }");
         let out = apply("P", &Node::new(Kind::Column), &[], page);
-        assert!(out.contains("class _PState extends State<P> {\n  final Map<String, ScrollController> _ffScrollControllers = {};\n\n  @override\n  void dispose() {\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    periodicTimers['tick']?.cancel();\n    super.dispose();\n  }\n\n  @override\n  Widget build"), "{out}");
+        assert!(out.contains("class _PState extends State<P> {\n  final Map<String, ScrollController> _scrollControllers = {};\n\n  @override\n  void dispose() {\n    for (final controller in _scrollControllers.values) { controller.dispose(); }\n    periodicTimers['tick']?.cancel();\n    super.dispose();\n  }\n\n  @override\n  Widget build"), "{out}");
         assert!(out.contains("Text(widget.title ?? '')"));
     }
 }

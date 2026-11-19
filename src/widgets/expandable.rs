@@ -2,7 +2,7 @@
 //!
 //! An Expandable is exported as the original does (round19/code/Expandable.dart): a Container of its width, height
 //! and background holding the expandable package's ExpandableNotifier, its ExpandableController kept in the page
-//! state (`_ffExpandableControllers`, crate::variable_sources, Initially Expanded its initialExpanded), around an
+//! state (`_expandableControllers`, crate::variable_sources, Initially Expanded its initialExpanded), around an
 //! ExpandablePanel: its header's text as the header (in Title Medium), an empty collapsed view, its children as the
 //! expanded view (a Column), and ExpandableThemeData with Tap Header to Toggle, Tap Body to Expand / Collapse, the
 //! header alignment, Has Icon, the Collapsed / Expanded Icon, Icon Size and Icon Color, each maybe its variable. Its
@@ -92,7 +92,7 @@ fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// The page state's map of the Expandables' controllers (Toggle Expandable reaches one by the widget's id).
 pub fn controller(id: impl std::fmt::Display) -> String {
-    format!("_ffExpandableControllers['{id}']")
+    format!("_expandableControllers['{id}']")
 }
 
 /// The header's text settings: Title Medium as a new Expandable's, else an import's (spec "header_style", "header_size",
@@ -266,14 +266,14 @@ mod tests {
         assert_eq!(n.props.text(), "More");
         assert_eq!((n.props.spec["view"].as_str(), n.props.spec["header_align"].as_str(), n.props.spec["icon_color"].as_str()), ("Expanded", "Start", "#e53935ff"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let controller = format!("controller: _ffExpandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");
+        let controller = format!("controller: _expandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");
         for line in ["color: AppTheme.of(context).primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
             "header: Text('More', style: AppTheme.of(context).titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
             "children: <Widget>[", "Text('Hello World',", "theme: ExpandableThemeData(", "tapHeaderToExpand: false,", "tapBodyToExpand: true,", "tapBodyToCollapse: true,",
             "headerAlignment: ExpandablePanelHeaderAlignment.top,", "hasIcon: false,", "expandIcon: Icons.add,", "collapseIcon: Icons.remove,", "iconSize: 20.0,", "iconColor: Color(0xFFE53935),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
-        assert!(code.contains("final Map<String, ExpandableController> _ffExpandableControllers = {};") && crate::codegen::pubspec(&p).text.contains("expandable: 5.0.1"), "{code}");
+        assert!(code.contains("final Map<String, ExpandableController> _expandableControllers = {};") && crate::codegen::pubspec(&p).text.contains("expandable: 5.0.1"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["title"], &view["props"]["expandedAlignment"], &view["props"]["iconColor"], &view["props"]["iconSize"]),
             (&json!("More"), &json!("start"), &json!("#E53935"), &json!(20)));
@@ -312,7 +312,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["width: 240.0,", "ExpandableController(initialExpanded: AppState().flag),", "tapBodyToExpand: AppState().flag,", "hasIcon: AppState().flag,",
             "expandIcon: AppState().glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (AppState().value).toDouble(),", "controller: null,",
-            &format!("_ffExpandableControllers['{id}']?.toggle();")] {
+            &format!("_expandableControllers['{id}']?.toggle();")] {
             assert!(code.contains(line), "{line}\n{code}");
         }
     }

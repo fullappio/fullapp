@@ -7,10 +7,10 @@
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Path, Width and Height are exported (they were shown and saved only), and
 //! an emptied Width or Height is left out (it was written 0.0). A Rive's animations are its controllers (kept by widget
-//! id in `_ffRiveControllers`): Animation Type picks OneShotAnimation (Once) or SimpleAnimation (Loop), Auto Animate
+//! id in `_riveControllers`): Animation Type picks OneShotAnimation (Once) or SimpleAnimation (Loop), Auto Animate
 //! (and its ⚙) their autoplay (both were shown and saved only; RiveAnimation always played its animations); the Rive
 //! Animation action plays or pauses them. A Lottie a Lottie Animation action targets is in FullLottieAnimation, whose
-//! controller (`_ffLottieControllers`) the action drives (the actions were exported as comments).
+//! controller (`_lottieControllers`) the action drives (the actions were exported as comments).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{from, spec_prop, spec_size_prop, spec_value, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -223,7 +223,7 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     let c = c.arg("controller", "animation").arg("onLoaded", "onLoaded");
     Call::new(g.names.lottie_animation)
         .one_line()
-        .arg("controller", format!("_ffLottieControllers['{}'] ??= {lottie_controller}()", n.id, lottie_controller = g.names.lottie_controller))
+        .arg("controller", format!("_lottieControllers['{}'] ??= {lottie_controller}()", n.id, lottie_controller = g.names.lottie_controller))
         .arg("animate", g.spec_on(p, k, "auto"))
         .arg("repeat", (ws::text(p, k, "type") == "Loop").to_string())
         .arg("builder", format!("(animation, onLoaded) => {}", c.flat()))
@@ -248,7 +248,7 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
         let controller = if ws::text(p, k, "type") == "Loop" { "SimpleAnimation" } else { "OneShotAnimation" };
         let autoplay = g.spec_on(p, k, "auto");
         let controllers: Vec<String> = animations.iter().map(|a| format!("{controller}({a}, autoplay: {autoplay})")).collect();
-        rive = rive.arg("controllers", format!("_ffRiveControllers['{}'] ??= [{}]", n.id, controllers.join(", ")));
+        rive = rive.arg("controllers", format!("_riveControllers['{}'] ??= [{}]", n.id, controllers.join(", ")));
     }
     let mut c = Call::new("Container").one_line();
     for (key, name) in [("w", "width"), ("h", "height")] {
@@ -390,7 +390,7 @@ mod tests {
             "animationWidth": "inf", "animationHeight": 90, "fit": "fitWidth", "previewAnimations": true })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("Container(width: double.infinity, height: 90.0, child: RiveAnimation.asset('assets/hero.riv', artboard: 'Hero', fit: BoxFit.fitWidth, \
-            controllers: _ffRiveControllers['{id}'] ??= [SimpleAnimation('Intro', autoplay: true), SimpleAnimation('Idle', autoplay: true)])),")), "{code}");
+            controllers: _riveControllers['{id}'] ??= [SimpleAnimation('Intro', autoplay: true), SimpleAnimation('Idle', autoplay: true)])),")), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("animations").map(String::as_str), stored.spec.get("type").map(String::as_str)), (Some("Intro, Idle"), Some("Loop")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -453,11 +453,11 @@ mod tests {
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause")] });
         p.pages[0].root.children = vec![once, looping, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("controllers: _ffRiveControllers['7701'] ??= [OneShotAnimation('Main Loop', autoplay: false)])"), "{code}");
-        assert!(code.contains("controllers: _ffRiveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: AppState().flag), SimpleAnimation('Run', autoplay: AppState().flag)])"), "{code}");
-        assert!(code.contains("final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};"), "{code}");
-        assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = true; }"), "{code}");
-        assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = false; }"), "{code}");
+        assert!(code.contains("controllers: _riveControllers['7701'] ??= [OneShotAnimation('Main Loop', autoplay: false)])"), "{code}");
+        assert!(code.contains("controllers: _riveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: AppState().flag), SimpleAnimation('Run', autoplay: AppState().flag)])"), "{code}");
+        assert!(code.contains("final Map<String, List<RiveAnimationController>> _riveControllers = {};"), "{code}");
+        assert!(code.contains("for (final controller in _riveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = true; }"), "{code}");
+        assert!(code.contains("for (final controller in _riveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = false; }"), "{code}");
         assert!(!code.contains("needs its online service"), "{code}");
     }
 
@@ -477,12 +477,12 @@ mod tests {
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause"), action("Stop")] });
         p.pages[0].root.children = vec![lottie, Node::new(Kind::LottieAnimation), button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullLottieAnimation(controller: _ffLottieControllers['7711'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => \
+        assert!(code.contains("FullLottieAnimation(controller: _lottieControllers['7711'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => \
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),"), "{code}");
         // The Lottie no action targets stays as it was.
         assert!(code.contains("            Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),"), "{code}");
-        for method in ["play", "pause", "stop"] { assert!(code.contains(&format!("_ffLottieControllers['7711']?.{method}();")), "{code}"); }
-        assert!(code.contains("final Map<String, FullLottieController> _ffLottieControllers = {};"), "{code}");
+        for method in ["play", "pause", "stop"] { assert!(code.contains(&format!("_lottieControllers['7711']?.{method}();")), "{code}"); }
+        assert!(code.contains("final Map<String, FullLottieController> _lottieControllers = {};"), "{code}");
         assert!(crate::codegen::widgets_file(&p).text.contains("class FullLottieController {"));
     }
 }

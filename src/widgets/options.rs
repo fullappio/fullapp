@@ -2,7 +2,7 @@
 //! RadioButton, ChoiceChips and CheckboxGroup (crate::widgets::drop_down, radio_button, choice_chips,
 //! checkbox_group). Their options are written in "Define Options" (each "Option N ⚙ 文A" with ×, then "Add Option")
 //! or come from a list variable, set by the ⚙ beside the section's title (binding "options"); the page keeps the
-//! selected value in `_ffValues`, and onChanged runs the On Selected actions.
+//! selected value in `_values`, and onChanged runs the On Selected actions.
 
 use super::panel::PanelCtx;
 use super::{from, PropSpec, PropType};
@@ -29,7 +29,7 @@ pub(super) fn written(g: &Gen, p: &WidgetProps) -> Vec<String> {
     p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
 }
 
-/// onChanged keeping the selected value in `_ffValues` then running the On Selected actions (and the On Changed
+/// onChanged keeping the selected value in `_values` then running the On Selected actions (and the On Changed
 /// ones), as `Arg::Callback`: its head and its body at the margin (`Gen::callback_body`).
 pub(super) fn on_changed(g: &Gen, n: &Node) -> (String, Vec<String>) {
     let body = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "val");

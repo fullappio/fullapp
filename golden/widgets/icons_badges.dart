@@ -55,15 +55,15 @@
             ),
             IconButton(
               onPressed: () async {
-                safeSetState(() { _ffValues['9005'] = !(_ffValues['9005'] as bool? ?? true); });
+                safeSetState(() { _values['9005'] = !(_values['9005'] as bool? ?? true); });
               },
-              icon: (_ffValues['9005'] as bool? ?? true) ? Icon(Icons.star, color: AppTheme.of(context).primary, size: 30.0) : Icon(Icons.star_border, color: AppTheme.of(context).secondaryText, size: 30.0),
+              icon: (_values['9005'] as bool? ?? true) ? Icon(Icons.star, color: AppTheme.of(context).primary, size: 30.0) : Icon(Icons.star_border, color: AppTheme.of(context).secondaryText, size: 30.0),
             ),
             IconButton(
               onPressed: () async {
-                safeSetState(() { _ffValues['9006'] = !(_ffValues['9006'] as bool? ?? false); });
+                safeSetState(() { _values['9006'] = !(_values['9006'] as bool? ?? false); });
               },
-              icon: (_ffValues['9006'] as bool? ?? false) ? Icon(Icons.check_box, color: AppTheme.of(context).primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: AppState().tint, size: (AppState().value).toDouble()),
+              icon: (_values['9006'] as bool? ?? false) ? Icon(Icons.check_box, color: AppTheme.of(context).primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: AppState().tint, size: (AppState().value).toDouble()),
             ),
             badges.Badge(
               badgeContent: Text((AppState().value).toString(), style: AppTheme.of(context).bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)),

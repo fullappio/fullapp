@@ -28,31 +28,31 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
-  final Map<String, FocusNode> _ffFocus = {};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, dynamic> _ffCarouselControllers = {};
-  final Map<String, ExpandableController> _ffExpandableControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {};
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, dynamic> _carouselControllers = {};
+  final Map<String, ExpandableController> _expandableControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
-    for (final controller in _ffExpandableControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
+    for (final controller in _expandableControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -91,7 +91,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7001'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7001'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -123,11 +123,11 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7001'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7001'] ??= PageController(initialPage: 0),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7001']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7001']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.SlideEffect(
@@ -153,7 +153,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 12.0, 16.0), child:
                       PageView(
-                        controller: _ffPageControllers['7002'] ??= PageController(initialPage: 2),
+                        controller: _pageControllers['7002'] ??= PageController(initialPage: 2),
                         onPageChanged: (_) => safeSetState(() {}),
                         scrollDirection: Axis.vertical,
                         physics: const NeverScrollableScrollPhysics(),
@@ -204,13 +204,13 @@ padEnds: false,
                 child: Stack(
                   children: [
                     PageView(onPageChanged: (value) async {
-safeSetState(() { _ffValues['7003'] = value; });
+safeSetState(() { _values['7003'] = value; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Swiped'), duration: Duration(milliseconds: 4000)),
 );
 },
-                      controller: _ffPageControllers['7003'] ??= PageController(initialPage: 0),
+                      controller: _pageControllers['7003'] ??= PageController(initialPage: 0),
                       scrollDirection: Axis.horizontal,
                       children: [
                         Column(
@@ -238,11 +238,11 @@ ScaffoldMessenger.of(context).showSnackBar(
                     ),
                     Align(alignment: AlignmentDirectional(-1.0, -1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(2.0, 4.0, 6.0, 8.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7003'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7003'] ??= PageController(initialPage: 0),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7003']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7003']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.ExpandingDotsEffect(
@@ -269,9 +269,9 @@ ScaffoldMessenger.of(context).showSnackBar(
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(onPageChanged: (value) async {
-safeSetState(() { _ffValues['7004'] = value; });
+safeSetState(() { _values['7004'] = value; });
 },
-                        controller: _ffPageControllers['7004'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7004'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.vertical,
                         children: [
                           Column(
@@ -300,11 +300,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7004'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7004'] ??= PageController(initialPage: 0),
                         count: 3,
                         axisDirection: Axis.vertical,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7004']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7004']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.SlideEffect(
@@ -330,7 +330,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
+                        controller: _pageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -359,11 +359,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
+                        controller: _pageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7005']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7005']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: (AppState().value) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill),
@@ -381,7 +381,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7006'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7006'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -401,7 +401,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                                   children: [
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                                       PageView(
-                                        controller: _ffPageControllers['7007'] ??= PageController(initialPage: 0),
+                                        controller: _pageControllers['7007'] ??= PageController(initialPage: 0),
                                         scrollDirection: Axis.horizontal,
                                         children: [
                                           Column(
@@ -430,11 +430,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                                     ),
                                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                                       smooth_page_indicator.SmoothPageIndicator(
-                                        controller: _ffPageControllers['7007'] ??= PageController(initialPage: 0),
+                                        controller: _pageControllers['7007'] ??= PageController(initialPage: 0),
                                         count: 3,
                                         axisDirection: Axis.horizontal,
                                         onDotClicked: (i) async {
-                                          await _ffPageControllers['7007']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                                          await _pageControllers['7007']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                                           safeSetState(() {});
                                         },
                                         effect: smooth_page_indicator.SlideEffect(
@@ -465,11 +465,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7006'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7006'] ??= PageController(initialPage: 0),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7006']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7006']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.SlideEffect(
@@ -495,7 +495,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7008'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7008'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
                         children: [
                         ],
@@ -503,11 +503,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7008'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7008'] ??= PageController(initialPage: 0),
                         count: 0,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7008']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7008']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.SlideEffect(
@@ -533,7 +533,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7009'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7009'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
                         children:
                           (() {
@@ -556,11 +556,11 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7009'] ??= PageController(initialPage: 0),
+                        controller: _pageControllers['7009'] ??= PageController(initialPage: 0),
                         count: (((AppState().items) as List? ?? const [])).length,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
-                          await _ffPageControllers['7009']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
+                          await _pageControllers['7009']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
                         effect: smooth_page_indicator.SlideEffect(
@@ -600,7 +600,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                       fit: BoxFit.cover,
                     )),
                   ],
-                carouselController: _ffCarouselControllers['7101'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7101'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
                   viewportFraction: 0.5,
@@ -635,7 +635,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                       fit: BoxFit.cover,
                     )),
                   ],
-                carouselController: _ffCarouselControllers['7102'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7102'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 2,
                   viewportFraction: 0.8,
@@ -672,7 +672,7 @@ disableGesture: true,
                       fit: BoxFit.cover,
                     )),
                   ],
-                carouselController: _ffCarouselControllers['7103'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7103'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
                   viewportFraction: 0.5,
@@ -708,7 +708,7 @@ disableGesture: true,
                       fit: BoxFit.cover,
                     )),
                   ],
-                carouselController: _ffCarouselControllers['7104'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7104'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
                   viewportFraction: 0.5,
@@ -744,7 +744,7 @@ disableGesture: true,
                       fit: BoxFit.cover,
                     )),
                   ],
-                carouselController: _ffCarouselControllers['7105'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7105'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
                   viewportFraction: (AppState().value).toDouble(),
@@ -777,7 +777,7 @@ disableGesture: true,
                       ].first;
                     });
                   })(),
-                carouselController: _ffCarouselControllers['7106'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7106'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 0,
                   viewportFraction: 0.5,
@@ -795,7 +795,7 @@ disableGesture: true,
                 items:
                   [
                   ],
-                carouselController: _ffCarouselControllers['7107'] ??= CarouselSliderController(),
+                carouselController: _carouselControllers['7107'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 0,
                   viewportFraction: 0.5,
@@ -810,7 +810,7 @@ disableGesture: true,
             ),
             Expanded(flex: 1, child:
               ExpandableNotifier(
-                controller: _ffExpandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
+                controller: _expandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
                 child: ExpandablePanel(
                   header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
                   collapsed: Container(),
@@ -837,7 +837,7 @@ disableGesture: true,
                 height: 120.0,
                 color: AppTheme.of(context).primary,
                 child: ExpandableNotifier(
-                  controller: _ffExpandableControllers['7202'] ??= ExpandableController(initialExpanded: true),
+                  controller: _expandableControllers['7202'] ??= ExpandableController(initialExpanded: true),
                   child: ExpandablePanel(
                     header: Text('It\'s here', style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),
@@ -875,7 +875,7 @@ maintainState: true,
             ),
             Expanded(flex: 1, child:
               ExpandableNotifier(
-                controller: _ffExpandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
+                controller: _expandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
                 child: ExpandablePanel(
                   header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
                   collapsed: Container(),
@@ -904,7 +904,7 @@ maintainState: true,
                 width: (AppState().value).toDouble(),
                 color: AppState().tint,
                 child: ExpandableNotifier(
-                  controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: AppState().flag),
+                  controller: _expandableControllers['7204'] ??= ExpandableController(initialExpanded: AppState().flag),
                   child: ExpandablePanel(
                     header: Text(AppState().name, style: AppTheme.of(context).titleMedium),
                     collapsed: Container(),

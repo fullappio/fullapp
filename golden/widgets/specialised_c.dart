@@ -27,29 +27,29 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, FocusNode> _ffFocus = {};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, FullLottieController> _ffLottieControllers = {};
-  final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, FullLottieController> _lottieControllers = {};
+  final Map<String, List<RiveAnimationController>> _riveControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -125,9 +125,9 @@ class _HomePageState extends State<HomePage> {
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'it\'s', width: 200.0, height: 200.0, color: Color(0xFF123456), backgroundColor: AppTheme.of(context).primary, drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: Colors.black, backgroundColor: Colors.transparent, drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: AppState().tint, backgroundColor: AppState().tint, drawText: AppState().flag),
-            FullLottieAnimation(controller: _ffLottieControllers['9051'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
-            FullLottieAnimation(controller: _ffLottieControllers['9052'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.asset('assets/lottie/hello.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
-            FullLottieAnimation(controller: _ffLottieControllers['9053'] ??= FullLottieController(), animate: true, repeat: false, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.cover, animate: true, repeat: false, frameRate: FrameRate(30.0), controller: animation, onLoaded: onLoaded)),
+            FullLottieAnimation(controller: _lottieControllers['9051'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
+            FullLottieAnimation(controller: _lottieControllers['9052'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.asset('assets/lottie/hello.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
+            FullLottieAnimation(controller: _lottieControllers['9053'] ??= FullLottieController(), animate: true, repeat: false, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.cover, animate: true, repeat: false, frameRate: FrameRate(30.0), controller: animation, onLoaded: onLoaded)),
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: false, frameRate: FrameRate(24.5)),
             Lottie.network(AppState().name, width: 200.0, height: 200.0, fit: BoxFit.contain, animate: AppState().flag),
             Lottie.network('https://example.com/old.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
@@ -138,25 +138,25 @@ class _HomePageState extends State<HomePage> {
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.fitHeight, animate: true),
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.none, animate: true),
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.scaleDown, animate: true),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['9071'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.asset('assets/rive/hero.riv', artboard: 'Second', fit: BoxFit.cover, controllers: _ffRiveControllers['9072'] ??= [OneShotAnimation('Intro', autoplay: true), OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9071'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.asset('assets/rive/hero.riv', artboard: 'Second', fit: BoxFit.cover, controllers: _riveControllers['9072'] ??= [OneShotAnimation('Intro', autoplay: true), OneShotAnimation('Main Loop', autoplay: true)])),
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', fit: BoxFit.cover)),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'Board 2', fit: BoxFit.cover, controllers: _ffRiveControllers['9074'] ??= [OneShotAnimation('It\'s on', autoplay: true), OneShotAnimation('Idle', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://example.com/old.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['9075'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: MediaQuery.sizeOf(context).width * 0.60, height: double.infinity, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['9076'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['9077'] ??= [SimpleAnimation('Main Loop', autoplay: false)])),
-            Container(width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), child: RiveAnimation.network(AppState().name, artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['9078'] ??= [OneShotAnimation('Main Loop', autoplay: AppState().flag)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fill, controllers: _ffRiveControllers['9079'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.contain, controllers: _ffRiveControllers['9080'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fitWidth, controllers: _ffRiveControllers['9081'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fitHeight, controllers: _ffRiveControllers['9082'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.none, controllers: _ffRiveControllers['9083'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
-            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.scaleDown, controllers: _ffRiveControllers['9084'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'Board 2', fit: BoxFit.cover, controllers: _riveControllers['9074'] ??= [OneShotAnimation('It\'s on', autoplay: true), OneShotAnimation('Idle', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://example.com/old.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9075'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: MediaQuery.sizeOf(context).width * 0.60, height: double.infinity, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9076'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9077'] ??= [SimpleAnimation('Main Loop', autoplay: false)])),
+            Container(width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), child: RiveAnimation.network(AppState().name, artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9078'] ??= [OneShotAnimation('Main Loop', autoplay: AppState().flag)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fill, controllers: _riveControllers['9079'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.contain, controllers: _riveControllers['9080'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fitWidth, controllers: _riveControllers['9081'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fitHeight, controllers: _riveControllers['9082'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.none, controllers: _riveControllers['9083'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+            Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.scaleDown, controllers: _riveControllers['9084'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                _ffLottieControllers['9051']?.play();
-                _ffLottieControllers['9052']?.pause();
-                _ffLottieControllers['9053']?.stop();
+                _lottieControllers['9051']?.play();
+                _lottieControllers['9052']?.pause();
+                _lottieControllers['9053']?.stop();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -169,8 +169,8 @@ class _HomePageState extends State<HomePage> {
             )),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                for (final controller in _ffRiveControllers['9071'] ?? <RiveAnimationController>[]) { controller.isActive = true; }
-                for (final controller in _ffRiveControllers['9072'] ?? <RiveAnimationController>[]) { controller.isActive = false; }
+                for (final controller in _riveControllers['9071'] ?? <RiveAnimationController>[]) { controller.isActive = true; }
+                for (final controller in _riveControllers['9072'] ?? <RiveAnimationController>[]) { controller.isActive = false; }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,

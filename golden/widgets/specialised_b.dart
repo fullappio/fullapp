@@ -27,24 +27,24 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {'90010': '', '90011': '', '90020': '', '90021': '', '90030': '', '90031': ''};
-  final Map<String, FocusNode> _ffFocus = {'90010': FocusNode(), '90011': FocusNode(), '90020': FocusNode(), '90021': FocusNode(), '90030': FocusNode(), '90031': FocusNode()};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
-  final Map<String, FullSwipeableStackController> _ffSwipeableStackControllers = {};
-  final Map<String, FlipCardController> _ffFlipCardControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {'90010': '', '90011': '', '90020': '', '90021': '', '90030': '', '90031': ''};
+  final Map<String, FocusNode> _focus = {'90010': FocusNode(), '90011': FocusNode(), '90020': FocusNode(), '90021': FocusNode(), '90030': FocusNode(), '90031': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, GlobalKey<FormState>> _formKeys = {};
+  final Map<String, FullSwipeableStackController> _swipeableStackControllers = {};
+  final Map<String, FlipCardController> _flipCardControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   bool pageOpen = false;
@@ -52,8 +52,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -85,15 +85,15 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Form(
-              key: _ffFormKeys['9001'] ??= GlobalKey<FormState>(),
+              key: _formKeys['9001'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   TextFormField(
-                    initialValue: (_ffValues['90010'] ?? '').toString(),
-                    focusNode: _ffFocus['90010'],
+                    initialValue: (_values['90010'] ?? '').toString(),
+                    focusNode: _focus['90010'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90010'] = v; });
+safeSetState(() { _values['90010'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -107,10 +107,10 @@ safeSetState(() { _ffValues['90010'] = v; });
                     style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
-                    initialValue: (_ffValues['90011'] ?? '').toString(),
-                    focusNode: _ffFocus['90011'],
+                    initialValue: (_values['90011'] ?? '').toString(),
+                    focusNode: _focus['90011'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90011'] = v; });
+safeSetState(() { _values['90011'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -139,15 +139,15 @@ safeSetState(() { _ffValues['90011'] = v; });
               ),
             ),
             Form(
-              key: _ffFormKeys['9002'] ??= GlobalKey<FormState>(),
+              key: _formKeys['9002'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   TextFormField(
-                    initialValue: (_ffValues['90020'] ?? '').toString(),
-                    focusNode: _ffFocus['90020'],
+                    initialValue: (_values['90020'] ?? '').toString(),
+                    focusNode: _focus['90020'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90020'] = v; });
+safeSetState(() { _values['90020'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -161,10 +161,10 @@ safeSetState(() { _ffValues['90020'] = v; });
                     style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
-                    initialValue: (_ffValues['90021'] ?? '').toString(),
-                    focusNode: _ffFocus['90021'],
+                    initialValue: (_values['90021'] ?? '').toString(),
+                    focusNode: _focus['90021'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90021'] = v; });
+safeSetState(() { _values['90021'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -193,15 +193,15 @@ safeSetState(() { _ffValues['90021'] = v; });
               ),
             ),
             Form(
-              key: _ffFormKeys['9003'] ??= GlobalKey<FormState>(),
+              key: _formKeys['9003'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   TextFormField(
-                    initialValue: (_ffValues['90030'] ?? '').toString(),
-                    focusNode: _ffFocus['90030'],
+                    initialValue: (_values['90030'] ?? '').toString(),
+                    focusNode: _focus['90030'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90030'] = v; });
+safeSetState(() { _values['90030'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -215,10 +215,10 @@ safeSetState(() { _ffValues['90030'] = v; });
                     style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
                   TextFormField(
-                    initialValue: (_ffValues['90031'] ?? '').toString(),
-                    focusNode: _ffFocus['90031'],
+                    initialValue: (_values['90031'] ?? '').toString(),
+                    focusNode: _focus['90031'],
                     onChanged: (v) async {
-safeSetState(() { _ffValues['90031'] = v; });
+safeSetState(() { _values['90031'] = v; });
 },
                     obscureText: false,
                     decoration: InputDecoration(
@@ -247,7 +247,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Form(
-              key: _ffFormKeys['9004'] ??= GlobalKey<FormState>(),
+              key: _formKeys['9004'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -257,7 +257,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 // ignore: unused_local_variable
-                final formValid = _ffFormKeys['9001']?.currentState?.validate() ?? false;
+                final formValid = _formKeys['9001']?.currentState?.validate() ?? false;
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -460,7 +460,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                 Container(height: (AppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: AppState().tint), borderRadius: BorderRadius.circular((AppState().value).toDouble()))),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9501'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9501'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -502,7 +502,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9502'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9502'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -544,7 +544,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _ffSwipeableStackControllers['9503'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _swipeableStackControllers['9503'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -586,7 +586,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: (AppState().value).toDouble(), loop: AppState().flag, direction: AppState().name, displayCount: (AppState().count).round(), nextCardScale: (AppState().value).toDouble(), maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), backCardOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: (AppState().value).toDouble(), loop: AppState().flag, direction: AppState().name, displayCount: (AppState().count).round(), nextCardScale: (AppState().value).toDouble(), maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), backCardOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()), controller: _swipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -628,7 +628,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9505'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9505'] ??= FullSwipeableStackController(), children:
                 (() {
                   final items9505 = ((AppState().names) as List? ?? const []).take(2).toList();
                   return List<Widget>.generate(items9505.length, (nameIndex) {
@@ -644,7 +644,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9506'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9506'] ??= FullSwipeableStackController(), children:
                 [
                 ],
               ),
@@ -652,7 +652,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9601'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['9601'] ??= FlipCardController(),
                 front:
                   [
                     Container(
@@ -690,7 +690,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 800, controller: _ffFlipCardControllers['9602'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 800, controller: _flipCardControllers['9602'] ??= FlipCardController(),
                 front:
                   [
                     Container(
@@ -728,7 +728,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9603'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['9603'] ??= FlipCardController(),
                 front:
                   [
                     Container(
@@ -752,7 +752,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9604'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['9604'] ??= FlipCardController(),
                 front:
                   const SizedBox(),
                 back:
@@ -762,7 +762,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().count).toInt(), controller: _ffFlipCardControllers['9605'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().count).toInt(), controller: _flipCardControllers['9605'] ??= FlipCardController(),
                 front:
                   [
                     Container(
@@ -799,8 +799,8 @@ safeSetState(() { _ffValues['90031'] = v; });
             ),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                _ffSwipeableStackControllers['9501']?.swipeRight();
-                _ffSwipeableStackControllers['9502']?.reset();
+                _swipeableStackControllers['9501']?.swipeRight();
+                _swipeableStackControllers['9502']?.reset();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -813,7 +813,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             )),
             SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
-                await _ffFlipCardControllers['9601']?.toggleCard();
+                await _flipCardControllers['9601']?.toggleCard();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,

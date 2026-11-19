@@ -1,5 +1,5 @@
 //! CountController in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): the export's
-//! FlutterFlowCountController in a Container (Container Properties), its count kept in `_ffValues`
+//! FlutterFlowCountController in a Container (Container Properties), its count kept in `_values`
 //! (crate::widgets::value): the step and limits, the decrement / increment icons and colours, the count's text style
 //! (the text block's props, shared with Text: crate::widgets::text) and the content padding.
 //!
@@ -203,7 +203,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
-    let count = bound("value").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| format!("(_ffValues['{}'] as int?) ?? {}", n.id, p.value() as i64));
+    let count = bound("value").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| format!("(_values['{}'] as int?) ?? {}", n.id, p.value() as i64));
     let (head, body) = value::on_changed(g, n, "c");
     // Minimum / Maximum, or their variables, or the older projects' limits.
     let minimum = bound("count_min").or_else(|| f.count_min.or(p.limit().then_some(p.min())).map(|v| (v as i64).to_string()));
@@ -284,7 +284,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.step(), n.props.form().count_min, n.props.radius()), (2.0, Some(1.0), 12.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: AppTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FullCountController(count: (_ffValues['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _ffValues['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: AppTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
+        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: AppTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FullCountController(count: (_values['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _values['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: AppTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "minimum": "one" }) }).is_err());
     }

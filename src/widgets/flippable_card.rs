@@ -5,7 +5,7 @@
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Flip on Tap and of the duration are exported (they were shown and saved
 //! only); the card's width and height (100 × 100 on a new one, drawn so on the canvas) are a SizedBox around it (they
-//! weren't exported); the Flippable Card action reaches the card's FlipCardController (`_ffFlipCardControllers`; it was
+//! weren't exported); the Flippable Card action reaches the card's FlipCardController (`_flipCardControllers`; it was
 //! exported as a comment).
 
 use super::panel::{spec_rows, Editor, Row};
@@ -71,7 +71,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .inline(format!("direction: FlipDirection.{}", if ws::text(p, k, "direction") == "Vertical" { "VERTICAL" } else { "HORIZONTAL" }))
         .inline(format!("speed: {speed}"))
         // The Flippable Card action's controller (actions::controller_fields).
-        .inline(format!("controller: _ffFlipCardControllers['{}'] ??= FlipCardController()", n.id))
+        .inline(format!("controller: _flipCardControllers['{}'] ??= FlipCardController()", n.id))
         .children(faces);
     // The card's own width and height (the canvas draws it so).
     let (w, h) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height));
@@ -134,12 +134,12 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "flipOnTouch": false, "direction": "vertical", "speed": 750, "editBack": true })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 750, controller: _ffFlipCardControllers['{id}'] ??= FlipCardController(),\n")) && code.contains("back:\n"), "{code}");
+        assert!(code.contains(&format!("FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 750, controller: _flipCardControllers['{id}'] ??= FlipCardController(),\n")) && code.contains("back:\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["speed"], &view["props"]["editBack"]), (&json!("vertical"), &json!(750), &json!(true)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "flipOnTouch": null, "direction": null, "speed": null })).unwrap();
-        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['{id}'] ??= FlipCardController(),\n")));
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['{id}'] ??= FlipCardController(),\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
         assert!(e.contains("\"direction\" is one of horizontal, vertical"), "{e}");
     }
@@ -167,7 +167,7 @@ mod tests {
         p.pages[0].root.children = vec![card, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("width: 100.0,") && code.contains("height: 120.0,"), "{code}");
-        assert!(code.contains("FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().value).toInt(), controller: _ffFlipCardControllers['7741'] ??= FlipCardController(),"), "{code}");
-        assert!(code.contains("await _ffFlipCardControllers['7741']?.toggleCard();") && code.contains("final Map<String, FlipCardController> _ffFlipCardControllers = {};"), "{code}");
+        assert!(code.contains("FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().value).toInt(), controller: _flipCardControllers['7741'] ??= FlipCardController(),"), "{code}");
+        assert!(code.contains("await _flipCardControllers['7741']?.toggleCard();") && code.contains("final Map<String, FlipCardController> _flipCardControllers = {};"), "{code}");
     }
 }

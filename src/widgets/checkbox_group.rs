@@ -129,7 +129,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     for (key, arg) in [("checked", "activeColor"), ("border", "checkboxBorderColor"), ("check", "checkColor")] {
         if let Some(color) = g.spec_color(p, k, key) { c = c.arg(arg, color); }
     }
-    c.arg("onChanged", format!("(vals) => safeSetState(() {{ _ffValues['{}'] = vals; }})", n.id))
+    c.arg("onChanged", format!("(vals) => safeSetState(() {{ _values['{}'] = vals; }})", n.id))
 }
 
 #[cfg(test)]
@@ -161,7 +161,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("initial").map(String::as_str), n.props.spec.get("border").map(String::as_str)), (Some("Coffee\nIt's"), Some("#11223380")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullCheckboxGroup(options: ['Tea', 'Coffee', 'It\\'s'], initiallySelected: ['Coffee', 'It\\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 6.5, textStyle: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primary), uncheckedTextStyle: AppTheme.of(context).labelLarge.override(color: AppTheme.of(context).error), activeColor: AppTheme.of(context).secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }})),\n");
+        let expected = format!("            FullCheckboxGroup(options: ['Tea', 'Coffee', 'It\\'s'], initiallySelected: ['Coffee', 'It\\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 6.5, textStyle: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primary), uncheckedTextStyle: AppTheme.of(context).labelLarge.override(color: AppTheme.of(context).error), activeColor: AppTheme.of(context).secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() {{ _values['{id}'] = vals; }})),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["checkboxBorderColor"], &view["props"]["borderRadius"], &view["props"]["checkColor"]), (&json!("#80112233"), &json!(6.5), &json!("")));

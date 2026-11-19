@@ -849,7 +849,7 @@ mod tests {
         let start = code.find("Wrap(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_ffValues['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _ffValues['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((AppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
+        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((AppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
         assert_eq!(got, expected, "\n{got}");
         // The import of the AutoSizeText in the Stack reaches the page.
         assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
@@ -1775,7 +1775,7 @@ mod tests {
         golden_eq!(got, "form_options.dart");
     }
 
-    /// TextFields in each of their forms, on a whole page (its `_ffValues` and `_ffFocus` lines): new; label, hint and
+    /// TextFields in each of their forms, on a whole page (its `_values` and `_focus` lines): new; label, hint and
     /// initial value with On Change and On Submit actions; password fields (eye icon reachable by keyboard with a focus
     /// border, not reachable, without the icon); mask, filter, clear icon and the other Additional Properties; multiline
     /// with Min / Max Lines, Max Length and the counter hidden; custom label / hint / error styles with an underline,
@@ -1900,7 +1900,7 @@ mod tests {
         golden_eq!(got, "text_fields.dart");
     }
 
-    /// Sliders, RatingBars and CountControllers in their main states, on a whole page (its `_ffValues` lines): new
+    /// Sliders, RatingBars and CountControllers in their main states, on a whole page (its `_values` lines): new
     /// with On Selected actions (Round Value on); Round Value off with On Selected and On Changed actions, Show Value,
     /// a step, Adaptive; disabled with a fixed width; every ⚙ from a variable (the value, the limits, the colours, a
     /// fixed width); a width in %; Additional Flutter Properties. A RatingBar new with actions; styled (icon, not
@@ -2037,8 +2037,8 @@ mod tests {
         golden_eq!(got, "form_values.dart");
     }
 
-    /// PinCodes, Signatures and CreditCardForms in their main states, on a whole page (its `_ffValues`, `_ffFocus` and
-    /// `_ffSignatures` lines), with the shared widgets file (FullCreditCardForm) and the pubspec (pin_code_fields,
+    /// PinCodes, Signatures and CreditCardForms in their main states, on a whole page (its `_values`, `_focus` and
+    /// `_signatures` lines), with the shared widgets file (FullCreditCardForm) and the pubspec (pin_code_fields,
     /// signature): new with On Changed and On Completed actions; every Pin Code Properties row changed, its text style
     /// too; every ⚙ from a variable, On Completed only; On Focus Change and Additional Flutter Properties; Signatures
     /// new, styled, with a pen width of 0 and bound, a button clearing one and uploading another; CreditCardForms new,
@@ -5676,7 +5676,7 @@ mod tests {
         assert_eq!(got.matches("TextFormField(").count(), 2, "\n{got}");
         // Each field's arguments end with its own Additional Properties.
         for (id, tail) in [(9511, "\nmaxLength: 10,\n\nenableSuggestions: false,\n)"), (9512, "\nenableSuggestions: false,\n)")] {
-            let start = got.find(&format!("focusNode: _ffFocus['{id}']")).unwrap();
+            let start = got.find(&format!("focusNode: _focus['{id}']")).unwrap();
             let end = start + got[start..].find("\n)").unwrap() + 2;
             let field = &got[..end];
             assert!(field.ends_with(tail), "{id}:\n{got}");

@@ -1,5 +1,5 @@
 //! RatingBar in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): flutter_rating_bar's RatingBar.builder
-//! (round19/code/RatingBar.dart), its rating kept in `_ffValues` (crate::widgets::value): an icon repeated itemCount
+//! (round19/code/RatingBar.dart), its rating kept in `_values` (crate::widgets::value): an icon repeated itemCount
 //! times, rated / unrated colours (the glow is the rated colour), no half ratings, ignoreGestures only when not
 //! interactive.
 
@@ -156,7 +156,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.max(), n.props.form().interactive, n.props.form().vertical), (7.0, false, true));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: AppTheme.of(context).alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
+        let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_values['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: AppTheme.of(context).alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "direction": "diagonal" }) }).is_err());
     }

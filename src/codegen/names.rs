@@ -15,9 +15,9 @@
 //!
 //! Where the generator writes a shape that Flutter says another way, the shape it writes is the one the canvas reads
 //! in the widgets' code (crate::layout::style, crate::layout::forms): `AppState().x`, `AppTheme.of(context).x`,
-//! `AppLocalizations.of(context).getText(…)`, the State classes' fields `_ffValues`… A step of
+//! `AppLocalizations.of(context).getText(…)`. A step of
 //! `codegen::standard::finish`, run over every file of the export, says them as Flutter does (`standard_state`,
-//! `standard_theme`, `standard_l10n`, the private fields, the imports, `const`). A comment of the exported code names
+//! `standard_theme`, `standard_l10n`, the imports, `const`). A comment of the exported code names
 //! the product `«product»`.
 
 /// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's
@@ -221,8 +221,8 @@ names! {
 
     // ---------------------------------------------------------------- contracts and words
 
-    /// The start of a State class's private fields (`_ffValues`, `_ffFocus`…): the generator writes `_ff`, and
-    /// `standard::finish` turns `_ffValues` into this prefix + `values` (`_values`) in the standard style.
+    /// The start of a State class's private fields (`_values`, `_focus`…; FlutterFlow's `_ffValues`), as the
+    /// generator writes them.
     private_prefix,
     /// The start of the keys under which the app state's persisted values are stored (`ff_<name>`).
     persist_prefix,
@@ -791,7 +791,7 @@ mod tests {
     /// table, its support folder in a path.
     fn names_in(text: &str) -> Vec<&'static str> {
         let n = Names::FLUTTERFLOW;
-        // Suffixes and words the code says in many places (the generator writes `_ff`, `standard::finish` changes it).
+        // Suffixes and words the code says in many places (FlutterFlow's `_ff` of the State classes' fields).
         let skip = [n.page_suffix, n.page_file_suffix, n.component_suffix, n.component_file_suffix, n.support_dir, n.private_prefix, n.persist_prefix, n.product];
         let mut found = vec![];
         for field in Names::FIELDS {

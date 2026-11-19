@@ -2,7 +2,7 @@
 //! class of widgets.dart, no table_calendar package offline) with the panel's settings: Modern or Classic,
 //! one date or a range, week view, Monday first, week numbers, outside days, fixed weeks, navigation, booked (reserved)
 //! dates struck through, the months shown, the row height, the cells' radius, the colours and the seven text styles.
-//! The page keeps the dates picked (`_ffValues`, its Widget State value, crate::variable_sources). The helper class is
+//! The page keeps the dates picked (`_values`, its Widget State value, crate::variable_sources). The helper class is
 //! always in widgets.dart (crate::widgets::support::body). Its rows are spec rows (`ROWS`); the stored
 //! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
 //! time (the export doesn't depend on it).
@@ -187,7 +187,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let body = g.callback_body(n, &[Trigger::OnChanged], "range");
         return c.arg("onChange", format!("(range) async {{\n{body}}}"));
     }
-    c.arg("onChange", format!("(range) => safeSetState(() {{ _ffValues['{}'] = range; }})", n.id))
+    c.arg("onChange", format!("(range) => safeSetState(() {{ _values['{}'] = range; }})", n.id))
 }
 
 /// Days from 1970-01-01 to a civil date (Howard Hinnant's `days_from_civil`). Like Dart's `DateTime(y, m, d)`, a
@@ -549,7 +549,7 @@ mod tests {
             dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleLarge.override(color: Colors.white), \
             todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: \
             AppTheme.of(context).bodyMedium, color: Color(0xFF123456), iconColor: AppTheme.of(context).tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
-            classic: true, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")), "{code}");
+            classic: true, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["rangeSelection"], &view["props"]["showHeader"], &view["props"]["calendarColor"]), (&json!(true), &json!(false), &json!("#123456")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
@@ -561,7 +561,7 @@ mod tests {
             titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, \
             selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, \
             bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, \
-            iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")));
+            iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")));
         set(&mut p, json!({ "rangeSelection": "Sometimes" })).unwrap();
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));
@@ -592,7 +592,7 @@ mod tests {
         assert!(code.contains("monthsShown: (AppState().count).toInt(),") && code.contains("bookedDates: ((AppState().days) as List? ?? const []).map((e) => e is DateTime ? e : \
             DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: AppState().day,"), "{code}");
         assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
-        assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _ffValues['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
+        assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _values['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
     }
 
     /// The day cells the new engine lays out are the preview's tap regions (`BuildCx::hits`, read by canvas.rs): one

@@ -388,7 +388,7 @@ pub fn full_code(g: &Gen, n: &Node) -> Call {
         })
         .arg_if(p.form().disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
-        .arg_if(multi && !multi_actions, "onMultiChanged", || format!("(vals) => safeSetState(() {{ _ffValues['{}'] = vals; }})", n.id));
+        .arg_if(multi && !multi_actions, "onMultiChanged", || format!("(vals) => safeSetState(() {{ _values['{}'] = vals; }})", n.id));
     if multi && multi_actions {
         c = c.arg_callback("onMultiChanged", "(vals) async {".into(), multi_changed.lines().map(String::from).collect());
     }
@@ -455,7 +455,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("margin").map(String::as_str), n.props.spec.get("fill").map(String::as_str), n.props.spec.get("option_label_list").map(String::as_str)), (Some("8,0,8,0"), Some(""), Some("S\nL")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _ffValues['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: AppTheme.of(context).primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: AppTheme.of(context).primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n            ),\n");
+        let expected = format!("            FullDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _values['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: AppTheme.of(context).primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: AppTheme.of(context).primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["margin"], &view["props"]["fillColor"], &view["props"]["optionLabels"]), (&json!([8, 0, 8, 0]), &json!(""), &json!(["S", "L"])));
@@ -509,7 +509,7 @@ mod tests {
         let id = drop.id;
         let code = bug_project(vec![drop]);
         let multi = &code[code.find("onMultiChanged: ").expect(&code)..];
-        assert!(multi.starts_with(&format!("onMultiChanged: (vals) async {{\nsafeSetState(() {{ _ffValues['{id}'] = vals; }});\n")), "{code}");
+        assert!(multi.starts_with(&format!("onMultiChanged: (vals) async {{\nsafeSetState(() {{ _values['{id}'] = vals; }});\n")), "{code}");
         assert!(multi[..multi.find("searchable").or(multi.find("elevation:")).unwrap()].contains("Picked"), "{code}");
     }
 

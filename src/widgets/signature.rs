@@ -1,6 +1,6 @@
 //! Signature in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): the signature package's Signature in a
 //! ClipRect, on one line (SignatureCodeGen.internalGenerateCode 0x4744ec). Its controller stays in the page's state
-//! (`_ffSignatures`, keyed by the widget's id: variable_sources), where the Clear Signatures and Upload Signature
+//! (`_signatures`, keyed by the widget's id: variable_sources), where the Clear Signatures and Upload Signature
 //! actions (crate::actions) reach it. The package (signature) is named in its registry entry (`WidgetSpec::packages`).
 //!
 //! Its width (fixed, in % or from a variable) and its height (from a variable too) are the Signature's own `width` and
@@ -80,7 +80,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("penColor", g.bound_color(p, "color", p.color()))
         .arg("exportBackgroundColor", color(g.names, p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
-        .arg("controller", format!("_ffSignatures['{}'] ??= {}", n.id, controller.flat()))
+        .arg("controller", format!("_signatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
         .arg("height", format!("{:.1}", g.number(p, "height", p.height)));
     // Width fixed, in % of the screen or from a variable; unset or ∞, the parent's.
@@ -117,7 +117,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.pen_stroke_width(), n.props.height), (3.5, 200.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            ClipRect(child: Signature(controller: _ffSignatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
+        let expected = format!("            ClipRect(child: Signature(controller: _signatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["penColor"], &view["props"]["backgroundColor"], &view["props"]["exportBackgroundColor"]), (&json!("#FF5722"), &json!(null), &json!("Primary")));

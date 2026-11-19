@@ -28,28 +28,28 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, FocusNode> _ffFocus = {};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, bool> _ffShaderAnimRunning = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, bool> _shaderAnimRunning = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -82,7 +82,7 @@ class _HomePageState extends State<HomePage> {
           children: <Widget>[
             RippleShaderWrap(
               params: ShaderParams(values: {'frequency': 1.5, 'numWaves': 5.0, 'amplitude': 1.0, 'speed': 1.0, 'origin1X': 1.0, 'origin1Y': -1.0, 'origin2X': -1.0, 'origin2Y': 1.0, 'originScale': 1.5}, colors: {'bgColor': Color(0xFF202329)}),
-              animationMode: (_ffShaderAnimRunning['9001'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
+              animationMode: (_shaderAnimRunning['9001'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
               child:
                 Text('Shaded',
                   style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
@@ -151,7 +151,7 @@ class _HomePageState extends State<HomePage> {
                   ..setFloat(0.5)
                   ..setFloat(2.0);
               },
-              animationMode: (_ffShaderAnimRunning['9010'] ?? false) ? ShaderAnimationMode.explicit : ShaderAnimationMode.implicit,
+              animationMode: (_shaderAnimRunning['9010'] ?? false) ? ShaderAnimationMode.explicit : ShaderAnimationMode.implicit,
               animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.1, rangeEnd: 0.825),
               cache: true,
               child:
@@ -185,7 +185,7 @@ class _HomePageState extends State<HomePage> {
                   width: 200.0,
                   height: 200.0,
                   params: ShaderParams(values: {'gradientAngle': 110.41, 'gradientScale': 0.6, 'gradientOffset': -0.24, 'noiseDensity': 160.7, 'noiseIntensity': 0.65, 'stippleStrength': 0.0, 'ditherStrength': 3.66, 'ditherScale': 0.4, 'animSpeed': 0.0, 'colorCount': 2.0, 'softness': 0.0, 'exposure': 1.0, 'contrast': 1.0}, colors: {'color0': Color(0xFFEBC8D8), 'color1': Color(0xFF738CBF), 'color2': Color(0x00808080), 'color3': Color(0x00808080), 'color4': Color(0x00808080), 'color5': Color(0x00808080), 'color6': Color(0x00808080), 'color7': Color(0x00808080), 'color8': Color(0x00808080), 'color9': Color(0x00808080)}),
-                  animationMode: (_ffShaderAnimRunning['9021'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
+                  animationMode: (_shaderAnimRunning['9021'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
                   cache: true,
                 );
               },
@@ -295,7 +295,7 @@ class _HomePageState extends State<HomePage> {
             ),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                safeSetState(() => _ffShaderAnimRunning['9001'] = true);
+                safeSetState(() => _shaderAnimRunning['9001'] = true);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -308,7 +308,7 @@ class _HomePageState extends State<HomePage> {
             )),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                safeSetState(() => _ffShaderAnimRunning['9021'] = false);
+                safeSetState(() => _shaderAnimRunning['9021'] = false);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,
@@ -321,9 +321,9 @@ class _HomePageState extends State<HomePage> {
             )),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                safeSetState(() => _ffShaderAnimRunning['9010'] = false);
+                safeSetState(() => _shaderAnimRunning['9010'] = false);
                 SchedulerBinding.instance.addPostFrameCallback((_) {
-                  safeSetState(() => _ffShaderAnimRunning['9010'] = true);
+                  safeSetState(() => _shaderAnimRunning['9010'] = true);
                 });
               },
               style: ElevatedButton.styleFrom(

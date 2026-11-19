@@ -28,29 +28,29 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, FocusNode> _ffFocus = {};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, FullDataTableController<dynamic>> _ffDataTableControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, FullDataTableController<dynamic>> _dataTableControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
-    for (final controller in _ffDataTableControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
+    for (final controller in _dataTableControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -82,7 +82,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9901'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9901'] ??= FullDataTableController<dynamic>(),
               data: List.generate(4, (index) => index),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -146,7 +146,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9902'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9902'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -218,7 +218,7 @@ class _HomePageState extends State<HomePage> {
               checkboxSelectedBorderColor: Color(0x8A000000),
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9903'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9903'] ??= FullDataTableController<dynamic>(),
               data: List.generate(25, (index) => index),
               numRows: 25,
               columnsBuilder: (onSortChanged) => [
@@ -283,7 +283,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9904'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9904'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -350,7 +350,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9905'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9905'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -423,7 +423,7 @@ class _HomePageState extends State<HomePage> {
               checkboxSelectedBorderColor: null,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9906'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9906'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -489,7 +489,7 @@ class _HomePageState extends State<HomePage> {
               verticalDividerThickness: 2.0,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9907'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9907'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => List.generate(
                 (AppState().count).toInt(),
@@ -535,7 +535,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9908'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9908'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -593,7 +593,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9909'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9909'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -645,7 +645,7 @@ class _HomePageState extends State<HomePage> {
               addVerticalDivider: false,
             ),
             FullDataTable<dynamic>(
-              controller: _ffDataTableControllers['9910'] ??= FullDataTableController<dynamic>(),
+              controller: _dataTableControllers['9910'] ??= FullDataTableController<dynamic>(),
               data: ((AppState().items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
@@ -706,12 +706,12 @@ class _HomePageState extends State<HomePage> {
               horizontalDividerThickness: 1.0,
               addVerticalDivider: false,
             ),
-            Text((((_ffDataTableControllers['9902']?.selectedRows.toList() ?? <int>[])).toString())?.toString() ?? '',
+            Text((((_dataTableControllers['9902']?.selectedRows.toList() ?? <int>[])).toString())?.toString() ?? '',
               style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
             ),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
-                _ffDataTableControllers['9902']?.updateSort(columnIndex: 1, ascending: true,);
+                _dataTableControllers['9902']?.updateSort(columnIndex: 1, ascending: true,);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.of(context).primary,

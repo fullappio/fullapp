@@ -5,7 +5,7 @@
 //! `WidgetSpec::packages`), the `shaders:` list of pubspec.yaml (`codegen::pubspec`) and the custom shader files
 //! (`media::sources`) stay where they were; the import is `IMPORT`, written by `page_file` / `component_file` when the tree
 //! has a shader (`uses_shaders`). The Shader Animation action (start, stop, reset: the shader's running flag in
-//! `_ffShaderAnimRunning`) stays in actions.rs and variable_sources.rs.
+//! `_shaderAnimRunning`) stays in actions.rs and variable_sources.rs.
 //!
 //! A preset unknown or of the other kind (the panel shows "Unset"), or Shader Asset without a file, draws nothing: a
 //! Container (around the wrapper's child, as the original, 0x47421c; the fill's area). A ShaderFill's size is a fixed
@@ -568,7 +568,7 @@ fn short(v: f32) -> String {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let s = p.shader();
-    let running = crate::actions::shader_animation_targets(g.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
+    let running = crate::actions::shader_animation_targets(g.project).contains(&n.id.to_string()).then(|| format!("(_shaderAnimRunning['{}'] ?? false)", n.id));
     let custom = s.custom && !s.asset.trim().is_empty();
     let path = || format!("'{}'", esc(&crate::media::export_path(s.asset.trim())));
     // The preset drawn: the kind's own (a wrapper's, a fill's); another one or none (the panel shows "Unset"), or Shader

@@ -13,10 +13,10 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     file
 }
 
-/// A page or component whose widgets and actions keep no value leaves out `_ffValues` (an unused field), and one whose
-/// actions start no shader animation `_ffShaderAnimRunning`.
+/// A page or component whose widgets and actions keep no value leaves out `_values` (an unused field), and one whose
+/// actions start no shader animation `_shaderAnimRunning`.
 pub(super) fn drop_unused_values(mut text: String) -> String {
-    for (name, declaration) in [("_ffValues", "  final Map<String, dynamic> _ffValues = {"), ("_ffShaderAnimRunning", "  final Map<String, bool> _ffShaderAnimRunning = {")] {
+    for (name, declaration) in [("_values", "  final Map<String, dynamic> _values = {"), ("_shaderAnimRunning", "  final Map<String, bool> _shaderAnimRunning = {")] {
         if text.matches(name).count() != 1 {
             continue;
         }
@@ -86,7 +86,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
     {
         let mut lg = Gen { page: Some(page.id), ..Gen::new(project) };
         lg.actions(3, &page.on_load);
-        t.push_str(&format!("  @override\n  void initState() {{\n    super.initState();\n    {}.addListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) {{ node.addListener(_ffVariableChanged); }}\n    SchedulerBinding.instance.addPostFrameCallback((_) async {{\n", n.variable_services));
+        t.push_str(&format!("  @override\n  void initState() {{\n    super.initState();\n    {}.addListener(_variableChanged);\n    for (final node in _focus.values) {{ node.addListener(_variableChanged); }}\n    SchedulerBinding.instance.addPostFrameCallback((_) async {{\n", n.variable_services));
         t.push_str(&lg.out);
         t.push_str("    });\n  }\n\n");
     }
@@ -224,7 +224,7 @@ pub(super) fn component_file_inner(project: &Project, c: &Component, rules: bool
     let (before, after) = crate::widgets::support::component_imports(n, &c.root, &g.imports.borrow());
     let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
-    let replacement = format!("{marker}{}  @override\n  void initState() {{ super.initState(); {}.addListener(_ffVariableChanged); for (final node in _ffFocus.values) {{ node.addListener(_ffVariableChanged); }} }}\n", crate::variable_sources::widget_fields(&c.root, project), n.variable_services);
+    let replacement = format!("{marker}{}  @override\n  void initState() {{ super.initState(); {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }} }}\n", crate::variable_sources::widget_fields(&c.root, project), n.variable_services);
     let mut text = text.replace(&marker, &replacement);
     let parameters = &c.root.inspector.component_parameters;
     // "Required" parameters are required named arguments (their fields stay nullable).

@@ -112,7 +112,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("format", dart_str(g.names, &f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
         // The Timer actions' controller (actions::controller_fields).
-        .arg("controller", format!("_ffTimerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
+        .arg("controller", format!("_timerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
     c
 }
@@ -175,7 +175,7 @@ mod tests {
         set(&mut p, json!({ "initialTime": 90500, "countUp": true, "format": "HH:mm:ss", "updateInterval": 250, "color": "Primary", "fontSize": 20 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullTimer(initialTime: 90500, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250, \
-            controller: _ffTimerControllers['{id}'] ??= FullTimerController()),\n")), "{code}");
+            controller: _timerControllers['{id}'] ??= FullTimerController()),\n")), "{code}");
         assert_eq!(p.pages[0].root.find(id).unwrap().props.value(), 90.5);
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["initialTime"], &view["props"]["countUp"], &view["props"]["format"]), (&json!(90500.0), &json!(true), &json!("HH:mm:ss")));
@@ -198,9 +198,9 @@ mod tests {
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Start"), action("Pause"), action("Reset"), action("Stop")] });
         p.pages[0].root.children = vec![timer, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("updateInterval: 1000, controller: _ffTimerControllers['7721'] ??= FullTimerController(), textAlign: TextAlign.end, overflow: TextOverflow.fade),"), "{code}");
-        for method in ["start", "pause", "reset", "stop"] { assert!(code.contains(&format!("_ffTimerControllers['7721']?.{method}();")), "{code}"); }
-        assert!(code.contains("final Map<String, FullTimerController> _ffTimerControllers = {};") && !code.contains("needs its online service"), "{code}");
+        assert!(code.contains("updateInterval: 1000, controller: _timerControllers['7721'] ??= FullTimerController(), textAlign: TextAlign.end, overflow: TextOverflow.fade),"), "{code}");
+        for method in ["start", "pause", "reset", "stop"] { assert!(code.contains(&format!("_timerControllers['7721']?.{method}();")), "{code}"); }
+        assert!(code.contains("final Map<String, FullTimerController> _timerControllers = {};") && !code.contains("needs its online service"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("class FullTimerController {") && widgets.contains("textAlign: widget.textAlign, overflow: widget.overflow"), "{widgets}");
     }

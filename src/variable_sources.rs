@@ -114,7 +114,7 @@ pub fn widget_ref(key: &str) -> Option<&str> {
     key.trim().strip_prefix(WIDGET_REF).map(str::trim)
 }
 
-/// The Dart of a widget's value read by an action: the page's or component's `_ffValues`, as a Widget State binding
+/// The Dart of a widget's value read by an action: the page's or component's `_values`, as a Widget State binding
 /// reads it, typed as the widget's value (a Slider's a double…), in parentheses (it goes in conditions and texts).
 pub fn widget_value_dart(id: &str, project: &Project) -> String {
     let mut b = Binding::new(Source::WidgetState, id);
@@ -212,18 +212,18 @@ pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
 /// 0.0 / ListScrollDirection.idle / 0 / [] until the list reports it.
 fn list_value_dart(names: &crate::codegen::Names, id: &str, state: &str) -> String {
     match state {
-        "_ScrollOffset_" => format!("(_ffScrollOffsets['{id}'] ?? 0.0)"),
-        "_ScrollMaxExtent_" => format!("(_ffScrollMaxExtents['{id}'] ?? 0.0)"),
-        "_ScrollDirection_" => format!("(_ffScrollDirections['{id}'] ?? {}.idle).name", names.scroll_direction),
-        "_FirstVisibleIndex_" => format!("(_ffFirstVisibleIndexes['{id}'] ?? 0)"),
-        "_LastVisibleIndex_" => format!("(_ffLastVisibleIndexes['{id}'] ?? 0)"),
-        _ => format!("(_ffVisibleIndexes['{id}'] ?? <int>[])"),
+        "_ScrollOffset_" => format!("(_scrollOffsets['{id}'] ?? 0.0)"),
+        "_ScrollMaxExtent_" => format!("(_scrollMaxExtents['{id}'] ?? 0.0)"),
+        "_ScrollDirection_" => format!("(_scrollDirections['{id}'] ?? {}.idle).name", names.scroll_direction),
+        "_FirstVisibleIndex_" => format!("(_firstVisibleIndexes['{id}'] ?? 0)"),
+        "_LastVisibleIndex_" => format!("(_lastVisibleIndexes['{id}'] ?? 0)"),
+        _ => format!("(_visibleIndexes['{id}'] ?? <int>[])"),
     }
 }
 
 /// stateVarCode (0x3ebac0): the controller field each table value reads.
 fn table_value_dart(id: &str, state: &str) -> String {
-    let controller = format!("_ffDataTableControllers['{id}']");
+    let controller = format!("_dataTableControllers['{id}']");
     match state {
         "_SelectedIndexes_" => format!("({controller}?.selectedRows.toList() ?? <int>[])"),
         "_SortColumnIndex_" => format!("({controller}?.sortColumnIndex ?? 0)"),
@@ -1024,9 +1024,9 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         }
         Source::WidgetState => {
             let ty = b.ty.unwrap_or_else(|| node(project, b.name.parse().unwrap_or(0)).map(|n| widget_type(n.kind)).unwrap_or(String));
-            format!("(_ffValues[{}] ?? {})", q(&b.name), crate::codegen::state_literal(ty, default_value(ty)))
+            format!("(_values[{}] ?? {})", q(&b.name), crate::codegen::state_literal(ty, default_value(ty)))
         }
-        Source::WidgetFocus => format!("(_ffFocus[{}]?.hasFocus ?? false)", q(&b.name)),
+        Source::WidgetFocus => format!("(_focus[{}]?.hasFocus ?? false)", q(&b.name)),
         Source::Internationalization => names.apply("«localizations».of(context).languageCode"),
         Source::RemoteConfig => {
             let ty = project.remote_config.iter().find(|v| v.name == b.name).map(|v| v.ty).unwrap_or(String);
@@ -1384,7 +1384,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         assert!(files.iter().any(|f| f.path.ends_with("variable_sources.dart")));
         let page = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(page.contains("_ffValues")); assert!(page.contains("_ffFocus")); assert!(page.contains("functions") && page.contains("formatDate"));
+        assert!(page.contains("_values")); assert!(page.contains("_focus")); assert!(page.contains("functions") && page.contains("formatDate"));
         assert_eq!(expression("12 + 3 * 2", &BTreeMap::new()).as_deref(), Some("18"));
     }
 }
@@ -1575,7 +1575,7 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         crate::actions::walk(&f.actions, &mut |a| if let crate::model::Action::Do(c) = a { calls.insert(c.kind.clone()); });
     });
     has_carousel |= calls.contains("carousel");
-    let carousels = if has_carousel { "  final Map<String, dynamic> _ffCarouselControllers = {};\n" } else { "" };
+    let carousels = if has_carousel { "  final Map<String, dynamic> _carouselControllers = {};\n" } else { "" };
     // Item scroll controllers and positions listeners (scrollableStateCode 0x496b58) only where
     // a list is moved by Scroll To Index.
     let mut has_positioned = false;
@@ -1583,18 +1583,18 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     // Start at End (wrapInStartAtEnd 0x45c628) remembers per list that it jumped once.
     let mut starts_at_end = false;
     root.walk(&mut |n| starts_at_end |= crate::widgets::list_view::starts_at_end_as_plain_list(project, n));
-    let start_at_end = if starts_at_end { "  final Map<String, bool> _ffStartAtEndApplied = {};\n" } else { "" };
+    let start_at_end = if starts_at_end { "  final Map<String, bool> _startAtEndApplied = {};\n" } else { "" };
     // The data tables' controllers (PaginatedDataTableCodeGen.stateVarCode 0x3ebac0).
     let mut has_table = false;
     root.walk(&mut |n| has_table |= n.kind == Kind::PaginatedDataTable);
-    let tables = if has_table { &names.apply("  final Map<String, «data_table_controller»<dynamic>> _ffDataTableControllers = {};\n") } else { "" };
+    let tables = if has_table { &names.apply("  final Map<String, «data_table_controller»<dynamic>> _dataTableControllers = {};\n") } else { "" };
     // internalGenerateStateInfo (0x49d818) disposes the table's controller with the page.
-    let table_dispose = if has_table { "    for (final controller in _ffDataTableControllers.values) { controller.dispose(); }\n" } else { "" };
+    let table_dispose = if has_table { "    for (final controller in _dataTableControllers.values) { controller.dispose(); }\n" } else { "" };
     // generateShaderAnimStateInfo (0x49ecb0): a running flag per shader a Shader Animation
     // action drives (`bool <name>ShaderAnimRunning = false;`), kept here in one map by widget id.
     let shader_flags = if serde_json::to_string(root).unwrap_or_default().contains("\"shader_animation\"")
         || crate::actions::shader_animation_targets(project).iter().any(|id| id.parse().ok().and_then(|id| root.find(id)).is_some()) {
-        "  final Map<String, bool> _ffShaderAnimRunning = {};\n"
+        "  final Map<String, bool> _shaderAnimRunning = {};\n"
     } else {
         ""
     };
@@ -1604,10 +1604,10 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     // toggles), disposed with the page.
     let mut has_expandable = calls.contains("toggle_expandable");
     root.walk(&mut |n| has_expandable |= n.kind == Kind::Expandable);
-    let tables = if has_expandable { format!("{tables}  final Map<String, ExpandableController> _ffExpandableControllers = {{}};\n") } else { tables };
-    let table_dispose = if has_expandable { format!("{table_dispose}    for (final controller in _ffExpandableControllers.values) {{ controller.dispose(); }}\n") } else { table_dispose.to_string() };
+    let tables = if has_expandable { format!("{tables}  final Map<String, ExpandableController> _expandableControllers = {{}};\n") } else { tables };
+    let table_dispose = if has_expandable { format!("{table_dispose}    for (final controller in _expandableControllers.values) {{ controller.dispose(); }}\n") } else { table_dispose.to_string() };
     // On Scroll Direction Changed remembers each list's last direction (scrollLastDirectionFieldName 0x45d7a4).
-    let directions = if crate::widgets::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _ffScrollLastDirections = {};\n" } else { "" };
+    let directions = if crate::widgets::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _scrollLastDirections = {};\n" } else { "" };
     // internalGenerateStateInfo (0x49bad4): the values a page reads from its lists.
     let mut reads = (false, false, false);
     root.walk(&mut |n| {
@@ -1619,17 +1619,17 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     });
     let mut list_values = String::new();
     if reads.0 {
-        list_values.push_str("  final Map<String, double> _ffScrollOffsets = {};\n  final Map<String, double> _ffScrollMaxExtents = {};\n  final Map<String, double> _ffScrollOffsetsRebuilt = {};\n");
+        list_values.push_str("  final Map<String, double> _scrollOffsets = {};\n  final Map<String, double> _scrollMaxExtents = {};\n  final Map<String, double> _scrollOffsetsRebuilt = {};\n");
     }
     if reads.1 {
-        list_values.push_str(&names.apply("  final Map<String, «scroll_direction»> _ffScrollDirections = {};\n"));
+        list_values.push_str(&names.apply("  final Map<String, «scroll_direction»> _scrollDirections = {};\n"));
     }
     if reads.2 {
-        list_values.push_str("  final Map<String, int> _ffFirstVisibleIndexes = {};\n  final Map<String, int> _ffLastVisibleIndexes = {};\n  final Map<String, List<int>> _ffVisibleIndexes = {};\n  final Map<String, bool> _ffItemPositionsAttached = {};\n");
+        list_values.push_str("  final Map<String, int> _firstVisibleIndexes = {};\n  final Map<String, int> _lastVisibleIndexes = {};\n  final Map<String, List<int>> _visibleIndexes = {};\n  final Map<String, bool> _itemPositionsAttached = {};\n");
     }
     let directions = format!("{directions}{list_values}");
     let positioned = if has_positioned {
-        "  final Map<String, ItemScrollController> _ffItemScrollControllers = {};\n  final Map<String, ItemPositionsListener> _ffItemPositionsListeners = {};\n"
+        "  final Map<String, ItemScrollController> _itemScrollControllers = {};\n  final Map<String, ItemPositionsListener> _itemPositionsListeners = {};\n"
     } else {
         ""
     };
@@ -1644,5 +1644,5 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     });
     // Signature controllers live in the state, keyed by widget id, so Clear Signatures
     // and Upload Signature can reach them (createClearSignatureCode 0x1141cc0).
-    format!("  final Map<String, dynamic> _ffValues = {{{}}};\n  final Map<String, FocusNode> _ffFocus = {{{}}};\n  final Map<String, dynamic> _ffSignatures = {{}};\n  final Map<String, dynamic> _ffEventSubscriptions = {{}};\n  final Map<String, PageController> _ffPageControllers = {{}};\n  final Map<String, ScrollController> _ffScrollControllers = {{}};\n{}{}{}{}{}  void _ffVariableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    {variable_services}.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) {{ node.dispose(); }}\n    for (final signature in _ffSignatures.values) {{ signature.dispose(); }}\n    for (final subscription in _ffEventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _ffPageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _ffScrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose, variable_services = names.variable_services)
+    format!("  final Map<String, dynamic> _values = {{{}}};\n  final Map<String, FocusNode> _focus = {{{}}};\n  final Map<String, dynamic> _signatures = {{}};\n  final Map<String, dynamic> _eventSubscriptions = {{}};\n  final Map<String, PageController> _pageControllers = {{}};\n  final Map<String, ScrollController> _scrollControllers = {{}};\n{}{}{}{}{}  void _variableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    {variable_services}.removeListener(_variableChanged);\n    for (final node in _focus.values) {{ node.dispose(); }}\n    for (final signature in _signatures.values) {{ signature.dispose(); }}\n    for (final subscription in _eventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _pageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _scrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose, variable_services = names.variable_services)
 }

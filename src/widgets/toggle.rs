@@ -1,6 +1,6 @@
 //! What the form widgets holding a bool share in the widget registry (PLAN_MIGRATION.md, phase 4, family 3):
 //! Checkbox, Switch and their list tiles (crate::widgets::checkbox, switch, list_tile). Their value is Initial Value,
-//! or its variable, kept in the page's `_ffValues`; onChanged keeps the new value there, then runs the On Toggled On /
+//! or its variable, kept in the page's `_values`; onChanged keeps the new value there, then runs the On Toggled On /
 //! Off actions; "… Disable Options" makes onChanged null while its condition (bound to "disabled") holds, and gives
 //! the disabled colours.
 
@@ -103,13 +103,13 @@ pub(super) fn disable_block(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec) 
     }
 }
 
-/// The widget's value: Initial Value's variable, or the one the page keeps in `_ffValues`.
+/// The widget's value: Initial Value's variable, or the one the page keeps in `_values`.
 pub(super) fn value(g: &Gen, n: &Node) -> String {
-    crate::bindings::dart_value(g.project, &n.props, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, n.props.checked()))
+    crate::bindings::dart_value(g.project, &n.props, "checked").unwrap_or_else(|| format!("(_values['{}'] as bool? ?? {})", n.id, n.props.checked()))
 }
 
 /// onChanged as `Arg::Callback`: its head (null first while Disable Options' condition holds) and its body, which
-/// keeps the new value in `_ffValues` then runs the On Changed / On Selected actions and the On Toggled On / Off ones
+/// keeps the new value in `_values` then runs the On Changed / On Selected actions and the On Toggled On / Off ones
 /// under their test, at the margin (`Gen::callback_body`, on a generator of its own as before).
 pub(super) fn on_changed(g: &Gen, n: &Node) -> (String, Vec<String>) {
     let p = &n.props;

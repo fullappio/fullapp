@@ -1,8 +1,8 @@
 
 // «radians_per_degree» is emitted by inspector_export from the recovered constant.
-final Map<String, Set<void Function(String)>> _ffAnimationHandlers = {};
+final Map<String, Set<void Function(String)>> _animationHandlers = {};
 void «run_widget_animation»(String id, String action) {
-  for (final handler in _ffAnimationHandlers[id]?.toList() ?? <void Function(String)>[]) { handler(action); }
+  for (final handler in _animationHandlers[id]?.toList() ?? <void Function(String)>[]) { handler(action); }
 }
 class «animated_widget» extends StatefulWidget {
   const «animated_widget»({super.key, required this.id, required this.effects, required this.options, required this.child});
@@ -17,12 +17,12 @@ class _«animated_widget»State extends State<«animated_widget»> with TickerPr
   late final void Function(String) _handler = _action;
   // animateOnActionTrigger: without Apply Initial State, the plain widget until the first trigger.
   bool _triggered = false;
-  @override void initState() { super.initState(); (_ffAnimationHandlers[widget.id] ??= {}).add(_handler); }
+  @override void initState() { super.initState(); (_animationHandlers[widget.id] ??= {}).add(_handler); }
   @override void didUpdateWidget(«animated_widget» old) {
     super.didUpdateWidget(old);
-    if (old.id != widget.id) { _ffAnimationHandlers[old.id]?.remove(_handler); (_ffAnimationHandlers[widget.id] ??= {}).add(_handler); }
+    if (old.id != widget.id) { _animationHandlers[old.id]?.remove(_handler); (_animationHandlers[widget.id] ??= {}).add(_handler); }
   }
-  @override void dispose() { _ffAnimationHandlers[widget.id]?.remove(_handler); for (final c in _controllers) { c.dispose(); } super.dispose(); }
+  @override void dispose() { _animationHandlers[widget.id]?.remove(_handler); for (final c in _controllers) { c.dispose(); } super.dispose(); }
   void _action(String action) {
     final c = _controllers[1];
     if (action == 'Reset') { c.reset(); return; }

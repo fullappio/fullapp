@@ -242,7 +242,7 @@ fn data_table_exports_its_headers_and_cells() {
     assert!(source.contains("].map((c) => DataCell(c)).toList(),"));
     assert!(source.contains("color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),"));
     assert!(source.contains("headingRowColor: AppTheme.of(context).primary,") && source.contains("selectable: true,"));
-    assert!(source.contains("import '/core/widgets/full_data_table.dart';") && source.contains("FullDataTableController<dynamic>> _ffDataTableControllers = {};"));
+    assert!(source.contains("import '/core/widgets/full_data_table.dart';") && source.contains("FullDataTableController<dynamic>> _dataTableControllers = {};"));
     assert!(balanced(&source));
     assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
     // deleteChild 0xba0ce4: headers and cells stay.
@@ -350,9 +350,9 @@ fn shader_widgets_export_like_the_original() {
     reset.params.insert("action".into(), "Reset Shader Animation".into());
     project.pages[0].root.children[2].flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(reset)] });
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains(&format!("animationMode: (_ffShaderAnimRunning['{target}'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,")), "{source}");
-    assert!(source.contains(&format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = false);")) && source.contains("SchedulerBinding.instance.addPostFrameCallback((_) {"));
-    assert!(source.contains("final Map<String, bool> _ffShaderAnimRunning = {};"));
+    assert!(source.contains(&format!("animationMode: (_shaderAnimRunning['{target}'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,")), "{source}");
+    assert!(source.contains(&format!("safeSetState(() => _shaderAnimRunning['{target}'] = false);")) && source.contains("SchedulerBinding.instance.addPostFrameCallback((_) {"));
+    assert!(source.contains("final Map<String, bool> _shaderAnimRunning = {};"));
     // 0x113b7dc: START -> true, STOP -> false, an unset type -> true like START.
     let line_for = |action: &str| {
         let mut call = crate::actions::new_call(crate::actions::def("shader_animation").unwrap());
@@ -360,8 +360,8 @@ fn shader_widgets_export_like_the_original() {
         call.params.insert("action".into(), action.into());
         crate::actions::dart_lines(&call, &crate::codegen::Gen::new(&project)).join("\n")
     };
-    assert_eq!(line_for("Start Shader Animation"), format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = true);"));
-    assert_eq!(line_for("Stop Shader Animation"), format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = false);"));
+    assert_eq!(line_for("Start Shader Animation"), format!("safeSetState(() => _shaderAnimRunning['{target}'] = true);"));
+    assert_eq!(line_for("Stop Shader Animation"), format!("safeSetState(() => _shaderAnimRunning['{target}'] = false);"));
     assert_eq!(line_for(""), line_for("Start Shader Animation"));
     assert!(balanced(&source));
 }
@@ -471,7 +471,7 @@ fn password_icon_follows_the_original() {
     let id = field.id;
     project.pages[0].root.children = vec![field.clone()];
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains(&format!("obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),")), "{source}");
+    assert!(source.contains(&format!("obscureText: !(_values['{id}_visibility'] as bool? ?? false),")), "{source}");
     assert!(source.contains("suffixIcon: InkWell(") && source.contains("focusNode: FocusNode(skipTraversal: !(false)),"));
     assert!(source.contains("? Icons.visibility_outlined : Icons.visibility_off_outlined,"));
     assert!(!crate::inspector::allow_focus_border(&field));
@@ -696,7 +696,7 @@ fn page_view_exports_like_the_original_generator() {
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;"));
     assert!(source.contains("Container(\n") && source.contains("child: Stack(") && source.contains("PageView(\n"));
-    assert!(source.contains(&format!("controller: _ffPageControllers['{}'] ??= PageController(initialPage: 0),", view.id)));
+    assert!(source.contains(&format!("controller: _pageControllers['{}'] ??= PageController(initialPage: 0),", view.id)));
     assert!(source.contains("scrollDirection: Axis.horizontal,") && source.contains("onPageChanged: (_) => safeSetState(() {}),"));
     assert!(source.contains("smooth_page_indicator.SmoothPageIndicator(") && source.contains("count: 3,") && source.contains("smooth_page_indicator.ExpandingDotsEffect("));
     assert!(source.contains("dotColor: AppTheme.of(context).accent1,") && source.contains("activeDotColor: AppTheme.of(context).primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
@@ -772,23 +772,23 @@ fn scroll_to_exports_like_the_original_generator() {
     project.pages[0].root.children = vec![list, button];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     // scrollToPercentageActionCode 0x1159d5c and scrollableControllerCode 0x445b04.
-    assert!(source.contains(&format!("controller: _ffScrollControllers['{list_id}'] ??= ScrollController(),")));
-    assert!(source.contains(&format!("await _ffScrollControllers['{list_id}']?.animateTo(")));
-    assert!(source.contains(&format!("(_ffScrollControllers['{list_id}']!.position.maxScrollExtent * (0.5)) + (20.0),")));
+    assert!(source.contains(&format!("controller: _scrollControllers['{list_id}'] ??= ScrollController(),")));
+    assert!(source.contains(&format!("await _scrollControllers['{list_id}']?.animateTo(")));
+    assert!(source.contains(&format!("(_scrollControllers['{list_id}']!.position.maxScrollExtent * (0.5)) + (20.0),")));
     assert!(source.contains("duration: Duration(milliseconds: 300),") && source.contains("curve: Curves.easeInOut,"));
     let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     let mut bottom = call.clone();
     bottom.params.insert("value".into(), "1".into());
     bottom.params.insert("offset".into(), "0".into());
     bottom.params.insert("curve".into(), "Unset".into());
-    assert!(lines(&bottom).contains(&format!("  _ffScrollControllers['{list_id}']!.position.maxScrollExtent,")) && lines(&bottom).contains("Curves.ease,"));
+    assert!(lines(&bottom).contains(&format!("  _scrollControllers['{list_id}']!.position.maxScrollExtent,")) && lines(&bottom).contains("Curves.ease,"));
     let mut top = bottom.clone();
     top.params.insert("value".into(), "0".into());
     assert!(lines(&top).contains("  0,"));
     let mut pixels = bottom.clone();
     pixels.params.insert("mode".into(), "Pixels".into());
     pixels.params.insert("value".into(), "120".into());
-    assert!(lines(&pixels).contains(&format!("(120.0).clamp(0.0, _ffScrollControllers['{list_id}']!.position.maxScrollExtent),")));
+    assert!(lines(&pixels).contains(&format!("(120.0).clamp(0.0, _scrollControllers['{list_id}']!.position.maxScrollExtent),")));
     let mut legacy = crate::model::ActionCall { kind: "scroll_to".into(), ..bottom.clone() };
     legacy.params = [("position".to_string(), "Bottom".to_string()), ("widget".to_string(), list_id.clone())].into_iter().collect();
     assert!(lines(&legacy).contains("maxScrollExtent,"));
@@ -823,12 +823,12 @@ fn scroll_to_index_exports_like_the_original_generator() {
     let source = widgets_page_file(&project, &project.pages[0]).text;
     // _generatePositionedListViewCode 0x45cb04 and scrollableStateCode 0x496b58.
     assert!(source.contains("return ScrollablePositionedList.separated("));
-    assert!(source.contains(&format!("itemScrollController: _ffItemScrollControllers['{list_id}'] ??= ItemScrollController(),")));
-    assert!(source.contains(&format!("itemPositionsListener: _ffItemPositionsListeners['{list_id}'] ??= ItemPositionsListener.create(),")));
-    assert!(source.contains("final Map<String, ItemScrollController> _ffItemScrollControllers = {};"));
+    assert!(source.contains(&format!("itemScrollController: _itemScrollControllers['{list_id}'] ??= ItemScrollController(),")));
+    assert!(source.contains(&format!("itemPositionsListener: _itemPositionsListeners['{list_id}'] ??= ItemPositionsListener.create(),")));
+    assert!(source.contains("final Map<String, ItemScrollController> _itemScrollControllers = {};"));
     assert!(source.contains("separatorBuilder: (_, __) => SizedBox(height: 8.0),") && source.contains("reverse: true,") && !source.contains("primary: true,"));
     // scrollToIndexActionCode 0x1159960: jumpTo unless animated; Center aligns at 0.5.
-    assert!(source.contains(&format!("if (_ffItemScrollControllers['{list_id}']?.isAttached ?? false) {{ _ffItemScrollControllers['{list_id}']!.jumpTo(index: 3, alignment: 0.5); }}")));
+    assert!(source.contains(&format!("if (_itemScrollControllers['{list_id}']?.isAttached ?? false) {{ _itemScrollControllers['{list_id}']!.jumpTo(index: 3, alignment: 0.5); }}")));
     let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     let mut animated = call.clone();
     animated.params.insert("animate".into(), "true".into());
@@ -836,7 +836,7 @@ fn scroll_to_index_exports_like_the_original_generator() {
     animated.params.insert("duration".into(), "250".into());
     animated.params.insert("curve".into(), "Bounce Out".into());
     let text = lines(&animated);
-    assert!(text.contains(&format!("  await _ffItemScrollControllers['{list_id}']!.scrollTo(")) && text.contains("    alignment: 0.0,"));
+    assert!(text.contains(&format!("  await _itemScrollControllers['{list_id}']!.scrollTo(")) && text.contains("    alignment: 0.0,"));
     assert!(text.contains("    duration: Duration(milliseconds: 250),") && text.contains("    curve: Curves.bounceOut,"));
     assert!(balanced(&source));
     // A list that isn't moved by Scroll To Index stays a ListView.
@@ -883,9 +883,9 @@ fn reorderable_lists_export_like_the_original_generator() {
     assert!(source.contains("return MouseRegion(") && source.contains(&format!("key: ValueKey(\"{template}\" + '_' + itemIndex.toString()),")));
     assert!(source.contains("return Stack(") && source.contains("alignment: AlignmentDirectional.centerEnd,") && source.contains("child: Grip(),"));
     // wrapInStartAtEnd 0x45c628.
-    assert!(source.contains(&format!("if (true && !(_ffStartAtEndApplied['{whole_id}'] ?? false) && (_ffScrollControllers['{whole_id}']?.hasClients ?? false)) {{")));
-    assert!(source.contains(&format!("scrollController: _ffScrollControllers['{whole_id}'] ??= ScrollController(),")));
-    assert!(source.contains("final Map<String, bool> _ffStartAtEndApplied = {};"));
+    assert!(source.contains(&format!("if (true && !(_startAtEndApplied['{whole_id}'] ?? false) && (_scrollControllers['{whole_id}']?.hasClients ?? false)) {{")));
+    assert!(source.contains(&format!("scrollController: _scrollControllers['{whole_id}'] ??= ScrollController(),")));
+    assert!(source.contains("final Map<String, bool> _startAtEndApplied = {};"));
     // 0x45bb00: `primary: false,` unless Primary is on; onReorder is the last argument.
     assert_eq!(source.matches("primary: false,").count(), 3);
     let reorder = source.find("onReorder: (int reorderableOldIndex").unwrap();
@@ -907,7 +907,7 @@ fn reorderable_lists_export_like_the_original_generator() {
     let log_id = log.id;
     project.pages[0].root.children = vec![log];
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains(&format!("controller: _ffScrollControllers['{log_id}'] ??= ScrollController(),")) && source.contains(&format!("_ffScrollControllers['{log_id}']!.jumpTo(_ffScrollControllers['{log_id}']!.position.maxScrollExtent);")));
+    assert!(source.contains(&format!("controller: _scrollControllers['{log_id}'] ??= ScrollController(),")) && source.contains(&format!("_scrollControllers['{log_id}']!.jumpTo(_scrollControllers['{log_id}']!.position.maxScrollExtent);")));
     assert!(balanced(&source));
 }
 
@@ -995,10 +995,10 @@ fn list_scroll_triggers_export_like_the_original_generator() {
     assert!(listener < source.find("WidgetsBinding.instance.addPostFrameCallback").unwrap());
     assert!(source.contains("notification is ScrollEndNotification && notification.depth == 0 && notification.metrics.maxScrollExtent > 0 && notification.metrics.extentAfter <= 50.0 && notification.metrics.extentAfter <= notification.metrics.extentBefore"));
     assert!(source.contains("notification.metrics.extentBefore <= 50.0 && notification.metrics.extentBefore < notification.metrics.extentAfter"));
-    assert!(source.contains(&format!("notification.direction != ScrollDirection.idle && notification.direction != _ffScrollLastDirections['{id}']) {{")));
-    assert!(source.contains(&format!("_ffScrollLastDirections['{id}'] = notification.direction;")));
+    assert!(source.contains(&format!("notification.direction != ScrollDirection.idle && notification.direction != _scrollLastDirections['{id}']) {{")));
+    assert!(source.contains(&format!("_scrollLastDirections['{id}'] = notification.direction;")));
     assert_eq!(source.matches("(() async {").count(), 3);
-    assert!(source.contains("return false;") && source.contains("final Map<String, ScrollDirection> _ffScrollLastDirections = {};"));
+    assert!(source.contains("return false;") && source.contains("final Map<String, ScrollDirection> _scrollLastDirections = {};"));
     assert!(source.contains("import 'package:flutter/rendering.dart';") && source.contains("import '/core/list_scroll_direction.dart';"));
     assert!(balanced(&source));
 }
@@ -1081,22 +1081,22 @@ fn list_values_are_widget_state_like_the_original() {
     project.pages[0].root.children = vec![list.clone(), bound("_FirstVisibleIndex_")];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("return ScrollablePositionedList.separated("));
-    assert!(source.contains(&format!("(_ffItemPositionsListeners['{id}'] ??= ItemPositionsListener.create()).itemPositions.addListener(() {{")));
+    assert!(source.contains(&format!("(_itemPositionsListeners['{id}'] ??= ItemPositionsListener.create()).itemPositions.addListener(() {{")));
     assert!(source.contains("final indexes = positions.map((position) => position.index).toList()..sort();"));
-    assert!(source.contains("final Map<String, int> _ffFirstVisibleIndexes = {};") && source.contains(&format!("(_ffFirstVisibleIndexes['{id}'] ?? 0)")));
+    assert!(source.contains("final Map<String, int> _firstVisibleIndexes = {};") && source.contains(&format!("(_firstVisibleIndexes['{id}'] ?? 0)")));
     assert!(balanced(&source));
     // Reading the scroll offset keeps a ListView, with the metrics listener (0x45cfc0) and the update blocks (0x45d344).
     project.pages[0].root.children = vec![list.clone(), bound("_ScrollOffset_"), bound("_FirstVisibleIndex_")];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(!source.contains("ScrollablePositionedList") && source.contains("NotificationListener<ScrollMetricsNotification>("));
     assert!(source.contains("if (notification is ScrollUpdateNotification && notification.depth == 0) {"));
-    assert!(source.contains(&format!("_ffScrollOffsetsRebuilt['{id}'] = _ffScrollOffsets['{id}'] ?? 0.0;")));
+    assert!(source.contains(&format!("_scrollOffsetsRebuilt['{id}'] = _scrollOffsets['{id}'] ?? 0.0;")));
     assert!(balanced(&source));
     // Reading the direction (0x45d454).
     project.pages[0].root.children = vec![list, bound("_ScrollDirection_")];
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains(&format!("safeSetState(() => _ffScrollDirections['{id}'] = notification.direction.listScrollDirection);")));
-    assert!(source.contains("import '/core/list_scroll_direction.dart';") && source.contains("final Map<String, ListScrollDirection> _ffScrollDirections = {};"));
+    assert!(source.contains(&format!("safeSetState(() => _scrollDirections['{id}'] = notification.direction.listScrollDirection);")));
+    assert!(source.contains("import '/core/list_scroll_direction.dart';") && source.contains("final Map<String, ListScrollDirection> _scrollDirections = {};"));
     assert!(balanced(&source));
 }
 
@@ -1138,7 +1138,7 @@ fn data_table_rows_can_be_generated_from_a_list() {
     for expected in ["Data Table must have at least 1 header.", "Data Table rows must be generated dynamically.", "Column headers and data are not properly set in Data Table."] {
         assert!(issues.iter().any(|i| i == expected), "missing {expected}");
     }
-    assert!(source.contains("for (final controller in _ffDataTableControllers.values) { controller.dispose(); }"));
+    assert!(source.contains("for (final controller in _dataTableControllers.values) { controller.dispose(); }"));
     // The table keeps its headers and cells; it isn't expanded like a list.
     let rt = crate::render::Runtime::default();
     assert!(crate::inspector::expand_dynamic(&table, &project, &rt).is_none());
@@ -1163,7 +1163,7 @@ fn data_table_values_are_widget_state_like_the_original() {
     project.pages[0].root.children = vec![table, text];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     // stateVarCode 0x3ebac0.
-    assert!(source.contains(&format!("_ffDataTableControllers['{id}']?.rowsPerPage ?? 0")));
+    assert!(source.contains(&format!("_dataTableControllers['{id}']?.rowsPerPage ?? 0")));
     assert!(crate::variable_sources::dart(&selected.binding, &project).contains(".selectedRows.toList()"));
 }
 
@@ -1179,22 +1179,22 @@ fn data_table_action_follows_the_original_generator() {
     call.params.insert("widget".into(), id.clone());
     let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     // createDataTableActionCode 0x1146208.
-    assert_eq!(lines(&call), format!("_ffDataTableControllers['{id}']?.paginatorController.goToNextPage();"));
+    assert_eq!(lines(&call), format!("_dataTableControllers['{id}']?.paginatorController.goToNextPage();"));
     let mut page = call.clone();
     page.params.insert("action".into(), "Page With Row".into());
     page.params.insert("row".into(), "12".into());
-    assert_eq!(lines(&page), format!("_ffDataTableControllers['{id}']?.paginatorController.goToPageWithRow(12);"));
+    assert_eq!(lines(&page), format!("_dataTableControllers['{id}']?.paginatorController.goToPageWithRow(12);"));
     let mut sort = call.clone();
     sort.params.insert("type".into(), "Update Sorting".into());
     sort.params.insert("column".into(), "2".into());
     sort.params.insert("ascending".into(), "false".into());
-    assert_eq!(lines(&sort), format!("_ffDataTableControllers['{id}']?.updateSort(columnIndex: 2, ascending: false,);"));
+    assert_eq!(lines(&sort), format!("_dataTableControllers['{id}']?.updateSort(columnIndex: 2, ascending: false,);"));
     let mut rows = call.clone();
     rows.params.insert("type".into(), "Update Rows Per Page".into());
     // dataTableActionErrors 0x11b99a0.
     assert!(crate::actions::problems(&Action::Do(rows.clone()), &project).contains(&"Rows per page in update Data Table action improperly set.".to_string()));
     rows.params.insert("rows".into(), "25".into());
-    assert_eq!(lines(&rows), format!("_ffDataTableControllers['{id}']?.paginatorController.setRowsPerPage(25);"));
+    assert_eq!(lines(&rows), format!("_dataTableControllers['{id}']?.paginatorController.setRowsPerPage(25);"));
     let mut missing = call.clone();
     missing.params.insert("widget".into(), "9".into());
     assert!(lines(&missing).is_empty());
@@ -1288,7 +1288,7 @@ fn carousel_exports_like_the_original_generator() {
     project.pages[0].root.children.push(carousel.clone());
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Container(\n") && source.contains("child: CarouselSlider("));
-    assert!(source.contains(&format!("carouselController: _ffCarouselControllers['{}'] ??= CarouselSliderController(),", carousel.id)));
+    assert!(source.contains(&format!("carouselController: _carouselControllers['{}'] ??= CarouselSliderController(),", carousel.id)));
     assert!(source.contains("initialPage: 1,") && source.contains("disableCenter: true,") && source.contains("enlargeCenterPage: true,"));
     assert!(source.contains("enableInfiniteScroll: true,") && source.contains("scrollDirection: Axis.horizontal,") && source.contains("autoPlay: false,"));
     assert!(!source.contains("autoPlayInterval") && balanced(&source));

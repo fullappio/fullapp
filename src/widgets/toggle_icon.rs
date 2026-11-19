@@ -1,5 +1,5 @@
 //! ToggleIcon in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): the export's ToggleIcon (an IconButton
-//! showing onIcon or offIcon), its value kept in `_ffValues` unless Toggle Value comes from a variable. The on icon
+//! showing onIcon or offIcon), its value kept in `_values` unless Toggle Value comes from a variable. The on icon
 //! is an Icon's (crate::widgets::icon); an off icon left empty is the on icon's outlined form.
 
 use super::icon::{icon_call, ICON_HELP};
@@ -113,18 +113,18 @@ fn off_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     if size_changed { f.off_icon_size = Some(size); }
 }
 
-/// The ToggleIcon for a call written at `ind`: its value (Toggle Value's variable, or the one kept in `_ffValues`),
+/// The ToggleIcon for a call written at `ind`: its value (Toggle Value's variable, or the one kept in `_values`),
 /// onPressed flipping the kept value then running the On Toggle actions, the on and off icons.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = p.form();
-    let value = crate::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked()));
+    let value = crate::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_values['{}'] as bool? ?? {})", n.id, p.checked()));
     // Toggle Value from an app, page or component state variable: the tap toggles that variable, which `value`
     // reads (the original: "ToggleIcon requires its value to be set from a Firestore or Local State variable.").
     let toggled = p.bindings.get("checked")
         .filter(|b| matches!(b.source, Source::AppState | Source::PageState | Source::ComponentState) && b.operation.is_empty())
         .map(|_| format!("safeSetState(() => {value} = !{value});"))
-        .unwrap_or_else(|| format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked()));
+        .unwrap_or_else(|| format!("safeSetState(() {{ _values['{}'] = !(_values['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked()));
     let actions: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnToggle).flat_map(|f| f.actions.clone()).collect();
     let on_pressed = g.block(ind + 1, |g, at| {
         g.line(at, "onPressed: () async {");
@@ -197,7 +197,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.checked(), n.props.form().off_icon.as_str(), n.props.form().off_icon_size), (true, "", Some(18.0)));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("IconButton(\n              onPressed: () async {{\n                safeSetState(() {{ _ffValues['{id}'] = !(_ffValues['{id}'] as bool? ?? true); }});\n              }},\n              icon: (_ffValues['{id}'] as bool? ?? true) ? Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0) : Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
+        let expected = format!("IconButton(\n              onPressed: () async {{\n                safeSetState(() {{ _values['{id}'] = !(_values['{id}'] as bool? ?? true); }});\n              }},\n              icon: (_values['{id}'] as bool? ?? true) ? Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0) : Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
         assert!(code.contains(&expected), "{code}");
     }
 

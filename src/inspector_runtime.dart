@@ -19,12 +19,12 @@ int «query_limit»(Map<String,dynamic> q, int pageLimit) {
 
 String «query_request_key»(String id, Map<String,dynamic> values, Object owner, bool appLevel) =>
   '${appLevel ? 'app' : identityHashCode(owner)}:$id:${jsonEncode(values, toEncodable: (value) => value.toString())}';
-final Map<String, dynamic> _ffQueryCache = {};
-void «clear_query_cache»() => _ffQueryCache.clear();
+final Map<String, dynamic> _queryCache = {};
+void «clear_query_cache»() => _queryCache.clear();
 /// Clear Query Cache: forget the cached results of one named query, or only those of
 /// one unique key when given.
 void «clear_query_cache_named»(String id, {String? uniqueKey}) =>
-  _ffQueryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
+  _queryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
 
 class «backend_query» extends StatefulWidget {
   const «backend_query»({super.key, required this.requestKey, required this.stream, required this.builder,
@@ -56,16 +56,16 @@ class _«backend_query»State extends State<«backend_query»> {
   void _reset() { _limit = widget.pageSize; _hasMore = true; _subscribe(); }
   void _subscribe() {
     final cacheKey = '${widget.requestKey}:$_limit';
-    if (widget.overrideCache) _ffQueryCache.remove(cacheKey);
-    if (widget.cache && !widget.overrideCache && _ffQueryCache.containsKey(cacheKey)) {
-      _stream = Stream.value(_ffQueryCache[cacheKey]); return;
+    if (widget.overrideCache) _queryCache.remove(cacheKey);
+    if (widget.cache && !widget.overrideCache && _queryCache.containsKey(cacheKey)) {
+      _stream = Stream.value(_queryCache[cacheKey]); return;
     }
     _loadingMore = true;
     _stream = Stream<dynamic>.multi((sink) {
       StreamSubscription<dynamic>? subscription;
       try {
         subscription = widget.stream(_limit).listen((data) {
-          if (widget.cache) _ffQueryCache[cacheKey] = data;
+          if (widget.cache) _queryCache[cacheKey] = data;
           _loadingMore = false;
           if (data is List && widget.pageSize > 0) _hasMore = data.length >= _limit && (widget.maxItems <= 0 || data.length < widget.maxItems);
           sink.add(data);

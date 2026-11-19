@@ -4,7 +4,7 @@
 //! the common stored fields) holding a Stack of the PageView, in a Padding for its margin, and the
 //! smooth_page_indicator dots in an Align (the import `smooth_page_indicator` prefixed, `PAGE_INDICATOR_IMPORT`, which
 //! page_file / component_file add through crate::widgets::support; the package is named in its registry entry). Its
-//! PageController lives in the page state (`_ffPageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
+//! PageController lives in the page state (`_pageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
 //! (actions.rs). Its children are its pages: each a PlaceholderWidget ("PageView Page") holding a Column (three on a
 //! new PageView, extra::default_children; the last page can't be deleted, FlowApp), written in a
 //! KeepAliveWidgetWrapper with Keep Page State Alive. The On Page Swipe actions are onPageChanged, on the first line
@@ -208,7 +208,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// `Container(width, height, child: Stack(children: [pages, dots]))` for a call written at `ind`: the PageView (in a
-/// Padding for its margin) with its controller (`_ffPageControllers`, initialPage at most the last page), onPageChanged
+/// Padding for its margin) with its controller (`_pageControllers`, initialPage at most the last page), onPageChanged
 /// (the On Page Swipe actions on its first line, else a rebuild with Update Page on Swipe), the axis, no swiping, and
 /// its pages (each in a KeepAliveWidgetWrapper with Keep Page State Alive, shouldWrapInKeepAliveWidget 0x18d9e8); then
 /// the dots: `Align(…, child: Padding(…, child:` a SmoothPageIndicator on the same controller, ExpandingDotsEffect
@@ -217,7 +217,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let v = p.page_view();
     let count = n.children.len().max(1);
-    let controller = format!("_ffPageControllers['{}']", n.id);
+    let controller = format!("_pageControllers['{}']", n.id);
     // Pages generated from a list (Generate Dynamic Children): the list, whose length is the dots' count.
     let generated = g.dynamic_items(n).map(|(list, _)| list);
     // Initial Page Index or its variable, at most the last page (as many as the list has when generated).
@@ -436,7 +436,7 @@ mod tests {
         assert_eq!((v.indicator_x, v.indicator_y, v.inactive_color.clone()), (-1.0, -1.0, ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
         assert_eq!(n.props.spec.get("active_page").map(String::as_str), Some("1"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 12.0, 16.0), child:", &format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: 2),"),
+        for line in ["Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 12.0, 16.0), child:", &format!("controller: _pageControllers['{id}'] ??= PageController(initialPage: 2),"),
             "onPageChanged: (_) => safeSetState(() {}),", "scrollDirection: Axis.vertical,", "physics: const NeverScrollableScrollPhysics(),", "KeepAliveWidgetWrapper(",
             "Align(alignment: AlignmentDirectional(-1.0, -1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), child:", "axisDirection: Axis.vertical,",
             "effect: smooth_page_indicator.ExpandingDotsEffect(", "expansionFactor: 3.0,", "spacing: 4.5,", "radius: 2.0,", "dotWidth: 12.0,", "dotHeight: 6.0,",
@@ -483,7 +483,7 @@ mod tests {
         p.pages[0].root.children.push(view);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().count).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill)";
-        for line in [format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),"),
+        for line in [format!("controller: _pageControllers['{id}'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),"),
             format!("effect: (AppState().value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
@@ -508,9 +508,9 @@ mod tests {
         button.flows[0].actions.push(control("carousel", carousel_id, "Previous"));
         p.pages[0].root.children = vec![view, carousel, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in [format!("await _ffPageControllers['{view_id}']?.nextPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
-            format!("await _ffPageControllers['{view_id}']?.animateToPage(2, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
-            format!("await _ffCarouselControllers['{carousel_id}']?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);")] {
+        for line in [format!("await _pageControllers['{view_id}']?.nextPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
+            format!("await _pageControllers['{view_id}']?.animateToPage(2, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
+            format!("await _carouselControllers['{carousel_id}']?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);")] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
         assert!(!code.contains("needs its online service"), "{code}");

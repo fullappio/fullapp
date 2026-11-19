@@ -18,28 +18,28 @@ class SpecialB extends StatefulWidget {
 }
 
 class _SpecialBState extends State<SpecialB> {
-  final Map<String, dynamic> _ffValues = {'98020': '', '98021': ''};
-  final Map<String, FocusNode> _ffFocus = {'98020': FocusNode(), '98021': FocusNode()};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
-  final Map<String, FullSwipeableStackController> _ffSwipeableStackControllers = {};
-  final Map<String, FlipCardController> _ffFlipCardControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {'98020': '', '98021': ''};
+  final Map<String, FocusNode> _focus = {'98020': FocusNode(), '98021': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  final Map<String, GlobalKey<FormState>> _formKeys = {};
+  final Map<String, FullSwipeableStackController> _swipeableStackControllers = {};
+  final Map<String, FlipCardController> _flipCardControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
-  void initState() { super.initState(); variableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }
+  void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
     return
@@ -49,15 +49,15 @@ class _SpecialBState extends State<SpecialB> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Form(
-          key: _ffFormKeys['9802'] ??= GlobalKey<FormState>(),
+          key: _formKeys['9802'] ??= GlobalKey<FormState>(),
           autovalidateMode: AutovalidateMode.disabled,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               TextFormField(
-                initialValue: (_ffValues['98020'] ?? '').toString(),
-                focusNode: _ffFocus['98020'],
+                initialValue: (_values['98020'] ?? '').toString(),
+                focusNode: _focus['98020'],
                 onChanged: (v) async {
-safeSetState(() { _ffValues['98020'] = v; });
+safeSetState(() { _values['98020'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
@@ -71,10 +71,10 @@ safeSetState(() { _ffValues['98020'] = v; });
                 style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
               TextFormField(
-                initialValue: (_ffValues['98021'] ?? '').toString(),
-                focusNode: _ffFocus['98021'],
+                initialValue: (_values['98021'] ?? '').toString(),
+                focusNode: _focus['98021'],
                 onChanged: (v) async {
-safeSetState(() { _ffValues['98021'] = v; });
+safeSetState(() { _values['98021'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
@@ -130,7 +130,7 @@ safeSetState(() { _ffValues['98021'] = v; });
             Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: AppTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
         ),
         Expanded(flex: 1, child:
-          FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9807'] ??= FullSwipeableStackController(), children:
+          FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9807'] ??= FullSwipeableStackController(), children:
             [
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -174,7 +174,7 @@ safeSetState(() { _ffValues['98021'] = v; });
         SizedBox(
           width: 100.0,
           height: 100.0,
-          child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9808'] ??= FlipCardController(),
+          child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _flipCardControllers['9808'] ??= FlipCardController(),
             front:
               [
                 Container(

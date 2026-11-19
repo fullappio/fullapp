@@ -487,7 +487,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 None => "toPngBytes()".into(),
             };
             vec![
-                format!("final {out}Image = await _ffSignatures['{id}']?.{png};"),
+                format!("final {out}Image = await _signatures['{id}']?.{png};"),
                 format!("if ({out}Image == null) {{ showUploadMessage(context, 'Signature is empty.'); return; }}"),
                 "showUploadMessage(context, 'Uploading signature...', showLoading: true);".into(),
                 format!("final {out} = await uploadData(getSignatureStoragePath(), {out}Image);"),
@@ -1771,10 +1771,10 @@ mod tests {
         assert_eq!(lines(&files[2], &p), "await deleteSupabaseFileFromPublicUrl(fileUrl);");
         let upload = lines(&files[0], &p);
         // Crop Exported Image off (a new action's): the signature's size.
-        assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes(height: "), "{upload}");
+        assert!(upload.contains("final uploadedSignatureUrlImage = await _signatures['9201']?.toPngBytes(height: "), "{upload}");
         let Action::Do(mut cropped) = files[0].clone() else { panic!() };
         cropped.params.insert("crop".into(), "true".into());
-        assert!(crate::actions::dart_lines(&cropped, &crate::codegen::Gen::new(&p)).join("\n").contains("_ffSignatures['9201']?.toPngBytes();"));
+        assert!(crate::actions::dart_lines(&cropped, &crate::codegen::Gen::new(&p)).join("\n").contains("_signatures['9201']?.toPngBytes();"));
         assert!(upload.contains("final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);"));
         let all = crate::codegen::all_files(&p);
         assert!(all.iter().any(|f| f.path == "lib/backend/firebase_storage/storage.dart"));

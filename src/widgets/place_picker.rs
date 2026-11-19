@@ -4,7 +4,7 @@
 //! Styling, Max Lines beside Text Align) and its icon (the Material icon's name, "" for none, its size and colour). As
 //! the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): FFPlacePicker (widgets::dart_helpers::
 //! PLACE_PICKER_HELPER, with http) takes the project's Google Maps API keys (`maps.*`), the button's text, icon and
-//! options; a tap searches Google's Places API (New) from the app, the place chosen (an Place) is kept in `_ffValues`
+//! options; a tap searches Google's Places API (New) from the app, the place chosen (an Place) is kept in `_values`
 //! (the widget's value, a GooglePlace) and its name becomes the button's text. Without a key, a warning (`rules`) and,
 //! in the app, a message on a tap. Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
 //! (`spec_size_prop!`, an emptied one is the row's default), not the stored `width` / `height` of a new picker (200 × 40,
@@ -151,7 +151,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("androidGoogleMapsApiKey", key("maps.android"))
         .arg("webGoogleMapsApiKey", key("maps.web"))
         // The place chosen is the widget's value (Widget State, a GooglePlace).
-        .arg("onSelect", format!("(place) async {{ safeSetState(() => _ffValues['{}'] = place); }}", n.id))
+        .arg("onSelect", format!("(place) async {{ safeSetState(() => _values['{}'] = place); }}", n.id))
         .arg("defaultText", g.bound_text(p, "text", p.text()))
         .arg("icon", icon_arg)
         .arg_call("buttonOptions", options)
@@ -260,7 +260,7 @@ mod tests {
             "iconPadding": [4, 0, 8, 0] })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async {{ \
-            safeSetState(() => _ffValues['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: AppTheme.of(context).primary, size: 20.0), \
+            safeSetState(() => _values['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: AppTheme.of(context).primary, size: 20.0), \
             buttonOptions: FullButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: AppTheme.of(context).secondary, \
             textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
             width: 2.0), borderRadius: BorderRadius.circular(12.0), iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 8.0, 0.0), maxLines: 1)),")), "{code}");
@@ -299,12 +299,12 @@ mod tests {
         assert!(rules(&p).is_empty());
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: 'ios-key', androidGoogleMapsApiKey: 'android-key', webGoogleMapsApiKey: 'web-\\'key', \
-            onSelect: (place) async {{ safeSetState(() => _ffValues['{id}'] = place); }}, defaultText: 'Select Location', icon: Icon(Icons.place, color: \
+            onSelect: (place) async {{ safeSetState(() => _values['{id}'] = place); }}, defaultText: 'Select Location', icon: Icon(Icons.place, color: \
             AppTheme.of(context).info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, ")), "{code}");
         assert!(!code.contains("onPressed: () async {}"), "{code}");
-        // The place is the widget's value: a GooglePlace read from `_ffValues`.
+        // The place is the widget's value: a GooglePlace read from `_values`.
         assert_eq!(crate::variable_sources::value_type(Kind::PlacePicker), Some(crate::model::VarType::GooglePlace));
-        assert!(code.contains(&format!("(_ffValues['{id}'] ?? null)")), "{code}");
+        assert!(code.contains(&format!("(_values['{id}'] ?? null)")), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("class FullPlacePicker extends StatefulWidget") && widgets.contains("class Place {"), "{widgets}");
         assert!(widgets.contains("Uri.https('places.googleapis.com', '/v1/places:autocomplete')") && widgets.contains("'X-Goog-Api-Key': widget.apiKey"));

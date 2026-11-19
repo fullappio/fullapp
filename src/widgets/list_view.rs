@@ -540,7 +540,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
     // Bindings on the list's scroll offset (not on a positioned list) and direction.
     let reads_pixels = !positioned && crate::variable_sources::list_reads(project, n.id, &crate::variable_sources::PIXEL_STATES);
     let reads_direction = crate::variable_sources::list_reads(project, n.id, &["_ScrollDirection_"]);
-    let (offset, max_extent, rebuilt) = (format!("_ffScrollOffsets['{}']", n.id), format!("_ffScrollMaxExtents['{}']", n.id), format!("_ffScrollOffsetsRebuilt['{}']", n.id));
+    let (offset, max_extent, rebuilt) = (format!("_scrollOffsets['{}']", n.id), format!("_scrollMaxExtents['{}']", n.id), format!("_scrollOffsetsRebuilt['{}']", n.id));
     let at = if reads_pixels { ind + 2 } else { ind };
     let listened = has(Trigger::OnScrolledToEnd) || has(Trigger::OnScrolledToStart) || has(Trigger::OnScrollDirectionChanged) || reads_pixels || reads_direction;
     let mut c = if !listened {
@@ -578,7 +578,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
             }
             // 0x45d454: the direction value, when a binding reads it.
             if reads_direction {
-                let field = format!("_ffScrollDirections['{}']", n.id);
+                let field = format!("_scrollDirections['{}']", n.id);
                 g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.{scroll_direction_getter} != {field}) {{", scroll_direction_getter = g.names.scroll_direction_getter));
                 g.line(a + 2, &format!("safeSetState(() => {field} = notification.direction.{scroll_direction_getter});", scroll_direction_getter = g.names.scroll_direction_getter));
                 g.line(a + 1, "}");
@@ -602,7 +602,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
                 g.line(a + 1, "}");
             }
             if has(Trigger::OnScrollDirectionChanged) {
-                let last = format!("_ffScrollLastDirections['{}']", n.id);
+                let last = format!("_scrollLastDirections['{}']", n.id);
                 let body = g.callback_body(n, &[Trigger::OnScrollDirectionChanged], "");
                 g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction != {last}) {{"));
                 g.line(a + 2, &format!("{last} = notification.direction;"));
@@ -644,8 +644,8 @@ fn wrapped(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
         return build(g, n, ind, body);
     }
     // After the first frame, jump once to the end of the list.
-    let controller = format!("_ffScrollControllers['{}']", n.id);
-    let applied = format!("_ffStartAtEndApplied['{}']", n.id);
+    let controller = format!("_scrollControllers['{}']", n.id);
+    let applied = format!("_startAtEndApplied['{}']", n.id);
     let builder = g.block(ind + 1, |g, at| {
         g.line(at, "builder: (context) {");
         g.line(at + 1, "WidgetsBinding.instance.addPostFrameCallback((_) {");
@@ -745,8 +745,8 @@ fn positioned_list(g: &mut Gen, n: &Node, ind: usize, list: &str, variable: &str
             g.line(a, "},");
         });
         let mut c = Call::new(if separator.is_some() { "ScrollablePositionedList.separated" } else { "ScrollablePositionedList.builder" })
-            .arg("itemScrollController", format!("_ffItemScrollControllers['{}'] ??= ItemScrollController()", n.id))
-            .arg("itemPositionsListener", format!("_ffItemPositionsListeners['{}'] ??= ItemPositionsListener.create()", n.id))
+            .arg("itemScrollController", format!("_itemScrollControllers['{}'] ??= ItemScrollController()", n.id))
+            .arg("itemPositionsListener", format!("_itemPositionsListeners['{}'] ??= ItemPositionsListener.create()", n.id))
             .arg("padding", padding_code(g, n))
             .arg("shrinkWrap", "true")
             .arg("scrollDirection", "Axis.vertical")
@@ -766,8 +766,8 @@ fn positioned_with_positions(g: &mut Gen, n: &Node, ind: usize, list: &str, vari
         return positioned_list(g, n, ind, list, variable);
     }
     let id = n.id;
-    let (attached, listener) = (format!("_ffItemPositionsAttached['{id}']"), format!("_ffItemPositionsListeners['{id}']"));
-    let (first, last, visible) = (format!("_ffFirstVisibleIndexes['{id}']"), format!("_ffLastVisibleIndexes['{id}']"), format!("_ffVisibleIndexes['{id}']"));
+    let (attached, listener) = (format!("_itemPositionsAttached['{id}']"), format!("_itemPositionsListeners['{id}']"));
+    let (first, last, visible) = (format!("_firstVisibleIndexes['{id}']"), format!("_lastVisibleIndexes['{id}']"), format!("_visibleIndexes['{id}']"));
     let builder = g.block(ind + 1, |g, at| {
         g.line(at, "builder: (context) {");
         g.line(at + 1, &format!("if (!({attached} ?? false)) {{"));
@@ -930,7 +930,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),"), "{code}");
         assert!(code.contains("return ReorderableListView.builder(") && code.contains("child: Grip(),") && code.contains("buildDefaultDragHandles: false,"), "{code}");
-        assert!(code.contains(&format!("_ffStartAtEndApplied['{rid}'] = true;")) && code.contains(&format!("scrollController: _ffScrollControllers['{rid}'] ??= ScrollController(),")), "{code}");
+        assert!(code.contains(&format!("_startAtEndApplied['{rid}'] = true;")) && code.contains(&format!("scrollController: _scrollControllers['{rid}'] ??= ScrollController(),")), "{code}");
         assert!(code.contains("return Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/e.png')));"), "{code}");
         assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 10.0, 0, 4.0),"), "{code}");
         // The agent reads back what it wrote; the stored fields the props hold aren't shown again.

@@ -14,7 +14,7 @@
             SingleChildScrollView(
               primary: false,
               physics: const BouncingScrollPhysics(),
-              controller: _ffScrollControllers['8002'] ??= ScrollController(),
+              controller: _scrollControllers['8002'] ??= ScrollController(),
               child:
                 IntrinsicWidth(child:
                   Column(

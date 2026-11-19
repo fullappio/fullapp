@@ -26,28 +26,28 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {'9601': '', '9602': '', '9603': '', '9604': '', '9605': ''};
-  final Map<String, FocusNode> _ffFocus = {'9601': FocusNode(), '9602': FocusNode(), '9603': FocusNode(), '9604': FocusNode(), '9605': FocusNode()};
-  final Map<String, dynamic> _ffSignatures = {};
-  final Map<String, dynamic> _ffEventSubscriptions = {};
-  final Map<String, PageController> _ffPageControllers = {};
-  final Map<String, ScrollController> _ffScrollControllers = {};
-  void _ffVariableChanged() { if (mounted) setState(() {}); }
+  final Map<String, dynamic> _values = {'9601': '', '9602': '', '9603': '', '9604': '', '9605': ''};
+  final Map<String, FocusNode> _focus = {'9601': FocusNode(), '9602': FocusNode(), '9603': FocusNode(), '9604': FocusNode(), '9605': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
-    variableServices.removeListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.dispose(); }
-    for (final signature in _ffSignatures.values) { signature.dispose(); }
-    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
-    for (final controller in _ffPageControllers.values) { controller.dispose(); }
-    for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
   void initState() {
     super.initState();
-    variableServices.addListener(_ffVariableChanged);
-    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
     });
   }
@@ -79,11 +79,11 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             PinCodeTextField(onCompleted: (value) async {
-safeSetState(() { _ffValues['9601'] = value; });
+safeSetState(() { _values['9601'] = value; });
 context.safePop();
 },
               appContext: context,
-              focusNode: _ffFocus['9601'],
+              focusNode: _focus['9601'],
               length: 6,
               textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               keyboardType: TextInputType.number,
@@ -103,7 +103,7 @@ context.safePop();
               errorTextSpace: 16.0,
               pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: AppTheme.of(context).primaryText, inactiveColor: AppTheme.of(context).alternate, selectedColor: AppTheme.of(context).primary),
               onChanged: (v) async {
-safeSetState(() { _ffValues['9601'] = v; });
+safeSetState(() { _values['9601'] = v; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Typed'), duration: Duration(milliseconds: 4000)),
@@ -112,7 +112,7 @@ ScaffoldMessenger.of(context).showSnackBar(
             ),
             PinCodeTextField(
               appContext: context,
-              focusNode: _ffFocus['9602'],
+              focusNode: _focus['9602'],
               length: 4,
               textStyle: AppTheme.of(context).titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
               keyboardType: TextInputType.phone,
@@ -135,12 +135,12 @@ ScaffoldMessenger.of(context).showSnackBar(
               errorTextSpace: 20.0,
               pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFE53935), inactiveColor: AppTheme.of(context).secondary, errorBorderColor: AppTheme.of(context).error, activeFillColor: AppTheme.of(context).accent1, inactiveFillColor: AppTheme.of(context).accent1, selectedFillColor: AppTheme.of(context).accent1, errorBorderWidth: 3.0),
               onChanged: (v) async {
-safeSetState(() { _ffValues['9602'] = v; });
+safeSetState(() { _values['9602'] = v; });
 },
             ),
             PinCodeTextField(
               appContext: context,
-              focusNode: _ffFocus['9603'],
+              focusNode: _focus['9603'],
               length: 6,
               textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               keyboardType: TextInputType.emailAddress,
@@ -160,18 +160,18 @@ safeSetState(() { _ffValues['9602'] = v; });
               errorTextSpace: 16.0,
               pinTheme: PinTheme(shape: PinCodeFieldShape.underline, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: AppTheme.of(context).primaryText, inactiveColor: AppTheme.of(context).alternate, selectedColor: AppTheme.of(context).primary),
               onChanged: (v) async {
-safeSetState(() { _ffValues['9603'] = v; });
+safeSetState(() { _values['9603'] = v; });
 },
             ),
             PinCodeTextField(onCompleted: (value) async {
-safeSetState(() { _ffValues['9604'] = value; });
+safeSetState(() { _values['9604'] = value; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Done'), duration: Duration(milliseconds: 4000)),
 );
 },
               appContext: context,
-              focusNode: _ffFocus['9604'],
+              focusNode: _focus['9604'],
               length: (AppState().count).toInt(),
               textStyle: AppTheme.of(context).bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),
               keyboardType: TextInputType.number,
@@ -193,7 +193,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               errorTextSpace: (AppState().value).toDouble(),
               pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: (AppState().value).toDouble(), fieldWidth: (AppState().value).toDouble(), borderRadius: BorderRadius.circular((AppState().value).toDouble()), borderWidth: (AppState().value).toDouble(), activeColor: AppState().tint, inactiveColor: AppState().tint, selectedColor: AppState().tint, errorBorderColor: AppState().tint, activeFillColor: AppState().tint, inactiveFillColor: AppState().tint, selectedFillColor: AppState().tint, errorBorderWidth: (AppState().value).toDouble()),
               onChanged: (v) async {
-safeSetState(() { _ffValues['9604'] = v; });
+safeSetState(() { _values['9604'] = v; });
 },
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0), child:
@@ -204,7 +204,7 @@ ScaffoldMessenger.of(context).showSnackBar(
 );
 }, child:               PinCodeTextField(
                 appContext: context,
-                focusNode: _ffFocus['9605'],
+                focusNode: _focus['9605'],
                 length: 6,
                 textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                 keyboardType: TextInputType.number,
@@ -224,7 +224,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 errorTextSpace: 16.0,
                 pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: AppTheme.of(context).primaryText, inactiveColor: AppTheme.of(context).alternate, selectedColor: AppTheme.of(context).primary),
                 onChanged: (v) async {
-safeSetState(() { _ffValues['9605'] = v; });
+safeSetState(() { _values['9605'] = v; });
 },
               
 beforeTextPaste: (text) => true,
@@ -238,17 +238,17 @@ beforeTextPaste: (text) => true,
                 );
               },
               child:
-              ClipRect(child: Signature(controller: _ffSignatures['9611'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppTheme.of(context).primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
+              ClipRect(child: Signature(controller: _signatures['9611'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppTheme.of(context).primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
             ),
-            ClipRect(child: Signature(controller: _ffSignatures['9612'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0, width: 300.0,
+            ClipRect(child: Signature(controller: _signatures['9612'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0, width: 300.0,
 dynamicPressureSupported: true,
 ),),
-            ClipRect(child: Signature(controller: _ffSignatures['9613'] ??= SignatureController(penStrokeWidth: 2.0, penColor: Colors.transparent, exportBackgroundColor: Colors.transparent,), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
-            ClipRect(child: Signature(controller: _ffSignatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppState().tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppState().tint, height: (AppState().value).toDouble(), width: (AppState().value).toDouble(),),),
+            ClipRect(child: Signature(controller: _signatures['9613'] ??= SignatureController(penStrokeWidth: 2.0, penColor: Colors.transparent, exportBackgroundColor: Colors.transparent,), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
+            ClipRect(child: Signature(controller: _signatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppState().tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppState().tint, height: (AppState().value).toDouble(), width: (AppState().value).toDouble(),),),
             SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
-                safeSetState(() { _ffSignatures['9611']?.clear(); });
-                final uploadedSignatureUrlImage = await _ffSignatures['9612']?.toPngBytes(height: 200, width: 300);
+                safeSetState(() { _signatures['9611']?.clear(); });
+                final uploadedSignatureUrlImage = await _signatures['9612']?.toPngBytes(height: 200, width: 300);
                 if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
                 showUploadMessage(context, 'Uploading signature...', showLoading: true);
                 final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);
