@@ -1469,7 +1469,7 @@ sans parties sorties ni `StatelessWidget`) ; les références `golden/widgets/` 
 
 **Banc T7 :** {T7}
 
-**Pour l'agent suivant (écrire directement la forme standard).** Ce que le générateur écrit encore dans l'ancienne forme,
+**Pour l'agent suivant (écrire directement la forme standard ; fait : voir « Phase 6c » ci-dessous).** Ce que le générateur écrit encore dans l'ancienne forme,
 que les étapes de `standard::finish` traduisent : `AppState().x` (étape `standard_state` → `context.select` /
 `appState.x` / `AppState.instance`), `AppTheme.of(context).x` (`standard_theme` → `context.appColors` /
 `appTextStyles`), `AppLocalizations.of(context).getText('txt_…', …)` (`standard_l10n`), les champs privés `_ffValues`,
@@ -1484,6 +1484,100 @@ ni `widget_rules`. Les deux nouvelles étapes de cette phase (`standard_mounted`
 texte final et ne gêneront pas ce chantier. Les tests qui veulent le code d'un widget sans les règles du lot 4i
 passent par `widgets_page_file`.
 
+### Phase 6c · Le générateur écrit la forme finale (faite le 19/11, branche `code-propre/phase-6-generateur`, mabzawork)
+
+**But.** Depuis la bascule il n'y a plus qu'un style, mais le générateur écrivait encore la forme intermédiaire de la
+phase 4 (`AppState().x`, `AppTheme.of(context).x`, `getText('txt_…', …)`, `_ffValues`) que des étapes de
+`standard::finish` traduisaient mot à mot. Il écrit maintenant directement ce qui est exporté. **Refonte interne : le
+code exporté n'a pas changé d'un octet** (T5 identique à chaque commit, référence jamais refaite).
+
+**Ce qui est écrit directement** (un commit chacun, portes vertes à chacun) :
+
+| Forme | Avant : écrite puis traduite par | Maintenant |
+|---|---|---|
+| Champs privés des State | `_ffValues`, `_ffFocus`… renommés par `rename_private_fields` | `_values`, `_focus`… écrits tels quels (45 fichiers de `src/`, Dart embarqué compris) ; **l'étape est supprimée** |
+| Thème | `AppTheme.of(context).primary` → `standard_theme` | `context.appColors.primary`, `context.appTextStyles.bodyMedium` (`codegen::theme_color`, `codegen::style`) ; l'aide du chat écrit `AppThemeNames.of(context)` |
+| État de l'app | `AppState().x` partout → `flow_reads_state_once` (dans `Gen::actions`, sur le texte du flot), `select_in_build`, `instance_elsewhere` | selon l'endroit où va le code (`codegen::state_access`) : `appState.x` dans un flot d'actions, avec `final appState = context.read<AppState>();` en tête quand il l'a lu ; `AppState.instance.x` ailleurs ; dans un build, voir la décision plus bas |
+| Traductions | `AppLocalizations.of(context).getText('txt_…', fallback: …, variables: {…})`, `AppLocalizations.localeNotifier`… → `standard_l10n` | `AppLocalizations.of(context)!.nom`, ou `.nom(args)` (l'appel construit par `dart::Call`), `.localeName` ; la langue `AppLanguage.x` |
+
+**Le canevas lit la forme exportée.** `layout::style::dart_color` lit `context.appColors.<nom>`, `dart_span`
+`context.appTextStyles.<nom>.override(…)`, `layout::forms::dart_shown` `AppLocalizations.of(context)!.<nom>` : le texte
+du projet de ce nom (`localization::text_named`), passé par les mêmes fonctions qu'avant (`custom::string_dart`, puis
+`preview_text`). Le code d'un widget seul (`Gen::new`, hors d'une page : ce que le canevas lit) dit l'état
+`AppState.instance.x` (avant `AppState().x`) ; aucun lecteur du canevas ne regarde cette forme. Vérifié : sorties du
+canevas (images et boîtes de T6, images et boîtes du banc des pages, tableaux) **identiques à l'octet** à leur relevé
+de départ, à chaque commit. Effet de bord voulu : « Copy Widget Code » et l'outil MCP du code d'un widget donnent du
+Flutter exporté.
+
+**Décisions prises en chemin :**
+
+- **L'accès à l'état suit le fil d'exécution** (`state_access::with_access`, un `thread_local`) : `Gen::actions` met
+  « flot » pendant un flot d'une page, d'un composant ou d'un bloc d'actions ; l'assemblage d'une page ou d'un composant
+  met « build » ; sinon « instance ». Raison : l'état est lu par des fonctions loin de `Gen` (liaisons
+  `variable_sources::dart`, `custom::value_dart`, conditions `actions::cond_dart_one`, `expr::dart_str`, Google Map…),
+  qui ne le reçoivent pas ; une page s'écrit sur un seul fil (`gen_cache` parallélise par fichier).
+- **Dans un build, une marque résolue à l'assemblage** : le générateur écrit `/*@state count*/` (un commentaire, comme
+  `/*@node <id>*/` pour les découpes du lot 4i) et `standard_state::select_in_builds`, appelée par `page_file` /
+  `component_file` après les règles du lot 4i, déclare `final count = context.select<AppState, int>((s) =>
+  s.count);` en tête de chaque méthode `build` / `_buildX` qui lit la valeur et met `count` à la place (`$count` dans
+  une interpolation) ; hors d'un build, `AppState.instance.count`. Raison : le nom du local (`appValue` quand le fichier
+  dit déjà `value`) et la méthode qui le déclare ne se savent qu'une fois le fichier fini (le lot 4i découpe les
+  `build`). Ce n'est plus une traduction d'une forme FlutterFlow : la marque n'existe qu'entre l'écriture de la page
+  et son assemblage (test : aucune marque dans l'export). Les types viennent du modèle (`state_access::state_types`),
+  plus de la relecture de `app_state.dart`.
+- **Ordre des sélections d'un texte traduit** : les arguments suivent l'ordre des paramètres de gen-l10n
+  (alphabétique), mais un build sélectionne les valeurs dans l'ordre où le texte les nomme, comme avant (cet ordre
+  venait de l'ancien `fallback`) : marque `/*@order a b*/` devant l'appel, retirée à l'assemblage. Sans elle, trois
+  pages de medica déclaraient leurs `context.select` dans un autre ordre.
+- **Noms déjà pris** : calculés sur le fichier fini. Avant, sur la forme intermédiaire, qui disait aussi `fallback` et
+  `variables` (arguments de `getText`) : une variable d'état nommée `fallback` ou `variables` dans une page traduite ne
+  devient plus `appFallback`. Aucun cas dans les 11 projets.
+- **Thème** : une couleur du thème est toujours `context.appColors.x`, un style `context.appTextStyles.x` (le
+  générateur sait ce qu'il écrit ; l'étape regardait si le nom était une couleur ou un style du projet). Une référence
+  à une couleur supprimée du projet devenait `AppThemeNames.of(context).x`, elle devient `context.appColors.x` : aucune
+  des deux ne compile, aucun cas dans les 11 projets.
+- Le paramètre `Names` est retiré de `color`, `style`, `dart_str` et des fonctions qui ne s'en servaient plus que
+  pour le thème ou l'état.
+- Les références `golden/widgets/` (code des widgets avant `standard::finish`, tests T1) sont refaites à chaque
+  étape et vérifiées : nouvelle référence = ancienne passée par la traduction de l'étape (perl pour `_ff` et le thème,
+  revue du diff pour l'état : seulement des locaux et leurs `context.select`).
+
+**Ce qui reste dans `standard::finish`, et pourquoi :**
+
+| Passe | Ce qu'elle fait | Pourquoi elle reste |
+|---|---|---|
+| `standard_state::finish` | importe Provider dans un fichier qui lit l'état par son `context` | un import, aucune expression |
+| `standard_theme::finish` | dit le thème du code personnalisé (`lib/custom_code/`) ; ajoute `AppThemeNames` au fichier du thème quand du code le dit | le code de la personne, pas le texte du générateur ; une déclaration ajoutée |
+| `standard_l10n::finish` | dit les textes du code personnalisé ; importe ce que fait gen-l10n | idem |
+| `split_support`, `prune_imports`, `drop_unused` | un fichier par widget `Full…`, aides par sujet, imports utilisés | rangent des fichiers entiers (déclarations déplacées, imports), aucune expression |
+| `standard_mounted` | `if (!context.mounted) return;` après un `await` | analyse de flot sur la fonction finie (branches, boucles, `try`, closures), Dart embarqué et actions en ligne compris ; ajoute une instruction à du code déjà standard, ne traduit aucune forme |
+| `standard_lints` | `${x}` → `$x`, `'${x}'` → `x.toString()`, `= null;` retiré | 26 endroits dans les 11 projets (URL, en-têtes et corps des appels d'API, trois actions, quatre champs `dynamic`), relevés par une sonde ; la règle vaut pour toute interpolation que le générateur écrit, Dart embarqué compris ; la répartir dans chaque endroit qui écrit une interpolation risquait d'en oublier un que les 11 projets n'exercent pas. Le code avant elle est déjà du Flutter standard |
+| `standard_const` | `const` partout où Dart l'accepte | décider qu'une expression est constante demande l'expression entière et les classes de l'export (constructeurs `const` des composants, de `lib/core/`) ; le générateur écrit une grande part de son code en lignes de texte (enfants, rappels, Dart embarqué) : le faire dans `Gen` reviendrait à faire tourner le même lecteur de jetons à chaque appel. Ajoute un mot-clé, ne traduit aucune forme |
+
+Hors de `standard::finish`, restent aussi : les règles du lot 4i (`widget_rules`, sur le fichier de la page : champs
+inutiles retirés, `StatelessWidget` avec `widget.x` → `x`, découpe des gros `build`), qui demandent la classe finie, et
+les trois retouches du texte d'un widget décrites en tête de `src/dart.rs` (`widget_callbacks`, `apply_advanced`,
+`insert_additional`), d'avant ce plan.
+
+**Mesures (mabzawork, Linux, un banc T7 tournait en même temps) :**
+
+| | Avant (`64f8dc9`) | Après |
+|---|---:|---:|
+| `cargo test` | 1312 réussis / 0 échec / 28 ignorés | 1313 / 0 / 28 (+ `the_generator_writes_the_exported_forms`) |
+| T5 (11 projets) | référence | identique à l'octet, analyse inchangée (5 / 56 / 35) |
+| Canevas : T6 (318 cas) et banc des pages (110 images et relevés) | relevé de départ | identique à l'octet |
+| `golden/widget_parity` | 63 tests, 60 états identiques | 63 tests, 60 états identiques |
+| Génération des 11 projets sans cache (`cargo test generation_timing -- --ignored`) | 3,0 s | 2,7 s |
+| dont `standard::finish` | 628 ms | 452 ms (−28 %) |
+| Lignes de `src/codegen/standard*.rs` | 2 508 | 2 470 (+ `state_access.rs`, 124) |
+| `format!` de `src/codegen/` (hors `tests.rs`) | 495 | 497 |
+| Diff de `src/` hors tests et widgets | | +550 / −400 lignes (37 fichiers) |
+
+Le temps de vocostar (2,1 s sur 2,7) vient des widgets, pas des étapes : `localization::sources` relu pour chaque texte
+traduit ; à regarder à part. Les `format!` : l'appel d'un texte traduit passe par `dart::Call` ; les lignes d'état
+(`appState.x`, `final appState = …`, `context.select<…>`) et de thème restent des `format!` d'une expression, comme les
+autres valeurs de `expr.rs`.
+
 ---
 
 ## Ce qui garde le nom FlutterFlow, volontairement
@@ -1492,7 +1586,6 @@ passent par `widgets_page_file`.
 |---|---|
 | L'import des projets FlutterFlow (`ff_import.rs`, noms de leur format) et l'archive « Download Project YAMLs » | Il lit leurs fichiers ; ces noms sont les leurs |
 | `Names::FLUTTERFLOW`, en lecture seule (`codegen/names.rs`), et `codegen/custom_rewrite.rs` | La réécriture du code personnalisé des anciens projets et des projets FlutterFlow lit leurs noms |
-| Les champs privés `_ff…` que le générateur écrit avant `standard::finish` | Forme intermédiaire, jamais exportée (renommée `_values`…) ; à retirer avec l'écriture directe de la forme standard (agent suivant) |
 | Le paquet `flutterflow_colorpicker` (et `showFFColorPicker`), les dépôts `github.com/FlutterFlow/…`, les adresses `flutterflowcors`, l'en-tête OneSignal | Services, paquets et dépôts extérieurs ; à remplacer séparément, pas à renommer |
 | Les clés `ff_<nom>` et `ff_language` relues dans `app_state.dart` / `internationalization.dart` exportés | Une app déjà installée (exportée avant, ou VocoStar publiée par FlutterFlow) garde ce qu'elle a enregistré ; commentaire dans le code exporté |
 | La collection Firestore `ff_push_notifications` | Donnée du backend |
@@ -1599,3 +1692,12 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   `flowcraft-studio --mcp-server` qui le renomme en `fullapp/`. À refaire sur le Mac : les captures qui montrent le
   nom ou la marque (voir « Phase 6, partie produit »). Restent de la phase 6 : la bascule de la sortie, la recherche
   finale dans le code exporté et le banc T7.
+- **Phase 6c · Le générateur écrit la forme finale : faite** (19/11, branche `code-propre/phase-6-generateur`,
+  mabzawork) : champs privés, thème, état de l'app et traductions écrits directement dans leur forme exportée ; les
+  traductions mot à mot de `standard::finish` (`rename_private_fields`, et pour le code généré `standard_theme`,
+  `standard_l10n`, `flow_reads_state_once` / `select_in_build` / `instance_elsewhere`) sont retirées ; les valeurs
+  qu'un build lit sont marquées et sélectionnées à l'assemblage de la page ; le canevas lit la forme exportée. Restent,
+  avec leur raison (voir « Phase 6c ») : rangement des fichiers et imports, code personnalisé, garde `context.mounted`,
+  petites formes des lints, `const`. Portes : `cargo test` 1313 réussis / 0 échec / 28 ignorés ; T5 identique à
+  l'octet sans référence refaite, analyse inchangée ; canevas (T6, banc des pages) identique à l'octet au relevé de
+  départ ; `golden/widget_parity` 63 / 63. Génération des 11 projets 3,0 → 2,7 s, `standard::finish` 628 → 452 ms.
