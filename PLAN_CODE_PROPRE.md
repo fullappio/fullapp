@@ -468,7 +468,13 @@ pages reste à 100 %.
   de branchement par lot (détail plus bas).
 - ☑ **4a · Imports** : en style standard, chaque fichier n'importe que ce qu'il utilise ; `unused_import` 1 538 → 0.
 - ☐ 4b · État — ☐ 4c · Thème — ☐ 4d · Traductions
-- ☐ 4e · Widgets qui ont un équivalent Flutter — ☐ 4f · Widgets propres à FullApp — ☐ 4g · Fonctions d'aide
+- ☑ **4e · Widgets qui ont un équivalent Flutter** (19/11, branche `code-propre/phase-4-widgets`) : le bouton est un
+  `ElevatedButton` / `ElevatedButton.icon` avec son `ButtonStyle`, l'IconButton un `Material › InkWell`, le ToggleIcon un
+  `IconButton`, le DropDown un `DropdownButtonFormField` ou un `DropdownMenu` ; rendu identique vérifié (plus bas).
+- ☑ **4f · Widgets propres à FullApp** : un fichier par widget dans `lib/core/widgets/` (`full_timer.dart`…), importé
+  seulement par les fichiers qui l'utilisent ; un widget que le projet n'utilise pas n'est plus exporté.
+- ☑ **4g · Fonctions d'aide** : rangées par sujet dans `lib/core/` (`random.dart`, `dates.dart`, `json.dart`,
+  `languages.dart`, `api.dart`, `navigation.dart`, `queries.dart`).
 - ☑ **4h · Fichiers et classes** : `home_page.dart` / `HomePage`, dossier `lib/core/`, noms de la table standard.
 - ☐ 4i · Règles de code des widgets
 
@@ -578,11 +584,111 @@ main : on les refait.
   les `const` des widgets ; les champs privés `_values`… sont renommés par `standard::finish`, le générateur continue
   d'écrire `_ff…` (ou passe par `names.private_prefix`).
 
+### Lots 4e, 4f, 4g : widgets et aides (faits le 19/11, branche `code-propre/phase-4-widgets`)
+
+**Principe (4e).** Le style standard écrit, avec les widgets de Flutter, l'arbre exact que le widget maison
+construisait, avec les mêmes valeurs : même rendu dans tous les états, sans rien recalculer. Quand cet arbre a besoin
+d'un état que le widget maison tenait (une couleur de fond au survol, une roue de chargement), le widget maison reste,
+sous son nom `Full…`.
+
+| Widget de l'éditeur | Style standard | Gardé en `Full…` quand | Pourquoi |
+|---|---|---|---|
+| Button | `SizedBox(width, height)` › `ElevatedButton` (ou `.icon`), `style: ElevatedButton.styleFrom(…)` (`.copyWith(…)` pour le survol), le texte en enfant | la roue de chargement peut se voir : Show Loading Indicator (par défaut) et des actions qui attendent (`await`), ou ce réglage pris d'une variable → `FullButton` (même `ElevatedButton`, même `style`, la roue en plus) | Flutter n'a pas de bouton qui montre une roue pendant son action ; sans `await`, la roue n'apparaît jamais (elle disparaît avant l'image suivante) |
+| IconButton | `Material(color, shape, clipBehavior: Clip.antiAlias)` › `InkWell(onTap)` › `SizedBox` › `Center` › l'icône | couleur de fond au survol, roue de chargement visible, fond pris d'une variable → `FullIconButton` | `IconButton` de Flutter dessine autrement : zone de tap de 48 × 48 (la taille change), son propre voile, pas de surlignage à l'appui (`highlightColor` transparent) ; aucun style ne le corrige. Les couleurs d'icône au survol / désactivé de l'ancien widget n'avaient aucun effet (l'icône a sa couleur) : laissées de côté |
+| ToggleIcon | `IconButton(icon: valeur ? icôneOn : icôneOff)` | jamais | c'était déjà un `IconButton` |
+| DropDown | `SizedBox(width)` › `DropdownButtonFormField<String>` avec son `InputDecoration` ; cherchable : `DropdownMenu<String>` | choix multiple ; indice, fond, bordure ou option de départ pris d'une variable ; étiquettes sur des options venues d'une variable → `FullDropDown` | Flutter n'a pas de liste déroulante à plusieurs choix ; une variable nulle valait gris / transparent / pas d'indice dans l'ancien widget |
+| ChoiceChips | `FullChoiceChips` (avec `FullChipData`, `FullChipStyle`) | toujours | le groupe (choix unique ou multiple, « au moins un ») et son état n'existent pas dans Flutter (`ChoiceChip` est une puce seule) |
+| RadioButton | `FullRadioButton` | toujours | il garde le choix et le style du texte choisi ; `RadioGroup` demanderait l'état à la page (lot 4i) |
+| CheckboxGroup | `FullCheckboxGroup` | toujours | pas de groupe de cases dans Flutter |
+| CountController | `FullCountController` | toujours | pas de compteur dans Flutter ; il garde la valeur |
+| CreditCardForm, Timer, SwipeableStack, Calendar, DataTable (et sa source), lecteurs vidéo / audio / YouTube, WebView, Lottie, PDF, Chat, Google Map, Place Picker, AdBanner, Tooltip au focus, l'animation des widgets, Embed, ButtonTabBar, bordure stylée, indicateur de focus, image agrandie | `Full…` | toujours | propres à FullApp (4f) |
+
+**Écart voulu, un seul :** un bouton désactivé par ses Disable Options n'a pas d'`onPressed`, donc il montre ses
+couleurs « désactivé », comme le canevas (Preview in UI Builder) et FlutterFlow. L'ancien widget passait toujours une
+fonction à son `ElevatedButton` (qui ne faisait rien) : il ne montrait jamais ces couleurs. C'était un défaut.
+
+**Comment le rendu a été vérifié (sous Linux, mabzawork) :**
+
+1. *Banc des pages, les deux styles l'un contre l'autre.* `cargo test pages_export -- --ignored` accepte maintenant
+   `PAGES_CODE_STYLE=standard` (l'app exportée en style standard) et `PAGES_REFS=<dossier>` (les images et boîtes
+   ailleurs que dans `golden/pages/refs`, qui restent celles du Mac). Chaque page des 11 projets, sur l'iPhone et le
+   Pixel, est dessinée par `flutter test` dans l'app de chaque style ; puis images et relevés de boîtes sont comparés
+   à l'octet : **110 images sur 110 identiques, 110 relevés de boîtes (et d'erreurs) identiques** (après 4e ;
+   après 4f-4g : voir « Mesures »).
+2. *Les états, widget par widget* (`golden/widget_parity/`, `flutter test`) : l'ancien widget et le code que le style
+   standard écrit, dessinés côte à côte dans chaque état — repos, survol (souris), appui (120 ms après), focus
+   (clavier), roue de chargement (actions en cours, puis finies), désactivé, menu ouvert, choix fait —, comparés pixel par
+   pixel : **46 états sur 46 identiques**, pour le bouton (simple, icône + bordure + ombre + largeur, survol stylé, roue),
+   l'IconButton (bordé, sans fond, désactivé), le ToggleIcon et le DropDown (simple, valeur de départ + étiquettes +
+   débordement, désactivé, cherchable). Contrôle négatif : deux couleurs différentes sont bien vues différentes.
+
+**Rangement (4f, 4g) : une étape de `standard::finish` (`split_support`).** Le générateur écrit toujours ses gros
+fichiers (`widgets.dart`, `variable_sources.dart`, `inspector_runtime.dart`) ; en style standard, chaque déclaration
+de haut niveau part dans son fichier d'après la table (`WIDGET_FILES`, `SUBJECT_FILES` de `src/codegen/standard.rs`,
+qui nomment des champs de `Names`) : un widget `Full…` avec son contrôleur, ses options et ses aides dans
+`lib/core/widgets/<full_nom>.dart`, une aide dans `lib/core/<sujet>.dart`. Une déclaration privée suit celles qui
+l'utilisent. Le nouveau fichier reçoit les imports de son fichier d'origine (chemins relatifs rendus absolus ; les
+listes `show` réduites aux noms utilisés ; un paquet des aides gardé seulement si le code en utilise un nom), puis
+chaque fichier qui utilise un nom déplacé importe son nouveau fichier ; l'élagage des imports (4a) fait le reste. Un
+fichier que rien n'importe n'est pas écrit (un widget que le projet n'utilise pas), un fichier d'origine vidé non plus
+(`inspector_runtime.dart`, et `widgets.dart` quand il n'exporte plus aucun paquet). Les fichiers déjà séparés suivent
+par leur champ `*_file` : `widgets/full_button_tab_bar.dart`, `widgets/full_data_table.dart`,
+`widgets/full_styled_border.dart`, `widgets/full_focus_indicator.dart`, `widgets/full_expanded_image_view.dart`.
+`widgets.dart` ne garde que les paquets que les pages utilisent (`export 'package:…'`).
+
+Décisions prises en chemin (les plus simples) :
+
+- Le bouton est toujours un `ElevatedButton` (pas `FilledButton`, `OutlinedButton` ni `TextButton`) : c'est lui que
+  l'ancien widget construisait et que le canevas dessine ; les autres ont d'autres valeurs par défaut (ombre au survol
+  et à l'appui, voile, marges) qui changeraient le rendu.
+- Le Place Picker garde l'ancien bouton et ses options (`FullButtonOptions`, que son code reçoit), en widget privé
+  de son fichier (`_PlacePickerButton`).
+- `ChipData` / `ChipStyle` entrent dans la table (`chip_data`, `chip_style`) : `FullChipData`, `FullChipStyle`.
+- Sujets des aides : `random.dart` (les `random…`), `dates.dart` (`formatDate`, `chatTime`), `json.dart` (`listItem`,
+  `jsonField`), `languages.dart` (noms et drapeaux des langues), `api.dart` (`ApiClient`, `ApiResponse`),
+  `navigation.dart` (`TransitionInfo`, `PageTransitionType`), `queries.dart` (requêtes du backend, cache, `BackendQuery`).
+  Les aides d'un widget vont avec lui (`moveGoogleMap` dans `full_google_map.dart`, `adMobInitialize` dans
+  `full_ad_banner.dart`, `runWidgetAnimation` dans `full_animated_widget.dart`). Restent à leur place : `util.dart`
+  (aides générales), `lat_lng.dart` (cartes), `action_utils.dart`, `variable_sources.dart` (services des variables).
+- Le canevas lit toujours la forme FlutterFlow d'un DropDown (`flutterflow_code`), quel que soit le style : le
+  dessin ne dépend pas du style d'export.
+
+**Mesures (Flutter 3.38.9, 11 projets, `golden/analyze_standard/`, mabzawork) :**
+
+| Style standard | Avant 4e-4g | Après |
+|---|---:|---:|
+| Erreurs (toutes dans le code de l'utilisateur de `tasks`) | 5 | 5 |
+| Avertissements | 56 | 56 |
+| Infos | 1 069 | 1 025 |
+| dont `deprecated_member_use` | 68 | 30 |
+| dont `curly_braces_in_flow_control_structures` | 21 | 15 |
+| Lignes de Dart générées (hors code personnalisé) | 47 207 | 36 896 |
+| `widgets.dart` (11 projets) | 12 726 lignes | 102 lignes, seulement des `export` de paquets (absent dans 4 projets) |
+| Boutons : `ElevatedButton` / `ElevatedButton.icon` / `FullButton` | 0 / 0 / 114 | 59 / 35 / 20 |
+| IconButton : `Material › InkWell` / `FullIconButton` | 0 / 21 | 21 / 0 |
+| DropDown : `DropdownButtonFormField` / `FullDropDown` | 0 / 6 | 5 / 1 (choix multiple) |
+
+Les baisses viennent des widgets que le projet n'utilise pas, qui ne sont plus exportés (`Radio.groupValue` de
+`FullRadioButton`, `withOpacity`…). `flutter build web` en style standard (`CODE_STYLE=standard golden/build_web.sh`) :
+vocostar 84 s, medica 60 s, kitchen_sink 129 s, tous OK. Banc des pages FlutterFlow contre standard après 4f-4g :
+110 images et 110 relevés de boîtes sur 110 identiques à l'octet. T5 FlutterFlow identique à l'octet, son analyse inchangée.
+
+Reste (hors de ces lots) :
+
+- Le code personnalisé qui appelait `FFButtonWidget(…, options: FFButtonOptions(…))` ou `FlutterFlowIconButton(…)` est
+  renommé à l'export (`standard::custom_code`) mais `FullButton` n'a plus la même forme : il ne compilerait pas. Aucun
+  des 11 projets ne le fait ; la phase 5 (réécriture du code personnalisé) doit le traduire en `ElevatedButton`.
+- RadioButton : `RadioGroup` (Flutter 3.35) remplacerait `FullRadioButton` si la page tenait le choix (lot 4i,
+  `StatelessWidget` / état des pages) ; `Radio.groupValue`, déprécié, reste dans `FullRadioButton`.
+- Les descriptions des widgets données à l'IA (`get_schema`) citent encore `FullButton` pour le bouton en style
+  standard (jeton `«button»`) ; elles suivront la bascule (phase 6).
+
 ### Table des noms : FlutterFlow → standard
 
-La table complète de `src/codegen/names.rs` (137 champs), pour les phases 5 et 6. Les classes que les lots 4b à 4e
-remplacent par celles de Flutter (`AppState` → `context.select`, `AppTheme` → `Theme.of`, `FullButton` →
-`FilledButton`…) gardent ici leur nom provisoire.
+La table complète de `src/codegen/names.rs` (139 champs), pour les phases 5 et 6. Les classes que les lots 4b à 4d
+remplacent par celles de Flutter (`AppState` → `context.select`, `AppTheme` → `Theme.of`…) gardent ici leur nom
+provisoire. Après 4e, `FullButton`, `FullIconButton` et `FullDropDown` ne servent plus que dans les cas où l'ancien
+widget tenait un état (voir « Lots 4e, 4f, 4g ») ; `FullButtonOptions` seulement dans le Place Picker.
 
 | Champ | FlutterFlow | Standard |
 |---|---|---|
@@ -653,6 +759,8 @@ remplacent par celles de Flutter (`AppState` → `context.select`, `AppTheme` �
 | `animated_widget` | `FFAnimatedWidget` | `FullAnimatedWidget` |
 | `credit_card_form` | `FFCreditCardForm` | `FullCreditCardForm` |
 | `checkbox_group` | `FFCheckboxGroup` | `FullCheckboxGroup` |
+| `chip_data` | `ChipData` | `FullChipData` |
+| `chip_style` | `ChipStyle` | `FullChipStyle` |
 | `lat_lng_of` | `ffLatLngOf` | `latLngOf` |
 | `format_date` | `ffFormatDate` | `formatDate` |
 | `random_int` | `ffRandomInt` | `randomInt` |
@@ -708,11 +816,11 @@ remplacent par celles de Flutter (`AppState` → `context.select`, `AppTheme` �
 | `util_file` | `flutter_flow_util.dart` | `util.dart` |
 | `theme_file` | `flutter_flow_theme.dart` | `app_theme.dart` |
 | `widgets_file` | `flutter_flow_widgets.dart` | `widgets.dart` |
-| `button_tab_bar_file` | `flutter_flow_button_tabbar.dart` | `button_tab_bar.dart` |
-| `data_table_file` | `flutter_flow_data_table.dart` | `data_table.dart` |
-| `styled_border_file` | `flutter_flow_styled_border.dart` | `styled_border.dart` |
-| `focusable_action_detector_file` | `flutter_flow_focusable_action_detector.dart` | `focusable_action_detector.dart` |
-| `expanded_image_view_file` | `flutter_flow_expanded_image_view.dart` | `expanded_image_view.dart` |
+| `button_tab_bar_file` | `flutter_flow_button_tabbar.dart` | `widgets/full_button_tab_bar.dart` |
+| `data_table_file` | `flutter_flow_data_table.dart` | `widgets/full_data_table.dart` |
+| `styled_border_file` | `flutter_flow_styled_border.dart` | `widgets/full_styled_border.dart` |
+| `focusable_action_detector_file` | `flutter_flow_focusable_action_detector.dart` | `widgets/full_focus_indicator.dart` |
+| `expanded_image_view_file` | `flutter_flow_expanded_image_view.dart` | `widgets/full_expanded_image_view.dart` |
 | `chat_manager_file` | `flutter_flow_chat_manager.dart` | `chat_manager.dart` |
 | `builtin_enums_file` | `ff_builtin_enums.dart` | `list_scroll_direction.dart` |
 | `page_suffix` | `Widget` | `(vide)` |
@@ -815,3 +923,10 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   `golden/code_standard/` et `golden/analyze_standard/`. En style standard : 0 erreur du générateur, 56
   avertissements (1 608 en FlutterFlow), `unused_import` 0 ; `flutter build web` OK sur vocostar, medica,
   kitchen_sink. Portes : voir le dernier message de la branche. Restent 4b à 4g et 4i.
+- **Phase 4 · 4e, 4f, 4g : faits** (19/11, branche `code-propre/phase-4-widgets`, mabzawork) : en style standard, le
+  bouton est un `ElevatedButton` (94 sur 114 ; `FullButton` pour les 20 dont la roue de chargement peut se voir),
+  l'IconButton un `Material › InkWell` (21 sur 21), le ToggleIcon un `IconButton`, le DropDown un
+  `DropdownButtonFormField` / `DropdownMenu` (5 sur 6) ; un fichier par widget `Full…` dans `lib/core/widgets/`, les
+  aides par sujet dans `lib/core/`. Rendu : banc des pages des deux styles identique à l'octet (110 / 110), 46 états
+  identiques au pixel (`golden/widget_parity/`). Analyse standard : 5 / 56 / 1 069 → 5 / 56 / 1 025 ; T5 FlutterFlow
+  identique ; `cargo test` 1274 réussis / 0 échec / 25 ignorés (T4 compris). Restent 4b à 4d et 4i (et ce que dit « Lots 4e, 4f, 4g › Reste »).
