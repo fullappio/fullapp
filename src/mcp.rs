@@ -163,7 +163,12 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             o.push_str(&format!("Theme colours: {}\n", serde_json::to_value(&p.theme).ok().and_then(|t| t.as_object().map(|m| m.keys().cloned().collect::<Vec<_>>().join(", "))).unwrap_or_default()));
             // The names the custom code calls (the app state, the theme) depend on the export's code style.
             let names = crate::codegen::Names::of(&p);
-            o.push_str(&format!("Code style of the export: {} (app state {}, theme {}, support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.app_state, names.theme, names.support_dir));
+            if names.is_standard() {
+                // Lots 4b-4d: how the custom code reads the state, the theme and the texts in this style.
+                o.push_str(&format!("Code style of the export: {} (app state: `context.select<{s}, T>((s) => s.value)` in a build, `context.read<{s}>().value = …` in a callback, `{s}.instance` without a BuildContext; theme: `context.appColors.primary`, `context.appTextStyles.bodyMedium`; texts: `{l}.of(context)!.name`; support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.support_dir, s = names.app_state, l = names.localizations));
+            } else {
+                o.push_str(&format!("Code style of the export: {} (app state {}, theme {}, support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.app_state, names.theme, names.support_dir));
+            }
             return Ok(o);
         }
         "get_page" => {

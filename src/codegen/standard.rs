@@ -10,8 +10,12 @@ use super::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The standard style's passes over every file of the export (see the top of this file).
-pub fn finish(names: &Names, files: &mut [CodeFile]) {
+pub fn finish(project: &Project, files: &mut [CodeFile]) {
+    let names = Names::of(project);
     if !names.is_standard() { return; }
+    super::standard_state::finish(names, files);
+    super::standard_theme::finish(project, files);
+    super::standard_l10n::finish(project, files);
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
         file.text = rename_private_fields(names, &file.text);
     }
@@ -192,6 +196,8 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     }
     paths.push((format!("/{}/", old.support_dir), format!("/{}/", new.support_dir)));
     let text = rename_identifiers(source, |word| words.get(word).cloned());
+    // `FFAppState()`: the one way to the state without a BuildContext (lot 4b).
+    let text = super::standard_state::custom_code_instance(new, &text);
     // The paths of the import and export directives (`import '/flutter_flow/flutter_flow_util.dart';`).
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -631,7 +637,7 @@ mod tests {
         let source = "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/pages/home_page/home_page_widget.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = FlutterFlowTheme.of(context).primary;\n  FFAppState().update(() {});\n  print('FFAppState ${FFAppConstants.url}');\n  context.pushNamed(HomePageWidget.routeName);\n  return <Widget>[];\n}\n";
         assert_eq!(custom_code(&project, source), source, "FlutterFlow's style: unchanged");
         CodeStyle::Standard.set(&mut project);
-        assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState().update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
+        assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState.instance.update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
     }
 
     /// The persisted values' keys lose `ff_`, and the old key is read when the new one is absent.

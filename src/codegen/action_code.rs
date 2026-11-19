@@ -13,7 +13,12 @@ impl Gen<'_> {
         self.flow_actions(ind, actions);
         if top {
             self.output_names = None;
-            let flow = unread_outputs_allowed(&self.out[start..]);
+            let mut flow = unread_outputs_allowed(&self.out[start..]);
+            // The standard style's flow of a widget or an action block reads its BuildContext's app state once, at
+            // its start (lot 4b, standard_state).
+            if self.standard() && (self.page.is_some() || self.component.is_some() || self.in_action_block) {
+                flow = super::standard_state::flow_reads_state_once(self.names, &flow, ind);
+            }
             self.out.truncate(start);
             self.out.push_str(&flow);
         }

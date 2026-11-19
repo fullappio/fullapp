@@ -360,6 +360,14 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         for source in &texts {
             entries.insert(source.key.clone(), usable_translation(p, source, locale));
         }
+        if names.is_standard() {
+            files.push(CodeFile { path: format!("lib/l10n/app_{locale}.arb"), text: standard_arb(p, locale, &entries, *locale == default) });
+            // gen-l10n wants the language of a regional one (pt for pt_BR): the first regional one's texts.
+            let base = locale.split('_').next().unwrap_or_default();
+            if locale.contains('_') && !codes.iter().any(|c| c == base) && !files.iter().any(|f| f.path == format!("lib/l10n/app_{base}.arb")) {
+                files.push(CodeFile { path: format!("lib/l10n/app_{base}.arb"), text: standard_arb(p, base, &entries, false) });
+            }
+        } else {
         let mut arb = serde_json::to_value(&entries).unwrap();
         arb.as_object_mut()
             .unwrap()
@@ -368,6 +376,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
             path: format!("lib/l10n/app_{locale}.arb"),
             text: serde_json::to_string_pretty(&arb).unwrap(),
         });
+        }
         catalog.insert(locale.clone(), entries);
         let permissions = crate::project_settings::permissions(p);
         let mut plist = BTreeMap::new();
@@ -381,6 +390,10 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         if !plist.is_empty() {
             files.push(CodeFile { path: format!("ios/Runner/{}.lproj/InfoPlist.strings", locale.replace('_', "-")), text: plist.into_values().collect::<Vec<_>>().join("\n") + "\n" });
         }
+    }
+    if names.is_standard() {
+        files.extend(standard_files(p, &codes, &default));
+        return files;
     }
     let data = serde_json::to_string(&catalog).unwrap();
     let mut code = names.apply(LOCALIZATION)
@@ -436,6 +449,268 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     });
     files
 }
+
+// ---------------------------------------------------------------- the standard style (lot 4d)
+
+/// The name of each text in the standard style (lot 4d, PLAN_CODE_PROPRE.md), by its key (`txt_…`): its first words
+/// in lowerCamelCase (`selectLocation` for « Select Location »), unique in the project. It names the text in the .arb
+/// files and in `AppLocalizations` (`AppLocalizations.of(context)!.selectLocation`).
+pub fn standard_names(p: &Project) -> BTreeMap<String, String> {
+    let mut taken = BTreeSet::new();
+    let mut out = BTreeMap::new();
+    for source in sources(p) {
+        let base = text_name(&source.text);
+        let mut name = base.clone();
+        let mut n = 2;
+        while !taken.insert(name.clone()) {
+            name = format!("{base}{n}");
+            n += 1;
+        }
+        out.insert(source.key, name);
+    }
+    out
+}
+
+/// A lowerCamelCase name from a text's first words (accents dropped); `text` when it has none, and a name Dart or
+/// `AppLocalizations` already uses ends with `Text`.
+fn text_name(text: &str) -> String {
+    // A text that is mostly its variables (« {{date}} à {{time}} ») is named after them too.
+    let own = remove_variables(text);
+    let source = if own.chars().filter(|c| c.is_alphanumeric()).count() < 3 { text.replace(['{', '}'], " ") } else { own };
+    let words: Vec<String> = fold_accents(&source)
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .take(4)
+        // A word in capitals is a word (« ANNUAIRE »); another keeps its own capitals (« selectedDate »).
+        .map(|w| if w.chars().any(|c| c.is_ascii_lowercase()) { w.to_string() } else { w.to_ascii_lowercase() })
+        .collect();
+    let mut name = String::new();
+    for (i, w) in words.iter().enumerate() {
+        let first = if i == 0 { w[..1].to_ascii_lowercase() } else { w[..1].to_ascii_uppercase() };
+        name.push_str(&first);
+        name.push_str(&w[1..]);
+        if name.len() >= 32 { break; }
+    }
+    if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) { name = format!("text{}", name.get(..1).map(|c| c.to_ascii_uppercase()).unwrap_or_default() + name.get(1..).unwrap_or_default()); }
+    const TAKEN: &[&str] = &["of", "delegate", "localeName", "localizationsDelegates", "supportedLocales", "hashCode", "runtimeType", "toString", "noSuchMethod",
+        "abstract", "as", "assert", "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "do", "dynamic", "else", "enum",
+        "export", "extends", "extension", "external", "factory", "false", "final", "finally", "for", "get", "if", "implements", "import", "in", "is",
+        "late", "library", "new", "null", "operator", "part", "required", "rethrow", "return", "set", "static", "super", "switch", "this", "throw",
+        "true", "try", "typedef", "var", "void", "while", "with", "yield"];
+    if TAKEN.contains(&name.as_str()) { name.push_str("Text"); }
+    name
+}
+
+/// A text without its variables (`{{name}}`): its name says its words.
+fn remove_variables(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once("{{") {
+        out.push_str(before);
+        out.push(' ');
+        match after.split_once("}}") { Some((_, tail)) => rest = tail, None => { rest = ""; } }
+    }
+    out.push_str(rest);
+    if out.trim().is_empty() { text.replace(['{', '}'], " ") } else { out }
+}
+
+/// The Latin letters of a text without their accents (« Réservé » → « Reserve »); other letters are dropped.
+fn fold_accents(text: &str) -> String {
+    text.chars().map(|c| match c {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a', 'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' => 'A', 'ç' => 'c', 'Ç' => 'C',
+        'è' | 'é' | 'ê' | 'ë' => 'e', 'È' | 'É' | 'Ê' | 'Ë' => 'E', 'ì' | 'í' | 'î' | 'ï' => 'i', 'Ì' | 'Í' | 'Î' | 'Ï' => 'I',
+        'ñ' => 'n', 'Ñ' => 'N', 'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o', 'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' => 'O', 'ù' | 'ú' | 'û' | 'ü' => 'u',
+        'Ù' | 'Ú' | 'Û' | 'Ü' => 'U', 'ý' | 'ÿ' => 'y', 'Ý' => 'Y', 'œ' => 'o', 'æ' => 'a', 'ß' => 's',
+        c => c,
+    }).collect()
+}
+
+/// The placeholders of a text in the standard style: each variable (`{{user.name}}`) and the name gen-l10n gives its
+/// argument (`userName`), in the order of `variables`.
+pub fn standard_placeholders(text: &str) -> Vec<(String, String)> {
+    let mut taken = BTreeSet::new();
+    variables(text).into_iter().map(|variable| {
+        let words: Vec<&str> = variable.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        let mut name = String::new();
+        for (i, w) in words.iter().enumerate() {
+            if i == 0 { name.push_str(&w[..1].to_ascii_lowercase()); } else { name.push_str(&w[..1].to_ascii_uppercase()); }
+            name.push_str(&w[1..]);
+        }
+        if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) { name = format!("value{name}"); }
+        let base = name.clone();
+        let mut n = 2;
+        while !taken.insert(name.clone()) { name = format!("{base}{n}"); n += 1; }
+        (variable, name)
+    }).collect()
+}
+
+/// Whether a project's texts need ICU's escaping in the .arb files: one has a brace that isn't a variable's.
+fn needs_escaping(p: &Project) -> bool {
+    let codes = codes(p);
+    sources(p).iter().any(|s| codes.iter().any(|c| remove_variables(&usable_translation(p, s, c)).contains(['{', '}'])) || remove_variables(&s.text).contains(['{', '}']))
+}
+
+/// A text as an ICU message of the .arb files: its variables `{name}`, with ICU's escaping when the project needs it
+/// (`'` doubled, a brace quoted).
+fn icu_message(text: &str, placeholders: &[(String, String)], escape: bool) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    let quote = |s: &str| if escape { s.replace('\'', "''").replace('{', "'{'").replace('}', "'}'") } else { s.to_string() };
+    while let Some((before, after)) = rest.split_once("{{") {
+        let Some((name, tail)) = after.split_once("}}") else { break };
+        out.push_str(&quote(before));
+        match placeholders.iter().find(|(v, _)| v == name.trim()) {
+            Some((_, placeholder)) => out.push_str(&format!("{{{placeholder}}}")),
+            None => out.push_str(&quote(&format!("{{{{{name}}}}}"))),
+        }
+        rest = tail;
+    }
+    out.push_str(&quote(rest));
+    out
+}
+
+/// A language's .arb file in the standard style: each text under its name; the template (the default language) also
+/// says each text's placeholders.
+fn standard_arb(p: &Project, locale: &str, entries: &BTreeMap<String, String>, template: bool) -> String {
+    let names = standard_names(p);
+    let escape = needs_escaping(p);
+    let sources: BTreeMap<String, String> = sources(p).into_iter().map(|s| (s.key, s.text)).collect();
+    let mut by_name: Vec<(&String, &String, &String)> = entries.iter().filter_map(|(key, text)| Some((names.get(key)?, text, sources.get(key)?))).collect();
+    by_name.sort();
+    let quote = |s: &str| serde_json::to_string(s).unwrap();
+    let mut lines = vec![format!("  \"@@locale\": {}", quote(locale))];
+    for (name, text, source) in by_name {
+        let placeholders = standard_placeholders(source);
+        lines.push(format!("  {}: {}", quote(name), quote(&icu_message(text, &placeholders, escape))));
+        if template && !placeholders.is_empty() {
+            let declared = placeholders.iter().map(|(_, p)| format!("      {}: {{\"type\": \"String\"}}", quote(p))).collect::<Vec<_>>().join(",\n");
+            lines.push(format!("  {}: {{\n    \"placeholders\": {{\n{declared}\n    }}\n  }}", quote(&format!("@{name}"))));
+        }
+    }
+    format!("{{\n{}\n}}\n", lines.join(",\n"))
+}
+
+/// The standard style's other files: l10n.yaml (what `flutter gen-l10n` reads) and lib/core/internationalization.dart
+/// (`AppLanguage`: the language chosen at run time, and the fallback of Flutter's own texts).
+fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile> {
+    let names = crate::codegen::Names::of(p);
+    let escape = if needs_escaping(p) { "use-escaping: true\n" } else { "" };
+    let yaml = format!("# The app's texts: `flutter gen-l10n` (run by `flutter pub get` and each build) makes AppLocalizations\n# (lib/l10n/app_localizations.dart) from the .arb files of lib/l10n/.\narb-dir: lib/l10n\ntemplate-arb-file: app_{default}.arb\noutput-localization-file: app_localizations.dart\noutput-class: {}\n{escape}", names.localizations);
+    let persist = crate::settings::get(p, "lang.persist", "false") == "true";
+    let detect = crate::settings::get(p, "lang.detect_device", "true") == "true";
+    let mut code = names.apply(STANDARD_LANGUAGE)
+        .replace("DEFAULT_LOCALE", &dart_string(default))
+        .replace("LANGUAGE_CODES", &codes.iter().map(|c| dart_string(c)).collect::<Vec<_>>().join(", "));
+    let start = if detect { "null" } else { "parseLocale(defaultCode)" };
+    // Only the code the settings use: a constant condition would be dead code in the app.
+    let (stored, read, store) = if persist { (STORED_LANGUAGE, READ_STORED_LANGUAGE, STORE_LANGUAGE) } else { ("", "", "") };
+    code = code.replace("READ_STORED_LANGUAGE", read).replace("STORE_LANGUAGE", store).replace("STORED_LANGUAGE", stored);
+    if persist {
+        code = code.replace("START_LOCALE", &format!("saved != null ? parseLocale(resolveCode(saved)) : {start}"));
+    } else {
+        code = code.replace("START_LOCALE", start).replace("import 'package:shared_preferences/shared_preferences.dart';\n", "");
+    }
+    vec![
+        CodeFile { path: "l10n.yaml".into(), text: yaml },
+        CodeFile { path: names.apply("lib/«support_dir»/internationalization.dart"), text: code },
+    ]
+}
+
+/// Kept between launches (Settings › Languages › Persist Language): the stored language, FlutterFlow's key read too.
+const STORED_LANGUAGE: &str = r#"  static late SharedPreferences _prefs;
+  static const _storageKey = '__locale_key__';
+
+  /// Keeps the language chosen for the next launches.
+  static Future<bool> storeLocale(String code) => _prefs.setString(_storageKey, code);
+
+  /// The language kept from the last launch (under its older key `ff_language` too).
+  static Locale? getStoredLocale() {
+    final code = _prefs.getString(_storageKey) ?? _prefs.getString('ff_language');
+    return code != null && code.isNotEmpty ? parseLocale(code) : null;
+  }
+
+"#;
+const READ_STORED_LANGUAGE: &str = "    _prefs = await SharedPreferences.getInstance();\n    final saved = getStoredLocale();\n";
+const STORE_LANGUAGE: &str = "  await AppLanguage.storeLocale(code);\n";
+
+const STANDARD_LANGUAGE: &str = r#"import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The app's language, which the app can change while it runs (Set App Language, a Language Selector).
+///
+/// The texts themselves are Flutter's localizations: `flutter gen-l10n` makes `«localizations»`
+/// (lib/l10n/app_localizations.dart) from the .arb files of lib/l10n/, and a widget reads one with
+/// `«localizations».of(context)!.hello`.
+abstract final class AppLanguage {
+  /// The project's default language.
+  static const defaultCode = DEFAULT_LOCALE;
+
+  /// The project's languages, in its order (Settings › Languages).
+  static const List<String> codes = [LANGUAGE_CODES];
+
+  /// The language chosen in the app; null: the device's.
+  static final localeNotifier = ValueNotifier<Locale?>(null);
+
+  static List<Locale> get supportedLocales => codes.map(parseLocale).toList();
+
+  /// `pt_BR` as a Locale.
+  static Locale parseLocale(String code) {
+    final parts = code.replaceAll('-', '_').split('_');
+    return Locale.fromSubtags(languageCode: parts[0], scriptCode: parts.length > 1 && parts[1].length == 4 ? parts[1] : null, countryCode: parts.length > 1 && parts.last.length != 4 ? parts.last : null);
+  }
+
+  /// The project's language for `locale`: the same one, else one of its language, else the default.
+  static String resolveCode(Locale? locale) {
+    final code = locale?.toString() ?? defaultCode;
+    if (codes.contains(code)) return code;
+    return codes.firstWhere((key) => key.split('_').first == locale?.languageCode, orElse: () => defaultCode);
+  }
+
+STORED_LANGUAGE  /// The language at start (main.dart).
+  static Future<void> initialize() async {
+READ_STORED_LANGUAGE    localeNotifier.value = START_LOCALE;
+  }
+}
+
+/// Changes the app's language (Set App Language, a Language Selector).
+Future<void> setAppLanguage(BuildContext context, String language) async {
+  final code = AppLanguage.resolveCode(AppLanguage.parseLocale(language));
+  AppLanguage.localeNotifier.value = AppLanguage.parseLocale(code);
+STORE_LANGUAGE}
+
+// Flutter's own texts (a date picker's, a text field's menu) in English when it has none in the app's language.
+class «material_delegate» extends LocalizationsDelegate<MaterialLocalizations> {
+  const «material_delegate»();
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<MaterialLocalizations> load(Locale locale) => GlobalMaterialLocalizations.delegate.load(GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(«material_delegate» old) => false;
+}
+
+class «cupertino_delegate» extends LocalizationsDelegate<CupertinoLocalizations> {
+  const «cupertino_delegate»();
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<CupertinoLocalizations> load(Locale locale) => GlobalCupertinoLocalizations.delegate.load(GlobalCupertinoLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(«cupertino_delegate» old) => false;
+}
+
+class «widgets_delegate» extends LocalizationsDelegate<WidgetsLocalizations> {
+  const «widgets_delegate»();
+  @override
+  bool isSupported(Locale locale) => true;
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) => GlobalWidgetsLocalizations.delegate.load(GlobalWidgetsLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
+  @override
+  bool shouldReload(«widgets_delegate» old) => false;
+}
+"#;
 
 const LOCALIZATION: &str = r#"import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -559,6 +834,34 @@ class «localizations_delegate» extends LocalizationsDelegate<«localizations»
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standard_texts_are_named_after_their_words() {
+        assert_eq!(text_name("Select Location"), "selectLocation");
+        assert_eq!(text_name("ANNUAIRE MÉDICAL"), "annuaireMedical");
+        assert_eq!(text_name("{{selectedDate}} à {{selectedTime}}"), "selectedDateASelectedTime");
+        assert_eq!(text_name("50%"), "text50");
+        assert_eq!(text_name("class"), "classText");
+        let placeholders = standard_placeholders("Hi {{user.name}}");
+        assert_eq!(placeholders, vec![("user.name".to_string(), "userName".to_string())]);
+        assert_eq!(icu_message("Hi {{user.name}} l'{x}", &placeholders, true), "Hi {userName} l'''{'x'}'");
+        assert_eq!(icu_message("Hi {{user.name}} l'x", &placeholders, false), "Hi {userName} l'x");
+    }
+
+    #[test]
+    fn the_standard_style_exports_gen_l10n_files() {
+        let mut p = Project::blank("Langues");
+        crate::codegen::CodeStyle::Standard.set(&mut p);
+        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["pt_BR".into()]]);
+        p.settings.insert("lang.persist".into(), "true".into());
+        let files = export_files(&p);
+        let path = |f: &str| files.iter().find(|x| x.path == f).map(|x| x.text.clone()).unwrap_or_default();
+        assert!(path("l10n.yaml").contains("template-arb-file: app_en.arb\n"), "{}", path("l10n.yaml"));
+        assert!(path("lib/l10n/app_pt.arb").starts_with("{\n  \"@@locale\": \"pt\""), "gen-l10n wants pt for pt_BR");
+        let language = path("lib/core/internationalization.dart");
+        assert!(language.contains("static const List<String> codes = ['en', 'pt_BR'];") && language.contains("  await AppLanguage.storeLocale(code);\n"), "{language}");
+        assert!(!language.contains("STORE") && !language.contains("getText"), "{language}");
+    }
     #[test]
     fn variable_diagnostics_preserve_saved_text_and_protect_export() {
         let mut p = crate::translation_editor::review_project();

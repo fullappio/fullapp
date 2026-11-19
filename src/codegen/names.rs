@@ -19,7 +19,11 @@
 //!    `names.is_standard()` where the code is written. In a widget or an action, `g.standard()` (`Gen`); elsewhere,
 //!    `Names::of(project).is_standard()`. The FlutterFlow branch stays exactly as it is (T5 identical to the byte).
 //! 3. **A change over whole files** that is the same everywhere (imports, private fields, the custom code's old
-//!    names): a step of `codegen::standard::finish`, which runs over every file in the standard style only.
+//!    names): a step of `codegen::standard::finish`, which runs over every file in the standard style only. The
+//!    app state, the theme and the translations (lots 4b-4d) are such steps (`standard_state`, `standard_theme`,
+//!    `standard_l10n`): the generator keeps writing `AppState().x`, `AppTheme.of(context).x` and
+//!    `AppLocalizations.of(context).getText(…)`, the shapes the canvas reads in the widgets' code
+//!    (crate::layout::style, crate::layout::forms), and the step says them as Flutter does.
 //!
 //! A comment of the exported code that cites the original says it as `«flutterflow:…»` (kept in FlutterFlow's style
 //! only, `«standard:…»` the other way round) or names the product `«product»`: the standard style has no

@@ -35,7 +35,13 @@ pub fn app_state_file(project: &Project) -> CodeFile {
     if project.app_state.iter().chain(project.constants.iter()).any(|v| v.ty == VarType::LatLng) {
         t.push_str(&format!("import '{}';\n", names.support("lat_lng.dart")));
     }
-    t.push_str(&format!("\nclass {s} extends ChangeNotifier {{\n  static {s} _instance = {s}._internal();\n  factory {s}() => _instance;\n  {s}._internal();\n\n  late SharedPreferences prefs;\n", s = names.app_state));
+    if names.is_standard() {
+        // Lot 4b (PLAN_CODE_PROPRE.md): one instance, given to the app by main.dart's MultiProvider; its setters notify
+        // the widgets that select the value.
+        t.push_str(&format!("\n/// The app's state, shared by every page.\n///\n/// main.dart provides it to the app (`MultiProvider`). In a widget's build, read a value with\n/// `context.select<{s}, T>((s) => s.value)`: the widget is rebuilt when that value changes. Write it with\n/// `context.read<{s}>().value = …` (each setter notifies the widgets that read it). Without a `BuildContext`\n/// (a timer, a background task, custom code), use `{s}.instance`.\nclass {s} extends ChangeNotifier {{\n  {s}._();\n\n  /// The app's one state: what main.dart provides.\n  static final {s} instance = {s}._();\n\n  late SharedPreferences prefs;\n", s = names.app_state));
+    } else {
+        t.push_str(&format!("\nclass {s} extends ChangeNotifier {{\n  static {s} _instance = {s}._internal();\n  factory {s}() => _instance;\n  {s}._internal();\n\n  late SharedPreferences prefs;\n", s = names.app_state));
+    }
     if secure {
         t.push_str("  final _secureStorage = const FlutterSecureStorage();\n  Future<void> _persistQueue = Future<void>.value();\n\n  void _persistSecure(String key, String value) {\n    _persistQueue = _persistQueue.then((_) => _secureStorage.write(key: key, value: value)).catchError((Object error, StackTrace stack) {\n      FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'app state persistence'));\n    });\n  }\n");
     }
@@ -93,6 +99,7 @@ pub fn app_state_file(project: &Project) -> CodeFile {
                 t.push_str(&format!("    prefs.{setter}('{}{n}', {encoded});\n", names.persist_prefix));
             }
         }
+        if names.is_standard() { t.push_str("    notifyListeners();\n"); }
         t.push_str("  }\n");
     }
     for v in &project.constants {
