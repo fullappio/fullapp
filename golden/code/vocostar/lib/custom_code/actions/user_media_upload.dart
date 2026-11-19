@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -25,7 +22,7 @@ Future<String?> userMediaUpload(
     return null;
   }
 
-  final String kPresignBaseUrl = '${FFAppConstants.gatewayUrl}/upload/media';
+  final String kPresignBaseUrl = '${AppConstants.gatewayUrl}/upload/media';
   const String kPublicBaseUrl = 'https://file.vocostar.com/';
   const Duration kWorkerTimeout = Duration(seconds: 10);
   const Duration kUploadTimeout = Duration(minutes: 5);
@@ -34,8 +31,8 @@ Future<String?> userMediaUpload(
 
   void setProgress(double v) {
     try {
-      FFAppState().uploadProgress = v.clamp(0.0, 1.0);
-      FFAppState().notifyListeners();
+      AppState.instance.uploadProgress = v.clamp(0.0, 1.0);
+      AppState.instance.notifyListeners();
     } catch (_) {}
   }
 

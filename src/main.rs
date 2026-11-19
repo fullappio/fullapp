@@ -259,6 +259,11 @@ mod interface_scale_tests {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // The export has one code style since PLAN_CODE_PROPRE.md phase 6: an older script's `--code-style` is said wrong.
+    if args.iter().any(|a| a == "--code-style") {
+        eprintln!("--code-style is gone: the export has one code style (standard Flutter)");
+        std::process::exit(2);
+    }
     // A project read from a file (--project, --base, --layout-dump's): its media are found from it (media::local_path).
     for flag in ["--project", "--base", "--layout-dump"] {
         if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
@@ -385,20 +390,13 @@ fn main() -> eframe::Result<()> {
     // (crate::code_check) in that folder, kept from one run to the next; prints the errors and the time (measures of
     // PLAN_CODE_PROPRE.md, phase 3). --force: even when nothing changed.
     if let Some(i) = args.iter().position(|a| a == "--check-custom-code") {
-        let (Some(what), Some(dir)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("usage: --check-custom-code <project.json|--custom-sample> <work folder> [--force] [--code-style standard|flutterflow]"); std::process::exit(2) };
-        let mut p = if what == "--custom-sample" { custom::sample_project() } else {
+        let (Some(what), Some(dir)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("usage: --check-custom-code <project.json|--custom-sample> <work folder> [--force]"); std::process::exit(2) };
+        let p = if what == "--custom-sample" { custom::sample_project() } else {
             match std::fs::read_to_string(what).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
                 Ok(p) => p,
                 Err(e) => { eprintln!("can't read {what}: {e}"); std::process::exit(1); }
             }
         };
-        // --code-style standard|flutterflow: the code checked as that style exports it.
-        match args.iter().position(|a| a == "--code-style").and_then(|i| args.get(i + 1)).map(|s| s.to_ascii_lowercase()) {
-            Some(s) if s == "standard" => codegen::CodeStyle::Standard.set(&mut p),
-            Some(s) if s == "flutterflow" => codegen::CodeStyle::FlutterFlow.set(&mut p),
-            Some(s) => { eprintln!("unknown code style {s} (flutterflow, standard)"); std::process::exit(2); }
-            None => {}
-        }
         let sdk = code_check::sdk(None);
         let began = std::time::Instant::now();
         let outcome = code_check::check(&p, sdk.as_deref(), std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), args.iter().any(|a| a == "--force"));
@@ -533,15 +531,7 @@ fn main() -> eframe::Result<()> {
             ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))).map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
         });
         let saved = saved.or(imported);
-        let mut p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
-        // --code-style standard|flutterflow: the project's « Style du code » for this export (golden/export.sh).
-        if let Some(style) = args.iter().position(|a| a == "--code-style").and_then(|i| args.get(i + 1)) {
-            match codegen::CodeStyle::LABELS.iter().position(|l| l.eq_ignore_ascii_case(style)) {
-                Some(0) => codegen::CodeStyle::FlutterFlow.set(&mut p),
-                Some(_) => codegen::CodeStyle::Standard.set(&mut p),
-                None => { eprintln!("unknown code style {style} (flutterflow, standard)"); std::process::exit(2); }
-            }
-        }
+        let p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
         if generate.is_some() {
             let files = codegen::all_files(&p);
             for f in &files {

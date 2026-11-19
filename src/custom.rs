@@ -506,7 +506,7 @@ fn quote(value: &str) -> String {
     )
 }
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     if let Some(binding) = decode(value) {
         return function_dart(&binding, project);
     }

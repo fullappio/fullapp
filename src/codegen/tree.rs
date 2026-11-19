@@ -74,7 +74,7 @@ impl<'a> Gen<'a> {
             out: String::new(),
             uses_state: Default::default(),
             imports: Default::default(),
-            names: Names::of(project),
+            names: &Names::STANDARD,
             page: None,
             component: None,
             in_action_block: false,
@@ -89,19 +89,12 @@ impl<'a> Gen<'a> {
         Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), mark_nodes: self.mark_nodes, ..Gen::new(self.project) }
     }
 
-    /// Whether the code is written in the standard style (PLAN_CODE_PROPRE.md phase 4): the test of a code shape that
-    /// differs between the styles (src/codegen/names.rs says when to use it).
-    #[allow(dead_code)]
-    pub(crate) fn standard(&self) -> bool {
-        self.names.is_standard()
-    }
-
-    /// Whether an app state update is followed by `safeSetState(() {})`, which rebuilds the page. In the standard style
-    /// (lot 4i) the page is rebuilt by the values it selects (`context.select`, lot 4b), and the update says nothing
+    /// Whether an app state update is followed by `safeSetState(() {})`, which rebuilds the page. The page (lot 4i) is
+    /// rebuilt by the values it selects (`context.select`, lot 4b), and the update says nothing
     /// more, so that a page with no state of its own can be a StatelessWidget; unless the page shows a Custom Widget,
     /// whose code may read the state itself (`AppState.instance`) and only shows the change when the page is rebuilt.
     pub(crate) fn rebuilds_after_app_state(&self) -> bool {
-        !self.standard() || self.root().is_none_or(|root| root.any(&|n| n.kind == Kind::CustomWidget))
+        self.root().is_none_or(|root| root.any(&|n| n.kind == Kind::CustomWidget))
     }
 
     /// The root of the page or component whose code is being written.

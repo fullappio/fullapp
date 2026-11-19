@@ -11,7 +11,7 @@ pub const FF_CORS_PROXIES: [(&str, &str); 3] = [
 ];
 
 pub fn util_file(project: &Project) -> CodeFile {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let mut file = CodeFile {
         path: format!("lib/{}", n.support(n.util_file)),
         text: n.apply("import 'dart:async';\nimport 'package:flutter/foundation.dart';\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nimport '«widgets_file»';\nexport 'package:url_launcher/url_launcher.dart' show launchUrl;\n\n// Local Run passes --dart-define=«brightness_define»=light|dark.
@@ -45,9 +45,9 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
-    let mut body = crate::widgets::support::body(Names::of(project));
+    let mut body = crate::widgets::support::body(&Names::STANDARD);
     if api {
-        body.push_str(&Names::of(project).apply(API_HELPER));
+        body.push_str(&Names::STANDARD.apply(API_HELPER));
     }
     // Helpers of the widgets the project uses, with their imports.
     crate::widgets::support::helpers(project, &kinds, &mut head, &mut body);
@@ -55,7 +55,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     // duplicate_import warning.
     let mut seen = std::collections::HashSet::new();
     let head: String = head.lines().filter(|l| !l.starts_with("import ") || seen.insert(*l)).map(|l| format!("{l}\n")).collect();
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     CodeFile { path: format!("lib/{}", n.support(n.widgets_file)), text: head + &body }
 }
 

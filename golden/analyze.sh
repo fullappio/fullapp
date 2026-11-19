@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 SRC=${1:?usage: golden/analyze.sh <dossier> [--update]}
 UPDATE=0
 [[ "${2:-}" == "--update" ]] && UPDATE=1
-# Les comptes de référence : golden/analyze (style FlutterFlow), ANALYZE_REF=golden/analyze_standard (style standard).
+# Les comptes de référence : golden/analyze (ANALYZE_REF pour un autre dossier).
 REF=${ANALYZE_REF:-golden/analyze}
 
 FLUTTER=${FLUTTER:-$(command -v flutter || echo "$HOME/development/flutter/bin/flutter")}

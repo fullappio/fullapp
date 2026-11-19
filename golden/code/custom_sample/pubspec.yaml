@@ -22,5 +22,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
   config:
     enable-swift-package-manager: true

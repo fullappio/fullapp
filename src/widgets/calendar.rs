@@ -342,7 +342,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let tint = color.unwrap_or(0xFF21_96F3);
     // `Icon(color: iconColor)`, else the IconButton's foreground (`_IconButtonDefaultsM3`: onSurfaceVariant).
     let icon_color = spec_color(cx, "icon_color").unwrap_or(crate::layout::forms::ON_SURFACE_VARIANT);
-    let text_style = |key: &str| style(crate::codegen::Names::of(cx.project), &ws::text(p, k, key));
+    let text_style = |key: &str| style(&crate::codegen::Names::STANDARD, &ws::text(p, k, key));
     let selected_style = format!("{}.override(color: Colors.white)", text_style("selected_style"));
     let booked: Vec<i64> = ws::text(p, k, "booked").split(['\n', ',']).filter_map(parse_date).collect();
     // The focused day: the Initial Date (else today), then the last day picked (`_tap`: `focused = d`).
@@ -462,7 +462,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         blocks.push(column_min(cx, &rows));
     }
     let b = column_min(cx, &blocks);
-    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::of(cx.project).calendar;
+    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::STANDARD.calendar;
     b
 }
 

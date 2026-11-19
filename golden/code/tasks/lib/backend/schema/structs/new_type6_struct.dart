@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 class NewType6Struct {
   NewType6Struct({

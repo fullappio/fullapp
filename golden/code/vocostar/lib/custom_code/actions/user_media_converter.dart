@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -60,7 +57,7 @@ Future<String?> userMediaConverter(
     // ── 1. Créer le média + déduire les crédits (atomique côté serveur) ──────
     final mediaRes = await http
         .post(
-          Uri.parse('${FFAppConstants.gatewayUrl}/users/medias'),
+          Uri.parse('${AppConstants.gatewayUrl}/users/medias'),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $bearer',
@@ -93,7 +90,7 @@ Future<String?> userMediaConverter(
 
     // ── 2. Récupère le user complet pour mettre à jour l'AppState ────────────
     final userRes = await http.get(
-      Uri.parse('${FFAppConstants.gatewayUrl}/users/me'),
+      Uri.parse('${AppConstants.gatewayUrl}/users/me'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $bearer',
@@ -121,9 +118,9 @@ Future<String?> userMediaConverter(
         customCategories: extractList(data['customCategories']),
       );
 
-      FFAppState().authUserData = userStruct;
-      FFAppState().userVocals = extractList(data['customVocals']);
-      FFAppState().userCategories = extractList(data['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
 
       debugPrint('[CONVERTER] 💳 Crédits restants: ${userStruct.credits}');
     }

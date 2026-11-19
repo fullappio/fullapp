@@ -186,7 +186,7 @@ pub fn look_span(cx: &BuildCx, look: &crate::model::TextLook, text: String, inhe
 /// `Colors.white`, `Colors.black`; `None` for anything else (a variable).
 pub fn dart_color(cx: &BuildCx, v: &str) -> Option<u32> {
     let v = v.trim();
-    if let Some(name) = v.strip_prefix(&format!("{}.of(context).", crate::codegen::Names::of(cx.project).theme)) {
+    if let Some(name) = v.strip_prefix(&format!("{}.of(context).", crate::codegen::Names::STANDARD.theme)) {
         let c = cx.project.theme.colors.iter().find(|c| crate::codegen::camel(&c.name) == name)?;
         return Some(super::build::argb(if cx.dark { c.dark } else { c.light }));
     }
@@ -233,7 +233,7 @@ pub fn dart_args(s: &str) -> Vec<(String, String)> {
 /// the very style the widget's `code()` writes. An argument from a variable keeps the style's own value.
 pub fn dart_span(cx: &BuildCx, expr: &str, text: String, inherit: Inherited) -> Span {
     let expr = expr.trim();
-    let theme = format!("{}.of(context).", crate::codegen::Names::of(cx.project).theme);
+    let theme = format!("{}.of(context).", crate::codegen::Names::STANDARD.theme);
     let rest = expr.strip_prefix(&theme).unwrap_or("bodyMedium");
     let (name, args) = match rest.find(".override(") {
         Some(i) => (&rest[..i], rest[i + ".override(".len()..].strip_suffix(')').unwrap_or("")),

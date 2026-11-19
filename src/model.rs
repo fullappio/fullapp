@@ -2853,8 +2853,10 @@ impl Theme {
 /// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a new
 /// PaginatedDataTable is Expanded (widgets::data_table::upgrade_to_format_4). Format 5: a widget keeps only the stored
 /// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md). Format 6: the
-/// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5).
-pub const PROJECT_FORMAT: u32 = 6;
+/// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
+/// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
+/// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6).
+pub const PROJECT_FORMAT: u32 = 7;
 
 fn first_format() -> u32 { 1 }
 
@@ -2944,6 +2946,14 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     // PageView's dots on a Text) take a new widget's value, so that a widget holds only its kind's groups.
     if format < 5 && !SKIP_PROPS_STEP.with(|s| s.get()) {
         crate::storage::each_widget(v, &mut crate::storage::strip_foreign_props);
+    }
+    // Format 6 → 7: one code style (the setting « Style du code » of PLAN_CODE_PROPRE.md phase 4 is read and dropped),
+    // and an older Barcode keeps the value it showed (a new one has FullApp's).
+    if format < 7 {
+        if let Some(settings) = v.get_mut("settings").and_then(|s| s.as_object_mut()) {
+            settings.remove(crate::codegen::OLD_CODE_STYLE_SETTING);
+        }
+        crate::storage::each_widget(v, &mut crate::widgets::barcode::upgrade_to_format_7);
     }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)

@@ -1,7 +1,5 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/index.dart'; // Imports other custom widgets
+// Automatic FullApp imports
+import '/core/app_theme.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -624,7 +622,7 @@ class _AppMediaPlayerState extends State<AppMediaPlayer>
         w,
         h,
         child: SpinKitRipple(
-          color: FlutterFlowTheme.of(context).tertiary,
+          color: context.appColors.tertiary,
           size: 50,
         ),
       );
@@ -730,7 +728,7 @@ class _AppMediaPlayerState extends State<AppMediaPlayer>
               Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: SpinKitRipple(
-                  color: FlutterFlowTheme.of(context).tertiary,
+                  color: context.appColors.tertiary,
                   size: 40,
                 ),
               ),

@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -11,11 +8,10 @@ import '/backend/schema/structs/user_struct.dart';
 
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:collection';
 
 Future<bool> userRefreshAuth() async {
   // ── 1. Le token est-il encore valide ? ─────────────────────────────────────
-  final expires = FFAppState().authExpiresIn;
+  final expires = AppState.instance.authExpiresIn;
   final now = DateTime.now();
 
   // Si authExpiresIn est null → considérer comme expiré
@@ -28,7 +24,7 @@ Future<bool> userRefreshAuth() async {
   }
 
   // ── 2. Token expiré — on tente le refresh ──────────────────────────────────
-  final refreshToken = FFAppState().authRefreshToken;
+  final refreshToken = AppState.instance.authRefreshToken;
 
   if (refreshToken.isEmpty) {
     debugPrint('[TOKEN] ❌ Pas de refresh_token en App State');
@@ -40,7 +36,7 @@ Future<bool> userRefreshAuth() async {
 
     final response = await http
         .post(
-          Uri.parse('${FFAppConstants.gatewayUrl}/auth/refresh'),
+          Uri.parse('${AppConstants.gatewayUrl}/auth/refresh'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'refresh_token': refreshToken}),
         )
@@ -51,11 +47,11 @@ Future<bool> userRefreshAuth() async {
       final int expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
 
       // ── Met à jour les tokens dans FFAppState ─────────────────────────────
-      FFAppState().authAccessToken = data['access_token'] as String? ?? '';
-      FFAppState().authRefreshToken = data['refresh_token'] as String? ?? '';
-      FFAppState().authExpiresIn =
+      AppState.instance.authAccessToken = data['access_token'] as String? ?? '';
+      AppState.instance.authRefreshToken = data['refresh_token'] as String? ?? '';
+      AppState.instance.authExpiresIn =
           DateTime.now().add(Duration(seconds: expiresIn));
-      FFAppState().authUserId = data['user_id'] as String? ?? '';
+      AppState.instance.authUserId = data['user_id'] as String? ?? '';
 
       // ── Désérialise le bloc user dans UserStruct (comme authenticateAnonymousUser) ──
       final Map<String, dynamic> userData =
@@ -106,20 +102,20 @@ Future<bool> userRefreshAuth() async {
         customCategories: extractList(userData['customCategories']),
       );
 
-      FFAppState().authUserData = userStruct;
-      FFAppState().userVocals = extractList(userData['customVocals']);
-      FFAppState().userCategories = extractList(userData['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(userData['customVocals']);
+      AppState.instance.userCategories = extractList(userData['customCategories']);
 
-      debugPrint('[TOKEN] ✅ Refresh OK — user: ${FFAppState().authUserId}');
+      debugPrint('[TOKEN] ✅ Refresh OK — user: ${AppState.instance.authUserId}');
       return true; // Refresh effectué avec succès
     }
 
     // 401 / 403 = refresh token expiré → re-auth complète nécessaire
     debugPrint(
         '[TOKEN] ❌ Refresh échoué (${response.statusCode}) — vide les tokens');
-    FFAppState().authAccessToken = '';
-    FFAppState().authRefreshToken = '';
-    FFAppState().authUserId = '';
+    AppState.instance.authAccessToken = '';
+    AppState.instance.authRefreshToken = '';
+    AppState.instance.authUserId = '';
     return false;
   } catch (e) {
     debugPrint('[TOKEN] ❌ Erreur réseau : $e');

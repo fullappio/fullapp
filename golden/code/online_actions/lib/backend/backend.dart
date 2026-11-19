@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-extension FFMapWithoutNulls on Map<String, dynamic> {
+extension MapWithoutNulls on Map<String, dynamic> {
   Map<String, dynamic> get withoutNulls =>
       Map.fromEntries(entries.where((e) => e.value != null));
 }

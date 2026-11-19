@@ -1,6 +1,6 @@
 /// Saved AI agent configuration. Provider deployment is configured separately.
-class FFAiAgent {
-  const FFAiAgent({
+class AiAgent {
+  const AiAgent({
     required this.name,
     required this.provider,
     required this.model,
@@ -25,8 +25,8 @@ class FFAiAgent {
   final List<Map<String, String>> preloadedMessages;
 }
 
-const ffAiAgents = <String, FFAiAgent>{
-  'jkkkkkl': FFAiAgent(
+const aiAgents = <String, AiAgent>{
+  'jkkkkkl': AiAgent(
     name: 'jkkkkkl',
     provider: 'ANTHROPIC',
     model: 'claude-opus-4-20250514',

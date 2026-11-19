@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -56,7 +53,7 @@ Future<bool> userCreditsCheck(
     // ── Appel serveur (le calcul est fait côté serveur) ───────────────────
     final response = await http
         .post(
-          Uri.parse('${FFAppConstants.gatewayUrl}/users/credits-check'),
+          Uri.parse('${AppConstants.gatewayUrl}/users/credits-check'),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $bearer',
@@ -78,7 +75,7 @@ Future<bool> userCreditsCheck(
 
       // Met à jour GET /users/me pour avoir le UserStruct complet
       final userRes = await http.get(
-        Uri.parse('${FFAppConstants.gatewayUrl}/users/me'),
+        Uri.parse('${AppConstants.gatewayUrl}/users/me'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $bearer',
@@ -105,9 +102,9 @@ Future<bool> userCreditsCheck(
           customCategories: extractList(userData['customCategories']),
         );
 
-        FFAppState().authUserData = userStruct;
-        FFAppState().userVocals = extractList(userData['customVocals']);
-        FFAppState().userCategories = extractList(userData['customCategories']);
+        AppState.instance.authUserData = userStruct;
+        AppState.instance.userVocals = extractList(userData['customVocals']);
+        AppState.instance.userCategories = extractList(userData['customCategories']);
       }
 
       return creditsDisponible;

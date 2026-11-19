@@ -89,26 +89,23 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
 /// The files of lib/flutter_flow/ the project's widgets need: the button-style TabBar, the focus border's, the built-in
 /// enums of On Scroll Direction Changed, the data table.
 pub fn files(project: &Project) -> Vec<CodeFile> {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let file = |name: &str, text: &str| CodeFile { path: format!("lib/{}", n.support(name)), text: n.apply(text) };
     let mut v = vec![];
     if roots(project).any(super::tab_bar::uses_button_tab_bar) {
-        v.push(file(n.button_tab_bar_file, include_str!("../flutter_flow_button_tabbar.dart")));
+        v.push(file(n.button_tab_bar_file, include_str!("../full_button_tab_bar.dart")));
     }
     if roots(project).any(crate::codegen::uses_focus_border) {
-        v.push(file(n.focusable_action_detector_file, include_str!("../flutter_flow_focusable_action_detector.dart")));
+        v.push(file(n.focusable_action_detector_file, include_str!("../full_focus_indicator.dart")));
     }
     if roots(project).any(|root| crate::codegen::uses_focus_border(root) || super::container::uses_styled_border(root)) {
-        v.push(file(n.styled_border_file, include_str!("../flutter_flow_styled_border.dart")));
+        v.push(file(n.styled_border_file, include_str!("../full_styled_border.dart")));
     }
     if roots(project).any(super::list_view::imports_scroll_direction) {
-        // Its first two lines say where FlutterFlow's names come from: not in the standard style.
-        let text = include_str!("../ff_builtin_enums.dart");
-        let text = if n.is_standard() { text.splitn(3, '\n').nth(2).unwrap_or(text) } else { text };
-        v.push(file(n.builtin_enums_file, text));
+        v.push(file(n.builtin_enums_file, include_str!("../list_scroll_direction.dart")));
     }
     if roots(project).any(|root| uses_kind(root, Kind::PaginatedDataTable)) {
-        v.push(file(n.data_table_file, include_str!("../flutter_flow_data_table.dart")));
+        v.push(file(n.data_table_file, include_str!("../full_data_table.dart")));
     }
     v
 }
@@ -132,7 +129,7 @@ pub fn package_imports(file: &mut CodeFile) {
 /// The helpers of the widgets the project uses (`kinds`), added to flutter_flow_widgets.dart's body with the imports
 /// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
         body.push_str(&n.apply(super::dart_helpers::VIDEO_HELPER));
@@ -172,12 +169,8 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     if kinds.contains(&Kind::PlacePicker) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
         if !kinds.contains(&Kind::GoogleMap) { head.push_str(&n.apply("import '/«support_dir»/lat_lng.dart';\n")); }
-        if n.is_standard() {
-            body.push_str(&n.apply(&super::dart_helpers::PLACE_PICKER_HELPER.replace("«button»(onPressed: _pick", "_PlacePickerButton(onPressed: _pick")));
-            body.push_str(&place_picker_button(n));
-        } else {
-            body.push_str(&n.apply(super::dart_helpers::PLACE_PICKER_HELPER));
-        }
+        body.push_str(&n.apply(&super::dart_helpers::PLACE_PICKER_HELPER.replace("«button»(onPressed: _pick", "_PlacePickerButton(onPressed: _pick")));
+        body.push_str(&place_picker_button(n));
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
@@ -205,7 +198,7 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
 /// inside the Place Picker (`place_picker_button`).
 pub fn body(n: &Names) -> String {
     // ToggleIcon is the IconButton it builds (crate::widgets::toggle_icon).
-    let mut body = if n.is_standard() { n.apply(&standard_radio(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), ""))) } else { n.apply(WIDGETS_BODY) };
+    let mut body = n.apply(&standard_radio(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), "")));
     body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
 }

@@ -1,49 +1,49 @@
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
-import 'flutter_flow/flutter_flow_theme.dart';
-import 'flutter_flow/flutter_flow_util.dart';
-import 'pages/home_page/home_page_widget.dart';
-import 'pages/page2/page2_widget.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'flutter_flow/internationalization.dart';
+import 'core/app_theme.dart';
+import 'core/util.dart';
+import 'pages/home_page/home_page.dart';
+import 'pages/page2/page2.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await FFLocalizations.initialize();
-  await ffVariableServices.initialize();
-  final appState = FFAppState();
-  await appState.initializePersistedState();
-  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));
+  await AppLanguage.initialize();
+  await variableServices.initialize();
+  await AppState.instance.initializePersistedState();
+  runApp(
+    MultiProvider(
+      providers: [ChangeNotifierProvider.value(value: AppState.instance)],
+      child: const MyApp(),
+    ),
+  );
 }
 
-class MyApp extends StatefulWidget {
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
-class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
-      valueListenable: FFLocalizations.localeNotifier,
+      valueListenable: AppLanguage.localeNotifier,
       builder: (context, locale, _) => MaterialApp(
       locale: locale,
-      navigatorObservers: [ffRouteObserver],
-      supportedLocales: FFLocalizations.supportedLocales,
-      localeResolutionCallback: (device, supported) => FFLocalizations.parseLocale(FFLocalizations.resolveCode(device)),
-      localizationsDelegates: [FFLocalizations.delegate, FFMaterialDelegate(), FFCupertinoDelegate(), FFWidgetsDelegate()],
+      navigatorObservers: [routeObserver],
+      supportedLocales: AppLanguage.supportedLocales,
+      localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
+      localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'My App',
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light),
-      darkTheme: ThemeData(brightness: Brightness.dark),
-      initialRoute: HomePageWidget.routeName,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      initialRoute: HomePage.routeName,
       routes: {
-        '/': (context) => HomePageWidget(),
-        HomePageWidget.routeName: (context) => HomePageWidget(),
-        Page2Widget.routeName: (context) => Page2Widget(),
+        '/': (context) => const HomePage(),
+        HomePage.routeName: (context) => const HomePage(),
+        Page2.routeName: (context) => const Page2(),
       },
       ),
       ),

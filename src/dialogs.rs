@@ -503,17 +503,6 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
                 if ui.add(egui::Button::new(RichText::new("⬇ Download Code").color(Color32::WHITE)).fill(ACCENT)).clicked() {
                     download = true;
                 }
-                // The project's code style (Settings › Environment too), shown where the code is seen and downloaded.
-                let current = crate::codegen::CodeStyle::of(&app.project);
-                let mut chosen = current;
-                egui::ComboBox::from_id_salt("code_style").selected_text(format!("Style: {}", current.label())).show_ui(ui, |ui| {
-                    for style in [crate::codegen::CodeStyle::FlutterFlow, crate::codegen::CodeStyle::Standard] {
-                        ui.selectable_value(&mut chosen, style, style.label());
-                    }
-                });
-                if chosen != current {
-                    chosen.set(&mut app.project);
-                }
                 if ui.button("Copy file").clicked() {
                     if let Some(f) = files.get(app.code_file) {
                         ui.ctx().copy_text(f.text.clone());

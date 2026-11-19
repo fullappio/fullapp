@@ -864,7 +864,7 @@ class _«tooltip_on_focus»State extends State<«tooltip_on_focus»> {
 pub const PDF_HELPER: &str = r#"
 /// PDF Viewer (right/pdfviewer): pdfx's PdfViewPinch on the network file (internet_file) or the
 /// asset; Horizontal Scroll turns the pages sideways. On the web, with Use Proxy, the file's URL
-/// goes after a proxy: the custom one, else «flutterflow:FlutterFlow's»«standard:the default» proxy of the app user's region (from the
+/// goes after a proxy: the custom one, else the default proxy of the app user's region (from the
 /// device's time zone offset: the Americas, Asia and Oceania, the rest EMEA).
 class «pdf_viewer» extends StatefulWidget {
   const «pdf_viewer»({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.useProxy = true, this.proxyUrl});
@@ -917,7 +917,7 @@ class _«pdf_viewer»State extends State<«pdf_viewer»> {
 /// canvas draws it: two sample bubbles, the user's in Bubble Color, and the message input with the Input hint. A
 /// message sent with the input joins the bubbles on this device only (nothing is sent anywhere).
 pub const CHAT_HELPER: &str = r#"
-/// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. «flutterflow:FlutterFlow's»«standard:A» chat service isn't
+/// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. A chat service isn't
 /// exported: a message sent here only joins the bubbles on this device.
 class «chat» extends StatefulWidget {
   const «chat»({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});

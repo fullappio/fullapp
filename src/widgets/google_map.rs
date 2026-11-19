@@ -280,7 +280,7 @@ pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -
 /// read through the first LatLng field of their collection (a Firestore GeoPoint, `ffLatLngOf`); Err(the widget's error)
 /// when unset or unreadable; None for markers of another type or none.
 pub fn document_markers(project: &Project, p: &WidgetProps) -> Option<Result<String, String>> {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let multiple = match ws::text(p, k, "markers").as_str() { "Single" => false, "Multiple" => true, _ => return None };
@@ -320,7 +320,7 @@ fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
 /// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, an app state data type
 /// variable's first LatLng field, or Firestore documents (`document_markers`).
 fn markers_code(project: &Project, p: &WidgetProps) -> String {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let literal = || format!("[{}]", map_markers(p).iter().map(|(lat, lng)| format!("LatLng({lat:?}, {lng:?})")).collect::<Vec<_>>().join(", "));

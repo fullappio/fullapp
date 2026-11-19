@@ -1,4 +1,0 @@
-# The Edge Functions of this project (supabase functions deploy).
-
-[functions.greet]
-verify_jwt = true

@@ -33,6 +33,27 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 /// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.
 const NEW_TEXT: &str = "123456789012";
+/// A new Barcode's value (PLAN_CODE_PROPRE.md phase 6): FullApp's site. A Barcode of a project saved before format 7
+/// keeps the original's (`OLD_VALUE`, `upgrade_to_format_7`).
+const NEW_VALUE: &str = "https://fullapp.dev";
+/// A Barcode's value until format 7, the original's: written into the older Barcodes that had no value of their own.
+const OLD_VALUE: &str = "https://flutterflow.io/";
+
+/// Format 6 → 7 (crate::model::upgrade), on a widget as saved: a Barcode that showed the old default value (no
+/// Barcode Value of its own, none from a variable, no older Data read instead) keeps it, written into its own value;
+/// a new Barcode starts with `NEW_VALUE`.
+pub fn upgrade_to_format_7(node: &mut serde_json::Value) {
+    if node.get("kind").and_then(serde_json::Value::as_str) != Some("Barcode") { return; }
+    let Some(o) = node.as_object_mut() else { return };
+    let props = o.entry("props").or_insert_with(|| serde_json::json!({}));
+    let Some(p) = props.as_object_mut() else { return };
+    let bound = |key: &str| p.get("bindings").and_then(|b| b.get(key)).is_some_and(|b| !b.is_null());
+    let text = p.get("text").and_then(serde_json::Value::as_str).unwrap_or(NEW_TEXT);
+    let old_data = bound("text") || (!text.is_empty() && text != NEW_TEXT);
+    if p.get("spec").and_then(|s| s.get("value")).is_some() || bound("value") || old_data { return; }
+    let spec = p.entry("spec").or_insert_with(|| serde_json::json!({}));
+    if let Some(spec) = spec.as_object_mut() { spec.insert("value".into(), OLD_VALUE.into()); }
+}
 
 /// Barcode Dimensions (label, the agent's name).
 const DIMENSIONS: &[(&str, &str)] = &[("2D Barcode", "2D"), ("1D Barcode", "1D")];
@@ -46,7 +67,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Barcode Dimensions", "dims", F::Choice(&["2D Barcode", "1D Barcode"], "2D Barcode")),
     r("Barcode Type", "type", F::Choice(&["QR-Code", "Data Matrix", "PDF417", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
     r("Barcode Type", "type1", F::Choice(&["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"], "Code 128")).when("dims=1D Barcode"),
-    r("Barcode Value", "value", F::Text("https://flutterflow.io/")),
+    r("Barcode Value", "value", F::Text(NEW_VALUE)),
     h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(200.0)),
     h("Foreground Color", "fg", F::Color("Primary Text")), h("Background Color", "bg", F::Color("#00000000")),
     // round19/code/Barcode.dart: drawText true; right/strips/barcode: on, greyed for a 2D code.
@@ -61,7 +82,7 @@ static PROPS: [PropSpec; 9] = [
     spec_prop!("barcode1D", "Barcode Type", PropType::Choice(&["code128", "code39", "code93", "ean13", "ean8", "upcA", "itf"]), SpecValue::Choice(ONE_D), "type1", None,
         "Barcode's constructor while dimensions is 1D (Barcode.code128()…); null: code128"),
     spec_prop!("data", "Barcode Value", PropType::Text, SpecValue::Text, "value", Some("value"),
-        "the text encoded; null: an old project's stored Data when there is one, else https://flutterflow.io/"),
+        "the text encoded; null: an old project's stored Data when there is one, else https://fullapp.dev"),
     // Not `width` / `height`: the stored ones are the widget's own (not exported).
     spec_size_prop!("barcodeWidth", "Width", "w", "BarcodeWidget's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200"),
     spec_size_prop!("barcodeHeight", "Height", "h", "BarcodeWidget's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200"),
@@ -214,6 +235,35 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// Format 7 (PLAN_CODE_PROPRE.md phase 6): a new Barcode encodes https://fullapp.dev; one of an older file that
+    /// showed the original's default keeps it, one with its own value or an older Data keeps that; and the older
+    /// setting « Style du code » is read and dropped.
+    #[test]
+    fn an_older_barcode_keeps_its_value_and_the_code_style_is_dropped() {
+        let mut p = Project::blank("Barcodes");
+        p.pages[0].root.children.push(Node::new(Kind::Barcode));
+        let mut typed = Node::new(Kind::Barcode);
+        typed.props.spec.insert("value".into(), "typed".into());
+        p.pages[0].root.children.push(typed);
+        let mut data = Node::new(Kind::Barcode);
+        *data.props.text_mut() = "OLD-DATA".into();
+        p.pages[0].root.children.push(data);
+        p.settings.insert(crate::codegen::OLD_CODE_STYLE_SETTING.into(), "Standard".into());
+        let mut v = crate::model::project_to_value(&p);
+        let data_of = |v: &Value| {
+            let opened = crate::model::project_from_json(&v.to_string()).unwrap();
+            assert!(!opened.settings.contains_key(crate::codegen::OLD_CODE_STYLE_SETTING));
+            let code = crate::codegen::page_file(&opened, &opened.pages[0]).text;
+            ["https://fullapp.dev", "https://flutterflow.io/", "'typed'", "'OLD-DATA'"].map(|d| code.matches(d).count())
+        };
+        assert_eq!(data_of(&v), [1, 0, 1, 1]);
+        v["format_version"] = json!(6);
+        assert_eq!(data_of(&v), [0, 1, 1, 1]);
+        // Saved again, the older Barcode's value is its own.
+        let opened = crate::model::project_from_json(&v.to_string()).unwrap();
+        assert_eq!(opened.pages[0].root.children[0].props.spec.get("value").map(String::as_str), Some("https://flutterflow.io/"));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

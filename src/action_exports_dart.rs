@@ -4,7 +4,7 @@ use super::*;
 
 /// The Dart of the integration actions (Stripe, Braintree, Razorpay, RevenueCat, AdMob, OneSignal, Gemini, the AI agents).
 pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let t = |k: &str| text(c, k, p);
     let n = |k: &str, d: f64| number(c, k, p, d);
     Some(match c.kind.as_str() {
@@ -131,7 +131,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
 
 /// The prefixed imports the original gives a page for these actions (RevenueCat, AdMob: pool 0x6aa50, 0x6c6a0).
 pub fn page_imports(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut s = String::new();
     if uses(p, &["revenuecat"]) && on(p, "revenuecat.enabled") {
         s.push_str(&names.apply("import '/«support_dir»/revenue_cat_util.dart' as revenue_cat;\n"));
@@ -215,7 +215,7 @@ pub fn uses_firebase(p: &Project) -> bool {
 
 /// What flutter_flow_widgets.dart exports for these actions.
 pub fn widget_exports(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut s = String::new();
     let mut add = |cond: bool, line: &str| if cond { s.push_str(line); s.push('\n'); };
     add(uses_records(p), "export 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore, DocumentReference;\nexport '/backend/backend.dart';");

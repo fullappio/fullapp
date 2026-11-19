@@ -316,10 +316,10 @@ fn errors_of(project: &Project, files: &[crate::codegen::CodeFile], dir: &Path, 
         let (source, shown) = match sources.get(&path) {
             // The editor's line: the export leaves out or adds some imports (`sources::line_origins`).
             Some(f) => {
-                let code = crate::sources::code_in_style(&crate::codegen::custom_rewrite::Rewriter::new(project), project, &f.source);
+                let code = crate::sources::exported_custom_code(project, &f.source);
                 let origins = match texts.get(path.as_str()) {
                     Some(exported) => crate::sources::line_origins(&code, exported),
-                    None => crate::sources::exported_lines(crate::codegen::Names::of(project), &code),
+                    None => crate::sources::exported_lines(&crate::codegen::Names::STANDARD, &code),
                 };
                 (Some(f.name.clone()), origins.get(line.wrapping_sub(1)).copied().unwrap_or(line))
             }

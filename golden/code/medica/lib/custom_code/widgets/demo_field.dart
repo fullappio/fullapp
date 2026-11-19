@@ -14,7 +14,7 @@ class DemoField extends StatefulWidget {
 class _DemoFieldState extends State<DemoField> {
   late final TextEditingController controller;
   String readValue() {
-    final s = FFAppState();
+    final s = AppState.instance;
     switch (widget.field) {
       case 'patientName': return s.patientName;
       case 'patientEmail': return s.patientEmail;
@@ -32,8 +32,8 @@ class _DemoFieldState extends State<DemoField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      onChanged: (value) => FFAppState().update(() {
-        final s = FFAppState();
+      onChanged: (value) => AppState.instance.update(() {
+        final s = AppState.instance;
         switch (widget.field) {
           case 'patientName': s.patientName = value; break;
           case 'patientEmail': s.patientEmail = value; break;

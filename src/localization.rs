@@ -320,7 +320,7 @@ pub fn dart_string(text: &str) -> String {
 }
 
 pub fn expression(p: &Project, text: &str) -> String {
-    let n = crate::codegen::Names::of(p);
+    let n = &crate::codegen::Names::STANDARD;
     let fallback = crate::custom::string_dart(text, p);
     if codes(p).len() == 1 && crate::settings::rows(p, "lang.translations").is_empty() {
         return fallback;
@@ -346,38 +346,24 @@ pub fn expression(p: &Project, text: &str) -> String {
 }
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
-    let names = crate::codegen::Names::of(p);
     let codes = codes(p);
     let mut default = crate::settings::get(p, "lang.default", &codes[0]).replace('-', "_");
     if !codes.contains(&default) {
         default = codes[0].clone();
     }
     let texts = sources(p);
-    let mut catalog = BTreeMap::<String, BTreeMap<String, String>>::new();
     let mut files = vec![];
     for locale in &codes {
         let mut entries = BTreeMap::new();
         for source in &texts {
             entries.insert(source.key.clone(), usable_translation(p, source, locale));
         }
-        if names.is_standard() {
-            files.push(CodeFile { path: format!("lib/l10n/app_{locale}.arb"), text: standard_arb(p, locale, &entries, *locale == default) });
-            // gen-l10n wants the language of a regional one (pt for pt_BR): the first regional one's texts.
-            let base = locale.split('_').next().unwrap_or_default();
-            if locale.contains('_') && !codes.iter().any(|c| c == base) && !files.iter().any(|f| f.path == format!("lib/l10n/app_{base}.arb")) {
-                files.push(CodeFile { path: format!("lib/l10n/app_{base}.arb"), text: standard_arb(p, base, &entries, false) });
-            }
-        } else {
-        let mut arb = serde_json::to_value(&entries).unwrap();
-        arb.as_object_mut()
-            .unwrap()
-            .insert("@@locale".into(), locale.clone().into());
-        files.push(CodeFile {
-            path: format!("lib/l10n/app_{locale}.arb"),
-            text: serde_json::to_string_pretty(&arb).unwrap(),
-        });
+        files.push(CodeFile { path: format!("lib/l10n/app_{locale}.arb"), text: standard_arb(p, locale, &entries, *locale == default) });
+        // gen-l10n wants the language of a regional one (pt for pt_BR): the first regional one's texts.
+        let base = locale.split('_').next().unwrap_or_default();
+        if locale.contains('_') && !codes.iter().any(|c| c == base) && !files.iter().any(|f| f.path == format!("lib/l10n/app_{base}.arb")) {
+            files.push(CodeFile { path: format!("lib/l10n/app_{base}.arb"), text: standard_arb(p, base, &entries, false) });
         }
-        catalog.insert(locale.clone(), entries);
         let permissions = crate::project_settings::permissions(p);
         let mut plist = BTreeMap::new();
         for permission in permissions {
@@ -391,62 +377,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
             files.push(CodeFile { path: format!("ios/Runner/{}.lproj/InfoPlist.strings", locale.replace('_', "-")), text: plist.into_values().collect::<Vec<_>>().join("\n") + "\n" });
         }
     }
-    if names.is_standard() {
-        files.extend(standard_files(p, &codes, &default));
-        return files;
-    }
-    let data = serde_json::to_string(&catalog).unwrap();
-    let mut code = names.apply(LOCALIZATION)
-        .replace("CATALOG_JSON", &dart_string(&data))
-        .replace("DEFAULT_LOCALE", &dart_string(&default))
-        .replace("LANGUAGE_CODES", &serde_json::to_string(&codes).unwrap());
-    // Original generator fragments at App ARM64 0x4147950 and 0x3f7a4a0:
-    // named nullable texts, indexed in project language order, then ?? ''.
-    let parameters: Vec<_> = codes.iter().map(|code| {
-        let id = code.replace('-', "_");
-        if id.starts_with(|c: char| c.is_ascii_digit()) { format!("lang_{id}Text") }
-        else { format!("{id}Text") }
-    }).collect();
-    let mut unique = std::collections::BTreeSet::new();
-    let declaration = parameters.iter().filter(|name| unique.insert((*name).clone()))
-        .map(|name| format!("String? {name} = ''")).collect::<Vec<_>>().join(", ");
-    code = code.replace("VARIABLE_TEXT_PARAMETERS", &declaration)
-        .replace("VARIABLE_TEXT_VALUES", &parameters.join(", "));
-    // The language kept between launches, and the one at start: only the code the settings use (a constant condition
-    // would be dead code in the app).
-    let persist = crate::settings::get(p, "lang.persist", "false") == "true";
-    if !persist {
-        code = code.replace("    // Migration preserves projects exported by this rebuild before the native trace.\n    if (PERSIST_LANGUAGE && getStoredLocale() == null) {\n      final legacy = _prefs.getString('ff_language');\n      if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }\n    }\n", "")
-            .replace("    final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;\n    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (DETECT_LANGUAGE ? null : parseLocale(defaultCode));", "    localeNotifier.value = DETECT_LANGUAGE ? null : parseLocale(defaultCode);")
-            .replace(&names.apply("  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }\n"), "");
-    } else {
-        code = code.replace("if (PERSIST_LANGUAGE && getStoredLocale() == null) {", "if (getStoredLocale() == null) {")
-            .replace("final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;", "final saved = getStoredLocale();")
-            .replace(&names.apply("  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }"), &names.apply("  await «localizations».storeLocale(code);"));
-    }
-    // The device's language (null: Flutter picks it), else the project's default.
-    let start = if crate::settings::get(p, "lang.detect_device", "true") == "true" { "null" } else { "parseLocale(defaultCode)" };
-    code = code.replace("(DETECT_LANGUAGE ? null : parseLocale(defaultCode))", start).replace("DETECT_LANGUAGE ? null : parseLocale(defaultCode)", start);
-    code = code.replace(
-        "PERSIST_LANGUAGE",
-        if crate::settings::get(p, "lang.persist", "false") == "true" {
-            "true"
-        } else {
-            "false"
-        },
-    );
-    code = code.replace(
-        "DETECT_LANGUAGE",
-        if crate::settings::get(p, "lang.detect_device", "true") == "true" {
-            "true"
-        } else {
-            "false"
-        },
-    );
-    files.push(CodeFile {
-        path: names.apply("lib/«support_dir»/internationalization.dart"),
-        text: code,
-    });
+    files.extend(standard_files(p, &codes, &default));
     files
 }
 
@@ -593,7 +524,7 @@ fn standard_arb(p: &Project, locale: &str, entries: &BTreeMap<String, String>, t
 /// The standard style's other files: l10n.yaml (what `flutter gen-l10n` reads) and lib/core/internationalization.dart
 /// (`AppLanguage`: the language chosen at run time, and the fallback of Flutter's own texts).
 fn standard_files(p: &Project, codes: &[String], default: &str) -> Vec<CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let escape = if needs_escaping(p) { "use-escaping: true\n" } else { "" };
     let yaml = format!("# The app's texts: `flutter gen-l10n` (run by `flutter pub get` and each build) makes AppLocalizations\n# (lib/l10n/app_localizations.dart) from the .arb files of lib/l10n/.\narb-dir: lib/l10n\ntemplate-arb-file: app_{default}.arb\noutput-localization-file: app_localizations.dart\noutput-class: {}\n{escape}", names.localizations);
     let persist = crate::settings::get(p, "lang.persist", "false") == "true";
@@ -712,125 +643,6 @@ class «widgets_delegate» extends LocalizationsDelegate<WidgetsLocalizations> {
 }
 "#;
 
-const LOCALIZATION: &str = r#"import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-// Original generator template, App ARM64 0x45bbde0 (key at 0x45bbeb5).
-const _kLocaleStorageKey = '__locale_key__';
-
-class «localizations» {
-  «localizations»(this.locale);
-  final Locale locale;
-  static const defaultCode = DEFAULT_LOCALE;
-  static final Map<String, dynamic> _catalog = jsonDecode(CATALOG_JSON);
-  static const List<String> _languageCodes = LANGUAGE_CODES;
-  static final localeNotifier = ValueNotifier<Locale?>(null);
-  static late SharedPreferences _prefs;
-  static List<String> languages() => List.of(_languageCodes);
-  String get languageCode => locale.toString();
-  String? get languageShortCode => _languagesWithShortCode.contains(languageCode) ? '${languageCode}_short' : null;
-  int get languageIndex => languages().contains(languageCode) ? languages().indexOf(languageCode) : 0;
-  String getVariableText({VARIABLE_TEXT_PARAMETERS}) => [VARIABLE_TEXT_VALUES][languageIndex] ?? '';
-  // Preserve the exact set found at App ARM64 0x3f7a4a0, including 'gr'.
-  static const Set<String> _languagesWithShortCode = {
-    'ar', 'az', 'ca', 'cs', 'da', 'de', 'dv', 'en', 'es', 'et',
-    'fi', 'fr', 'gr', 'he', 'hi', 'hu', 'it', 'km', 'ku', 'mn',
-    'ms', 'no', 'pt', 'ro', 'ru', 'rw', 'sv', 'th', 'uk', 'vi',
-  };
-  static Future<bool> storeLocale(String locale) => _prefs.setString(_kLocaleStorageKey, locale);
-  static Locale? getStoredLocale() {
-    final locale = _prefs.getString(_kLocaleStorageKey);
-    return locale != null && locale.isNotEmpty ? createLocale(locale) : null;
-  }
-  static Locale parseLocale(String code) {
-    final parts = code.replaceAll('-', '_').split('_');
-    return Locale.fromSubtags(languageCode: parts[0], scriptCode: parts.length > 1 && parts[1].length == 4 ? parts[1] : null, countryCode: parts.length > 1 && parts.last.length != 4 ? parts.last : null);
-  }
-  static List<Locale> get supportedLocales => languages().map(parseLocale).toList();
-  static String resolveCode(Locale? locale) {
-    final code = locale?.toString() ?? defaultCode;
-    if (_catalog.containsKey(code)) return code;
-    return languages().firstWhere((key) => key.split('_').first == locale?.languageCode, orElse: () => defaultCode);
-  }
-  static Future<void> initialize() async {
-    _prefs = await SharedPreferences.getInstance();
-    // Migration preserves projects exported by this rebuild before the native trace.
-    if (PERSIST_LANGUAGE && getStoredLocale() == null) {
-      final legacy = _prefs.getString('ff_language');
-      if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }
-    }
-    final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;
-    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (DETECT_LANGUAGE ? null : parseLocale(defaultCode));
-  }
-  static «localizations» of(BuildContext context) => Localizations.of<«localizations»>(context, «localizations») ?? «localizations»(parseLocale(defaultCode));
-  static const delegate = «localizations_delegate»();
-  String getText(String key, {String fallback = '', Map<String, String> variables = const {}}) {
-    String text = (_catalog[locale.toString()]?[key] ?? fallback).toString();
-    for (final entry in variables.entries) { text = text.replaceAll(RegExp(r'\{\{\s*' + RegExp.escape(entry.key) + r'\s*\}\}'), entry.value); }
-    return text;
-  }
-}
-
-Future<void> setAppLanguage(BuildContext context, String language) async {
-  final code = «localizations».resolveCode(«localizations».parseLocale(language));
-  «localizations».localeNotifier.value = «localizations».parseLocale(code);
-  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }
-}
-
-// Original public helper at App ARM64 0x3f7a4a0. The rebuild's parseLocale
-// above additionally supports region tags for its language selector.
-Locale createLocale(String language) => language.contains('_')
-    ? Locale.fromSubtags(languageCode: language.split('_').first, scriptCode: language.split('_').last)
-    : Locale(language);
-
-// Framework controls fall back to English when a selected app language has no SDK translation.
-class «material_delegate» extends LocalizationsDelegate<MaterialLocalizations> {
-  const «material_delegate»();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<MaterialLocalizations> load(Locale locale) => GlobalMaterialLocalizations.delegate.load(GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(«material_delegate» old) => false;
-}
-class «cupertino_delegate» extends LocalizationsDelegate<CupertinoLocalizations> {
-  const «cupertino_delegate»();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<CupertinoLocalizations> load(Locale locale) => GlobalCupertinoLocalizations.delegate.load(GlobalCupertinoLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(«cupertino_delegate» old) => false;
-}
-class «widgets_delegate» extends LocalizationsDelegate<WidgetsLocalizations> {
-  const «widgets_delegate»();
-  @override bool isSupported(Locale locale) => true;
-  @override Future<WidgetsLocalizations> load(Locale locale) => GlobalWidgetsLocalizations.delegate.load(GlobalWidgetsLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(«widgets_delegate» old) => false;
-}
-// Original public delegate APIs and support check, App ARM64 0x3f7a4a0.
-bool _isSupportedLocale(Locale locale) {
-  final language = locale.toString();
-  return «localizations».languages().contains(language.endsWith('_') ? language.substring(0, language.length - 1) : language);
-}
-class FallbackMaterialLocalizationDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const FallbackMaterialLocalizationDelegate();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<MaterialLocalizations> load(Locale locale) => SynchronousFuture<MaterialLocalizations>(const DefaultMaterialLocalizations());
-  @override bool shouldReload(FallbackMaterialLocalizationDelegate old) => false;
-}
-class FallbackCupertinoLocalizationDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
-  const FallbackCupertinoLocalizationDelegate();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<CupertinoLocalizations> load(Locale locale) => SynchronousFuture<CupertinoLocalizations>(const DefaultCupertinoLocalizations());
-  @override bool shouldReload(FallbackCupertinoLocalizationDelegate old) => false;
-}
-class «localizations_delegate» extends LocalizationsDelegate<«localizations»> {
-  const «localizations_delegate»();
-  @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<«localizations»> load(Locale locale) => SynchronousFuture<«localizations»>(«localizations»(locale));
-  @override bool shouldReload(«localizations_delegate» old) => false;
-}
-"#;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -851,7 +663,6 @@ mod tests {
     #[test]
     fn the_standard_style_exports_gen_l10n_files() {
         let mut p = Project::blank("Langues");
-        crate::codegen::CodeStyle::Standard.set(&mut p);
         crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["pt_BR".into()]]);
         p.settings.insert("lang.persist".into(), "true".into());
         let files = export_files(&p);

@@ -6,7 +6,7 @@ use super::*;
 
 /// lib/backend/backend.dart: one record per collection (reference, data, typed fields) and createXRecordData.
 fn backend_file(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:cloud_firestore/cloud_firestore.dart';\n\nextension «map_without_nulls» on Map<String, dynamic> {\n  Map<String, dynamic> get withoutNulls =>\n      Map.fromEntries(entries.where((e) => e.value != null));\n}\n"));
     for col in &p.collections {
         let class = record_class(&col.name);
@@ -54,7 +54,7 @@ fn record_type(ty: VarType) -> &'static str {
 
 /// The files of the actions the project uses.
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut v = vec![];
     let mut add = |cond: bool, path: &str, text: String| if cond { v.push(CodeFile { path: path.into(), text }) };
     add(uses_records(p), "lib/backend/backend.dart", backend_file(p));
@@ -125,7 +125,7 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 }
 
 fn action_utils(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     // The imports, said with tokens (crate::codegen::Names::apply).
     let mut imports: BTreeSet<&str> = ["import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
     let mut body = names.apply(ACTION_UTILS_HEAD);
@@ -158,7 +158,7 @@ fn action_utils(p: &Project) -> String {
 /// lib/walkthroughs/walkthroughs.dart: each walkthrough of App Settings as the original's createPageWalkthrough
 /// (tutorial_coach_mark), its steps on the widgets keyed by `ffWalkthroughKeys`.
 fn walkthroughs_file(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:flutter/material.dart';\nimport 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n\n/// The keys of the widgets the walkthroughs point at, by widget id.\nfinal Map<String, GlobalKey> «walkthrough_keys» = {};\n\n/// The walkthroughs being shown, by name.\nfinal Map<String, TutorialCoachMark?> «walkthrough_controllers» = {};\n\nGlobalKey «walkthrough_key»(String id) => «walkthrough_keys».putIfAbsent(id, () => GlobalKey());\n"));
     for tour in crate::settings_visual::tours(p) {
         let steps: Vec<String> = tour.steps.iter().filter(|s| s.target != 0).map(|s| {

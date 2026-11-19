@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 String greeting(String name) {
   // BEGIN CUSTOM CODE

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 class NewType5Struct {
   NewType5Struct({

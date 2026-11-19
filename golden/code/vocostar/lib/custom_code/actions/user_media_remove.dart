@@ -1,8 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
-import 'package:flutter/material.dart' hide RepeatMode;
+// Automatic FullApp imports
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 import '/app_state.dart';
@@ -18,7 +14,7 @@ Future<String?> userMediaRemove(
   String? mediaInput,
 ) async {
   // ── 1. JWT ─────────────────────────────────────────────────────────────────
-  final String jwt = FFAppState().authAccessToken;
+  final String jwt = AppState.instance.authAccessToken;
   if (jwt.isEmpty) return null;
 
   final Map<String, String> headers = {
@@ -79,7 +75,7 @@ Future<String?> userMediaRemove(
   // ── 4. Suppression row D1 via gateway ──────────────────────────────────────
   try {
     final db = await http.delete(
-      Uri.parse('${FFAppConstants.gatewayUrl}/users/medias/$mediaId'),
+      Uri.parse('${AppConstants.gatewayUrl}/users/medias/$mediaId'),
       headers: headers,
     );
     if (db.statusCode != 200) return null;

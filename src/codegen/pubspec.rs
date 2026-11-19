@@ -38,9 +38,9 @@ pub fn pubspec(project: &Project) -> CodeFile {
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}
     text.push_str("\nflutter:\n  uses-material-design: true\n");
-    // The standard style's translations are Flutter's (lot 4d): `flutter gen-l10n` makes AppLocalizations from the .arb
-    // files (l10n.yaml), at `pub get` and at each build.
-    if Names::of(project).is_standard() { text.push_str("  generate: true\n"); }
+    // The translations are Flutter's (lot 4d): `flutter gen-l10n` makes AppLocalizations from the .arb files
+    // (l10n.yaml), at `pub get` and at each build.
+    text.push_str("  generate: true\n");
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));
     let assets = crate::media::sources(project);
     let sqlite = crate::inspector_export::uses_sqlite(project);

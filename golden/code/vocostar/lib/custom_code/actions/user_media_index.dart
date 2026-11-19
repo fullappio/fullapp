@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -23,7 +20,7 @@ Future<int> userMediaIndex(
     debugPrint('[MEDIA_IDX] 🔍 Recherche position du média $mediaId...');
 
     final uri = Uri.parse(
-      '${FFAppConstants.gatewayUrl}/users/medias',
+      '${AppConstants.gatewayUrl}/users/medias',
     );
 
     final response = await http.get(

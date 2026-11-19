@@ -113,14 +113,14 @@ fn button_size(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     super::panel::width_cell(ui, ctx, "ib-size", "Button Size");
 }
 
-/// FlutterFlowIconButton for a call written at `ind`, its On Tap actions in onPressed (the last argument).
+/// The IconButton for a call written at `ind`: Flutter's widgets (`standard_code`), else `FullIconButton` when it
+/// keeps a state Flutter's don't (hover fill, spinner, a fill from a variable), its On Tap actions in onPressed (the
+/// last argument).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let b = p.button();
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-    if g.standard() {
-        if let Some(c) = standard_code(g, n, ind, &acts) { return c; }
-    }
+    if let Some(c) = standard_code(g, n, ind, &acts) { return c; }
     let mut c = Call::new(g.names.icon_button)
         .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
         .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
@@ -197,9 +197,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let side = (*p.border_color() != ColorRef::None).then(|| BorderSide::solid(if p.border_width() > 0.0 { p.border_width() as f64 } else { 1.0 }, cx.color(p.border_color())));
     let fill = if *p.fill() == ColorRef::None { 0 } else { cx.color(p.fill()) };
     let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius() as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
-    let names = crate::codegen::Names::of(cx.project);
+    let names = &crate::codegen::Names::STANDARD;
     let full = (p.button().hover_style && p.button().hover_color != ColorRef::None) || p.bindings.contains_key("fill") || p.bindings.contains_key("show_loading") || p.form().loading;
-    cx.tree.node_mut(b).origin.flutter = if names.is_standard() && !full { "Material" } else { names.icon_button };
+    cx.tree.node_mut(b).origin.flutter = if !full { "Material" } else { names.icon_button };
     b
 }
 

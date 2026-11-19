@@ -1,17 +1,10 @@
 # flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
-info annotate_overrides 32
 info avoid_init_to_null 2
 info curly_braces_in_flow_control_structures 1
-info deprecated_member_use 5
+info deprecated_member_use 1
 info no_leading_underscores_for_local_identifiers 1
-info overridden_fields 32
-info prefer_final_fields 1
 info prefer_interpolation_to_compose_strings 2
 info unnecessary_brace_in_string_interps 3
-info unnecessary_getters_setters 1
-info unnecessary_import 3
 info unnecessary_string_interpolations 1
 info use_build_context_synchronously 58
-info use_key_in_widget_constructors 1
 warning asset_does_not_exist 1
-warning unused_import 39

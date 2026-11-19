@@ -1,13 +1,9 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 import '/app_state.dart';
 
-import 'index.dart'; // Imports other custom actions
 
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -33,8 +29,8 @@ Future<void> supportInit() async {
     debugPrint('[Support] ⏳ supportInit déjà en cours, attente...');
     await _initCompleter!.future;
     debugPrint('[Support] ✅ Réutilisation du résultat '
-        '(contact=${FFAppState().supportContactId}, '
-        'conv=${FFAppState().supportConversationId})');
+        '(contact=${AppState.instance.supportContactId}, '
+        'conv=${AppState.instance.supportConversationId})');
     return;
   }
 
@@ -53,16 +49,16 @@ Future<void> _doSupportInit() async {
   const String baseUrl = 'https://sup.vocostar.com';
   const String inboxId = 'KkvaifpxxNKUi12kt3tYz3gX';
 
-  final String userId = FFAppState().authUserId;
+  final String userId = AppState.instance.authUserId;
   final String userEmail = '';
   final String userName = userId.isNotEmpty
       ? (userId.length >= 8 ? userId.substring(0, 8) : userId)
       : 'user';
 
   // ── 1. Fast path: AppState fully initialised ──────────────────────────────
-  final String cachedContact = FFAppState().supportContactId;
-  final int cachedConv = FFAppState().supportConversationId;
-  final String cachedToken = FFAppState().supportPubsubToken;
+  final String cachedContact = AppState.instance.supportContactId;
+  final int cachedConv = AppState.instance.supportConversationId;
+  final String cachedToken = AppState.instance.supportPubsubToken;
 
   if (cachedContact.isNotEmpty && cachedConv > 0 && cachedToken.isNotEmpty) {
     debugPrint('[Support] ✅ Cache AppState valide (conv=$cachedConv)');
@@ -79,7 +75,7 @@ Future<void> _doSupportInit() async {
     // Lecture depuis le gateway au lieu de Supabase
     final gatewayRes = await http.get(
       Uri.parse('https://api.vocostar.com/users/me'),
-      headers: {'Authorization': 'Bearer ${FFAppState().authAccessToken}'},
+      headers: {'Authorization': 'Bearer ${AppState.instance.authAccessToken}'},
     ).timeout(const Duration(seconds: 10));
     if (gatewayRes.statusCode == 200) {
       final dbRow = jsonDecode(gatewayRes.body) as Map<String, dynamic>;
@@ -200,7 +196,7 @@ Future<void> _doSupportInit() async {
           Uri.parse('https://api.vocostar.com/users/me'),
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${FFAppState().authAccessToken}',
+            'Authorization': 'Bearer ${AppState.instance.authAccessToken}',
           },
           body: jsonEncode({
             'support_contact_id': contactId,
@@ -213,10 +209,10 @@ Future<void> _doSupportInit() async {
   }
 
   // ── 8. Update AppState ────────────────────────────────────────────────────
-  FFAppState().supportContactId = contactId;
-  FFAppState().supportConversationId = convId;
-  FFAppState().supportPubsubToken = pubsubToken;
-  FFAppState().notifyListeners();
+  AppState.instance.supportContactId = contactId;
+  AppState.instance.supportConversationId = convId;
+  AppState.instance.supportPubsubToken = pubsubToken;
+  AppState.instance.notifyListeners();
 
   debugPrint(
       '[Support] ✅ Init terminé (contact=$contactId, conv=$convId, ws=${pubsubToken.isNotEmpty ? "✅" : "❌"})');

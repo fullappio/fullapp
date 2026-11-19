@@ -138,15 +138,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .inline(g.bound_icon(p, "off_icon", &off))
         .arg("color", g.bound_color(p, "off_icon_color", &f.off_icon_color))
         .arg("size", format!("{:.1}", g.number(p, "off_icon_size", f.off_icon_size.unwrap_or(p.icon_size()))));
-    // The standard style (lot 4e): the IconButton ToggleIcon builds, its icon picked by the value.
-    if g.standard() {
-        return Call::new("IconButton").arg_block(on_pressed).arg("icon", format!("{value} ? {} : {}", icon_call(g, p).flat(), off_icon.flat()));
-    }
-    Call::new("ToggleIcon")
-        .arg("value", value)
-        .arg_block(on_pressed)
-        .arg("onIcon", icon_call(g, p).flat())
-        .arg("offIcon", off_icon.flat())
+    // Flutter's IconButton (lot 4e), its icon picked by the value.
+    Call::new("IconButton").arg_block(on_pressed).arg("icon", format!("{value} ? {} : {}", icon_call(g, p).flat(), off_icon.flat()))
 }
 
 /// The exported ToggleIcon is Material's `IconButton(icon: value ? onIcon : offIcon)`, which in Material 3 is a

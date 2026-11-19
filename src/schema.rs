@@ -1531,7 +1531,7 @@ fn dart_str(s: &str) -> String {
 
 /// `lib/backend/schema/enums/enums.dart`, with the original's enum helpers.
 pub fn enums_file(p: &Project) -> Option<crate::codegen::CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     if p.enums.is_empty() {
         return None;
     }
@@ -1575,7 +1575,7 @@ fn dart_simple(ty: VarType) -> &'static str {
 
 /// `lib/environment_values.dart`: the values of the current environment.
 pub fn env_file(p: &Project) -> Option<crate::codegen::CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let cur = env_name(&p.current_env);
     let environments = crate::project_settings::environments(p);
     let k = environments.iter().position(|e| e == cur).unwrap_or(0);
@@ -1743,7 +1743,7 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
 
 /// `lib/ai_agents/ai_agents.dart`: each agent's settings.
 pub fn agents_file(p: &Project) -> Option<crate::codegen::CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     if p.ai_agents.is_empty() {
         return None;
     }

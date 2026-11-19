@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 String customFunction1() {
   // BEGIN CUSTOM CODE

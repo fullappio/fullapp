@@ -1,55 +1,19 @@
-//! `lib/flutter_flow/flutter_flow_theme.dart` (`lib/core/app_theme.dart` in the standard style): the theme's colours,
-//! text styles and fonts, light and dark.
+//! `lib/core/app_theme.dart`: the theme's colours, text styles and fonts, light and dark (`ThemeData` with the
+//! project's colours and styles as extensions, PLAN_CODE_PROPRE.md lot 4c).
 
 use super::*;
 
 pub fn theme_file(project: &Project) -> CodeFile {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let mut t = String::from("import 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\n\n");
-    if n.is_standard() {
-        standard_theme(project, &mut t);
-    } else {
-        flutterflow_theme(project, &mut t);
-    }
+    standard_theme(project, &mut t);
     // google_fonts names a font after its one weight and style (GoogleFonts.inter() is 'Inter_regular', only Inter
     // Regular): a copyWith of another weight keeps that font and draws Regular. A new weight, style or Google family
     // goes back through google_fonts, which loads the matching font (FlutterFlow passes `font: GoogleFonts.inter(…)`).
     t.push_str("/// The Google Fonts families by the name google_fonts gives their fonts ('InterTight' for 'Inter Tight').\nfinal Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts.asMap().keys) name.replaceAll(' ', ''): name};\n\n");
-    if n.is_standard() {
-        t.push_str("/// A text style changed (`context.appTextStyles.bodyMedium.override(color: …, fontSize: 16)`): `copyWith`, and a\n/// Google font of another weight, style or family loaded through google_fonts (a Google font holds one weight and\n/// style: `copyWith(fontWeight: FontWeight.w600)` alone would keep drawing the regular one).\n");
-    }
+    t.push_str("/// A text style changed (`context.appTextStyles.bodyMedium.override(color: …, fontSize: 16)`): `copyWith`, and a\n/// Google font of another weight, style or family loaded through google_fonts (a Google font holds one weight and\n/// style: `copyWith(fontWeight: FontWeight.w600)` alone would keep drawing the regular one).\n");
     t.push_str("extension TextStyleHelper on TextStyle {\n  TextStyle override({Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, bool useGoogleFonts = true}) {\n    final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);\n    // A Google font holds one weight and style ('Inter_regular', 'InterTight_600'): another weight, style or family\n    // is loaded through google_fonts.\n    if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;\n    final current = this.fontFamily ?? '';\n    final variant = current.lastIndexOf('_');\n    final family = fontFamily ?? (variant > 0 ? _googleFontsFamilies[current.substring(0, variant)] : null);\n    return family != null && GoogleFonts.asMap().containsKey(family) ? GoogleFonts.getFont(family, textStyle: style) : style;\n  }\n}\n");
     CodeFile { path: format!("lib/{}", n.support(n.theme_file)), text: t }
-}
-
-/// FlutterFlow's theme: `FlutterFlowTheme.of(context).primary`, a class per mode.
-fn flutterflow_theme(project: &Project, t: &mut String) {
-    let th = &project.theme;
-    let n = Names::of(project);
-    t.push_str(&format!("abstract class {theme} {{\n  static {theme} of(BuildContext context) =>\n      Theme.of(context).brightness == Brightness.dark ? DarkModeTheme() : LightModeTheme();\n\n", theme = n.theme));
-    for c in &th.colors {
-        t.push_str(&format!("  late Color {};\n", camel(&c.name)));
-    }
-    t.push('\n');
-    for s in &th.styles {
-        t.push_str(&format!(
-            "  TextStyle get {} => GoogleFonts.{}(color: primaryText, fontSize: {:.1}, fontWeight: FontWeight.{});\n",
-            camel(&s.name),
-            camel(if s.heading_font { &th.heading_font } else { &th.body_font }),
-            s.size,
-            if s.bold { "w600" } else { "normal" }
-        ));
-        // FlutterFlow's theme also names each style's font (custom code reads bodyMediumFamily).
-        t.push_str(&format!("  String get {}Family => '{}';\n", camel(&s.name), (if s.heading_font { &th.heading_font } else { &th.body_font }).replace('\'', "")));
-    }
-    t.push_str("}\n\n");
-    for (cls, dark) in [("LightModeTheme", false), ("DarkModeTheme", true)] {
-        t.push_str(&format!("class {cls} extends {} {{\n", n.theme));
-        for c in &th.colors {
-            t.push_str(&format!("  late Color {} = const {};\n", camel(&c.name), hex(if dark { c.dark } else { c.light })));
-        }
-        t.push_str("}\n\n");
-    }
 }
 
 /// The font of a theme style (its Google Fonts getter: `interTight`) and its family's name ('Inter Tight').
@@ -64,7 +28,7 @@ fn style_font<'a>(project: &'a Project, s: &TextStyleDef) -> &'a str {
 /// checkbox, a field's error, Markdown, the text metrics under a button…), and the canvas draws those defaults.
 fn standard_theme(project: &Project, t: &mut String) {
     let th = &project.theme;
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let colors: Vec<String> = th.colors.iter().map(|c| camel(&c.name)).collect();
     let styles: Vec<String> = th.styles.iter().map(|s| camel(&s.name)).collect();
     let extensions = if styles.is_empty() { "[AppColors.MODE]" } else { "[AppColors.MODE, AppTextStyles.MODE]" };
@@ -120,7 +84,7 @@ fn standard_theme(project: &Project, t: &mut String) {
 /// `standard::finish` only when some code uses it.
 pub(crate) fn standard_theme_by_name(project: &Project) -> String {
     let th = &project.theme;
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let mut t = format!("/// The project's colours and text styles by their names in the editor (`{theme}Names.of(context).primaryText`),\n/// for code that keeps the theme in a variable or reads a style's font. The app's code reads `context.appColors`\n/// and `context.appTextStyles`.\nclass {theme}Names {{\n  {theme}Names.of(BuildContext context) : _context = context;\n  final BuildContext _context;\n\n", theme = n.theme);
     for c in &th.colors { t.push_str(&format!("  Color get {c} => _context.appColors.{c};\n", c = camel(&c.name))); }
     for s in &th.styles {

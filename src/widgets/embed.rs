@@ -127,7 +127,7 @@ pub fn uses_ad_banner(project: &Project) -> bool {
 /// settings' request configuration (the original's adMobUpdateRequestConfiguration: Child-directed setting, Users under
 /// the age of consent, Ad content filtering), each written only when set.
 pub fn admob_initialize(project: &Project) -> Option<String> {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     if !uses_ad_banner(project) {
         return None;
     }

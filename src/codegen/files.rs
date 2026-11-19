@@ -9,7 +9,7 @@ use super::*;
 /// 0xf9e1ec, generateAppEventsHandlerTemplate 0xf9d01c). The service itself is the rebuild's own
 /// code: the original imports it from its ff_commons package.
 pub(super) fn app_events_file(project: &Project) -> CodeFile {
-    let names = Names::of(project);
+    let names = &Names::STANDARD;
     let mut t = String::from("// ignore_for_file: constant_identifier_names\nimport 'dart:async';\nimport 'package:flutter/material.dart';\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     // Struct types the events carry ("import '/backend/schema/structs/index.dart';" in the
     // original); also exported so pages that trigger the events can build their data.
@@ -52,7 +52,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
 }
 
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
-    let names = Names::of(project);
+    let names = &Names::STANDARD;
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
     // The files of lib/flutter_flow/ the widgets need.
     v.extend(crate::widgets::support::files(project));

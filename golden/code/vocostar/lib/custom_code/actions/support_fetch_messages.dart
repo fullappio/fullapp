@@ -1,14 +1,10 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 import '/app_state.dart';
 import '/backend/schema/structs/app_support_messages_struct.dart';
 
-import 'index.dart'; // Imports other custom actions
 
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -17,8 +13,8 @@ Future<void> supportFetchMessages() async {
   const String _baseUrl = 'https://sup.vocostar.com';
   const String _inboxId = 'KkvaifpxxNKUi12kt3tYz3gX';
 
-  final String contactId = FFAppState().supportContactId ?? '';
-  final int convId = FFAppState().supportConversationId ?? 0;
+  final String contactId = AppState.instance.supportContactId ?? '';
+  final int convId = AppState.instance.supportConversationId ?? 0;
 
   if (contactId.isEmpty || convId == 0) {
     debugPrint('[Support] ❌ Non initialisé — appeler supportInit() d\'abord.');
@@ -77,7 +73,7 @@ Future<void> supportFetchMessages() async {
     }).toList()
       ..sort((a, b) => (a.createdAt ?? 0).compareTo(b.createdAt ?? 0));
 
-    FFAppState().supportMessages = messages;
+    AppState.instance.supportMessages = messages;
 
     debugPrint('[Support] ✅ ${messages.length} message(s) chargé(s)');
   } catch (e) {

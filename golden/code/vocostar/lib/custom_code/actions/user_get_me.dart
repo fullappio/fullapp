@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -22,7 +19,7 @@ Future<bool> userGetMe(String? bearerToken) async {
 
   try {
     final response = await http.get(
-      Uri.parse('${FFAppConstants.gatewayUrl}/users/me'),
+      Uri.parse('${AppConstants.gatewayUrl}/users/me'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
@@ -72,15 +69,15 @@ Future<bool> userGetMe(String? bearerToken) async {
         customCategories: extractList(data['customCategories']),
       );
 
-      FFAppState().authUserData = userStruct;
-      FFAppState().userVocals = extractList(data['customVocals']);
-      FFAppState().userCategories = extractList(data['customCategories']);
-      FFAppState().userCredits = safeInt(data['credits']);
-      FFAppState().userPremium = safeBool(data['premium']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
+      AppState.instance.userCredits = safeInt(data['credits']);
+      AppState.instance.userPremium = safeBool(data['premium']);
 
       debugPrint(
         '[GetMe] ✅ userId=${safeStr(data['userId'])} '
-        'vocals=${FFAppState().userVocals.length} '
+        'vocals=${AppState.instance.userVocals.length} '
         'credits=${safeInt(data['credits'])}',
       );
       return true;

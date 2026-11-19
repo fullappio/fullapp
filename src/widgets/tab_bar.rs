@@ -2,7 +2,7 @@
 //!
 //! A TabBar is TabBarCodeGen.internalGenerateCode (0x47ab14): a DefaultTabController holding a Column of the bar
 //! (`Align(alignment: Alignment(x, 0), child: TabBar(…))`, or FlutterFlowButtonTabBar for the button styles: the
-//! support file lib/flutter_flow/flutter_flow_button_tabbar.dart that codegen::all_files adds) and an Expanded
+//! support file lib/core/widgets/full_button_tab_bar.dart that codegen::all_files adds) and an Expanded
 //! TabBarView of its pages, the bar above or below them. The original keeps a TabController in the page model; this
 //! export lets the DefaultTabController hold it (nothing in the page state). Its children alternate a Tab and its
 //! page (tabChildren 0x47c144 keeps even positions, tabViewChildren 0x47c040 odd ones: model::tab_bar_parts); each
@@ -562,7 +562,7 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
 /// (TabBarCodeGen.requiredImportsInternal 0x40a5cc).
 pub const BUTTON_TAB_BAR_IMPORT: &str = "/«support_dir»/«button_tab_bar_file»";
 
-/// Whether a tree holds a TabBar drawn as buttons, which needs flutter_flow_button_tabbar.dart.
+/// Whether a tree holds a TabBar drawn as buttons, which needs full_button_tab_bar.dart.
 pub fn uses_button_tab_bar(root: &Node) -> bool {
     root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar().style != TabBarStyle::Indicator)
 }

@@ -4,24 +4,24 @@ import 'package:flutter/material.dart';
 import '/actions/action_blocks.dart' as action_blocks;
 
 /// Scope of where the event is being handled.
-enum FFAppEventScope { GLOBAL, LOCAL }
+enum AppEventScope { GLOBAL, LOCAL }
 
-abstract class FFAppEvent {
-  const FFAppEvent({required this.scope, this.debugId, this.waitForCompletion = true, required this.timestamp});
-  final FFAppEventScope scope;
+abstract class AppEvent {
+  const AppEvent({required this.scope, this.debugId, this.waitForCompletion = true, required this.timestamp});
+  final AppEventScope scope;
   final String? debugId;
   final bool waitForCompletion;
   final DateTime timestamp;
 }
 
-class FFAppEventService {
-  FFAppEventService._();
-  static final FFAppEventService instance = FFAppEventService._();
-  final StreamController<FFAppEvent> _localEvents = StreamController<FFAppEvent>.broadcast();
-  Stream<FFAppEvent> get localEventsStream => _localEvents.stream;
+class AppEventService {
+  AppEventService._();
+  static final AppEventService instance = AppEventService._();
+  final StreamController<AppEvent> _localEvents = StreamController<AppEvent>.broadcast();
+  Stream<AppEvent> get localEventsStream => _localEvents.stream;
 
-  Future<void> triggerAppEvent(FFAppEvent event, {BuildContext? context}) async {
-    if (event.scope == FFAppEventScope.LOCAL) {
+  Future<void> triggerAppEvent(AppEvent event, {BuildContext? context}) async {
+    if (event.scope == AppEventScope.LOCAL) {
       _localEvents.add(event);
       return;
     }
@@ -33,16 +33,16 @@ class FFAppEventService {
 }
 
 /// Sent when the cart changes.
-class CartUpdated extends FFAppEvent {
-  const CartUpdated({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: FFAppEventScope.LOCAL);
+class CartUpdated extends AppEvent {
+  const CartUpdated({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.LOCAL);
 }
 
-class UserSignedOut extends FFAppEvent {
-  const UserSignedOut({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: FFAppEventScope.GLOBAL);
+class UserSignedOut extends AppEvent {
+  const UserSignedOut({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.GLOBAL);
 }
 
 /// Handles global events.
-Future<void> handleGlobalEvent(FFAppEvent event, BuildContext? context) async {
+Future<void> handleGlobalEvent(AppEvent event, BuildContext? context) async {
   if (context == null) return;
   switch (event) {
     case UserSignedOut():

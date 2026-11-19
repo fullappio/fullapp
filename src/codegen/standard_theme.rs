@@ -18,7 +18,7 @@ fn ident_char(c: u8) -> bool { c.is_ascii_alphanumeric() || c == b'_' || c == b'
 /// `src` with each `AppTheme.of(<context>).<member>` of its code said by the theme extensions; the others (no member,
 /// a member that isn't a colour or a style) by `AppThemeNames.of(<context>)`. Whether some code still needs it.
 fn rewrite(project: &Project, src: &str) -> (String, bool) {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let call = format!("{}.of(", n.theme);
     if !src.contains(&call) { return (src.to_string(), false); }
     let colors: Vec<String> = project.theme.colors.iter().map(|c| camel(&c.name)).collect();
@@ -78,7 +78,7 @@ fn text_uses(src: &str, name: &str) -> bool {
 
 /// The standard style's theme over the export (a step of `standard::finish`).
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let theme_path = format!("lib/{}", n.support(n.theme_file));
     let mut by_name = false;
     let class = format!("{}Names", n.theme);
@@ -104,7 +104,6 @@ mod tests {
     #[test]
     fn the_theme_is_read_from_its_extensions() {
         let mut project = Project::blank("Theme");
-        CodeStyle::Standard.set(&mut project);
         let src = "Text('AppTheme.of(context).primary', style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(ctx).primaryText));\nfinal theme = AppTheme.of(context);\nfinal f = AppTheme.of(context).bodyMediumFamily;\n";
         let (out, by_name) = rewrite(&project, src);
         assert!(by_name);

@@ -251,14 +251,9 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::WidgetProps, theme: &cr
     });
 }
 
-/// FlutterFlowDropDown over several lines (right/strips/dropdown): the options, onChanged, width, hint, colours,
-/// border, initial option, Disable, multi select, search, max height, elevation, border width, margin, underline,
-/// position, focus colour, offset, icon, option labels and the text style.
+/// The dropdown's code: Flutter's widgets (`standard_code`), else `FullDropDown` (`full_code`).
 pub fn code(g: &Gen, n: &Node) -> Call {
-    if g.standard() {
-        if let Some(c) = standard_code(g, n) { return c; }
-    }
-    flutterflow_code(g, n)
+    standard_code(g, n).unwrap_or_else(|| full_code(g, n))
 }
 
 /// The dropdown in the standard style (PLAN_CODE_PROPRE.md, lot 4e): what FullDropDown/FlutterFlowDropDown builds,
@@ -351,8 +346,11 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
     })
 }
 
-/// FlutterFlowDropDown (the FlutterFlow style; the canvas reads it in both styles).
-pub fn flutterflow_code(g: &Gen, n: &Node) -> Call {
+/// FullDropDown over several lines (right/strips/dropdown): the options, onChanged, width, hint, colours, border,
+/// initial option, Disable, multi select, search, max height, elevation, border width, margin, underline, position,
+/// focus colour, offset, icon, option labels and the text style. The export when Flutter has no equivalent (several
+/// choices…); the canvas reads it for every dropdown (the drawing doesn't depend on which widget is exported).
+pub fn full_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
@@ -625,7 +623,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Constraints, Edges, Size};
     use crate::layout::prim::{StackFit, StackSpec};
     use crate::layout::tree::BorderSide;
-    let d = Dart::parse(&flutterflow_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let d = Dart::parse(&full_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let project = cx.project;
     let options = d.get("options").and_then(|v| f::dart_texts(project, v)).unwrap_or_else(|| n.props.options().clone());
     // Add Option Labels: each option shows its label (VocoStar's languages: « French » for « fr »).

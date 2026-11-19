@@ -2,7 +2,7 @@
 //! family 4).
 //!
 //! A PaginatedDataTable is a FlutterFlowDataTable (data_table_2's PaginatedDataTable2, the support file
-//! lib/flutter_flow/flutter_flow_data_table.dart that codegen::all_files adds with the data_table_2 package):
+//! lib/core/widgets/full_data_table.dart that codegen::all_files adds with the data_table_2 package):
 //! PaginatedDataTableCodeGen.internalGenerateCode (0x464bc0). Its children are its columns: one DataTableHeader
 //! (holding the header's widget, "Edit Header 1" in Label Large when new) per column, then one cell widget per column
 //! ("Edit Column 1" in Body Medium), repeated on every row (extra::default_table_header / default_table_cell; their
@@ -711,7 +711,7 @@ fn fast_out_slow_in(t: f64) -> f64 {
 }
 
 /// A `Checkbox(value:, tristate:)` of Material 3 at rest in the `CheckboxThemeData` FlutterFlowDataTable gives the
-/// table (flutter_flow_data_table.dart: fill colours, check colour, a 2 dp side): `CustomPaint(size: 48 × 48)` (padded
+/// table (full_data_table.dart: fill colours, check colour, a 2 dp side): `CustomPaint(size: 48 × 48)` (padded
 /// on a phone), its `_CheckboxPainter` drawing the 18 dp box (`RoundedRectangleBorder(radius 2)`) centred, the box
 /// filled then its side inside it, a check (`true`) or a dash (`null`) stroked 2 dp wide.
 fn checkbox(cx: &mut crate::layout::BuildCx, value: Option<bool>, colors: CheckboxColors) -> crate::layout::BoxId {
@@ -821,7 +821,7 @@ impl crate::layout::prim::LayoutHook for Table2Widths {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FlutterFlowDataTable
-/// (flutter_flow_data_table.dart) is `ClipRRect(borderRadius) › SizedBox(width:, height:) › PaginatedDataTable2`
+/// (full_data_table.dart) is `ClipRRect(borderRadius) › SizedBox(width:, height:) › PaginatedDataTable2`
 /// (data_table_2 2.5.10, `wrapInCard: false`, `renderEmptyRowsInTheEnd: false`), ported:
 /// - `PaginatedDataTable2.build` (paginated_data_table_2.dart:935): `LayoutBuilder › Column(stretch)` of the table
 ///   (`Flexible(tight) › ConstrainedBox(minWidth) › DataTable2`) and the footer unless hidden;

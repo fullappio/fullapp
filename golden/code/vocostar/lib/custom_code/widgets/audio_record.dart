@@ -1,7 +1,5 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/index.dart'; // Imports other custom widgets
+// Automatic FullApp imports
+import '/core/app_theme.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -331,7 +329,7 @@ class _AudioRecordState extends State<AudioRecord> {
 
   @override
   Widget build(BuildContext context) {
-    final appStyle = FlutterFlowTheme.of(context).bodyMedium;
+    final appStyle = context.appTextStyles.bodyMedium;
 
     return Container(
       width: widget.width ?? double.infinity,

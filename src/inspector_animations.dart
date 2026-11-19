@@ -15,7 +15,7 @@ class «animated_widget» extends StatefulWidget {
 class _«animated_widget»State extends State<«animated_widget»> with TickerProviderStateMixin {
   late final List<AnimationController> _controllers = [AnimationController(vsync:this), AnimationController(vsync:this)];
   late final void Function(String) _handler = _action;
-  // «flutterflow:FlutterFlow's »animateOnActionTrigger: without Apply Initial State, the plain widget until the first trigger.
+  // animateOnActionTrigger: without Apply Initial State, the plain widget until the first trigger.
   bool _triggered = false;
   @override void initState() { super.initState(); (_ffAnimationHandlers[widget.id] ??= {}).add(_handler); }
   @override void didUpdateWidget(«animated_widget» old) {
@@ -61,7 +61,7 @@ class _«animated_widget»State extends State<«animated_widget»> with TickerPr
           alignment:Alignment.center,transform:Matrix4.identity()..setEntry(3,2,0.001)
             ..rotateX((begin.dx+(end.dx-begin.dx)*t)*«radians_per_degree»)
             ..rotateY((begin.dy+(end.dy-begin.dy)*t)*«radians_per_degree»),child:child));
-      // «flutterflow:FlutterFlow's»«standard:A» two-axis tilt/flip is represented with the same perspective
+      // A two-axis tilt/flip is represented with the same perspective
       // transform rather than reducing it to a single-axis package effect.
       default: return CustomEffect(duration:duration,delay:delay,curve:curve,begin:0,end:1,builder:(context,t,child) => Transform(
         alignment:Alignment.center, transform:Matrix4.identity()..setEntry(3,2,0.001)

@@ -1,5 +1,5 @@
-//! The standard style's passes over the whole export (PLAN_CODE_PROPRE.md phase 4), run by `all_files` after every
-//! file is written, in the standard style only (`finish`): the State classes' private fields lose their `_ff`
+//! The passes over the whole export (PLAN_CODE_PROPRE.md phases 4 and 6), run by `all_files` after every file is
+//! written (`finish`): the State classes' private fields lose their `_ff`
 //! (`_ffValues` → `_values`), the widgets of FullApp go to a file each and the helpers to a file by subject
 //! (lots 4f, 4g: `split_support`), and each Dart file keeps only the imports it uses (lot 4a). The custom code written for
 //! FlutterFlow's names says the standard ones (`custom_code`, called by crate::sources when it exports the code).
@@ -10,10 +10,9 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// The standard style's passes over every file of the export (see the top of this file).
+/// The passes over every file of the export (see the top of this file).
 pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
-    let names = Names::of(project);
-    if !names.is_standard() { return; }
+    let names = &Names::STANDARD;
     super::standard_state::finish(names, files);
     super::standard_theme::finish(project, files);
     super::standard_l10n::finish(project, files);
@@ -178,8 +177,7 @@ fn rename_private_fields(names: &Names, src: &str) -> String {
 /// components' classes) and its imports the standard files; the automatic imports' comment names the product.
 /// Strings' text and the person's comments are kept. Phase 5 does the same when a project is opened.
 pub fn custom_code(project: &Project, source: &str) -> String {
-    let (old, new) = (&Names::FLUTTERFLOW, Names::of(project));
-    if !new.is_standard() { return source.to_string(); }
+    let (old, new) = (&Names::FLUTTERFLOW, &Names::STANDARD);
     let mut words: HashMap<String, String> = HashMap::new();
     // The names of classes and helpers (not the files, suffixes and words of the table's end).
     for field in Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)) {
@@ -967,7 +965,6 @@ mod tests {
         project.pages[0].name = "HomePage".into();
         let source = "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/pages/home_page/home_page_widget.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = FlutterFlowTheme.of(context).primary;\n  FFAppState().update(() {});\n  print('FFAppState ${FFAppConstants.url}');\n  context.pushNamed(HomePageWidget.routeName);\n  return <Widget>[];\n}\n";
         assert_eq!(custom_code(&project, source), source, "FlutterFlow's style: unchanged");
-        CodeStyle::Standard.set(&mut project);
         assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState.instance.update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
     }
 
@@ -979,7 +976,6 @@ mod tests {
         counts.is_list = true;
         counts.persisted = true;
         project.app_state.push(counts);
-        CodeStyle::Standard.set(&mut project);
         let shared = app_state_file(&project).text;
         assert!(shared.contains("final stored = prefs.get('counts') ?? prefs.get('ff_counts');"), "{shared}");
         assert!(shared.contains("prefs.setString('counts', jsonEncode("));
@@ -994,7 +990,6 @@ mod tests {
     #[test]
     fn the_standard_export_has_no_flutterflow_name() {
         for mut project in [crate::model::project_from_template("Travel App", "My App"), crate::custom::sample_project(), kitchen_sink()] {
-            CodeStyle::Standard.set(&mut project);
             let files = all_files(&project);
             let old = Names::FLUTTERFLOW;
             let old_names: Vec<&str> = Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)).map(|f| old.get(f).unwrap()).collect();

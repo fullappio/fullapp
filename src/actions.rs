@@ -1370,7 +1370,7 @@ pub fn cond_dart(c: &Condition, project: &Project) -> String {
 }
 
 fn cond_dart_one(c: &Condition, project: &Project) -> String {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     // A check with no value yet (the diagnostics warn about it): what the editor's preview gives for it, as a constant
     // the analyzer takes without a warning. `null > 1` didn't compile, and `null == true` was an
     // unnecessary_null_comparison warning (a literal `false` would be dead_code).
@@ -1830,7 +1830,7 @@ pub fn controller_fields(project: &Project, root: &Node) -> String {
     let lottie_here = { let mut found = false; root.walk(&mut |n| found |= n.kind == Kind::LottieAnimation && lottie_targets.contains(&n.id.to_string())); found };
     CONTROLLED.iter()
         .filter(|(kind, _, _)| acted.contains(kind) || if *kind == Kind::LottieAnimation { lottie_here } else { kinds.contains(kind) })
-        .map(|(_, _, field)| crate::codegen::Names::of(project).apply(field))
+        .map(|(_, _, field)| crate::codegen::Names::STANDARD.apply(field))
         .collect()
 }
 

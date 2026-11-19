@@ -526,11 +526,8 @@ fn substitute(source: String, path: &str, settings: &FileSettings) -> String {
     output
 }
 pub fn decorate_main(project: &Project, source: String) -> String {
-    let mut settings = configuration(project).files.remove(MAIN).unwrap_or_default();
-    // The person's `main()` says the standard names (codegen::custom_rewrite): FlutterFlow's style says its own again.
-    if !crate::codegen::Names::of(project).is_standard() {
-        settings.source = settings.source.map(|s| crate::codegen::custom_rewrite::to_flutterflow(project, &s));
-    }
+    // The person's `main()` says the standard names (codegen::custom_rewrite).
+    let settings = configuration(project).files.remove(MAIN).unwrap_or_default();
     main_with_settings(&source, &resolve_variables(project, &settings))
 }
 fn main_with_settings(source: &str, settings: &FileSettings) -> String {

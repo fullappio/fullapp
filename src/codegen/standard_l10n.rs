@@ -168,7 +168,7 @@ fn rewrite(src: &str, class: &str, names: &BTreeMap<String, String>, texts: &BTr
 /// The standard style's translations over the export (a step of `standard::finish`): each text by its name, the
 /// language's members `AppLanguage`'s; a file that reads the texts imports what gen-l10n makes.
 pub(crate) fn finish(project: &Project, files: &mut [CodeFile]) {
-    let class = Names::of(project).localizations;
+    let class = Names::STANDARD.localizations;
     let names = crate::localization::standard_names(project);
     let texts: BTreeMap<String, String> = crate::localization::sources(project).into_iter().map(|s| (s.key, s.text)).collect();
     let import = "import '/l10n/app_localizations.dart';\n";

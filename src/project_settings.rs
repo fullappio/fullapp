@@ -993,15 +993,6 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
             &app.local.export_dir,
             false,
         );
-        // PLAN_CODE_PROPRE.md phase 4: the names and shape of the exported code (FlutterFlow's until phase 6).
-        choice(
-            p,
-            ui,
-            crate::codegen::CodeStyle::SETTING,
-            "Code style of the export",
-            &crate::codegen::CodeStyle::LABELS,
-            crate::codegen::CodeStyle::FlutterFlow.label(),
-        );
         choice(
             p,
             ui,
@@ -2025,7 +2016,7 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     }
     if !imports.is_empty() {
         files.push(crate::codegen::CodeFile {
-            path: format!("lib/{}", crate::codegen::Names::of(p).support("custom_classes.dart")),
+            path: format!("lib/{}", crate::codegen::Names::STANDARD.support("custom_classes.dart")),
             text: imports,
         });
     }

@@ -1,7 +1,5 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/index.dart'; // Imports other custom widgets
+// Automatic FullApp imports
+import '/core/app_theme.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -66,9 +64,9 @@ class _TextAreaState extends State<TextArea> {
 
     // Récupération du style de corps de texte par défaut de ton thème FF
     // Cela garantit que la famille de police ET le lissage sont identiques.
-    TextStyle baseStyle = FlutterFlowTheme.of(context).bodyMedium.override(
-          fontFamily: FlutterFlowTheme.of(context).bodyMediumFamily,
-          color: widget.fontColor ?? FlutterFlowTheme.of(context).primaryText,
+    TextStyle baseStyle = context.appTextStyles.bodyMedium.override(
+          fontFamily: AppThemeNames.of(context).bodyMediumFamily,
+          color: widget.fontColor ?? context.appColors.primaryText,
           fontSize: widget.fontSize,
           useGoogleFonts:
               true, // Force le chargement correct si tu utilises Google Fonts

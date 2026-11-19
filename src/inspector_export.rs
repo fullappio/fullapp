@@ -38,7 +38,7 @@ pub fn query_widget(widget: &QueryWidget, project: &Project, loading: bool) -> S
         let path = if widget.image_type == "Asset" { crate::media::export_path(&widget.image) } else { widget.image.clone() };
         format!("Image.{}({}, width: {}, fit: BoxFit.contain)", if widget.image_type == "Asset" { "asset" } else { "network" }, state_literal(VarType::String, &path), widget.width)
     } else if widget.kind == "Component" {
-        project.component(widget.component).map(|c| format!("{}()", crate::codegen::Names::of(project).component_class(&c.name))).unwrap_or_else(|| "const SizedBox.shrink()".into())
+        project.component(widget.component).map(|c| format!("{}()", crate::codegen::Names::STANDARD.component_class(&c.name))).unwrap_or_else(|| "const SizedBox.shrink()".into())
     } else if loading { "const Center(child: CircularProgressIndicator())".into() } else { "const SizedBox.shrink()".into() };
     let child = format!("Padding(padding: EdgeInsets.all({}), child: {child})", widget.padding);
     if widget.center { format!("Center(child: {child})") } else { child }
@@ -58,7 +58,7 @@ pub fn animation_groups(node: &Node, project: &Project) -> String {
 }
 
 pub fn files(project: &Project) -> Vec<CodeFile> {
-    let names = crate::codegen::Names::of(project);
+    let names = &crate::codegen::Names::STANDARD;
     let mut text = names.apply(include_str!("inspector_runtime.dart"));
     let queries = nodes(project).into_iter().filter(|n| n.inspector.backend.is_some()).collect::<Vec<_>>();
     let config: std::collections::BTreeMap<String, &BackendQuery> = queries.iter().map(|n| (n.id.to_string(), n.inspector.backend.as_ref().unwrap())).collect();

@@ -8,7 +8,7 @@ pub fn app_text_selection(project: &Project) -> bool {
 }
 
 pub fn main_file(project: &Project) -> CodeFile {
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let Names { app_state, localizations, variable_services, .. } = *n;
     let util = n.support(n.util_file);
     let mut t = format!("import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'app_state.dart';\nimport '{}';\nimport '{util}';\n", n.support(n.theme_file));
@@ -24,16 +24,9 @@ pub fn main_file(project: &Project) -> CodeFile {
     let initial_name = project.page(project.initial_page).or(project.pages.first()).map(|p| p.name.as_str()).unwrap_or("HomePage");
     let initial = n.page_class(initial_name);
     let initial_name = pascal(initial_name);
-    let new_state = if n.is_standard() {
-        // Lot 4b: the one AppState, provided at the top of the app.
-        let new_state = format!("  await {app_state}.instance.initializePersistedState();");
-        t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
-        new_state
-    } else {
-        let new_state = format!("  final appState = {app_state}();");
-        t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}}\n\n"));
-        new_state
-    };
+    // The one AppState, provided at the top of the app (PLAN_CODE_PROPRE.md lot 4b).
+    let new_state = format!("  await {app_state}.instance.initializePersistedState();");
+    t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
     let init_localizations = format!("  await {localizations}.initialize();");
     t = t.replace(&new_state, &format!("{init_localizations}\n  await {variable_services}.initialize();\n{new_state}"));
     // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
@@ -47,8 +40,9 @@ pub fn main_file(project: &Project) -> CodeFile {
         t = t.replacen(&format!("import '{util}';\n"), &format!("import '{util}';\nimport '{}' show {};\n", n.support(n.widgets_file), n.ad_mob_initialize), 1);
         t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {init};\n"), 1);
     }
-    t.push_str("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\n");
-    t.push_str(&n.apply("class _MyAppState extends State<MyApp> {\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: «localizations».localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: «localizations».supportedLocales,\n      localeResolutionCallback: (device, supported) => «localizations».parseLocale(«localizations».resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
+    // MyApp keeps no state: a StatelessWidget with a constant constructor and a key (lot 4i,
+    // `use_key_in_widget_constructors`).
+    t.push_str(&n.apply("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: «localizations».localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: «localizations».supportedLocales,\n      localeResolutionCallback: (device, supported) => «localizations».parseLocale(«localizations».resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
     // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports).
     if crate::action_exports::uses_text_scale(project) {
         t = t.replace("import 'app_state.dart';\n", &format!("import 'app_state.dart';\nimport '{}';\n", n.support("action_utils.dart")));
@@ -56,13 +50,8 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
-    if n.is_standard() {
-        // Lot 4c: the themes of lib/core/app_theme.dart (codegen::theme), with the project's colours and styles.
-        t.push_str(&format!("      theme: {theme}.light,\n      darkTheme: {theme}.dark,\n", theme = n.theme));
-    } else { match (scrollbar_theme(project, false), scrollbar_theme(project, true)) {
-        (Some(light), Some(dark)) => t.push_str(&format!("      theme: ThemeData(brightness: Brightness.light, scrollbarTheme: {light}),\n      darkTheme: ThemeData(brightness: Brightness.dark, scrollbarTheme: {dark}),\n")),
-        _ => t.push_str("      theme: ThemeData(brightness: Brightness.light),\n      darkTheme: ThemeData(brightness: Brightness.dark),\n"),
-    } }
+    // The themes of lib/core/app_theme.dart (codegen::theme, lot 4c), with the project's colours and styles.
+    t.push_str(&format!("      theme: {theme}.light,\n      darkTheme: {theme}.dark,\n", theme = n.theme));
     t.push_str(&format!("      initialRoute: {initial}.routeName,\n      routes: {{\n"));
     let nav = crate::settings_visual::nav_pages(project);
     let uses_nav = project.show_nav_bar && nav.len() >= 2;
@@ -89,7 +78,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     t.push_str("      },\n      ),\n      ),\n    );\n  }\n}\n");
     if uses_nav {
-        t.push_str("\nclass NavBarPage extends StatefulWidget {\n  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);\n  final String? initialPage;\n  final bool disableResizeToAvoidBottomInset;\n\n  @override\n  _NavBarPageState createState() => _NavBarPageState();\n}\n\n");
+        t.push_str("\nclass NavBarPage extends StatefulWidget {\n  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});\n  final String? initialPage;\n  final bool disableResizeToAvoidBottomInset;\n\n  @override\n  State<NavBarPage> createState() => _NavBarPageState();\n}\n\n");
         t.push_str("class _NavBarPageState extends State<NavBarPage> {\n  late String _currentPageName = widget.initialPage ?? '");
         t.push_str(&pascal(&nav[0].name));
         t.push_str("';\n\n  @override\n  Widget build(BuildContext context) {\n    final tabs = {\n");
@@ -117,21 +106,12 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
         t.push_str(",\n    );\n  }\n}\n");
     }
-    // The standard style (lot 4i): MyApp keeps no state, a StatelessWidget with a constant constructor and a key
-    // (`use_key_in_widget_constructors`); NavBarPage's constructor is constant and takes `super.key`.
-    if n.is_standard() {
-        t = t.replacen("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\nclass _MyAppState extends State<MyApp> {\n",
-            "class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n", 1)
-            .replacen("  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);",
-                "  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});", 1)
-            .replacen("  _NavBarPageState createState() => _NavBarPageState();", "  State<NavBarPage> createState() => _NavBarPageState();", 1);
-    }
     CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
 }
 
 pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
     use crate::settings_visual::{color as c, number};
-    let n = Names::of(project);
+    let n = &Names::STANDARD;
     let dart_color = |key, default| color(n, &ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
     let style = crate::settings::get(project, "navbar.style", "Flutter Default Nav Bar");
     let labels = crate::settings::get(project, "navbar.labels", "false") == "true";

@@ -1,6 +1,6 @@
 import '../cloud_functions/cloud_functions.dart';
 
-final _isProd = false;
+const _isProd = false;
 
 // The Braintree tokenization key (Settings › Braintree).
 const _kTokenizationKey = 'sandbox_key';

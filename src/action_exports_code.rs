@@ -512,7 +512,7 @@ pub fn record_field(name: &str) -> String {
 
 /// A document reference: a variable (`{{doc.reference}}`), or a path ("users/abc").
 fn reference_dart(value: &str, p: &Project) -> String {
-    let n = crate::codegen::Names::of(p);
+    let n = &crate::codegen::Names::STANDARD;
     let v = value.trim();
     if v.starts_with("{{") {
         crate::custom::value_dart(v, &param("document", "dynamic", false), p)

@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
 
-abstract class FFAppConstants {
+abstract class AppConstants {
   static const String gatewayUrl = 'https://api.vocostar.com';
 }

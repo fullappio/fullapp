@@ -4,7 +4,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 
 import '../cloud_functions/cloud_functions.dart';
 
-final _isProd = true;
+const _isProd = true;
 
 // Stripe Credentials
 const _kStripePublishableKey = 'pk_test_123';

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 class NewType4Struct {
   NewType4Struct({

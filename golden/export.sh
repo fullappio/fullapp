@@ -4,11 +4,10 @@
 #   golden/export.sh            compare ; code de sortie 1 s'il y a une différence
 #   golden/export.sh --update   remplace la référence (seulement pour un changement voulu, avec sa raison)
 #   golden/export.sh --no-analyze   sans l'analyse Dart (golden/analyze.sh), par exemple sans SDK Flutter
-#   golden/export.sh --style flutterflow|standard   un seul des deux styles d'export (par défaut : les deux)
 #
-# Deux styles d'export (« Style du code », PLAN_CODE_PROPRE.md phase 4), chacun avec sa référence :
-#   - FlutterFlow (le style par défaut, celui des projets existants) : golden/code/<projet>/ et golden/analyze/ ;
-#   - standard (--code-style standard) : golden/code_standard/<projet>/ et golden/analyze_standard/.
+# L'export a un seul style de code depuis la phase 6 de PLAN_CODE_PROPRE.md (du Flutter standard) : la référence est
+# golden/code/<projet>/, ses comptes d'analyse golden/analyze/. Avant la phase 6, golden/code/ était la sortie
+# « compatible FlutterFlow » et golden/code_standard/ la sortie standard ; c'est celle-ci qui est devenue golden/code/.
 #
 # Pour chaque projet, la référence golden/code/<projet>/ contient :
 #   - le code produit par le générateur (--generate : codegen::all_files, même si le projet a des erreurs) ;
@@ -28,12 +27,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 UPDATE=0
 ANALYZE=1
-STYLES="flutterflow standard"
 while (( $# )); do
   case "$1" in
     --update) UPDATE=1 ;;
     --no-analyze) ANALYZE=0 ;;
-    --style) shift; STYLES=${1:?--style flutterflow|standard} ;;
     *) echo "option inconnue : $1"; exit 2 ;;
   esac
   shift
@@ -47,18 +44,17 @@ OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 [[ "$OS" == darwin ]] && OS=
 FAILED=0
 
-# Un style : <style> <référence du code> <référence des comptes d'analyse>.
+# <référence du code> <référence des comptes d'analyse>.
 gate() {
-  local style=$1 REF=$2 ANALYZE_REF=$3
-  local OUT="$ROOT/$style"
+  local REF=$1 ANALYZE_REF=$2
+  local OUT="$ROOT/code"
   mkdir -p "$OUT"
-  echo "== Style $style (référence $REF)"
 
   record() { # <nom> <arguments de fullapp…>
     local name=$1; shift
-    "$BIN" --generate "$OUT/$name" --code-style "$style" "$@" > /dev/null
+    "$BIN" --generate "$OUT/$name" "$@" > /dev/null
     local scratch="$OUT/.export-$name"
-    if "$BIN" --export "$scratch" --code-style "$style" "$@" > /dev/null 2> "$scratch.err"; then
+    if "$BIN" --export "$scratch" "$@" > /dev/null 2> "$scratch.err"; then
       echo "ok" > "$OUT/$name/EXPORT_RESULT.txt"
     else
       sed "s|$scratch|<export>|g" "$scratch.err" > "$OUT/$name/EXPORT_RESULT.txt"
@@ -101,7 +97,7 @@ gate() {
 
   local EXPECTED=$REF
   if [[ -n "$OS" ]]; then
-    EXPECTED="$ROOT/expected-$style"
+    EXPECTED="$ROOT/expected"
     mkdir -p "$EXPECTED"
     cp -R "$REF"/. "$EXPECTED"/
     for f in "$EXPECTED"/*/EXPORT_RESULT."$OS".txt; do
@@ -110,20 +106,14 @@ gate() {
   fi
 
   if diff -r -x 'EXPORT_RESULT.*.txt' "$EXPECTED" "$OUT" > "$OUT.diff"; then
-    echo "T5 OK ($style) : le code généré et les résultats d'export sont identiques à la référence."
+    echo "T5 OK : le code généré et les résultats d'export sont identiques à la référence."
     if (( ANALYZE )); then ANALYZE_REF=$ANALYZE_REF golden/analyze.sh "$OUT" || FAILED=1; fi
   else
-    echo "T5 ÉCHEC ($style) : différences avec la référence :"
+    echo "T5 ÉCHEC : différences avec la référence :"
     head -200 "$OUT.diff"
     FAILED=1
   fi
 }
 
-for style in $STYLES; do
-  case "$style" in
-    flutterflow) gate flutterflow golden/code golden/analyze ;;
-    standard) gate standard golden/code_standard golden/analyze_standard ;;
-    *) echo "style inconnu : $style"; exit 2 ;;
-  esac
-done
+gate golden/code golden/analyze
 exit $FAILED

@@ -358,7 +358,7 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
     let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
     let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
-    let title = style::dart_span(cx, &style(crate::codegen::Names::of(cx.project), "Title Medium"), name, style::BODY_LARGE);
+    let title = style::dart_span(cx, &style(&crate::codegen::Names::STANDARD, "Title Medium"), name, style::BODY_LARGE);
     let title = reserved::span_text(cx, title, TextAlign::Start, None);
     let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
     let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);

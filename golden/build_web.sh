@@ -4,7 +4,6 @@
 # à lancer après un changement du générateur qui touche beaucoup de code exporté.
 #
 #   golden/build_web.sh [projet…]     tous les projets si aucun n'est donné (tiny, vocostar, sample…)
-#   CODE_STYLE=standard golden/build_web.sh …   l'export en style standard (PLAN_CODE_PROPRE.md phase 4)
 #
 # Chaque app est faite comme l'aperçu Dart compilé (src/dart_preview.rs) : `flutter create --platforms=web --empty`,
 # puis l'export du projet par-dessus. Un projet dont l'export est refusé (EXPORT_RESULT.txt) est construit avec le code
@@ -22,7 +21,6 @@ mkdir -p "$WORK"
 [[ -z "${FULLAPP_BUILD_DIR:-}" ]] && trap 'rm -rf "$WORK"' EXIT
 
 args_of() { # <projet> : les arguments de fullapp qui le désignent, comme dans golden/export.sh
-  echo --code-style "${CODE_STYLE:-flutterflow}"
   case "$1" in
     sample) ;;
     custom_sample) echo --custom-sample ;;

@@ -22,9 +22,9 @@ use super::dart_tokens::tokens;
 use super::*;
 
 /// The rules over a page's or component's file (`class`: its widget class, `root`: its widget tree, `state`: the
-/// names of its state variables), in the standard style.
-pub(super) fn apply(project: &Project, class: &str, root: &Node, state: &[String], text: String) -> String {
-    let n = Names::of(project);
+/// names of its state variables).
+pub(super) fn apply(class: &str, root: &Node, state: &[String], text: String) -> String {
+    let n = &Names::STANDARD;
     let text = split_builds(class, root, state, text);
     let text = MARK.replace_all(&text, "").into_owned();
     let text = unused_state(n, text);
@@ -471,22 +471,16 @@ mod tests {
         assert_eq!(without_widget("Text('${widget.a}, $b ${widget.c}x widget.d', style: widget.s, key: my.widget.k)"), "Text('$a, $b ${c}x widget.d', style: s, key: my.widget.k)");
     }
 
-    fn standard() -> Project {
-        let mut p = Project::blank("t");
-        CodeStyle::Standard.set(&mut p);
-        p
-    }
-
     #[test]
     fn a_page_without_state_is_a_stateless_widget() {
-        let out = apply(&standard(), "P", &Node::new(Kind::Column), &[], PAGE.into());
+        let out = apply("P", &Node::new(Kind::Column), &[], PAGE.into());
         assert_eq!(out, "class P extends StatelessWidget {\n  const P({super.key, this.title});\n  final String? title;\n\n  static String routeName = 'P';\n\n  @override\n  Widget build(BuildContext context) {\n    return Scaffold(\n        body: Text(title ?? ''),\n    );\n  }\n}\n");
     }
 
     #[test]
     fn a_page_with_state_keeps_it_and_only_what_it_uses() {
         let page = PAGE.replace("body: Text(widget.title ?? '')", "body: ListView(controller: _ffScrollControllers['3'] ??= ScrollController(), children: [Text(widget.title ?? '')]), onTap: () { periodicTimers['tick'] = InstantTimer.periodic(duration: d, callback: (t) async {}); }");
-        let out = apply(&standard(), "P", &Node::new(Kind::Column), &[], page);
+        let out = apply("P", &Node::new(Kind::Column), &[], page);
         assert!(out.contains("class _PState extends State<P> {\n  final Map<String, ScrollController> _ffScrollControllers = {};\n\n  @override\n  void dispose() {\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    periodicTimers['tick']?.cancel();\n    super.dispose();\n  }\n\n  @override\n  Widget build"), "{out}");
         assert!(out.contains("Text(widget.title ?? '')"));
     }

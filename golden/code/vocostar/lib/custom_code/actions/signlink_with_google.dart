@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -80,7 +77,7 @@ Future<String> signlinkWithGoogle(
   try {
     response = await http
         .post(
-          Uri.parse('${FFAppConstants.gatewayUrl}$route'),
+          Uri.parse('${AppConstants.gatewayUrl}$route'),
           headers: headers,
           body: jsonEncode({'token': idToken}),
         )
@@ -96,22 +93,22 @@ Future<String> signlinkWithGoogle(
 
     if (isSignin) {
       // Mode signin : mise à jour complète de la session
-      FFAppState().authAccessToken = data['access_token'] as String? ?? '';
-      FFAppState().authRefreshToken = data['refresh_token'] as String? ?? '';
-      FFAppState().authUserId = data['user_id'] as String? ?? '';
+      AppState.instance.authAccessToken = data['access_token'] as String? ?? '';
+      AppState.instance.authRefreshToken = data['refresh_token'] as String? ?? '';
+      AppState.instance.authUserId = data['user_id'] as String? ?? '';
       final int expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
-      FFAppState().authExpiresIn =
+      AppState.instance.authExpiresIn =
           DateTime.now().add(Duration(seconds: expiresIn));
       // Garantit que les listes sont toujours modifiables après signin
-      FFAppState().userVocals = List<String>.from(FFAppState().userVocals);
-      FFAppState().userCategories =
-          List<String>.from(FFAppState().userCategories);
-      debugPrint('$tag ✅ Session restaurée — user: ${FFAppState().authUserId}');
+      AppState.instance.userVocals = List<String>.from(AppState.instance.userVocals);
+      AppState.instance.userCategories =
+          List<String>.from(AppState.instance.userCategories);
+      debugPrint('$tag ✅ Session restaurée — user: ${AppState.instance.authUserId}');
     } else {
       // Mode link : mise à jour de l'email et is_anonymous uniquement
       final googleEmail = data['google_email'] as String? ?? account.email;
-      final cur = FFAppState().authUserData;
-      FFAppState().authUserData = UserStruct(
+      final cur = AppState.instance.authUserData;
+      AppState.instance.authUserData = UserStruct(
         userId: cur.userId,
         email: googleEmail,
         isAnonymous: false,

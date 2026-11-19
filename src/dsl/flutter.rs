@@ -2023,7 +2023,7 @@ impl<'a> Lower<'a> {
                         set_arg(&mut out, &a.name, s(at, &text));
                         if !style.is_empty() {
                             let prop = format!("{}Style", a.name);
-                            let mut base = crate::widgets::schema(crate::codegen::Names::of(self.project), kind).and_then(|s| s["props"][&prop]["default"].as_object().cloned()).unwrap_or_default();
+                            let mut base = crate::widgets::schema(&crate::codegen::Names::STANDARD, kind).and_then(|s| s["props"][&prop]["default"].as_object().cloned()).unwrap_or_default();
                             for (k, v) in style {
                                 base.insert(k, v);
                             }

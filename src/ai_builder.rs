@@ -1703,7 +1703,7 @@ pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option
         TurnExport { files, kept, changed, first }
     });
     let project_hash = write_project_file(dir, project).ok_or(format!("Couldn't write {PROJECT_FILE} for the agent"))?;
-    let written = write_agent_files_for(dir, crate::codegen::Names::of(project), &project.name, flutter);
+    let written = write_agent_files_for(dir, &crate::codegen::Names::STANDARD, &project.name, flutter);
     Ok(Prepared { export, project_hash, written })
 }
 
@@ -3002,7 +3002,7 @@ mod tests {
         std::fs::write(dir.join("AGENTS.md"), format!("Notes before.\n{}\nold text: flowcraft/dsl\n{}\nKeep French labels.\n", OLD_AGENTS_LINES.0, OLD_AGENTS_LINES.1)).unwrap();
         std::fs::write(dir.join(".gemini/settings.json"), r#"{"mcpServers":{"flutterflow_ai":{"command":"/x/flowcraft-studio","args":["--mcp-server","/d"],"trust":true}}}"#).unwrap();
         let project = crate::model::Project::blank("Demo");
-        write_agent_files(&dir, crate::codegen::Names::of(&project), "Demo");
+        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.starts_with(&format!("Notes before.\n{AGENTS_START}\n")) && agents.ends_with(&format!("{AGENTS_END}\nKeep French labels.\n")), "{agents}");
         assert!(!agents.to_lowercase().contains("flowcraft") && agents.contains("fullapp/dsl"), "{agents}");

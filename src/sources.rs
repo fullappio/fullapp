@@ -648,13 +648,13 @@ fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
 }
 /// For each line of `exported_source(names, source)`, the line of `source` it comes from (1-based): an error the
 /// analyzer finds in the exported file is shown at its line in the editor. `source` is the code in the export's style
-/// (`code_in_style`, which keeps the lines).
+/// (`exported_custom_code`, which keeps the lines).
 pub fn exported_lines(names: &crate::codegen::Names, source: &str) -> Vec<usize> {
     source.split_inclusive('\n').enumerate().filter(|(_, line)| !unresolved_import(names, line)).map(|(i, _)| i + 1).collect()
 }
 
 /// For each line of `exported` (the custom code file as the export wrote it, 1-based), the line of `code` (the file in
-/// the export's style, `code_in_style`) it comes from: the export leaves out some imports, the standard style removes
+/// export, `exported_custom_code`) it comes from: the export leaves out some imports, removes
 /// the unused ones, adds those of the files it splits and says some lines another way (codegen::standard). A line
 /// found again within the next lines is that one; one that isn't is a line added (when the next one is the line
 /// expected) or said another way.
@@ -674,22 +674,20 @@ pub fn line_origins(code: &str, exported: &str) -> Vec<usize> {
     out
 }
 
-/// A custom code file's Dart in the export's code style, line for line: the project's custom code says the standard
-/// names (codegen::custom_rewrite); FlutterFlow's style says its own names again, the standard style says what is left
-/// over in its names (`codegen::standard::custom_code`).
-pub fn code_in_style(rewriter: &crate::codegen::custom_rewrite::Rewriter, project: &Project, source: &str) -> String {
-    if crate::codegen::Names::of(project).is_standard() { crate::codegen::standard::custom_code(project, source) } else { rewriter.to_flutterflow(source) }
+/// A custom code file's Dart as the export says it, line for line: the project's custom code says the standard names
+/// (codegen::custom_rewrite), and what is left over is said in them (`codegen::standard::custom_code`).
+pub fn exported_custom_code(project: &Project, source: &str) -> String {
+    crate::codegen::standard::custom_code(project, source)
 }
 
 pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
     use crate::codegen::CodeFile;
     let mut files = vec![];
-    let rewriter = crate::codegen::custom_rewrite::Rewriter::new(project);
     for file in project.custom_code.iter().filter(|f| f.category != crate::online_actions::EDGE) {
         if exportable(file, &project.custom_code) {
             // A Cloud Function is JavaScript: as it is.
-            let text = if crate::codegen::custom_rewrite::is_dart(file) { code_in_style(&rewriter, project, &file.source) } else { file.source.clone() };
-            files.push(CodeFile { path: source_path(file), text: exported_source(crate::codegen::Names::of(project), &text) });
+            let text = if crate::codegen::custom_rewrite::is_dart(file) { exported_custom_code(project, &file.source) } else { file.source.clone() };
+            files.push(CodeFile { path: source_path(file), text: exported_source(&crate::codegen::Names::STANDARD, &text) });
         }
     }
     for category in ["Functions", "Widgets"] {

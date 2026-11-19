@@ -376,7 +376,7 @@ pub fn imports_scroll_direction(root: &Node) -> bool {
 
 /// Whether a widget tree holds a ListView with an On Scroll Direction Changed action
 /// (_hasScrollDirectionChangedAction 0x40892c: the trigger is set, empty or not). Such a list
-/// imports package:flutter/rendering.dart and /flutter_flow/ff_builtin_enums.dart
+/// imports package:flutter/rendering.dart and /core/list_scroll_direction.dart
 /// (ListViewCodeGen.requiredImportsInternal 0x408650).
 pub fn uses_scroll_direction_trigger(root: &Node) -> bool {
     root.any(&|n| n.kind == Kind::ListView && n.flows.iter().any(|f| f.trigger == Trigger::OnScrollDirectionChanged))

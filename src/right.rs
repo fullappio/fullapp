@@ -160,7 +160,7 @@ fn page_header(app: &mut FlowApp, ui: &mut Ui) {
     }
     if open == 3 {
         card(ui, |ui| {
-            let n = crate::codegen::Names::of(&app.project);
+            let n = &crate::codegen::Names::STANDARD;
             ui.label(RichText::new(format!("import 'package:flutter/material.dart';\nimport '{}';", n.support_import(n.theme_file))).monospace().size(11.0).color(MUTED));
         });
     }

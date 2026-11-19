@@ -1,7 +1,7 @@
 //! The custom code in the standard names (PLAN_CODE_PROPRE.md phase 5).
 //!
-//! A project's custom code (actions, functions, widgets) says the names and shapes of the standard style, whatever the
-//! export's code style: `AppState.instance`, `context.appColors.primary`, `context.appTextStyles.bodyMedium`,
+//! A project's custom code (actions, functions, widgets) says the names and shapes of the standard style, as the export
+//! writes them: `AppState.instance`, `context.appColors.primary`, `context.appTextStyles.bodyMedium`,
 //! `AppLocalizations.of(context)!.name`, `ElevatedButton`, `latLngOf`, `import '/core/util.dart'`. The code written
 //! with FlutterFlow's names (every project made before, a project imported from FlutterFlow) is rewritten once, when
 //! the project is opened (the format step 5 → 6, `model::project_from_value`) or imported (crate::ff_import):
@@ -14,10 +14,8 @@
 //!   what to write instead, in the diagnostics (the editor, get_diagnostics).
 //! - A name the project's custom code declares itself (a custom function named `formatDate`) is never renamed.
 //!
-//! In FlutterFlow's style (until phase 6) the export says the code with FlutterFlow's names again (`to_flutterflow`),
-//! the exact reverse of `to_standard` for every form `to_standard` writes but the button: an `ElevatedButton` is
-//! Flutter's in both styles. In the standard style the export runs `standard::custom_code` over it as before, which
-//! leaves the standard names as they are and says the rest (the import comment, a name left over).
+//! The export runs `standard::custom_code` over it, which leaves the standard names as they are and says the rest (the
+//! import comment, a name left over).
 
 use super::standard::{parts, Part};
 use super::*;
@@ -281,7 +279,7 @@ impl Log {
 
 // ---------------------------------------------------------------- FlutterFlow's names → the standard ones
 
-/// The rewrite of one project's custom code, in both directions: what it knows of the project is read once.
+/// The rewrite of one project's custom code: what it knows of the project is read once.
 pub struct Rewriter<'a>(Words<'a>);
 
 impl<'a> Rewriter<'a> {
@@ -296,11 +294,6 @@ impl<'a> Rewriter<'a> {
         let text = standard_words(&self.0, &text, &mut log);
         let text = buttons(&text, &mut log);
         (text, log.lines())
-    }
-
-    /// See `to_flutterflow`.
-    pub fn to_flutterflow(&self, source: &str) -> String {
-        flutterflow_words(&self.0, source)
     }
 
     /// See `leftovers`.
@@ -634,76 +627,6 @@ fn button(s: &Scan, start: usize, name_end: usize, close: usize) -> Option<Strin
 
 // ---------------------------------------------------------------- the standard names → FlutterFlow's (the export)
 
-/// The custom code as the export in FlutterFlow's style writes it (until phase 6): `to_standard`'s forms said back
-/// with FlutterFlow's names. The lines stay the same (an error is shown at its line in the editor).
-pub fn to_flutterflow(project: &Project, source: &str) -> String {
-    Rewriter::new(project).to_flutterflow(source)
-}
-
-fn flutterflow_words(w: &Words, source: &str) -> String {
-    let mut log = Log::default();
-    let back: Vec<(String, String)> = w.paths.iter().map(|(from, to)| (to.clone(), from.clone())).collect();
-    let text = imports(source, &back, &mut log);
-    let (old, new) = (&Names::FLUTTERFLOW, &Names::STANDARD);
-    let rename: HashMap<&str, &str> = w.rename.iter().map(|(from, to)| (to.as_str(), from.as_str())).collect();
-    let by_name: HashMap<&str, &str> = w.texts().iter().map(|(key, name)| (name.as_str(), key.as_str())).collect();
-    let s = Scan::new(&text);
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < text.len() {
-        let Some((end, word)) = s.word(i) else {
-            let c = text[i..].chars().next().unwrap();
-            out.push(c);
-            i += c.len_utf8();
-            continue;
-        };
-        let member = s.after_dot(i);
-        if !member && !w.declared.contains(word) {
-            // `AppState.instance` → `FFAppState()`.
-            if word == new.app_state {
-                if let Some(after) = s.eat(end, ".instance").filter(|&e| !s.b.get(e).is_some_and(|&c| ident_char(c))) {
-                    out.push_str(&format!("{}()", old.app_state));
-                    i = after;
-                    continue;
-                }
-            }
-            // `context.appColors.primary` → `FlutterFlowTheme.of(context).primary`.
-            let extension = s.eat(end, ".appColors.").or_else(|| s.eat(end, ".appTextStyles."));
-            if let Some((m_end, m)) = extension.and_then(|at| s.word(at)) {
-                out.push_str(&format!("{}.of({word}).{m}", old.theme));
-                i = m_end;
-                continue;
-            }
-            // `AppLocalizations.of(context)!.name` → `FFLocalizations.of(context).getText('key')`.
-            if word == new.localizations {
-                if let Some((context, after)) = s.eat(end, ".of(").and_then(|at| s.arg_then_close(at)) {
-                    if let Some((m_end, m)) = s.eat(after, "!.").and_then(|at| s.word(at)) {
-                        let said = if m == "localeName" { Some("languageCode".to_string()) } else { by_name.get(m).map(|key| format!("getText('{key}')")) };
-                        if let Some(said) = said {
-                            out.push_str(&format!("{}.of({context}).{said}", old.localizations));
-                            i = m_end;
-                            continue;
-                        }
-                    }
-                }
-            }
-            if word == "AppLanguage" {
-                out.push_str(old.localizations);
-                i = end;
-                continue;
-            }
-            if let Some(to) = rename.get(word) {
-                out.push_str(to);
-                i = end;
-                continue;
-            }
-        }
-        out.push_str(word);
-        i = end;
-    }
-    out
-}
-
 // ---------------------------------------------------------------- what is left
 
 /// A FlutterFlow name left in the custom code (`to_standard` couldn't say it with certainty, or it was written since):
@@ -807,8 +730,6 @@ mod tests {
         assert_eq!(out, "// Automatic FlutterFlow imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart';\n\n// FFAppState() keeps the count\nFuture f(BuildContext context) async {\n  AppState.instance.count = AppState.instance.count + 1;\n  print('FFAppState() ${AppState.instance.count}');\n  context.watch<AppState>();\n  final c = context.appColors.primary;\n  final s = context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText);\n  final theme = AppThemeNames.of(context);\n  final f = AppThemeNames.of(context).bodyMediumFamily;\n  final x = FlutterFlowTheme.of(context).primaryFont;\n  final l = AppLocalizations.of(context)!.localeName;\n  final p = latLngOf(null);\n  final page = HomePage();\n  final k = AppConstants.apiUrl;\n}\n");
         assert!(changes.contains(&"`FFAppState()` → `AppState.instance` (3)".to_string()), "{changes:?}");
         assert!(changes.contains(&"`'/flutter_flow/flutter_flow_util.dart'` → `'/core/util.dart'`".to_string()), "{changes:?}");
-        // Back to FlutterFlow's names, exactly, but what was left.
-        assert_eq!(to_flutterflow(&p, &out), src);
         // What was left is said, with its line.
         let left = leftovers(&p, &out);
         assert_eq!(left.len(), 1, "{left:?}");
@@ -824,7 +745,6 @@ mod tests {
         let src = "final a = formatDate(DateTime.now());\nfinal b = ffFormatDate(DateTime.now(), 'yMd');\n";
         let (out, _) = to_standard(&p, src);
         assert_eq!(out, "final a = formatDate(DateTime.now());\nfinal b = ffFormatDate(DateTime.now(), 'yMd');\n");
-        assert_eq!(to_flutterflow(&p, "final a = formatDate(x);\nfinal b = randomInt(1, 2);\n"), "final a = formatDate(x);\nfinal b = ffRandomInt(1, 2);\n");
     }
 
     #[test]
@@ -836,7 +756,6 @@ mod tests {
         let src = format!("final t = FFLocalizations.of(context).getText(\n  '{key}' /* Select Location */,\n);\nfinal u = FFLocalizations.of(context).getText('missing');\nFFLocalizations.localeNotifier.value = null;\n");
         let (out, _) = to_standard(&p, &src);
         assert_eq!(out, "final t = AppLocalizations.of(context)!.selectLocation;\nfinal u = FFLocalizations.of(context).getText('missing');\nAppLanguage.localeNotifier.value = null;\n");
-        assert_eq!(to_flutterflow(&p, &out), format!("final t = FFLocalizations.of(context).getText('{key}');\nfinal u = FFLocalizations.of(context).getText('missing');\nFFLocalizations.localeNotifier.value = null;\n"));
         assert_eq!(leftovers(&p, &out).iter().map(|(l, _)| *l).collect::<Vec<_>>(), vec![2]);
     }
 
@@ -861,23 +780,16 @@ mod tests {
     }
 
     /// The test projects' custom code (VocoStar's 34 files, medica's DemoField…), as an older project file is opened:
-    /// said with the standard names, then by the export in FlutterFlow's style exactly as it was (T5 unchanged), and
-    /// nothing left over.
+    /// said with the standard names, nothing left over.
     #[test]
-    fn the_test_projects_go_there_and_back() {
+    fn the_test_projects_say_the_standard_names() {
         let mut checked = 0;
         for f in std::fs::read_dir("golden/projects").unwrap() {
             let path = f.unwrap().path();
             if path.extension().is_none_or(|e| e != "json") { continue; }
             let text = std::fs::read_to_string(&path).unwrap();
-            let raw: serde_json::Value = serde_json::from_str(&text).unwrap();
             let project = crate::model::project_from_json(&text).unwrap();
-            let r = Rewriter::new(&project);
-            for (i, file) in project.custom_code.iter().enumerate().filter(|(_, f)| is_dart(f)) {
-                let before = raw["custom_code"][i]["source"].as_str().unwrap();
-                assert_eq!(r.to_flutterflow(&file.source), before, "{}: {}", path.display(), file.name);
-                checked += 1;
-            }
+            checked += project.custom_code.iter().filter(|f| is_dart(f)).count();
             assert_eq!(project_leftovers(&project), vec![], "{}", path.display());
         }
         assert!(checked > 40, "{checked}");
@@ -958,8 +870,9 @@ mod tests {
         let now = main_source(&p).unwrap();
         assert!(now.contains("  await AppLanguage.initialize();\n  await variableServices.initialize();\n  final appState = AppState.instance;\n"), "{now}");
         assert!(project_leftovers(&p).is_empty());
-        // The export in FlutterFlow's style says it as it was.
-        assert!(crate::codegen::main_file(&p).text.contains(main), "{}", crate::codegen::main_file(&p).text);
+        // The export says the standard names.
+        let exported = crate::codegen::main_file(&p).text;
+        assert!(exported.contains("final appState = AppState.instance;") && !exported.contains("FFAppState"), "{exported}");
         let mut back = p.clone();
         put_back(&mut back, &rewritten[0]);
         assert_eq!(main_source(&back).as_deref(), Some(main));

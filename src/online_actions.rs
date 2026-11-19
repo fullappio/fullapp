@@ -325,7 +325,7 @@ fn value(c: &ActionCall, key: &str, param: &Parameter, p: &Project) -> String {
 /// The `{ 'name': value, }` map of the arguments with a value (and of the required ones), as the original writes the
 /// arguments of a cloud function, an edge function's body or a Postgres function's params.
 fn arguments_map(c: &ActionCall, params: &[Parameter], p: &Project, ind: &str) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let entries: Vec<String> = params
         .iter()
         .filter(|a| !a.nullable || !c.get(&format!("arg:{}", a.name)).trim().is_empty())
@@ -371,7 +371,7 @@ pub fn link_base(p: &Project) -> Option<String> {
 /// The users' references (Single or Multiple Users): ffDocumentReferences takes one user's or a list's, whatever the
 /// variable's declared type.
 fn users_dart(c: &ActionCall, p: &Project) -> String {
-    let n = crate::codegen::Names::of(p);
+    let n = &crate::codegen::Names::STANDARD;
     let any = Parameter { name: "users".into(), ty: "dynamic".into(), is_list: false, nullable: false };
     format!("{document_references}({})", value(c, "users", &any, p), document_references = n.document_references)
 }
@@ -700,7 +700,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
 
 /// What flutter_flow_widgets.dart exports for these actions (every page and component imports it).
 pub fn widget_exports(p: &Project) -> String {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let n = needs(p);
     let mut s = String::new();
     if n.cloud_functions {
@@ -732,7 +732,7 @@ pub fn widget_exports(p: &Project) -> String {
 
 /// The files these actions need: Cloud Function responses, storage helpers, the chat manager, the streaming API's.
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let n = needs(p);
     let mut v = vec![];
     if n.cloud_functions {

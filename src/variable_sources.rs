@@ -951,7 +951,7 @@ fn literal(input: &Input, project: &Project) -> String {
     crate::codegen::state_literal(input.ty, &input.value)
 }
 fn random_dart(b: &Binding, project: &Project) -> String {
-    let n = crate::codegen::Names::of(project);
+    let n = &crate::codegen::Names::STANDARD;
     let arg = |key: &str| b.args.get(key).map(|v| literal(v, project)).unwrap_or_else(|| "null".into());
     match b.name.as_str() {
         "Random Integer" => format!("{random_int}({}, {})", arg("min"), arg("max"), random_int = n.random_int),
@@ -966,7 +966,7 @@ fn random_dart(b: &Binding, project: &Project) -> String {
 }
 
 pub fn dart(b: &Binding, project: &Project) -> String {
-    let names = crate::codegen::Names::of(project);
+    let names = &crate::codegen::Names::STANDARD;
     use VarType::*;
     let arg = |key: &str| b.args.get(key).map(|v| literal(v, project)).unwrap_or_else(|| "null".into());
     let name = crate::codegen::camel(&b.name);
@@ -1455,7 +1455,7 @@ fn format_time(seconds: i64, pattern: &str) -> String {
 }
 
 pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
-    let names = crate::codegen::Names::of(p);
+    let names = &crate::codegen::Names::STANDARD;
     let mut text = names.apply(include_str!("variable_helpers.dart"))
         .replace("/*FF_FIRST_NAMES*/", include_str!("sample_first_names.json").trim())
         .replace("/*FF_LAST_NAMES*/", include_str!("sample_last_names.json").trim());
@@ -1560,7 +1560,7 @@ pub fn uses_global(project: &Project, name: &str) -> bool {
 }
 
 pub fn widget_fields(root: &Node, project: &Project) -> String {
-    let names = crate::codegen::Names::of(project);
+    let names = &crate::codegen::Names::STANDARD;
     let mut defaults = vec![]; let mut focus = vec![];
     // Carousel controllers (CarouselCodeGen 0x422410) only where a carousel is.
     let mut has_carousel = false;

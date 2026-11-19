@@ -77,7 +77,7 @@ class NewApiCall1Call {
     return ApiManager.makeApiCall(
       method: 'GET',
       url: '',
-      headers: {
+      headers: const {
       },
       decodeJson: true,
       cache: false,

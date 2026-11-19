@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -32,7 +29,7 @@ Future<bool> userCustomVocals(
 
     final response = await http
         .post(
-          Uri.parse('${FFAppConstants.gatewayUrl}/users/custom-vocals'),
+          Uri.parse('${AppConstants.gatewayUrl}/users/custom-vocals'),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $bearer',
@@ -85,14 +82,14 @@ Future<bool> userCustomVocals(
         customCategories: extractList(data['customCategories']),
       );
 
-      FFAppState().authUserData = userStruct;
-      FFAppState().userVocals = extractList(data['customVocals']);
-      FFAppState().userCategories = extractList(data['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
 
       debugPrint(
         '[CUSTOM_VOCALS] ✅ OK — '
-        '${FFAppState().userVocals.length} vocals | '
-        '${FFAppState().userCategories.length} catégories',
+        '${AppState.instance.userVocals.length} vocals | '
+        '${AppState.instance.userCategories.length} catégories',
       );
       return true;
     }

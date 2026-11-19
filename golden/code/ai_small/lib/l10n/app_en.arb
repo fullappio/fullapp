@@ -1,12 +1,12 @@
 {
   "@@locale": "en",
-  "txt_0312976fe9da5951": "Button",
-  "txt_28061c0680034594": "Signed in",
-  "txt_5e94738a2eeb8943": "Sign In",
-  "txt_6d5853b56f3f0766": "Welcome back",
-  "txt_85366fac18679f28": "Forgot password?",
-  "txt_8ac5bd1190a37aa4": "Page Title",
-  "txt_b623f4087a07fba5": "Sign in to continue.",
-  "txt_d1f44f1a8bc20e67": "Email",
-  "txt_f6e1665c7022a1f8": "Password"
+  "button": "Button",
+  "email": "Email",
+  "forgotPassword": "Forgot password?",
+  "pageTitle": "Page Title",
+  "password": "Password",
+  "signIn": "Sign In",
+  "signInToContinue": "Sign in to continue.",
+  "signedIn": "Signed in",
+  "welcomeBack": "Welcome back"
 }

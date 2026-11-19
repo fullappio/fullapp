@@ -1,2 +1,0 @@
-export failed: HomePage › Collection not set in backend query for Column
-HomePage › Collection not set in backend query for Barcode

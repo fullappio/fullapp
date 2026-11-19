@@ -1,5 +1,3 @@
-// FlutterFlow's built-in scroll direction for the exported app (the original generates
-// lib/«support_dir»/«builtin_enums_file» with the same names). Written for the rebuild.
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 /// The direction a list is scrolling, named after the list's ends.

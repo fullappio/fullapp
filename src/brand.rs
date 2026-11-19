@@ -313,16 +313,15 @@ mod tests {
         assert!(wrong.is_empty(), "the earlier name, or FlutterFlow Studio for this product:\n{}", wrong.join("\n"));
     }
 
-    /// What FullApp writes for the person and the agent says its name only: a turn's folder (the exported code in
-    /// both styles, AGENTS.md, CLAUDE.md, GEMINI.md, the agents' settings, fullapp/project.json, README.md,
+    /// What FullApp writes for the person and the agent says its name only: a turn's folder (the exported code,
+    /// AGENTS.md, CLAUDE.md, GEMINI.md, the agents' settings, fullapp/project.json, README.md,
     /// dsl/README.md, FORMATS.md, the pages as Dart), the MCP server's tools, and the T5 references of the code.
     #[test]
     fn what_is_written_for_the_person_and_the_agent_has_no_earlier_name() {
         let mut wrong = vec![];
-        for standard in [false, true] {
-            let mut project = crate::model::project_from_template("Travel App", "Trips");
-            if standard { crate::codegen::CodeStyle::Standard.set(&mut project); }
-            let dir = std::env::temp_dir().join(format!("fullapp-brand-turn-{standard}-{}", std::process::id()));
+        {
+            let project = crate::model::project_from_template("Travel App", "Trips");
+            let dir = std::env::temp_dir().join(format!("fullapp-brand-turn-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             crate::ai_builder::prepare_turn(&dir, &project, None).unwrap();
@@ -339,7 +338,6 @@ mod tests {
         let mut references = vec![];
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         files_under(&root.join("golden/code"), &mut references);
-        files_under(&root.join("golden/code_standard"), &mut references);
         assert!(references.len() > 100);
         for file in references {
             if std::fs::read(&file).is_ok_and(|t| String::from_utf8_lossy(&t).to_lowercase().contains("flowcraft")) {

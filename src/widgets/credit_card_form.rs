@@ -182,7 +182,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let spacing = d.num("spacing").unwrap_or(12.0);
-    let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style(crate::codegen::Names::of(cx.project), "bodyMedium"));
+    let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style(&crate::codegen::Names::STANDARD, "bodyMedium"));
     let align = d.get("textAlign").unwrap_or("TextAlign.start").to_string();
     let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0xFF9E9E9E)"), d.get("borderWidth").unwrap_or("1.0"));
     let border = match d.get("borderType").and_then(f::dart_string).as_deref() {

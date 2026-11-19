@@ -62,7 +62,7 @@ fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
         return crate::custom::value_dart(v, &param("v", "dynamic", false), p);
     }
     if ty == VarType::DocumentReference && !list {
-        return format!("FirebaseFirestore.instance.doc({})", dart_str(crate::codegen::Names::of(p), v));
+        return format!("FirebaseFirestore.instance.doc({})", dart_str(&crate::codegen::Names::STANDARD, v));
     }
     crate::custom::value_dart(v, &param("v", field_ty(ty), list), p)
 }
@@ -116,7 +116,7 @@ fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
         if let Some((col, value)) = f.split_once(op) {
             let col = col.trim();
             let field = t.fields.iter().find(|x| x.name == col)?;
-            return Some(format!("{method}({}, {})", dart_str(crate::codegen::Names::of(p), col), field_value(value, field.ty, false, p)));
+            return Some(format!("{method}({}, {})", dart_str(&crate::codegen::Names::STANDARD, col), field_value(value, field.ty, false, p)));
         }
     }
     None

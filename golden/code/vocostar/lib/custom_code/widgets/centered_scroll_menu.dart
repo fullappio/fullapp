@@ -1,7 +1,5 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/widgets/index.dart'; // Imports other custom widgets
+// Automatic FullApp imports
+import '/core/app_theme.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -224,13 +222,13 @@ class _CenteredScrollMenuState extends State<CenteredScrollMenu> {
   @override
   Widget build(BuildContext context) {
     final activeColor =
-        widget.activeColor ?? FlutterFlowTheme.of(context).primary;
+        widget.activeColor ?? context.appColors.primary;
     final inactiveColor = widget.inactiveColor ??
-        FlutterFlowTheme.of(context).secondaryBackground;
+        context.appColors.secondaryBackground;
     final activeTextColor =
-        widget.activeTextColor ?? FlutterFlowTheme.of(context).primaryText;
+        widget.activeTextColor ?? context.appColors.primaryText;
     final inactiveTextColor =
-        widget.inactiveTextColor ?? FlutterFlowTheme.of(context).secondaryText;
+        widget.inactiveTextColor ?? context.appColors.secondaryText;
     final bgColor = widget.backgroundColor ?? Colors.transparent;
     final itemW = widget.itemWidth ?? 70.0;
     final spacing = widget.itemSpacing ?? 10.0;

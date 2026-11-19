@@ -1,17 +1,15 @@
-//! A page's file (`lib/pages/<page>/<page>_widget.dart`) and a component's (`lib/components/<component>_widget.dart`):
-//! imports, the State class with its fields and state, the Scaffold, and the widget tree written by `Gen`.
+//! A page's file (`lib/pages/<page>/<page>.dart`) and a component's (`lib/components/<component>.dart`): imports,
+//! the State class with its fields and state, the Scaffold, and the widget tree written by `Gen`.
 
 use super::*;
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page);
     file.text = drop_unused_values(file.text);
-    let n = Names::of(project);
-    // The widget code rules of the standard style (lot 4i, crate::codegen::widget_rules).
-    if n.is_standard() {
-        let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
-        file.text = super::widget_rules::apply(project, &n.page_class(&page.name), &page.root, &state, file.text);
-    }
+    let n = &Names::STANDARD;
+    // The widget code rules (lot 4i, crate::codegen::widget_rules).
+    let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
+    file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
     file
 }
 
@@ -31,7 +29,7 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
 
 pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     let mut g = Gen { page: Some(page.id), ..Gen::new(project) };
-    g.mark_nodes = g.standard();
+    g.mark_nodes = true;
     let n = g.names;
     let class = n.page_class(&page.name);
     let body_start = g.out.len();
@@ -90,10 +88,9 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
         t.push_str(&lg.out);
         t.push_str("    });\n  }\n\n");
     }
-    // The standard style rebuilds the page on the app state values it reads (`context.select`, lot 4b:
-    // `standard::finish`), not on the whole state.
-    let watch = if n.is_standard() { String::new() } else { format!("    context.watch<{}>();\n\n", n.app_state) };
-    t.push_str(&format!("  @override\n  Widget build(BuildContext context) {{\n{watch}    return "));
+    // The page is rebuilt on the app state values it reads (`context.select`, lot 4b: `standard::finish`), not on
+    // the whole state.
+    t.push_str("  @override\n  Widget build(BuildContext context) {\n    return ");
     let opacity = crate::opacity::dart_open(&page.opacity, project);
     if let Some(open) = &opacity { t.push_str(open); t.push('\n'); }
     t.push_str("GestureDetector(\n");
@@ -186,17 +183,15 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c);
     file.text = drop_unused_values(file.text);
-    let n = Names::of(project);
-    if n.is_standard() {
-        let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
-        file.text = super::widget_rules::apply(project, &n.component_class(&c.name), &c.root, &state, file.text);
-    }
+    let n = &Names::STANDARD;
+    let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
+    file.text = super::widget_rules::apply(&n.component_class(&c.name), &c.root, &state, file.text);
     file
 }
 
 pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile {
     let mut g = Gen { component: Some(c.id), ..Gen::new(project) };
-    g.mark_nodes = g.standard();
+    g.mark_nodes = true;
     g.node(&c.root, 2);
     let n = g.names;
     let class = n.component_class(&c.name);

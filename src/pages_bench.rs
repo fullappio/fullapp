@@ -438,10 +438,7 @@ pub(crate) mod tests {
         for (name, project) in projects() {
             crate::media::set_project_file(project_file(&name).as_deref());
             let dir = root.join(&name);
-            let (mut p, repairs) = keyed(&project);
-            // `PAGES_CODE_STYLE=standard`: the app exported in the standard style (PLAN_CODE_PROPRE.md phase 4), to
-            // compare its pages with those of FlutterFlow's style (`PAGES_REFS`).
-            if std::env::var("PAGES_CODE_STYLE").is_ok_and(|s| s == "standard") { crate::codegen::CodeStyle::Standard.set(&mut p); }
+            let (p, repairs) = keyed(&project);
             let _ = std::fs::remove_dir_all(dir.join("lib"));
             let _ = std::fs::remove_dir_all(dir.join("assets"));
             let files = crate::codegen::all_files(&p);
@@ -516,7 +513,7 @@ pub(crate) mod tests {
                 let platform = if crate::layout::Platform::of_device(name) == crate::layout::Platform::Ios { "TargetPlatform.iOS" } else { "TargetPlatform.android" };
                 devices.push_str(&format!("  BenchDevice('{}', {}, {:.1}, {:.1}, {top:.1}, {bottom:.1}, {platform}),\n", slug(name), dart_string(name), d.w, d.h));
             }
-            // `PAGES_REFS=<dir>`: the references elsewhere than golden/pages/refs (the bench of the other code style).
+            // `PAGES_REFS=<dir>`: the references elsewhere than golden/pages/refs (an app compared with another run's).
             let refs = std::env::var_os("PAGES_REFS").map(PathBuf::from).unwrap_or_else(|| golden.join("refs")).join(&name);
             let images = golden.join("images");
             let missing_list = missing.iter().map(|m| dart_string(m)).collect::<Vec<_>>().join(", ");

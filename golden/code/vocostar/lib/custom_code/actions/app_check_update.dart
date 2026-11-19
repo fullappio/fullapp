@@ -1,8 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
-import 'package:flutter/material.dart' hide RepeatMode;
+// Automatic FullApp imports
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 import '/app_constants.dart';
@@ -13,7 +9,7 @@ import 'dart:convert';
 Future<bool> appCheckUpdate(String bearerAuth) async {
   try {
     final response = await http.get(
-      Uri.parse('${FFAppConstants.gatewayUrl}/settings/active'),
+      Uri.parse('${AppConstants.gatewayUrl}/settings/active'),
       headers: {
         'Authorization': 'Bearer $bearerAuth',
         'Content-Type': 'application/json',

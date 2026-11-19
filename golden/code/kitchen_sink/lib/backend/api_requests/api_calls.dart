@@ -79,7 +79,7 @@ class GetTodoCall {
     return ApiManager.makeApiCall(
       method: 'GET',
       url: 'https://jsonplaceholder.typicode.com/todos/${id}',
-      headers: {
+      headers: const {
         'Accept': 'application/json',
       },
       decodeJson: true,
@@ -99,7 +99,7 @@ class CreatePostCall {
     return ApiManager.makeApiCall(
       method: 'POST',
       url: 'https://jsonplaceholder.typicode.com/posts',
-      headers: {
+      headers: const {
         'Content-Type': 'application/json',
       },
       body: '{"title": "${title}", "price": "\$5"}',

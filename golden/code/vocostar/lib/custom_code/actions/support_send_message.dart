@@ -1,7 +1,4 @@
-// Automatic FlutterFlow imports
-import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/custom_code/actions/index.dart'; // Imports other custom actions
+// Automatic FullApp imports
 import 'package:flutter/material.dart' hide RepeatMode;
 // Begin custom action code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
@@ -22,8 +19,8 @@ Future<bool> supportSendMessage(String message) async {
     return false;
   }
 
-  final String contactId = FFAppState().supportContactId ?? '';
-  final int convId = FFAppState().supportConversationId ?? 0;
+  final String contactId = AppState.instance.supportContactId ?? '';
+  final int convId = AppState.instance.supportConversationId ?? 0;
 
   if (contactId.isEmpty || convId == 0) {
     debugPrint('[Support] ❌ Non initialisé — appeler supportInit() d\'abord.');

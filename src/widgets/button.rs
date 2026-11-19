@@ -296,33 +296,9 @@ fn icon_binding(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
 }
 
-/// FFButtonWidget for a call written at `ind` (ButtonCodeGen): onPressed with the On Tap actions (none while Disable
-/// Options' condition holds), the text, the icon, the loading indicator, then FFButtonOptions.
+/// The button's code at `ind`: see `standard_code`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
-    if g.standard() { return standard_code(g, n, ind); }
-    let p = &n.props;
-    let b = p.button();
-    let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-    // Button Disable Options: no onPressed while the condition holds.
-    let condition = if b.disable_options { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
-    let on_pressed = g.block(ind + 1, |g, at| {
-        match &condition {
-            Some(c) => g.line(at, &format!("onPressed: ({c}) ? null : () async {{")),
-            None => g.line(at, "onPressed: () async {"),
-        }
-        g.actions(at + 1, &acts);
-        g.line(at, "},");
-    });
-    let mut c = Call::new(g.names.button)
-        .arg_block(on_pressed)
-        .arg("text", g.bound_text(p, "text", p.text()))
-        .arg_if(!p.icon().is_empty(), "icon", || format!("Icon({}, size: {:.1})", g.icon_code(p), g.number(p, "icon_size", p.icon_size())));
-    match crate::bindings::dart_value(g.project, p, "show_loading") {
-        Some(v) => c = c.arg("showLoadingIndicator", v),
-        None if !b.show_loading => c = c.arg("showLoadingIndicator", "false"),
-        None => {}
-    }
-    c.arg_call("options", options(g, n))
+    standard_code(g, n, ind)
 }
 
 /// The button in the standard style (PLAN_CODE_PROPRE.md, lot 4e): the `ElevatedButton` that FullButton/FFButtonWidget
@@ -409,39 +385,6 @@ fn button_style(g: &Gen, n: &Node, text_color: &str) -> Call {
     let hover = match b.hover_elevation { Some(e) => hover.arg("elevation", hovered(format!("{e:.1}"), elevation)), None => hover };
     let hover = hover.arg_if(b.hover_text_color != ColorRef::None, "foregroundColor", || hovered(color(g.names, &b.hover_text_color), text_color.to_string()));
     if hover.args.is_empty() { style } else { hover }
-}
-
-/// FFButtonOptions: the icon's colour, padding and side, the disabled and hover states, the size, the padding, the
-/// colour, the text style, the elevation, the border and the corners.
-fn options(g: &Gen, n: &Node) -> Call {
-    let p = &n.props;
-    let b = p.button();
-    let mut o = Call::new(g.names.button_options)
-        .arg_if(b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color"), "iconColor", || g.bound_color(p, "icon_color", &b.icon_color))
-        // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
-        .arg("iconPadding", edge(&b.icon_padding))
-        .arg_if(b.icon_trailing, "iconAlignment", || "IconAlignment.end".into())
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledTextColor", || color(g.names, &b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverTextColor", || color(g.names, &b.hover_text_color))
-        .arg_if(b.hover_style && b.hover_border_color != ColorRef::None, "hoverBorderSide", || format!("BorderSide(color: {}, width: 1.0)", color(g.names, &b.hover_border_color)));
-    if let Some(e) = b.hover_elevation.filter(|_| b.hover_style) {
-        o = o.arg("hoverElevation", format!("{e:.1}"));
-    }
-    if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) {
-        o = o.arg("width", w);
-    }
-    o.arg("height", format!("{:.1}", g.number(p, "height", p.height)))
-        .arg("padding", edge(&p.padding))
-        .arg("color", g.bound_color(p, "fill", p.fill()))
-        .arg("textStyle", text_style(g, n))
-        .arg_if(p.text_overflow().is_some(), "textOverflow", || p.text_overflow().map(|m| m.dart()).unwrap_or_default().into())
-        .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation())))
-        .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderSide", || {
-            format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", p.border_color()), g.number(p, "border_width", p.border_width()))
-        })
-        .arg("borderRadius", g.radius_code(p))
 }
 
 /// The theme style with the button's text settings over it, the colour always written (Text's leaves an unset
@@ -537,8 +480,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree.node_mut(button).origin.flutter = if p.icon().is_empty() { "ElevatedButton" } else { "ElevatedButton.icon" };
     let width = cx.dimension(p, "width", p.width_mode, p.width);
     let sized = compose::sized_box(&mut cx.tree, width, Some(p.height as f64), Some(button));
-    let names = crate::codegen::Names::of(cx.project);
-    cx.tree.node_mut(sized).origin.flutter = if names.is_standard() { "SizedBox" } else { names.button };
+    cx.tree.node_mut(sized).origin.flutter = "SizedBox";
     sized
 }
 

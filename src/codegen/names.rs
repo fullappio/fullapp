@@ -1,83 +1,35 @@
-//! The names of the exported code: one table per code style (`Names`), and the Dart names made from the project's
-//! names (snake_case files, camelCase fields, PascalCase classes).
+//! The names of the exported code (`Names::STANDARD`, carried by `Gen::names`), FlutterFlow's names that the code of
+//! older projects and of FlutterFlow's projects says (`Names::FLUTTERFLOW`, read only), and the Dart names made from
+//! the project's names (snake_case files, camelCase fields, PascalCase classes).
 //!
 //! Every name the exported code gives its own classes, helpers, files and folders is written here and only here: the
-//! generator reads it from the table of the project's style (`Names::of`, carried by `Gen::names`). The Dart the
-//! generator holds as text (src/*.dart, the helpers written as raw strings) says those names as tokens, `«field»`,
-//! replaced by `Names::apply` when the file is written.
+//! generator reads it from `Names::STANDARD`. The Dart the generator holds as text (src/*.dart, the helpers written as
+//! raw strings) says those names as tokens, `«field»`, replaced by `Names::apply` when the file is written.
 //!
-//! # Two code styles (PLAN_CODE_PROPRE.md phase 4)
+//! # One code style (PLAN_CODE_PROPRE.md phase 6)
 //!
-//! The project's setting « Style du code » (`CodeStyle::SETTING`, Settings › Environment and the code viewer) picks
-//! the table: `Names::FLUTTERFLOW` (the default: every project made before, the T5 reference `golden/code/`) or
-//! `Names::STANDARD` (`golden/code_standard/`). Phase 6 keeps only the standard one. Where the generator has to choose
-//! between the styles there is one way to do it, in this order:
+//! The export has one code style, the standard one: Flutter's name when there is one, `Full…` for what is FullApp's
+//! own. The setting « Style du code » of phase 4 is gone (an older project's value is read and dropped: the format
+//! step 6 → 7, crate::model). `Names::FLUTTERFLOW` is only read: by the rewrite of the custom code written with
+//! FlutterFlow's names (crate::codegen::custom_rewrite) and by the import of FlutterFlow's projects (crate::ff_import).
 //!
-//! 1. **A name** (class, helper, file, folder, key, define): a field of the table, read as `n.field` / `«field»`. Both
-//!    styles write the same code; nothing to test.
-//! 2. **A different code shape** (lots 4b to 4i: `context.select`, `Theme.of`, `FilledButton`, `const`…): test
-//!    `names.is_standard()` where the code is written. In a widget or an action, `g.standard()` (`Gen`); elsewhere,
-//!    `Names::of(project).is_standard()`. The FlutterFlow branch stays exactly as it is (T5 identical to the byte).
-//! 3. **A change over whole files** that is the same everywhere (imports, private fields, the custom code's old
-//!    names): a step of `codegen::standard::finish`, which runs over every file in the standard style only. The
-//!    app state, the theme and the translations (lots 4b-4d) are such steps (`standard_state`, `standard_theme`,
-//!    `standard_l10n`): the generator keeps writing `AppState().x`, `AppTheme.of(context).x` and
-//!    `AppLocalizations.of(context).getText(…)`, the shapes the canvas reads in the widgets' code
-//!    (crate::layout::style, crate::layout::forms), and the step says them as Flutter does.
-//!
-//! A comment of the exported code that cites the original says it as `«flutterflow:…»` (kept in FlutterFlow's style
-//! only, `«standard:…»` the other way round) or names the product `«product»`: the standard style has no
-//! « FlutterFlow » in its comments.
+//! Where the generator writes a shape that Flutter says another way, the shape it writes is the one the canvas reads
+//! in the widgets' code (crate::layout::style, crate::layout::forms): `AppState().x`, `AppTheme.of(context).x`,
+//! `AppLocalizations.of(context).getText(…)`, the State classes' fields `_ffValues`… A step of
+//! `codegen::standard::finish`, run over every file of the export, says them as Flutter does (`standard_state`,
+//! `standard_theme`, `standard_l10n`, the private fields, the imports, `const`). A comment of the exported code names
+//! the product `«product»`.
 
-use crate::model::Project;
-
-/// The code style of the export (« Style du code », PLAN_CODE_PROPRE.md phase 4): FlutterFlow's (the code exported
-/// until now, the T5 reference `golden/code/`) or the standard one (`golden/code_standard/`). Phase 6 keeps only the
-/// standard one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum CodeStyle {
-    #[default]
-    FlutterFlow,
-    Standard,
-}
-
-impl CodeStyle {
-    /// The project setting that holds the style; a project without it (every project made before) is FlutterFlow's.
-    pub const SETTING: &'static str = "export.code_style";
-    /// The setting's values, as the editor shows them.
-    pub const LABELS: [&'static str; 2] = ["FlutterFlow", "Standard"];
-
-    pub fn of(project: &Project) -> CodeStyle {
-        match project.settings.get(Self::SETTING).map(String::as_str) {
-            Some("Standard") => CodeStyle::Standard,
-            _ => CodeStyle::FlutterFlow,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            CodeStyle::FlutterFlow => "FlutterFlow",
-            CodeStyle::Standard => "Standard",
-        }
-    }
-
-    /// Sets the project's style (FlutterFlow, the default, leaves no setting).
-    pub fn set(self, project: &mut Project) {
-        match self {
-            CodeStyle::FlutterFlow => { project.settings.remove(Self::SETTING); }
-            CodeStyle::Standard => { project.settings.insert(Self::SETTING.into(), "Standard".into()); }
-        }
-    }
-}
+/// The project setting that held the code style of phase 4 (« FlutterFlow » or « Standard »): an older project's
+/// value is read and dropped when it is opened (crate::model, format step 6 → 7).
+pub const OLD_CODE_STYLE_SETTING: &str = "export.code_style";
 
 /// Declares the table: its fields (each one a name of the exported code), `Names::get` and `Names::FIELDS`.
 macro_rules! names {
     ($( $(#[$doc:meta])* $field:ident ),* $(,)?) => {
-        /// The names of the exported code in one code style.
+        /// The names of the exported code (`Names::STANDARD`), or FlutterFlow's (`Names::FLUTTERFLOW`, read only).
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub struct Names {
-            /// The style these names are of: the one way to choose between the styles (see the top of this file).
-            pub style: CodeStyle,
             $( $(#[$doc])* pub $field: &'static str, )*
         }
 
@@ -281,9 +233,9 @@ names! {
 }
 
 impl Names {
-    /// FlutterFlow's names: the code exported today.
+    /// FlutterFlow's names, read only: what the custom code of an older project or of a FlutterFlow project says
+    /// (crate::codegen::custom_rewrite), the import of FlutterFlow's projects (crate::ff_import).
     pub const FLUTTERFLOW: Names = Names {
-        style: CodeStyle::FlutterFlow,
         app_state: "FFAppState",
         theme: "FlutterFlowTheme",
         localizations: "FFLocalizations",
@@ -430,12 +382,11 @@ impl Names {
         product: "FlutterFlow",
     };
 
-    /// The standard names (PLAN_CODE_PROPRE.md phase 4): Flutter's name when there is one, `Full…` for what is
-    /// FullApp's own, no `FF` / `ff` / `FlutterFlow` / `flutter_flow`. The lots after 4a and 4h replace some of these
-    /// classes by Flutter's own (4b state, 4c theme, 4d translations, 4e widgets): their names here are the ones the
-    /// code has until then.
+    /// The names of the exported code (PLAN_CODE_PROPRE.md phases 4 and 6): Flutter's name when there is one, `Full…`
+    /// for what is FullApp's own, no `FF` / `ff` / `FlutterFlow` / `flutter_flow`. The steps of `standard::finish`
+    /// replace some of these classes by Flutter's own (the state, the theme, the translations): their names here are
+    /// the ones the generator writes before the steps.
     pub const STANDARD: Names = Names {
-        style: CodeStyle::Standard,
         app_state: "AppState",
         theme: "AppTheme",
         localizations: "AppLocalizations",
@@ -582,42 +533,20 @@ impl Names {
         product: "FullApp",
     };
 
-    /// The names of the project's code style: its setting « Style du code » (`CodeStyle::of`).
-    pub fn of(project: &Project) -> &'static Names {
-        match CodeStyle::of(project) {
-            CodeStyle::FlutterFlow => &Self::FLUTTERFLOW,
-            CodeStyle::Standard => &Self::STANDARD,
-        }
-    }
-
-    /// Whether these are the standard style's names: the test the generator makes where the two styles write
-    /// different code (not only different names).
-    pub fn is_standard(&self) -> bool {
-        self.style == CodeStyle::Standard
-    }
-
     /// `text` with its tokens (`«field»`) replaced by this table's names. A token that names no field stays as it is
-    /// (the test `codegen::names::tests::every_token_names_a_field` keeps there being none). `«flutterflow:text»` is
-    /// `text` in FlutterFlow's style and nothing in the standard one, `«standard:text»` the other way round (a comment
-    /// that cites the original; `text` holds no `»`).
+    /// (the test `codegen::names::tests::every_token_names_a_field` keeps there being none).
     pub fn apply(&self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut rest = text;
         while let Some(start) = rest.find('«') {
             out.push_str(&rest[..start]);
             let after = &rest[start + '«'.len_utf8()..];
-            let style_only = [(FLUTTERFLOW_ONLY, CodeStyle::FlutterFlow), (STANDARD_ONLY, CodeStyle::Standard)].into_iter().find(|(start, _)| after.starts_with(start));
-            match after.find('»').map(|end| (end, style_only.map(|(start, _)| &after[start.len()..end]).or(self.get(&after[..end])))) {
-                // «flutterflow:text», «standard:text»: text only in that style (a comment that cites the original).
-                Some((end, Some(text))) if style_only.is_some() => {
-                    if style_only.is_some_and(|(_, style)| style == self.style) { out.push_str(text); }
-                    rest = &after[end + '»'.len_utf8()..];
-                }
-                Some((end, Some(name))) => {
+            match after.find('»').and_then(|end| Some((end, self.get(&after[..end])?))) {
+                Some((end, name)) => {
                     out.push_str(name);
                     rest = &after[end + '»'.len_utf8()..];
                 }
-                _ => {
+                None => {
                     out.push('«');
                     rest = after;
                 }
@@ -662,26 +591,22 @@ impl Names {
         format!("components/{}{}.dart", snake(name), self.suffix(name, self.component_file_suffix, true))
     }
 
-    /// The end of a page's or component's class or file name. Without one (the standard style), a page or component
-    /// named like a class of Flutter, Dart or the exported code (`Card`, `Header`, `Timer`, `AppState`) keeps the
-    /// FlutterFlow suffix (`CardWidget`, `card_widget.dart`): its class would hide the other one, or clash with it.
+    /// The end of a page's or component's class or file name. Without one (the exported code), a page or component
+    /// named like a class of Flutter, Dart or the exported code (`Card`, `Header`, `Timer`, `AppState`) ends with
+    /// `Widget` (`CardWidget`, `card_widget.dart`): its class would hide the other one, or clash with it.
     fn suffix(&self, name: &str, suffix: &'static str, file: bool) -> &'static str {
-        if !suffix.is_empty() || !self.is_standard() { return suffix; }
+        if !suffix.is_empty() { return suffix; }
         let class = pascal(name);
         let taken = TAKEN_CLASS_NAMES.contains(&class.as_str()) || Self::FIELDS.iter().any(|f| self.get(f) == Some(class.as_str()));
         match (taken, file) {
             (false, _) => suffix,
-            (true, true) => Self::FLUTTERFLOW.page_file_suffix,
-            (true, false) => Self::FLUTTERFLOW.page_suffix,
+            (true, true) => "_widget",
+            (true, false) => "Widget",
         }
     }
 }
 
-/// The start of a token whose text is only in FlutterFlow's style, or only in the standard one (`Names::apply`).
-const FLUTTERFLOW_ONLY: &str = "flutterflow:";
-const STANDARD_ONLY: &str = "standard:";
-
-/// Classes a page or component of the standard style can't be named after (`Names::suffix`): Flutter's widgets and
+/// Classes a page or component of the exported code can't be named after (`Names::suffix`): Flutter's widgets and
 /// classes the exported code uses or a person would name a page or component after, and Dart's.
 const TAKEN_CLASS_NAMES: &[&str] = &[
     // Dart
@@ -928,25 +853,6 @@ mod tests {
         assert!(unknown.is_empty(), "tokens that name no field of Names:\n{}", unknown.join("\n"));
     }
 
-    /// A project made before the setting (no `export.code_style`) is exported in FlutterFlow's style.
-    #[test]
-    fn a_project_without_the_setting_is_flutterflow_style() {
-        let mut project = Project::blank("Old");
-        project.settings.remove(CodeStyle::SETTING);
-        let json = serde_json::to_string(&project).unwrap();
-        assert!(!json.contains(CodeStyle::SETTING));
-        let opened = crate::model::project_from_json(&json).unwrap();
-        assert_eq!(CodeStyle::of(&opened), CodeStyle::FlutterFlow);
-        assert_eq!(Names::of(&opened), &Names::FLUTTERFLOW);
-        let mut standard = opened.clone();
-        CodeStyle::Standard.set(&mut standard);
-        let reopened = crate::model::project_from_json(&serde_json::to_string(&standard).unwrap()).unwrap();
-        assert_eq!(Names::of(&reopened), &Names::STANDARD);
-        // The editor's combo box writes the label; FlutterFlow's leaves no setting.
-        CodeStyle::FlutterFlow.set(&mut standard);
-        assert!(!standard.settings.contains_key(CodeStyle::SETTING));
-    }
-
     /// The standard names say no FlutterFlow name and are all different.
     #[test]
     fn standard_names_are_standard() {
@@ -958,10 +864,9 @@ mod tests {
             if name.is_empty() { continue; }
             if let Some(other) = seen.insert(name, field) { panic!("{field} and {other} are both {name}"); }
         }
-        assert!(n.is_standard() && !Names::FLUTTERFLOW.is_standard());
     }
 
-    /// Without a suffix, a page or component named like a Flutter class keeps FlutterFlow's.
+    /// A page or component named like a Flutter class ends with `Widget`.
     #[test]
     fn standard_pages_and_components_are_named_without_widget() {
         let n = Names::STANDARD;
@@ -977,17 +882,12 @@ mod tests {
     }
 
     #[test]
-    fn style_tokens_keep_their_style_only() {
-        let text = "// «flutterflow:FlutterFlow's»«standard:The» «product» proxy «flutterflow:(flutterflow_ui)»« français »";
-        assert_eq!(Names::FLUTTERFLOW.apply(text), "// FlutterFlow's FlutterFlow proxy (flutterflow_ui)« français »");
-        assert_eq!(Names::STANDARD.apply(text), "// The FullApp proxy « français »");
-    }
-
-    #[test]
     fn tokens_are_replaced_and_the_rest_kept() {
+        let n = Names::STANDARD;
+        assert_eq!(n.apply("class «app_state» {} «nothing» « text » «"), "class AppState {} «nothing» « text » «");
+        assert_eq!(n.apply("import '/«support_dir»/«util_file»';"), "import '/core/util.dart';");
+        // FlutterFlow's names, as the custom code of an older project says them (read only).
         let n = Names::FLUTTERFLOW;
-        assert_eq!(n.apply("class «app_state» {} «nothing» « text » «"), "class FFAppState {} «nothing» « text » «");
-        assert_eq!(n.apply("import '/«support_dir»/«util_file»';"), "import '/flutter_flow/flutter_flow_util.dart';");
         assert_eq!(n.page_class("home page"), "HomePageWidget");
         assert_eq!(n.page_path("Home Page"), "pages/home_page/home_page_widget.dart");
         assert_eq!(n.component_path("Card"), "components/card_widget.dart");

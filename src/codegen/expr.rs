@@ -126,7 +126,7 @@ pub(crate) fn list_update_dart(project: &Project, variable: &str, op: StateOp, v
     let Some(var) = project.app_state.iter().find(|x| x.name == variable).filter(|x| x.is_list) else {
         return format!("// Update App State: {} needs a list variable", op.label());
     };
-    let target = format!("{}().{}", Names::of(project).app_state, camel(variable));
+    let target = format!("{}().{}", Names::STANDARD.app_state, camel(variable));
     let reference = |s: &str| s.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
     let item = if let Some(function) = crate::custom::decode(value) {
         crate::custom::function_dart(&function, project)
