@@ -1,0 +1,205 @@
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
+import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+
+class TasksPage extends StatefulWidget {
+  const TasksPage({super.key});
+
+
+  static String routeName = 'TasksPage';
+  static String routePath = '/tasksPage';
+
+  @override
+  State<TasksPage> createState() => _TasksPageState();
+}
+
+class _TasksPageState extends State<TasksPage> {
+  final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  final Map<String, dynamic> _values = {'119': false, '120': false, '121': false, '1641': '', '1639': ''};
+  final Map<String, FocusNode> _focus = {'1639': FocusNode()};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
+    super.dispose();
+  }
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      await actions.customAction1(context);
+      await actions.customAction1(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    context.watch<AppState>();
+
+    return GestureDetector(
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        FocusManager.instance.primaryFocus?.unfocus();
+      },
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: AppTheme.of(context).primaryBackground,
+        appBar: AppBar(
+          backgroundColor: AppTheme.of(context).primary,
+          automaticallyImplyLeading: false,
+          title: Text('My Tasks', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          actions: [],
+          centerTitle: false,
+          elevation: 2.0,
+        ),
+        body: SafeArea(
+          top: true,
+          child:
+        Padding(padding: EdgeInsets.all(16.0), child:
+          Column(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('${AppState().doneCount} done today',
+                style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+              ),
+              Material(color: Colors.transparent, child:
+              CheckboxListTile(
+                value: (_values['119'] as bool? ?? false),
+                onChanged: (v) async {
+safeSetState(() { _values['119'] = v; });
+},
+                title: Text('Buy groceries', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                subtitle: Text('Today', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                activeColor: AppTheme.of(context).primary,
+                checkColor: AppTheme.of(context).info,
+                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                visualDensity: VisualDensity.compact,
+                dense: false,
+                controlAffinity: ListTileControlAffinity.trailing,
+              )),
+              if (responsiveVisibility(context: context, phone: false, tablet: true, tabletLandscape: true, desktop: false))
+              Material(color: Colors.transparent, child:
+              CheckboxListTile(
+                value: (_values['120'] as bool? ?? false),
+                onChanged: (v) async {
+safeSetState(() { _values['120'] = v; });
+},
+                title: Text('Call the plumber', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                subtitle: Text('Tomorrow', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                activeColor: AppTheme.of(context).primary,
+                checkColor: AppTheme.of(context).info,
+                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                visualDensity: VisualDensity.compact,
+                dense: false,
+                controlAffinity: ListTileControlAffinity.trailing,
+              )),
+              Material(color: Colors.transparent, child:
+              CheckboxListTile(
+                value: (_values['121'] as bool? ?? false),
+                onChanged: (v) async {
+safeSetState(() { _values['121'] = v; });
+},
+                title: Text('Plan weekend', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+                subtitle: Text('Friday', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                activeColor: AppTheme.of(context).primary,
+                checkColor: AppTheme.of(context).info,
+                side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                visualDensity: VisualDensity.compact,
+                dense: false,
+                controlAffinity: ListTileControlAffinity.trailing,
+              )),
+              FullButton(
+                onPressed: () async {
+                  context.pushNamed(TasksPage.routeName);
+                  AppState().doneCount = 0;
+                  safeSetState(() {});
+                },
+                text: 'Mark one done',
+                options: FullButtonOptions(
+                  iconPadding: EdgeInsets.all(0.0),
+                  width: double.infinity,
+                  height: 48.0,
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  color: AppTheme.of(context).primary,
+                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                  elevation: 0.0,
+                  borderRadius: BorderRadius.circular(12.0),
+                ),
+              ),
+              FullDropDown<String>(
+                options: ['Option 1', 'Option 2', 'Option 3'],
+                onChanged: (val) async {
+safeSetState(() { _values['1641'] = val; });
+},
+                width: 200.0,
+                hintText: 'Please select...',
+                fillColor: AppTheme.of(context).secondaryBackground,
+                borderColor: AppTheme.of(context).alternate,
+                borderRadius: 8.0,
+                elevation: 2.0,
+                borderWidth: 0.0,
+                margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              ),
+              Text('Hello World',
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                ],
+              ),
+              TextFormField(
+                initialValue: (_values['1639'] ?? '').toString(),
+                focusNode: _focus['1639'],
+                onChanged: (v) async {
+safeSetState(() { _values['1639'] = v; });
+},
+                obscureText: false,
+                decoration: InputDecoration(
+                  labelText: 'Label here...',
+                  labelStyle: AppTheme.of(context).labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  filled: true,
+                  fillColor: AppTheme.of(context).secondaryBackground,
+                ),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              ),
+              Container(
+                width: 100.0,
+                height: 100.0,
+                decoration: BoxDecoration(
+                  color: AppTheme.of(context).secondaryBackground,
+                ),
+              ),
+            ].divide(SizedBox(height: 8.0)),
+          ),
+        ),
+        ),
+      ),
+    );
+  }
+}

@@ -339,7 +339,16 @@ Les 91 widgets de l'éditeur sont tous conservés, avec leurs réglages et leur 
 l'export change. Les widgets personnalisés de l'utilisateur sont gardés tels quels (phase 5 pour leurs noms).
 
 Pour chaque lot : la décision est écrite ici, la référence de la sortie propre est enregistrée à côté de l'ancienne
-(`golden/code_propre/`), `flutter analyze` passe et le banc des pages reste à 100 %.
+(`golden/code_standard/`, comptes d'analyse dans `golden/analyze_standard/`), `flutter analyze` passe et le banc des
+pages reste à 100 %.
+
+- ☑ **Socle** (19/11) : réglage « Style du code », table `Names::STANDARD`, références du style standard, un seul point
+  de branchement par lot (détail plus bas).
+- ☑ **4a · Imports** : en style standard, chaque fichier n'importe que ce qu'il utilise ; `unused_import` 1 538 → 0.
+- ☐ 4b · État — ☐ 4c · Thème — ☐ 4d · Traductions
+- ☐ 4e · Widgets qui ont un équivalent Flutter — ☐ 4f · Widgets propres à FullApp — ☐ 4g · Fonctions d'aide
+- ☑ **4h · Fichiers et classes** : `home_page.dart` / `HomePage`, dossier `lib/core/`, noms de la table standard.
+- ☐ 4i · Règles de code des widgets
 
 Précautions :
 
@@ -352,6 +361,246 @@ Précautions :
 
 **Terminé quand :** les 11 projets exportés en style standard compilent (`flutter build web` et `apk`),
 s'affichent comme avant et passent `flutter analyze` avec `flutter_lints` sans aucun avertissement.
+
+### Le socle de la phase 4 (fait le 19/11, branche `code-propre/phase-4-socle`)
+
+**Le réglage.** `export.code_style` dans les réglages du projet (`CodeStyle::SETTING`) : « FlutterFlow » (par défaut)
+ou « Standard ». Un projet sans ce réglage (tous ceux d'avant) est en style FlutterFlow : les projets existants et T5
+ne changent pas (test `a_project_without_the_setting_is_flutterflow_style`). Il se choisit dans Réglages › Environnement
+› Flutter development setup (avec le dossier de Local Run et le mode de compilation) et dans la visionneuse du code,
+à côté de « Download Code » (les deux endroits d'où l'on exporte) ; `--code-style standard|flutterflow` pour
+`--generate` / `--export`. L'IA le lit dans `get_project` (MCP), avec les noms de l'état et du thème qu'il implique ;
+les instructions `AGENTS.md` lisent déjà la table du projet. `Names::of(projet)` lit le réglage ; `Gen::names` le porte.
+
+**Un seul point de branchement** (écrit en tête de `src/codegen/names.rs`) : (1) un nom → un champ de la table ;
+(2) une forme de code différente → `g.standard()` dans un widget ou une action, `Names::of(projet).is_standard()`
+ailleurs, la branche FlutterFlow restant telle quelle ; (3) un changement de fichiers entiers, le même partout → une
+étape de `codegen::standard::finish`, qui ne tourne qu'en style standard. Un commentaire exporté qui cite l'original :
+`«flutterflow:…»` / `«standard:…»` (texte d'un seul style) ou `«product»`.
+
+**Les références.** `golden/export.sh` compare les deux styles (`--style flutterflow|standard` pour un seul) :
+`golden/code/` et `golden/analyze/` (FlutterFlow, inchangées), `golden/code_standard/` et `golden/analyze_standard/`
+(standard) ; `--update` refait les deux. `CODE_STYLE=standard golden/build_web.sh …` compile le style standard.
+
+**Décisions prises en chemin (les plus simples) :**
+
+- Fichiers et classes (4h) : `pages/home_page/home_page.dart`, `HomePage` ; `components/price_tag.dart`, `PriceTag`.
+  Une page ou un composant nommé comme une classe de Flutter, de Dart ou de la table (`Card`, `Timer`, `Scaffold`,
+  `AppState`…, liste `TAKEN_CLASS_NAMES`, avec `Header` et `Footer` cités par la décision) garde `Widget` :
+  `CardWidget`, `card_widget.dart`.
+- Dossier `lib/core/` ; ses fichiers : `util.dart`, `app_theme.dart`, `widgets.dart`, `button_tab_bar.dart`,
+  `data_table.dart`, `styled_border.dart`, `focusable_action_detector.dart`, `expanded_image_view.dart`,
+  `chat_manager.dart`, `list_scroll_direction.dart` ; les autres (`internationalization.dart`, `lat_lng.dart`,
+  `variable_sources.dart`…) gardent leur nom. Les lots 4f et 4g les rangent ensuite (`lib/core/widgets/`, par sujet).
+- Les widgets de `lib/flutter_flow/` prennent un nom `Full…` provisoire (`FullButton`, `FullIconButton`…) ; 4e remplace
+  ceux qui ont un équivalent Flutter. Les aides perdent leur `ff` (`ffFormatDate` → `formatDate`) ; deux noms auraient
+  heurté des noms existants : `ffAudioRecorder` → `appAudioRecorder` (paramètre `audioRecorder` des aides),
+  `ffRecordedAudio` → `lastRecordedAudio` (variable locale `recordedAudio` des actions), `FFFlipEffect` →
+  `FullFlipEffect` (`FlipEffect` de flutter_animate).
+- Champs privés des State : `_ffValues` → `_values`, `_ffFocus` → `_focus`… (champ `private_prefix`). Le générateur
+  écrit toujours `_ff…` ; l'étape `standard::finish` les renomme, dans le code seulement (jamais dans un texte).
+- Clés persistées : `'<nom>'` au lieu de `'ff_<nom>'` ; la lecture cherche l'ancienne clé quand la nouvelle est
+  absente (`prefs.get('counts') ?? prefs.get('ff_counts')`, idem pour le stockage sécurisé) : une app déjà installée
+  garde son état. `ff_language` (langue choisie) était déjà relue ; la collection Firestore `ff_push_notifications`
+  est une donnée du backend, pas un nom du code : gardée.
+- `FF_BRIGHTNESS` → `APP_BRIGHTNESS` (champ `brightness_define`) : Local Run passe les deux `--dart-define` (il ne
+  connaît pas le style du projet), chaque app lit le sien.
+- Commentaires : plus aucun « FlutterFlow » en style standard (test `the_standard_export_has_no_flutterflow_name`),
+  sauf la licence de `language_flags.dart` (« modified by FlutterFlow, Inc. ») : un avis de licence ne se retire pas.
+- Le code personnalisé écrit avec les noms de FlutterFlow (tous les projets, dont VocoStar) est réécrit **à l'export**
+  en style standard (`standard::custom_code`) : noms de la table, classes des pages et composants, chemins des imports,
+  commentaire « Automatic FlutterFlow imports » → « Automatic FullApp imports » ; ses textes et ses commentaires ne
+  changent pas. Sans cela VocoStar ne compilait pas en standard. La phase 5 fera la même réécriture dans le projet
+  (à l'ouverture), avec le diagnostic des noms inconnus.
+- Imports (4a), `standard::finish` : chaque fichier Dart du projet exporté (pages, composants, actions, code
+  personnalisé compris) garde un import si le fichier utilise un nom qu'il donne : noms déclarés et ré-exportés par les
+  fichiers du projet, membres de leurs extensions, listes `show`, noms de Dart et de Flutter (pour
+  `material.dart`, la liste de ses 1 822 noms relevée dans le SDK 3.38.9, `src/codegen/material_names.rs`) et des
+  paquets que `widgets.dart` ré-exporte en entier. Un import dont l'usage ne se sait pas (un autre paquet, un import
+  conditionnel) est gardé ; un import dont tous les noms utilisés viennent aussi d'un autre import gardé est retiré.
+- Restes voulus en style standard : `showFFColorPicker` et le paquet `flutterflow_colorpicker`, les dépôts
+  `github.com/FlutterFlow/…` du pubspec, l'en-tête OneSignal (services extérieurs, voir « Ce qui garde le nom ») ;
+  `'https://flutterflow.io/'`, donnée par défaut d'un code-barres de kitchen_sink (une valeur, pas un nom) ; les noms
+  écrits par l'utilisateur dans ses commentaires.
+
+**Mesures (Flutter 3.38.9, 11 projets, `golden/analyze*/`) :**
+
+| | FlutterFlow | Standard |
+|---|---:|---:|
+| Erreurs (toutes dans le code de l'utilisateur de `tasks`) | 5 | 5 |
+| Avertissements | 1 608 | 56 |
+| dont `unused_import` | 1 538 | 0 |
+| Infos | 1 175 | 1 069 |
+| Lignes `import` des 81 pages et composants | 2 077 | 649 |
+| Lignes de Dart générées (hors code personnalisé) | 48 722 | 47 191 |
+
+Les 56 avertissements restants : `asset_does_not_exist` (15, médias absents de `--generate`), le code de l'utilisateur
+de VocoStar (`undefined_hidden_name` 24, `dead_null_aware_expression` 6…) et de `tasks` (`dead_code`).
+`flutter build web` en style standard : vocostar 78 s, medica 78 s, kitchen_sink 141 s, tous OK.
+
+**Pour les lots suivants :** partir de la branche `code-propre/phase-4-socle`. Chaque lot change seulement les champs
+de `Names::STANDARD` qui sont les siens et la branche standard de son code (`g.standard()`), refait
+`golden/export.sh --update --style standard` (jamais la référence FlutterFlow) et vérifie que T5 FlutterFlow reste
+identique. À la fusion de deux lots, `golden/code_standard/` et `golden/analyze_standard/` ne se fusionnent pas à la
+main : on les refait.
+
+- **4b-4d (état, thème, traductions)** : `src/codegen/app_state.rs`, `main_file.rs`, `theme.rs`,
+  `src/localization.rs`, `color()` / `style()` (`src/codegen/expr.rs`), champs `app_state`, `theme`,
+  `localizations*`, `*_delegate` ; `AppState.instance` pour le code sans `context` (et `standard::custom_code`, qui
+  écrit aujourd'hui `AppState()` pour `FFAppState()`).
+- **4e-4g (widgets et aides)** : `src/widgets/*.rs`, `src/widgets/support.rs`, `src/widgets/dart_helpers.rs`,
+  `src/codegen/support.rs`, les `src/*.dart` des widgets ; champs des sections « widgets of lib/flutter_flow/ »,
+  « helper functions » et les `*_file` ; `lib/core/widgets/<widget>.dart` en ajoutant une étape à `standard::finish`
+  ou en changeant `support::files`. L'élagage des imports suit tout seul (il lit les noms des fichiers produits).
+- **4i (règles de code des widgets)** : `src/codegen/page.rs` (fichiers des pages et composants), `tree.rs` (`Gen`),
+  les `const` des widgets ; les champs privés `_values`… sont renommés par `standard::finish`, le générateur continue
+  d'écrire `_ff…` (ou passe par `names.private_prefix`).
+
+### Table des noms : FlutterFlow → standard
+
+La table complète de `src/codegen/names.rs` (137 champs), pour les phases 5 et 6. Les classes que les lots 4b à 4e
+remplacent par celles de Flutter (`AppState` → `context.select`, `AppTheme` → `Theme.of`, `FullButton` →
+`FilledButton`…) gardent ici leur nom provisoire.
+
+| Champ | FlutterFlow | Standard |
+|---|---|---|
+| `app_state` | `FFAppState` | `AppState` |
+| `theme` | `FlutterFlowTheme` | `AppTheme` |
+| `localizations` | `FFLocalizations` | `AppLocalizations` |
+| `localizations_delegate` | `FFLocalizationsDelegate` | `AppLocalizationsDelegate` |
+| `material_delegate` | `FFMaterialDelegate` | `FallbackMaterialLocalizationsDelegate` |
+| `cupertino_delegate` | `FFCupertinoDelegate` | `FallbackCupertinoLocalizationsDelegate` |
+| `widgets_delegate` | `FFWidgetsDelegate` | `FallbackWidgetsLocalizationsDelegate` |
+| `app_constants` | `FFAppConstants` | `AppConstants` |
+| `dev_environment` | `FFDevEnvironmentValues` | `EnvironmentValues` |
+| `app_event` | `FFAppEvent` | `AppEvent` |
+| `app_event_scope` | `FFAppEventScope` | `AppEventScope` |
+| `app_event_service` | `FFAppEventService` | `AppEventService` |
+| `variable_services_class` | `FFVariableServices` | `VariableServices` |
+| `variable_services` | `ffVariableServices` | `variableServices` |
+| `variable_route_observer` | `FFVariableRouteObserver` | `VariableRouteObserver` |
+| `route_observer` | `ffRouteObserver` | `routeObserver` |
+| `api` | `FFApi` | `ApiClient` |
+| `api_response` | `FFApiResponse` | `ApiResponse` |
+| `uploaded_file` | `FFUploadedFile` | `UploadedFile` |
+| `place` | `FFPlace` | `Place` |
+| `ai_agent` | `FFAiAgent` | `AiAgent` |
+| `ai_agents` | `ffAiAgents` | `aiAgents` |
+| `chat_manager` | `FFChatManager` | `ChatManager` |
+| `enum_extensions` | `FFEnumExtensions` | `EnumExtensions` |
+| `enum_list_extensions` | `FFEnumListExtensions` | `EnumListExtensions` |
+| `map_without_nulls` | `FFMapWithoutNulls` | `MapWithoutNulls` |
+| `scroll_direction` | `FFScrollDirection` | `ListScrollDirection` |
+| `scroll_direction_getter` | `ffScrollDirection` | `listScrollDirection` |
+| `scroll_direction_from_flutter` | `FFScrollDirectionFromFlutter` | `ListScrollDirectionOf` |
+| `backend_query` | `FFBackendQuery` | `BackendQuery` |
+| `table_source` | `FFTableSource` | `FullDataTableSource` |
+| `flip_effect` | `FFFlipEffect` | `FullFlipEffect` |
+| `button` | `FFButtonWidget` | `FullButton` |
+| `button_options` | `FFButtonOptions` | `FullButtonOptions` |
+| `icon_button` | `FlutterFlowIconButton` | `FullIconButton` |
+| `timer` | `FlutterFlowTimer` | `FullTimer` |
+| `timer_controller` | `FlutterFlowTimerController` | `FullTimerController` |
+| `swipeable_stack` | `FFSwipeableStack` | `FullSwipeableStack` |
+| `swipeable_stack_controller` | `FFSwipeableStackController` | `FullSwipeableStackController` |
+| `data_table` | `FlutterFlowDataTable` | `FullDataTable` |
+| `data_table_controller` | `FlutterFlowDataTableController` | `FullDataTableController` |
+| `drop_down` | `FlutterFlowDropDown` | `FullDropDown` |
+| `radio_button` | `FlutterFlowRadioButton` | `FullRadioButton` |
+| `choice_chips` | `FlutterFlowChoiceChips` | `FullChoiceChips` |
+| `count_controller` | `FlutterFlowCountController` | `FullCountController` |
+| `button_tab_bar` | `FlutterFlowButtonTabBar` | `FullButtonTabBar` |
+| `ad_banner` | `FlutterFlowAdBanner` | `FullAdBanner` |
+| `expanded_image_view` | `FlutterFlowExpandedImageView` | `FullExpandedImageView` |
+| `styled_border` | `FlutterFlowStyledBorder` | `FullStyledBorder` |
+| `dash_style` | `FlutterFlowDashStyle` | `FullDashStyle` |
+| `video_player` | `FFVideoPlayer` | `FullVideoPlayer` |
+| `audio_player` | `FFAudioPlayer` | `FullAudioPlayer` |
+| `youtube_player` | `FFYoutubePlayer` | `FullYoutubePlayer` |
+| `web_view` | `FFWebView` | `FullWebView` |
+| `calendar` | `FFCalendar` | `FullCalendar` |
+| `google_map` | `FFGoogleMap` | `FullGoogleMap` |
+| `place_picker` | `FFPlacePicker` | `FullPlacePicker` |
+| `pdf_viewer` | `FFPdfViewer` | `FullPdfViewer` |
+| `chat` | `FFChat` | `FullChat` |
+| `embed` | `FFEmbed` | `FullEmbed` |
+| `lottie_animation` | `FFLottieAnimation` | `FullLottieAnimation` |
+| `lottie_controller` | `FFLottieController` | `FullLottieController` |
+| `tooltip_on_focus` | `FFTooltipOnFocus` | `FullTooltipOnFocus` |
+| `focus_indicator` | `FFFocusIndicator` | `FullFocusIndicator` |
+| `animated_widget` | `FFAnimatedWidget` | `FullAnimatedWidget` |
+| `credit_card_form` | `FFCreditCardForm` | `FullCreditCardForm` |
+| `checkbox_group` | `FFCheckboxGroup` | `FullCheckboxGroup` |
+| `lat_lng_of` | `ffLatLngOf` | `latLngOf` |
+| `format_date` | `ffFormatDate` | `formatDate` |
+| `random_int` | `ffRandomInt` | `randomInt` |
+| `random_double` | `ffRandomDouble` | `randomDouble` |
+| `random_string` | `ffRandomString` | `randomString` |
+| `random_color` | `ffRandomColor` | `randomColor` |
+| `random_name` | `ffRandomName` | `randomName` |
+| `random_image` | `ffRandomImage` | `randomImage` |
+| `random_date` | `ffRandomDate` | `randomDate` |
+| `list_item` | `ffListItem` | `listItem` |
+| `json_field` | `ffJsonField` | `jsonField` |
+| `chat_time` | `ffChatTime` | `chatTime` |
+| `language_name` | `ffLanguageName` | `languageName` |
+| `language_flag` | `ffLanguageFlag` | `languageFlag` |
+| `language_names` | `ffLanguageNames` | `languageNames` |
+| `language_flags` | `ffLanguageFlags` | `languageFlags` |
+| `place_of` | `ffPlaceOf` | `placeOf` |
+| `places_error` | `ffPlacesError` | `placesError` |
+| `move_google_map` | `ffMoveGoogleMap` | `moveGoogleMap` |
+| `google_map_controllers` | `ffGoogleMapControllers` | `googleMapControllers` |
+| `ad_mob_supported` | `ffAdMobSupported` | `adMobSupported` |
+| `ad_mob_initialize` | `ffAdMobInitialize` | `adMobInitialize` |
+| `animate_tab` | `ffAnimateTab` | `animateTab` |
+| `tab_key` | `ffTabKey` | `tabKey` |
+| `tab_keys` | `ffTabKeys` | `tabKeys` |
+| `walkthrough_key` | `ffWalkthroughKey` | `walkthroughKey` |
+| `walkthrough_keys` | `ffWalkthroughKeys` | `walkthroughKeys` |
+| `walkthrough_controllers` | `ffWalkthroughControllers` | `walkthroughControllers` |
+| `periodic_timers` | `ffPeriodicTimers` | `periodicTimers` |
+| `run_widget_animation` | `ffRunWidgetAnimation` | `runWidgetAnimation` |
+| `clear_query_cache` | `ffClearQueryCache` | `clearQueryCache` |
+| `clear_query_cache_named` | `ffClearQueryCacheNamed` | `clearQueryCacheNamed` |
+| `query_request_key` | `ffQueryRequestKey` | `queryRequestKey` |
+| `query_path` | `ffQueryPath` | `queryPath` |
+| `query_limit` | `ffQueryLimit` | `queryLimit` |
+| `backend_stream` | `ffBackendStream` | `backendStream` |
+| `backend_refreshes` | `ffBackendRefreshes` | `backendRefreshes` |
+| `backend_configurations` | `ffBackendConfigurations` | `backendConfigurations` |
+| `refresh_backend_request` | `ffRefreshBackendRequest` | `refreshBackendRequest` |
+| `firestore_query` | `ffFirestoreQuery` | `firestoreQuery` |
+| `supabase_query` | `ffSupabaseQuery` | `supabaseQuery` |
+| `algolia_query` | `ffAlgoliaQuery` | `algoliaQuery` |
+| `algolia_search` | `ffAlgoliaSearch` | `algoliaSearch` |
+| `sqlite_read` | `ffSqliteRead` | `sqliteRead` |
+| `listen_to_loaded_documents` | `ffListenToLoadedDocuments` | `listenToLoadedDocuments` |
+| `document_references` | `ffDocumentReferences` | `documentReferences` |
+| `upload_user_id` | `ffUploadUserId` | `uploadUserId` |
+| `uploaded_file_urls` | `ffUploadedFileUrls` | `uploadedFileUrls` |
+| `audio_recorder` | `ffAudioRecorder` | `appAudioRecorder` |
+| `recorded_audio` | `ffRecordedAudio` | `lastRecordedAudio` |
+| `radians_per_degree` | `ffRadiansPerDegree` | `radiansPerDegree` |
+| `support_dir` | `flutter_flow` | `core` |
+| `util_file` | `flutter_flow_util.dart` | `util.dart` |
+| `theme_file` | `flutter_flow_theme.dart` | `app_theme.dart` |
+| `widgets_file` | `flutter_flow_widgets.dart` | `widgets.dart` |
+| `button_tab_bar_file` | `flutter_flow_button_tabbar.dart` | `button_tab_bar.dart` |
+| `data_table_file` | `flutter_flow_data_table.dart` | `data_table.dart` |
+| `styled_border_file` | `flutter_flow_styled_border.dart` | `styled_border.dart` |
+| `focusable_action_detector_file` | `flutter_flow_focusable_action_detector.dart` | `focusable_action_detector.dart` |
+| `expanded_image_view_file` | `flutter_flow_expanded_image_view.dart` | `expanded_image_view.dart` |
+| `chat_manager_file` | `flutter_flow_chat_manager.dart` | `chat_manager.dart` |
+| `builtin_enums_file` | `ff_builtin_enums.dart` | `list_scroll_direction.dart` |
+| `page_suffix` | `Widget` | `(vide)` |
+| `page_file_suffix` | `_widget` | `(vide)` |
+| `component_suffix` | `Widget` | `(vide)` |
+| `component_file_suffix` | `_widget` | `(vide)` |
+| `private_prefix` | `_ff` | `_` |
+| `persist_prefix` | `ff_` | `(vide)` |
+| `brightness_define` | `FF_BRIGHTNESS` | `APP_BRIGHTNESS` |
+| `product` | `FlutterFlow` | `FullApp` |
 
 ## Phase 5 · Le code personnalisé suit
 
@@ -395,6 +644,7 @@ main.
 | L'import des projets FlutterFlow (`ff_import.rs`, noms de leur format) | Il lit leurs fichiers ; ces noms sont les leurs |
 | Le paquet `flutterflow_colorpicker` et les adresses `flutterflowcors` | Services et paquets extérieurs ; à remplacer séparément, pas à renommer |
 | `FFFFFF` | C'est une couleur |
+| L'avis de licence de `language_flags.dart` (« modified by FlutterFlow, Inc. ») | Un avis de licence ne se retire pas |
 | Les commentaires qui citent l'original comme source d'une mesure | Ils documentent d'où vient une valeur |
 
 ## Ordre et risques
@@ -422,3 +672,8 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   T5 identique (11 projets + 3 intégrés), `cargo test` 1252 réussis / 0 échec / 24 ignorés (dont T4,
   `panel_fingerprint`, et les deux tests de la table). Reste pour la phase 4 : les champs privés `_ff…`, les clés
   `ff_…` persistées et le nom du produit dans les commentaires exportés (voir la phase 2).
+- **Phase 4 · socle, 4a et 4h : faits** (19/11, branche `code-propre/phase-4-socle`, mabzawork) : réglage « Style du
+  code », `Names::STANDARD` (137 champs), `codegen::standard` (imports, champs privés, code personnalisé), références
+  `golden/code_standard/` et `golden/analyze_standard/`. En style standard : 0 erreur du générateur, 56
+  avertissements (1 608 en FlutterFlow), `unused_import` 0 ; `flutter build web` OK sur vocostar, medica,
+  kitchen_sink. Portes : voir le dernier message de la branche. Restent 4b à 4g et 4i.

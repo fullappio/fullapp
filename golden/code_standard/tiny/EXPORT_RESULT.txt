@@ -1,0 +1,4 @@
+export failed: HomePage: Conditional execution for action is improperly set.
+HomePage › Column #116: Conditional execution for action is improperly set.
+Page2: Navigate action for Page2 set to page that doesn't exist.
+Page2 › Column #120: Navigate action for Column set to page that doesn't exist.

@@ -1,0 +1,74 @@
+name: voco_star
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  android_id: ^0.4.0
+  app_tracking_transparency: ^2.0.6+1
+  audioplayers: ^5.2.1
+  cached_video_player_plus: ^4.1.0
+  camera: ^0.10.5+9
+  connectivity_plus: ^6.0.3
+  device_info_plus: ^11.5.0
+  expandable: 5.0.1
+  file: ^7.0.1
+  firebase_messaging: any
+  firebase_storage: ^13.6.0
+  flutter_animate: 4.5.0
+  flutter_downloader: ^1.11.7
+  flutter_secure_storage: ^9.2.2
+  flutter_spinkit: any
+  font_awesome_flutter: 11.0.0
+  gallery_saver_plus: ^3.2.9
+  google_fonts: 6.3.3
+  google_sign_in: ^6.2.1
+  http: ^1.2.2
+  image_picker: ^1.1.2
+  infinite_scroll_pagination: ^4.0.0
+  intl: any
+  just_audio: any
+  lottie: 3.1.2
+  mime: any
+  path_provider: any
+  percent_indicator: 4.2.2
+  provider: 6.1.5
+  purchases_flutter: ^9.13.1
+  purchases_ui_flutter: ^9.12.2
+  record: ^4.4.4
+  share_plus: ^10.0.2
+  shared_preferences: 2.5.3
+  sign_in_with_apple: ^6.1.0
+  smooth_page_indicator: 1.1.0
+  url_launcher: 6.3.1
+  video_player: any
+  visibility_detector: ^0.4.0+2
+  webview_flutter: 4.13.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true
+  assets:
+    - assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf
+    - assets/files/rl_f_q_b6_q0k_h_2f73ed773e039a8a_59b9e7d22f2bcc5a.json
+    - assets/files/ff_c_j_u_seivx_bd277489815e7299_3d26331bab0c82b8.json
+    - assets/images/logo_icon_34b3e37a6047eb77_334a812e2363e295.png
+    - assets/images/logo_vocostar_f3c93ff6012d42d2_f8bc764f50c53894.png
+    - assets/files/m_sen_v2c_l_gf_0097144a4eed579d_b7ac5bdbb7c868b6.json
+    - assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json
+    - assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json
+  fonts:
+    - family: "MyFlutterApp"
+      fonts:
+        - asset: assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf

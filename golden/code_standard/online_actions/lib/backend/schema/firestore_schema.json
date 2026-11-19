@@ -1,0 +1,125 @@
+[
+  {
+    "name": "users",
+    "fields": [
+      {
+        "name": "display_name",
+        "ty": "String",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      }
+    ],
+    "folder": ""
+  },
+  {
+    "name": "chats",
+    "fields": [
+      {
+        "name": "users",
+        "ty": "DocumentReference",
+        "is_list": true,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "user_a",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "user_b",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "last_message",
+        "ty": "String",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      }
+    ],
+    "folder": ""
+  },
+  {
+    "name": "chat_messages",
+    "fields": [
+      {
+        "name": "user",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "chat",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "text",
+        "ty": "String",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      }
+    ],
+    "folder": ""
+  },
+  {
+    "name": "items",
+    "fields": [
+      {
+        "name": "name",
+        "ty": "String",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "count",
+        "ty": "Integer",
+        "is_list": false,
+        "default": "0",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "owner",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      }
+    ],
+    "folder": ""
+  }
+]

@@ -1,0 +1,32 @@
+name: my_ai_app
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  barcode_widget: 2.0.3
+  cloud_firestore: any
+  firebase_core: 4.15.2
+  google_fonts: 6.3.3
+  http: ^1.2.2
+  intl: any
+  provider: 6.1.5
+  shared_preferences: 2.5.3
+  url_launcher: 6.3.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true
+  assets:
+    - assets/images/zlvlxrae_r_a44y_q_i_k_zg_z_t_bff51bbaec930ebc_67923db1216aefdb.png

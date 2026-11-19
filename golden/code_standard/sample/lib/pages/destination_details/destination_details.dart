@@ -1,0 +1,174 @@
+import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/core/widgets.dart';
+import '/app_state.dart';
+import 'package:badges/badges.dart' as badges;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+
+class DestinationDetails extends StatefulWidget {
+  const DestinationDetails({super.key});
+
+
+  static String routeName = 'DestinationDetails';
+  static String routePath = '/destinationDetails';
+
+  @override
+  State<DestinationDetails> createState() => _DestinationDetailsState();
+}
+
+class _DestinationDetailsState extends State<DestinationDetails> {
+  final scaffoldKey = GlobalKey<ScaffoldState>();
+
+  final Map<String, dynamic> _values = {'48': 4};
+  final Map<String, FocusNode> _focus = {};
+  final Map<String, dynamic> _signatures = {};
+  final Map<String, dynamic> _eventSubscriptions = {};
+  final Map<String, PageController> _pageControllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    for (final node in _focus.values) { node.dispose(); }
+    for (final signature in _signatures.values) { signature.dispose(); }
+    for (final subscription in _eventSubscriptions.values) { subscription.cancel(); }
+    for (final controller in _pageControllers.values) { controller.dispose(); }
+    for (final controller in _scrollControllers.values) { controller.dispose(); }
+    super.dispose();
+  }
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    for (final node in _focus.values) { node.addListener(_variableChanged); }
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    context.watch<AppState>();
+
+    return GestureDetector(
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        FocusManager.instance.primaryFocus?.unfocus();
+      },
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: AppTheme.of(context).primaryBackground,
+        body: SafeArea(
+          top: true,
+          child:
+        Column(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              child:
+                Stack(
+                  alignment: AlignmentDirectional(-1.0, -1.0),
+                  children: <Widget>[
+                    ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://picsum.photos/seed/38/600',
+                      width: double.infinity,
+                      height: 340.0,
+                      fit: BoxFit.cover,
+                    )),
+                    Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 48.0, 16.0, 0.0), child:
+                      Row(
+                        mainAxisSize: MainAxisSize.max,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          FullIconButton(
+                            borderRadius: 8.0,
+                            buttonSize: 40.0,
+                            fillColor: Color(0x50000000),
+                            icon: Icon(Icons.arrow_back, color: AppTheme.of(context).info, size: 24.0),
+                            onPressed: () async {
+                              context.safePop();
+                            },
+                          ),
+                          Spacer(flex: 1),
+                          FullIconButton(
+                            borderRadius: 8.0,
+                            buttonSize: 40.0,
+                            fillColor: Color(0x50000000),
+                            icon: Icon(Icons.favorite_border, color: AppTheme.of(context).info, size: 24.0),
+                            onPressed: () async {
+                              AppState().favoriteCount = AppState().favoriteCount + 1;
+                              safeSetState(() {});
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ),
+            Padding(padding: EdgeInsets.all(20.0), child:
+              Column(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      Expanded(flex: 1, child:
+                        Text('Alpine lodge',
+                          style: AppTheme.of(context).headlineMedium.override(color: AppTheme.of(context).primaryText),
+                        ),
+                      ),
+                      badges.Badge(badgeContent: Text('\$220', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: AppTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
+                    ],
+                  ),
+                  Text('5 night stay',
+                    style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                  ),
+                  RatingBar.builder(onRatingUpdate: (v) async {
+safeSetState(() { _values['48'] = v; });
+}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: AppTheme.of(context).primary), direction: Axis.horizontal, initialRating: ((_values['48'] as num?)?.toDouble() ?? 4), unratedColor: AppTheme.of(context).accent1, itemCount: 5, itemSize: 24.0, glowColor: AppTheme.of(context).primary,),
+                  Text('Description',
+                    style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                  ),
+                  Text('Wake up to quiet hills, walk the trails and come back to a warm fire. Saved ${AppState().favoriteCount} times.',
+                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  ),
+                  FullButton(
+                    onPressed: () async {
+                      AppState().isBooked = true;
+                      safeSetState(() {});
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Booked!'), duration: Duration(milliseconds: 3000)),
+                      );
+                    },
+                    text: 'Reserve',
+                    options: FullButtonOptions(
+                      iconPadding: EdgeInsets.all(0.0),
+                      width: double.infinity,
+                      height: 48.0,
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      color: AppTheme.of(context).primary,
+                      textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                      elevation: 0.0,
+                      borderRadius: BorderRadius.circular(12.0),
+                    ),
+                  ),
+                ].divide(SizedBox(height: 10.0)),
+              ),
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+}

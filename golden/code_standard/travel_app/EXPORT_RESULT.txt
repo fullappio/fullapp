@@ -1,0 +1,2 @@
+export failed: HomePage › Collection not set in backend query for Text
+DestinationDetails › Collection not set in backend query for Column

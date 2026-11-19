@@ -522,9 +522,12 @@ fn prune_imports(files: &mut [CodeFile]) {
             if let Some(m) = material {
                 keep[m] = material_needed(&usage, &given, &imports[m].hide);
             }
-            // Flutter's other libraries, kept for their own names only: without Material, for any name.
+            // Flutter's other libraries, kept for their own names only (Material gives the others): without Material,
+            // for any of Material's names too.
+            let material_kept = material.is_some_and(|m| keep[m]);
+            let flutter_names = !material_kept && material_needed(&usage, &HashSet::new(), &[]);
             for (k, import) in imports.iter().enumerate() {
-                if import.uri.starts_with("package:flutter/") && import.uri != MATERIAL && uses[k] == Use::Unused && !material.is_some_and(|m| keep[m]) { keep[k] = true; }
+                if import.uri.starts_with("package:flutter/") && import.uri != MATERIAL && uses[k] == Use::Unused && flutter_names { keep[k] = true; }
             }
             // A project file imported for names another kept project import gives too (`internationalization.dart`
             // next to the util file that exports it).
@@ -618,6 +621,63 @@ mod tests {
         let out = rename_private_fields(&Names::STANDARD, src);
         assert_eq!(out, "final _values = {}; // _ffValues\nText('_ffValues ${_values[1]} $_focus', r'$_ffValues');\n");
         assert_eq!(rename_private_fields(&Names::STANDARD, "'''a ${b('}')} c''' _ffX"), "'''a ${b('}')} c''' _x");
+    }
+
+    /// Custom code written with FlutterFlow's names says the standard ones; strings and comments are kept.
+    #[test]
+    fn custom_code_says_the_standard_names() {
+        let mut project = Project::blank("Custom");
+        project.pages[0].name = "HomePage".into();
+        let source = "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/pages/home_page/home_page_widget.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = FlutterFlowTheme.of(context).primary;\n  FFAppState().update(() {});\n  print('FFAppState ${FFAppConstants.url}');\n  context.pushNamed(HomePageWidget.routeName);\n  return <Widget>[];\n}\n";
+        assert_eq!(custom_code(&project, source), source, "FlutterFlow's style: unchanged");
+        CodeStyle::Standard.set(&mut project);
+        assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState().update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
+    }
+
+    /// The persisted values' keys lose `ff_`, and the old key is read when the new one is absent.
+    #[test]
+    fn persisted_keys_read_the_old_key() {
+        let mut project = Project::blank("Persisted");
+        let mut counts = crate::model::Variable::new("counts", crate::model::VarType::Integer, "[1,2,3]");
+        counts.is_list = true;
+        counts.persisted = true;
+        project.app_state.push(counts);
+        CodeStyle::Standard.set(&mut project);
+        let shared = app_state_file(&project).text;
+        assert!(shared.contains("final stored = prefs.get('counts') ?? prefs.get('ff_counts');"), "{shared}");
+        assert!(shared.contains("prefs.setString('counts', jsonEncode("));
+        project.settings.insert("state.secure_persisted".into(), "true".into());
+        let secure = app_state_file(&project).text;
+        assert!(secure.contains("await _secureStorage.read(key: 'counts') ?? await _secureStorage.read(key: 'ff_counts')"));
+        assert!(secure.contains("_persistSecure('counts', jsonEncode("));
+    }
+
+    /// The standard export of the built-in projects names no file, folder, class or helper after FlutterFlow, and its
+    /// comments don't say FlutterFlow (but a licence's).
+    #[test]
+    fn the_standard_export_has_no_flutterflow_name() {
+        for mut project in [crate::model::project_from_template("Travel App", "My App"), crate::custom::sample_project(), kitchen_sink()] {
+            CodeStyle::Standard.set(&mut project);
+            let files = all_files(&project);
+            let old = Names::FLUTTERFLOW;
+            let old_names: Vec<&str> = Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)).map(|f| old.get(f).unwrap()).collect();
+            for file in &files {
+                assert!(!file.path.contains("flutter_flow") && !file.path.contains("/ff_"), "{}", file.path);
+                if !file.path.ends_with(".dart") || file.path.starts_with("lib/custom_code/") { continue; }
+                for (range, part) in parts(&file.text) {
+                    let text = &file.text[range];
+                    match part {
+                        Part::Comment => assert!(!text.contains("FlutterFlow") || text.contains("FlutterFlow, Inc."), "{}: {text}", file.path),
+                        Part::Code | Part::Interpolation => {
+                            let words: HashSet<&str> = text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).collect();
+                            for name in &old_names { assert!(!words.contains(name), "{}: {name}", file.path); }
+                            assert!(!words.iter().any(|w| w.starts_with("_ff") && w[3..].starts_with(|c: char| c.is_ascii_uppercase())), "{}: a private _ff field", file.path);
+                        }
+                        Part::Text => {}
+                    }
+                }
+            }
+        }
     }
 
     #[test]

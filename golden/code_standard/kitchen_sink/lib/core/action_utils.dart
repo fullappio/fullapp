@@ -1,0 +1,131 @@
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '/core/lat_lng.dart';
+
+/// The keys of the TabBars the Tab Bar action moves (their Column, under the DefaultTabController), by widget id.
+final Map<String, GlobalKey> tabKeys = {};
+
+GlobalKey tabKey(String id) => tabKeys.putIfAbsent(id, () => GlobalKey());
+
+/// Tab Bar action: the TabBar's controller animates to the tab (the original's animateTo, 300 ms, ease).
+void animateTab(String id, int index) {
+  final context = tabKeys[id]?.currentContext;
+  if (context == null) return;
+  final controller = DefaultTabController.of(context);
+  controller.animateTo(index.clamp(0, controller.length - 1), duration: const Duration(milliseconds: 300), curve: Curves.ease);
+}
+
+/// Update Text Scaling Factor: the factor the app's text is scaled by (null: the device's).
+final ValueNotifier<double?> textScaleFactorNotifier = ValueNotifier(null);
+
+void setTextScaleFactorSetting(BuildContext context, double textScaleFactor) =>
+    textScaleFactorNotifier.value = textScaleFactor;
+
+void incrementTextScaleFactorSetting(BuildContext context, double incrementValue) =>
+    textScaleFactorNotifier.value = (textScaleFactorNotifier.value ??
+            MediaQuery.textScalerOf(context).scale(1.0)) +
+        incrementValue;
+
+/// A file the app holds in memory (an audio recording).
+class UploadedFile {
+  const UploadedFile({this.name, this.bytes});
+  final String? name;
+  final List<int>? bytes;
+}
+
+/// The last audio recording.
+UploadedFile? lastRecordedAudio;
+
+/// Downloads/saves a file from a URL (the original's downloadFile, on file_saver).
+Future downloadFile({
+  required String filename,
+  String? url,
+}) async {
+  if (url == null || url.isEmpty) {
+    throw 'No file/url to download';
+  }
+  final response = await http.get(Uri.parse(url));
+  final bytes = response.bodyBytes;
+  final dot = filename.lastIndexOf('.');
+  final baseFilename = dot > 0 ? filename.substring(0, dot) : filename;
+  final fileExtension = dot > 0 ? filename.substring(dot + 1) : '';
+  await FileSaver.instance.saveFile(
+    name: baseFilename,
+    bytes: bytes,
+    ext: fileExtension,
+    mimeType: MimeType.other,
+  );
+}
+
+/// The recorder of Start / Stop Audio Recording.
+AudioRecorder? appAudioRecorder;
+
+Future<void> startAudioRecording(
+  BuildContext context, {
+  required AudioRecorder audioRecorder,
+}) async {
+  if (await audioRecorder.hasPermission()) {
+    final String path;
+    final AudioEncoder encoder;
+    if (kIsWeb) {
+      // The web: the recorder keeps the audio in a blob.
+      path = '';
+      encoder = AudioEncoder.opus;
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      path = '${dir.path}/audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      encoder = AudioEncoder.aacLc;
+    }
+    await audioRecorder.start(
+      RecordConfig(encoder: encoder),
+      path: path,
+    );
+  } else {
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('You have not provided permission to record audio.')),
+    );
+  }
+}
+
+Future<void> stopAudioRecording({
+  required AudioRecorder? audioRecorder,
+  required String audioName,
+  required Function(String?, UploadedFile) onRecordingComplete,
+}) async {
+  if (audioRecorder == null) {
+    return;
+  }
+  final recordedPath = await audioRecorder.stop();
+  if (recordedPath == null) {
+    return;
+  }
+  final recordedFileBytes = UploadedFile(
+    name: '$audioName.m4a',
+    bytes: await XFile(recordedPath).readAsBytes(),
+  );
+  onRecordingComplete(recordedPath, recordedFileBytes);
+}
+
+/// Launch Map: the place in the device's maps app (Apple Maps on iOS, Google Maps elsewhere).
+Future launchMap({
+  LatLng? location,
+  String? address,
+  required String title,
+}) async {
+  final query = address ??
+      (location != null ? '${location.latitude},${location.longitude}' : title);
+  final isApple = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  final uri = isApple
+      ? Uri.https('maps.apple.com', '/', {'q': title, 'll': query})
+      : Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}

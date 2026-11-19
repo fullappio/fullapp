@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'app_state.dart';
+import 'core/util.dart';
+import 'pages/settings_language/settings_language.dart';
+import 'pages/user_player_media/user_player_media.dart';
+import 'pages/onboard01/onboard01.dart';
+import 'pages/user_vocals/user_vocals.dart';
+import 'pages/user_link_account/user_link_account.dart';
+import 'pages/onboard05/onboard05.dart';
+import 'pages/privacy_policy/privacy_policy.dart';
+import 'pages/user_clone/user_clone.dart';
+import 'pages/user_record_audio/user_record_audio.dart';
+import 'pages/settings_user/settings_user.dart';
+import 'pages/user_record_text/user_record_text.dart';
+import 'pages/user_record_video/user_record_video.dart';
+import 'pages/index/index.dart';
+import 'pages/onboard02/onboard02.dart';
+import 'pages/terms_of_use/terms_of_use.dart';
+import 'pages/settings_ticket/settings_ticket.dart';
+import 'pages/user_library/user_library.dart';
+import 'pages/settings_support/settings_support.dart';
+import 'pages/onboard00/onboard00.dart';
+import 'pages/onboard03/onboard03.dart';
+import 'pages/user_sign_account/user_sign_account.dart';
+import 'pages/user_upload/user_upload.dart';
+import 'pages/onboard04/onboard04.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppLocalizations.initialize();
+  await variableServices.initialize();
+  final appState = AppState();
+  await appState.initializePersistedState();
+  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));
+}
+
+class MyApp extends StatefulWidget {
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
+      valueListenable: AppLocalizations.localeNotifier,
+      builder: (context, locale, _) => MaterialApp(
+      locale: locale,
+      navigatorObservers: [routeObserver],
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeResolutionCallback: (device, supported) => AppLocalizations.parseLocale(AppLocalizations.resolveCode(device)),
+      localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      title: 'VocoStar',
+      themeMode: mode,
+      theme: ThemeData(brightness: Brightness.light),
+      darkTheme: ThemeData(brightness: Brightness.dark),
+      initialRoute: UserVocals.routeName,
+      routes: {
+        '/': (context) => NavBarPage(initialPage: 'UserVocals'),
+        SettingsLanguage.routeName: (context) => SettingsLanguage(),
+        UserPlayerMedia.routeName: (context) => UserPlayerMedia(),
+        Onboard01.routeName: (context) => Onboard01(),
+        UserVocals.routeName: (context) => NavBarPage(initialPage: 'UserVocals'),
+        UserLinkAccount.routeName: (context) => UserLinkAccount(),
+        Onboard05.routeName: (context) => Onboard05(),
+        PrivacyPolicy.routeName: (context) => PrivacyPolicy(),
+        UserClone.routeName: (context) => NavBarPage(initialPage: 'UserClone'),
+        UserRecordAudio.routeName: (context) => UserRecordAudio(),
+        SettingsUser.routeName: (context) => SettingsUser(),
+        UserRecordText.routeName: (context) => UserRecordText(),
+        UserRecordVideo.routeName: (context) => UserRecordVideo(),
+        Index.routeName: (context) => Index(),
+        Onboard02.routeName: (context) => Onboard02(),
+        TermsOfUse.routeName: (context) => TermsOfUse(),
+        SettingsTicket.routeName: (context) => SettingsTicket(),
+        UserLibrary.routeName: (context) => NavBarPage(initialPage: 'UserLibrary'),
+        SettingsSupport.routeName: (context) => SettingsSupport(),
+        Onboard00.routeName: (context) => Onboard00(),
+        Onboard03.routeName: (context) => Onboard03(),
+        UserSignAccount.routeName: (context) => UserSignAccount(),
+        UserUpload.routeName: (context) => UserUpload(),
+        Onboard04.routeName: (context) => Onboard04(),
+      },
+      ),
+      ),
+    );
+  }
+}
+
+class NavBarPage extends StatefulWidget {
+  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);
+  final String? initialPage;
+  final bool disableResizeToAvoidBottomInset;
+
+  @override
+  _NavBarPageState createState() => _NavBarPageState();
+}
+
+class _NavBarPageState extends State<NavBarPage> {
+  late String _currentPageName = widget.initialPage ?? 'UserClone';
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = {
+      'UserClone': UserClone(),
+      'UserVocals': UserVocals(),
+      'UserLibrary': UserLibrary(),
+    };
+    return Scaffold(
+      resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
+      body: tabs[_currentPageName],
+      bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? SafeArea(top: false, child: Container(
+        height: 77.0,
+        margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+        decoration: BoxDecoration(color: Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: Offset(0, -0.0))]),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserVocals'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserVocals' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.graphic_eq, size: 26.0, color: (_currentPageName == 'UserVocals' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserLibrary'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserLibrary' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.folder_rounded, size: 26.0, color: (_currentPageName == 'UserLibrary' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),
+        ]),
+      )) : null,
+    );
+  }
+}

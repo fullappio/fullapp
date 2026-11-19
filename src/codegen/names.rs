@@ -848,7 +848,8 @@ mod tests {
     /// table, its support folder in a path.
     fn names_in(text: &str) -> Vec<&'static str> {
         let n = Names::FLUTTERFLOW;
-        let skip = [n.page_suffix, n.page_file_suffix, n.component_suffix, n.component_file_suffix, n.support_dir];
+        // Suffixes and words the code says in many places (the generator writes `_ff`, `standard::finish` changes it).
+        let skip = [n.page_suffix, n.page_file_suffix, n.component_suffix, n.component_file_suffix, n.support_dir, n.private_prefix, n.persist_prefix, n.product];
         let mut found = vec![];
         for field in Names::FIELDS {
             let name = n.get(field).unwrap();
@@ -907,6 +908,61 @@ mod tests {
             }
         }
         assert!(unknown.is_empty(), "tokens that name no field of Names:\n{}", unknown.join("\n"));
+    }
+
+    /// A project made before the setting (no `export.code_style`) is exported in FlutterFlow's style.
+    #[test]
+    fn a_project_without_the_setting_is_flutterflow_style() {
+        let mut project = Project::blank("Old");
+        project.settings.remove(CodeStyle::SETTING);
+        let json = serde_json::to_string(&project).unwrap();
+        assert!(!json.contains(CodeStyle::SETTING));
+        let opened = crate::model::project_from_json(&json).unwrap();
+        assert_eq!(CodeStyle::of(&opened), CodeStyle::FlutterFlow);
+        assert_eq!(Names::of(&opened), &Names::FLUTTERFLOW);
+        let mut standard = opened.clone();
+        CodeStyle::Standard.set(&mut standard);
+        let reopened = crate::model::project_from_json(&serde_json::to_string(&standard).unwrap()).unwrap();
+        assert_eq!(Names::of(&reopened), &Names::STANDARD);
+        // The editor's combo box writes the label; FlutterFlow's leaves no setting.
+        CodeStyle::FlutterFlow.set(&mut standard);
+        assert!(!standard.settings.contains_key(CodeStyle::SETTING));
+    }
+
+    /// The standard names say no FlutterFlow name and are all different.
+    #[test]
+    fn standard_names_are_standard() {
+        let n = Names::STANDARD;
+        let mut seen = std::collections::HashMap::new();
+        for field in Names::FIELDS {
+            let name = n.get(field).unwrap();
+            assert!(!name.starts_with("FF") && !name.starts_with("ff") && !name.starts_with("_ff") && !name.contains("FlutterFlow") && !name.contains("flutter_flow"), "{field}: {name}");
+            if name.is_empty() { continue; }
+            if let Some(other) = seen.insert(name, field) { panic!("{field} and {other} are both {name}"); }
+        }
+        assert!(n.is_standard() && !Names::FLUTTERFLOW.is_standard());
+    }
+
+    /// Without a suffix, a page or component named like a Flutter class keeps FlutterFlow's.
+    #[test]
+    fn standard_pages_and_components_are_named_without_widget() {
+        let n = Names::STANDARD;
+        assert_eq!(n.page_class("home page"), "HomePage");
+        assert_eq!(n.page_path("Home Page"), "pages/home_page/home_page.dart");
+        assert_eq!(n.component_class("Price Tag"), "PriceTag");
+        assert_eq!(n.component_path("PriceTag"), "components/price_tag.dart");
+        for (name, class, path) in [("Card", "CardWidget", "components/card_widget.dart"), ("header", "HeaderWidget", "components/header_widget.dart"), ("Timer", "TimerWidget", "components/timer_widget.dart"), ("App State", "AppStateWidget", "components/app_state_widget.dart")] {
+            assert_eq!((n.component_class(name).as_str(), n.component_path(name).as_str()), (class, path));
+        }
+        assert_eq!(n.page_class("Scaffold"), "ScaffoldWidget");
+        assert_eq!(n.page_path("Scaffold"), "pages/scaffold/scaffold_widget.dart");
+    }
+
+    #[test]
+    fn style_tokens_keep_their_style_only() {
+        let text = "// «flutterflow:FlutterFlow's»«standard:The» «product» proxy «flutterflow:(flutterflow_ui)»« français »";
+        assert_eq!(Names::FLUTTERFLOW.apply(text), "// FlutterFlow's FlutterFlow proxy (flutterflow_ui)« français »");
+        assert_eq!(Names::STANDARD.apply(text), "// The FullApp proxy « français »");
     }
 
     #[test]

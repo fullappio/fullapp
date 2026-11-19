@@ -1,0 +1,63 @@
+name: online_actions
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cloud_firestore: 6.10.2
+  cloud_functions: 6.5.1
+  fetch_client: 1.1.2
+  file_saver: 0.2.14
+  firebase_analytics: 12.6.1
+  firebase_auth: 6.7.1
+  firebase_core: 4.15.2
+  firebase_messaging: 16.7.1
+  firebase_storage: 13.6.1
+  flutter_app_badger: 1.5.0
+  flutter_braintree:
+    git:
+      url: https://github.com/adlyyy4/flutter-braintree.git
+      ref: e7a543415b100be98b4ac19c964e6d29b69e5464
+  flutter_stripe: 11.5.0
+  flutterflow_colorpicker:
+    git:
+      url: https://github.com/FlutterFlow/flutterflow_colorpicker.git
+      ref: v0.0.1+1
+  google_fonts: 6.3.3
+  google_generative_ai: 0.4.7
+  google_maps_flutter: 2.12.2
+  google_mobile_ads: 8.0.0
+  http: ^1.2.2
+  image_picker: 1.1.2
+  intl: any
+  just_audio: 0.10.4
+  path_provider: 2.1.4
+  provider: 6.1.5
+  purchases_flutter: 10.2.3
+  razorpay_flutter: 1.4.0
+  record: 6.0.0
+  share_plus: ^10.0.2
+  shared_preferences: 2.5.3
+  signature: 5.4.0
+  sqflite: 2.3.3+1
+  supabase_flutter: ^2.0.0
+  text_search: 1.0.1
+  tutorial_coach_mark: 1.2.11
+  url_launcher: 6.3.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true
+  assets:
+    - assets/database.db
