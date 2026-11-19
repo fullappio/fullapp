@@ -685,7 +685,11 @@ impl<'a> Lower<'a> {
     fn ignored(&mut self, a: &Arg, kind: Kind) {
         match a.name.as_str() {
             "key" | "textDirection" | "heroTag" => {}
-            "mainAxisSize" | "shrinkWrap" => {}
+            "mainAxisSize" | "shrinkWrap" => {
+                if matches!(&a.value.kind, ExprKind::Name(n) if n.ends_with(".min")) || matches!(a.value.kind, ExprKind::Bool(true)) {
+                    self.warn(a.pos, format!("{kind:?}: {} isn't kept (the builder sizes it as its children and its own width / height settings)", a.name));
+                }
+            }
             other => self.warn(a.pos, format!("{kind:?}: {other} isn't kept (the builder has no such setting)")),
         }
     }
@@ -1193,10 +1197,11 @@ impl<'a> Lower<'a> {
                     },
                 },
                 ("SingleChildScrollView", "scrollDirection") => {}
-                ("SingleChildScrollView", "physics") => {
-                    let v = self.value(&a.value);
-                    set_arg(&mut w, "physics", v);
-                }
+                ("SingleChildScrollView", "physics") => match scroll_physics(&a.value) {
+                    Some(ph) => set_arg(&mut w, "physics", s(at, &ph)),
+                    None => self.error(at, "physics is BouncingScrollPhysics(), ClampingScrollPhysics(), NeverScrollableScrollPhysics() or AlwaysScrollableScrollPhysics()"),
+                },
+                ("SingleChildScrollView", "primary" | "reverse") => self.warn(a.pos, format!("SingleChildScrollView: {} isn't kept", a.name)),
                 ("GestureDetector", cb) | ("InkWell", cb) if callback_trigger(Kind::Container, cb).is_some() => {
                     if let ExprKind::Closure(f) = &a.value.kind {
                         let k = kind.unwrap_or(Kind::Container);
@@ -2261,20 +2266,38 @@ impl<'a> Lower<'a> {
         let kind = if c.name.starts_with("GridView") { Kind::GridView } else { Kind::ListView };
         let mut out = Call::new(&format!("{kind:?}"), c.pos);
         let mut flows = vec![];
+        let mut fields = serde_json::Map::new();
         for a in c.args {
+            let at = a.value.pos;
             match a.name.as_str() {
                 "scrollDirection" => match &a.value.kind {
-                    ExprKind::Name(n) if n == "Axis.horizontal" => set_arg(&mut out, "inspector", json_expr(a.value.pos, &json!({ "widget_fields": { "scrollDirection": { "ty": "String", "value": "horizontal", "variable": null } } }))),
+                    ExprKind::Name(n) if n == "Axis.horizontal" => {
+                        fields.insert("scrollDirection".into(), json!({ "ty": "String", "value": "horizontal", "variable": null }));
+                    }
                     ExprKind::Name(n) if n == "Axis.vertical" => {}
-                    _ => self.error(a.value.pos, "scrollDirection is Axis.vertical or Axis.horizontal"),
+                    _ => self.error(at, "scrollDirection is Axis.vertical or Axis.horizontal"),
                 },
-                "physics" => {}
+                "reverse" | "shrinkWrap" | "primary" => match &a.value.kind {
+                    ExprKind::Bool(b) => {
+                        fields.insert(a.name.clone(), json!({ "ty": "Boolean", "value": b.to_string(), "variable": null }));
+                    }
+                    _ => self.error(at, format!("{} is true or false", a.name)),
+                },
+                "physics" => match scroll_physics(&a.value) {
+                    Some(ph) => {
+                        fields.insert("physics".into(), json!({ "ty": "String", "value": ph, "variable": null }));
+                    }
+                    None => self.error(at, "physics is NeverScrollableScrollPhysics(), BouncingScrollPhysics(), ClampingScrollPhysics() or AlwaysScrollableScrollPhysics()"),
+                },
                 "padding" => {
                     let v = self.value(&a.value);
                     set_arg(&mut out, "padding", v);
                 }
                 _ => self.kind_arg(kind, a, &mut out, &mut flows),
             }
+        }
+        if !fields.is_empty() {
+            set_arg(&mut out, "inspector", json_expr(c.pos, &json!({ "widget_fields": Value::Object(fields) })));
         }
         self.add_flows(&mut out, flows);
         Some(out)
@@ -2323,6 +2346,10 @@ impl<'a> Lower<'a> {
         for a in c.args {
             match a.name.as_str() {
                 "mainAxisSize" if matches!(kind, Kind::Column | Kind::Row) => {}
+                "physics" if matches!(kind, Kind::Column | Kind::Row) => match scroll_physics(&a.value) {
+                    Some(ph) => set_arg(&mut out, "physics", s(a.value.pos, &ph)),
+                    None => self.kind_arg(kind, a, &mut out, &mut flows),
+                },
                 "spacing" | "runSpacing" => {
                     let v = self.value(&a.value);
                     out.args.push(Arg { value: v, ..a });
@@ -2944,6 +2971,16 @@ fn alignment_name(e: &Expr) -> Option<&'static str> {
     const NAMES: [[&str; 3]; 3] = [["topStart", "topCenter", "topEnd"], ["centerStart", "center", "centerEnd"], ["bottomStart", "bottomCenter", "bottomEnd"]];
     let i = |v: f64| if v < -0.5 { Some(0) } else if v.abs() < 1e-9 { Some(1) } else if v > 0.5 { Some(2) } else { None };
     Some(NAMES[i(y)?][i(x)?])
+}
+
+/// `const BouncingScrollPhysics()`, `NeverScrollableScrollPhysics()`: the physics' class name.
+fn scroll_physics(e: &Expr) -> Option<String> {
+    let name = match &e.kind {
+        ExprKind::Call(c) if c.args.is_empty() && c.positional.is_empty() && c.target.is_none() => c.name.clone(),
+        ExprKind::Name(n) | ExprKind::Str(n) => n.clone(),
+        _ => return None,
+    };
+    ["BouncingScrollPhysics", "ClampingScrollPhysics", "NeverScrollableScrollPhysics", "AlwaysScrollableScrollPhysics"].contains(&name.as_str()).then_some(name)
 }
 
 /// What a Flutter widget the builder doesn't have is, instead.
