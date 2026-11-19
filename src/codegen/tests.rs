@@ -448,7 +448,7 @@ fn exported_code_uses_the_official_lints() {
 
 /// The final search of PLAN_CODE_PROPRE.md phase 6: the code exported for the 11 test projects (golden/projects and
 /// the three built-in ones: every file of `all_files`, paths included) names no `FF…`, `ff…`, `FlutterFlow…`,
-/// `flutter_flow…`, `FlowCraft` nor `flowcraft`, but in the justified exceptions below (written in the plan, « Ce qui
+/// `flutter_flow…` nor the product's earlier name (crate::brand), but in the justified exceptions below (written in the plan, « Ce qui
 /// garde le nom FlutterFlow, volontairement »).
 #[test]
 fn the_exported_code_has_no_earlier_name() {
