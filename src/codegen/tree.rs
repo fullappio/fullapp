@@ -54,6 +54,10 @@ pub(crate) struct Gen<'a> {
     /// The numbered outputs of the flow being written (crate::actions::numbered_outputs), keyed by the call's address;
     /// None outside a flow.
     pub(crate) output_names: Option<std::collections::HashMap<usize, String>>,
+    /// Set while a page's or component's file is written in the standard style: each widget's code starts with a
+    /// mark, `/*@node <id>*/`, which crate::codegen::widget_rules reads (to cut a big build into named widgets) and
+    /// takes out.
+    pub(crate) mark_nodes: bool,
 }
 
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
@@ -75,13 +79,14 @@ impl<'a> Gen<'a> {
             component: None,
             in_action_block: false,
             output_names: None,
+            mark_nodes: false,
         }
     }
 
     /// A generator of its own for a part of this one's code (a callback's body): the same page or component, action
     /// block and flow.
     pub(crate) fn child(&self) -> Gen<'a> {
-        Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), ..Gen::new(self.project) }
+        Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), mark_nodes: self.mark_nodes, ..Gen::new(self.project) }
     }
 
     /// Whether the code is written in the standard style (PLAN_CODE_PROPRE.md phase 4): the test of a code shape that
@@ -241,6 +246,9 @@ impl<'a> Gen<'a> {
             let wrapper = if n.props.flexible { "Flexible" } else { "Expanded" };
             self.line(ind, &format!("{wrapper}(flex: {}, child:", self.integer(&n.props, "flex", n.props.flex)));
             ind += 1;
+        }
+        if self.mark_nodes {
+            self.line(ind, &format!("/*@node {}*/", n.id));
         }
         if let Some(query) = &n.inspector.backend {
             let values = crate::inspector_export::query_values(query, self.project);

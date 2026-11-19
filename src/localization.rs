@@ -515,7 +515,7 @@ fn remove_variables(text: &str) -> String {
 }
 
 /// The Latin letters of a text without their accents (« Réservé » → « Reserve »); other letters are dropped.
-fn fold_accents(text: &str) -> String {
+pub(crate) fn fold_accents(text: &str) -> String {
     text.chars().map(|c| match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a', 'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' => 'A', 'ç' => 'c', 'Ç' => 'C',
         'è' | 'é' | 'ê' | 'ë' => 'e', 'È' | 'É' | 'Ê' | 'Ë' => 'E', 'ì' | 'í' | 'î' | 'ï' => 'i', 'Ì' | 'Í' | 'Î' | 'Ï' => 'I',

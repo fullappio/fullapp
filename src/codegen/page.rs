@@ -8,7 +8,10 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     file.text = drop_unused_values(file.text);
     let n = Names::of(project);
     // The widget code rules of the standard style (lot 4i, crate::codegen::widget_rules).
-    if n.is_standard() { file.text = super::widget_rules::apply(project, &n.page_class(&page.name), file.text); }
+    if n.is_standard() {
+        let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
+        file.text = super::widget_rules::apply(project, &n.page_class(&page.name), &page.root, &state, file.text);
+    }
     file
 }
 
@@ -28,6 +31,7 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
 
 pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     let mut g = Gen { page: Some(page.id), ..Gen::new(project) };
+    g.mark_nodes = g.standard();
     let n = g.names;
     let class = n.page_class(&page.name);
     let body_start = g.out.len();
@@ -183,12 +187,16 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c);
     file.text = drop_unused_values(file.text);
     let n = Names::of(project);
-    if n.is_standard() { file.text = super::widget_rules::apply(project, &n.component_class(&c.name), file.text); }
+    if n.is_standard() {
+        let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
+        file.text = super::widget_rules::apply(project, &n.component_class(&c.name), &c.root, &state, file.text);
+    }
     file
 }
 
 pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile {
     let mut g = Gen { component: Some(c.id), ..Gen::new(project) };
+    g.mark_nodes = g.standard();
     g.node(&c.root, 2);
     let n = g.names;
     let class = n.component_class(&c.name);

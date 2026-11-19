@@ -103,10 +103,15 @@ fn bare_identifiers(src: &str) -> HashSet<String> {
     out
 }
 
-/// Where the build method of `src` is: from the start of its body (after `{\n`) to its closing `}`.
-fn build_body(src: &str) -> Option<std::ops::Range<usize>> {
-    let head = "  Widget build(BuildContext context) {\n";
-    let start = src.find(head)? + head.len();
+/// Where the build methods of `src` are (`build`, and the `_buildX(context)` of a build cut in parts, lot 4i): from
+/// the start of each body (after `{\n`) to its closing `}`.
+fn build_bodies(src: &str) -> Vec<std::ops::Range<usize>> {
+    let head = regex::Regex::new(r"(?m)^  Widget (build|_build\w+)\(BuildContext context\) \{\n").unwrap();
+    head.find_iter(src).filter_map(|m| build_body(src, m.end())).collect()
+}
+
+/// The body of the build method whose body starts at `start`, to its closing `}`.
+fn build_body(src: &str, start: usize) -> Option<std::ops::Range<usize>> {
     let mut depth = 1usize;
     for (range, part) in parts(src) {
         if part != Part::Code || range.end <= start { continue; }
@@ -140,10 +145,19 @@ fn is_write(src: &str, at: usize) -> bool {
 /// (`final count = context.select<AppState, int>((s) => s.count);`, read as `count` below), each write through
 /// `context.read<AppState>()`.
 fn select_in_build(names: &Names, types: &HashMap<String, String>, src: &str) -> String {
-    let Some(body) = build_body(src) else { return src.to_string() };
+    let taken = bare_identifiers(src);
+    let mut out = src.to_string();
+    // From the last build to the first: the ranges before stay where they are.
+    for body in build_bodies(src).into_iter().rev() {
+        out = select_in_body(names, types, &taken, &out, body);
+    }
+    out
+}
+
+/// `select_in_build` for the build whose body is `body`.
+fn select_in_body(names: &Names, types: &HashMap<String, String>, taken: &HashSet<String>, src: &str, body: std::ops::Range<usize>) -> String {
     let call = format!("{}()", names.app_state);
     if !src[body.clone()].contains(&call) { return src.to_string(); }
-    let taken = bare_identifiers(src);
     let read = format!("context.read<{}>()", names.app_state);
     // The value each read names, in the order of their first read, and the local that holds it.
     let mut locals: BTreeMap<String, String> = BTreeMap::new();
