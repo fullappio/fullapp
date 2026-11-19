@@ -622,7 +622,7 @@ class _AppMediaPlayerState extends State<AppMediaPlayer>
         w,
         h,
         child: SpinKitRipple(
-          color: AppTheme.of(context).tertiary,
+          color: context.appColors.tertiary,
           size: 50,
         ),
       );
@@ -728,7 +728,7 @@ class _AppMediaPlayerState extends State<AppMediaPlayer>
               Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: SpinKitRipple(
-                  color: AppTheme.of(context).tertiary,
+                  color: context.appColors.tertiary,
                   size: 40,
                 ),
               ),

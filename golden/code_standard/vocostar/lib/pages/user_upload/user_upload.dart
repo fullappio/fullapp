@@ -1,11 +1,10 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserUpload extends StatefulWidget {
   const UserUpload({super.key, this.mediaPath, this.vocalType, this.mediaType, this.vocalID, this.language, this.mediaCredit});
@@ -56,8 +55,6 @@ class _UserUploadState extends State<UserUpload> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -65,11 +62,11 @@ class _UserUploadState extends State<UserUpload> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -85,16 +82,16 @@ class _UserUploadState extends State<UserUpload> {
           children: <Widget>[
             HeaderWidget(clean: true, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 50.0, 20.0, 0.0), child:
-              Text(AppLocalizations.of(context).getText('txt_12c5c05b26c0867e', fallback: 'AI Processing', variables: {}),
+              Text(AppLocalizations.of(context)!.aiProcessing,
                 textAlign: TextAlign.center,
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 24.0),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 24.0),
               ),
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 50.0, 0.0, 0.0), child:
               Lottie.asset('assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
             ),
-            Text(AppLocalizations.of(context).getText('txt_82c9d9d1daf3793c', fallback: 'The time depends on your internet speed', variables: {}),
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 14.0),
+            Text(AppLocalizations.of(context)!.theTimeDependsOn,
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 14.0),
             ),
             Flexible(flex: 1, child:
               Container(
@@ -104,7 +101,7 @@ class _UserUploadState extends State<UserUpload> {
                 padding: EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
                 alignment: AlignmentDirectional(-1.0, -1.0),
                 child:
-                  LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).secondaryBackground, barRadius: Radius.circular(15.0), padding: EdgeInsets.zero),
+                  LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: context.appColors.secondaryBackground, barRadius: Radius.circular(15.0), padding: EdgeInsets.zero),
               ),
             ),
           ],

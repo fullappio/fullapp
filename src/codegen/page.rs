@@ -83,7 +83,10 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
         t.push_str(&lg.out);
         t.push_str("    });\n  }\n\n");
     }
-    t.push_str(&format!("  @override\n  Widget build(BuildContext context) {{\n    context.watch<{}>();\n\n    return ", n.app_state));
+    // The standard style rebuilds the page on the app state values it reads (`context.select`, lot 4b:
+    // `standard::finish`), not on the whole state.
+    let watch = if n.is_standard() { String::new() } else { format!("    context.watch<{}>();\n\n", n.app_state) };
+    t.push_str(&format!("  @override\n  Widget build(BuildContext context) {{\n{watch}    return "));
     let opacity = crate::opacity::dart_open(&page.opacity, project);
     if let Some(open) = &opacity { t.push_str(open); t.push('\n'); }
     t.push_str("GestureDetector(\n");

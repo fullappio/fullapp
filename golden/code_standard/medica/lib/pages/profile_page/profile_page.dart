@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
@@ -13,6 +12,7 @@ import '/pages/doctors_page/doctors_page.dart';
 import '/pages/appointments_page/appointments_page.dart';
 import '/pages/health_record_page/health_record_page.dart';
 import '/pages/messages_page/messages_page.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -59,7 +59,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final patientName = context.select<AppState, String>((s) => s.patientName);
+    final emailNotifications = context.select<AppState, bool>((s) => s.emailNotifications);
 
     return GestureDetector(
       onTap: () {
@@ -109,8 +110,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(14.0, 0.0, 0.0, 5.0), child:
-                      Text(AppLocalizations.of(context).getText('txt_d3452dd9fa08061e', fallback: 'VOTRE ESPACE', variables: {}),
-                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
+                      Text(AppLocalizations.of(context)!.votreEspace,
+                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Column(
@@ -138,8 +139,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: <Widget>[
                                   Icon(Icons.space_dashboard_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.accueil,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -166,8 +167,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: <Widget>[
                                   Icon(Icons.search_rounded, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_64c2fc1ad97325d7', fallback: 'Trouver un médecin', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.trouverUnMedecin,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -194,8 +195,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: <Widget>[
                                   Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.mesRendezVous,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -222,8 +223,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: <Widget>[
                                   Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_a6ec1011a988841a', fallback: 'Dossier médical', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.dossierMedical,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -250,8 +251,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: <Widget>[
                                   Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_bdeedc1c60306b35', fallback: 'Messages', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.messages,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                   Container(
@@ -262,8 +263,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     padding: EdgeInsets.all(4.0),
                                     alignment: AlignmentDirectional(-1.0, -1.0),
                                     child:
-                                      Text(AppLocalizations.of(context).getText('txt_af63ac4c86019afc', fallback: '1', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.text1,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
                                       ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -299,8 +300,8 @@ class _ProfilePageState extends State<ProfilePage> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
                               Icon(Icons.settings_outlined, color: Color(0xFF7B8882), size: 20.0),
-                              Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                              Text(AppLocalizations.of(context)!.monProfil,
+                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                               ),
                             ].divide(SizedBox(width: 12.0)),
                           ),
@@ -323,8 +324,8 @@ class _ProfilePageState extends State<ProfilePage> {
                           child:
                             Icon(Icons.favorite_border_rounded, color: Color(0xFF245C49), size: 22.0),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_10096c05bd266a4c', fallback: 'Prenez soin de vous.', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
+                        Text(AppLocalizations.of(context)!.prenezSoinDeVous,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
                         ),
                       ].divide(SizedBox(width: 7.0)),
                     ),
@@ -351,8 +352,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_3b2b8e62d458bc42', fallback: 'Mon espace santé', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                          Text(AppLocalizations.of(context)!.monEspaceSante,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                           ),
                           Spacer(flex: 1),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
@@ -369,27 +370,29 @@ class _ProfilePageState extends State<ProfilePage> {
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
                                   Icon(Icons.place_outlined, color: Color(0xFF7B8882), size: 17.0),
-                                  Text(AppLocalizations.of(context).getText('txt_1c20bf2f3b78a59f', fallback: 'Paris, France', variables: {}),
-                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                  Text(AppLocalizations.of(context)!.parisFrance,
+                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                   ),
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                  content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -446,14 +449,14 @@ class _ProfilePageState extends State<ProfilePage> {
                                             mainAxisAlignment: MainAxisAlignment.start,
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: <Widget>[
-                                              Text(AppLocalizations.of(context).getText('txt_17a2823716d3ca75', fallback: 'VOTRE COMPTE', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.votreCompte,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.monProfil,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_1a8087cad97a3671', fallback: 'Un espace qui vous ressemble.', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                              Text(AppLocalizations.of(context)!.unEspaceQuiVous,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                               ),
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
@@ -503,11 +506,11 @@ class _ProfilePageState extends State<ProfilePage> {
                                               mainAxisAlignment: MainAxisAlignment.start,
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
-                                                Text(AppLocalizations.of(context).getText('txt_ebb5b16c3f2c8201', fallback: '${AppState().patientName}', variables: {'patientName': (AppState().patientName).toString()}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 22.0, fontWeight: FontWeight.w600),
+                                                Text(AppLocalizations.of(context)!.patientName(patientName.toString()),
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 22.0, fontWeight: FontWeight.w600),
                                                 ),
-                                                Text(AppLocalizations.of(context).getText('txt_91476196c491bcb7', fallback: 'Compte patient · Démonstration', variables: {}),
-                                                  style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                                Text(AppLocalizations.of(context)!.comptePatientDemonstration,
+                                                  style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                                 ),
                                               ].divide(SizedBox(height: 7.0)),
                                             ),
@@ -525,60 +528,57 @@ class _ProfilePageState extends State<ProfilePage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_0aeb4f17734316a6', fallback: 'Informations personnelles', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.informationsPersonnelles,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
                                             ),
                                           ].divide(SizedBox(width: 8.0)),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_1a69cb787cf9642a', fallback: 'Nom et prénom', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.nomEtPrenom,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
                                         ),
                                         Container(width: double.infinity, height: 52.0, child:
                                           custom_widgets.DemoField(width: double.infinity, height: 52.0, field: 'patientName', hint: 'Votre nom'),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_de351933349ba8d7', fallback: 'Adresse e-mail', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.adresseEMail,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
                                         ),
                                         Container(width: double.infinity, height: 52.0, child:
                                           custom_widgets.DemoField(width: double.infinity, height: 52.0, field: 'patientEmail', hint: 'Votre adresse e-mail'),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_48dba5acac51701b', fallback: 'Téléphone', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.telephone,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
                                         ),
                                         Container(width: double.infinity, height: 52.0, child:
                                           custom_widgets.DemoField(width: double.infinity, height: 52.0, field: 'patientPhone', hint: 'Votre numéro de téléphone'),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_ddc7ef330df1b301', fallback: 'Date de naissance', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.dateDeNaissance,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0, fontWeight: FontWeight.w600),
                                         ),
                                         Container(width: double.infinity, height: 52.0, child:
                                           custom_widgets.DemoField(width: double.infinity, height: 52.0, field: 'patientBirth', hint: 'JJ/MM/AAAA'),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             ScaffoldMessenger.of(context).hideCurrentSnackBar();
                                             ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text(AppLocalizations.of(context).getText('txt_8bf853260f3262f5', fallback: 'Vos informations sont enregistrées sur cet appareil.', variables: {})), duration: Duration(milliseconds: 3000)),
+                                              SnackBar(content: Text(AppLocalizations.of(context)!.vosInformationsSontEnregistrees), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_6ab101b8a594b88d', fallback: 'Enregistrer mes informations', variables: {}),
-                                          icon: Icon(Icons.check_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
-                                        Text(AppLocalizations.of(context).getText('txt_ab3c96ad1f395104', fallback: 'Les modifications sont mémorisées automatiquement dans ce navigateur.', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+                                          icon: Icon(Icons.check_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.enregistrerMesInformations, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
+                                        Text(AppLocalizations.of(context)!.lesModificationsSontMemorisees,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
                                         ),
                                       ].divide(SizedBox(height: 16.0)),
                                     ),
@@ -608,8 +608,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_d77d1761db9a0829', fallback: 'Préférences', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.preferences,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                                   ),
                                                 ].divide(SizedBox(height: 5.0)),
                                               ),
@@ -627,59 +627,55 @@ class _ProfilePageState extends State<ProfilePage> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: <Widget>[
-                                                  Text(AppLocalizations.of(context).getText('txt_4867225aff6d78b6', fallback: 'Rappels par e-mail', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
+                                                  Text(AppLocalizations.of(context)!.rappelsParEMail,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 14.0, fontWeight: FontWeight.w600),
                                                   ),
-                                                  Text(AppLocalizations.of(context).getText('txt_eb4054b5ad2fd95d', fallback: 'Préférence locale · aucun e-mail envoyé', variables: {}),
-                                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+                                                  Text(AppLocalizations.of(context)!.preferenceLocaleAucunE,
+                                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
                                                   ),
                                                 ].divide(SizedBox(height: 6.0)),
                                               ),
                                             ),
-                                            if (AppState().emailNotifications)
-                                            FullButton(
+                                            if (emailNotifications)
+                                            SizedBox(height: 44.0, child: ElevatedButton(
                                               onPressed: () async {
-                                                AppState().emailNotifications = false;
+                                                final appState = context.read<AppState>();
+                                                appState.emailNotifications = false;
                                                 safeSetState(() {});
                                               },
-                                              text: AppLocalizations.of(context).getText('txt_cf740e91a99199c9', fallback: 'Activés', variables: {}),
-                                              options: FullButtonOptions(
-                                                iconPadding: EdgeInsets.all(0.0),
-                                                height: 44.0,
-                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                color: Color(0xFFFFFFFF),
-                                                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Color(0xFFFFFFFF),
+                                                foregroundColor: Color(0xFF245C49),
                                                 elevation: 0.0,
-                                                borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                borderRadius: BorderRadius.circular(10.0),
+                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                               ),
-                                            ),
-                                            if (functions.differentValue(AppState().emailNotifications, 'true'))
-                                            FullButton(
+                                              child: Text(AppLocalizations.of(context)!.actives, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                            )),
+                                            if (functions.differentValue(emailNotifications, 'true'))
+                                            SizedBox(height: 44.0, child: ElevatedButton(
                                               onPressed: () async {
-                                                AppState().emailNotifications = true;
+                                                final appState = context.read<AppState>();
+                                                appState.emailNotifications = true;
                                                 safeSetState(() {});
                                               },
-                                              text: AppLocalizations.of(context).getText('txt_09389c05106870e8', fallback: 'Désactivés', variables: {}),
-                                              options: FullButtonOptions(
-                                                iconPadding: EdgeInsets.all(0.0),
-                                                height: 44.0,
-                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                color: Color(0xFFFFFFFF),
-                                                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Color(0xFFFFFFFF),
+                                                foregroundColor: Color(0xFF245C49),
                                                 elevation: 0.0,
-                                                borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                borderRadius: BorderRadius.circular(10.0),
+                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                               ),
-                                            ),
+                                              child: Text(AppLocalizations.of(context)!.desactives, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                            )),
                                           ].divide(SizedBox(width: 14.0)),
                                         ),
                                         Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
-                                        Text(AppLocalizations.of(context).getText('txt_4c2b8e6ca248fa2d', fallback: 'À propos de cette application', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 15.0, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.aProposDeCette,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 15.0, fontWeight: FontWeight.w600),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_691dc7cefcc8d839', fallback: 'médica est une démonstration d’espace patient. Les praticiens et les données sont fictifs. Aucun service médical, stockage sécurisé de données de santé ou système de rendez-vous réel n’est connecté.', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                        Text(AppLocalizations.of(context)!.medicaEstUneDemonstration,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                         ),
                                       ].divide(SizedBox(height: 20.0)),
                                     ),
@@ -731,8 +727,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.home_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.accueil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -759,8 +755,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.search_rounded, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a9c9e2f5edf08684', fallback: 'Médecins', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.medecins,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -787,8 +783,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.calendar_today_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a062b219ff0c8b6f', fallback: 'RDV', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.rdv,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -815,8 +811,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_2f697540e39c2b0a', fallback: 'Dossier', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.dossier,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -843,8 +839,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.person_outline_rounded, color: Color(0xFF245C49), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a02d94fa5282edbf', fallback: 'Profil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.profil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
                                       ),
                                       ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0_5cd7e4f0e4fbe494.jpg',
                                         width: 300.0,

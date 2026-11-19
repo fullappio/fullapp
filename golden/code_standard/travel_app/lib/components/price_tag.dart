@@ -34,14 +34,14 @@ class _PriceTagState extends State<PriceTag> {
     return
     Container(
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
         borderRadius: BorderRadius.circular(8.0),
       ),
       padding: EdgeInsetsDirectional.fromSTEB(10.0, 6.0, 10.0, 6.0),
       alignment: AlignmentDirectional(0.0, 0.0),
       child:
         Text('\$99',
-          style: AppTheme.of(context).labelLarge.override(color: AppTheme.of(context).secondaryText),
+          style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
         ),
     );
   }

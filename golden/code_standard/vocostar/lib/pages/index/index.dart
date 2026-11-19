@@ -1,11 +1,9 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 /// Home
 class Index extends StatefulWidget {
@@ -51,8 +49,6 @@ class _IndexState extends State<Index> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -64,7 +60,7 @@ class _IndexState extends State<Index> {
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0x00010000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -101,11 +97,11 @@ class _IndexState extends State<Index> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_bf3f8a57f63f997f', fallback: 'YOUR VOICE UNLIMITED', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 36.0, fontWeight: FontWeight.w600),
+                          Text(AppLocalizations.of(context)!.yourVoiceUnlimited,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 36.0, fontWeight: FontWeight.w600),
                           ),
-                          Text(AppLocalizations.of(context).getText('txt_7328861264685b69', fallback: 'Transform your voice into any celebrity or character. Clone it. Generate HD content. In seconds.', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 18.0),
+                          Text(AppLocalizations.of(context)!.transformYourVoiceInto,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF989898), fontSize: 18.0),
                           ),
                         ].divide(SizedBox(height: 7.0)),
                       ),
@@ -120,34 +116,30 @@ class _IndexState extends State<Index> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                      FullButton(
+                      SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_15361efa1eef6aee', fallback: 'Get Started', variables: {}),
-                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: double.infinity,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).tertiary,
-                          textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.tertiary,
+                          foregroundColor: context.appColors.alternate,
                           elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                         ),
-                      ),
+                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
+                        label: Text(AppLocalizations.of(context)!.getStarted, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
+                      )),
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Text(AppLocalizations.of(context).getText('txt_205b3e04ad286caa', fallback: 'Already have an account?', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF989898)),
+                        Text(AppLocalizations.of(context)!.alreadyHaveAnAccount,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF989898)),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_ca974356724f8230', fallback: 'Log In', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontWeight: FontWeight.w600),
+                        Text(AppLocalizations.of(context)!.logIn,
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontWeight: FontWeight.w600),
                         ),
                       ].divide(SizedBox(width: 10.0)),
                     ),

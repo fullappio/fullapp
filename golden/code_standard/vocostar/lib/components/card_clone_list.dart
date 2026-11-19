@@ -1,6 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class CardCloneList extends StatefulWidget {
@@ -46,7 +47,7 @@ class _CardCloneListState extends State<CardCloneList> {
       width: double.infinity,
       height: 90.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).primaryBackground,
+        color: context.appColors.primaryBackground,
         borderRadius: BorderRadius.circular(10.0),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
@@ -72,7 +73,7 @@ class _CardCloneListState extends State<CardCloneList> {
                       width: 90.0,
                       height: 90.0,
                       decoration: BoxDecoration(
-                        color: AppTheme.of(context).secondaryBackground,
+                        color: context.appColors.secondaryBackground,
                         borderRadius: BorderRadius.circular(10.0),
                       ),
                       alignment: AlignmentDirectional(-1.0, -1.0),
@@ -101,9 +102,9 @@ class _CardCloneListState extends State<CardCloneList> {
                       Expanded(flex: 1, child:
                         Container(
                           decoration: BoxDecoration(
-                            color: AppTheme.of(context).secondaryBackground,
+                            color: context.appColors.secondaryBackground,
                             borderRadius: BorderRadius.circular(10.0),
-                            border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 1.0)),
+                            border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 1.0)),
                           ),
                           alignment: AlignmentDirectional(-1.0, -1.0),
                           child:
@@ -120,19 +121,19 @@ class _CardCloneListState extends State<CardCloneList> {
                                     children: <Widget>[
                                       Flexible(flex: 1, child:
                                         Text((widget.name ?? ''),
-                                          style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 15.0, fontWeight: FontWeight.w600),
+                                          style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 15.0, fontWeight: FontWeight.w600),
                                         ),
                                       ),
                                       Flexible(flex: 1, child:
-                                        Text(AppLocalizations.of(context).getText('txt_e5b2b88af6123e52', fallback: '[createdAt]', variables: {}),
-                                          style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText, fontSize: 13.0),
+                                        Text(AppLocalizations.of(context)!.createdAt,
+                                          style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: 13.0),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 5.0, 5.0), child:
-                                  Icon(Icons.more_vert_outlined, color: AppTheme.of(context).primaryText, size: 24.0),
+                                  Icon(Icons.more_vert_outlined, color: context.appColors.primaryText, size: 24.0),
                                 ),
                               ],
                             ),
@@ -143,7 +144,7 @@ class _CardCloneListState extends State<CardCloneList> {
                 ),
                 Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     borderRadius: BorderRadius.circular(10.0),
                   ),
                   padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 5.0, 0.0),
@@ -155,10 +156,10 @@ class _CardCloneListState extends State<CardCloneList> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_635294187a8510e6', fallback: 'PROCESSING', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: 16.0, fontWeight: FontWeight.w600),
+                          Text(AppLocalizations.of(context)!.processing,
+                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 16.0, fontWeight: FontWeight.w600),
                           ),
-                          LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: AppTheme.of(context).tertiary, backgroundColor: AppTheme.of(context).primaryBackground, barRadius: Radius.circular(10.0), padding: EdgeInsets.zero),
+                          LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: context.appColors.primaryBackground, barRadius: Radius.circular(10.0), padding: EdgeInsets.zero),
                         ],
                       ),
                     ),

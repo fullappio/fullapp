@@ -1,9 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -49,8 +48,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -58,11 +55,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,

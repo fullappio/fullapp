@@ -14,7 +14,7 @@ Future<String?> userMediaRemove(
   String? mediaInput,
 ) async {
   // ── 1. JWT ─────────────────────────────────────────────────────────────────
-  final String jwt = AppState().authAccessToken;
+  final String jwt = AppState.instance.authAccessToken;
   if (jwt.isEmpty) return null;
 
   final Map<String, String> headers = {

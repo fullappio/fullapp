@@ -1,9 +1,9 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/card_vocal_list.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +54,9 @@ class _UserVocalsState extends State<UserVocals> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final appMenu = context.select<AppState, List<dynamic>>((s) => s.appMenu);
+    final appVocals = context.select<AppState, List<dynamic>>((s) => s.appVocals);
+    final userVocals = context.select<AppState, List<String>>((s) => s.userVocals);
 
     return GestureDetector(
       onTap: () {
@@ -63,11 +65,11 @@ class _UserVocalsState extends State<UserVocals> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -117,24 +119,22 @@ class _UserVocalsState extends State<UserVocals> {
                                   shrinkWrap: true,
                                   scrollDirection: Axis.horizontal,
                                   children: (() {
-                                    final items353 = (((() { final dynamic v_appMenu = AppState().appMenu; final dynamic v_page = page; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains((v_page).toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
+                                    final items353 = (((() { final dynamic v_appMenu = appMenu; final dynamic v_page = page; return ((List.of(((((v_appMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains((v_page).toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
                                     return List<Widget>.generate(items353.length, (appCategoryIndex) {
                                       final appCategory = items353[appCategoryIndex];
                                       return [
-                                        FullButton(
+                                        SizedBox(height: 35.0, child: ElevatedButton(
                                           onPressed: () async {
                                           },
-                                          text: (appCategory['name_language'])?.toString() ?? '',
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 35.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).secondaryBackground,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText, fontSize: 14.0),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: context.appColors.secondaryBackground,
+                                            foregroundColor: context.appColors.secondaryText,
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(8.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                           ),
-                                        ),
+                                          child: Text((appCategory['name_language'])?.toString() ?? '', style: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 14.0)),
+                                        )),
                                       ].first;
                                     });
                                   })().divide(SizedBox(width: 7.0)),
@@ -150,11 +150,11 @@ class _UserVocalsState extends State<UserVocals> {
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 7.0, mainAxisSpacing: 7.0, childAspectRatio: 1.00),
                             shrinkWrap: true,
                             children: (() {
-                              final items357 = (((() { final dynamic v_appVocals = AppState().appVocals; final dynamic v_selectLang = selectLang; final dynamic v_selectMenu = selectMenu; final dynamic v_userVocals = AppState().userVocals; return ((((((v_selectMenu).toString() == ('foryou').toString())).toString() == 'true') ? (List.of((((((() { final seen = <String>{}; return ((v_appVocals) as List? ?? const []).where((e) => seen.add(((e as dynamic)?['id']).toString())).toList(); })()) as List? ?? const []).where((e) => ((((v_userVocals) as List? ?? const []).map((x) => x.toString()).contains(((e as dynamic)?['id']).toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['display_name'])(a), ((e) => (e as dynamic)?['display_name'])(b)))) : (((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appVocals : (((((((((((((((((v_selectMenu).toString() == ('artists').toString())).toString() == 'true') || ((((v_selectMenu).toString() == ('entertainers').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('icons').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('pro').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('celebrities').toString())).toString() == 'true'))).toString() == 'true') ? ((v_appVocals) as List? ?? const []).where((e) => (((((e as dynamic)?['star_category']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList() : ((v_appVocals) as List? ?? const []).where((e) => (((((e as dynamic)?['language']).toString() == (v_selectLang).toString())).toString() == 'true')).toList())))); })()) as List? ?? const []);
+                              final items357 = (((() { final dynamic v_appVocals = appVocals; final dynamic v_selectLang = selectLang; final dynamic v_selectMenu = selectMenu; final dynamic v_userVocals = userVocals; return ((((((v_selectMenu).toString() == ('foryou').toString())).toString() == 'true') ? (List.of((((((() { final seen = <String>{}; return ((v_appVocals) as List? ?? const []).where((e) => seen.add(((e as dynamic)?['id']).toString())).toList(); })()) as List? ?? const []).where((e) => ((((v_userVocals) as List? ?? const []).map((x) => x.toString()).contains(((e as dynamic)?['id']).toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['display_name'])(a), ((e) => (e as dynamic)?['display_name'])(b)))) : (((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appVocals : (((((((((((((((((v_selectMenu).toString() == ('artists').toString())).toString() == 'true') || ((((v_selectMenu).toString() == ('entertainers').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('icons').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('pro').toString())).toString() == 'true'))).toString() == 'true') || ((((v_selectMenu).toString() == ('celebrities').toString())).toString() == 'true'))).toString() == 'true') ? ((v_appVocals) as List? ?? const []).where((e) => (((((e as dynamic)?['star_category']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList() : ((v_appVocals) as List? ?? const []).where((e) => (((((e as dynamic)?['language']).toString() == (v_selectLang).toString())).toString() == 'true')).toList())))); })()) as List? ?? const []);
                               return List<Widget>.generate(items357.length, (getAppVocaListIndex) {
                                 final getAppVocaList = items357[getAppVocaListIndex];
                                 return [
-                                  CardVocalList(vocalAuVi: getAppVocaList['audio_video'], vocalAuAu: getAppVocaList['audio_audio'], vocalType: AppLocalizations.of(context).getText('txt_dc548b3c9c97b99a', fallback: '[vocalType]', variables: {}), vocalAuTx: getAppVocaList['audio_text'], vocalAuUn: getAppVocaList['audio_unlock'], vocalID: (getAppVocaList['id'])?.toString() ?? '', vocalImage: (getAppVocaList['image'])?.toString() ?? '', vocalName: (getAppVocaList['display_name'])?.toString() ?? ''),
+                                  CardVocalList(vocalAuVi: getAppVocaList['audio_video'], vocalAuAu: getAppVocaList['audio_audio'], vocalType: AppLocalizations.of(context)!.vocalType, vocalAuTx: getAppVocaList['audio_text'], vocalAuUn: getAppVocaList['audio_unlock'], vocalID: (getAppVocaList['id'])?.toString() ?? '', vocalImage: (getAppVocaList['image'])?.toString() ?? '', vocalName: (getAppVocaList['display_name'])?.toString() ?? ''),
                                 ].first;
                               });
                             })(),

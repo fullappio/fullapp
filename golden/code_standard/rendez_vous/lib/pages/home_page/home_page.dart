@@ -5,11 +5,18 @@ import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/pages/mes_rendez_vous_page/mes_rendez_vous_page.dart';
 import '/pages/prise_rendez_vous_page/prise_rendez_vous_page.dart';
-import '/core/data_table.dart';
+import '/core/widgets/full_data_table.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/navigation.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_animated_widget.dart';
+import '/core/widgets/full_audio_player.dart';
+import '/core/widgets/full_calendar.dart';
+import '/core/widgets/full_chat.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.parameter1});
@@ -63,7 +70,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final rendezVous = context.select<AppState, List<dynamic>>((s) => s.rendezVous);
 
     return GestureDetector(
       onTap: () {
@@ -72,16 +79,16 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text(AppLocalizations.of(context).getText('txt_3ca5029ac693b7d5', fallback: 'HomePage', variables: {}), style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text(AppLocalizations.of(context)!.homePage, style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
         ),
-        floatingActionButton: FloatingActionButton(onPressed: () {}, backgroundColor: AppTheme.of(context).primary, child: Icon(Icons.add)),
+        floatingActionButton: FloatingActionButton(onPressed: () {}, backgroundColor: context.appColors.primary, child: Icon(Icons.add)),
         body: SafeArea(
           top: true,
           child:
@@ -105,7 +112,7 @@ class _HomePageState extends State<HomePage> {
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [AppTheme.of(context).primary, AppTheme.of(context).secondary], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),
+                        gradient: LinearGradient(colors: [context.appColors.primary, context.appColors.secondary], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),
                         borderRadius: BorderRadius.circular(20.0),
                       ),
                       padding: EdgeInsets.all(24.0),
@@ -116,7 +123,7 @@ class _HomePageState extends State<HomePage> {
                           mainAxisAlignment: MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: (() {
-                            final items273 = ((AppState().rendezVous) as List? ?? const []);
+                            final items273 = ((rendezVous) as List? ?? const []);
                             return List<Widget>.generate(items273.length, (erwIndex) {
                               // ignore: unused_local_variable
                               final erw = items273[erwIndex];
@@ -127,59 +134,52 @@ class _HomePageState extends State<HomePage> {
                           })().divide(SizedBox(height: 8.0)),
                         ),
                     ),
-                    Text(AppLocalizations.of(context).getText('txt_c3cb58bb965cdfa4', fallback: 'Réservez votre rendez-vous en quelques secondes.', variables: {}),
-                      style: AppTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF)),
+                    Text(AppLocalizations.of(context)!.reservezVotreRendezVous,
+                      style: context.appTextStyles.bodyLarge.override(color: Color(0xFFFFFFFF)),
                     ),
-                    FullButton(
+                    SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                       onPressed: () async {
                         context.pushNamed(PriseRendezVousPage.routeName, transition: TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                       },
-                      text: AppLocalizations.of(context).getText('txt_1f2b56e5531f19a5', fallback: 'Prendre rendez-vous', variables: {}),
-                      icon: Icon(Icons.calendar_month, size: 24.0),
-                      options: FullButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: double.infinity,
-                        height: 52.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: AppTheme.of(context).primary,
-                        textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: context.appColors.primary,
+                        foregroundColor: Color(0xFFFFFFFF),
                         elevation: 0.0,
-                        borderRadius: BorderRadius.circular(12.0),
+                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                       ),
-                    ),
-                    FullButton(
+                      icon: Icon(Icons.calendar_month, size: 24.0),
+                      label: Text(AppLocalizations.of(context)!.prendreRendezVous, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                    )),
+                    SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                       onPressed: () async {
                         context.pushNamed(MesRendezVousPage.routeName);
                       },
-                      text: AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                      icon: Icon(Icons.list_alt, size: 24.0),
-                      options: FullButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: double.infinity,
-                        height: 52.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: AppTheme.of(context).secondaryBackground,
-                        textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: context.appColors.secondaryBackground,
+                        foregroundColor: context.appColors.primary,
                         elevation: 0.0,
-                        borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
-                        borderRadius: BorderRadius.circular(12.0),
+                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                       ),
-                    ),
-                    Text(AppLocalizations.of(context).getText('txt_638a2eaab2180a89', fallback: 'Nos services', variables: {}),
-                      style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText),
+                      icon: Icon(Icons.list_alt, size: 24.0),
+                      label: Text(AppLocalizations.of(context)!.mesRendezVous, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
+                    )),
+                    Text(AppLocalizations.of(context)!.nosServices,
+                      style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
                     ),
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                       elevation: 1.0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                       child:
                         Padding(padding: EdgeInsets.all(12.0), child:
                           Material(color: Colors.transparent, child: ListTile(
-                            title: Text(AppLocalizations.of(context).getText('txt_169996f3e7741304', fallback: 'Consultation', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                            subtitle: Text(AppLocalizations.of(context).getText('txt_0da7c24afa41c0f8', fallback: '30 min • Premier rendez-vous ou suivi', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                            trailing: Icon(Icons.medical_services, color: AppTheme.of(context).primaryText, size: 24.0),
-                            tileColor: AppTheme.of(context).secondaryBackground,
+                            title: Text(AppLocalizations.of(context)!.consultation, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                            subtitle: Text(AppLocalizations.of(context)!.text30MinPremierRendez, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                            trailing: Icon(Icons.medical_services, color: context.appColors.primaryText, size: 24.0),
+                            tileColor: context.appColors.secondaryBackground,
                             dense: false,
                             contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -188,17 +188,17 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                       elevation: 1.0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                       child:
                         Padding(padding: EdgeInsets.all(12.0), child:
                           FullAnimatedWidget(id: '293', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
                             Material(color: Colors.transparent, child: ListTile(
-                              title: Text(AppLocalizations.of(context).getText('txt_0cda61ebf7ac832b', fallback: 'Bilan complet', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                              subtitle: Text(AppLocalizations.of(context).getText('txt_61b542a967b29513', fallback: '60 min • Examen approfondi', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                              trailing: Icon(Icons.assignment, color: AppTheme.of(context).primaryText, size: 24.0),
-                              tileColor: AppTheme.of(context).secondaryBackground,
+                              title: Text(AppLocalizations.of(context)!.bilanComplet, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                              subtitle: Text(AppLocalizations.of(context)!.text60MinExamenApprofondi, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                              trailing: Icon(Icons.assignment, color: context.appColors.primaryText, size: 24.0),
+                              tileColor: context.appColors.secondaryBackground,
                               dense: false,
                               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -206,19 +206,19 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                     ),
-                    FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary), elevation: 0.0, durationTextStyle: AppTheme.of(context).labelMedium, fillColor: AppTheme.of(context).secondaryBackground, playbackButtonColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate),
+                    FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                       elevation: 1.0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                       child:
                         Padding(padding: EdgeInsets.all(12.0), child:
                           Material(color: Colors.transparent, child: ListTile(
-                            title: Text(AppLocalizations.of(context).getText('txt_43d6b78b31a004a0', fallback: 'Urgence', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                            subtitle: Text(AppLocalizations.of(context).getText('txt_886fd9a750aec541', fallback: '15 min • Créneau prioritaire', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                            trailing: Icon(Icons.bolt, color: AppTheme.of(context).primaryText, size: 24.0),
-                            tileColor: AppTheme.of(context).secondaryBackground,
+                            title: Text(AppLocalizations.of(context)!.urgence, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                            subtitle: Text(AppLocalizations.of(context)!.text15MinCreneauPrioritaire, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                            trailing: Icon(Icons.bolt, color: context.appColors.primaryText, size: 24.0),
+                            tileColor: context.appColors.secondaryBackground,
                             dense: false,
                             contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -233,8 +233,8 @@ class _HomePageState extends State<HomePage> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(AppLocalizations.of(context).getText('txt_3d58dee72d4e0c27', fallback: 'Hello World', variables: {}),
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  Text(AppLocalizations.of(context)!.helloWorld,
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Column(
                     mainAxisSize: MainAxisSize.max,
@@ -246,20 +246,18 @@ class _HomePageState extends State<HomePage> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          FullButton(
+                          SizedBox(height: 40.0, child: ElevatedButton(
                             onPressed: () async {
                             },
-                            text: AppLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),
-                            options: FullButtonOptions(
-                              iconPadding: EdgeInsets.all(0.0),
-                              height: 40.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              color: AppTheme.of(context).primary,
-                              textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.appColors.primary,
+                              foregroundColor: Color(0xFFFFFFFF),
                               elevation: 0.0,
-                              borderRadius: BorderRadius.circular(8.0),
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                             ),
-                          ),
+                            child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                          )),
                           Row(
                             mainAxisSize: MainAxisSize.max,
                             mainAxisAlignment: MainAxisAlignment.start,
@@ -269,7 +267,7 @@ class _HomePageState extends State<HomePage> {
                                 width: 100.0,
                                 height: 100.0,
                                 decoration: BoxDecoration(
-                                  color: AppTheme.of(context).secondaryBackground,
+                                  color: context.appColors.secondaryBackground,
                                 ),
                                 alignment: AlignmentDirectional(0.0, 0.0),
                                 child:
@@ -291,7 +289,7 @@ class _HomePageState extends State<HomePage> {
                                             children: <Widget>[
                                               Card(
                                                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                                                color: AppTheme.of(context).secondaryBackground,
+                                                color: context.appColors.secondaryBackground,
                                                 elevation: 2.0,
                                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                                 child:
@@ -305,7 +303,7 @@ class _HomePageState extends State<HomePage> {
                                                           shrinkWrap: true,
                                                           children: <Widget>[
                                                             Spacer(flex: 1),
-                                                            Divider(height: 2.0, thickness: 1.0, color: AppTheme.of(context).alternate),
+                                                            Divider(height: 2.0, thickness: 1.0, color: context.appColors.alternate),
                                                             Container(
                                                               height: 300.0,
                                                               child: Stack(
@@ -324,11 +322,11 @@ class _HomePageState extends State<HomePage> {
                                                                               Align(
                                                                                 alignment: Alignment(0.0, 0),
                                                                                 child: TabBar(
-                                                                                  labelColor: AppTheme.of(context).primaryText,
-                                                                                  unselectedLabelColor: AppTheme.of(context).secondaryText,
-                                                                                  labelStyle: AppTheme.of(context).titleMedium,
-                                                                                  unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                                                                                  indicatorColor: AppTheme.of(context).primary,
+                                                                                  labelColor: context.appColors.primaryText,
+                                                                                  unselectedLabelColor: context.appColors.secondaryText,
+                                                                                  labelStyle: context.appTextStyles.titleMedium,
+                                                                                  unselectedLabelStyle: context.appTextStyles.titleMedium,
+                                                                                  indicatorColor: context.appColors.primary,
                                                                                   padding: EdgeInsets.all(4.0),
                                                                                   tabs: [
                                                                                     Tab(
@@ -351,12 +349,12 @@ class _HomePageState extends State<HomePage> {
                                                                               Expanded(
                                                                                 child: TabBarView(
                                                                                   children: [
-                                                                                    SizedBox(height: 40.0, child: VerticalDivider(thickness: 1.0, color: AppTheme.of(context).alternate)),
+                                                                                    SizedBox(height: 40.0, child: VerticalDivider(thickness: 1.0, color: context.appColors.alternate)),
                                                                                     Container(
                                                                                       child: ExpandableNotifier(
                                                                                         controller: _expandableControllers['321'] ??= ExpandableController(initialExpanded: false),
                                                                                         child: ExpandablePanel(
-                                                                                          header: Text(AppLocalizations.of(context).getText('txt_0bcf244d67e407c2', fallback: 'Expandable header', variables: {}), style: AppTheme.of(context).titleMedium),
+                                                                                          header: Text(AppLocalizations.of(context)!.expandableHeader, style: context.appTextStyles.titleMedium),
                                                                                           collapsed: Container(),
                                                                                           expanded: Column(
                                                                                             mainAxisSize: MainAxisSize.min,
@@ -385,8 +383,8 @@ class _HomePageState extends State<HomePage> {
                                                                                                             fit: BoxFit.cover,
                                                                                                           )),
                                                                                                           [
-                                                                                                            Text(AppLocalizations.of(context).getText('txt_5842d8fe7282a548', fallback: 'Shown when the condition is true', variables: {}),
-                                                                                                              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                                                                                                            Text(AppLocalizations.of(context)!.shownWhenTheCondition,
+                                                                                                              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                                                                                                             ),
                                                                                                             Form(
                                                                                                               key: _formKeys['333'] ??= GlobalKey<FormState>(),
@@ -401,14 +399,14 @@ safeSetState(() { _values['330'] = v; });
 },
                                                                                                                     obscureText: false,
                                                                                                                     decoration: InputDecoration(
-                                                                                                                      labelText: AppLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
-                                                                                                                      labelStyle: AppTheme.of(context).labelMedium,
-                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      labelText: AppLocalizations.of(context)!.name,
+                                                                                                                      labelStyle: context.appTextStyles.labelMedium,
+                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                                                                                                                       filled: true,
-                                                                                                                      fillColor: AppTheme.of(context).secondaryBackground,
+                                                                                                                      fillColor: context.appColors.secondaryBackground,
                                                                                                                     ),
-                                                                                                                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                                                                                                                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                                                                                                                   ),
                                                                                                                   TextFormField(
                                                                                                                     initialValue: (_values['331'] ?? '').toString(),
@@ -418,30 +416,27 @@ safeSetState(() { _values['331'] = v; });
 },
                                                                                                                     obscureText: false,
                                                                                                                     decoration: InputDecoration(
-                                                                                                                      labelText: AppLocalizations.of(context).getText('txt_d1f44f1a8bc20e67', fallback: 'Email', variables: {}),
-                                                                                                                      labelStyle: AppTheme.of(context).labelMedium,
-                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      labelText: AppLocalizations.of(context)!.email,
+                                                                                                                      labelStyle: context.appTextStyles.labelMedium,
+                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                                                                                                                       filled: true,
-                                                                                                                      fillColor: AppTheme.of(context).secondaryBackground,
+                                                                                                                      fillColor: context.appColors.secondaryBackground,
                                                                                                                     ),
-                                                                                                                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                                                                                                                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                                                                                                                   ),
-                                                                                                                  FullButton(
+                                                                                                                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                                                                                                                     onPressed: () async {
                                                                                                                     },
-                                                                                                                    text: AppLocalizations.of(context).getText('txt_b3d4f79d9d8b71e5', fallback: 'Submit', variables: {}),
-                                                                                                                    options: FullButtonOptions(
-                                                                                                                      iconPadding: EdgeInsets.all(0.0),
-                                                                                                                      width: double.infinity,
-                                                                                                                      height: 40.0,
-                                                                                                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                                                                                      color: AppTheme.of(context).primary,
-                                                                                                                      textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                                                                                    style: ElevatedButton.styleFrom(
+                                                                                                                      backgroundColor: context.appColors.primary,
+                                                                                                                      foregroundColor: Color(0xFFFFFFFF),
                                                                                                                       elevation: 0.0,
-                                                                                                                      borderRadius: BorderRadius.circular(8.0),
+                                                                                                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                                                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                                                                                                     ),
-                                                                                                                  ),
+                                                                                                                    child: Text(AppLocalizations.of(context)!.submit, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                                                                                  )),
                                                                                                                   ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
                                                                                                                     child:
                                                                                                                       const SizedBox(),
@@ -504,8 +499,8 @@ safeSetState(() { _values['331'] = v; });
                                                                         radius: 16.0,
                                                                         dotWidth: 16.0,
                                                                         dotHeight: 8.0,
-                                                                        dotColor: AppTheme.of(context).accent1,
-                                                                        activeDotColor: AppTheme.of(context).primary,
+                                                                        dotColor: context.appColors.accent1,
+                                                                        activeDotColor: context.appColors.primary,
                                                                         paintStyle: PaintingStyle.fill,
                                                                       ),
                                                                     ),
@@ -534,9 +529,9 @@ safeSetState(() { _values['331'] = v; });
                   ),
                 ],
               ),
-              Container(width: 370.0, height: 230.0, color: null, child: BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: AppTheme.of(context).primary, width: 12.0)])]))),
-              FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() { _values['336'] = range; })),
-              Container(width: 370.0, height: 230.0, color: null, child: BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: AppTheme.of(context).primary, width: 12.0)])]))),
+              Container(width: 370.0, height: 230.0, color: null, child: BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: context.appColors.primary, width: 12.0)])]))),
+              FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() { _values['336'] = range; })),
+              Container(width: 370.0, height: 230.0, color: null, child: BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: context.appColors.primary, width: 12.0)])]))),
               FullDataTable<dynamic>(
                 controller: _dataTableControllers['338'] ??= FullDataTableController<dynamic>(),
                 data: List.generate(4, (index) => index),
@@ -545,8 +540,8 @@ safeSetState(() { _values['331'] = v; });
                     label: DefaultTextStyle.merge(
                       softWrap: true,
                       child:
-                        Text(AppLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
-                          style: AppTheme.of(context).labelLarge,
+                        Text(AppLocalizations.of(context)!.name,
+                          style: context.appTextStyles.labelLarge,
                         ),
                     ),
                   ),
@@ -554,8 +549,8 @@ safeSetState(() { _values['331'] = v; });
                     label: DefaultTextStyle.merge(
                       softWrap: true,
                       child:
-                        Text(AppLocalizations.of(context).getText('txt_ca7fed2bef53cb99', fallback: 'Role', variables: {}),
-                          style: AppTheme.of(context).labelLarge,
+                        Text(AppLocalizations.of(context)!.role,
+                          style: context.appTextStyles.labelLarge,
                         ),
                     ),
                   ),
@@ -563,25 +558,25 @@ safeSetState(() { _values['331'] = v; });
                     label: DefaultTextStyle.merge(
                       softWrap: true,
                       child:
-                        Text(AppLocalizations.of(context).getText('txt_ad3e3c8146fc920f', fallback: 'Status', variables: {}),
-                          style: AppTheme.of(context).labelLarge,
+                        Text(AppLocalizations.of(context)!.status,
+                          style: context.appTextStyles.labelLarge,
                         ),
                     ),
                   ),
                 ],
                 dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-                  color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                  color: MaterialStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
                   selected: selected,
                   onSelectChanged: onSelectChanged,
                   cells: [
-                    Text(AppLocalizations.of(context).getText('txt_422eefcc902aa54e', fallback: 'Edit Column 1', variables: {}),
-                      style: AppTheme.of(context).bodyMedium,
+                    Text(AppLocalizations.of(context)!.editColumn1,
+                      style: context.appTextStyles.bodyMedium,
                     ),
-                    Text(AppLocalizations.of(context).getText('txt_422eeecc902aa39b', fallback: 'Edit Column 2', variables: {}),
-                      style: AppTheme.of(context).bodyMedium,
+                    Text(AppLocalizations.of(context)!.editColumn2,
+                      style: context.appTextStyles.bodyMedium,
                     ),
-                    Text(AppLocalizations.of(context).getText('txt_422eedcc902aa1e8', fallback: 'Edit Column 3', variables: {}),
-                      style: AppTheme.of(context).bodyMedium,
+                    Text(AppLocalizations.of(context)!.editColumn3,
+                      style: context.appTextStyles.bodyMedium,
                     ),
                   ].map((c) => DataCell(c)).toList(),
                 ),
@@ -592,32 +587,32 @@ safeSetState(() { _values['331'] = v; });
                 headingRowHeight: 56.0,
                 dataRowHeight: 48.0,
                 columnSpacing: 20.0,
-                headingRowColor: AppTheme.of(context).primary,
+                headingRowColor: context.appColors.primary,
                 borderRadius: BorderRadius.circular(8.0),
                 addHorizontalDivider: true,
                 addTopAndBottomDivider: false,
                 hideDefaultHorizontalDivider: true,
-                horizontalDividerColor: AppTheme.of(context).secondaryBackground,
+                horizontalDividerColor: context.appColors.secondaryBackground,
                 horizontalDividerThickness: 1.0,
                 addVerticalDivider: false,
               ),
-              FullChat(hintText: 'Type message here', bubbleColor: AppTheme.of(context).primary, height: 420.0),
-              ListTile(leading: CircleAvatar(child: Text('S')), title: Text(AppLocalizations.of(context).getText('txt_9836be19fa8f043c', fallback: 'Sam', variables: {}), style: AppTheme.of(context).titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: AppTheme.of(context).secondaryBackground),
-              FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary), elevation: 0.0, durationTextStyle: AppTheme.of(context).labelMedium, fillColor: AppTheme.of(context).secondaryBackground, playbackButtonColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate),
+              FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
+              ListTile(leading: CircleAvatar(child: Text('S')), title: Text(AppLocalizations.of(context)!.sam, style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context)!.seeYouTomorrow), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
+              FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
               Text(pageField1,
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               Container(
                 width: 100.0,
                 height: 100.0,
                 decoration: BoxDecoration(
-                  color: AppTheme.of(context).secondaryBackground,
+                  color: context.appColors.secondaryBackground,
                 ),
                 alignment: AlignmentDirectional(0.0, 0.0),
                 child:
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     elevation: 2.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
@@ -631,7 +626,7 @@ safeSetState(() { _values['331'] = v; });
                 width: 100.0,
                 height: 100.0,
                 decoration: BoxDecoration(
-                  color: AppTheme.of(context).secondaryBackground,
+                  color: context.appColors.secondaryBackground,
                 ),
                 alignment: AlignmentDirectional(0.0, 0.0),
                 child:
@@ -639,12 +634,12 @@ safeSetState(() { _values['331'] = v; });
                     width: 100.0,
                     height: 100.0,
                     decoration: BoxDecoration(
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                     ),
                     alignment: AlignmentDirectional(0.0, 0.0),
                     child:
-                      Text(AppLocalizations.of(context).getText('txt_3d58dee72d4e0c27', fallback: 'Hello World', variables: {}),
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      Text(AppLocalizations.of(context)!.helloWorld,
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                   ),
               ),

@@ -1,8 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -49,7 +49,7 @@ class _Onboard00State extends State<Onboard00> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final appBoard = context.select<AppState, List<dynamic>>((s) => s.appBoard);
 
     return GestureDetector(
       onTap: () {
@@ -62,7 +62,7 @@ class _Onboard00State extends State<Onboard00> {
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0x00010000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -88,7 +88,7 @@ class _Onboard00State extends State<Onboard00> {
                       scrollDirection: Axis.horizontal,
                       children:
                         (() {
-                          final items613 = (((() { final dynamic v_appBoard = AppState().appBoard; return ((List.of(((((v_appBoard) as List? ?? const []).where((e) => (((((e as dynamic)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['index'])(a), ((e) => (e as dynamic)?['index'])(b))))); })()) as List? ?? const []);
+                          final items613 = (((() { final dynamic v_appBoard = appBoard; return ((List.of(((((v_appBoard) as List? ?? const []).where((e) => (((((e as dynamic)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['index'])(a), ((e) => (e as dynamic)?['index'])(b))))); })()) as List? ?? const []);
                           return List<Widget>.generate(items613.length, (appOnBoardIndex) {
                             final appOnBoard = items613[appOnBoardIndex];
                             return [
@@ -119,10 +119,10 @@ class _Onboard00State extends State<Onboard00> {
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: <Widget>[
                                               Text((appOnBoard['title'])?.toString() ?? '',
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                                               ),
                                               Text((appOnBoard['text'])?.toString() ?? '',
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                                               ),
                                             ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                                           ),
@@ -137,22 +137,18 @@ class _Onboard00State extends State<Onboard00> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                                          FullButton(
+                                          SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
-                                            options: FullButtonOptions(
-                                              iconPadding: EdgeInsets.all(0.0),
-                                              width: double.infinity,
-                                              height: 60.0,
-                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                              color: AppTheme.of(context).tertiary,
-                                              textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: context.appColors.tertiary,
+                                              foregroundColor: context.appColors.alternate,
                                               elevation: 0.0,
-                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                              borderRadius: BorderRadius.circular(10.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                                             ),
-                                          ),
+                                            child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
+                                          )),
                                         ),
                                       ].divide(SizedBox(height: 10.0)),
                                     ),

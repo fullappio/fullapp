@@ -82,14 +82,14 @@ Future<bool> userCustomVocals(
         customCategories: extractList(data['customCategories']),
       );
 
-      AppState().authUserData = userStruct;
-      AppState().userVocals = extractList(data['customVocals']);
-      AppState().userCategories = extractList(data['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(data['customVocals']);
+      AppState.instance.userCategories = extractList(data['customCategories']);
 
       debugPrint(
         '[CUSTOM_VOCALS] ✅ OK — '
-        '${AppState().userVocals.length} vocals | '
-        '${AppState().userCategories.length} catégories',
+        '${AppState.instance.userVocals.length} vocals | '
+        '${AppState.instance.userCategories.length} catégories',
       );
       return true;
     }

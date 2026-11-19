@@ -7,7 +7,7 @@ import '/custom_code/functions/index.dart' as functions;
 import '/actions/action_blocks.dart' as action_blocks;
 import '/components/sheet_body.dart';
 import 'package:material_palette/material_palette.dart';
-import '/core/data_table.dart';
+import '/core/widgets/full_data_table.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
@@ -15,6 +15,29 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '/core/api.dart';
+import '/core/languages.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_ad_banner.dart';
+import '/core/widgets/full_audio_player.dart';
+import '/core/widgets/full_button.dart';
+import '/core/widgets/full_calendar.dart';
+import '/core/widgets/full_chat.dart';
+import '/core/widgets/full_checkbox_group.dart';
+import '/core/widgets/full_choice_chips.dart';
+import '/core/widgets/full_count_controller.dart';
+import '/core/widgets/full_credit_card_form.dart';
+import '/core/widgets/full_drop_down.dart';
+import '/core/widgets/full_embed.dart';
+import '/core/widgets/full_google_map.dart';
+import '/core/widgets/full_pdf_viewer.dart';
+import '/core/widgets/full_place_picker.dart';
+import '/core/widgets/full_radio_button.dart';
+import '/core/widgets/full_swipeable_stack.dart';
+import '/core/widgets/full_timer.dart';
+import '/core/widgets/full_video_player.dart';
+import '/core/widgets/full_web_view.dart';
+import '/core/widgets/full_youtube_player.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -70,8 +93,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -79,11 +100,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -94,7 +115,7 @@ class _HomePageState extends State<HomePage> {
         endDrawer: Drawer(child: ListView(children: [
           ListTile(title: Text('HomePage'), onTap: () => context.pushNamed(HomePage.routeName)),
         ])),
-        floatingActionButton: FloatingActionButton(onPressed: () {}, backgroundColor: AppTheme.of(context).primary, child: Icon(Icons.add)),
+        floatingActionButton: FloatingActionButton(onPressed: () {}, backgroundColor: context.appColors.primary, child: Icon(Icons.add)),
         body: SafeArea(
           top: true,
           child:
@@ -110,7 +131,7 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Column(
                   mainAxisSize: MainAxisSize.max,
@@ -130,7 +151,7 @@ class _HomePageState extends State<HomePage> {
                   width: 100.0,
                   height: 100.0,
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                   ),
                 ),
                 ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/17/600',
@@ -138,20 +159,18 @@ class _HomePageState extends State<HomePage> {
                   height: 200.0,
                   fit: BoxFit.cover,
                 )),
-                FullButton(
+                SizedBox(height: 40.0, child: ElevatedButton(
                   onPressed: () async {
                   },
-                  text: 'Button',
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    height: 40.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).primary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: Color(0xFFFFFFFF),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                )),
                 Stack(
                   alignment: AlignmentDirectional(-1.0, -1.0),
                   children: <Widget>[
@@ -159,7 +178,7 @@ class _HomePageState extends State<HomePage> {
                 ),
                 Card(
                   clipBehavior: Clip.antiAliasWithSaveLayer,
-                  color: AppTheme.of(context).secondaryBackground,
+                  color: context.appColors.secondaryBackground,
                   elevation: 0.0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                 ),
@@ -181,8 +200,8 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 Spacer(flex: 1),
-                Divider(thickness: 2.0, color: AppTheme.of(context).alternate),
-                SizedBox(height: 100.0, child: VerticalDivider(thickness: 2.0, color: AppTheme.of(context).alternate)),
+                Divider(thickness: 2.0, color: context.appColors.alternate),
+                SizedBox(height: 100.0, child: VerticalDivider(thickness: 2.0, color: context.appColors.alternate)),
                 Expanded(flex: 1, child:
                   DefaultTabController(
                     length: 3,
@@ -192,11 +211,11 @@ class _HomePageState extends State<HomePage> {
                         Align(
                           alignment: Alignment(0.0, 0),
                           child: TabBar(
-                            labelColor: AppTheme.of(context).primaryText,
-                            unselectedLabelColor: AppTheme.of(context).secondaryText,
-                            labelStyle: AppTheme.of(context).titleMedium,
-                            unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                            indicatorColor: AppTheme.of(context).primary,
+                            labelColor: context.appColors.primaryText,
+                            unselectedLabelColor: context.appColors.secondaryText,
+                            labelStyle: context.appTextStyles.titleMedium,
+                            unselectedLabelStyle: context.appTextStyles.titleMedium,
+                            indicatorColor: context.appColors.primary,
                             tabs: [
                               Tab(
                                 text: 'Tab 1',
@@ -300,8 +319,8 @@ class _HomePageState extends State<HomePage> {
                               radius: 8.0,
                               dotWidth: 8.0,
                               dotHeight: 8.0,
-                              dotColor: AppTheme.of(context).accent1,
-                              activeDotColor: AppTheme.of(context).primary,
+                              dotColor: context.appColors.accent1,
+                              activeDotColor: context.appColors.primary,
                               paintStyle: PaintingStyle.fill,
                             ),
                           ),
@@ -350,7 +369,7 @@ class _HomePageState extends State<HomePage> {
                     child: ExpandableNotifier(
                       controller: _expandableControllers['57'] ??= ExpandableController(initialExpanded: false),
                       child: ExpandablePanel(
-                        header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
+                        header: Text('Expandable header', style: context.appTextStyles.titleMedium),
                         collapsed: Container(),
                         expanded: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -389,13 +408,13 @@ safeSetState(() { _values['59'] = v; });
                         obscureText: false,
                         decoration: InputDecoration(
                           labelText: 'Name',
-                          labelStyle: AppTheme.of(context).labelMedium,
-                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                          labelStyle: context.appTextStyles.labelMedium,
+                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                           filled: true,
-                          fillColor: AppTheme.of(context).secondaryBackground,
+                          fillColor: context.appColors.secondaryBackground,
                         ),
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                       TextFormField(
                         key: ValueKey('60-${_values['60#'] ?? 0}'),
@@ -407,29 +426,26 @@ safeSetState(() { _values['60'] = v; });
                         obscureText: false,
                         decoration: InputDecoration(
                           labelText: 'Email',
-                          labelStyle: AppTheme.of(context).labelMedium,
-                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                          labelStyle: context.appTextStyles.labelMedium,
+                          enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                           filled: true,
-                          fillColor: AppTheme.of(context).secondaryBackground,
+                          fillColor: context.appColors.secondaryBackground,
                         ),
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
-                      FullButton(
+                      SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                         onPressed: () async {
                         },
-                        text: 'Submit',
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: double.infinity,
-                          height: 40.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).primary,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: Color(0xFFFFFFFF),
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(8.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                         ),
-                      ),
+                        child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                      )),
                     ].divide(SizedBox(height: 12.0)),
                   ),
                 ),
@@ -481,13 +497,13 @@ safeSetState(() { _values['60'] = v; });
                           width: double.infinity,
                           height: double.infinity,
                           decoration: BoxDecoration(
-                            color: AppTheme.of(context).primary,
+                            color: context.appColors.primary,
                             borderRadius: BorderRadius.circular(8.0),
                           ),
                           alignment: AlignmentDirectional(0.0, 0.0),
                           child:
                             Text('Front',
-                              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                             ),
                         ),
                       ][0],
@@ -497,13 +513,13 @@ safeSetState(() { _values['60'] = v; });
                           width: double.infinity,
                           height: double.infinity,
                           decoration: BoxDecoration(
-                            color: AppTheme.of(context).secondary,
+                            color: context.appColors.secondary,
                             borderRadius: BorderRadius.circular(8.0),
                           ),
                           alignment: AlignmentDirectional(0.0, 0.0),
                           child:
                             Text('Back',
-                              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                             ),
                         ),
                       ][0],
@@ -514,7 +530,7 @@ safeSetState(() { _values['60'] = v; });
                     [
                       Card(
                         clipBehavior: Clip.antiAliasWithSaveLayer,
-                        color: AppTheme.of(context).secondaryBackground,
+                        color: context.appColors.secondaryBackground,
                         elevation: 4.0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                         child:
@@ -526,7 +542,7 @@ safeSetState(() { _values['60'] = v; });
                       ),
                       Card(
                         clipBehavior: Clip.antiAliasWithSaveLayer,
-                        color: AppTheme.of(context).secondaryBackground,
+                        color: context.appColors.secondaryBackground,
                         elevation: 4.0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                         child:
@@ -538,7 +554,7 @@ safeSetState(() { _values['60'] = v; });
                       ),
                       Card(
                         clipBehavior: Clip.antiAliasWithSaveLayer,
-                        color: AppTheme.of(context).secondaryBackground,
+                        color: context.appColors.secondaryBackground,
                         elevation: 4.0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                         child:
@@ -561,7 +577,7 @@ safeSetState(() { _values['60'] = v; });
                           softWrap: true,
                           child:
                             Text('Edit Header 1',
-                              style: AppTheme.of(context).labelLarge,
+                              style: context.appTextStyles.labelLarge,
                             ),
                         ),
                       ),
@@ -570,7 +586,7 @@ safeSetState(() { _values['60'] = v; });
                           softWrap: true,
                           child:
                             Text('Edit Header 2',
-                              style: AppTheme.of(context).labelLarge,
+                              style: context.appTextStyles.labelLarge,
                             ),
                         ),
                       ),
@@ -579,24 +595,24 @@ safeSetState(() { _values['60'] = v; });
                           softWrap: true,
                           child:
                             Text('Edit Header 3',
-                              style: AppTheme.of(context).labelLarge,
+                              style: context.appTextStyles.labelLarge,
                             ),
                         ),
                       ),
                     ],
                     dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-                      color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                      color: MaterialStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),
                       selected: selected,
                       onSelectChanged: onSelectChanged,
                       cells: [
                         Text('Edit Column 1',
-                          style: AppTheme.of(context).bodyMedium,
+                          style: context.appTextStyles.bodyMedium,
                         ),
                         Text('Edit Column 2',
-                          style: AppTheme.of(context).bodyMedium,
+                          style: context.appTextStyles.bodyMedium,
                         ),
                         Text('Edit Column 3',
-                          style: AppTheme.of(context).bodyMedium,
+                          style: context.appTextStyles.bodyMedium,
                         ),
                       ].map((c) => DataCell(c)).toList(),
                     ),
@@ -607,12 +623,12 @@ safeSetState(() { _values['60'] = v; });
                     headingRowHeight: 56.0,
                     dataRowHeight: 48.0,
                     columnSpacing: 20.0,
-                    headingRowColor: AppTheme.of(context).primary,
+                    headingRowColor: context.appColors.primary,
                     borderRadius: BorderRadius.circular(8.0),
                     addHorizontalDivider: true,
                     addTopAndBottomDivider: false,
                     hideDefaultHorizontalDivider: true,
-                    horizontalDividerColor: AppTheme.of(context).secondaryBackground,
+                    horizontalDividerColor: context.appColors.secondaryBackground,
                     horizontalDividerThickness: 1.0,
                     addVerticalDivider: false,
                   ),
@@ -631,53 +647,55 @@ safeSetState(() { _values['60'] = v; });
                     children: [
                       TextSpan(
                         text: 'RichText allows for various styles and features to be customized within one set of text, such as ',
-                        style: AppTheme.of(context).bodyMedium,
+                        style: context.appTextStyles.bodyMedium,
                       ),
                       TextSpan(
                         text: 'bold',
-                        style: AppTheme.of(context).bodyMedium.override(fontWeight: FontWeight.w700),
+                        style: context.appTextStyles.bodyMedium.override(fontWeight: FontWeight.w700),
                       ),
                       TextSpan(
                         text: ', ',
-                        style: AppTheme.of(context).bodyMedium,
+                        style: context.appTextStyles.bodyMedium,
                       ),
                       TextSpan(
                         text: 'italics',
-                        style: AppTheme.of(context).bodyMedium.override(fontStyle: FontStyle.italic),
+                        style: context.appTextStyles.bodyMedium.override(fontStyle: FontStyle.italic),
                       ),
                       TextSpan(
                         text: ', and ',
-                        style: AppTheme.of(context).bodyMedium,
+                        style: context.appTextStyles.bodyMedium,
                       ),
                       TextSpan(
                         text: 'underline',
-                        style: AppTheme.of(context).bodyMedium.override(decoration: TextDecoration.underline),
+                        style: context.appTextStyles.bodyMedium.override(decoration: TextDecoration.underline),
                       ),
                       TextSpan(
                         text: ', unlike plain text.',
-                        style: AppTheme.of(context).bodyMedium,
+                        style: context.appTextStyles.bodyMedium,
                       ),
                     ],
-                    style: AppTheme.of(context).bodyMedium,
+                    style: context.appTextStyles.bodyMedium,
                   ),
                 ),
                 Container(width: 200.0, height: 200.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
                   child: Image.network('https://picsum.photos/seed/119/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                 ),
-                Icon(Icons.arrow_back, color: AppTheme.of(context).primaryText, size: 24.0),
-                FullIconButton(
-                  borderRadius: 8.0,
-                  buttonSize: 40.0,
-                  fillColor: AppTheme.of(context).primary,
-                  icon: Icon(Icons.arrow_back, color: AppTheme.of(context).info, size: 24.0),
-                  onPressed: () async {
-                  },
+                Icon(Icons.arrow_back, color: context.appColors.primaryText, size: 24.0),
+                Material(
+                  color: context.appColors.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () async {
+                    },
+                    child: SizedBox(width: 40.0, height: 40.0, child: Center(child: Icon(Icons.arrow_back, color: context.appColors.info, size: 24.0))),
+                  ),
                 ),
                 Material(color: Colors.transparent, child: ListTile(
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                  tileColor: AppTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  tileColor: context.appColors.secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -689,7 +707,7 @@ safeSetState(() { _values['60'] = v; });
                     children: [
                       SlidableAction(
                         label: 'Delete',
-                        backgroundColor: AppTheme.of(context).error,
+                        backgroundColor: context.appColors.error,
                         icon: Icons.delete_outline_rounded,
                         onPressed: (_) { print('SlidableActionWidget pressed ...'); },
                       ),
@@ -698,9 +716,9 @@ safeSetState(() { _values['60'] = v; });
                   child: Material(
                     color: Colors.transparent,
                     child: ListTile(
-                      title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                      subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                      tileColor: AppTheme.of(context).secondaryBackground,
+                      title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                      subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                      tileColor: context.appColors.secondaryBackground,
                       dense: false,
                       contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -709,16 +727,14 @@ safeSetState(() { _values['60'] = v; });
                 ),
                 FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
                 FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
-                FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() { _values['128'] = range; })),
-                ToggleIcon(
-                  value: (_values['129'] as bool? ?? false),
+                FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() { _values['128'] = range; })),
+                IconButton(
                   onPressed: () async {
                     safeSetState(() { _values['129'] = !(_values['129'] as bool? ?? false); });
                   },
-                  onIcon: Icon(Icons.check_box, color: AppTheme.of(context).primary, size: 24.0),
-                  offIcon: Icon(Icons.check_box_outline_blank, color: AppTheme.of(context).secondaryText, size: 24.0),
+                  icon: (_values['129'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
                 ),
-                FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText), elevation: 0.0, durationTextStyle: AppTheme.of(context).labelMedium, fillColor: AppTheme.of(context).secondaryBackground, playbackButtonColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate),
+                FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
                 FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
                 ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/-79.891704,9.341465,12,0,0/300x300@2x?access_token=', width: 300.0, height: 300.0, fit: BoxFit.cover)),
                 Expanded(flex: 1, child:
@@ -757,22 +773,22 @@ safeSetState(() { _values['60'] = v; });
                 ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/141/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
                 Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['143'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
                 FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
-                CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
-                Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style: AppTheme.of(context).bodyMedium, value: AppLocalizations.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: AppLocalizations.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(languageName(locale)))).toList()))),
-                badges.Badge(badgeContent: Text('1', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: AppTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
-                Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: AppTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: AppTheme.of(context).accent1))]))),
+                CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
+                Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style: context.appTextStyles.bodyMedium, value: AppLanguage.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: AppLanguage.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(languageName(locale)))).toList()))),
+                badges.Badge(badgeContent: Text('1', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: context.appColors.primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
+                Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))]))),
                 FullEmbed(kind: 'Live broadcast', url: '', height: 200.0),
-                FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['150'] ??= FullTimerController()),
+                FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['150'] ??= FullTimerController()),
                 MouseRegion(cursor: MouseCursor.defer, opaque: false,
                   child:
                     const SizedBox(),
                 ),
-                BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0, height: 200.0, color: AppTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
+                BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
                 AlignedTooltip(
-                  content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
+                  content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.bodyLarge)),
                   triggerMode: TooltipTriggerMode.tap,
                   preferredDirection: AxisDirection.down,
-                  backgroundColor: AppTheme.of(context).secondaryBackground,
+                  backgroundColor: context.appColors.secondaryBackground,
                   elevation: 4.0,
                   borderRadius: BorderRadius.circular(8.0),
                   offset: 4.0,
@@ -792,38 +808,38 @@ safeSetState(() { _values['60'] = v; });
                       Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: AppTheme.of(context).primaryBackground,
+                          color: context.appColors.primaryBackground,
                         ),
                         padding: EdgeInsetsDirectional.fromSTEB(16.0, 10.0, 16.0, 10.0),
                         alignment: AlignmentDirectional(-1.0, 0.0),
                         child:
                           Text('Header',
-                            style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                            style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                           ),
                       ),
                     ][0],
                   content: Column(mainAxisSize: MainAxisSize.min, children:
                     [
                       Material(color: Colors.transparent, child: ListTile(
-                        title: Text('Item 1', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                        tileColor: AppTheme.of(context).secondaryBackground,
+                        title: Text('Item 1', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+                        tileColor: context.appColors.secondaryBackground,
                         dense: false,
                         contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                       )),
                       Material(color: Colors.transparent, child: ListTile(
-                        title: Text('Item 2', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                        tileColor: AppTheme.of(context).secondaryBackground,
+                        title: Text('Item 2', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+                        tileColor: context.appColors.secondaryBackground,
                         dense: false,
                         contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                       )),
                       Material(color: Colors.transparent, child: ListTile(
-                        title: Text('Item 3', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                        tileColor: AppTheme.of(context).secondaryBackground,
+                        title: Text('Item 3', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                        trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+                        tileColor: context.appColors.secondaryBackground,
                         dense: false,
                         contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -841,9 +857,9 @@ safeSetState(() { _values['60'] = v; });
                 DragTarget<Object>(
                   onAcceptWithDetails: (details) {},
                   builder: (context, candidates, rejected) =>
-                    Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: AppTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
+                    Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: context.appColors.primary), borderRadius: BorderRadius.circular(12.0))),
                 ),
-                FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: AppTheme.of(context).primary, height: 420.0),
+                FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
                 TextFormField(
                   key: ValueKey('167-${_values['167#'] ?? 0}'),
                   initialValue: (_values['167'] ?? '').toString(),
@@ -854,45 +870,50 @@ safeSetState(() { _values['167'] = v; });
                   obscureText: false,
                   decoration: InputDecoration(
                     labelText: 'Label here...',
-                    labelStyle: AppTheme.of(context).labelMedium,
-                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    labelStyle: context.appTextStyles.labelMedium,
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     filled: true,
-                    fillColor: AppTheme.of(context).secondaryBackground,
+                    fillColor: context.appColors.secondaryBackground,
                   ),
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-                FullDropDown<String>(
-                  options: ['Option 1', 'Option 2', 'Option 3'],
+                SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
+                  hint: Text('Select...'),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  elevation: 2,
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  items: [
+                    DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
+                    DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
+                    DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
+                  ],
                   onChanged: (val) async {
 safeSetState(() { _values['168'] = val; });
 },
-                  width: 200.0,
-                  hintText: 'Select...',
-                  fillColor: AppTheme.of(context).secondaryBackground,
-                  borderColor: AppTheme.of(context).alternate,
-                  borderRadius: 8.0,
-                  elevation: 2.0,
-                  borderWidth: 0.0,
-                  margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                  textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
-                ),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: context.appColors.secondaryBackground,
+                    contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 1.0), borderRadius: BorderRadius.circular(8.0)),
+                  ),
+                )),
                 Checkbox(value: (_values['169'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['169'] = v; });
-}, activeColor: AppTheme.of(context).primary, checkColor: AppTheme.of(context).info, side: BorderSide(width: 2, color: AppTheme.of(context).alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+}, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 Material(color: Colors.transparent, child:
                 CheckboxListTile(
                   value: (_values['170'] as bool? ?? true),
                   onChanged: (v) async {
 safeSetState(() { _values['170'] = v; });
 },
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  tileColor: AppTheme.of(context).secondaryBackground,
-                  activeColor: AppTheme.of(context).primary,
-                  checkColor: AppTheme.of(context).info,
-                  side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: context.appColors.secondaryBackground,
+                  activeColor: context.appColors.primary,
+                  checkColor: context.appColors.info,
+                  side: BorderSide(width: 2, color: context.appColors.alternate),
                   visualDensity: VisualDensity.compact,
                   dense: false,
                   controlAffinity: ListTileControlAffinity.trailing,
@@ -901,29 +922,29 @@ safeSetState(() { _values['170'] = v; });
                 )),
                 Switch.adaptive(value: (_values['171'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['171'] = v; });
-}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
                 Material(color: Colors.transparent, child:
                 SwitchListTile.adaptive(
                   value: (_values['172'] as bool? ?? true),
                   onChanged: (v) async {
 safeSetState(() { _values['172'] = v; });
 },
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  tileColor: AppTheme.of(context).secondaryBackground,
-                  activeThumbColor: AppTheme.of(context).alternate,
-                  activeTrackColor: AppTheme.of(context).primary,
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: context.appColors.secondaryBackground,
+                  activeThumbColor: context.appColors.alternate,
+                  activeTrackColor: context.appColors.primary,
                   dense: false,
                   controlAffinity: ListTileControlAffinity.trailing,
                 )),
                 FullRadioButton(options: ['Option 1', 'Option 2', 'Option 3'].toList(), onChanged: (val) async {
 safeSetState(() { _values['173'] = val; });
-}, radioButtonColor: AppTheme.of(context).primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary), selectedTextStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText), inactiveRadioButtonColor: AppTheme.of(context).secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
+}, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
                 PinCodeTextField(
                   appContext: context,
                   focusNode: _focus['174'],
                   length: 6,
-                  textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   keyboardType: TextInputType.number,
                   animationType: AnimationType.slide,
                   obscureText: false,
@@ -939,27 +960,27 @@ safeSetState(() { _values['173'] = val; });
                   enableActiveFill: false,
                   showCursor: true,
                   errorTextSpace: 16.0,
-                  pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: AppTheme.of(context).primaryText, inactiveColor: AppTheme.of(context).alternate, selectedColor: AppTheme.of(context).primary),
+                  pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: context.appColors.primaryText, inactiveColor: context.appColors.alternate, selectedColor: context.appColors.primary),
                   onChanged: (v) async {
 safeSetState(() { _values['174'] = v; });
 },
                 ),
-                Slider(min: 0.0, max: 10.0, value: ((_values['175'] as num?)?.toDouble() ?? 5), activeColor: AppTheme.of(context).primary, inactiveColor: AppTheme.of(context).alternate, onChanged: (v) => safeSetState(() { _values['175'] = double.parse(v.toStringAsFixed(2)); })),
+                Slider(min: 0.0, max: 10.0, value: ((_values['175'] as num?)?.toDouble() ?? 5), activeColor: context.appColors.primary, inactiveColor: context.appColors.alternate, onChanged: (v) => safeSetState(() { _values['175'] = double.parse(v.toStringAsFixed(2)); })),
                 RatingBar.builder(onRatingUpdate: (v) async {
 safeSetState(() { _values['176'] = v; });
-}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: AppTheme.of(context).primary), direction: Axis.horizontal, initialRating: ((_values['176'] as num?)?.toDouble() ?? 3), unratedColor: AppTheme.of(context).accent1, itemCount: 5, itemSize: 24.0, glowColor: AppTheme.of(context).primary,),
-                FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: AppTheme.of(context).bodyMedium, borderType: 'Outline', filled: true, fillColor: AppTheme.of(context).secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
-                Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: AppTheme.of(context).alternate, width: 2.0)), child:
+}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: context.appColors.primary), direction: Axis.horizontal, initialRating: ((_values['176'] as num?)?.toDouble() ?? 3), unratedColor: context.appColors.accent1, itemCount: 5, itemSize: 24.0, glowColor: context.appColors.primary,),
+                FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
+                Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
                   FullCountController(count: (_values['178'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _values['178'] = c; });
-}, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: AppTheme.of(context).secondaryText, incrementColor: AppTheme.of(context).primary, disabledColor: AppTheme.of(context).alternate, textStyle: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
                 ),
-                FullChoiceChips(options: [ChipData('Option 1'), ChipData('Option 2'), ChipData('Option 3')], onChanged: (val) async {
+                FullChoiceChips(options: [FullChipData('Option 1'), FullChipData('Option 2'), FullChipData('Option 3')], onChanged: (val) async {
 safeSetState(() { _values['179'] = val; });
-}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: ChipStyle(backgroundColor: AppTheme.of(context).primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),
-                FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async { safeSetState(() => _values['180'] = place); }, defaultText: 'Select Location', icon: Icon(Icons.place, color: AppTheme.of(context).info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), iconPadding: EdgeInsets.all(0.0))),
-                FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary), uncheckedTextStyle: AppTheme.of(context).bodyMedium, activeColor: AppTheme.of(context).primary, checkboxBorderColor: AppTheme.of(context).secondaryText, checkColor: AppTheme.of(context).info, onChanged: (vals) => safeSetState(() { _values['181'] = vals; })),
-                ClipRect(child: Signature(controller: _signatures['182'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppTheme.of(context).primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppTheme.of(context).secondaryBackground, height: 120.0,),),
+}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+                FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async { safeSetState(() => _values['180'] = place); }, defaultText: 'Select Location', icon: Icon(Icons.place, color: context.appColors.info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), iconPadding: EdgeInsets.all(0.0))),
+                FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['181'] = vals; })),
+                ClipRect(child: Signature(controller: _signatures['182'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
                 FullDropDown<String>(
                   options: ['Option 1', 'Option 2', 'Option 3'],
                   onChanged: (val) async {
@@ -967,8 +988,8 @@ safeSetState(() { _values['183'] = val; });
 },
                   width: 200.0,
                   hintText: 'Select...',
-                  fillColor: AppTheme.of(context).secondaryBackground,
-                  borderColor: AppTheme.of(context).alternate,
+                  fillColor: context.appColors.secondaryBackground,
+                  borderColor: context.appColors.alternate,
                   borderRadius: 8.0,
                   multiSelect: true,
                   onMultiChanged: (vals) => safeSetState(() { _values['183'] = vals; }),
@@ -979,32 +1000,36 @@ safeSetState(() { _values['183'] = val; });
                   margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   focusBorderColor: Color(0xFFE53935),
                   menuOffset: const Offset(4.0, 8.0),
-                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                  textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-                FullDropDown<String>(
-                  options: ['Option 1', 'Option 2', 'Option 3'],
+                SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
+                  hint: Text('Select...'),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  elevation: 2,
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  items: [
+                    DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
+                    DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
+                    DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
+                  ],
                   onChanged: (val) async {
 safeSetState(() { _values['184'] = val; });
 },
-                  width: 200.0,
-                  hintText: 'Select...',
-                  fillColor: AppTheme.of(context).secondaryBackground,
-                  borderColor: AppTheme.of(context).alternate,
-                  borderRadius: 8.0,
-                  elevation: 2.0,
-                  borderWidth: 0.0,
-                  margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  focusBorderColor: Color(0xFFE53935),
-                  menuOffset: const Offset(0.0, 8.0),
-                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                  textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
-                ),
-                FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, iconColor: AppTheme.of(context).secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['185'] = range; })),
-                Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: true), borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: AppTheme.of(context).bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: AppTheme.of(context).bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: AppTheme.of(context).bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: AppTheme.of(context).bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: AppTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: AppTheme.of(context).accent1))])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: AppTheme.of(context).primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026'))])])))])),
-                Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: AppTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: AppTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: AppTheme.of(context).primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: AppTheme.of(context).primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars'))])])))])),
-                FullButton(
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: context.appColors.secondaryBackground,
+                    contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFE53935), width: 1.0), borderRadius: BorderRadius.circular(8.0)),
+                  ),
+                )),
+                FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['185'] = range; })),
+                Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: true), borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: context.appTextStyles.bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026'))])])))])),
+                Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: context.appColors.primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars'))])])))])),
+                SizedBox(height: 40.0, child: FullButton(
                   onPressed: () async {
+                    final appState = context.read<AppState>();
                     // ignore: unused_local_variable
                     final apiResult = await ApiClient.call('GET', 'https://', body: '');
                     context.pushNamed(HomePage.routeName, transition: TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
@@ -1056,8 +1081,8 @@ safeSetState(() { _values['184'] = val; });
                     final formValid = false;
                     FocusScope.of(context).unfocus();
                     // ignore: unused_local_variable
-                    final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: AppTheme.of(context).primaryText, secondaryTextColor: AppTheme.of(context).secondaryText, backgroundColor: AppTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: AppTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
-                    AppState().count = AppState().count + 0;
+                    final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: context.appColors.primaryText, secondaryTextColor: context.appColors.secondaryText, backgroundColor: context.appColors.secondaryBackground, primaryButtonBackgroundColor: context.appColors.primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
+                    appState.count = appState.count + 0;
                     safeSetState(() {});
                     pageCount = pageCount + 1;
                     safeSetState(() {});
@@ -1118,14 +1143,14 @@ safeSetState(() { _values['184'] = val; });
                     functions.greeting('Ada');
                     await action_blocks.myActionBlock(context,);
                     // Execute Callback: onSubmit (a component's callback parameter)
-                    if ((AppState().flag == true) || (AppState().count > 1)) {
+                    if ((appState.flag == true) || (appState.count > 1)) {
                       context.safePop();
-                    } else if (AppState().count == 0) {
+                    } else if (appState.count == 0) {
                       await Future.delayed(const Duration(milliseconds: 10));
                     } else {
                       return;
                     }
-                    while (AppState().count < 3) {
+                    while (appState.count < 3) {
                       break;
                     }
                     await Future.wait([
@@ -1140,17 +1165,16 @@ safeSetState(() { _values['184'] = val; });
                     } catch (e) {
                     }
                   },
-                  text: 'Button',
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    height: 40.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).primary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: Color(0xFFFFFFFF),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  loadingColor: Color(0xFFFFFFFF),
+                  child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                )),
               ],
             ),
           ].divide(SizedBox(height: 8.0)),

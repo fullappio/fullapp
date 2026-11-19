@@ -43,15 +43,15 @@ class _FeatureItemState extends State<FeatureItem> {
           width: 32.0,
           height: 32.0,
           decoration: BoxDecoration(
-            color: AppTheme.of(context).primary,
+            color: context.appColors.primary,
             borderRadius: BorderRadius.circular(9999.0),
           ),
           alignment: AlignmentDirectional(0.0, 0.0),
           child:
-            Icon(Icons.check_rounded, color: AppTheme.of(context).alternate, size: 18.0),
+            Icon(Icons.check_rounded, color: context.appColors.alternate, size: 18.0),
         ),
         Text((widget.label ?? ''),
-          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
         ),
       ].divide(SizedBox(width: 16.0)),
     );

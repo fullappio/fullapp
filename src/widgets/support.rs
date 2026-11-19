@@ -172,7 +172,12 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     if kinds.contains(&Kind::PlacePicker) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
         if !kinds.contains(&Kind::GoogleMap) { head.push_str(&n.apply("import '/«support_dir»/lat_lng.dart';\n")); }
-        body.push_str(&n.apply(super::dart_helpers::PLACE_PICKER_HELPER));
+        if n.is_standard() {
+            body.push_str(&n.apply(&super::dart_helpers::PLACE_PICKER_HELPER.replace("«button»(onPressed: _pick", "_PlacePickerButton(onPressed: _pick")));
+            body.push_str(&place_picker_button(n));
+        } else {
+            body.push_str(&n.apply(super::dart_helpers::PLACE_PICKER_HELPER));
+        }
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
@@ -195,12 +200,81 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
 }
 
-/// The start of flutter_flow_widgets.dart's body: the helpers every project gets (the Calendar's too).
+/// The start of flutter_flow_widgets.dart's body: the helpers every project gets (the Calendar's too). In the
+/// standard style (PLAN_CODE_PROPRE.md, lot 4e) the button is `FullButton` (`STANDARD_BUTTON`), the old one kept only
+/// inside the Place Picker (`place_picker_button`).
 pub fn body(n: &Names) -> String {
-    let mut body = n.apply(WIDGETS_BODY);
+    // ToggleIcon is the IconButton it builds (crate::widgets::toggle_icon).
+    let mut body = if n.is_standard() { n.apply(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), "")) } else { n.apply(WIDGETS_BODY) };
     body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
 }
+
+/// The text of `WIDGETS_BODY` from the line starting with `from` to the line starting with `to` (to its end: "").
+fn piece(from: &str, to: &str) -> &'static str {
+    let start = WIDGETS_BODY.find(from).unwrap_or_else(|| panic!("WIDGETS_BODY has no {from}"));
+    let end = if to.is_empty() { WIDGETS_BODY.len() } else { start + WIDGETS_BODY[start..].find(to).unwrap_or_else(|| panic!("WIDGETS_BODY has no {to}")) };
+    &WIDGETS_BODY[start..end]
+}
+
+/// FFButtonOptions and FFButtonWidget (FlutterFlow's style).
+fn old_button() -> &'static str {
+    piece("class «button_options» {", "class «icon_button» extends")
+}
+
+/// The Place Picker's button in the standard style: the old button with its options (`FullButtonOptions`, which the
+/// Place Picker's code passes), as a private widget of the Place Picker's file.
+pub(crate) fn place_picker_button(n: &Names) -> String {
+    // A private widget: no key, and the spinner is always on (the Place Picker gives neither).
+    let text = old_button().replace("_«button»State", "_PlacePickerButtonState").replace("«button»", "_PlacePickerButton")
+        .replace("{super.key, required this.text", "{required this.text").replace(", this.showLoadingIndicator = true});", "});")
+        .replace("  final bool showLoadingIndicator;\n", "  final bool showLoadingIndicator = true;\n");
+    n.apply(&text)
+}
+
+/// The button of the standard style: the ElevatedButton the page writes (crate::widgets::button), with a spinner
+/// instead of its child while its onPressed runs. Used only when that spinner can show (the actions wait).
+pub(crate) const STANDARD_BUTTON: &str = r#"/// An ElevatedButton that shows a spinner instead of its child while its onPressed runs (Show Loading Indicator).
+class «button» extends StatefulWidget {
+  const «button»({super.key, required this.onPressed, required this.style, required this.child, this.icon, this.iconAlignment = IconAlignment.start, this.loadingColor, this.showLoadingIndicator = true});
+  final Future Function()? onPressed;
+  final ButtonStyle style;
+  final Widget child;
+  final Widget? icon;
+  final IconAlignment iconAlignment;
+  final Color? loadingColor;
+  final bool showLoadingIndicator;
+
+  @override
+  State<«button»> createState() => _«button»State();
+}
+
+class _«button»State extends State<«button»> {
+  bool loading = false;
+
+  Future<void> _press() async {
+    if (widget.showLoadingIndicator) setState(() => loading = true);
+    try {
+      await widget.onPressed!();
+    } finally {
+      if (mounted && widget.showLoadingIndicator) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return ElevatedButton(onPressed: null, style: widget.style, child: SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: widget.loadingColor)));
+    }
+    final onPressed = widget.onPressed == null ? null : _press;
+    final icon = widget.icon;
+    return icon == null
+        ? ElevatedButton(onPressed: onPressed, style: widget.style, child: widget.child)
+        : ElevatedButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: widget.child, iconAlignment: widget.iconAlignment);
+  }
+}
+
+"#;
 
 
 pub(crate) const WIDGETS_BODY: &str = r#"
@@ -804,14 +878,14 @@ class _RadioFocusOutlineState extends State<_RadioFocusOutline> {
       );
 }
 
-class ChipData {
-  const ChipData(this.label, [this.iconData]);
+class «chip_data» {
+  const «chip_data»(this.label, [this.iconData]);
   final String label;
   final IconData? iconData;
 }
 
-class ChipStyle {
-  const ChipStyle({this.backgroundColor, this.iconColor, this.iconSize, this.elevation, this.borderColor, this.borderWidth, this.borderRadius, this.labelPadding, this.textStyle});
+class «chip_style» {
+  const «chip_style»({this.backgroundColor, this.iconColor, this.iconSize, this.elevation, this.borderColor, this.borderWidth, this.borderRadius, this.labelPadding, this.textStyle});
   final TextStyle? textStyle;
   final Color? backgroundColor;
   final Color? iconColor;
@@ -824,8 +898,8 @@ class ChipStyle {
 }
 
 class «choice_chips» extends StatefulWidget {
-  const «choice_chips»({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const ChipStyle(), this.unselectedChipStyle = const ChipStyle()});
-  final List<ChipData> options;
+  const «choice_chips»({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const «chip_style»(), this.unselectedChipStyle = const «chip_style»()});
+  final List<«chip_data»> options;
   final void Function(List<String>?)? onChanged;
   final double chipSpacing;
   final double rowSpacing;
@@ -833,8 +907,8 @@ class «choice_chips» extends StatefulWidget {
   final bool requireSelection;
   final List<String>? initiallySelected;
   final WrapAlignment alignment;
-  final ChipStyle selectedChipStyle;
-  final ChipStyle unselectedChipStyle;
+  final «chip_style» selectedChipStyle;
+  final «chip_style» unselectedChipStyle;
 
   @override
   State<«choice_chips»> createState() => _«choice_chips»State();
@@ -856,7 +930,7 @@ class _«choice_chips»State extends State<«choice_chips»> {
     widget.onChanged?.call(List.of(selected));
   }
 
-  ChoiceChip _chip(ChipData c) {
+  ChoiceChip _chip(«chip_data» c) {
     final on = selected.contains(c.label);
     final style = on ? widget.selectedChipStyle : widget.unselectedChipStyle;
     final side = style.borderColor == null ? BorderSide.none : BorderSide(color: style.borderColor!, width: style.borderWidth ?? 1);

@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/medica_brand.dart';
 import '/components/patient_identity.dart';
@@ -13,9 +12,11 @@ import '/pages/booking_page/booking_page.dart';
 import '/pages/health_record_page/health_record_page.dart';
 import '/pages/messages_page/messages_page.dart';
 import '/pages/profile_page/profile_page.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_button.dart';
 
 /// Mes rendez-vous
 class AppointmentsPage extends StatefulWidget {
@@ -59,7 +60,14 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final hasBooking = context.select<AppState, bool>((s) => s.hasBooking);
+    final bookedDate = context.select<AppState, String>((s) => s.bookedDate);
+    final bookedTime = context.select<AppState, String>((s) => s.bookedTime);
+    final bookedDoctor = context.select<AppState, String>((s) => s.bookedDoctor);
+    final bookedSpecialty = context.select<AppState, String>((s) => s.bookedSpecialty);
+    final bookedMode = context.select<AppState, String>((s) => s.bookedMode);
+    final bookedAddress = context.select<AppState, String>((s) => s.bookedAddress);
+    final defaultAppointment = context.select<AppState, bool>((s) => s.defaultAppointment);
 
     return GestureDetector(
       onTap: () {
@@ -109,8 +117,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                       ),
                     ),
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(14.0, 0.0, 0.0, 5.0), child:
-                      Text(AppLocalizations.of(context).getText('txt_d3452dd9fa08061e', fallback: 'VOTRE ESPACE', variables: {}),
-                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
+                      Text(AppLocalizations.of(context)!.votreEspace,
+                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Column(
@@ -138,8 +146,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 children: <Widget>[
                                   Icon(Icons.space_dashboard_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.accueil,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -166,8 +174,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 children: <Widget>[
                                   Icon(Icons.search_rounded, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_64c2fc1ad97325d7', fallback: 'Trouver un médecin', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.trouverUnMedecin,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -194,8 +202,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 children: <Widget>[
                                   Icon(Icons.calendar_today_outlined, color: Color(0xFF245C49), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.mesRendezVous,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 13.0, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -222,8 +230,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 children: <Widget>[
                                   Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_a6ec1011a988841a', fallback: 'Dossier médical', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.dossierMedical,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -250,8 +258,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 children: <Widget>[
                                   Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
                                   Expanded(flex: 1, child:
-                                    Text(AppLocalizations.of(context).getText('txt_bdeedc1c60306b35', fallback: 'Messages', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.messages,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF68786F), fontSize: 13.0),
                                     ),
                                   ),
                                   Container(
@@ -262,8 +270,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     padding: EdgeInsets.all(4.0),
                                     alignment: AlignmentDirectional(-1.0, -1.0),
                                     child:
-                                      Text(AppLocalizations.of(context).getText('txt_af63ac4c86019afc', fallback: '1', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.text1,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 10.0, fontWeight: FontWeight.w600),
                                       ),
                                   ),
                                 ].divide(SizedBox(width: 12.0)),
@@ -299,8 +307,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
                               Icon(Icons.settings_outlined, color: Color(0xFF7B8882), size: 20.0),
-                              Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                              Text(AppLocalizations.of(context)!.monProfil,
+                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                               ),
                             ].divide(SizedBox(width: 12.0)),
                           ),
@@ -323,8 +331,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                           child:
                             Icon(Icons.favorite_border_rounded, color: Color(0xFF245C49), size: 22.0),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_10096c05bd266a4c', fallback: 'Prenez soin de vous.', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
+                        Text(AppLocalizations.of(context)!.prenezSoinDeVous,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0),
                         ),
                       ].divide(SizedBox(width: 7.0)),
                     ),
@@ -351,8 +359,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_3b2b8e62d458bc42', fallback: 'Mon espace santé', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                          Text(AppLocalizations.of(context)!.monEspaceSante,
+                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                           ),
                           Spacer(flex: 1),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
@@ -369,27 +377,29 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
                                   Icon(Icons.place_outlined, color: Color(0xFF7B8882), size: 17.0),
-                                  Text(AppLocalizations.of(context).getText('txt_1c20bf2f3b78a59f', fallback: 'Paris, France', variables: {}),
-                                    style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                  Text(AppLocalizations.of(context)!.parisFrance,
+                                    style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                   ),
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                  content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -438,14 +448,14 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                         mainAxisAlignment: MainAxisAlignment.start,
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: <Widget>[
-                                          Text(AppLocalizations.of(context).getText('txt_b8ab7df827a29809', fallback: 'VOTRE AGENDA SANTÉ', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
+                                          Text(AppLocalizations.of(context)!.votreAgendaSante,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 10.0, fontWeight: FontWeight.w600),
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
+                                          Text(AppLocalizations.of(context)!.mesRendezVous,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 29.0, fontWeight: FontWeight.w600),
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_31fa81c6ea01c5a5', fallback: 'Tous vos rendez-vous, au même endroit.', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                          Text(AppLocalizations.of(context)!.tousVosRendezVous,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                           ),
                                         ].divide(SizedBox(height: 7.0)),
                                       ),
@@ -458,22 +468,20 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                       ),
                                       alignment: AlignmentDirectional(-1.0, -1.0),
                                       child:
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             context.pushNamed(DoctorsPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_7b2bc77ef679636e', fallback: 'Nouveau rendez-vous', variables: {}),
-                                          icon: Icon(Icons.add_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.add_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.nouveauRendezVous, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                     ),
                                   ].divide(SizedBox(width: 16.0)),
                                 ),
@@ -495,8 +503,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                   padding: EdgeInsets.all(7.0),
                                   alignment: AlignmentDirectional(-1.0, -1.0),
                                   child:
-                                    Text(AppLocalizations.of(context).getText('txt_bc62a52d12cd0220', fallback: 'À venir', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.aVenir2,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                     ),
                                 ),
                                 Container(
@@ -507,13 +515,13 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                   padding: EdgeInsets.all(7.0),
                                   alignment: AlignmentDirectional(-1.0, -1.0),
                                   child:
-                                    Text(AppLocalizations.of(context).getText('txt_79678171a348e6e8', fallback: 'Historique', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.historique,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0, fontWeight: FontWeight.w600),
                                     ),
                                 ),
                               ],
                             ),
-                            if (AppState().hasBooking)
+                            if (hasBooking)
                             Container(
                               decoration: BoxDecoration(
                                 color: Color(0xFFFFFFFF),
@@ -541,18 +549,18 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                           padding: EdgeInsets.all(7.0),
                                           alignment: AlignmentDirectional(-1.0, -1.0),
                                           child:
-                                            Text(AppLocalizations.of(context).getText('txt_050ada9192472bb7', fallback: 'CONFIRMÉ', variables: {}),
-                                              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                            Text(AppLocalizations.of(context)!.confirme,
+                                              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                             ),
                                         ),
                                         Spacer(flex: 1),
-                                        Text(AppLocalizations.of(context).getText('txt_285744f22103f04c', fallback: 'Rendez-vous de démonstration', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+                                        Text(AppLocalizations.of(context)!.rendezVousDeDemonstration,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
                                         ),
                                       ].divide(SizedBox(width: 8.0)),
                                     ),
-                                    Text(AppLocalizations.of(context).getText('txt_76947afb29ce190d', fallback: '${AppState().bookedDate} · ${AppState().bookedTime}', variables: {'bookedDate': (AppState().bookedDate).toString(), 'bookedTime': (AppState().bookedTime).toString()}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 21.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.bookedDateBookedTime(bookedDate.toString(), bookedTime.toString()),
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 21.0, fontWeight: FontWeight.w600),
                                     ),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
@@ -576,68 +584,63 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                             mainAxisAlignment: MainAxisAlignment.start,
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: <Widget>[
-                                              Text(AppLocalizations.of(context).getText('txt_b759b2461fe2509a', fallback: '${AppState().bookedDoctor}', variables: {'bookedDoctor': (AppState().bookedDoctor).toString()}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.bookedDoctor(bookedDoctor.toString()),
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_f1361d778ee68cef', fallback: '${AppState().bookedSpecialty}', variables: {'bookedSpecialty': (AppState().bookedSpecialty).toString()}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                              Text(AppLocalizations.of(context)!.bookedSpecialty(bookedSpecialty.toString()),
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                               ),
                                             ].divide(SizedBox(height: 6.0)),
                                           ),
                                         ),
                                       ].divide(SizedBox(width: 12.0)),
                                     ),
-                                    Text(AppLocalizations.of(context).getText('txt_5d16a178934e38c9', fallback: '${AppState().bookedMode} · ${AppState().bookedAddress}', variables: {'bookedAddress': (AppState().bookedAddress).toString(), 'bookedMode': (AppState().bookedMode).toString()}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                    Text(AppLocalizations.of(context)!.bookedModeBookedAddress(bookedAddress.toString(), bookedMode.toString()),
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                     ),
                                     Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
                                     Wrap(spacing: 12.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
                                       children: <Widget>[
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             context.pushNamed(BookingPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_e8e037727978d1ff', fallback: 'Modifier le créneau', variables: {}),
-                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.modifierLeCreneau, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
-                                            AppState().hasBooking = false;
+                                            final appState = context.read<AppState>();
+                                            appState.hasBooking = false;
                                             safeSetState(() {});
                                             ScaffoldMessenger.of(context).hideCurrentSnackBar();
                                             ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text(AppLocalizations.of(context).getText('txt_29b6fd25a0d358ef', fallback: 'Rendez-vous annulé sur cet appareil.', variables: {})), duration: Duration(milliseconds: 3000)),
+                                              SnackBar(content: Text(AppLocalizations.of(context)!.rendezVousAnnuleSur), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_5ee26933a140671a', fallback: 'Annuler', variables: {}),
-                                          icon: Icon(Icons.close_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.close_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.annuler, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ],
                                     ),
                                   ].divide(SizedBox(height: 20.0)),
                                 ),
                             ),
-                            if (AppState().defaultAppointment)
+                            if (defaultAppointment)
                             Container(
                               decoration: BoxDecoration(
                                 color: Color(0xFFFFFFFF),
@@ -665,18 +668,18 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                           padding: EdgeInsets.all(7.0),
                                           alignment: AlignmentDirectional(-1.0, -1.0),
                                           child:
-                                            Text(AppLocalizations.of(context).getText('txt_11947ed204cbb2c0', fallback: 'À VENIR', variables: {}),
-                                              style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
+                                            Text(AppLocalizations.of(context)!.aVenir,
+                                              style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 11.0, fontWeight: FontWeight.w600),
                                             ),
                                         ),
                                         Spacer(flex: 1),
-                                        Text(AppLocalizations.of(context).getText('txt_c450e88614eba4b2', fallback: 'Consultation au cabinet', variables: {}),
-                                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                        Text(AppLocalizations.of(context)!.consultationAuCabinet,
+                                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                         ),
                                       ].divide(SizedBox(width: 8.0)),
                                     ),
-                                    Text(AppLocalizations.of(context).getText('txt_47d7456646175a6a', fallback: 'Jeudi 12 novembre 2026 · 14:30', variables: {}),
-                                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 21.0, fontWeight: FontWeight.w600),
+                                    Text(AppLocalizations.of(context)!.jeudi12Novembre2026,
+                                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 21.0, fontWeight: FontWeight.w600),
                                     ),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
@@ -692,11 +695,11 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                             mainAxisAlignment: MainAxisAlignment.start,
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: <Widget>[
-                                              Text(AppLocalizations.of(context).getText('txt_0aba37148db604d4', fallback: 'Dr Léa Bernard', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
+                                              Text(AppLocalizations.of(context)!.drLeaBernard,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 17.0, fontWeight: FontWeight.w600),
                                               ),
-                                              Text(AppLocalizations.of(context).getText('txt_885a01a92d5f2c28', fallback: 'Médecin généraliste', variables: {}),
-                                                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                              Text(AppLocalizations.of(context)!.medecinGeneraliste,
+                                                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                               ),
                                             ].divide(SizedBox(height: 6.0)),
                                           ),
@@ -710,8 +713,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                       children: <Widget>[
                                         Icon(Icons.place_outlined, color: Color(0xFF7B8882), size: 17.0),
                                         Expanded(flex: 1, child:
-                                          Text(AppLocalizations.of(context).getText('txt_b7f2ea1a3af80341', fallback: '18 rue de la Paix, 75002 Paris', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
+                                          Text(AppLocalizations.of(context)!.text18RueDeLa,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                           ),
                                         ),
                                       ].divide(SizedBox(width: 6.0)),
@@ -719,84 +722,78 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
                                     Wrap(spacing: 12.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
                                       children: <Widget>[
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: FullButton(
                                           onPressed: () async {
                                             await showDialog(
                                               context: context,
                                               builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context).getText('txt_0eb53eee35fcc33f', fallback: 'Avant votre rendez-vous', variables: {})),
-                                                content: Text(AppLocalizations.of(context).getText('txt_180a9eed2df0bd15', fallback: 'Pour votre consultation, pensez à votre carte Vitale, une pièce d’identité, vos ordonnances et vos examens récents. Notez les questions à aborder avec votre médecin.', variables: {})),
+                                                title: Text(AppLocalizations.of(context)!.avantVotreRendezVous),
+                                                content: Text(AppLocalizations.of(context)!.pourVotreConsultationPensez),
                                                 actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
                                               ),
                                             );
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_c3faddd0813b2e7e', fallback: 'Préparer ma consultation', variables: {}),
-                                          icon: Icon(Icons.checklist_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.checklist_rounded, size: 24.0),
+                                          loadingColor: Color(0xFF245C49),
+                                          child: Text(AppLocalizations.of(context)!.preparerMaConsultation, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
-                                            AppState().selectedDoctor = 'Dr Léa Bernard';
+                                            final appState = context.read<AppState>();
+                                            appState.selectedDoctor = 'Dr Léa Bernard';
                                             safeSetState(() {});
-                                            AppState().selectedSpecialty = 'Médecin généraliste';
+                                            appState.selectedSpecialty = 'Médecin généraliste';
                                             safeSetState(() {});
-                                            AppState().selectedAddress = '18 rue de la Paix, 75002 Paris';
+                                            appState.selectedAddress = '18 rue de la Paix, 75002 Paris';
                                             safeSetState(() {});
-                                            AppState().selectedPrice = '30 €';
+                                            appState.selectedPrice = '30 €';
                                             safeSetState(() {});
-                                            AppState().selectedBio = 'Médecin généraliste depuis 12 ans, je vous accompagne dans votre suivi de santé, avec une attention particulière à la prévention et à l’écoute. Adultes et enfants à partir de 6 ans.';
+                                            appState.selectedBio = 'Médecin généraliste depuis 12 ans, je vous accompagne dans votre suivi de santé, avec une attention particulière à la prévention et à l’écoute. Adultes et enfants à partir de 6 ans.';
                                             safeSetState(() {});
-                                            AppState().selectedExperience = '12 ans';
+                                            appState.selectedExperience = '12 ans';
                                             safeSetState(() {});
-                                            AppState().selectedRating = '4,9';
+                                            appState.selectedRating = '4,9';
                                             safeSetState(() {});
-                                            AppState().editingAppointment = true;
+                                            appState.editingAppointment = true;
                                             safeSetState(() {});
                                             context.pushNamed(BookingPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_b4cd851e001359a0', fallback: 'Déplacer', variables: {}),
-                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.deplacer, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton(
                                           onPressed: () async {
-                                            AppState().defaultAppointment = false;
+                                            final appState = context.read<AppState>();
+                                            appState.defaultAppointment = false;
                                             safeSetState(() {});
                                             ScaffoldMessenger.of(context).hideCurrentSnackBar();
                                             ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text(AppLocalizations.of(context).getText('txt_8813f262fc29cd9e', fallback: 'Rendez-vous d’exemple annulé.', variables: {})), duration: Duration(milliseconds: 3000)),
+                                              SnackBar(content: Text(AppLocalizations.of(context)!.rendezVousDExemple), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_5ee26933a140671a', fallback: 'Annuler', variables: {}),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          child: Text(AppLocalizations.of(context)!.annuler, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ],
                                     ),
                                   ].divide(SizedBox(height: 20.0)),
@@ -813,8 +810,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     mainAxisAlignment: MainAxisAlignment.start,
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text(AppLocalizations.of(context).getText('txt_b2c2d95604ad5556', fallback: 'Consultations passées', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.consultationsPassees,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 18.0, fontWeight: FontWeight.w600),
                                       ),
                                     ].divide(SizedBox(height: 5.0)),
                                   ),
@@ -852,31 +849,28 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                         mainAxisAlignment: MainAxisAlignment.start,
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: <Widget>[
-                                          Text(AppLocalizations.of(context).getText('txt_ba0eb7980c6bd702', fallback: 'Bilan annuel · Dr Léa Bernard', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF203D32), fontSize: 15.0, fontWeight: FontWeight.w600),
+                                          Text(AppLocalizations.of(context)!.bilanAnnuelDrLea,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF203D32), fontSize: 15.0, fontWeight: FontWeight.w600),
                                           ),
-                                          Text(AppLocalizations.of(context).getText('txt_abac56451035477e', fallback: '22 septembre 2026 · Consultation terminée', variables: {}),
-                                            style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
+                                          Text(AppLocalizations.of(context)!.text22Septembre2026Consultation,
+                                            style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                           ),
                                         ].divide(SizedBox(height: 7.0)),
                                       ),
                                     ),
-                                    FullButton(
+                                    SizedBox(height: 44.0, child: ElevatedButton(
                                       onPressed: () async {
                                         context.pushNamed(HealthRecordPage.routeName);
                                       },
-                                      text: AppLocalizations.of(context).getText('txt_889fce46bd2236e5', fallback: 'Documents', variables: {}),
-                                      options: FullButtonOptions(
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        height: 44.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: Color(0xFFFFFFFF),
-                                        textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Color(0xFFFFFFFF),
+                                        foregroundColor: Color(0xFF245C49),
                                         elevation: 0.0,
-                                        borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                        borderRadius: BorderRadius.circular(10.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                       ),
-                                    ),
+                                      child: Text(AppLocalizations.of(context)!.documents, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                    )),
                                   ].divide(SizedBox(width: 15.0)),
                                 ),
                             ),
@@ -934,8 +928,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.home_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_e627415befeda34d', fallback: 'Accueil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.accueil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -962,8 +956,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.search_rounded, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a9c9e2f5edf08684', fallback: 'Médecins', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.medecins,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -990,8 +984,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.calendar_today_outlined, color: Color(0xFF245C49), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a062b219ff0c8b6f', fallback: 'RDV', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
+                                      Text(AppLocalizations.of(context)!.rdv,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF245C49), fontSize: 9.0, fontWeight: FontWeight.w600),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1018,8 +1012,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.folder_outlined, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_2f697540e39c2b0a', fallback: 'Dossier', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.dossier,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
@@ -1046,8 +1040,8 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: <Widget>[
                                       Icon(Icons.person_outline_rounded, color: Color(0xFF7B8882), size: 20.0),
-                                      Text(AppLocalizations.of(context).getText('txt_a02d94fa5282edbf', fallback: 'Profil', variables: {}),
-                                        style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
+                                      Text(AppLocalizations.of(context)!.profil,
+                                        style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 9.0),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),

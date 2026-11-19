@@ -1,10 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class MesRendezVousPage extends StatefulWidget {
   const MesRendezVousPage({super.key});
@@ -47,8 +45,6 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -56,13 +52,13 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
           iconTheme: IconThemeData(color: Color(0xFFFFFFFF)),
-          title: Text(AppLocalizations.of(context).getText('txt_e13cac9bfef73a14', fallback: 'Mes rendez-vous', variables: {}), style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text(AppLocalizations.of(context)!.mesRendezVous, style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -82,21 +78,21 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  Text(AppLocalizations.of(context).getText('txt_bc62a52d12cd0220', fallback: 'À venir', variables: {}),
-                    style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText),
+                  Text(AppLocalizations.of(context)!.aVenir,
+                    style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     elevation: 1.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                     child:
                       Padding(padding: EdgeInsets.all(12.0), child:
                         Material(color: Colors.transparent, child: ListTile(
-                          title: Text(AppLocalizations.of(context).getText('txt_b7aa23be5702d605', fallback: 'Consultation — Lun. 10 nov. • 09:30', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                          subtitle: Text(AppLocalizations.of(context).getText('txt_f1a8890a1369db17', fallback: 'Confirmé', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                          trailing: Icon(Icons.event, color: AppTheme.of(context).primaryText, size: 24.0),
-                          tileColor: AppTheme.of(context).secondaryBackground,
+                          title: Text(AppLocalizations.of(context)!.consultationLun10Nov, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                          subtitle: Text(AppLocalizations.of(context)!.confirme, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                          trailing: Icon(Icons.event, color: context.appColors.primaryText, size: 24.0),
+                          tileColor: context.appColors.secondaryBackground,
                           dense: false,
                           contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -105,37 +101,37 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     elevation: 1.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                     child:
                       Padding(padding: EdgeInsets.all(12.0), child:
                         Material(color: Colors.transparent, child: ListTile(
-                          title: Text(AppLocalizations.of(context).getText('txt_62fdc5360761f62d', fallback: 'Bilan complet — Jeu. 20 nov. • 14:00', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                          subtitle: Text(AppLocalizations.of(context).getText('txt_098a5a8b3f7ab919', fallback: 'En attente de confirmation', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                          trailing: Icon(Icons.event, color: AppTheme.of(context).primaryText, size: 24.0),
-                          tileColor: AppTheme.of(context).secondaryBackground,
+                          title: Text(AppLocalizations.of(context)!.bilanCompletJeu20, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                          subtitle: Text(AppLocalizations.of(context)!.enAttenteDeConfirmation, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                          trailing: Icon(Icons.event, color: context.appColors.primaryText, size: 24.0),
+                          tileColor: context.appColors.secondaryBackground,
                           dense: false,
                           contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
                         )),
                       ),
                   ),
-                  Text(AppLocalizations.of(context).getText('txt_be9d49f35ddcc911', fallback: 'Passés', variables: {}),
-                    style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText),
+                  Text(AppLocalizations.of(context)!.passes,
+                    style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
                   ),
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
-                    color: AppTheme.of(context).alternate,
+                    color: context.appColors.alternate,
                     elevation: 0.0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                     child:
                       Padding(padding: EdgeInsets.all(12.0), child:
                         Material(color: Colors.transparent, child: ListTile(
-                          title: Text(AppLocalizations.of(context).getText('txt_0eb7f473a02b60af', fallback: 'Consultation — Mar. 14 oct. • 11:00', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                          subtitle: Text(AppLocalizations.of(context).getText('txt_64141b025d76e08c', fallback: 'Terminé', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                          trailing: Icon(Icons.history, color: AppTheme.of(context).primaryText, size: 24.0),
-                          tileColor: AppTheme.of(context).secondaryBackground,
+                          title: Text(AppLocalizations.of(context)!.consultationMar14Oct, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                          subtitle: Text(AppLocalizations.of(context)!.termine, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                          trailing: Icon(Icons.history, color: context.appColors.primaryText, size: 24.0),
+                          tileColor: context.appColors.secondaryBackground,
                           dense: false,
                           contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -145,20 +141,18 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
                 ].divide(SizedBox(height: 12.0)),
               ),
             ),
-            FullButton(
+            SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
               },
-              text: AppLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: Color(0xFF574DCF),
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Color(0xFF574DCF),
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
           ],
         ),
         ),

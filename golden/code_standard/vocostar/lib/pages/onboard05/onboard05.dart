@@ -1,10 +1,10 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 /// Loading
 class Onboard05 extends StatefulWidget {
@@ -52,8 +52,6 @@ class _Onboard05State extends State<Onboard05> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -65,7 +63,7 @@ class _Onboard05State extends State<Onboard05> {
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -93,18 +91,18 @@ class _Onboard05State extends State<Onboard05> {
             ),
             FullAnimatedWidget(id: '385', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
               [
-                Text(AppLocalizations.of(context).getText('txt_f91b0146e84a20ea', fallback: 'AI Architecture', variables: {}),
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                Text(AppLocalizations.of(context)!.aiArchitecture,
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0),
                 ),
-                Text(AppLocalizations.of(context).getText('txt_5a95b0e2ff60eae4', fallback: 'Model Training', variables: {}),
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                Text(AppLocalizations.of(context)!.modelTraining,
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0),
                 ),
-                Text(AppLocalizations.of(context).getText('txt_df7b3f29f38ae8ec', fallback: 'Performance processing', variables: {}),
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                Text(AppLocalizations.of(context)!.performanceProcessing,
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0),
                 ),
                 FullAnimatedWidget(id: '382', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
-                  Text(AppLocalizations.of(context).getText('txt_39c9cf3ad36d5bf0', fallback: 'AI Voice Ready To Use', variables: {}),
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                  Text(AppLocalizations.of(context)!.aiVoiceReadyTo,
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0),
                   ),
                 ),
               ][0],
@@ -116,7 +114,7 @@ class _Onboard05State extends State<Onboard05> {
                   width: 1.0,
                   height: 1.0,
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).primaryBackground,
+                    color: context.appColors.primaryBackground,
                   ),
                 ),
               ][0],
@@ -129,22 +127,18 @@ class _Onboard05State extends State<Onboard05> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      FullButton(
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 1.00,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                          color: AppTheme.of(context).primary,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.alternate,
                           elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                         ),
-                      ),
+                        child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
+                      )),
                     ],
                   ),
                 ),

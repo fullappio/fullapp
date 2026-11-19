@@ -9,6 +9,7 @@ import '/pages/user_link_account/user_link_account.dart';
 import '/pages/privacy_policy/privacy_policy.dart';
 import '/pages/terms_of_use/terms_of_use.dart';
 import '/pages/settings_support/settings_support.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +55,7 @@ class _SettingsUserState extends State<SettingsUser> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final userCredits = context.select<AppState, int>((s) => s.userCredits);
 
     return GestureDetector(
       onTap: () {
@@ -63,11 +64,11 @@ class _SettingsUserState extends State<SettingsUser> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -89,46 +90,46 @@ class _SettingsUserState extends State<SettingsUser> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonSettingsLarge(textButton: AppLocalizations.of(context).getText('txt_801dbf3053a1f9e2', fallback: 'Upgrade plan', variables: {}), showLeft: true, textLeft: AppLocalizations.of(context).getText('txt_dbec36be4fdb5ac9', fallback: 'Remaining Credits : ', variables: {}), icon: 'custom:MyFlutterApp:e801:crownn', textRight: (AppState().userCredits).toString()),
+                  ButtonSettingsLarge(textButton: AppLocalizations.of(context)!.upgradePlan, showLeft: true, textLeft: AppLocalizations.of(context)!.remainingCredits, icon: 'custom:MyFlutterApp:e801:crownn', textRight: (userCredits).toString()),
                   InkWell(
                     onTap: () async {
                       context.pushNamed(UserLinkAccount.routeName);
                     },
                     child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_321c03399a143242', fallback: 'Create Account', variables: {}), firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.createAccount, firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                   InkWell(
                     onTap: () async {
                       context.pushNamed(SettingsLanguage.routeName);
                     },
                     child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_efcf950b3cc4fc3b', fallback: 'Language', variables: {}), firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.language2, firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                   InkWell(
                     onTap: () async {
                       context.pushNamed(TermsOfUse.routeName);
                     },
                     child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_cae799b026a32126', fallback: 'Terms of use', variables: {}), firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.termsOfUse, firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                   InkWell(
                     onTap: () async {
                       context.pushNamed(PrivacyPolicy.routeName);
                     },
                     child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_ef4999e4b768721f', fallback: 'Privacy policy', variables: {}), firstIcon: 'privacy_tip_outlined', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.privacyPolicy2, firstIcon: 'privacy_tip_outlined', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                   InkWell(
                     onTap: () async {
                       context.pushNamed(SettingsSupport.routeName);
                     },
                     child:
-                    ButtonSettings(text: AppLocalizations.of(context).getText('txt_3736464cf8d6fa08', fallback: 'Support', variables: {}), firstIcon: 'support_agent', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettings(text: AppLocalizations.of(context)!.support, firstIcon: 'support_agent', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                    Text(AppLocalizations.of(context).getText('txt_7d00063d92ed2821', fallback: 'Delete Account', variables: {}),
+                    Text(AppLocalizations.of(context)!.deleteAccount,
                       textAlign: TextAlign.center,
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText),
                     ),
                   ),
                 ].divide(SizedBox(height: 10.0)),

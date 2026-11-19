@@ -1,13 +1,11 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class UserLinkAccount extends StatefulWidget {
   const UserLinkAccount({super.key});
@@ -50,8 +48,6 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -59,11 +55,11 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
-          backgroundColor: AppTheme.of(context).alternate,
+          backgroundColor: context.appColors.alternate,
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
@@ -82,8 +78,8 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
                 HeaderWidget(clean: false, menuVIew: false),
                 Align(alignment: AlignmentDirectional(0.0, -1.0), child:
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 30.0, 0.0, 70.0), child:
-                    Text(AppLocalizations.of(context).getText('txt_c84410561a2a8073', fallback: 'Create an account', variables: {}),
-                      style: AppTheme.of(context).displaySmall.override(color: AppTheme.of(context).primaryText, fontSize: 32.0),
+                    Text(AppLocalizations.of(context)!.createAnAccount,
+                      style: context.appTextStyles.displaySmall.override(color: context.appColors.primaryText, fontSize: 32.0),
                     ),
                   ),
                 ),
@@ -91,9 +87,9 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
                   width: MediaQuery.sizeOf(context).width * 1.00,
                   constraints: BoxConstraints(maxWidth: 560.0),
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).secondaryBackground,
+                    color: context.appColors.secondaryBackground,
                     borderRadius: BorderRadius.circular(10.0),
-                    border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                    border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
                   ),
                   padding: EdgeInsets.all(10.0),
                   alignment: AlignmentDirectional(-1.0, -1.0),
@@ -106,44 +102,36 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                              FullButton(
+                              SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
-                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
-                                options: FullButtonOptions(
-                                  iconPadding: EdgeInsets.all(0.0),
-                                  width: double.infinity,
-                                  height: 60.0,
-                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: AppTheme.of(context).primary,
-                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: context.appColors.primary,
+                                  foregroundColor: context.appColors.alternate,
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                                 ),
-                              ),
+                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
+                                label: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                              )),
                             ),
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                              FullButton(
+                              SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
-                                icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                                options: FullButtonOptions(
-                                  iconPadding: EdgeInsets.all(0.0),
-                                  width: double.infinity,
-                                  height: 60.0,
-                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: AppTheme.of(context).primary,
-                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: context.appColors.primary,
+                                  foregroundColor: context.appColors.alternate,
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                                 ),
-                              ),
+                                icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
+                                label: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                              )),
                             ),
                           ],
                         ),

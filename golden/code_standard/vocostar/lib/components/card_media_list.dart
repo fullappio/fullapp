@@ -1,6 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -48,7 +49,7 @@ class _CardMediaListState extends State<CardMediaList> {
       width: double.infinity,
       height: 90.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).primaryBackground,
+        color: context.appColors.primaryBackground,
         borderRadius: BorderRadius.circular(10.0),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
@@ -84,9 +85,9 @@ class _CardMediaListState extends State<CardMediaList> {
             Expanded(flex: 1, child:
               Container(
                 decoration: BoxDecoration(
-                  color: AppTheme.of(context).secondaryBackground,
+                  color: context.appColors.secondaryBackground,
                   borderRadius: BorderRadius.circular(10.0),
-                  border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 2.0)),
+                  border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
                 ),
                 padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0),
                 alignment: AlignmentDirectional(-1.0, -1.0),
@@ -109,7 +110,7 @@ class _CardMediaListState extends State<CardMediaList> {
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
                                   Text((widget.name ?? ''),
-                                    style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                                    style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
@@ -127,7 +128,7 @@ class _CardMediaListState extends State<CardMediaList> {
                                       ),
                                       alignment: AlignmentDirectional(-1.0, 0.0),
                                       child:
-                                        Icon(FontAwesomeIcons.camera.data, color: AppTheme.of(context).primaryText, size: 16.0),
+                                        Icon(FontAwesomeIcons.camera.data, color: context.appColors.primaryText, size: 16.0),
                                     ),
                                     Align(alignment: AlignmentDirectional(0.0, 0.0), child:
                                       Container(
@@ -138,7 +139,7 @@ class _CardMediaListState extends State<CardMediaList> {
                                         ),
                                         alignment: AlignmentDirectional(-1.0, 0.0),
                                         child:
-                                          Icon(FontAwesomeIcons.microphone.data, color: AppTheme.of(context).primaryText, size: 16.0),
+                                          Icon(FontAwesomeIcons.microphone.data, color: context.appColors.primaryText, size: 16.0),
                                       ),
                                     ),
                                     Container(
@@ -149,11 +150,11 @@ class _CardMediaListState extends State<CardMediaList> {
                                       ),
                                       alignment: AlignmentDirectional(-1.0, 0.0),
                                       child:
-                                        Icon(Icons.text_snippet_rounded, color: AppTheme.of(context).primaryText, size: 16.0),
+                                        Icon(Icons.text_snippet_rounded, color: context.appColors.primaryText, size: 16.0),
                                     ),
                                   ][0],
-                                  Text(AppLocalizations.of(context).getText('txt_e5b2b88af6123e52', fallback: '[createdAt]', variables: {}),
-                                    style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 12.0),
+                                  Text(AppLocalizations.of(context)!.createdAt,
+                                    style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 12.0),
                                   ),
                                 ],
                               ),
@@ -176,12 +177,12 @@ class _CardMediaListState extends State<CardMediaList> {
                                       width: 25.0,
                                       height: 25.0,
                                       decoration: BoxDecoration(
-                                        color: AppTheme.of(context).primaryText,
+                                        color: context.appColors.primaryText,
                                         borderRadius: BorderRadius.circular(24.0),
                                       ),
                                       alignment: AlignmentDirectional(-1.0, -1.0),
                                       child:
-                                        Icon(Icons.play_arrow, color: AppTheme.of(context).secondaryBackground, size: 18.0),
+                                        Icon(Icons.play_arrow, color: context.appColors.secondaryBackground, size: 18.0),
                                     ),
                                   ],
                                 ),
@@ -197,13 +198,13 @@ class _CardMediaListState extends State<CardMediaList> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(AppLocalizations.of(context).getText('txt_635294187a8510e6', fallback: 'PROCESSING', variables: {}),
-                            style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600),
+                          Text(AppLocalizations.of(context)!.processing,
+                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 18.0, fontWeight: FontWeight.w600),
                           ),
                           Stack(
                             alignment: AlignmentDirectional(-1.0, -1.0),
                             children: <Widget>[
-                              LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: AppTheme.of(context).primary, backgroundColor: Color(0x00000000), barRadius: Radius.circular(10.0), padding: EdgeInsets.zero),
+                              LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: Color(0x00000000), barRadius: Radius.circular(10.0), padding: EdgeInsets.zero),
                             ],
                           ),
                         ],

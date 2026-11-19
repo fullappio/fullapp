@@ -2,10 +2,17 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The app's state, shared by every page.
+///
+/// main.dart provides it to the app (`MultiProvider`). In a widget's build, read a value with
+/// `context.select<AppState, T>((s) => s.value)`: the widget is rebuilt when that value changes. Write it with
+/// `context.read<AppState>().value = …` (each setter notifies the widgets that read it). Without a `BuildContext`
+/// (a timer, a background task, custom code), use `AppState.instance`.
 class AppState extends ChangeNotifier {
-  static AppState _instance = AppState._internal();
-  factory AppState() => _instance;
-  AppState._internal();
+  AppState._();
+
+  /// The app's one state: what main.dart provides.
+  static final AppState instance = AppState._();
 
   late SharedPreferences prefs;
 
@@ -266,6 +273,7 @@ class AppState extends ChangeNotifier {
   set userCredits(int value) {
     _userCredits = value;
     prefs.setInt('userCredits', value);
+    notifyListeners();
   }
 
   List<String> _userCategories = [];
@@ -273,6 +281,7 @@ class AppState extends ChangeNotifier {
   set userCategories(List<String> value) {
     _userCategories = value;
     prefs.setString('userCategories', jsonEncode(value.map((item) => item).toList()));
+    notifyListeners();
   }
 
   String _userDeviceID = '';
@@ -280,6 +289,7 @@ class AppState extends ChangeNotifier {
   set userDeviceID(String value) {
     _userDeviceID = value;
     prefs.setString('userDeviceID', value);
+    notifyListeners();
   }
 
   List<String> _userVocals = [];
@@ -287,6 +297,7 @@ class AppState extends ChangeNotifier {
   set userVocals(List<String> value) {
     _userVocals = value;
     prefs.setString('userVocals', jsonEncode(value.map((item) => item).toList()));
+    notifyListeners();
   }
 
   String _userFcmToken = '';
@@ -294,6 +305,7 @@ class AppState extends ChangeNotifier {
   set userFcmToken(String value) {
     _userFcmToken = value;
     prefs.setString('userFcmToken', value);
+    notifyListeners();
   }
 
   bool _userPremium = false;
@@ -301,6 +313,7 @@ class AppState extends ChangeNotifier {
   set userPremium(bool value) {
     _userPremium = value;
     prefs.setBool('userPremium', value);
+    notifyListeners();
   }
 
   bool _userPaywallView = false;
@@ -308,6 +321,7 @@ class AppState extends ChangeNotifier {
   set userPaywallView(bool value) {
     _userPaywallView = value;
     prefs.setBool('userPaywallView', value);
+    notifyListeners();
   }
 
   bool _userBoardingView = false;
@@ -315,18 +329,21 @@ class AppState extends ChangeNotifier {
   set userBoardingView(bool value) {
     _userBoardingView = value;
     prefs.setBool('userBoardingView', value);
+    notifyListeners();
   }
 
   int _userBoardingProgress = 0;
   int get userBoardingProgress => _userBoardingProgress;
   set userBoardingProgress(int value) {
     _userBoardingProgress = value;
+    notifyListeners();
   }
 
   double _uploadProgress = 0.0;
   double get uploadProgress => _uploadProgress;
   set uploadProgress(double value) {
     _uploadProgress = value;
+    notifyListeners();
   }
 
   String _supportContactId = '';
@@ -334,12 +351,14 @@ class AppState extends ChangeNotifier {
   set supportContactId(String value) {
     _supportContactId = value;
     prefs.setString('supportContactId', value);
+    notifyListeners();
   }
 
   int _supportConversationId = 0;
   int get supportConversationId => _supportConversationId;
   set supportConversationId(int value) {
     _supportConversationId = value;
+    notifyListeners();
   }
 
   int _supportUnreadCount = 0;
@@ -347,12 +366,14 @@ class AppState extends ChangeNotifier {
   set supportUnreadCount(int value) {
     _supportUnreadCount = value;
     prefs.setInt('supportUnreadCount', value);
+    notifyListeners();
   }
 
   List<dynamic> _supportMessages = [];
   List<dynamic> get supportMessages => _supportMessages;
   set supportMessages(List<dynamic> value) {
     _supportMessages = value;
+    notifyListeners();
   }
 
   String _supportPubsubToken = '';
@@ -360,6 +381,7 @@ class AppState extends ChangeNotifier {
   set supportPubsubToken(String value) {
     _supportPubsubToken = value;
     prefs.setString('supportPubsubToken', value);
+    notifyListeners();
   }
 
   String _authAccessToken = '';
@@ -367,6 +389,7 @@ class AppState extends ChangeNotifier {
   set authAccessToken(String value) {
     _authAccessToken = value;
     prefs.setString('authAccessToken', value);
+    notifyListeners();
   }
 
   String _authRefreshToken = '';
@@ -374,6 +397,7 @@ class AppState extends ChangeNotifier {
   set authRefreshToken(String value) {
     _authRefreshToken = value;
     prefs.setString('authRefreshToken', value);
+    notifyListeners();
   }
 
   String _authUserId = '';
@@ -381,6 +405,7 @@ class AppState extends ChangeNotifier {
   set authUserId(String value) {
     _authUserId = value;
     prefs.setString('authUserId', value);
+    notifyListeners();
   }
 
   dynamic _authUserData = null;
@@ -388,6 +413,7 @@ class AppState extends ChangeNotifier {
   set authUserData(dynamic value) {
     _authUserData = value;
     prefs.setString('authUserData', jsonEncode((value == null || value is Map ? value : value.toMap())));
+    notifyListeners();
   }
 
   DateTime _authExpiresIn = DateTime.now();
@@ -395,6 +421,7 @@ class AppState extends ChangeNotifier {
   set authExpiresIn(DateTime value) {
     _authExpiresIn = value;
     prefs.setString('authExpiresIn', jsonEncode(value.toIso8601String()));
+    notifyListeners();
   }
 
   bool _lightMode = false;
@@ -402,18 +429,21 @@ class AppState extends ChangeNotifier {
   set lightMode(bool value) {
     _lightMode = value;
     prefs.setBool('lightMode', value);
+    notifyListeners();
   }
 
   int _appWall = 0;
   int get appWall => _appWall;
   set appWall(int value) {
     _appWall = value;
+    notifyListeners();
   }
 
   bool _appRefresh = false;
   bool get appRefresh => _appRefresh;
   set appRefresh(bool value) {
     _appRefresh = value;
+    notifyListeners();
   }
 
   bool _userHasMedia = false;
@@ -421,6 +451,7 @@ class AppState extends ChangeNotifier {
   set userHasMedia(bool value) {
     _userHasMedia = value;
     prefs.setBool('userHasMedia', value);
+    notifyListeners();
   }
 
   bool _userHasVocals = false;
@@ -428,6 +459,7 @@ class AppState extends ChangeNotifier {
   set userHasVocals(bool value) {
     _userHasVocals = value;
     prefs.setBool('userHasVocals', value);
+    notifyListeners();
   }
 
   List<dynamic> _appVocals = [];
@@ -435,6 +467,7 @@ class AppState extends ChangeNotifier {
   set appVocals(List<dynamic> value) {
     _appVocals = value;
     prefs.setString('appVocals', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   List<dynamic> _appMenu = [];
@@ -442,6 +475,7 @@ class AppState extends ChangeNotifier {
   set appMenu(List<dynamic> value) {
     _appMenu = value;
     prefs.setString('appMenu', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   List<dynamic> _appUserVocals = [];
@@ -449,6 +483,7 @@ class AppState extends ChangeNotifier {
   set appUserVocals(List<dynamic> value) {
     _appUserVocals = value;
     prefs.setString('appUserVocals', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   List<dynamic> _appQuestions = [];
@@ -456,6 +491,7 @@ class AppState extends ChangeNotifier {
   set appQuestions(List<dynamic> value) {
     _appQuestions = value;
     prefs.setString('appQuestions', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   List<dynamic> _appReponse = [];
@@ -463,6 +499,7 @@ class AppState extends ChangeNotifier {
   set appReponse(List<dynamic> value) {
     _appReponse = value;
     prefs.setString('appReponse', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   List<dynamic> _appUserMedias = [];
@@ -470,6 +507,7 @@ class AppState extends ChangeNotifier {
   set appUserMedias(List<dynamic> value) {
     _appUserMedias = value;
     prefs.setString('appUserMedias', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   dynamic _appPaywall = null;
@@ -477,6 +515,7 @@ class AppState extends ChangeNotifier {
   set appPaywall(dynamic value) {
     _appPaywall = value;
     prefs.setString('appPaywall', jsonEncode((value == null || value is Map ? value : value.toMap())));
+    notifyListeners();
   }
 
   List<dynamic> _appBoard = [];
@@ -484,12 +523,14 @@ class AppState extends ChangeNotifier {
   set appBoard(List<dynamic> value) {
     _appBoard = value;
     prefs.setString('appBoard', jsonEncode(value.map((item) => (item == null || item is Map ? item : item.toMap())).toList()));
+    notifyListeners();
   }
 
   bool _opengrowPurchasesReady = false;
   bool get opengrowPurchasesReady => _opengrowPurchasesReady;
   set opengrowPurchasesReady(bool value) {
     _opengrowPurchasesReady = value;
+    notifyListeners();
   }
 
   String get gatewayUrl => 'https://api.vocostar.com';

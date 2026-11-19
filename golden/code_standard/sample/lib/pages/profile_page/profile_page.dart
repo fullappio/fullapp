@@ -1,9 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -46,8 +44,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -55,11 +51,11 @@ class _ProfilePageState extends State<ProfilePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('ProfilePage', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('ProfilePage', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -77,34 +73,34 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Image.network('https://picsum.photos/seed/55/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
               ),
               Text('Alex Doe',
-                style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText),
               ),
               Text('alex@example.com',
-                style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
               ),
-              Divider(thickness: 2.0, color: AppTheme.of(context).alternate),
+              Divider(thickness: 2.0, color: context.appColors.alternate),
               Material(color: Colors.transparent, child: ListTile(
-                title: Text('Edit profile', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text('Name, photo and bio', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                trailing: Icon(Icons.person, color: AppTheme.of(context).secondaryText, size: 24.0),
-                tileColor: AppTheme.of(context).secondaryBackground,
+                title: Text('Edit profile', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text('Name, photo and bio', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                trailing: Icon(Icons.person, color: context.appColors.secondaryText, size: 24.0),
+                tileColor: context.appColors.secondaryBackground,
                 dense: false,
                 contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
               )),
               Material(color: Colors.transparent, child: ListTile(
-                title: Text('Notifications', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text('Choose what you hear about', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                trailing: Icon(Icons.notifications, color: AppTheme.of(context).secondaryText, size: 24.0),
-                tileColor: AppTheme.of(context).secondaryBackground,
+                title: Text('Notifications', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text('Choose what you hear about', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                trailing: Icon(Icons.notifications, color: context.appColors.secondaryText, size: 24.0),
+                tileColor: context.appColors.secondaryBackground,
                 dense: false,
                 contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
               )),
               Material(color: Colors.transparent, child: ListTile(
-                title: Text('Log out', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                trailing: Icon(Icons.logout, color: AppTheme.of(context).secondaryText, size: 24.0),
-                tileColor: AppTheme.of(context).secondaryBackground,
+                title: Text('Log out', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                trailing: Icon(Icons.logout, color: context.appColors.secondaryText, size: 24.0),
+                tileColor: context.appColors.secondaryBackground,
                 dense: false,
                 contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),

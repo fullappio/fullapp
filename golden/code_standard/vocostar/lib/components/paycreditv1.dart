@@ -1,7 +1,7 @@
 import '/components/card_token.dart';
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class Paycreditv1 extends StatefulWidget {
@@ -43,7 +43,7 @@ class _Paycreditv1State extends State<Paycreditv1> {
           Container(
             width: MediaQuery.sizeOf(context).width * 1.00,
             decoration: BoxDecoration(
-              color: AppTheme.of(context).primaryBackground,
+              color: context.appColors.primaryBackground,
             ),
             alignment: AlignmentDirectional(-1.0, -1.0),
             child:
@@ -58,7 +58,7 @@ class _Paycreditv1State extends State<Paycreditv1> {
                       Container(
                         height: 150.0,
                         decoration: BoxDecoration(
-                          color: AppTheme.of(context).tertiary,
+                          color: context.appColors.tertiary,
                         ),
                         alignment: AlignmentDirectional(-1.0, -1.0),
                         child:
@@ -95,20 +95,20 @@ class _Paycreditv1State extends State<Paycreditv1> {
                                                 mainAxisAlignment: MainAxisAlignment.start,
                                                 crossAxisAlignment: CrossAxisAlignment.center,
                                                 children: <Widget>[
-                                                  Icon(Icons.diamond_rounded, color: AppTheme.of(context).primary, size: 16.0),
-                                                  Text(AppLocalizations.of(context).getText('txt_5273182be44be9e0', fallback: 'YOUR BALANCE: 1,250', variables: {}),
-                                                    style: AppTheme.of(context).labelLarge.override(color: AppTheme.of(context).primary),
+                                                  Icon(Icons.diamond_rounded, color: context.appColors.primary, size: 16.0),
+                                                  Text(AppLocalizations.of(context)!.yourBalance1250,
+                                                    style: context.appTextStyles.labelLarge.override(color: context.appColors.primary),
                                                   ),
                                                 ].divide(SizedBox(width: 4.0)),
                                               ),
                                             ),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_ecfc86f71872e232', fallback: 'Get More Credits', variables: {}),
-                                          style: AppTheme.of(context).headlineMedium.override(color: AppTheme.of(context).primary, fontWeight: FontWeight.w600),
+                                        Text(AppLocalizations.of(context)!.getMoreCredits,
+                                          style: context.appTextStyles.headlineMedium.override(color: context.appColors.primary, fontWeight: FontWeight.w600),
                                         ),
-                                        Text(AppLocalizations.of(context).getText('txt_b05d9dcc7254753f', fallback: 'Unlock premium features and exclusive content', variables: {}),
+                                        Text(AppLocalizations.of(context)!.unlockPremiumFeaturesAnd,
                                           textAlign: TextAlign.center,
-                                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary),
+                                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary),
                                         ),
                                       ].divide(SizedBox(height: 5.0)),
                                     ),
@@ -132,14 +132,14 @@ class _Paycreditv1State extends State<Paycreditv1> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 15.0), child:
-                              Text(AppLocalizations.of(context).getText('txt_63f245762426d9e6', fallback: 'Select a Package', variables: {}),
-                                style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                              Text(AppLocalizations.of(context)!.selectAPackage,
+                                style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                               ),
                             ),
-                            CardToken(amount: 500000.0, bonus: 1.0, hasBonus: true, isPopular: false, price: AppLocalizations.of(context).getText('txt_4e933d38dcf99064', fallback: '\$49.99', variables: {})),
-                            CardToken(amount: 100000.0, bonus: 750.0, hasBonus: true, isPopular: false, price: AppLocalizations.of(context).getText('txt_f7bf2b14e8d83153', fallback: '\$24.99', variables: {})),
-                            CardToken(amount: 50000.0, bonus: 200.0, hasBonus: true, isPopular: true, price: AppLocalizations.of(context).getText('txt_ee065388d545a476', fallback: '\$9.99', variables: {})),
-                            CardToken(amount: 10000.0, bonus: 0.0, hasBonus: false, isPopular: false, price: AppLocalizations.of(context).getText('txt_bb4d017034be5ad3', fallback: '\$4.99', variables: {})),
+                            CardToken(amount: 500000.0, bonus: 1.0, hasBonus: true, isPopular: false, price: AppLocalizations.of(context)!.text4999),
+                            CardToken(amount: 100000.0, bonus: 750.0, hasBonus: true, isPopular: false, price: AppLocalizations.of(context)!.text2499),
+                            CardToken(amount: 50000.0, bonus: 200.0, hasBonus: true, isPopular: true, price: AppLocalizations.of(context)!.text999),
+                            CardToken(amount: 10000.0, bonus: 0.0, hasBonus: false, isPopular: false, price: AppLocalizations.of(context)!.text499),
                           ],
                         ),
                       ),
@@ -152,7 +152,7 @@ class _Paycreditv1State extends State<Paycreditv1> {
           width: MediaQuery.sizeOf(context).width * 1.00,
           height: MediaQuery.sizeOf(context).height * 0.15,
           decoration: BoxDecoration(
-            color: AppTheme.of(context).primaryBackground,
+            color: context.appColors.primaryBackground,
           ),
           alignment: AlignmentDirectional(-1.0, -1.0),
           child:
@@ -162,31 +162,28 @@ class _Paycreditv1State extends State<Paycreditv1> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context).getText('txt_312f2c9bdec33b4a', fallback: 'Continue\n', variables: {}),
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).tertiary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primary),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.tertiary,
+                      foregroundColor: context.appColors.primary,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    child: Text(AppLocalizations.of(context)!.continueText, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
+                  )),
                   Row(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Text(AppLocalizations.of(context).getText('txt_1d707488ea5b1812', fallback: 'Terms of Service', variables: {}),
-                        style: AppTheme.of(context).labelSmall.override(color: AppTheme.of(context).secondaryText),
+                      Text(AppLocalizations.of(context)!.termsOfService,
+                        style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
                       ),
-                      Text(AppLocalizations.of(context).getText('txt_ab07cf2bfae8483f', fallback: 'Privacy Policy', variables: {}),
-                        style: AppTheme.of(context).labelSmall.override(color: AppTheme.of(context).secondaryText),
+                      Text(AppLocalizations.of(context)!.privacyPolicy,
+                        style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
                       ),
                     ].divide(SizedBox(width: 24.0)),
                   ),

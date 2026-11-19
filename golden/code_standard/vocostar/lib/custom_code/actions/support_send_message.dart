@@ -19,8 +19,8 @@ Future<bool> supportSendMessage(String message) async {
     return false;
   }
 
-  final String contactId = AppState().supportContactId ?? '';
-  final int convId = AppState().supportConversationId ?? 0;
+  final String contactId = AppState.instance.supportContactId ?? '';
+  final int convId = AppState.instance.supportConversationId ?? 0;
 
   if (contactId.isEmpty || convId == 0) {
     debugPrint('[Support] ❌ Non initialisé — appeler supportInit() d\'abord.');

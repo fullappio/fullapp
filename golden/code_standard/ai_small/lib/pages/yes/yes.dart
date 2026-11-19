@@ -1,10 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class Yes extends StatefulWidget {
   const Yes({super.key});
@@ -48,8 +45,6 @@ class _YesState extends State<Yes> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -57,7 +52,7 @@ class _YesState extends State<Yes> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         body: SafeArea(
           top: true,
           child:
@@ -68,10 +63,10 @@ class _YesState extends State<Yes> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text('Welcome back',
-                style: AppTheme.of(context).headlineMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.headlineMedium.override(color: context.appColors.primaryText),
               ),
               Text('Sign in to continue.',
-                style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
               ),
               TextFormField(
                 initialValue: (_values['56005'] ?? '').toString(),
@@ -82,13 +77,13 @@ safeSetState(() { _values['56005'] = v; });
                 obscureText: false,
                 decoration: InputDecoration(
                   labelText: 'Email',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               TextFormField(
                 initialValue: (_values['56006'] ?? '').toString(),
@@ -99,36 +94,33 @@ safeSetState(() { _values['56006'] = v; });
                 obscureText: true,
                 decoration: InputDecoration(
                   labelText: 'Password',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
-              FullButton(
+              SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
                 onPressed: () async {
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Signed in'), duration: Duration(milliseconds: 3000)),
                   );
                 },
-                text: 'Sign In',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 48.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
+                child: Text('Sign In', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
               Text('Forgot password?',
                 textAlign: TextAlign.center,
-                style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
               ),
             ].divide(SizedBox(height: 16.0)),
           ),

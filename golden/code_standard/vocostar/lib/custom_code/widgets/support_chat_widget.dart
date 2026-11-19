@@ -71,9 +71,9 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
   bool _reinitializing = false; // Guards against reinit loops
 
   // ── AppState getters ───────────────────────────────────────────────────────
-  String get _contactId => AppState().supportContactId;
-  int get _convId => AppState().supportConversationId;
-  String get _token => AppState().supportPubsubToken;
+  String get _contactId => AppState.instance.supportContactId;
+  int get _convId => AppState.instance.supportConversationId;
+  String get _token => AppState.instance.supportPubsubToken;
 
   int? get _oldestId {
     final ids = <int>[];
@@ -130,9 +130,9 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
     debugPrint('[Chat] 🔄 Conversation introuvable — réinitialisation...');
 
     // Clear all cached IDs → supportInit will validate and recreate
-    AppState().supportContactId = '';
-    AppState().supportConversationId = 0;
-    AppState().supportPubsubToken = '';
+    AppState.instance.supportContactId = '';
+    AppState.instance.supportConversationId = 0;
+    AppState.instance.supportPubsubToken = '';
 
     await supportInit();
 
@@ -621,7 +621,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
   // ═══════════════════════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return SizedBox(
       width: widget.width ?? double.infinity,
       height: widget.height ?? double.infinity,
@@ -742,7 +742,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
   // ── Date separator ─────────────────────────────────────────────────────────
   Widget _buildDateSeparator(BuildContext context, int ts) {
     if (ts == 0) return const SizedBox.shrink();
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
@@ -767,7 +767,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
 
   // ── Welcome bubble ─────────────────────────────────────────────────────────
   Widget _buildWelcomeBubble(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -816,7 +816,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
     bool isUser,
     int ts,
   ) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     final content = _buildContent(context, msg, isUser);
     if (content.isEmpty) return const SizedBox.shrink();
 
@@ -896,7 +896,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
     Map<String, dynamic> msg,
     bool isUser,
   ) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     final textColor = isUser ? Colors.white : theme.primaryText;
     final iconColor = isUser ? Colors.white70 : Colors.blueGrey;
     final result = <Widget>[];
@@ -1000,7 +1000,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
 
   // ── Typing bubble ──────────────────────────────────────────────────────────
   Widget _buildTypingBubble(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -1028,7 +1028,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
 
   // ── Avatars ────────────────────────────────────────────────────────────────
   Widget _buildAgentAvatar(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return CircleAvatar(
       radius: 14,
       backgroundColor: theme.primary.withOpacity(0.15),
@@ -1037,7 +1037,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
   }
 
   Widget _buildUserAvatar(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return CircleAvatar(
       radius: 14,
       backgroundColor: theme.primary,
@@ -1047,7 +1047,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
 
   // ── Input bar ──────────────────────────────────────────────────────────────
   Widget _buildInputBar(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     return Container(
       decoration: BoxDecoration(
         color: theme.secondaryBackground,
@@ -1125,7 +1125,7 @@ class _SupportChatWidgetState extends State<SupportChatWidget> {
 
   // ── Attachment picker ──────────────────────────────────────────────────────
   void _showAttachmentPicker(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     showModalBottomSheet(
       context: context,
       backgroundColor: theme.secondaryBackground,

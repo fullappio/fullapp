@@ -13,8 +13,8 @@ Future<void> supportFetchMessages() async {
   const String _baseUrl = 'https://sup.vocostar.com';
   const String _inboxId = 'KkvaifpxxNKUi12kt3tYz3gX';
 
-  final String contactId = AppState().supportContactId ?? '';
-  final int convId = AppState().supportConversationId ?? 0;
+  final String contactId = AppState.instance.supportContactId ?? '';
+  final int convId = AppState.instance.supportConversationId ?? 0;
 
   if (contactId.isEmpty || convId == 0) {
     debugPrint('[Support] ❌ Non initialisé — appeler supportInit() d\'abord.');
@@ -73,7 +73,7 @@ Future<void> supportFetchMessages() async {
     }).toList()
       ..sort((a, b) => (a.createdAt ?? 0).compareTo(b.createdAt ?? 0));
 
-    AppState().supportMessages = messages;
+    AppState.instance.supportMessages = messages;
 
     debugPrint('[Support] ✅ ${messages.length} message(s) chargé(s)');
   } catch (e) {

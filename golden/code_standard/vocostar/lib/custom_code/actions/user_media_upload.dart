@@ -31,8 +31,8 @@ Future<String?> userMediaUpload(
 
   void setProgress(double v) {
     try {
-      AppState().uploadProgress = v.clamp(0.0, 1.0);
-      AppState().notifyListeners();
+      AppState.instance.uploadProgress = v.clamp(0.0, 1.0);
+      AppState.instance.notifyListeners();
     } catch (_) {}
   }
 

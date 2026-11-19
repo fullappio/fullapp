@@ -38,7 +38,7 @@ class _SheetBodyState extends State<SheetBody> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text('Hello World',
-          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
         ),
       ],
     );

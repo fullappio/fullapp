@@ -1,21 +1,28 @@
 //! The standard style's passes over the whole export (PLAN_CODE_PROPRE.md phase 4), run by `all_files` after every
 //! file is written, in the standard style only (`finish`): the State classes' private fields lose their `_ff`
-//! (`_ffValues` → `_values`), and each Dart file keeps only the imports it uses (lot 4a). The custom code written for
+//! (`_ffValues` → `_values`), the widgets of FullApp go to a file each and the helpers to a file by subject
+//! (lots 4f, 4g: `split_support`), and each Dart file keeps only the imports it uses (lot 4a). The custom code written for
 //! FlutterFlow's names says the standard ones (`custom_code`, called by crate::sources when it exports the code).
 //!
 //! The passes read the Dart word by word (`parts`): a string's text and a comment are never changed (an
 //! interpolation, `${…}` or `$name`, is code).
 
 use super::*;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The standard style's passes over every file of the export (see the top of this file).
-pub fn finish(names: &Names, files: &mut [CodeFile]) {
+pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
+    let names = Names::of(project);
     if !names.is_standard() { return; }
+    super::standard_state::finish(names, files);
+    super::standard_theme::finish(project, files);
+    super::standard_l10n::finish(project, files);
     for file in files.iter_mut().filter(|f| f.path.ends_with(".dart") && !f.path.starts_with("lib/custom_code/")) {
         file.text = rename_private_fields(names, &file.text);
     }
+    let written = split_support(names, files);
     prune_imports(files);
+    drop_unused(files, &written);
 }
 
 // ---------------------------------------------------------------- reading Dart word by word
@@ -192,6 +199,8 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     }
     paths.push((format!("/{}/", old.support_dir), format!("/{}/", new.support_dir)));
     let text = rename_identifiers(source, |word| words.get(word).cloned());
+    // `FFAppState()`: the one way to the state without a BuildContext (lot 4b).
+    let text = super::standard_state::custom_code_instance(new, &text);
     // The paths of the import and export directives (`import '/flutter_flow/flutter_flow_util.dart';`).
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -213,6 +222,333 @@ pub fn custom_code(project: &Project, source: &str) -> String {
 
 /// The fields of the table that aren't names of the code.
 const NOT_IDENTIFIERS: [&str; 5] = ["support_dir", "private_prefix", "persist_prefix", "brightness_define", "product"];
+
+// ---------------------------------------------------------------- the support files by subject (lots 4f, 4g)
+
+/// The widgets of FullApp, each in a file of its own under lib/core/widgets/ (named after its class: `FullTimer`,
+/// `widgets/full_timer.dart`), with the names that go with it (its controller, options, helpers): fields of the table.
+const WIDGET_FILES: &[&[&str]] = &[
+    &["button"],
+    &["icon_button"],
+    &["timer", "timer_controller"],
+    &["swipeable_stack", "swipeable_stack_controller"],
+    &["data_table", "data_table_controller", "table_source"],
+    &["drop_down"],
+    &["radio_button"],
+    &["choice_chips", "chip_data", "chip_style"],
+    &["count_controller"],
+    &["checkbox_group"],
+    &["credit_card_form"],
+    &["embed"],
+    &["calendar"],
+    &["video_player"],
+    &["audio_player"],
+    &["youtube_player"],
+    &["web_view"],
+    &["lottie_animation", "lottie_controller"],
+    &["tooltip_on_focus"],
+    &["pdf_viewer"],
+    &["chat"],
+    &["ad_banner", "ad_mob_supported", "ad_mob_initialize"],
+    &["google_map", "move_google_map", "google_map_controllers"],
+    // In the standard style the button's options are only the Place Picker's (crate::widgets::support).
+    &["place_picker", "place", "places_error", "place_of", "button_options"],
+    &["animated_widget", "run_widget_animation", "flip_effect", "radians_per_degree"],
+];
+
+/// The helpers by subject, in lib/core/<subject>.dart: fields of the table, or names of the exported code.
+const SUBJECT_FILES: &[(&str, &[&str])] = &[
+    ("random.dart", &["random_int", "random_double", "random_string", "random_color", "random_name", "random_image", "random_date"]),
+    ("dates.dart", &["format_date", "chat_time"]),
+    ("json.dart", &["list_item", "json_field"]),
+    ("languages.dart", &["language_name", "language_flag", "language_names", "language_flags"]),
+    ("api.dart", &["api", "api_response"]),
+    ("navigation.dart", &["TransitionInfo", "PageTransitionType"]),
+    ("queries.dart", &["backend_query", "query_request_key", "query_path", "query_limit", "clear_query_cache", "clear_query_cache_named", "backend_configurations", "backend_stream", "firestore_query", "supabase_query", "algolia_query", "listen_to_loaded_documents"]),
+];
+
+/// Where a top-level name of a support file goes, from lib/core/ (`widgets/full_timer.dart`, `random.dart`).
+fn destination(n: &Names, name: &str) -> Option<String> {
+    let named = |field: &str| n.get(field).unwrap_or(field) == name;
+    if let Some(group) = WIDGET_FILES.iter().find(|group| group.iter().any(|f| named(f))) {
+        return Some(format!("widgets/{}.dart", snake(n.get(group[0]).unwrap())));
+    }
+    SUBJECT_FILES.iter().find(|(_, fields)| fields.iter().any(|f| named(f))).map(|(file, _)| file.to_string())
+}
+
+/// A top-level part of a Dart file: a declaration with the comments before it, or a directive.
+struct Item {
+    range: std::ops::Range<usize>,
+    directive: bool,
+    /// The names it declares (an extension's members too).
+    names: Vec<String>,
+}
+
+/// The top-level parts of a Dart file, in order and covering it whole (but what follows the last one).
+fn items(src: &str) -> Vec<Item> {
+    let b = src.as_bytes();
+    let mut ends = vec![];
+    let mut depth = 0usize;
+    for (range, part) in parts(src) {
+        if part != Part::Code { continue; }
+        for i in range {
+            match b[i] {
+                b'{' | b'(' | b'[' => depth += 1,
+                b')' | b']' => depth = depth.saturating_sub(1),
+                b'}' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        // The end of a body (class, function), unless the declaration goes on (`};`, `}.x`, `},`).
+                        let next = src[i + 1..].trim_start().bytes().next();
+                        if !matches!(next, Some(b';' | b'.' | b',' | b')' | b'?' | b'[')) { ends.push(i + 1); }
+                    }
+                }
+                b';' if depth == 0 => ends.push(i + 1),
+                _ => {}
+            }
+        }
+    }
+    let mut out = vec![];
+    let mut start = 0;
+    for end in ends {
+        // The rest of its line (spaces and the line break).
+        let rest = src[end..].find('\n').filter(|&p| src[end..end + p].trim().is_empty()).map_or(end, |p| end + p + 1);
+        let text = src[start..rest].trim_start();
+        let directive = ["import ", "export ", "library ", "part "].iter().any(|d| text.lines().find(|l| !l.trim_start().starts_with("//") && !l.trim().is_empty()).is_some_and(|l| l.starts_with(d)));
+        let d = declared(&src[start..rest]);
+        let mut names: Vec<String> = d.names.into_iter().chain(d.members).collect();
+        names.sort();
+        out.push(Item { range: start..rest, directive, names });
+        start = rest;
+    }
+    out
+}
+
+/// The packages the support files import whole for their helpers, with the names the helpers use: a file split out
+/// keeps such an import only when its code uses one of them (an import it doesn't use was an `unused_import`).
+const HELPER_PACKAGES: &[(&str, &[&str])] = &[
+    ("package:video_player/", &["VideoPlayerController", "VideoPlayer"]),
+    ("package:chewie/", &["Chewie", "ChewieController"]),
+    ("package:assets_audio_player/", &["AssetsAudioPlayer", "Audio", "PlayInBackground"]),
+    ("package:youtube_player_iframe/", &["YoutubePlayer", "YoutubePlayerController", "YoutubePlayerParams"]),
+    ("package:webview_flutter/", &["WebViewController", "WebViewWidget", "JavaScriptMode", "NavigationDelegate"]),
+    ("package:aligned_tooltip/", &["AlignedTooltip", "AlignedTooltipController"]),
+    ("package:pdfx/", &["PdfControllerPinch", "PdfDocument", "PdfViewPinch"]),
+    ("package:internet_file/", &["InternetFile"]),
+    ("package:google_mobile_ads/", &["BannerAd", "BannerAdListener", "AdWidget", "MobileAds", "AdRequest", "AdSize", "RequestConfiguration", "TagForChildDirectedTreatment", "TagForUnderAgeOfConsent"]),
+    ("package:url_launcher/", &["launchUrl", "canLaunchUrl", "LaunchMode"]),
+    ("package:intl/", &["DateFormat", "NumberFormat", "Intl"]),
+    ("package:cloud_firestore/", &["FirebaseFirestore", "DocumentReference", "DocumentSnapshot", "Query", "QuerySnapshot", "CollectionReference", "FieldPath", "FieldValue", "Timestamp", "GeoPoint", "SetOptions"]),
+    ("package:flutter_animate/", &["Animate", "animate", "BlurEffect", "CustomEffect", "FadeEffect", "FlipEffect", "MoveEffect", "RotateEffect", "SaturateEffect", "ScaleEffect", "ShakeEffect", "ShimmerEffect", "TintEffect", "Effect"]),
+];
+
+/// Whether `text`'s code uses `name`.
+fn uses(text: &str, name: &str) -> bool {
+    let u = usage(text, &[]);
+    u.all.contains(name)
+}
+
+/// The widgets of FullApp and the helpers, out of the big support files (widgets.dart, variable_sources.dart,
+/// inspector_runtime.dart…) into a file each (lib/core/widgets/full_timer.dart) or by subject (lib/core/random.dart);
+/// each file that uses one imports its file, and a file nothing imports is left out (a widget the project doesn't use).
+fn split_support(n: &Names, files: &mut Vec<CodeFile>) -> BTreeSet<String> {
+    let package = files.iter().find(|f| f.path == "pubspec.yaml").and_then(|f| f.text.lines().next()?.strip_prefix("name: ").map(|n| n.trim().to_string())).unwrap_or_default();
+    let core = format!("lib/{}/", n.support_dir);
+    // What goes where: destination path → (imports, the sources it comes from, its code).
+    let mut moved: BTreeMap<String, (BTreeSet<String>, BTreeSet<String>, String)> = BTreeMap::new();
+    let mut emptied = vec![];
+    // The names each source file gave and no longer gives.
+    let mut moved_out: HashMap<String, HashSet<String>> = HashMap::new();
+    for file in files.iter_mut() {
+        let Some(rest) = file.path.strip_prefix(&core) else { continue };
+        if rest.contains('/') || !rest.ends_with(".dart") { continue; }
+        let parts_of = items(&file.text);
+        let items = parts_of;
+        let mut dest: Vec<Option<String>> = items.iter().map(|it| {
+            if it.directive { return None; }
+            it.names.iter().find_map(|name| destination(n, name)).map(|d| format!("{core}{d}")).filter(|d| *d != file.path)
+        }).collect();
+        if dest.iter().all(Option::is_none) { continue; }
+        // A private declaration goes with the declarations that use it, when they all go to the same file.
+        loop {
+            let mut changed = false;
+            for i in 0..items.len() {
+                if dest[i].is_some() || items[i].directive || items[i].names.is_empty() || !items[i].names.iter().all(|n| n.starts_with('_')) { continue; }
+                // Its users, but the private ones not placed yet (two private classes name each other).
+                let users: Vec<&Option<String>> = (0..items.len())
+                    .filter(|&j| j != i && !items[j].directive && (dest[j].is_some() || !items[j].names.iter().all(|n| n.starts_with('_'))))
+                    .filter(|&j| items[i].names.iter().any(|name| uses(&file.text[items[j].range.clone()], name)))
+                    .map(|j| &dest[j]).collect();
+                if let Some(Some(d)) = users.first() {
+                    if users.iter().all(|u| u.as_ref() == Some(d)) { dest[i] = Some(d.clone()); changed = true; }
+                }
+            }
+            if !changed { break; }
+        }
+        let imports: BTreeSet<String> = items.iter().filter(|it| it.directive).map(|it| file.text[it.range.clone()].trim().to_string()).filter(|d| d.starts_with("import ")).map(|d| {
+            // A relative path is said from lib/ (the file moves to another folder).
+            let uri = d.split('\'').nth(1).unwrap_or_default().to_string();
+            match resolve(&file.path, &uri, &package) {
+                Some(path) if !uri.starts_with('/') && !uri.starts_with("package:") => d.replacen(&format!("'{uri}'"), &format!("'/{}'", path.trim_start_matches("lib/")), 1),
+                _ => d,
+            }
+        }).collect();
+        let mut kept = String::new();
+        let mut at = 0;
+        for (it, d) in items.iter().zip(&dest) {
+            kept.push_str(&file.text[at..it.range.start]);
+            at = it.range.end;
+            match d {
+                Some(d) => {
+                    let entry = moved.entry(d.clone()).or_default();
+                    entry.0.extend(imports.iter().cloned());
+                    entry.1.insert(file.path.clone());
+                    entry.2.push_str(&file.text[it.range.clone()]);
+                }
+                None => kept.push_str(&file.text[it.range.clone()]),
+            }
+        }
+        kept.push_str(&file.text[at..]);
+        // The helpers' packages its code no longer uses.
+        let used = usage(&kept, &directives(&kept).iter().map(|d| d.range.clone()).collect::<Vec<_>>());
+        let unused: Vec<_> = directives(&kept).into_iter().filter(|d| !d.export && d.prefix.is_none() && d.show.is_none())
+            .filter(|d| HELPER_PACKAGES.iter().any(|(prefix, names)| d.uri.starts_with(prefix) && !names.iter().any(|n| used.all.contains(*n))))
+            .map(|d| d.range).collect();
+        for range in unused.into_iter().rev() { kept.replace_range(range, ""); }
+        file.text = tidy_shows(&kept);
+        moved_out.insert(file.path.clone(), items.iter().zip(&dest).filter(|(_, d)| d.is_some()).flat_map(|(it, _)| it.names.clone()).collect::<HashSet<_>>());
+        // Without declarations nor exports but Dart's names (the widgets file keeps those of the packages).
+        if self::items(&file.text).iter().all(|it| it.directive) && directives(&file.text).iter().all(|d| !d.export || (d.uri.starts_with("dart:") && d.show.is_some())) { emptied.push(file.path.clone()); }
+    }
+    if moved.is_empty() { return BTreeSet::new(); }
+    // A file left with Dart's names only goes when another file gives them too, or no file uses them
+    // (`export 'dart:convert' show jsonDecode;`, also exported by variable_sources.dart).
+    let all_used: HashSet<String> = files.iter().filter(|f| f.path.ends_with(".dart") && !emptied.contains(&f.path)).flat_map(|f| usage(&f.text, &directives(&f.text).iter().map(|d| d.range.clone()).collect::<Vec<_>>()).all).collect();
+    let candidates = emptied.clone();
+    let given_elsewhere = |uri: &str, name: &str, from: &str| files.iter().any(|f| f.path != from && !candidates.contains(&f.path) && directives(&f.text).iter().any(|d| d.export && d.uri == uri && d.show.as_ref().is_some_and(|s| s.iter().any(|n| n == name))));
+    emptied.retain(|path| {
+        let Some(file) = files.iter().find(|f| f.path == *path) else { return true };
+        directives(&file.text).iter().filter(|d| d.export).all(|d| d.show.iter().flatten().all(|n| !all_used.contains(n) || given_elsewhere(&d.uri, n, path)))
+    });
+    // The files left without declarations go, with the directives that name them.
+    files.retain(|f| !emptied.contains(&f.path));
+    for file in files.iter_mut().filter(|f| f.path.ends_with(".dart")) {
+        let gone: Vec<_> = directives(&file.text).into_iter().filter(|d| resolve(&file.path, &d.uri, &package).is_some_and(|p| emptied.contains(&p))).map(|d| d.range).collect();
+        for range in gone.into_iter().rev() { file.text.replace_range(range, ""); }
+    }
+    // An import showing a name that moved shows it no more (the import of its new file is added below).
+    for file in files.iter_mut().filter(|f| f.path.ends_with(".dart")) {
+        let mut edits = vec![];
+        for d in directives(&file.text).into_iter().filter(|d| !d.export && d.prefix.is_none()) {
+            let Some(show) = &d.show else { continue };
+            let Some(gone) = resolve(&file.path, &d.uri, &package).and_then(|p| moved_out.get(&p)) else { continue };
+            if !show.iter().any(|n| gone.contains(n)) { continue; }
+            let left: Vec<&String> = show.iter().filter(|n| !gone.contains(*n)).collect();
+            let text = if left.is_empty() { String::new() } else { format!("import '{}' show {};\n", d.uri, left.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", ")) };
+            edits.push((d.range, text));
+        }
+        for (range, text) in edits.into_iter().rev() { file.text.replace_range(range, &text); }
+    }
+    // The new files: the imports of the files they come from (and those files), then their code.
+    let mut written = BTreeSet::new();
+    for (path, (imports, sources, code)) in moved {
+        let used = usage(&code, &[]);
+        let mut head: Vec<String> = imports.into_iter().filter(|d| {
+            let plain = !d.contains(" as ") && !d.contains(" show ");
+            match HELPER_PACKAGES.iter().find(|(prefix, _)| d.contains(&format!("'{prefix}"))) {
+                Some((_, names)) if plain => names.iter().any(|n| used.all.contains(*n)),
+                _ => true,
+            }
+        }).collect();
+        // A source file's own names (not those it exports, which its code never saw), when the code uses one.
+        for source in sources.iter().filter(|s| !emptied.contains(s)) {
+            let Some(text) = files.iter().find(|f| f.path == *source).map(|f| &f.text) else { continue };
+            let d = declared(text);
+            if d.names.iter().any(|n| !n.starts_with('_') && used.free.contains(n)) || d.members.iter().any(|m| used.all.contains(m)) {
+                head.push(format!("import '/{}';", source.trim_start_matches("lib/")));
+            }
+        }
+        // Dart's, the packages', then the project's.
+        head.sort_by_key(|d| (if d.contains("'dart:") { 0 } else if d.contains("'package:") { 1 } else { 2 }, d.clone()));
+        match files.iter_mut().find(|f| f.path == path) {
+            Some(file) => {
+                let directives = directives(&file.text);
+                let at = directives.iter().map(|d| d.range.end).max().unwrap_or(0);
+                let missing: String = head.iter().filter(|h| !file.text.contains(h.as_str())).map(|h| format!("{h}\n")).collect();
+                file.text.insert_str(at, &missing);
+                if !file.text.ends_with('\n') { file.text.push('\n'); }
+                file.text.push_str(&code);
+            }
+            None => files.push(CodeFile { path: path.clone(), text: tidy_shows(&format!("{}\n{}", head.iter().map(|h| format!("{h}\n")).collect::<String>(), code.trim_start_matches('\n'))) }),
+        }
+        written.insert(path);
+    }
+    add_imports(files, &written, &package);
+    written
+}
+
+/// The imports that show names (`import '…' show a, b;`): one per library, showing only the names the code uses (none:
+/// no import). A file split out had its source's, with names its code doesn't use (`unused_shown_name`).
+fn tidy_shows(src: &str) -> String {
+    let dirs = directives(src);
+    let skip: Vec<_> = dirs.iter().map(|d| d.range.clone()).collect();
+    let used = usage(src, &skip);
+    let mut groups: BTreeMap<String, Vec<&Directive>> = BTreeMap::new();
+    for d in dirs.iter().filter(|d| !d.export && d.prefix.is_none() && d.show.is_some() && d.hide.is_empty() && !d.conditional) {
+        groups.entry(d.uri.clone()).or_default().push(d);
+    }
+    let mut edits: Vec<(std::ops::Range<usize>, String)> = vec![];
+    for (uri, ds) in groups {
+        let mut names: Vec<String> = ds.iter().flat_map(|d| d.show.clone().unwrap_or_default()).filter(|n| used.all.contains(n)).collect();
+        names.sort();
+        names.dedup();
+        if ds.len() == 1 && ds[0].show.as_ref().is_some_and(|s| s.len() == names.len()) { continue; }
+        edits.push((ds[0].range.clone(), if names.is_empty() { String::new() } else { format!("import '{uri}' show {};\n", names.join(", ")) }));
+        edits.extend(ds[1..].iter().map(|d| (d.range.clone(), String::new())));
+    }
+    edits.sort_by_key(|(r, _)| r.start);
+    let mut out = src.to_string();
+    for (range, text) in edits.into_iter().rev() { out.replace_range(range, &text); }
+    out
+}
+
+/// Each Dart file of lib/ imports the `targets` whose names it uses.
+fn add_imports(files: &mut [CodeFile], targets: &BTreeSet<String>, package: &str) {
+    let given: Vec<(String, HashSet<String>, HashSet<String>)> = files.iter().filter(|f| targets.contains(&f.path)).map(|f| {
+        let d = declared(&f.text);
+        let public = |names: HashSet<String>| names.into_iter().filter(|n| !n.starts_with('_')).collect::<HashSet<_>>();
+        (f.path.clone(), public(d.names), public(d.members))
+    }).collect();
+    for file in files.iter_mut().filter(|f| f.path.starts_with("lib/") && f.path.ends_with(".dart")) {
+        let all = directives(&file.text);
+        let skip: Vec<_> = all.iter().map(|d| d.range.clone()).collect();
+        let mut u = usage(&file.text, &skip);
+        let own = declared(&file.text);
+        for name in own.names.iter().chain(&own.types) { u.free.remove(name); u.all.remove(name); }
+        let imported: HashSet<String> = all.iter().filter_map(|d| resolve(&file.path, &d.uri, package)).collect();
+        let mut add = String::new();
+        for (path, names, members) in &given {
+            if *path == file.path || imported.contains(path) { continue; }
+            if names.iter().any(|n| u.free.contains(n)) || members.iter().any(|m| u.all.contains(m)) {
+                add.push_str(&format!("import '/{}';\n", path.trim_start_matches("lib/")));
+            }
+        }
+        if add.is_empty() { continue; }
+        let at = all.iter().map(|d| d.range.end).max().unwrap_or(0);
+        file.text.insert_str(at, &add);
+    }
+}
+
+/// The files `split_support` wrote that no file imports any more (after `prune_imports`): left out, until none is.
+fn drop_unused(files: &mut Vec<CodeFile>, written: &BTreeSet<String>) {
+    let package = files.iter().find(|f| f.path == "pubspec.yaml").and_then(|f| f.text.lines().next()?.strip_prefix("name: ").map(|n| n.trim().to_string())).unwrap_or_default();
+    loop {
+        let named: HashSet<String> = files.iter().filter(|f| f.path.ends_with(".dart")).flat_map(|f| directives(&f.text).into_iter().filter_map(|d| resolve(&f.path, &d.uri, &package)).filter(|p| *p != f.path).collect::<Vec<_>>()).collect();
+        let before = files.len();
+        files.retain(|f| !written.contains(&f.path) || named.contains(&f.path));
+        if files.len() == before { break; }
+    }
+}
 
 // ---------------------------------------------------------------- imports (lot 4a)
 
@@ -580,7 +916,7 @@ const SDK_NAMES: &[(&str, &[&str])] = &[
     ("package:flutter/semantics.dart", &["SemanticsService", "AnnounceSemanticsEvent", "TooltipSemanticsEvent", "Assertiveness"]),
     ("package:flutter/scheduler.dart", &["SchedulerBinding", "timeDilation", "SchedulerPhase"]),
     ("package:flutter/gestures.dart", &["Drag", "EagerGestureRecognizer", "HorizontalDragGestureRecognizer", "OneSequenceGestureRecognizer", "TapGestureRecognizer", "VerticalDragGestureRecognizer", "LongPressGestureRecognizer", "PanGestureRecognizer", "ScaleGestureRecognizer", "PointerDeviceKind"]),
-    ("package:flutter/foundation.dart", &["Factory", "Float32List", "SynchronousFuture", "Uint8List", "clampDouble", "compute", "debugDefaultTargetPlatformOverride", "defaultTargetPlatform", "kDebugMode", "kIsWeb", "kReleaseMode", "kProfileMode", "precisionErrorTolerance", "listEquals", "mapEquals", "setEquals", "describeEnum"]),
+    ("package:flutter/foundation.dart", &["Factory", "Float32List", "SynchronousFuture", "Uint8List", "clampDouble", "compute", "debugDefaultTargetPlatformOverride", "defaultTargetPlatform", "TargetPlatform", "kDebugMode", "kIsWeb", "kReleaseMode", "kProfileMode", "precisionErrorTolerance", "listEquals", "mapEquals", "setEquals", "describeEnum"]),
     ("package:flutter/rendering.dart", &["ScrollDirection", "RenderBox", "RenderRepaintBoundary", "RenderProxyBox", "RenderObject", "Constraints", "BoxParentData", "ParentData", "Layer", "SliverConstraints", "RenderSliver", "RenderParagraph", "RenderEditable"]),
     ("package:flutter/cupertino.dart", &["CupertinoLocalizations", "DefaultCupertinoLocalizations", "CupertinoPageRoute", "CupertinoSwitch", "CupertinoButton", "CupertinoIcons", "CupertinoActivityIndicator", "CupertinoAlertDialog", "CupertinoDialogAction", "CupertinoDatePicker", "CupertinoDatePickerMode", "CupertinoPicker", "CupertinoColors", "CupertinoTheme", "CupertinoThemeData", "CupertinoSlider", "CupertinoTextField", "CupertinoNavigationBar", "CupertinoPageScaffold", "CupertinoSliverRefreshControl", "CupertinoTimerPicker", "CupertinoScrollbar", "CupertinoSegmentedControl", "CupertinoSlidingSegmentedControl", "showCupertinoDialog", "showCupertinoModalPopup", "CupertinoActionSheet", "CupertinoActionSheetAction", "CupertinoContextMenu", "CupertinoTabBar"]),
     ("package:provider/provider.dart", &["Provider", "ChangeNotifierProvider", "MultiProvider", "Consumer", "Selector", "ProxyProvider", "FutureProvider", "StreamProvider", "ListenableProvider", "ValueListenableProvider", "watch", "read", "select"]),
@@ -631,7 +967,7 @@ mod tests {
         let source = "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/pages/home_page/home_page_widget.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = FlutterFlowTheme.of(context).primary;\n  FFAppState().update(() {});\n  print('FFAppState ${FFAppConstants.url}');\n  context.pushNamed(HomePageWidget.routeName);\n  return <Widget>[];\n}\n";
         assert_eq!(custom_code(&project, source), source, "FlutterFlow's style: unchanged");
         CodeStyle::Standard.set(&mut project);
-        assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState().update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
+        assert_eq!(custom_code(&project, source), "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\nFuture f(BuildContext context) async {\n  // Reads FFAppState\n  final t = AppTheme.of(context).primary;\n  AppState.instance.update(() {});\n  print('FFAppState ${AppConstants.url}');\n  context.pushNamed(HomePage.routeName);\n  return <Widget>[];\n}\n");
     }
 
     /// The persisted values' keys lose `ff_`, and the old key is read when the new one is absent.
@@ -687,6 +1023,30 @@ mod tests {
         names.sort();
         assert_eq!(names, ["A", "E", "F", "X", "counts", "k", "main", "now"]);
         assert!(d.members.contains("safePop") && d.members.contains("isDark"));
+    }
+
+    /// The widgets of FullApp go to a file each, the helpers to their subject's file; the files that use them import
+    /// them, and a file nothing uses is left out (lots 4f, 4g).
+    #[test]
+    fn widgets_and_helpers_get_files_of_their_own() {
+        let n = &Names::STANDARD;
+        let mut files = vec![
+            CodeFile { path: "pubspec.yaml".into(), text: "name: app\n".into() },
+            CodeFile { path: "lib/core/widgets.dart".into(), text: "import 'dart:async';\nimport 'package:flutter/material.dart';\nimport 'package:video_player/video_player.dart';\nexport 'package:expandable/expandable.dart';\n\n/// A timer.\nclass FullTimer extends StatefulWidget {\n  const FullTimer({super.key});\n  @override\n  State<FullTimer> createState() => _FullTimerState();\n}\n\nclass _FullTimerState extends State<FullTimer> {\n  Timer? timer;\n  @override\n  Widget build(BuildContext context) => const SizedBox();\n}\n\nclass FullVideoPlayer extends StatelessWidget {\n  const FullVideoPlayer({super.key});\n  @override\n  Widget build(BuildContext context) { VideoPlayerController.networkUrl(Uri.parse('')); return const SizedBox(); }\n}\n".into() },
+            CodeFile { path: "lib/core/variable_sources.dart".into(), text: "import 'dart:math' as math;\n\nfinal _random = math.Random();\nint randomInt(int a, int b) => a + _random.nextInt(b - a + 1);\ndouble randomDouble() => _random.nextDouble();\nclass VariableServices {}\n".into() },
+            CodeFile { path: "lib/pages/home.dart".into(), text: "import 'package:flutter/material.dart';\nimport '/core/widgets.dart';\nimport '/core/variable_sources.dart';\n\nWidget home() => Column(children: [FullTimer(), Text('${randomInt(1, 6)}')]);\nVariableServices? services;\n".into() },
+        ];
+        let written = split_support(n, &mut files);
+        prune_imports(&mut files);
+        drop_unused(&mut files, &written);
+        let file = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone());
+        assert_eq!(file("lib/core/widgets/full_timer.dart").unwrap(), "import 'dart:async';\nimport 'package:flutter/material.dart';\n\n/// A timer.\nclass FullTimer extends StatefulWidget {\n  const FullTimer({super.key});\n  @override\n  State<FullTimer> createState() => _FullTimerState();\n}\n\nclass _FullTimerState extends State<FullTimer> {\n  Timer? timer;\n  @override\n  Widget build(BuildContext context) => const SizedBox();\n}\n");
+        assert_eq!(file("lib/core/random.dart").unwrap(), "import 'dart:math' as math;\n\nfinal _random = math.Random();\nint randomInt(int a, int b) => a + _random.nextInt(b - a + 1);\ndouble randomDouble() => _random.nextDouble();\n");
+        // Nothing uses the video player: no file; the widgets file keeps its exports only.
+        assert!(file("lib/core/widgets/full_video_player.dart").is_none());
+        assert_eq!(file("lib/core/widgets.dart").unwrap(), "export 'package:expandable/expandable.dart';\n");
+        assert_eq!(file("lib/core/variable_sources.dart").unwrap(), "class VariableServices {}\n");
+        assert_eq!(file("lib/pages/home.dart").unwrap(), "import 'package:flutter/material.dart';\nimport '/core/variable_sources.dart';\nimport '/core/random.dart';\nimport '/core/widgets/full_timer.dart';\n\nWidget home() => Column(children: [FullTimer(), Text('${randomInt(1, 6)}')]);\nVariableServices? services;\n");
     }
 
     #[test]

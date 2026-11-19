@@ -1,10 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
+import '/core/widgets/full_chat.dart';
 
 class ChatRoom extends StatefulWidget {
   const ChatRoom({super.key});
@@ -47,8 +45,6 @@ class _ChatRoomState extends State<ChatRoom> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -56,7 +52,7 @@ class _ChatRoomState extends State<ChatRoom> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         body: SafeArea(
           top: true,
           child:
@@ -65,7 +61,7 @@ class _ChatRoomState extends State<ChatRoom> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            FullChat(hintText: 'Type message here', bubbleColor: AppTheme.of(context).primary, height: 420.0),
+            FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
           ],
         ),
         ),

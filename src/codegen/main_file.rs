@@ -24,8 +24,16 @@ pub fn main_file(project: &Project) -> CodeFile {
     let initial_name = project.page(project.initial_page).or(project.pages.first()).map(|p| p.name.as_str()).unwrap_or("HomePage");
     let initial = n.page_class(initial_name);
     let initial_name = pascal(initial_name);
-    let new_state = format!("  final appState = {app_state}();");
-    t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}}\n\n"));
+    let new_state = if n.is_standard() {
+        // Lot 4b: the one AppState, provided at the top of the app.
+        let new_state = format!("  await {app_state}.instance.initializePersistedState();");
+        t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
+        new_state
+    } else {
+        let new_state = format!("  final appState = {app_state}();");
+        t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}}\n\n"));
+        new_state
+    };
     let init_localizations = format!("  await {localizations}.initialize();");
     t = t.replace(&new_state, &format!("{init_localizations}\n  await {variable_services}.initialize();\n{new_state}"));
     // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
@@ -48,10 +56,13 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
-    match (scrollbar_theme(project, false), scrollbar_theme(project, true)) {
+    if n.is_standard() {
+        // Lot 4c: the themes of lib/core/app_theme.dart (codegen::theme), with the project's colours and styles.
+        t.push_str(&format!("      theme: {theme}.light,\n      darkTheme: {theme}.dark,\n", theme = n.theme));
+    } else { match (scrollbar_theme(project, false), scrollbar_theme(project, true)) {
         (Some(light), Some(dark)) => t.push_str(&format!("      theme: ThemeData(brightness: Brightness.light, scrollbarTheme: {light}),\n      darkTheme: ThemeData(brightness: Brightness.dark, scrollbarTheme: {dark}),\n")),
         _ => t.push_str("      theme: ThemeData(brightness: Brightness.light),\n      darkTheme: ThemeData(brightness: Brightness.dark),\n"),
-    }
+    } }
     t.push_str(&format!("      initialRoute: {initial}.routeName,\n      routes: {{\n"));
     let nav = crate::settings_visual::nav_pages(project);
     let uses_nav = project.show_nav_bar && nav.len() >= 2;

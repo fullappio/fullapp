@@ -1,7 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 class InfoLibrary extends StatefulWidget {
   const InfoLibrary({super.key});
@@ -38,7 +39,7 @@ class _InfoLibraryState extends State<InfoLibrary> {
         width: MediaQuery.sizeOf(context).width * 1.00,
         height: 260.0,
         decoration: BoxDecoration(
-          color: AppTheme.of(context).primaryBackground,
+          color: context.appColors.primaryBackground,
           borderRadius: BorderRadius.circular(10.0),
         ),
         padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0),
@@ -50,34 +51,31 @@ class _InfoLibraryState extends State<InfoLibrary> {
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Icon(Icons.folder_rounded, color: AppTheme.of(context).primary, size: 70.0),
+                Icon(Icons.folder_rounded, color: context.appColors.primary, size: 70.0),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                  Text(AppLocalizations.of(context).getText('txt_7611ae363fb3ad11', fallback: 'Your creations will appear here.', variables: {}),
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: 16.0, fontWeight: FontWeight.w600),
+                  Text(AppLocalizations.of(context)!.yourCreationsWillAppear,
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 16.0, fontWeight: FontWeight.w600),
                   ),
                 ),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                  Text(AppLocalizations.of(context).getText('txt_361591019b234231', fallback: 'Let\'s make magic', variables: {}),
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                  Text(AppLocalizations.of(context)!.letSMakeMagic,
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
                   ),
                 ),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 0.0), child:
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context).getText('txt_45cb501abd43ba52', fallback: 'Generate', variables: {}),
-                    icon: Icon(Icons.auto_awesome, size: 20.0),
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).tertiary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.tertiary,
+                      foregroundColor: context.appColors.alternate,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    icon: Icon(Icons.auto_awesome, size: 20.0),
+                    label: Text(AppLocalizations.of(context)!.generate, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                  )),
                 ),
               ],
             ),

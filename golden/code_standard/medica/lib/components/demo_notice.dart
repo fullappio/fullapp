@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class DemoNotice extends StatefulWidget {
@@ -46,8 +47,8 @@ class _DemoNoticeState extends State<DemoNotice> {
           children: <Widget>[
             Icon(Icons.info_outline_rounded, color: Color(0xFF7B8882), size: 15.0),
             Expanded(flex: 1, child:
-              Text(AppLocalizations.of(context).getText('txt_e933be8cc62e9e1b', fallback: 'Espace de démonstration · praticiens, documents et rendez-vous fictifs.', variables: {}),
-                style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
+              Text(AppLocalizations.of(context)!.espaceDeDemonstrationPraticiens,
+                style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
               ),
             ),
           ].divide(SizedBox(width: 8.0)),

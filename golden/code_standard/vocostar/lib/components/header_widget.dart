@@ -39,7 +39,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
         width: MediaQuery.sizeOf(context).width * 1.00,
         height: 60.0,
         decoration: BoxDecoration(
-          color: AppTheme.of(context).alternate,
+          color: context.appColors.alternate,
         ),
         alignment: AlignmentDirectional(-1.0, -1.0),
         child:
@@ -84,7 +84,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                                     context.safePop();
                                   },
                                   child:
-                                  Icon(Icons.chevron_left_rounded, color: AppTheme.of(context).secondary, size: 35.0),
+                                  Icon(Icons.chevron_left_rounded, color: context.appColors.secondary, size: 35.0),
                                 ),
                             ),
                           ][0],
@@ -115,7 +115,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
-                            Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: AppTheme.of(context).tertiary, size: 35.0),
+                            Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: context.appColors.tertiary, size: 35.0),
                           ),
                         ],
                       ),

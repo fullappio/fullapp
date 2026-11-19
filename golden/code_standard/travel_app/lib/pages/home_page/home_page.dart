@@ -1,11 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/pages/destination_details/destination_details.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_choice_chips.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -49,7 +50,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
+    final userName = context.select<AppState, String>((s) => s.userName);
 
     return GestureDetector(
       onTap: () {
@@ -58,11 +59,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Explore', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Explore', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -76,8 +77,8 @@ class _HomePageState extends State<HomePage> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Hi ${AppState().userName}, where to next?',
-                style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText),
+              Text('Hi $userName, where to next?',
+                style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
               ),
               TextFormField(
                 initialValue: (_values['10'] ?? '').toString(),
@@ -88,18 +89,18 @@ safeSetState(() { _values['10'] = v; });
                 obscureText: false,
                 decoration: InputDecoration(
                   labelText: 'Search destinations',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                   prefixIcon: Icon(Icons.search),
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
-              FullChoiceChips(options: [ChipData('Beaches'), ChipData('Cities'), ChipData('Mountains')], onChanged: (val) async {
+              FullChoiceChips(options: [FullChipData('Beaches'), FullChipData('Cities'), FullChipData('Mountains')], onChanged: (val) async {
 safeSetState(() { _values['11'] = val; });
-}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: ChipStyle(backgroundColor: AppTheme.of(context).primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),
+}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
               ListView(
                 padding: EdgeInsets.zero,
                 primary: false,
@@ -113,7 +114,7 @@ safeSetState(() { _values['11'] = val; });
                     child:
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                       elevation: 2.0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                       child:
@@ -136,16 +137,16 @@ safeSetState(() { _values['11'] = val; });
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: <Widget>[
                                       Text('Harbor town',
-                                        style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText),
+                                        style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText),
                                       ),
                                       Text('3 nights',
-                                        style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText, fontWeight: FontWeight.w100),
+                                        style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontWeight: FontWeight.w100),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
                                 ),
                               ),
-                              Icon(Icons.home, color: AppTheme.of(context).secondaryText, size: 24.0),
+                              Icon(Icons.home, color: context.appColors.secondaryText, size: 24.0),
                             ],
                           ),
                         ),
@@ -158,7 +159,7 @@ safeSetState(() { _values['11'] = val; });
                     child:
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                       elevation: 2.0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                       child:
@@ -187,17 +188,17 @@ safeSetState(() { _values['11'] = val; });
                                         builder: (context, query23) =>
                                         Text('Alpine lodge',
                                           textAlign: TextAlign.end,
-                                          style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w500),
+                                          style: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText, fontWeight: FontWeight.w500),
                                         ),
                                       ),
                                       Text('5 nights',
-                                        style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),
+                                        style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText),
                                       ),
                                     ].divide(SizedBox(height: 4.0)),
                                   ),
                                 ),
                               ),
-                              Icon(Icons.chevron_right, color: AppTheme.of(context).secondaryText, size: 24.0),
+                              Icon(Icons.chevron_right, color: context.appColors.secondaryText, size: 24.0),
                             ],
                           ),
                         ),
@@ -228,7 +229,7 @@ safeSetState(() { _values['11'] = val; });
                 ],
               ),
               Text('Hello World',
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               Column(
                 mainAxisSize: MainAxisSize.max,

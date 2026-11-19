@@ -39,9 +39,9 @@ class _ButtonLanguageState extends State<ButtonLanguage> {
       width: double.infinity,
       height: 65.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
         borderRadius: BorderRadius.circular(10.0),
-        border: Border.fromBorderSide(BorderSide(color: AppTheme.of(context).accent1, width: 1.0)),
+        border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 1.0)),
       ),
       alignment: AlignmentDirectional(-1.0, -1.0),
       child:
@@ -58,19 +58,19 @@ class _ButtonLanguageState extends State<ButtonLanguage> {
                 children: <Widget>[
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                     Text((widget.textUp ?? ''),
-                      style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).primaryText, fontSize: 16.0),
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.primaryText, fontSize: 16.0),
                     ),
                   ),
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
                     Text((widget.textDown ?? ''),
-                      style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText, fontSize: 16.0),
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, fontSize: 16.0),
                     ),
                   ),
                 ],
               ),
               Expanded(flex: 1, child:
                 Align(alignment: AlignmentDirectional(0.9, 0.0), child:
-                  Icon(Icons.check_sharp, color: AppTheme.of(context).primaryText, size: 18.0),
+                  Icon(Icons.check_sharp, color: context.appColors.primaryText, size: 18.0),
                 ),
               ),
             ],

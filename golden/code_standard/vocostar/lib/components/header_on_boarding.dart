@@ -66,7 +66,7 @@ class _HeaderOnBoardingState extends State<HeaderOnBoarding> {
                           ),
                           alignment: AlignmentDirectional(-1.0, -1.0),
                           child:
-                            LinearPercentIndicator(percent: 0.10, lineHeight: 7.0, animation: true, animateFromLastPercent: true, progressColor: AppTheme.of(context).tertiary, backgroundColor: Color(0xFF747474), barRadius: Radius.circular(3.5), padding: EdgeInsets.zero),
+                            LinearPercentIndicator(percent: 0.10, lineHeight: 7.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.tertiary, backgroundColor: Color(0xFF747474), barRadius: Radius.circular(3.5), padding: EdgeInsets.zero),
                         ),
                       ),
                     ],

@@ -11,7 +11,7 @@ import 'dart:convert';
 
 Future<bool> userRefreshAuth() async {
   // ── 1. Le token est-il encore valide ? ─────────────────────────────────────
-  final expires = AppState().authExpiresIn;
+  final expires = AppState.instance.authExpiresIn;
   final now = DateTime.now();
 
   // Si authExpiresIn est null → considérer comme expiré
@@ -24,7 +24,7 @@ Future<bool> userRefreshAuth() async {
   }
 
   // ── 2. Token expiré — on tente le refresh ──────────────────────────────────
-  final refreshToken = AppState().authRefreshToken;
+  final refreshToken = AppState.instance.authRefreshToken;
 
   if (refreshToken.isEmpty) {
     debugPrint('[TOKEN] ❌ Pas de refresh_token en App State');
@@ -47,11 +47,11 @@ Future<bool> userRefreshAuth() async {
       final int expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
 
       // ── Met à jour les tokens dans FFAppState ─────────────────────────────
-      AppState().authAccessToken = data['access_token'] as String? ?? '';
-      AppState().authRefreshToken = data['refresh_token'] as String? ?? '';
-      AppState().authExpiresIn =
+      AppState.instance.authAccessToken = data['access_token'] as String? ?? '';
+      AppState.instance.authRefreshToken = data['refresh_token'] as String? ?? '';
+      AppState.instance.authExpiresIn =
           DateTime.now().add(Duration(seconds: expiresIn));
-      AppState().authUserId = data['user_id'] as String? ?? '';
+      AppState.instance.authUserId = data['user_id'] as String? ?? '';
 
       // ── Désérialise le bloc user dans UserStruct (comme authenticateAnonymousUser) ──
       final Map<String, dynamic> userData =
@@ -102,20 +102,20 @@ Future<bool> userRefreshAuth() async {
         customCategories: extractList(userData['customCategories']),
       );
 
-      AppState().authUserData = userStruct;
-      AppState().userVocals = extractList(userData['customVocals']);
-      AppState().userCategories = extractList(userData['customCategories']);
+      AppState.instance.authUserData = userStruct;
+      AppState.instance.userVocals = extractList(userData['customVocals']);
+      AppState.instance.userCategories = extractList(userData['customCategories']);
 
-      debugPrint('[TOKEN] ✅ Refresh OK — user: ${AppState().authUserId}');
+      debugPrint('[TOKEN] ✅ Refresh OK — user: ${AppState.instance.authUserId}');
       return true; // Refresh effectué avec succès
     }
 
     // 401 / 403 = refresh token expiré → re-auth complète nécessaire
     debugPrint(
         '[TOKEN] ❌ Refresh échoué (${response.statusCode}) — vide les tokens');
-    AppState().authAccessToken = '';
-    AppState().authRefreshToken = '';
-    AppState().authUserId = '';
+    AppState.instance.authAccessToken = '';
+    AppState.instance.authRefreshToken = '';
+    AppState.instance.authUserId = '';
     return false;
   } catch (e) {
     debugPrint('[TOKEN] ❌ Erreur réseau : $e');

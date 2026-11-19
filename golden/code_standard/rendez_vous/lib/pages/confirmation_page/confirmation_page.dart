@@ -1,12 +1,11 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
-import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/pages/home_page/home_page.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 class ConfirmationPage extends StatefulWidget {
   const ConfirmationPage({super.key});
@@ -50,8 +49,6 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -59,11 +56,11 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text(AppLocalizations.of(context).getText('txt_63f5b9c451b08734', fallback: 'Confirmation', variables: {}), style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text(AppLocalizations.of(context)!.confirmation, style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -77,20 +74,20 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              Icon(Icons.check_circle, color: AppTheme.of(context).success, size: 96.0),
-              Text(AppLocalizations.of(context).getText('txt_a92d314acd3eca3c', fallback: 'Rendez-vous confirmé !', variables: {}),
+              Icon(Icons.check_circle, color: context.appColors.success, size: 96.0),
+              Text(AppLocalizations.of(context)!.rendezVousConfirme,
                 textAlign: TextAlign.center,
-                style: AppTheme.of(context).headlineMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.headlineMedium.override(color: context.appColors.primaryText),
               ),
-              Text(AppLocalizations.of(context).getText('txt_57e1a3368fa6b4a6', fallback: 'Votre demande a bien été enregistrée. Vous recevrez un rappel avant votre rendez-vous.', variables: {}),
+              Text(AppLocalizations.of(context)!.votreDemandeABien,
                 textAlign: TextAlign.center,
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               AlignedTooltip(
-                content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppLocalizations.of(context).getText('txt_a2d1dc045ecac767', fallback: 'Tooltip message', variables: {}), style: AppTheme.of(context).bodyMedium)),
+                content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppLocalizations.of(context)!.tooltipMessage, style: context.appTextStyles.bodyMedium)),
                 triggerMode: TooltipTriggerMode.tap,
                 preferredDirection: AxisDirection.down,
-                backgroundColor: AppTheme.of(context).secondaryBackground,
+                backgroundColor: context.appColors.secondaryBackground,
                 elevation: 4.0,
                 borderRadius: BorderRadius.circular(8.0),
                 offset: 4.0,
@@ -100,41 +97,38 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
                 showDuration: const Duration(milliseconds: 1500),
                 child: const SizedBox(),
               ),
-              FullButton(
+              SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                 onPressed: () async {
                   context.pushNamed(HomePage.routeName);
                 },
-                text: AppLocalizations.of(context).getText('txt_8499df1552595cc4', fallback: 'Retour à l\'accueil', variables: {}),
-                icon: Icon(Icons.home, size: 24.0),
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 52.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
+                icon: Icon(Icons.home, size: 24.0),
+                label: Text(AppLocalizations.of(context)!.retourALAccueil, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
               Material(color: Colors.transparent, child:
               SwitchListTile.adaptive(
                 value: (_values['353'] as bool? ?? false),
                 onChanged: (v) async {
 safeSetState(() { _values['353'] = v; });
 },
-                title: Text(AppLocalizations.of(context).getText('txt_99f110d27e30b289', fallback: 'Title', variables: {}), style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                subtitle: Text(AppLocalizations.of(context).getText('txt_0f0202c2780ce439', fallback: 'Subtitle', variables: {}), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                activeThumbColor: AppTheme.of(context).primary,
-                activeTrackColor: AppTheme.of(context).primary,
-                inactiveThumbColor: AppTheme.of(context).secondaryBackground,
-                inactiveTrackColor: AppTheme.of(context).alternate,
+                title: Text(AppLocalizations.of(context)!.title, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                subtitle: Text(AppLocalizations.of(context)!.subtitle, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                activeThumbColor: context.appColors.primary,
+                activeTrackColor: context.appColors.primary,
+                inactiveThumbColor: context.appColors.secondaryBackground,
+                inactiveTrackColor: context.appColors.alternate,
                 dense: false,
                 controlAffinity: ListTileControlAffinity.trailing,
               )),
               Switch.adaptive(value: (_values['354'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['354'] = v; });
-}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
               Container(width: 220.0, height: 100.0, child:
                 custom_widgets.CustomWidget1(width: 220.0, height: 100.0),
               ),

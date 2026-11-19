@@ -2,7 +2,6 @@ export '/app_events/app_events.dart';
 export 'internationalization.dart';
 export '/environment_values.dart';
 export 'variable_sources.dart';
-export 'inspector_runtime.dart';
 export 'lat_lng.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'widgets.dart';
 export 'package:url_launcher/url_launcher.dart' show launchUrl;
+import '/core/navigation.dart';
 
 // Local Run passes --dart-define=APP_BRIGHTNESS=light|dark.
 const _brightness = String.fromEnvironment('APP_BRIGHTNESS');

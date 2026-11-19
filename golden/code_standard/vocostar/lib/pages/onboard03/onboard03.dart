@@ -1,12 +1,10 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
-import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard04/onboard04.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:provider/provider.dart';
 
 /// Rating
 class Onboard03 extends StatefulWidget {
@@ -50,8 +48,6 @@ class _Onboard03State extends State<Onboard03> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AppState>();
-
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -59,11 +55,11 @@ class _Onboard03State extends State<Onboard03> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).alternate,
+        backgroundColor: context.appColors.alternate,
         appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
@@ -99,11 +95,11 @@ class _Onboard03State extends State<Onboard03> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(AppLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
+                        Text(AppLocalizations.of(context)!.x,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                         ),
-                        Text(AppLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
-                          style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
+                        Text(AppLocalizations.of(context)!.x,
+                          style: context.appTextStyles.bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                         ),
                       ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                     ),
@@ -118,28 +114,24 @@ class _Onboard03State extends State<Onboard03> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    Text(AppLocalizations.of(context).getText('txt_817829bd262b666a', fallback: 'Ready for a custom experience? Let’s set up your profile.', variables: {}),
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText, fontSize: 18.0),
+                    Text(AppLocalizations.of(context)!.readyForACustom,
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 18.0),
                     ),
                     Expanded(flex: 1, child:
                       Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                        FullButton(
+                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                           onPressed: () async {
                             context.pushNamed(Onboard04.routeName);
                           },
-                          text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
-                          options: FullButtonOptions(
-                            iconPadding: EdgeInsets.all(0.0),
-                            width: MediaQuery.sizeOf(context).width * 1.00,
-                            height: 60.0,
-                            padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                            color: AppTheme.of(context).tertiary,
-                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: context.appColors.tertiary,
+                            foregroundColor: context.appColors.alternate,
                             elevation: 0.0,
-                            borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                            borderRadius: BorderRadius.circular(10.0),
+                            padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                           ),
-                        ),
+                          child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
+                        )),
                       ),
                     ),
                   ],

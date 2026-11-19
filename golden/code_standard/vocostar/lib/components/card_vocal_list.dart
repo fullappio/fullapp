@@ -65,7 +65,7 @@ class _CardVocalListState extends State<CardVocalList> {
             Align(alignment: AlignmentDirectional(-1.0, 1.0), child:
               Padding(padding: EdgeInsetsDirectional.fromSTEB(7.0, 0.0, 0.0, 3.0), child:
                 Text((widget.vocalName ?? ''),
-                  style: AppTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
+                  style: context.appTextStyles.bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
                 ),
               ),
             ),

@@ -1,6 +1,8 @@
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
+import 'core/app_theme.dart';
 import 'core/util.dart';
 import 'pages/home_page/home_page.dart';
 import 'pages/confirmation_page/confirmation_page.dart';
@@ -9,11 +11,15 @@ import 'pages/prise_rendez_vous_page/prise_rendez_vous_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AppLocalizations.initialize();
+  await AppLanguage.initialize();
   await variableServices.initialize();
-  final appState = AppState();
-  await appState.initializePersistedState();
-  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));
+  await AppState.instance.initializePersistedState();
+  runApp(
+    MultiProvider(
+      providers: [ChangeNotifierProvider.value(value: AppState.instance)],
+      child: MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatefulWidget {
@@ -27,17 +33,17 @@ class _MyAppState extends State<MyApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
-      valueListenable: AppLocalizations.localeNotifier,
+      valueListenable: AppLanguage.localeNotifier,
       builder: (context, locale, _) => MaterialApp(
       locale: locale,
       navigatorObservers: [routeObserver],
-      supportedLocales: AppLocalizations.supportedLocales,
-      localeResolutionCallback: (device, supported) => AppLocalizations.parseLocale(AppLocalizations.resolveCode(device)),
+      supportedLocales: AppLanguage.supportedLocales,
+      localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
       localizationsDelegates: [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
       title: 'My App',
       themeMode: mode,
-      theme: ThemeData(brightness: Brightness.light),
-      darkTheme: ThemeData(brightness: Brightness.dark),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
       routes: {
         '/': (context) => HomePage(),

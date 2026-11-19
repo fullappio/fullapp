@@ -329,7 +329,7 @@ class _AudioRecordState extends State<AudioRecord> {
 
   @override
   Widget build(BuildContext context) {
-    final appStyle = AppTheme.of(context).bodyMedium;
+    final appStyle = context.appTextStyles.bodyMedium;
 
     return Container(
       width: widget.width ?? double.infinity,
