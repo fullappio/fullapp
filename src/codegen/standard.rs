@@ -173,9 +173,10 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     let (old, new) = (&Names::FLUTTERFLOW, Names::of(project));
     if !new.is_standard() { return source.to_string(); }
     let mut words: HashMap<String, String> = HashMap::new();
-    for field in Names::FIELDS {
+    // The names of classes and helpers (not the files, suffixes and words of the table's end).
+    for field in Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)) {
         let (from, to) = (old.get(field).unwrap(), new.get(field).unwrap());
-        if from != to && !from.is_empty() && from.bytes().all(ident_char) { words.insert(from.into(), to.into()); }
+        if from != to && !to.is_empty() { words.insert(from.into(), to.into()); }
     }
     let mut paths: Vec<(String, String)> = vec![];
     for page in &project.pages {
@@ -209,6 +210,9 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     }
     out
 }
+
+/// The fields of the table that aren't names of the code.
+const NOT_IDENTIFIERS: [&str; 5] = ["support_dir", "private_prefix", "persist_prefix", "brightness_define", "product"];
 
 // ---------------------------------------------------------------- imports (lot 4a)
 
@@ -273,8 +277,9 @@ fn usage(src: &str, skip: &[std::ops::Range<usize>]) -> Usage {
             if ident_start(b[i]) && (i == range.start || !ident_char(b[i - 1])) {
                 let mut j = i;
                 while j < range.end && ident_char(b[j]) { j += 1; }
-                // A directive's words, and a named argument's name (`actions: []`), use nothing.
-                if skip.iter().any(|s| s.contains(&i)) || (b.get(j) == Some(&b':') && b.get(j + 1) != Some(&b':')) { i = j; continue; }
+                // A directive's words, a named argument's name (`actions: []`) and an annotation (`@override`) use
+                // nothing.
+                if skip.iter().any(|s| s.contains(&i)) || (b.get(j) == Some(&b':') && b.get(j + 1) != Some(&b':')) || (i > 0 && b[i - 1] == b'@') { i = j; continue; }
                 let word = src[i..j].to_string();
                 let before = src[..i].trim_end().as_bytes().last().copied();
                 if before != Some(b'.') { usage.free.insert(word.clone()); }
@@ -356,10 +361,16 @@ fn declared(src: &str) -> Declared {
             let word = stmt[p].0.as_str();
             if let Some(name) = stmt.get(p + 1).filter(|t| t.0 != "on" && t.0.bytes().next().is_some_and(ident_start)) { d.names.insert(name.0.clone()); }
             if word == "extension" {
-                // Its members: the identifiers before `(` or after get / set at depth 1.
-                for w in stmt.windows(2) {
-                    if w[0].1 == 1 && w[0].0.bytes().next().is_some_and(ident_start) && (w[1].0 == "(" || w[1].0 == "=") { d.members.insert(w[0].0.clone()); }
-                    if w[0].1 == 1 && (w[0].0 == "get" || w[0].0 == "set") { d.members.insert(w[1].0.clone()); }
+                // Its members (not the static ones): each declaration of its body, at depth 1, names one after get /
+                // set, or before its `(` or `=`.
+                let body: Vec<&(String, usize)> = stmt.iter().skip_while(|t| t.0 != "{").skip(1).filter(|t| t.1 == 1).collect();
+                for member in body.split(|t| t.0 == ";" || t.0 == "}") {
+                    if member.first().is_some_and(|t| t.0 == "static") { continue; }
+                    let name = match member.iter().position(|t| t.0 == "get" || t.0 == "set") {
+                        Some(p) => member.get(p + 1).map(|t| t.0.clone()),
+                        None => member.iter().take_while(|t| t.0 != "(" && t.0 != "=").filter(|t| t.0.bytes().next().is_some_and(ident_start)).last().map(|t| t.0.clone()),
+                    };
+                    if let Some(name) = name.filter(|n| !DART_WORDS.contains(&n.as_str())) { d.members.insert(name); }
                 }
             }
             continue;
@@ -380,6 +391,9 @@ fn declared(src: &str) -> Declared {
     }
     d
 }
+
+/// Dart's reserved words, which name nothing.
+const DART_WORDS: &[&str] = &["assert", "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum", "extends", "false", "final", "finally", "for", "if", "in", "is", "new", "null", "on", "return", "super", "switch", "this", "throw", "true", "try", "var", "void", "while", "with", "yield"];
 
 /// What an imported library gives the file that imports it.
 #[derive(Default, Clone)]
@@ -421,7 +435,8 @@ impl Library<'_> {
         let Some(src) = self.files.get(path) else { return Provides { unknown: true, ..Default::default() } };
         if !seen.insert(path.to_string()) { return Provides::default(); }
         let d = declared(src);
-        let mut p = Provides { names: d.names, members: d.members, ..Default::default() };
+        let public = |names: HashSet<String>| names.into_iter().filter(|n| !n.starts_with('_')).collect::<HashSet<_>>();
+        let mut p = Provides { names: public(d.names), members: public(d.members), ..Default::default() };
         for e in directives(src).into_iter().filter(|e| e.export) {
             if let Some(show) = &e.show { p.names.extend(show.iter().cloned()); continue; }
             match resolve(path, &e.uri, &self.package) {
@@ -486,24 +501,26 @@ fn prune_imports(files: &mut [CodeFile]) {
             let imports: Vec<&Directive> = all.iter().filter(|d| !d.export).collect();
             if imports.is_empty() { continue; }
             let skip: Vec<_> = all.iter().map(|d| d.range.clone()).collect();
-            let usage = usage(&file.text, &skip);
+            let mut usage = usage(&file.text, &skip);
+            // The file's own names come from no import (a custom action imports the index that exports it).
+            let own = declared(&file.text);
+            for name in own.names.iter().chain(&own.types) { usage.free.remove(name); usage.all.remove(name); }
             let uses: Vec<Use> = imports.iter().map(|i| library.import_use(&file.path, i, &usage)).collect();
             let mut keep: Vec<bool> = uses.iter().map(|u| *u != Use::Unused).collect();
             // Material: needed for a name no other import gives.
             let mut given: HashSet<String> = HashSet::new();
-            let mut opaque = false;
             for (import, kept) in imports.iter().zip(&keep) {
                 if !kept || import.uri == MATERIAL { continue; }
                 if let Some(show) = &import.show { given.extend(show.iter().cloned()); continue; }
                 if import.prefix.is_some() { continue; }
                 match resolve(&file.path, &import.uri, &library.package) {
-                    Some(target) => { let p = library.provides(&target, &mut HashSet::new()); opaque |= p.unknown; given.extend(p.names); for pkg in &p.packages { match package_names(pkg) { Some(n) => given.extend(n.iter().map(|s| s.to_string())), None => opaque = true } } }
-                    None => match sdk_names(&import.uri) { Some(n) => given.extend(n.iter().map(|s| s.to_string())), None => opaque = true },
+                    Some(target) => { let p = library.provides(&target, &mut HashSet::new()); given.extend(p.names); for pkg in &p.packages { if let Some(n) = package_names(pkg) { given.extend(n.iter().map(|s| s.to_string())) } } }
+                    None => if let Some(n) = sdk_names(&import.uri) { given.extend(n.iter().map(|s| s.to_string())) },
                 }
             }
-            let material = imports.iter().position(|i| i.uri == MATERIAL && i.prefix.is_none() && i.show.is_none() && i.hide.is_empty());
+            let material = imports.iter().position(|i| i.uri == MATERIAL && i.prefix.is_none() && i.show.is_none());
             if let Some(m) = material {
-                keep[m] = opaque || material_needed(&file.text, &usage, &given);
+                keep[m] = material_needed(&usage, &given, &imports[m].hide);
             }
             // Flutter's other libraries, kept for their own names only: without Material, for any name.
             for (k, import) in imports.iter().enumerate() {
@@ -517,10 +534,10 @@ fn prune_imports(files: &mut [CodeFile]) {
                 let p = library.provides(&target, &mut HashSet::new());
                 if p.unknown || !p.packages.is_empty() { continue; }
                 let used: Vec<&String> = p.names.iter().filter(|n| usage.free.contains(*n)).chain(p.members.iter().filter(|n| usage.all.contains(*n))).collect();
-                let covered = (0..imports.len()).any(|o| o != k && keep[o] && imports[o].prefix.is_none() && imports[o].show.is_none() && resolve(&file.path, &imports[o].uri, &library.package).is_some_and(|t| {
-                    let q = library.provides(&t, &mut HashSet::new());
-                    used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n))
-                }));
+                let covered = (0..imports.len()).any(|o| o != k && keep[o] && imports[o].prefix.is_none() && imports[o].show.is_none() && match resolve(&file.path, &imports[o].uri, &library.package) {
+                    Some(t) => { let q = library.provides(&t, &mut HashSet::new()); used.iter().all(|n| q.names.contains(*n) || q.members.contains(*n)) }
+                    None => sdk_names(&imports[o].uri).is_some_and(|q| used.iter().all(|n| q.contains(&n.as_str()))),
+                });
                 if covered { keep[k] = false; }
             }
             let gone: Vec<_> = imports.iter().zip(&keep).filter(|(_, k)| !**k).map(|(i, _)| i.range.clone()).collect();
@@ -535,15 +552,12 @@ fn prune_imports(files: &mut [CodeFile]) {
 
 const MATERIAL: &str = "package:flutter/material.dart";
 
-/// Whether a file needs `package:flutter/material.dart`: it uses a class that is neither Dart's, nor its own, nor
-/// given by its other imports, or one of Material's functions and constants.
-fn material_needed(src: &str, usage: &Usage, given: &HashSet<String>) -> bool {
-    let own = declared(src);
-    usage.free.iter().any(|word| {
-        if MATERIAL_FUNCTIONS.contains(&word.as_str()) { return !given.contains(word); }
-        let upper = word.bytes().next().is_some_and(|c| c.is_ascii_uppercase());
-        upper && word.len() > 1 && !DART_CORE.contains(&word.as_str()) && !own.types.contains(word) && !own.names.contains(word) && !given.contains(word)
-    })
+/// Whether a file needs `package:flutter/material.dart`: it uses one of its names (but those it hides) that no
+/// other import gives.
+fn material_needed(usage: &Usage, given: &HashSet<String>, hidden: &[String]) -> bool {
+    static NAMES: std::sync::OnceLock<HashSet<&'static str>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| super::material_names::MATERIAL_NAMES.split_whitespace().collect());
+    usage.free.iter().any(|word| names.contains(word.as_str()) && !given.contains(word) && !hidden.contains(word))
 }
 
 /// The names of Dart's and Flutter's libraries the generator uses (for Flutter's: the ones Material doesn't give
@@ -556,6 +570,8 @@ const SDK_NAMES: &[(&str, &[&str])] = &[
     ("dart:async", &["AsyncError", "Completer", "EventSink", "FutureOr", "MultiStreamController", "StreamConsumer", "StreamController", "StreamIterator", "StreamSink", "StreamSubscription", "StreamTransformer", "StreamTransformerBase", "StreamView", "TimeoutException", "Timer", "Zone", "runZoned", "runZonedGuarded", "scheduleMicrotask", "unawaited"]),
     ("dart:convert", &["AsciiCodec", "Base64Codec", "Base64Decoder", "Base64Encoder", "Codec", "Converter", "Encoding", "HtmlEscape", "JsonCodec", "JsonDecoder", "JsonEncoder", "LineSplitter", "Utf8Codec", "Utf8Decoder", "Utf8Encoder", "ascii", "base64", "base64Decode", "base64Encode", "base64Url", "base64UrlEncode", "htmlEscape", "json", "jsonDecode", "jsonEncode", "latin1", "utf8"]),
     ("dart:math", &["MutableRectangle", "Point", "Random", "Rectangle", "acos", "asin", "atan", "atan2", "cos", "e", "exp", "ln10", "ln2", "log", "max", "min", "pi", "pow", "sin", "sqrt", "tan"]),
+    ("dart:collection", &["DoubleLinkedQueue", "HashMap", "HashSet", "IterableBase", "IterableMixin", "LinkedHashMap", "LinkedHashSet", "LinkedList", "LinkedListEntry", "ListBase", "ListMixin", "ListQueue", "MapBase", "MapMixin", "MapView", "Queue", "SetBase", "SetMixin", "SplayTreeMap", "SplayTreeSet", "UnmodifiableListView", "UnmodifiableMapBase", "UnmodifiableMapView", "UnmodifiableSetView"]),
+    ("package:flutter_localizations/flutter_localizations.dart", &["GlobalCupertinoLocalizations", "GlobalMaterialLocalizations", "GlobalWidgetsLocalizations", "kMaterialSupportedLanguages", "kCupertinoSupportedLanguages", "kWidgetsSupportedLanguages"]),
     ("dart:typed_data", &["ByteBuffer", "ByteData", "Endian", "Float32List", "Float64List", "Int16List", "Int32List", "Int64List", "Int8List", "TypedData", "Uint16List", "Uint32List", "Uint64List", "Uint8ClampedList", "Uint8List"]),
     ("package:flutter/services.dart", &["Clipboard", "ClipboardData", "FilteringTextInputFormatter", "FontLoader", "HapticFeedback", "MaxLengthEnforcement", "PlatformAssetBundle", "PlatformException", "SystemUiOverlayStyle", "Uint8List", "rootBundle", "SystemChrome", "SystemNavigator", "SystemSound", "SystemSoundType", "MethodChannel", "EventChannel", "LogicalKeyboardKey", "PhysicalKeyboardKey", "KeyDownEvent", "KeyUpEvent", "KeyRepeatEvent", "HardwareKeyboard", "LengthLimitingTextInputFormatter", "DeviceOrientation", "SystemUiMode", "SystemUiOverlay"]),
     ("package:flutter/semantics.dart", &["SemanticsService", "AnnounceSemanticsEvent", "TooltipSemanticsEvent", "Assertiveness"]),
@@ -592,23 +608,6 @@ const PACKAGE_NAMES: &[(&str, &[&str])] = &[
     ("flutter_barcode_scanner", &["FlutterBarcodeScanner", "ScanMode"]),
 ];
 
-/// Dart's own names (dart:core), which need no import.
-const DART_CORE: &[&str] = &[
-    "ArgumentError", "AssertionError", "BigInt", "Comparable", "Comparator", "ConcurrentModificationError", "DateTime", "Deprecated", "Duration", "Enum",
-    "Error", "Exception", "Expando", "Finalizer", "FormatException", "Function", "Future", "IndexError", "Invocation", "Iterable", "Iterator", "List", "Map",
-    "MapEntry", "Match", "NoSuchMethodError", "Null", "Never", "Object", "OutOfMemoryError", "Pattern", "RangeError", "Record", "RegExp", "RegExpMatch",
-    "RuneIterator", "Runes", "Set", "Sink", "StackOverflowError", "StackTrace", "StateError", "Stopwatch", "Stream", "String", "StringBuffer", "StringSink",
-    "Symbol", "Type", "TypeError", "UnimplementedError", "UnsupportedError", "Uri", "UriData", "WeakReference",
-];
-
-/// Material's functions and constants (lower-case names) the exported code may call.
-const MATERIAL_FUNCTIONS: &[&str] = &[
-    "debugPrint", "debugPrintStack", "kBottomNavigationBarHeight", "kDefaultFontSize", "kElevationToShadow", "kMinInteractiveDimension", "kTabLabelPadding",
-    "kTextTabBarHeight", "kThemeAnimationDuration", "kThemeChangeDuration", "kToolbarHeight", "precacheImage", "runApp", "showAboutDialog",
-    "showAdaptiveDialog", "showBottomSheet", "showDatePicker", "showDateRangePicker", "showDialog", "showGeneralDialog", "showLicensePage", "showMenu",
-    "showModalBottomSheet", "showSearch", "showTimePicker", "imageCache", "primaryFocus", "paintImage", "applyBoxFit", "defaultScrollNotificationPredicate",
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -640,8 +639,8 @@ mod tests {
             CodeFile { path: "lib/d.dart".into(), text: "import 'package:flutter/material.dart';\nimport '/b.dart';\n\nWidget g() => const SizedBox(); B? b;\n".into() },
         ];
         prune_imports(&mut files);
-        // a.dart's names come with b.dart too; an unknown package may give any name: Material stays.
-        assert_eq!(files[3].text, "import '/b.dart';\nimport 'package:flutter/material.dart';\nimport 'package:other/other.dart';\n\nvoid f() { print(1.twice); }\n");
+        // a.dart's names come with b.dart too; an unknown package is kept.
+        assert_eq!(files[3].text, "import '/b.dart';\nimport 'package:other/other.dart';\n\nvoid f() { print(1.twice); }\n");
         assert_eq!(files[4].text, "import 'package:flutter/material.dart';\nimport '/b.dart';\n\nWidget g() => const SizedBox(); B? b;\n");
     }
 }

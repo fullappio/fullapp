@@ -10,6 +10,7 @@ mod app_state;
 mod expr;
 mod files;
 mod main_file;
+mod material_names;
 mod names;
 mod page;
 mod pubspec;
