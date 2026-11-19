@@ -1891,10 +1891,13 @@ pub fn list_values(dynamic: &DynamicChildren, project: &Project, runtime: &crate
             _ => vec![],
         };
         vars.iter().find(|v| v.name == binding.name).map(|v| v.default.clone())
+            // A backend query with no answer yet (no data in the runtime): no child, as the app builds the list before
+            // the call answers or when it fails (VocoStar's clones drew their template).
+            .or_else(|| (binding.source == Source::BackendQuery).then(String::new))
     })?;
     // An empty list (a list variable with no default: VocoStar's appQuestions) generates no child, as in the app; it
     // drew the template once.
-    if value.trim().is_empty() && binding.source != Source::BackendQuery { return Some(vec![]); }
+    if value.trim().is_empty() { return Some(vec![]); }
     let mut json: serde_json::Value = serde_json::from_str(&value).ok()?;
     if binding.source == Source::BackendQuery {
         let path = binding.args.get("path").map(|arg| arg.value.as_str()).unwrap_or("$");

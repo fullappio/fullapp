@@ -275,13 +275,15 @@ pub fn dart(e: &Expr, name: &dyn Fn(&str) -> String) -> String {
 }
 
 /// The expression in Dart over JSON-like values (`List<dynamic>` of maps: the app state lists of the export), names
-/// written as they are (local variables): a field is `(x as Map?)?['field']`, comparisons go through text as the
+/// written as they are (local variables): a field is read from a map or a struct (`operator []`), comparisons go through text as the
 /// preview's do (`eval`), a condition is true when it reads « true ». An import's generated lists (FlutterFlow's
 /// filtered, sorted, conditional list values) are written so.
 pub fn dart_dynamic(e: &Expr) -> String {
     let d = dart_dynamic;
     let truthy = |x: &Expr| format!("(({}).toString() == 'true')", d(x));
-    let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("({acc} as Map?)?[{}]", crate::codegen::state_literal(crate::model::VarType::String, f)));
+    // A JSON map's field, or a data struct's (its `operator []`, codegen::app_state): an app state list holds either
+    // (VocoStar's custom actions put structs in the lists; `as Map?` threw on them).
+    let field = |base: String, path: &str| path.split('.').filter(|f| !f.is_empty()).fold(base, |acc, f| format!("({acc} as dynamic)?[{}]", crate::codegen::state_literal(crate::model::VarType::String, f)));
     let list = |x: &Expr| format!("(({}) as List? ?? const [])", d(x));
     match e {
         Expr::Num(n) => n.clone(),
@@ -341,6 +343,17 @@ pub fn eval(e: &Expr, vars: &HashMap<String, String>) -> Option<String> {
     value(e, vars).map(|v| text(&v))
 }
 
+/// A list's items: a list variable never set reads as nothing (« », null) in the preview and as `[]` in the app, where
+/// filtering or sorting it gives an empty list (VocoStar's library, empty until the API fills it, drew its template).
+fn items_of(v: serde_json::Value) -> Option<Vec<serde_json::Value>> {
+    match v {
+        serde_json::Value::Array(a) => Some(a),
+        serde_json::Value::Null => Some(vec![]),
+        serde_json::Value::String(s) if s.trim().is_empty() => Some(vec![]),
+        _ => None,
+    }
+}
+
 fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> {
     use serde_json::Value;
     let num = |x: f64| serde_json::Number::from_f64(x).map(Value::Number);
@@ -360,7 +373,7 @@ fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> 
         },
         Expr::Field(x, f) => value(x, vars)?.get(f).cloned().unwrap_or(Value::Null),
         Expr::Where(l, p, c) => {
-            let items = value(l, vars)?.as_array()?.clone();
+            let items = items_of(value(l, vars)?)?;
             let mut kept = vec![];
             for item in items {
                 let mut scope = vars.clone();
@@ -375,7 +388,7 @@ fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> 
         }
         Expr::UniqueBy(l, p, k) => {
             let mut seen = std::collections::BTreeSet::new();
-            let items = value(l, vars)?.as_array()?.clone();
+            let items = items_of(value(l, vars)?)?;
             Value::Array(items.into_iter().filter(|item| {
                 let mut scope = vars.clone();
                 scope.insert(p.clone(), item.to_string());
@@ -383,7 +396,7 @@ fn value(e: &Expr, vars: &HashMap<String, String>) -> Option<serde_json::Value> 
             }).collect())
         }
         Expr::SortBy(l, p, k, desc) => {
-            let items = value(l, vars)?.as_array()?.clone();
+            let items = items_of(value(l, vars)?)?;
             let mut keyed: Vec<(Value, Value)> = items.into_iter().map(|item| {
                 let mut scope = vars.clone();
                 scope.insert(p.clone(), item.to_string());

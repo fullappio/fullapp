@@ -159,6 +159,8 @@ pub fn struct_file(dt: &DataType) -> CodeFile {
         }
         t.push_str(&format!("        {key}: _{n},\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
     }
-    t.push_str("      };\n}\n");
+    // A field by its name, as from a JSON map: a generated list's item (`item['title']`) or a code expression reads the
+    // items of an app state list so, whether a custom action filled it with maps or with structs (VocoStar's).
+    t.push_str("      };\n\n  dynamic operator [](String key) => toMap()[key];\n}\n");
     CodeFile { path: format!("lib/backend/schema/structs/{}_struct.dart", snake(&dt.name)), text: t }
 }
