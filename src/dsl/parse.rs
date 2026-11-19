@@ -395,15 +395,22 @@ pub enum StmtKind {
 
 /// The app state variable a Dart expression reads, as the format writes it in a text (`{{name}}`):
 /// `context.watch<AppState>().name`, `context.read<AppState>().name`, `Provider.of<AppState>(context).name`,
-/// `AppState.instance.name`, `AppState().name`, `FFAppState().name`.
+/// `AppState.instance.name`, `AppState().name`, and the same with the other code style's class.
 pub(crate) fn app_state_read(text: &str) -> Option<String> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    let prefixes = [
-        "context.watch<AppState>().", "context.read<AppState>().", "AppState.instance.", "AppState().", "FFAppState().",
-        "Provider.of<AppState>(context).", "Provider.of<AppState>(context,listen:false).", "context.watch<FFAppState>().",
-        "context.read<FFAppState>().",
-    ];
-    let rest = prefixes.iter().find_map(|p| t.strip_prefix(p))?;
+    // Either code style's app state class (crate::codegen::Names), as any of the usual reads writes it.
+    let mut classes = vec![crate::codegen::Names::STANDARD.app_state, crate::codegen::Names::FLUTTERFLOW.app_state];
+    classes.dedup();
+    let prefixes: Vec<String> = classes
+        .iter()
+        .flat_map(|c| {
+            [
+                format!("context.watch<{c}>()."), format!("context.read<{c}>()."), format!("{c}.instance."), format!("{c}()."),
+                format!("Provider.of<{c}>(context)."), format!("Provider.of<{c}>(context,listen:false)."),
+            ]
+        })
+        .collect();
+    let rest = prefixes.iter().find_map(|p| t.strip_prefix(p.as_str()))?;
     let ident = rest.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && rest.chars().all(|c| c.is_alphanumeric() || c == '_');
     ident.then(|| rest.to_string())
 }
