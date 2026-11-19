@@ -19,7 +19,8 @@ macro_rules! names {
         }
 
         impl Names {
-            /// Every field's name, as tokens say them (`«field»`).
+            /// Every field's name, as tokens say them (`«field»`): the tests check the sources against it.
+            #[cfg_attr(not(test), allow(dead_code))]
             pub const FIELDS: &'static [&'static str] = &[$(stringify!($field)),*];
 
             /// The name a token says (`field`, without its guillemets).
