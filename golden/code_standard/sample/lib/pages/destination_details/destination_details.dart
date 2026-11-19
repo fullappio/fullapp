@@ -84,25 +84,29 @@ class _DestinationDetailsState extends State<DestinationDetails> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          FullIconButton(
-                            borderRadius: 8.0,
-                            buttonSize: 40.0,
-                            fillColor: Color(0x50000000),
-                            icon: Icon(Icons.arrow_back, color: AppTheme.of(context).info, size: 24.0),
-                            onPressed: () async {
-                              context.safePop();
-                            },
+                          Material(
+                            color: Color(0x50000000),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                context.safePop();
+                              },
+                              child: SizedBox(width: 40.0, height: 40.0, child: Center(child: Icon(Icons.arrow_back, color: AppTheme.of(context).info, size: 24.0))),
+                            ),
                           ),
                           Spacer(flex: 1),
-                          FullIconButton(
-                            borderRadius: 8.0,
-                            buttonSize: 40.0,
-                            fillColor: Color(0x50000000),
-                            icon: Icon(Icons.favorite_border, color: AppTheme.of(context).info, size: 24.0),
-                            onPressed: () async {
-                              AppState().favoriteCount = AppState().favoriteCount + 1;
-                              safeSetState(() {});
-                            },
+                          Material(
+                            color: Color(0x50000000),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                AppState().favoriteCount = AppState().favoriteCount + 1;
+                                safeSetState(() {});
+                              },
+                              child: SizedBox(width: 40.0, height: 40.0, child: Center(child: Icon(Icons.favorite_border, color: AppTheme.of(context).info, size: 24.0))),
+                            ),
                           ),
                         ],
                       ),
@@ -141,7 +145,7 @@ safeSetState(() { _values['48'] = v; });
                   Text('Wake up to quiet hills, walk the trails and come back to a warm fire. Saved ${AppState().favoriteCount} times.',
                     style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
                   ),
-                  FullButton(
+                  SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
                     onPressed: () async {
                       AppState().isBooked = true;
                       safeSetState(() {});
@@ -150,18 +154,15 @@ safeSetState(() { _values['48'] = v; });
                         SnackBar(content: Text('Booked!'), duration: Duration(milliseconds: 3000)),
                       );
                     },
-                    text: 'Reserve',
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: double.infinity,
-                      height: 48.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).primary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.of(context).primary,
+                      foregroundColor: Color(0xFFFFFFFF),
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(12.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                     ),
-                  ),
+                    child: Text('Reserve', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                  )),
                 ].divide(SizedBox(height: 10.0)),
               ),
             ),

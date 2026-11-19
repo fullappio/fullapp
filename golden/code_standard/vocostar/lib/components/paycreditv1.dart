@@ -1,7 +1,6 @@
 import '/components/card_token.dart';
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import 'package:flutter/material.dart';
 
 class Paycreditv1 extends StatefulWidget {
@@ -162,21 +161,18 @@ class _Paycreditv1State extends State<Paycreditv1> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context).getText('txt_312f2c9bdec33b4a', fallback: 'Continue\n', variables: {}),
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: AppTheme.of(context).tertiary,
-                      textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primary),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.of(context).tertiary,
+                      foregroundColor: AppTheme.of(context).primary,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    child: Text(AppLocalizations.of(context).getText('txt_312f2c9bdec33b4a', fallback: 'Continue\n', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primary)),
+                  )),
                   Row(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.center,

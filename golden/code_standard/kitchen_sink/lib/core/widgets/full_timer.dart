@@ -1,0 +1,86 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+
+class FullTimer extends StatefulWidget {
+  const FullTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
+  final FullTimerController? controller;
+  final int initialTime;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
+  final bool countUp;
+  final String format;
+  final int updateInterval;
+
+  @override
+  State<FullTimer> createState() => _FullTimerState();
+}
+
+/// The Timer actions on a FullTimer: Start, Pause, Reset (to its initial time) and Stop (paused and reset).
+class FullTimerController {
+  _FullTimerState? _state;
+  void start() => _state?._start();
+  void pause() => _state?._pause();
+  void reset() => _state?._reset();
+  void stop() {
+    _state?._pause();
+    _state?._reset();
+  }
+}
+
+class _FullTimerState extends State<FullTimer> {
+  late int ms = widget.initialTime;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(FullTimer old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
+    timer?.cancel();
+    super.dispose();
+  }
+
+  void _start() {
+    if (timer?.isActive ?? false) return;
+    setState(() => timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
+          ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
+        })));
+  }
+
+  void _pause() => setState(() => timer?.cancel());
+
+  void _reset() => setState(() => ms = widget.initialTime);
+
+  String _text() {
+    final s = ms ~/ 1000;
+    String two(int v) => v.toString().padLeft(2, '0');
+    switch (widget.format) {
+      case 'HH:mm:ss':
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+      case 'ss':
+        return '$s';
+      default:
+        return '${two(s ~/ 60)}:${two(s % 60)}';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => (timer?.isActive ?? false) ? _pause() : _start(),
+        child: Text(_text(), style: widget.style, textAlign: widget.textAlign, overflow: widget.overflow),
+      );
+}

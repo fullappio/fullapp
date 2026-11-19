@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import 'package:flutter/material.dart';
@@ -127,40 +126,42 @@ safeSetState(() { _values['121'] = v; });
                 dense: false,
                 controlAffinity: ListTileControlAffinity.trailing,
               )),
-              FullButton(
+              SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
                 onPressed: () async {
                   context.pushNamed(TasksPage.routeName);
                   AppState().doneCount = 0;
                   safeSetState(() {});
                 },
-                text: 'Mark one done',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 48.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.of(context).primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
-              FullDropDown<String>(
-                options: ['Option 1', 'Option 2', 'Option 3'],
+                child: Text('Mark one done', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
+              SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
+                hint: Text('Please select...'),
+                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                elevation: 2,
+                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                items: [
+                  DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
+                  DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
+                  DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
+                ],
                 onChanged: (val) async {
 safeSetState(() { _values['1641'] = val; });
 },
-                width: 200.0,
-                hintText: 'Please select...',
-                fillColor: AppTheme.of(context).secondaryBackground,
-                borderColor: AppTheme.of(context).alternate,
-                borderRadius: 8.0,
-                elevation: 2.0,
-                borderWidth: 0.0,
-                margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
-              ),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppTheme.of(context).secondaryBackground,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 1.0), borderRadius: BorderRadius.circular(8.0)),
+                ),
+              )),
               Text('Hello World',
                 style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),

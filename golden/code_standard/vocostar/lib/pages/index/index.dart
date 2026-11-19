@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_widget.dart';
 import 'package:flutter/material.dart';
@@ -120,23 +119,19 @@ class _IndexState extends State<Index> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                      FullButton(
+                      SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_15361efa1eef6aee', fallback: 'Get Started', variables: {}),
-                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: double.infinity,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).tertiary,
-                          textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.of(context).tertiary,
+                          foregroundColor: AppTheme.of(context).alternate,
                           elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                         ),
-                      ),
+                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
+                        label: Text(AppLocalizations.of(context).getText('txt_15361efa1eef6aee', fallback: 'Get Started', variables: {}), style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500)),
+                      )),
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.max,

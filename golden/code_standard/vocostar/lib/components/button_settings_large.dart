@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import 'package:flutter/material.dart';
 
 class ButtonSettingsLarge extends StatefulWidget {
@@ -74,22 +73,19 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
                 ),
               ),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                FullButton(
+                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                   onPressed: () async {
                   },
-                  text: (widget.textButton ?? ''),
-                  icon: Icon((<String, IconData>{'custom:MyFlutterApp:e801:crownn': const IconData(0xe801, fontFamily: 'MyFlutterApp')}[(widget.icon ?? '')] ?? Icons.add), size: 24.0),
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: 60.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).primary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.of(context).primary,
+                    foregroundColor: AppTheme.of(context).alternate,
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(10.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                   ),
-                ),
+                  icon: Icon((<String, IconData>{'custom:MyFlutterApp:e801:crownn': const IconData(0xe801, fontFamily: 'MyFlutterApp')}[(widget.icon ?? '')] ?? Icons.add), size: 24.0),
+                  label: Text((widget.textButton ?? ''), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                )),
               ),
             ],
           ),

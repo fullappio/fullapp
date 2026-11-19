@@ -5,6 +5,7 @@ import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 /// Loading
 class Onboard05 extends StatefulWidget {
@@ -129,22 +130,18 @@ class _Onboard05State extends State<Onboard05> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      FullButton(
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 1.00,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                          color: AppTheme.of(context).primary,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.of(context).primary,
+                          foregroundColor: AppTheme.of(context).alternate,
                           elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                         ),
-                      ),
+                        child: Text(AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate, fontSize: 18.0)),
+                      )),
                     ],
                   ),
                 ),

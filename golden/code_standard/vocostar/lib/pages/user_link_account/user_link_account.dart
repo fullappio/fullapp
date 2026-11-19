@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
@@ -106,44 +105,36 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                              FullButton(
+                              SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
-                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
-                                options: FullButtonOptions(
-                                  iconPadding: EdgeInsets.all(0.0),
-                                  width: double.infinity,
-                                  height: 60.0,
-                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: AppTheme.of(context).primary,
-                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.of(context).primary,
+                                  foregroundColor: AppTheme.of(context).alternate,
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: AppTheme.of(context).primary, width: 1.0)),
                                 ),
-                              ),
+                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
+                                label: Text(AppLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                              )),
                             ),
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                              FullButton(
+                              SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
-                                icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                                options: FullButtonOptions(
-                                  iconPadding: EdgeInsets.all(0.0),
-                                  width: double.infinity,
-                                  height: 60.0,
-                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: AppTheme.of(context).primary,
-                                  textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.of(context).primary,
+                                  foregroundColor: AppTheme.of(context).alternate,
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: AppTheme.of(context).primary, width: 1.0),
-                                  borderRadius: BorderRadius.circular(10.0),
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: AppTheme.of(context).primary, width: 1.0)),
                                 ),
-                              ),
+                                icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
+                                label: Text(AppLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                              )),
                             ),
                           ],
                         ),

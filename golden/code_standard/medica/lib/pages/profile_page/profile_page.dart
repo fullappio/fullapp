@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
@@ -375,21 +374,23 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                  content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
+                                    content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -557,26 +558,23 @@ class _ProfilePageState extends State<ProfilePage> {
                                         Container(width: double.infinity, height: 52.0, child:
                                           custom_widgets.DemoField(width: double.infinity, height: 52.0, field: 'patientBirth', hint: 'JJ/MM/AAAA'),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             ScaffoldMessenger.of(context).hideCurrentSnackBar();
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(content: Text(AppLocalizations.of(context).getText('txt_8bf853260f3262f5', fallback: 'Vos informations sont enregistrées sur cet appareil.', variables: {})), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_6ab101b8a594b88d', fallback: 'Enregistrer mes informations', variables: {}),
-                                          icon: Icon(Icons.check_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.check_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context).getText('txt_6ab101b8a594b88d', fallback: 'Enregistrer mes informations', variables: {}), style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                         Text(AppLocalizations.of(context).getText('txt_ab3c96ad1f395104', fallback: 'Les modifications sont mémorisées automatiquement dans ce navigateur.', variables: {}),
                                           style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
                                         ),
@@ -637,41 +635,35 @@ class _ProfilePageState extends State<ProfilePage> {
                                               ),
                                             ),
                                             if (AppState().emailNotifications)
-                                            FullButton(
+                                            SizedBox(height: 44.0, child: ElevatedButton(
                                               onPressed: () async {
                                                 AppState().emailNotifications = false;
                                                 safeSetState(() {});
                                               },
-                                              text: AppLocalizations.of(context).getText('txt_cf740e91a99199c9', fallback: 'Activés', variables: {}),
-                                              options: FullButtonOptions(
-                                                iconPadding: EdgeInsets.all(0.0),
-                                                height: 44.0,
-                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                color: Color(0xFFFFFFFF),
-                                                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Color(0xFFFFFFFF),
+                                                foregroundColor: Color(0xFF245C49),
                                                 elevation: 0.0,
-                                                borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                borderRadius: BorderRadius.circular(10.0),
+                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                               ),
-                                            ),
+                                              child: Text(AppLocalizations.of(context).getText('txt_cf740e91a99199c9', fallback: 'Activés', variables: {}), style: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49))),
+                                            )),
                                             if (functions.differentValue(AppState().emailNotifications, 'true'))
-                                            FullButton(
+                                            SizedBox(height: 44.0, child: ElevatedButton(
                                               onPressed: () async {
                                                 AppState().emailNotifications = true;
                                                 safeSetState(() {});
                                               },
-                                              text: AppLocalizations.of(context).getText('txt_09389c05106870e8', fallback: 'Désactivés', variables: {}),
-                                              options: FullButtonOptions(
-                                                iconPadding: EdgeInsets.all(0.0),
-                                                height: 44.0,
-                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                color: Color(0xFFFFFFFF),
-                                                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: Color(0xFFFFFFFF),
+                                                foregroundColor: Color(0xFF245C49),
                                                 elevation: 0.0,
-                                                borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                borderRadius: BorderRadius.circular(10.0),
+                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                               ),
-                                            ),
+                                              child: Text(AppLocalizations.of(context).getText('txt_09389c05106870e8', fallback: 'Désactivés', variables: {}), style: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49))),
+                                            )),
                                           ].divide(SizedBox(width: 14.0)),
                                         ),
                                         Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),

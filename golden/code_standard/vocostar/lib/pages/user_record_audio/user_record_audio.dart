@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_media.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_button.dart';
 
 class UserRecordAudio extends StatefulWidget {
   const UserRecordAudio({super.key, this.vocalName, this.vocalType, this.vocalImage, this.vocalID, this.vocalAuTx, this.vocalAuAu, this.vocalAuUn, this.vocalAuVi});
@@ -143,39 +143,32 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                   children: <Widget>[
                                     Flexible(flex: 1, child:
                                       [
-                                        FullButton(
+                                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
-                                          icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconColor: AppTheme.of(context).error,
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: MediaQuery.sizeOf(context).width * 1.00,
-                                            height: 60.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).primary,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppTheme.of(context).primary,
+                                            foregroundColor: AppTheme.of(context).alternate,
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.fiber_manual_record_sharp, color: AppTheme.of(context).error, size: 24.0),
+                                          label: Text(AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                                        )),
+                                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppTheme.of(context).primaryText,
+                                            foregroundColor: AppTheme.of(context).primaryBackground,
+                                            elevation: 0.0,
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                                          ),
                                           icon: Icon(Icons.stop_sharp, size: 26.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: MediaQuery.sizeOf(context).width * 1.00,
-                                            height: 60.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: AppTheme.of(context).primaryText,
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground),
-                                            elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
-                                          ),
-                                        ),
+                                          label: Text(AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground)),
+                                        )),
                                       ][0],
                                     ),
                                   ],
@@ -185,43 +178,35 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: <Widget>[
-                                    FullButton(
+                                    SizedBox(width: 160.0, height: 60.0, child: FullButton(
                                       onPressed: () async {
                                         await Future.delayed(const Duration(milliseconds: 600));
                                       },
-                                      text: AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
-                                      icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
-                                      options: FullButtonOptions(
-                                        iconColor: AppTheme.of(context).secondaryText,
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        width: 160.0,
-                                        height: 60.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: AppTheme.of(context).secondaryBackground,
-                                        textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppTheme.of(context).secondaryBackground,
+                                        foregroundColor: AppTheme.of(context).secondaryText,
                                         elevation: 0.0,
-                                        borderSide: BorderSide(color: AppTheme.of(context).secondaryBackground, width: 1.0),
-                                        borderRadius: BorderRadius.circular(10.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: AppTheme.of(context).secondaryBackground, width: 1.0)),
                                       ),
-                                    ),
+                                      icon: Icon(FontAwesomeIcons.redoAlt.data, color: AppTheme.of(context).secondaryText, size: 16.0),
+                                      loadingColor: AppTheme.of(context).secondaryText,
+                                      child: Text(AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText)),
+                                    )),
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0), child:
-                                      FullButton(
+                                      SizedBox(width: 160.0, height: 60.0, child: ElevatedButton.icon(
                                         onPressed: () async {
                                         },
-                                        text: AppLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}),
-                                        icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
-                                        options: FullButtonOptions(
-                                          iconColor: AppTheme.of(context).alternate,
-                                          iconPadding: EdgeInsets.all(0.0),
-                                          width: 160.0,
-                                          height: 60.0,
-                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                          color: AppTheme.of(context).primary,
-                                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppTheme.of(context).primary,
+                                          foregroundColor: AppTheme.of(context).alternate,
                                           elevation: 0.0,
-                                          borderRadius: BorderRadius.circular(10.0),
+                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                         ),
-                                      ),
+                                        icon: Icon(Icons.auto_awesome_sharp, color: AppTheme.of(context).alternate, size: 23.0),
+                                        label: Text(AppLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                                      )),
                                     ),
                                   ],
                                 ),

@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_widget.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 class UserPlayerMedia extends StatefulWidget {
   const UserPlayerMedia({super.key, this.nameV, this.vocalID, this.imageV, this.mediaID, this.imageUrl, this.mediaType, this.mediaIndex});
@@ -247,21 +247,25 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                             Icon(Icons.delete, color: Color(0xFFFFFFFF), size: 26.0),
                             Icon(Icons.skip_previous_rounded, color: Color(0xFFFFFFFF), size: 40.0),
                             [
-                              FullIconButton(
-                                borderRadius: 50.0,
-                                buttonSize: 60.0,
-                                fillColor: Color(0xFFFFFFFF),
-                                icon: Icon(Icons.stop_sharp, color: AppTheme.of(context).alternate, size: 40.0),
-                                onPressed: () async {
-                                },
+                              Material(
+                                color: Color(0xFFFFFFFF),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () async {
+                                  },
+                                  child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.stop_sharp, color: AppTheme.of(context).alternate, size: 40.0))),
+                                ),
                               ),
-                              FullIconButton(
-                                borderRadius: 50.0,
-                                buttonSize: 60.0,
-                                fillColor: Color(0xFFFFFFFF),
-                                icon: Icon(Icons.play_arrow, color: AppTheme.of(context).alternate, size: 40.0),
-                                onPressed: () async {
-                                },
+                              Material(
+                                color: Color(0xFFFFFFFF),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () async {
+                                  },
+                                  child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.play_arrow, color: AppTheme.of(context).alternate, size: 40.0))),
+                                ),
                               ),
                             ][0],
                             Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),

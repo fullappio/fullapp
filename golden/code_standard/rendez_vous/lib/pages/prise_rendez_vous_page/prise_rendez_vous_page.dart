@@ -4,10 +4,17 @@ import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/pages/confirmation_page/confirmation_page.dart';
-import '/core/data_table.dart';
+import '/core/widgets/full_data_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_calendar.dart';
+import '/core/widgets/full_chat.dart';
+import '/core/widgets/full_checkbox_group.dart';
+import '/core/widgets/full_choice_chips.dart';
+import '/core/widgets/full_count_controller.dart';
+import '/core/widgets/full_credit_card_form.dart';
+import '/core/widgets/full_timer.dart';
 
 class PriseRendezVousPage extends StatefulWidget {
   const PriseRendezVousPage({super.key});
@@ -89,22 +96,27 @@ class _PriseRendezVousPageState extends State<PriseRendezVousPage> {
                   style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w600),
                 ),
               ),
-              FullDropDown<String>(
-                options: [AppLocalizations.of(context).getText('txt_1929a600a0a29a3a', fallback: 'Consultation (30 min)', variables: {}), AppLocalizations.of(context).getText('txt_e8bc9d5d54d92050', fallback: 'Bilan complet (60 min)', variables: {}), AppLocalizations.of(context).getText('txt_7e367b726b216cc9', fallback: 'Urgence (15 min)', variables: {})],
+              SizedBox(width: double.infinity, child: DropdownButtonFormField<String>(
+                hint: Text(AppLocalizations.of(context).getText('txt_7faca0a36ba047d3', fallback: 'Sélectionnez un service', variables: {})),
+                style: AppTheme.of(context).bodyMedium,
+                elevation: 2,
+                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+                items: [
+                  DropdownMenuItem(value: AppLocalizations.of(context).getText('txt_1929a600a0a29a3a', fallback: 'Consultation (30 min)', variables: {}), child: Text(AppLocalizations.of(context).getText('txt_1929a600a0a29a3a', fallback: 'Consultation (30 min)', variables: {}))),
+                  DropdownMenuItem(value: AppLocalizations.of(context).getText('txt_e8bc9d5d54d92050', fallback: 'Bilan complet (60 min)', variables: {}), child: Text(AppLocalizations.of(context).getText('txt_e8bc9d5d54d92050', fallback: 'Bilan complet (60 min)', variables: {}))),
+                  DropdownMenuItem(value: AppLocalizations.of(context).getText('txt_7e367b726b216cc9', fallback: 'Urgence (15 min)', variables: {}), child: Text(AppLocalizations.of(context).getText('txt_7e367b726b216cc9', fallback: 'Urgence (15 min)', variables: {}))),
+                ],
                 onChanged: (val) async {
 safeSetState(() { _values['20'] = val; });
 },
-                width: double.infinity,
-                hintText: AppLocalizations.of(context).getText('txt_7faca0a36ba047d3', fallback: 'Sélectionnez un service', variables: {}),
-                fillColor: Colors.transparent,
-                borderColor: Colors.transparent,
-                borderRadius: 0.0,
-                elevation: 2.0,
-                borderWidth: 0.0,
-                margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                textStyle: AppTheme.of(context).bodyMedium,
-              ),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.transparent,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.transparent, width: 0.0), borderRadius: BorderRadius.circular(0.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.transparent, width: 1.0), borderRadius: BorderRadius.circular(0.0)),
+                ),
+              )),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 8.0), child:
                 Text(AppLocalizations.of(context).getText('txt_50395a0acd8b2739', fallback: '2. Choisissez une date', variables: {}),
                   style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w600),
@@ -117,9 +129,9 @@ safeSetState(() { _values['20'] = val; });
                   style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w600),
                 ),
               ),
-              FullChoiceChips(options: [ChipData(AppLocalizations.of(context).getText('txt_24579260b47062c8', fallback: '09:00', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_24620460b4797903', fallback: '09:30', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_d982c6768ad79c4a', fallback: '10:00', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_6c07067f6a6d69ef', fallback: '11:00', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_e576665581966736', fallback: '14:00', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_77f0345e61231ea0', fallback: '15:30', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_d8714464e06ae467', fallback: '16:30', variables: {})), ChipData(AppLocalizations.of(context).getText('txt_2458ba6d97a20a59', fallback: '17:00', variables: {}))], onChanged: (val) async {
+              FullChoiceChips(options: [FullChipData(AppLocalizations.of(context).getText('txt_24579260b47062c8', fallback: '09:00', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_24620460b4797903', fallback: '09:30', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_d982c6768ad79c4a', fallback: '10:00', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_6c07067f6a6d69ef', fallback: '11:00', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_e576665581966736', fallback: '14:00', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_77f0345e61231ea0', fallback: '15:30', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_d8714464e06ae467', fallback: '16:30', variables: {})), FullChipData(AppLocalizations.of(context).getText('txt_2458ba6d97a20a59', fallback: '17:00', variables: {}))], onChanged: (val) async {
 safeSetState(() { _values['28'] = val; });
-}, chipSpacing: 0.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: ChipStyle(backgroundColor: Colors.transparent, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),
+}, chipSpacing: 0.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: Colors.transparent, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info)), unselectedChipStyle: FullChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 8.0), child:
                 Text(AppLocalizations.of(context).getText('txt_1227fe84d5200aff', fallback: '4. Vos coordonnées', variables: {}),
                   style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w600),
@@ -205,23 +217,20 @@ safeSetState(() { _values['38'] = v; });
                   style: AppTheme.of(context).bodyMedium,
                 ),
               ),
-              FullButton(
+              SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                 onPressed: () async {
                   context.pushNamed(ConfirmationPage.routeName);
                 },
-                text: AppLocalizations.of(context).getText('txt_5dd951c28f067d5f', fallback: 'Confirmer le rendez-vous', variables: {}),
-                icon: Icon(Icons.check, size: 24.0),
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 52.0,
-                  padding: EdgeInsets.all(0.0),
-                  color: Colors.transparent,
-                  textStyle: AppTheme.of(context).bodyMedium.override(color: Colors.transparent),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.transparent,
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsets.all(0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
+                icon: Icon(Icons.check, size: 24.0),
+                label: Text(AppLocalizations.of(context).getText('txt_5dd951c28f067d5f', fallback: 'Confirmer le rendez-vous', variables: {}), style: AppTheme.of(context).bodyMedium.override(color: Colors.transparent)),
+              )),
               ClipRect(child: Signature(controller: _signatures['580'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppTheme.of(context).primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppTheme.of(context).secondaryBackground, height: 180.0,),),
               Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: AppTheme.of(context).alternate, width: 2.0)), child:
                 FullCountController(count: (_values['581'] as int?) ?? 0, updateCount: (c) async {

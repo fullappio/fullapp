@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/medica_brand.dart';
 import '/components/patient_identity.dart';
@@ -373,21 +372,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
-                                  content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context).getText('txt_e63a284fae88b2c3', fallback: 'Vos notifications', variables: {})),
+                                    content: Text(AppLocalizations.of(context).getText('txt_43d07bb517fec0d3', fallback: 'Retrouvez le détail de vos rendez-vous et leur statut dans la rubrique « Mes rendez-vous ». Les rappels de cette démonstration sont locaux.', variables: {})),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -506,22 +507,19 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 6.0)),
                                           ),
                                         ),
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton(
                                           onPressed: () async {
                                             context.pushNamed(ProfilePage.routeName);
                                           },
-                                          text: AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          child: Text(AppLocalizations.of(context).getText('txt_b1ae6414f46b7471', fallback: 'Mon profil', variables: {}), style: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
                                 ),
@@ -650,21 +648,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context).getText('txt_86d871bbb2e37711', fallback: 'Bilan biologique', variables: {})),
-                                                content: Text(AppLocalizations.of(context).getText('txt_cf626ca2049cf249', fallback: 'Exemple de document : bilan biologique du 22 septembre 2026. Aucun résultat clinique réel n’est enregistré. Pour interpréter des résultats, consultez votre professionnel de santé.', variables: {})),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context).getText('txt_86d871bbb2e37711', fallback: 'Bilan biologique', variables: {})),
+                                                  content: Text(AppLocalizations.of(context).getText('txt_cf626ca2049cf249', fallback: 'Exemple de document : bilan biologique du 22 septembre 2026. Aucun résultat clinique réel n’est enregistré. Pour interpréter des résultats, consultez votre professionnel de santé.', variables: {})),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
@@ -709,21 +709,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context).getText('txt_b08bbd654cd880fb', fallback: 'Ordonnance de suivi', variables: {})),
-                                                content: Text(AppLocalizations.of(context).getText('txt_12c829312228fd7e', fallback: 'Exemple d’ordonnance. Ce document ne contient aucune prescription valide et ne peut pas être utilisé en pharmacie.', variables: {})),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context).getText('txt_b08bbd654cd880fb', fallback: 'Ordonnance de suivi', variables: {})),
+                                                  content: Text(AppLocalizations.of(context).getText('txt_12c829312228fd7e', fallback: 'Exemple d’ordonnance. Ce document ne contient aucune prescription valide et ne peut pas être utilisé en pharmacie.', variables: {})),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
@@ -768,21 +770,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context).getText('txt_b3be497ca04d9da7', fallback: 'Compte rendu de consultation', variables: {})),
-                                                content: Text(AppLocalizations.of(context).getText('txt_88e6da20d2867a81', fallback: 'Exemple de compte rendu : consultation de suivi annuel. Les notes cliniques et les recommandations seraient affichées ici dans une version reliée à votre cabinet.', variables: {})),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context).getText('txt_b3be497ca04d9da7', fallback: 'Compte rendu de consultation', variables: {})),
+                                                  content: Text(AppLocalizations.of(context).getText('txt_88e6da20d2867a81', fallback: 'Exemple de compte rendu : consultation de suivi annuel. Les notes cliniques et les recommandations seraient affichées ici dans une version reliée à votre cabinet.', variables: {})),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),

@@ -878,14 +878,14 @@ class _RadioFocusOutlineState extends State<_RadioFocusOutline> {
       );
 }
 
-class ChipData {
-  const ChipData(this.label, [this.iconData]);
+class «chip_data» {
+  const «chip_data»(this.label, [this.iconData]);
   final String label;
   final IconData? iconData;
 }
 
-class ChipStyle {
-  const ChipStyle({this.backgroundColor, this.iconColor, this.iconSize, this.elevation, this.borderColor, this.borderWidth, this.borderRadius, this.labelPadding, this.textStyle});
+class «chip_style» {
+  const «chip_style»({this.backgroundColor, this.iconColor, this.iconSize, this.elevation, this.borderColor, this.borderWidth, this.borderRadius, this.labelPadding, this.textStyle});
   final TextStyle? textStyle;
   final Color? backgroundColor;
   final Color? iconColor;
@@ -898,8 +898,8 @@ class ChipStyle {
 }
 
 class «choice_chips» extends StatefulWidget {
-  const «choice_chips»({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const ChipStyle(), this.unselectedChipStyle = const ChipStyle()});
-  final List<ChipData> options;
+  const «choice_chips»({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const «chip_style»(), this.unselectedChipStyle = const «chip_style»()});
+  final List<«chip_data»> options;
   final void Function(List<String>?)? onChanged;
   final double chipSpacing;
   final double rowSpacing;
@@ -907,8 +907,8 @@ class «choice_chips» extends StatefulWidget {
   final bool requireSelection;
   final List<String>? initiallySelected;
   final WrapAlignment alignment;
-  final ChipStyle selectedChipStyle;
-  final ChipStyle unselectedChipStyle;
+  final «chip_style» selectedChipStyle;
+  final «chip_style» unselectedChipStyle;
 
   @override
   State<«choice_chips»> createState() => _«choice_chips»State();
@@ -930,7 +930,7 @@ class _«choice_chips»State extends State<«choice_chips»> {
     widget.onChanged?.call(List.of(selected));
   }
 
-  ChoiceChip _chip(ChipData c) {
+  ChoiceChip _chip(«chip_data» c) {
     final on = selected.contains(c.label);
     final style = on ? widget.selectedChipStyle : widget.unselectedChipStyle;
     final side = style.borderColor == null ? BorderSide.none : BorderSide(color: style.borderColor!, width: style.borderWidth ?? 1);

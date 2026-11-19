@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -107,25 +106,22 @@ safeSetState(() { _values['132'] = v; });
                 ),
                 style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
               ),
-              FullButton(
+              SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
                 onPressed: () async {
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Signed in'), duration: Duration(milliseconds: 3000)),
                   );
                 },
-                text: 'Sign In',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 48.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.of(context).primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
+                child: Text('Sign In', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
               Text('Forgot password?',
                 textAlign: TextAlign.center,
                 style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText),

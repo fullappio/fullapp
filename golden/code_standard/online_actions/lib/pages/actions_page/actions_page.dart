@@ -8,6 +8,10 @@ import '/pages/home_page/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_button.dart';
+import '/core/widgets/full_checkbox_group.dart';
+import '/core/widgets/full_google_map.dart';
 
 class ActionsPage extends StatefulWidget {
   const ActionsPage({super.key});
@@ -180,7 +184,7 @@ safeSetState(() { _values['9401'] = v; });
               ),
             ),
             KeyedSubtree(key: walkthroughKey('9501'), child:
-              FullButton(
+              SizedBox(height: 40.0, child: FullButton(
                 onPressed: () async {
                   var createdItemReference = ItemsRecord.collection.doc();
                   await createdItemReference.set(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,));
@@ -188,19 +192,18 @@ safeSetState(() { _values['9401'] = v; });
                   await createdItem.reference.update(createItemsRecordData(count: 4,));
                   await FirebaseFirestore.instance.doc('items/old').delete();
                 },
-                text: 'Firestore',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  height: 40.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.of(context).primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(8.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                 ),
-              ),
+                loadingColor: Color(0xFFFFFFFF),
+                child: Text('Firestore', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
             ),
-            FullButton(
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 // ignore: unused_local_variable
                 final insertedRow = await NotesTable().insert({'title': 'Hello'});
@@ -209,18 +212,17 @@ safeSetState(() { _values['9401'] = v; });
                 // ignore: unused_local_variable
                 final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);
               },
-              text: 'Supabase',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Supabase', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 // ignore: unused_local_variable
                 final sqliteResult = await sqliteRead('SELECT * FROM items', []);
@@ -230,18 +232,17 @@ safeSetState(() { _values['9401'] = v; });
                 // ignore: unused_local_variable
                 final searchResults = TextSearch(AppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
               },
-              text: 'Search',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Search', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 {
                 final user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);
@@ -274,18 +275,17 @@ safeSetState(() { _values['9401'] = v; });
                 await authManager.signOut();
                 context.goNamed(HomePage.routeName);
               },
-              text: 'Sign in',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Sign in', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 await Navigator.push(context, PageRouteBuilder(pageBuilder: (_, __, ___) => FullExpandedImageView(image: Image.network('https://picsum.photos/400', fit: BoxFit.contain,), allowRotation: false, tag: 'https://picsum.photos/400', useHeroAnimation: true,), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),),);
                 await launchMap(location: LatLng(48.8566, 2.3522), title: 'Paris',);
@@ -302,18 +302,17 @@ safeSetState(() { _values['9401'] = v; });
                 setTextScaleFactorSetting(context, 1.2);
                 if (isiOS) { FlutterAppBadger.updateBadgeCount(3); }
               },
-              text: 'Widgets',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Widgets', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 await downloadFile(filename: 'file.pdf', url: 'https://example.com/file.pdf',);
                 logFirebaseEvent('button_clicked');
@@ -336,18 +335,17 @@ safeSetState(() { _values['9401'] = v; });
                 triggerPushNotification(notificationTitle: 'Hello', notificationText: 'World', notificationSound: 'default', userRefs: const [], initialPageName: 'HomePage', parameterData: {},);
                 await makeCloudCall('addUser', {'user_id': currentUserUid, 'tags': <String, String>{}, 'subscriptions': [{'type': 'Email', 'token': 'ada@example.com'}],},);
               },
-              text: 'Media',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Media', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 // ignore: unused_local_variable
                 String paymentId = '';
@@ -391,17 +389,16 @@ safeSetState(() { _values['9401'] = v; });
                 // ignore: unused_local_variable
                 final transcript = await callSttAgent(context: context, audioUrl: 'https://example.com/audio.m4a',) ?? '';
               },
-              text: 'Integrations',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: AppTheme.of(context).primary,
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.of(context).primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Integrations', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
           ],
         ),
         ),

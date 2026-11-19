@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/info_library.dart';
 import '/components/card_media_list.dart';
@@ -100,20 +99,18 @@ class _UserLibraryState extends State<UserLibrary> {
                       final menu = items560[menuIndex];
                       return [
                         Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
-                          FullButton(
+                          SizedBox(height: 40.0, child: ElevatedButton(
                             onPressed: () async {
                             },
-                            text: (menu['name_language'])?.toString() ?? '',
-                            options: FullButtonOptions(
-                              iconPadding: EdgeInsets.all(0.0),
-                              height: 40.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              color: AppTheme.of(context).secondaryBackground,
-                              textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText, fontSize: 14.0),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.of(context).secondaryBackground,
+                              foregroundColor: AppTheme.of(context).secondaryText,
                               elevation: 0.0,
-                              borderRadius: BorderRadius.circular(10.0),
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                             ),
-                          ),
+                            child: Text((menu['name_language'])?.toString() ?? '', style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).secondaryText, fontSize: 14.0)),
+                          )),
                         ),
                       ].first;
                     });

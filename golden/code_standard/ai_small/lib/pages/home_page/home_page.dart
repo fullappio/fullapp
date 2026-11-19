@@ -5,6 +5,7 @@ import '/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/queries.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -94,20 +95,18 @@ class _HomePageState extends State<HomePage> {
                 children: <Widget>[
                 ],
               ),
-              FullButton(
+              SizedBox(height: 40.0, child: ElevatedButton(
                 onPressed: () async {
                 },
-                text: 'Button',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  height: 40.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: AppTheme.of(context).primary,
-                  textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.of(context).primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(8.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                 ),
-              ),
+                child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
               Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,

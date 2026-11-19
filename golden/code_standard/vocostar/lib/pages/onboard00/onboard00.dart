@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import 'package:flutter/material.dart';
@@ -137,22 +136,18 @@ class _Onboard00State extends State<Onboard00> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                                          FullButton(
+                                          SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
-                                            options: FullButtonOptions(
-                                              iconPadding: EdgeInsets.all(0.0),
-                                              width: double.infinity,
-                                              height: 60.0,
-                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                              color: AppTheme.of(context).tertiary,
-                                              textStyle: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: AppTheme.of(context).tertiary,
+                                              foregroundColor: AppTheme.of(context).alternate,
                                               elevation: 0.0,
-                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                              borderRadius: BorderRadius.circular(10.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                                             ),
-                                          ),
+                                            child: Text(AppLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}), style: AppTheme.of(context).titleMedium.override(color: AppTheme.of(context).alternate, fontWeight: FontWeight.w500)),
+                                          )),
                                         ),
                                       ].divide(SizedBox(height: 10.0)),
                                     ),

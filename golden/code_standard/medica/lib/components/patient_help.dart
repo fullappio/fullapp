@@ -1,7 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import 'package:flutter/material.dart';
+import '/core/widgets/full_button.dart';
 
 class PatientHelp extends StatefulWidget {
   const PatientHelp({super.key});
@@ -63,7 +63,7 @@ class _PatientHelpState extends State<PatientHelp> {
             Text(AppLocalizations.of(context).getText('txt_3e8074d74f684fe5', fallback: 'Une question sur votre espace ?', variables: {}),
               style: AppTheme.of(context).bodyMedium.override(color: Color(0xFF7B8882), fontSize: 11.0),
             ),
-            FullButton(
+            SizedBox(width: double.infinity, height: 44.0, child: FullButton(
               onPressed: () async {
                 await showDialog(
                   context: context,
@@ -74,20 +74,17 @@ class _PatientHelpState extends State<PatientHelp> {
                   ),
                 );
               },
-              text: AppLocalizations.of(context).getText('txt_a640456cfc838679', fallback: 'Nous contacter', variables: {}),
-              icon: Icon(Icons.arrow_outward_rounded, size: 24.0),
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                width: double.infinity,
-                height: 44.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: Color(0xFFFFFFFF),
-                textStyle: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Color(0xFFFFFFFF),
+                foregroundColor: Color(0xFF245C49),
                 elevation: 0.0,
-                borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                borderRadius: BorderRadius.circular(10.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
               ),
-            ),
+              icon: Icon(Icons.arrow_outward_rounded, size: 24.0),
+              loadingColor: Color(0xFF245C49),
+              child: Text(AppLocalizations.of(context).getText('txt_a640456cfc838679', fallback: 'Nous contacter', variables: {}), style: AppTheme.of(context).titleSmall.override(color: Color(0xFF245C49))),
+            )),
           ].divide(SizedBox(height: 12.0)),
         ),
     );

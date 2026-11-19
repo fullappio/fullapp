@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/card_clone_list.dart';
@@ -8,6 +7,8 @@ import '/components/header_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_button.dart';
 
 class UserClone extends StatefulWidget {
   const UserClone({super.key});
@@ -139,23 +140,19 @@ class _UserCloneState extends State<UserClone> {
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
               [
-                FullButton(
+                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
-                  icon: Icon(Icons.fiber_manual_record_rounded, size: 24.0),
-                  options: FullButtonOptions(
-                    iconColor: AppTheme.of(context).error,
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: 60.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: AppTheme.of(context).tertiary,
-                    textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.of(context).tertiary,
+                    foregroundColor: AppTheme.of(context).alternate,
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  icon: Icon(Icons.fiber_manual_record_rounded, color: AppTheme.of(context).error, size: 24.0),
+                  label: Text(AppLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                )),
                 [
                   Row(
                     mainAxisSize: MainAxisSize.max,
@@ -163,22 +160,19 @@ class _UserCloneState extends State<UserClone> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Expanded(flex: 1, child:
-                        FullButton(
+                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                           onPressed: () async {
                           },
-                          text: AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
-                          icon: Icon(Icons.stop_sharp, size: 24.0),
-                          options: FullButtonOptions(
-                            iconPadding: EdgeInsets.all(0.0),
-                            width: MediaQuery.sizeOf(context).width * 1.00,
-                            height: 60.0,
-                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                            color: AppTheme.of(context).primaryText,
-                            textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.of(context).primaryText,
+                            foregroundColor: AppTheme.of(context).primaryBackground,
                             elevation: 0.0,
-                            borderRadius: BorderRadius.circular(8.0),
+                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                           ),
-                        ),
+                          icon: Icon(Icons.stop_sharp, size: 24.0),
+                          label: Text(AppLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryBackground)),
+                        )),
                       ),
                     ],
                   ),
@@ -187,38 +181,33 @@ class _UserCloneState extends State<UserClone> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      FullButton(
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
                         onPressed: () async {
                           await Future.delayed(const Duration(milliseconds: 600));
                         },
-                        text: AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 0.45,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).secondaryBackground,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryText),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.of(context).secondaryBackground,
+                          foregroundColor: AppTheme.of(context).primaryText,
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                         ),
-                      ),
-                      FullButton(
+                        loadingColor: AppTheme.of(context).primaryText,
+                        child: Text(AppLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).primaryText)),
+                      )),
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: ElevatedButton.icon(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context).getText('txt_5e2654fb8587f442', fallback: 'Clone', variables: {}),
-                        icon: Icon(Icons.auto_awesome, size: 24.0),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 0.45,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: AppTheme.of(context).primary,
-                          textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.of(context).primary,
+                          foregroundColor: AppTheme.of(context).alternate,
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                         ),
-                      ),
+                        icon: Icon(Icons.auto_awesome, size: 24.0),
+                        label: Text(AppLocalizations.of(context).getText('txt_5e2654fb8587f442', fallback: 'Clone', variables: {}), style: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).alternate)),
+                      )),
                     ],
                   ),
                 ][0],

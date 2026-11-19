@@ -2,7 +2,7 @@
 info annotate_overrides 32
 info avoid_unnecessary_containers 1
 info curly_braces_in_flow_control_structures 1
-info deprecated_member_use 7
+info deprecated_member_use 5
 info overridden_fields 32
 info prefer_final_fields 1
 info sized_box_for_whitespace 4
