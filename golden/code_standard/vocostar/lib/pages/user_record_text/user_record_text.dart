@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_media.dart';
 import '/l10n/app_localizations.dart';
@@ -121,21 +120,46 @@ class _UserRecordTextState extends State<UserRecordText> {
                   padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0),
                   alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
-                    FullDropDown<String>(
-                      options: ['ar', 'zh', 'da', 'nl', 'en', 'fi', 'fr', 'de', 'el', 'he', 'hi', 'it', 'ja', 'ko', 'ms', 'no', 'pl', 'pt', 'ru', 'es', 'sw', 'sv', 'tr'],
+                    DropdownButtonFormField<String>(
+                      hint: Text(AppLocalizations.of(context)!.language),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                      elevation: 2,
+                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                      items: [
+                        DropdownMenuItem(value: 'ar', child: Text(AppLocalizations.of(context)!.arabic)),
+                        DropdownMenuItem(value: 'zh', child: Text(AppLocalizations.of(context)!.chinese)),
+                        DropdownMenuItem(value: 'da', child: Text(AppLocalizations.of(context)!.danish)),
+                        DropdownMenuItem(value: 'nl', child: Text(AppLocalizations.of(context)!.dutch)),
+                        DropdownMenuItem(value: 'en', child: Text(AppLocalizations.of(context)!.english)),
+                        DropdownMenuItem(value: 'fi', child: Text(AppLocalizations.of(context)!.finnish)),
+                        DropdownMenuItem(value: 'fr', child: Text(AppLocalizations.of(context)!.french)),
+                        DropdownMenuItem(value: 'de', child: Text(AppLocalizations.of(context)!.german)),
+                        DropdownMenuItem(value: 'el', child: Text(AppLocalizations.of(context)!.greek)),
+                        DropdownMenuItem(value: 'he', child: Text(AppLocalizations.of(context)!.hebrew)),
+                        DropdownMenuItem(value: 'hi', child: Text(AppLocalizations.of(context)!.hindi)),
+                        DropdownMenuItem(value: 'it', child: Text(AppLocalizations.of(context)!.italian)),
+                        DropdownMenuItem(value: 'ja', child: Text(AppLocalizations.of(context)!.japanese)),
+                        DropdownMenuItem(value: 'ko', child: Text(AppLocalizations.of(context)!.korean)),
+                        DropdownMenuItem(value: 'ms', child: Text(AppLocalizations.of(context)!.malay)),
+                        DropdownMenuItem(value: 'no', child: Text(AppLocalizations.of(context)!.norwegian)),
+                        DropdownMenuItem(value: 'pl', child: Text(AppLocalizations.of(context)!.polish)),
+                        DropdownMenuItem(value: 'pt', child: Text(AppLocalizations.of(context)!.portuguese)),
+                        DropdownMenuItem(value: 'ru', child: Text(AppLocalizations.of(context)!.russian)),
+                        DropdownMenuItem(value: 'es', child: Text(AppLocalizations.of(context)!.spanish)),
+                        DropdownMenuItem(value: 'sw', child: Text(AppLocalizations.of(context)!.swahili)),
+                        DropdownMenuItem(value: 'sv', child: Text(AppLocalizations.of(context)!.swedish)),
+                        DropdownMenuItem(value: 'tr', child: Text(AppLocalizations.of(context)!.turkish)),
+                      ],
                       onChanged: (val) async {
 safeSetState(() { _values['469'] = val; });
 },
-                      hintText: AppLocalizations.of(context)!.language,
-                      fillColor: context.appColors.secondaryBackground,
-                      borderColor: context.appColors.accent1,
-                      borderRadius: 10.0,
-                      elevation: 2.0,
-                      borderWidth: 0.0,
-                      margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                      optionLabels: [AppLocalizations.of(context)!.arabic, AppLocalizations.of(context)!.chinese, AppLocalizations.of(context)!.danish, AppLocalizations.of(context)!.dutch, AppLocalizations.of(context)!.english, AppLocalizations.of(context)!.finnish, AppLocalizations.of(context)!.french, AppLocalizations.of(context)!.german, AppLocalizations.of(context)!.greek, AppLocalizations.of(context)!.hebrew, AppLocalizations.of(context)!.hindi, AppLocalizations.of(context)!.italian, AppLocalizations.of(context)!.japanese, AppLocalizations.of(context)!.korean, AppLocalizations.of(context)!.malay, AppLocalizations.of(context)!.norwegian, AppLocalizations.of(context)!.polish, AppLocalizations.of(context)!.portuguese, AppLocalizations.of(context)!.russian, AppLocalizations.of(context)!.spanish, AppLocalizations.of(context)!.swahili, AppLocalizations.of(context)!.swedish, AppLocalizations.of(context)!.turkish],
-                      textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: context.appColors.secondaryBackground,
+                        contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.accent1, width: 0.0), borderRadius: BorderRadius.circular(10.0)),
+                        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.accent1, width: 1.0), borderRadius: BorderRadius.circular(10.0)),
+                      ),
                     ),
                 ),
               ),
@@ -147,23 +171,19 @@ safeSetState(() { _values['469'] = val; });
               alignment: AlignmentDirectional(-1.0, -1.0),
               child:
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 20.0), child:
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context)!.generate,
-                    icon: Icon(Icons.auto_awesome, size: 23.0),
-                    options: FullButtonOptions(
-                      iconColor: context.appColors.alternate,
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: context.appColors.primary,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.primary,
+                      foregroundColor: context.appColors.alternate,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    icon: Icon(Icons.auto_awesome, color: context.appColors.alternate, size: 23.0),
+                    label: Text(AppLocalizations.of(context)!.generate, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                  )),
                 ),
             ),
           ],

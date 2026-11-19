@@ -2,7 +2,7 @@
 info avoid_init_to_null 3
 info avoid_print 6
 info curly_braces_in_flow_control_structures 11
-info deprecated_member_use 20
+info deprecated_member_use 16
 info library_private_types_in_public_api 1
 info no_leading_underscores_for_local_identifiers 4
 info non_constant_identifier_names 13

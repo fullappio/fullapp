@@ -1,11 +1,11 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_button.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -79,7 +79,7 @@ class _HomePageState extends State<HomePage> {
               Container(width: 280.0, height: 90.0, child:
                 custom_widgets.WelcomeCard(width: 280.0, height: 90.0, caption: 'Widget personnalisé'),
               ),
-              FullButton(
+              SizedBox(height: 40.0, child: FullButton(
                 onPressed: () async {
                   final actionResult = await actions.uppercaseMessage(context, 'Test réussi');
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -87,17 +87,16 @@ class _HomePageState extends State<HomePage> {
                     SnackBar(content: Text('${actionResult}'), duration: Duration(milliseconds: 4000)),
                   );
                 },
-                text: 'Tester l’action',
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  height: 40.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: context.appColors.primary,
-                  textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(8.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                 ),
-              ),
+                loadingColor: Color(0xFFFFFFFF),
+                child: Text('Tester l’action', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
             ].divide(SizedBox(height: 24.0)),
           ),
         ),

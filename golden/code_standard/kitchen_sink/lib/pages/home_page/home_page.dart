@@ -7,7 +7,7 @@ import '/custom_code/functions/index.dart' as functions;
 import '/actions/action_blocks.dart' as action_blocks;
 import '/components/sheet_body.dart';
 import 'package:material_palette/material_palette.dart';
-import '/core/data_table.dart';
+import '/core/widgets/full_data_table.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
@@ -15,6 +15,29 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '/core/api.dart';
+import '/core/languages.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_ad_banner.dart';
+import '/core/widgets/full_audio_player.dart';
+import '/core/widgets/full_button.dart';
+import '/core/widgets/full_calendar.dart';
+import '/core/widgets/full_chat.dart';
+import '/core/widgets/full_checkbox_group.dart';
+import '/core/widgets/full_choice_chips.dart';
+import '/core/widgets/full_count_controller.dart';
+import '/core/widgets/full_credit_card_form.dart';
+import '/core/widgets/full_drop_down.dart';
+import '/core/widgets/full_embed.dart';
+import '/core/widgets/full_google_map.dart';
+import '/core/widgets/full_pdf_viewer.dart';
+import '/core/widgets/full_place_picker.dart';
+import '/core/widgets/full_radio_button.dart';
+import '/core/widgets/full_swipeable_stack.dart';
+import '/core/widgets/full_timer.dart';
+import '/core/widgets/full_video_player.dart';
+import '/core/widgets/full_web_view.dart';
+import '/core/widgets/full_youtube_player.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -136,20 +159,18 @@ class _HomePageState extends State<HomePage> {
                   height: 200.0,
                   fit: BoxFit.cover,
                 )),
-                FullButton(
+                SizedBox(height: 40.0, child: ElevatedButton(
                   onPressed: () async {
                   },
-                  text: 'Button',
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    height: 40.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: context.appColors.primary,
-                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: Color(0xFFFFFFFF),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                )),
                 Stack(
                   alignment: AlignmentDirectional(-1.0, -1.0),
                   children: <Widget>[
@@ -413,21 +434,18 @@ safeSetState(() { _values['60'] = v; });
                         ),
                         style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
-                      FullButton(
+                      SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                         onPressed: () async {
                         },
-                        text: 'Submit',
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: double.infinity,
-                          height: 40.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: context.appColors.primary,
-                          textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: Color(0xFFFFFFFF),
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(8.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                         ),
-                      ),
+                        child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                      )),
                     ].divide(SizedBox(height: 12.0)),
                   ),
                 ),
@@ -663,13 +681,15 @@ safeSetState(() { _values['60'] = v; });
                   child: Image.network('https://picsum.photos/seed/119/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                 ),
                 Icon(Icons.arrow_back, color: context.appColors.primaryText, size: 24.0),
-                FullIconButton(
-                  borderRadius: 8.0,
-                  buttonSize: 40.0,
-                  fillColor: context.appColors.primary,
-                  icon: Icon(Icons.arrow_back, color: context.appColors.info, size: 24.0),
-                  onPressed: () async {
-                  },
+                Material(
+                  color: context.appColors.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () async {
+                    },
+                    child: SizedBox(width: 40.0, height: 40.0, child: Center(child: Icon(Icons.arrow_back, color: context.appColors.info, size: 24.0))),
+                  ),
                 ),
                 Material(color: Colors.transparent, child: ListTile(
                   title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
@@ -708,13 +728,11 @@ safeSetState(() { _values['60'] = v; });
                 FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
                 FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
                 FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() { _values['128'] = range; })),
-                ToggleIcon(
-                  value: (_values['129'] as bool? ?? false),
+                IconButton(
                   onPressed: () async {
                     safeSetState(() { _values['129'] = !(_values['129'] as bool? ?? false); });
                   },
-                  onIcon: Icon(Icons.check_box, color: context.appColors.primary, size: 24.0),
-                  offIcon: Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
+                  icon: (_values['129'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
                 ),
                 FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
                 FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
@@ -860,22 +878,27 @@ safeSetState(() { _values['167'] = v; });
                   ),
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-                FullDropDown<String>(
-                  options: ['Option 1', 'Option 2', 'Option 3'],
+                SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
+                  hint: Text('Select...'),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  elevation: 2,
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  items: [
+                    DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
+                    DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
+                    DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
+                  ],
                   onChanged: (val) async {
 safeSetState(() { _values['168'] = val; });
 },
-                  width: 200.0,
-                  hintText: 'Select...',
-                  fillColor: context.appColors.secondaryBackground,
-                  borderColor: context.appColors.alternate,
-                  borderRadius: 8.0,
-                  elevation: 2.0,
-                  borderWidth: 0.0,
-                  margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                  textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                ),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: context.appColors.secondaryBackground,
+                    contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 1.0), borderRadius: BorderRadius.circular(8.0)),
+                  ),
+                )),
                 Checkbox(value: (_values['169'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['169'] = v; });
 }, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -952,9 +975,9 @@ safeSetState(() { _values['176'] = v; });
 safeSetState(() { _values['178'] = c; });
 }, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
                 ),
-                FullChoiceChips(options: [ChipData('Option 1'), ChipData('Option 2'), ChipData('Option 3')], onChanged: (val) async {
+                FullChoiceChips(options: [FullChipData('Option 1'), FullChipData('Option 2'), FullChipData('Option 3')], onChanged: (val) async {
 safeSetState(() { _values['179'] = val; });
-}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: ChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: ChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
                 FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async { safeSetState(() => _values['180'] = place); }, defaultText: 'Select Location', icon: Icon(Icons.place, color: context.appColors.info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), iconPadding: EdgeInsets.all(0.0))),
                 FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['181'] = vals; })),
                 ClipRect(child: Signature(controller: _signatures['182'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
@@ -980,28 +1003,31 @@ safeSetState(() { _values['183'] = val; });
                   icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
                   textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-                FullDropDown<String>(
-                  options: ['Option 1', 'Option 2', 'Option 3'],
+                SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
+                  hint: Text('Select...'),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                  elevation: 2,
+                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
+                  items: [
+                    DropdownMenuItem(value: 'Option 1', child: Text('Option 1')),
+                    DropdownMenuItem(value: 'Option 2', child: Text('Option 2')),
+                    DropdownMenuItem(value: 'Option 3', child: Text('Option 3')),
+                  ],
                   onChanged: (val) async {
 safeSetState(() { _values['184'] = val; });
 },
-                  width: 200.0,
-                  hintText: 'Select...',
-                  fillColor: context.appColors.secondaryBackground,
-                  borderColor: context.appColors.alternate,
-                  borderRadius: 8.0,
-                  elevation: 2.0,
-                  borderWidth: 0.0,
-                  margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  focusBorderColor: Color(0xFFE53935),
-                  menuOffset: const Offset(0.0, 8.0),
-                  icon: Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText, size: 24.0),
-                  textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
-                ),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: context.appColors.secondaryBackground,
+                    contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 0.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFE53935), width: 1.0), borderRadius: BorderRadius.circular(8.0)),
+                  ),
+                )),
                 FullCalendar(rangeSelection: true, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 2, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: true, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, iconColor: context.appColors.secondaryText, classic: true, onChange: (range) => safeSetState(() { _values['185'] = range; })),
                 Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: true), borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override(fontSize: 16.0)), axisNameSize: 28.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), leftTitles: AxisTitles(axisNameWidget: Text('Sales', style: context.appTextStyles.bodyMedium.override()), axisNameSize: 26.0, sideTitles: SideTitles(showTitles: true, interval: 10.0, reservedSize: 32.0, getTitlesWidget: (value, meta) => Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override()))), topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('2026'))])])))])),
                 Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: context.appColors.primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: context.appColors.primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: context.appColors.primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars'))])])))])),
-                FullButton(
+                SizedBox(height: 40.0, child: FullButton(
                   onPressed: () async {
                     final appState = context.read<AppState>();
                     // ignore: unused_local_variable
@@ -1139,17 +1165,16 @@ safeSetState(() { _values['184'] = val; });
                     } catch (e) {
                     }
                   },
-                  text: 'Button',
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    height: 40.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: context.appColors.primary,
-                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: Color(0xFFFFFFFF),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  loadingColor: Color(0xFFFFFFFF),
+                  child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                )),
               ],
             ),
           ].divide(SizedBox(height: 8.0)),

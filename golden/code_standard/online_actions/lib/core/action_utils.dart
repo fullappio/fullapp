@@ -7,8 +7,8 @@ import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '/core/inspector_runtime.dart';
 import '/core/lat_lng.dart';
+import '/core/queries.dart';
 
 /// The keys of the TabBars the Tab Bar action moves (their Column, under the DefaultTabController), by widget id.
 final Map<String, GlobalKey> tabKeys = {};

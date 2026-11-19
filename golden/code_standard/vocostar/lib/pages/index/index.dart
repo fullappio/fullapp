@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/components/header_widget.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -117,23 +116,19 @@ class _IndexState extends State<Index> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child:
-                      FullButton(
+                      SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context)!.getStarted,
-                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: double.infinity,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: context.appColors.tertiary,
-                          textStyle: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.tertiary,
+                          foregroundColor: context.appColors.alternate,
                           elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                         ),
-                      ),
+                        icon: Icon(Icons.navigate_next_rounded, size: 24.0),
+                        label: Text(AppLocalizations.of(context)!.getStarted, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
+                      )),
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.max,

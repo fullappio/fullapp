@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/components/privacy_note.dart';
 import '/components/patient_help.dart';
@@ -84,20 +83,18 @@ class _HomePageState extends State<HomePage> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    FullButton(
+                    SizedBox(height: 40.0, child: ElevatedButton(
                       onPressed: () async {
                       },
-                      text: AppLocalizations.of(context)!.button,
-                      options: FullButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        height: 40.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: context.appColors.primary,
-                        textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: context.appColors.primary,
+                        foregroundColor: Color(0xFFFFFFFF),
                         elevation: 0.0,
-                        borderRadius: BorderRadius.circular(8.0),
+                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                       ),
-                    ),
+                      child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                    )),
                     ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
                       width: 300.0,
                       height: 200.0,

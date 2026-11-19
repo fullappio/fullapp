@@ -1,8 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_chat.dart';
 
 class ChatRoom extends StatefulWidget {
   const ChatRoom({super.key});

@@ -97,23 +97,20 @@ class _ConfirmationPageState extends State<ConfirmationPage> {
                 showDuration: const Duration(milliseconds: 1500),
                 child: const SizedBox(),
               ),
-              FullButton(
+              SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                 onPressed: () async {
                   context.pushNamed(HomePage.routeName);
                 },
-                text: AppLocalizations.of(context)!.retourALAccueil,
-                icon: Icon(Icons.home, size: 24.0),
-                options: FullButtonOptions(
-                  iconPadding: EdgeInsets.all(0.0),
-                  width: double.infinity,
-                  height: 52.0,
-                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                  color: context.appColors.primary,
-                  textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
-                  borderRadius: BorderRadius.circular(12.0),
+                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
-              ),
+                icon: Icon(Icons.home, size: 24.0),
+                label: Text(AppLocalizations.of(context)!.retourALAccueil, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+              )),
               Material(color: Colors.transparent, child:
               SwitchListTile.adaptive(
                 value: (_values['353'] as bool? ?? false),

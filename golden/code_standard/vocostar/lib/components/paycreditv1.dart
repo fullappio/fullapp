@@ -1,7 +1,6 @@
 import '/components/card_token.dart';
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -163,21 +162,18 @@ class _Paycreditv1State extends State<Paycreditv1> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context)!.continueText,
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: context.appColors.tertiary,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primary),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.tertiary,
+                      foregroundColor: context.appColors.primary,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    child: Text(AppLocalizations.of(context)!.continueText, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
+                  )),
                   Row(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.center,

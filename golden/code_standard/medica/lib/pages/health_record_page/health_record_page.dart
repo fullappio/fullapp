@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/medica_brand.dart';
 import '/components/patient_identity.dart';
@@ -375,21 +374,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context)!.vosNotifications),
-                                  content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -508,22 +509,19 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 6.0)),
                                           ),
                                         ),
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton(
                                           onPressed: () async {
                                             context.pushNamed(ProfilePage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.monProfil,
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          child: Text(AppLocalizations.of(context)!.monProfil, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
                                 ),
@@ -652,21 +650,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context)!.bilanBiologique),
-                                                content: Text(AppLocalizations.of(context)!.exempleDeDocumentBilan),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context)!.bilanBiologique),
+                                                  content: Text(AppLocalizations.of(context)!.exempleDeDocumentBilan),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
@@ -711,21 +711,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context)!.ordonnanceDeSuivi),
-                                                content: Text(AppLocalizations.of(context)!.exempleDOrdonnanceCe),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context)!.ordonnanceDeSuivi),
+                                                  content: Text(AppLocalizations.of(context)!.exempleDOrdonnanceCe),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),
@@ -770,21 +772,23 @@ class _HealthRecordPageState extends State<HealthRecordPage> {
                                             ].divide(SizedBox(height: 7.0)),
                                           ),
                                         ),
-                                        FullIconButton(
-                                          borderRadius: 0.0,
-                                          buttonSize: 38.0,
-                                          fillColor: Color(0xFFE4F1E9),
-                                          icon: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0),
-                                          onPressed: () async {
-                                            await showDialog(
-                                              context: context,
-                                              builder: (alertDialogContext) => AlertDialog(
-                                                title: Text(AppLocalizations.of(context)!.compteRenduDeConsultation),
-                                                content: Text(AppLocalizations.of(context)!.exempleDeCompteRendu),
-                                                actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                              ),
-                                            );
-                                          },
+                                        Material(
+                                          color: Color(0xFFE4F1E9),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await showDialog(
+                                                context: context,
+                                                builder: (alertDialogContext) => AlertDialog(
+                                                  title: Text(AppLocalizations.of(context)!.compteRenduDeConsultation),
+                                                  content: Text(AppLocalizations.of(context)!.exempleDeCompteRendu),
+                                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                                ),
+                                              );
+                                            },
+                                            child: SizedBox(width: 38.0, height: 38.0, child: Center(child: Icon(Icons.visibility_outlined, color: Color(0xFF245C49), size: 20.0))),
+                                          ),
                                         ),
                                       ].divide(SizedBox(width: 16.0)),
                                     ),

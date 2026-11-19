@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/card_vocal_list.dart';
 import '/components/header_widget.dart';
@@ -124,20 +123,18 @@ class _UserVocalsState extends State<UserVocals> {
                                     return List<Widget>.generate(items353.length, (appCategoryIndex) {
                                       final appCategory = items353[appCategoryIndex];
                                       return [
-                                        FullButton(
+                                        SizedBox(height: 35.0, child: ElevatedButton(
                                           onPressed: () async {
                                           },
-                                          text: (appCategory['name_language'])?.toString() ?? '',
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 35.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: context.appColors.secondaryBackground,
-                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 14.0),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: context.appColors.secondaryBackground,
+                                            foregroundColor: context.appColors.secondaryText,
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(8.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                           ),
-                                        ),
+                                          child: Text((appCategory['name_language'])?.toString() ?? '', style: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 14.0)),
+                                        )),
                                       ].first;
                                     });
                                   })().divide(SizedBox(width: 7.0)),

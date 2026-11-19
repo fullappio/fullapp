@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/components/medica_brand.dart';
@@ -385,21 +384,23 @@ class _BookingPageState extends State<BookingPage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context)!.vosNotifications),
-                                  content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -561,42 +562,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(consultationMode, 'Au cabinet'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.consultationMode = 'Au cabinet';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.auCabinet,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.auCabinet, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(consultationMode, 'Au cabinet'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.consultationMode = 'Au cabinet';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.auCabinet,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.auCabinet, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -605,42 +601,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(consultationMode, 'En vidéo'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.consultationMode = 'En vidéo';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.enVideo,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.enVideo, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(consultationMode, 'En vidéo'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.consultationMode = 'En vidéo';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.enVideo,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.enVideo, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                           ],
@@ -672,42 +663,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedDate, 'Mercredi 11 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Mercredi 11 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.mer11Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.mer11Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedDate, 'Mercredi 11 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Mercredi 11 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.mer11Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.mer11Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -716,43 +702,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedDate, 'Jeudi 12 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Jeudi 12 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.jeu12Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.jeu12Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedDate, 'Jeudi 12 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(width: 100.0, height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Jeudi 12 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.jeu12Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    width: 100.0,
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 5.5,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(34.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(34.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.jeu12Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -761,42 +741,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedDate, 'Vendredi 13 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Vendredi 13 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.ven13Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.ven13Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedDate, 'Vendredi 13 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Vendredi 13 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.ven13Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.ven13Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -805,42 +780,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedDate, 'Lundi 16 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Lundi 16 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.lun16Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.lun16Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedDate, 'Lundi 16 novembre 2026'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedDate = 'Lundi 16 novembre 2026';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.lun16Nov,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.lun16Nov, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                           ],
@@ -872,42 +842,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '09:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '09:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text0900,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text0900, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '09:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '09:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text0900,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text0900, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -916,42 +881,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '09:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '09:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text0930,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text0930, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '09:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '09:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text0930,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text0930, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -960,42 +920,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '10:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '10:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1030,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1030, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '10:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '10:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1030,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1030, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1004,42 +959,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '11:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '11:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1100,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1100, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '11:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '11:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1100,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1100, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1048,42 +998,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '14:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '14:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1400,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1400, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '14:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '14:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1400,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1400, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1092,42 +1037,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '15:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '15:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1530,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1530, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '15:30'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '15:30';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1530,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1530, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1136,42 +1076,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '16:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '16:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1600,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1600, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '16:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '16:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1600,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1600, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                             Column(
@@ -1180,42 +1115,37 @@ class _BookingPageState extends State<BookingPage> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: <Widget>[
                                                 if (functions.sameValue(selectedTime, '17:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '17:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1700,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFF245C49),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFF245C49),
+                                                    foregroundColor: Color(0xFFFFFFFF),
                                                     elevation: 0.0,
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1700, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                )),
                                                 if (functions.differentValue(selectedTime, '17:00'))
-                                                FullButton(
+                                                SizedBox(height: 44.0, child: ElevatedButton(
                                                   onPressed: () async {
                                                     final appState = context.read<AppState>();
                                                     appState.selectedTime = '17:00';
                                                     safeSetState(() {});
                                                   },
-                                                  text: AppLocalizations.of(context)!.text1700,
-                                                  options: FullButtonOptions(
-                                                    iconPadding: EdgeInsets.all(0.0),
-                                                    height: 44.0,
-                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                    color: Color(0xFFFFFFFF),
-                                                    textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: Color(0xFFFFFFFF),
+                                                    foregroundColor: Color(0xFF245C49),
                                                     elevation: 0.0,
-                                                    borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                                    borderRadius: BorderRadius.circular(10.0),
+                                                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                                   ),
-                                                ),
+                                                  child: Text(AppLocalizations.of(context)!.text1700, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                                )),
                                               ],
                                             ),
                                           ],
@@ -1261,7 +1191,7 @@ class _BookingPageState extends State<BookingPage> {
                                         Text(AppLocalizations.of(context)!.laConfirmationEnregistreCe,
                                           style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 12.0),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.bookedDoctor = functions.identityValue(appState.selectedDoctor);
@@ -1288,19 +1218,16 @@ class _BookingPageState extends State<BookingPage> {
                                             safeSetState(() {});
                                             context.pushNamed(ConfirmationPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.confirmerLeRendezVous,
-                                          icon: Icon(Icons.check_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.check_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.confirmerLeRendezVous, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                       ].divide(SizedBox(height: 23.0)),
                                     ),
                                 ),

@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/components/medica_brand.dart';
@@ -385,21 +384,23 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                   ].divide(SizedBox(width: 6.0)),
                                 ),
                             ),
-                            FullIconButton(
-                              borderRadius: 0.0,
-                              buttonSize: 36.0,
-                              fillColor: Color(0xFFF6F8F7),
-                              icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                              onPressed: () async {
-                                await showDialog(
-                                  context: context,
-                                  builder: (alertDialogContext) => AlertDialog(
-                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
-                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
-                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                  ),
-                                );
-                              },
+                            Material(
+                              color: Color(0xFFF6F8F7),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () async {
+                                  await showDialog(
+                                    context: context,
+                                    builder: (alertDialogContext) => AlertDialog(
+                                      title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                      content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                      actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                    ),
+                                  );
+                                },
+                                child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                              ),
                             ),
                             if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                             InkWell(
@@ -661,7 +662,7 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                           Text(AppLocalizations.of(context)!.consultationPaiementSurPlace(selectedPrice.toString()),
                                             style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                           ),
-                                          FullButton(
+                                          SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                             onPressed: () async {
                                               final appState = context.read<AppState>();
                                               appState.editingAppointment = false;
@@ -672,19 +673,16 @@ class _DoctorDetailPageState extends State<DoctorDetailPage> {
                                               safeSetState(() {});
                                               context.pushNamed(BookingPage.routeName);
                                             },
-                                            text: AppLocalizations.of(context)!.choisirUnCreneau,
-                                            icon: Icon(Icons.calendar_today_outlined, size: 24.0),
-                                            options: FullButtonOptions(
-                                              iconPadding: EdgeInsets.all(0.0),
-                                              width: double.infinity,
-                                              height: 44.0,
-                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                              color: Color(0xFF245C49),
-                                              textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Color(0xFF245C49),
+                                              foregroundColor: Color(0xFFFFFFFF),
                                               elevation: 0.0,
-                                              borderRadius: BorderRadius.circular(10.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                             ),
-                                          ),
+                                            icon: Icon(Icons.calendar_today_outlined, size: 24.0),
+                                            label: Text(AppLocalizations.of(context)!.choisirUnCreneau, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                          )),
                                         ].divide(SizedBox(height: 23.0)),
                                       ),
                                   ),

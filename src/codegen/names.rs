@@ -184,6 +184,9 @@ names! {
     animated_widget,
     credit_card_form,
     checkbox_group,
+    /// A Choice Chips' option and the look of its chips.
+    chip_data,
+    chip_style,
 
     // ---------------------------------------------------------------- helper functions and globals
 
@@ -349,6 +352,8 @@ impl Names {
         animated_widget: "FFAnimatedWidget",
         credit_card_form: "FFCreditCardForm",
         checkbox_group: "FFCheckboxGroup",
+        chip_data: "ChipData",
+        chip_style: "ChipStyle",
 
         lat_lng_of: "ffLatLngOf",
         format_date: "ffFormatDate",
@@ -499,6 +504,8 @@ impl Names {
         animated_widget: "FullAnimatedWidget",
         credit_card_form: "FullCreditCardForm",
         checkbox_group: "FullCheckboxGroup",
+        chip_data: "FullChipData",
+        chip_style: "FullChipStyle",
 
         lat_lng_of: "latLngOf",
         format_date: "formatDate",
@@ -556,11 +563,11 @@ impl Names {
         util_file: "util.dart",
         theme_file: "app_theme.dart",
         widgets_file: "widgets.dart",
-        button_tab_bar_file: "button_tab_bar.dart",
-        data_table_file: "data_table.dart",
-        styled_border_file: "styled_border.dart",
-        focusable_action_detector_file: "focusable_action_detector.dart",
-        expanded_image_view_file: "expanded_image_view.dart",
+        button_tab_bar_file: "widgets/full_button_tab_bar.dart",
+        data_table_file: "widgets/full_data_table.dart",
+        styled_border_file: "widgets/full_styled_border.dart",
+        focusable_action_detector_file: "widgets/full_focus_indicator.dart",
+        expanded_image_view_file: "widgets/full_expanded_image_view.dart",
         chat_manager_file: "chat_manager.dart",
         builtin_enums_file: "list_scroll_direction.dart",
 

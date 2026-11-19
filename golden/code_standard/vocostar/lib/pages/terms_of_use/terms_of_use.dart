@@ -1,9 +1,9 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/components/header_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_web_view.dart';
 
 class TermsOfUse extends StatefulWidget {
   const TermsOfUse({super.key});

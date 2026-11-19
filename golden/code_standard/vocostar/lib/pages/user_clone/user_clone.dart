@@ -1,12 +1,13 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/card_clone_list.dart';
 import '/components/header_widget.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_button.dart';
 
 class UserClone extends StatefulWidget {
   const UserClone({super.key});
@@ -136,23 +137,19 @@ class _UserCloneState extends State<UserClone> {
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
               [
-                FullButton(
+                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context)!.record,
-                  icon: Icon(Icons.fiber_manual_record_rounded, size: 24.0),
-                  options: FullButtonOptions(
-                    iconColor: context.appColors.error,
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: 60.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: context.appColors.tertiary,
-                    textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.tertiary,
+                    foregroundColor: context.appColors.alternate,
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(8.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
-                ),
+                  icon: Icon(Icons.fiber_manual_record_rounded, color: context.appColors.error, size: 24.0),
+                  label: Text(AppLocalizations.of(context)!.record, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                )),
                 [
                   Row(
                     mainAxisSize: MainAxisSize.max,
@@ -160,22 +157,19 @@ class _UserCloneState extends State<UserClone> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Expanded(flex: 1, child:
-                        FullButton(
+                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                           onPressed: () async {
                           },
-                          text: AppLocalizations.of(context)!.stop,
-                          icon: Icon(Icons.stop_sharp, size: 24.0),
-                          options: FullButtonOptions(
-                            iconPadding: EdgeInsets.all(0.0),
-                            width: MediaQuery.sizeOf(context).width * 1.00,
-                            height: 60.0,
-                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                            color: context.appColors.primaryText,
-                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: context.appColors.primaryText,
+                            foregroundColor: context.appColors.primaryBackground,
                             elevation: 0.0,
-                            borderRadius: BorderRadius.circular(8.0),
+                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                           ),
-                        ),
+                          icon: Icon(Icons.stop_sharp, size: 24.0),
+                          label: Text(AppLocalizations.of(context)!.stop, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground)),
+                        )),
                       ),
                     ],
                   ),
@@ -184,38 +178,33 @@ class _UserCloneState extends State<UserClone> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      FullButton(
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
                         onPressed: () async {
                           await Future.delayed(const Duration(milliseconds: 600));
                         },
-                        text: AppLocalizations.of(context)!.reset,
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 0.45,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: context.appColors.secondaryBackground,
-                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.secondaryBackground,
+                          foregroundColor: context.appColors.primaryText,
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                         ),
-                      ),
-                      FullButton(
+                        loadingColor: context.appColors.primaryText,
+                        child: Text(AppLocalizations.of(context)!.reset, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText)),
+                      )),
+                      SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: ElevatedButton.icon(
                         onPressed: () async {
                         },
-                        text: AppLocalizations.of(context)!.clone,
-                        icon: Icon(Icons.auto_awesome, size: 24.0),
-                        options: FullButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 0.45,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: context.appColors.primary,
-                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.alternate,
                           elevation: 0.0,
-                          borderRadius: BorderRadius.circular(10.0),
+                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                         ),
-                      ),
+                        icon: Icon(Icons.auto_awesome, size: 24.0),
+                        label: Text(AppLocalizations.of(context)!.clone, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                      )),
                     ],
                   ),
                 ][0],

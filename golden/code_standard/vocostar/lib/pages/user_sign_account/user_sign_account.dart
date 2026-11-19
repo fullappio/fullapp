@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
 import '/l10n/app_localizations.dart';
@@ -114,43 +113,35 @@ class _UserSignAccountState extends State<UserSignAccount> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                              FullButton(
+                              SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                                 onPressed: () async {
                                   context.pushNamed(UserVocals.routeName);
                                 },
-                                text: AppLocalizations.of(context)!.continueWithApple,
-                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
-                                options: FullButtonOptions(
-                                  iconPadding: EdgeInsets.all(0.0),
-                                  width: double.infinity,
-                                  height: 60.0,
-                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                  color: context.appColors.primary,
-                                  textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: context.appColors.primary,
+                                  foregroundColor: context.appColors.alternate,
                                   elevation: 0.0,
-                                  borderSide: BorderSide(color: context.appColors.primary, width: 1.0),
-                                  borderRadius: BorderRadius.circular(12.0),
+                                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                                 ),
-                              ),
+                                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
+                                label: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                              )),
                             ),
-                            FullButton(
+                            SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
                               onPressed: () async {
                                 context.pushNamed(UserVocals.routeName);
                               },
-                              text: AppLocalizations.of(context)!.continueWithGoogle,
-                              icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                              options: FullButtonOptions(
-                                iconPadding: EdgeInsets.all(0.0),
-                                width: double.infinity,
-                                height: 60.0,
-                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                color: context.appColors.primary,
-                                textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: context.appColors.primary,
+                                foregroundColor: context.appColors.alternate,
                                 elevation: 0.0,
-                                borderSide: BorderSide(color: Color(0xFF000000), width: 1.0),
-                                borderRadius: BorderRadius.circular(12.0),
+                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: Color(0xFF000000), width: 1.0)),
                               ),
-                            ),
+                              icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
+                              label: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                            )),
                           ],
                         ),
                       ),

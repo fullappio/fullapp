@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/l10n/app_localizations.dart';
@@ -175,38 +174,30 @@ class _Onboard02State extends State<Onboard02> {
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: <Widget>[
                                         [
-                                          FullButton(
+                                          SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context)!.continueText2,
-                                            options: FullButtonOptions(
-                                              iconPadding: EdgeInsets.all(0.0),
-                                              width: MediaQuery.sizeOf(context).width * 1.00,
-                                              height: 60.0,
-                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                              color: context.appColors.primary,
-                                              textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: context.appColors.primary,
+                                              foregroundColor: context.appColors.alternate,
                                               elevation: 0.0,
-                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                              borderRadius: BorderRadius.circular(10.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                                             ),
-                                          ),
-                                          FullButton(
+                                            child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
+                                          )),
+                                          SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                                             onPressed: () async {
                                             },
-                                            text: AppLocalizations.of(context)!.continueText2,
-                                            options: FullButtonOptions(
-                                              iconPadding: EdgeInsets.all(0.0),
-                                              width: MediaQuery.sizeOf(context).width * 1.00,
-                                              height: 60.0,
-                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                              color: context.appColors.secondaryBackground,
-                                              textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText, fontSize: 18.0),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: context.appColors.secondaryBackground,
+                                              foregroundColor: context.appColors.primaryText,
                                               elevation: 0.0,
-                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                              borderRadius: BorderRadius.circular(10.0),
+                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
                                             ),
-                                          ),
+                                            child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText, fontSize: 18.0)),
+                                          )),
                                         ][0],
                                       ],
                                     ),

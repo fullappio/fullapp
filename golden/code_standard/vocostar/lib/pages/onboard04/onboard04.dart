@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard05/onboard05.dart';
 import '/l10n/app_localizations.dart';
@@ -121,41 +120,33 @@ class _Onboard04State extends State<Onboard04> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 40.0, child: ElevatedButton(
                     onPressed: () async {
                       context.pushNamed(Onboard05.routeName);
                     },
-                    text: AppLocalizations.of(context)!.maybeLater,
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 40.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                      color: context.appColors.secondaryBackground,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 18.0),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.secondaryBackground,
+                      foregroundColor: context.appColors.secondaryText,
                       elevation: 0.0,
-                      borderSide: BorderSide(color: context.appColors.accent1, width: 1.0),
-                      borderRadius: BorderRadius.circular(10.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: context.appColors.accent1, width: 1.0)),
                     ),
-                  ),
-                  FullButton(
+                    child: Text(AppLocalizations.of(context)!.maybeLater, style: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText, fontSize: 18.0)),
+                  )),
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                     onPressed: () async {
                       context.pushNamed(Onboard05.routeName);
                     },
-                    text: AppLocalizations.of(context)!.enableNotifications,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.primary,
+                      foregroundColor: context.appColors.alternate,
+                      elevation: 0.0,
+                      padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0x00000000), width: 1.0)),
+                    ),
                     icon: Icon(FontAwesomeIcons.solidBell.data, size: 24.0),
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                      color: context.appColors.primary,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0),
-                      elevation: 0.0,
-                      borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                      borderRadius: BorderRadius.circular(10.0),
-                    ),
-                  ),
+                    label: Text(AppLocalizations.of(context)!.enableNotifications, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
+                  )),
                 ].divide(SizedBox(height: 10.0)).addToEnd(SizedBox(height: 15.0)),
               ),
             ),

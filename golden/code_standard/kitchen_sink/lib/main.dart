@@ -5,8 +5,8 @@ import 'app_state.dart';
 import 'core/action_utils.dart';
 import 'core/app_theme.dart';
 import 'core/util.dart';
-import 'core/widgets.dart' show adMobInitialize;
 import 'pages/home_page/home_page.dart';
+import '/core/widgets/full_ad_banner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

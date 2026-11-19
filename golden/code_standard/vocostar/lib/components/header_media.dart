@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -77,21 +76,25 @@ class _HeaderMediaState extends State<HeaderMedia> {
                         alignment: AlignmentDirectional(-1.0, -1.0),
                         child:
                           [
-                            FullIconButton(
-                              borderRadius: 8.0,
-                              buttonSize: 50.0,
-                              fillColor: Colors.transparent,
-                              icon: Icon(Icons.person_remove_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
-                              onPressed: () async {
-                              },
+                            Material(
+                              color: Colors.transparent,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () async {
+                                },
+                                child: SizedBox(width: 50.0, height: 50.0, child: Center(child: Icon(Icons.person_remove_alt_1, color: Color(0xFFFFFFFF), size: 30.0))),
+                              ),
                             ),
-                            FullIconButton(
-                              borderRadius: 8.0,
-                              buttonSize: 50.0,
-                              fillColor: Colors.transparent,
-                              icon: Icon(Icons.person_add_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
-                              onPressed: () async {
-                              },
+                            Material(
+                              color: Colors.transparent,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () async {
+                                },
+                                child: SizedBox(width: 50.0, height: 50.0, child: Center(child: Icon(Icons.person_add_alt_1, color: Color(0xFFFFFFFF), size: 30.0))),
+                              ),
                             ),
                           ][0],
                       ),
@@ -143,51 +146,42 @@ class _HeaderMediaState extends State<HeaderMedia> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                FullButton(
+                SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context)!.video,
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: 90.0,
-                    height: 35.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'video') ? context.appColors.primary : context.appColors.secondaryBackground),
-                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: (((widget.menu ?? 'video') == 'video') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    foregroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(10.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                   ),
-                ),
-                FullButton(
+                  child: Text(AppLocalizations.of(context)!.video, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
+                )),
+                SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context)!.audio,
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: 90.0,
-                    height: 35.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.primary : context.appColors.secondaryBackground),
-                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    foregroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(10.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                   ),
-                ),
-                FullButton(
+                  child: Text(AppLocalizations.of(context)!.audio, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
+                )),
+                SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
                   onPressed: () async {
                   },
-                  text: AppLocalizations.of(context)!.text2,
-                  options: FullButtonOptions(
-                    iconPadding: EdgeInsets.all(0.0),
-                    width: 90.0,
-                    height: 35.0,
-                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    color: (((widget.menu ?? 'video') == 'text') ? context.appColors.primary : context.appColors.secondaryBackground),
-                    textStyle: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.primary : context.appColors.secondaryBackground),
+                    foregroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText),
                     elevation: 0.0,
-                    borderRadius: BorderRadius.circular(10.0),
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                   ),
-                ),
+                  child: Text(AppLocalizations.of(context)!.text2, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
+                )),
               ],
             ),
         ),
@@ -220,23 +214,19 @@ class _HeaderMediaState extends State<HeaderMedia> {
                         ),
                     ),
                   ),
-                  FullButton(
+                  SizedBox(width: 100.0, height: 40.0, child: ElevatedButton.icon(
                     onPressed: () async {
                     },
-                    text: '',
-                    icon: Icon(Icons.play_arrow, size: 40.0),
-                    options: FullButtonOptions(
-                      iconColor: context.appColors.alternate,
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: 100.0,
-                      height: 40.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: context.appColors.primary,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 16.0),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.primary,
+                      foregroundColor: context.appColors.alternate,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(10.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                     ),
-                  ),
+                    icon: Icon(Icons.play_arrow, color: context.appColors.alternate, size: 40.0),
+                    label: Text('', style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 16.0)),
+                  )),
                 ],
               ),
           ),

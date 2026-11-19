@@ -5,12 +5,18 @@ import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/pages/mes_rendez_vous_page/mes_rendez_vous_page.dart';
 import '/pages/prise_rendez_vous_page/prise_rendez_vous_page.dart';
-import '/core/data_table.dart';
+import '/core/widgets/full_data_table.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/navigation.dart';
+import '/core/queries.dart';
+import '/core/widgets/full_animated_widget.dart';
+import '/core/widgets/full_audio_player.dart';
+import '/core/widgets/full_calendar.dart';
+import '/core/widgets/full_chat.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.parameter1});
@@ -131,41 +137,34 @@ class _HomePageState extends State<HomePage> {
                     Text(AppLocalizations.of(context)!.reservezVotreRendezVous,
                       style: context.appTextStyles.bodyLarge.override(color: Color(0xFFFFFFFF)),
                     ),
-                    FullButton(
+                    SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                       onPressed: () async {
                         context.pushNamed(PriseRendezVousPage.routeName, transition: TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                       },
-                      text: AppLocalizations.of(context)!.prendreRendezVous,
-                      icon: Icon(Icons.calendar_month, size: 24.0),
-                      options: FullButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: double.infinity,
-                        height: 52.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: context.appColors.primary,
-                        textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: context.appColors.primary,
+                        foregroundColor: Color(0xFFFFFFFF),
                         elevation: 0.0,
-                        borderRadius: BorderRadius.circular(12.0),
+                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                       ),
-                    ),
-                    FullButton(
+                      icon: Icon(Icons.calendar_month, size: 24.0),
+                      label: Text(AppLocalizations.of(context)!.prendreRendezVous, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                    )),
+                    SizedBox(width: double.infinity, height: 52.0, child: ElevatedButton.icon(
                       onPressed: () async {
                         context.pushNamed(MesRendezVousPage.routeName);
                       },
-                      text: AppLocalizations.of(context)!.mesRendezVous,
-                      icon: Icon(Icons.list_alt, size: 24.0),
-                      options: FullButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: double.infinity,
-                        height: 52.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: context.appColors.secondaryBackground,
-                        textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: context.appColors.secondaryBackground,
+                        foregroundColor: context.appColors.primary,
                         elevation: 0.0,
-                        borderSide: BorderSide(color: context.appColors.primary, width: 1.0),
-                        borderRadius: BorderRadius.circular(12.0),
+                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                       ),
-                    ),
+                      icon: Icon(Icons.list_alt, size: 24.0),
+                      label: Text(AppLocalizations.of(context)!.mesRendezVous, style: context.appTextStyles.titleSmall.override(color: context.appColors.primary)),
+                    )),
                     Text(AppLocalizations.of(context)!.nosServices,
                       style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText),
                     ),
@@ -247,20 +246,18 @@ class _HomePageState extends State<HomePage> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          FullButton(
+                          SizedBox(height: 40.0, child: ElevatedButton(
                             onPressed: () async {
                             },
-                            text: AppLocalizations.of(context)!.button,
-                            options: FullButtonOptions(
-                              iconPadding: EdgeInsets.all(0.0),
-                              height: 40.0,
-                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                              color: context.appColors.primary,
-                              textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.appColors.primary,
+                              foregroundColor: Color(0xFFFFFFFF),
                               elevation: 0.0,
-                              borderRadius: BorderRadius.circular(8.0),
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                             ),
-                          ),
+                            child: Text(AppLocalizations.of(context)!.button, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                          )),
                           Row(
                             mainAxisSize: MainAxisSize.max,
                             mainAxisAlignment: MainAxisAlignment.start,
@@ -428,21 +425,18 @@ safeSetState(() { _values['331'] = v; });
                                                                                                                     ),
                                                                                                                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                                                                                                                   ),
-                                                                                                                  FullButton(
+                                                                                                                  SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                                                                                                                     onPressed: () async {
                                                                                                                     },
-                                                                                                                    text: AppLocalizations.of(context)!.submit,
-                                                                                                                    options: FullButtonOptions(
-                                                                                                                      iconPadding: EdgeInsets.all(0.0),
-                                                                                                                      width: double.infinity,
-                                                                                                                      height: 40.0,
-                                                                                                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                                                                                      color: context.appColors.primary,
-                                                                                                                      textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                                                                                    style: ElevatedButton.styleFrom(
+                                                                                                                      backgroundColor: context.appColors.primary,
+                                                                                                                      foregroundColor: Color(0xFFFFFFFF),
                                                                                                                       elevation: 0.0,
-                                                                                                                      borderRadius: BorderRadius.circular(8.0),
+                                                                                                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                                                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                                                                                                                     ),
-                                                                                                                  ),
+                                                                                                                    child: Text(AppLocalizations.of(context)!.submit, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                                                                                                  )),
                                                                                                                   ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
                                                                                                                     child:
                                                                                                                       const SizedBox(),

@@ -39,7 +39,7 @@ const CHIP_KEYS: [&str; 9] = ["backgroundColor", "iconColor", "iconSize", "eleva
 static PROPS: [PropSpec; 12] = [
     options::OPTIONS,
     PropSpec { name: "optionIcons", label: "Option Icons", ty: PropType::Object, optional: true,
-        help: "a Material icon name for each option, in order (ChipData's icon); \"\" for none; null: never written", binding: None, fields: &["spec.option_icons"],
+        help: "a Material icon name for each option, in order (each chip's icon, «chip_data»'s); \"\" for none; null: never written", binding: None, fields: &["spec.option_icons"],
         get: |p| spec_lines(p, "option_icons"), set: |p, v| set_spec_lines(p, "option_icons", "optionIcons", v) },
     PropSpec { name: "initialOption", label: "Initial Option", ty: PropType::Text, optional: false, help: "Flutter's initiallySelected: [it]; empty for none", binding: Some("initial_option"),
         fields: &["chips.initial_option"],
@@ -229,7 +229,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let icons: Vec<String> = p.spec.get("option_icons").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
     let opts: Vec<String> = p.options().iter().enumerate().map(|(i, o)| {
         let label = crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o));
-        match icons.get(i).filter(|name| !name.is_empty()) { Some(name) => format!("ChipData({label}, {})", icon(name)), None => format!("ChipData({label})") }
+        match icons.get(i).filter(|name| !name.is_empty()) { Some(name) => format!("{}({label}, {})", g.names.chip_data, icon(name)), None => format!("{}({label})", g.names.chip_data) }
     }).collect();
     let c = p.chips();
     let look = |l: &ChipLook, bg: String, selected: bool| {
@@ -245,7 +245,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         parts.push(format!("labelPadding: {}", edge(&l.padding)));
         // The label's text look (Selected / Unselected Text Style).
         parts.push(format!("textStyle: {}", text_look_style(g.names, &l.text)));
-        format!("ChipStyle({})", parts.join(", "))
+        format!("{}({})", g.names.chip_style, parts.join(", "))
     };
     let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
     let unselected_color = if c.unselected.color == ColorRef::None { g.names.apply("«theme».of(context).secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
@@ -257,7 +257,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         None => format!("[{}]", dart_str(g.names, c.initial_option.trim())),
     };
     // Options from a list variable become chips of its values.
-    let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => ChipData(label)).toList()")).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
+    let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => {}(label)).toList()", g.names.chip_data)).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
     let call = Call::new(g.names.choice_chips).one_line().arg("options", chip_options);
     let call = if c.disabled {
         call.arg("onChanged", "null")

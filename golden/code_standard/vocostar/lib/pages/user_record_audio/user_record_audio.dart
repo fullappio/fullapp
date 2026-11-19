@@ -1,12 +1,12 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_media.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_button.dart';
 
 class UserRecordAudio extends StatefulWidget {
   const UserRecordAudio({super.key, this.vocalName, this.vocalType, this.vocalImage, this.vocalID, this.vocalAuTx, this.vocalAuAu, this.vocalAuUn, this.vocalAuVi});
@@ -140,39 +140,32 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                   children: <Widget>[
                                     Flexible(flex: 1, child:
                                       [
-                                        FullButton(
+                                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context)!.record,
-                                          icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconColor: context.appColors.error,
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: MediaQuery.sizeOf(context).width * 1.00,
-                                            height: 60.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: context.appColors.primary,
-                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: context.appColors.primary,
+                                            foregroundColor: context.appColors.alternate,
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.fiber_manual_record_sharp, color: context.appColors.error, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.record, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                                        )),
+                                        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                           },
-                                          text: AppLocalizations.of(context)!.stop,
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: context.appColors.primaryText,
+                                            foregroundColor: context.appColors.primaryBackground,
+                                            elevation: 0.0,
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+                                          ),
                                           icon: Icon(Icons.stop_sharp, size: 26.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: MediaQuery.sizeOf(context).width * 1.00,
-                                            height: 60.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: context.appColors.primaryText,
-                                            textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground),
-                                            elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
-                                          ),
-                                        ),
+                                          label: Text(AppLocalizations.of(context)!.stop, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground)),
+                                        )),
                                       ][0],
                                     ),
                                   ],
@@ -182,43 +175,35 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
                                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: <Widget>[
-                                    FullButton(
+                                    SizedBox(width: 160.0, height: 60.0, child: FullButton(
                                       onPressed: () async {
                                         await Future.delayed(const Duration(milliseconds: 600));
                                       },
-                                      text: AppLocalizations.of(context)!.reset,
-                                      icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
-                                      options: FullButtonOptions(
-                                        iconColor: context.appColors.secondaryText,
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        width: 160.0,
-                                        height: 60.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: context.appColors.secondaryBackground,
-                                        textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: context.appColors.secondaryBackground,
+                                        foregroundColor: context.appColors.secondaryText,
                                         elevation: 0.0,
-                                        borderSide: BorderSide(color: context.appColors.secondaryBackground, width: 1.0),
-                                        borderRadius: BorderRadius.circular(10.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: context.appColors.secondaryBackground, width: 1.0)),
                                       ),
-                                    ),
+                                      icon: Icon(FontAwesomeIcons.redoAlt.data, color: context.appColors.secondaryText, size: 16.0),
+                                      loadingColor: context.appColors.secondaryText,
+                                      child: Text(AppLocalizations.of(context)!.reset, style: context.appTextStyles.titleSmall.override(color: context.appColors.secondaryText)),
+                                    )),
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0), child:
-                                      FullButton(
+                                      SizedBox(width: 160.0, height: 60.0, child: ElevatedButton.icon(
                                         onPressed: () async {
                                         },
-                                        text: AppLocalizations.of(context)!.generate2,
-                                        icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
-                                        options: FullButtonOptions(
-                                          iconColor: context.appColors.alternate,
-                                          iconPadding: EdgeInsets.all(0.0),
-                                          width: 160.0,
-                                          height: 60.0,
-                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                          color: context.appColors.primary,
-                                          textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: context.appColors.primary,
+                                          foregroundColor: context.appColors.alternate,
                                           elevation: 0.0,
-                                          borderRadius: BorderRadius.circular(10.0),
+                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                         ),
-                                      ),
+                                        icon: Icon(Icons.auto_awesome_sharp, color: context.appColors.alternate, size: 23.0),
+                                        label: Text(AppLocalizations.of(context)!.generate2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                                      )),
                                     ),
                                   ],
                                 ),

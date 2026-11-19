@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/medica_brand.dart';
 import '/components/patient_identity.dart';
@@ -17,6 +16,7 @@ import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/widgets/full_button.dart';
 
 /// Mes rendez-vous
 class AppointmentsPage extends StatefulWidget {
@@ -383,21 +383,23 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context)!.vosNotifications),
-                                  content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -466,22 +468,20 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                       ),
                                       alignment: AlignmentDirectional(-1.0, -1.0),
                                       child:
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             context.pushNamed(DoctorsPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.nouveauRendezVous,
-                                          icon: Icon(Icons.add_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.add_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.nouveauRendezVous, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                     ),
                                   ].divide(SizedBox(width: 16.0)),
                                 ),
@@ -601,24 +601,21 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
                                     Wrap(spacing: 12.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
                                       children: <Widget>[
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             context.pushNamed(BookingPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.modifierLeCreneau,
-                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.modifierLeCreneau, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.hasBooking = false;
@@ -628,19 +625,16 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                               SnackBar(content: Text(AppLocalizations.of(context)!.rendezVousAnnuleSur), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context)!.annuler,
-                                          icon: Icon(Icons.close_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.close_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.annuler, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ],
                                     ),
                                   ].divide(SizedBox(height: 20.0)),
@@ -728,7 +722,7 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                     Divider(thickness: 1.0, color: Color(0xFFE8EDE9)),
                                     Wrap(spacing: 12.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
                                       children: <Widget>[
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: FullButton(
                                           onPressed: () async {
                                             await showDialog(
                                               context: context,
@@ -739,20 +733,18 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                               ),
                                             );
                                           },
-                                          text: AppLocalizations.of(context)!.preparerMaConsultation,
-                                          icon: Icon(Icons.checklist_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.checklist_rounded, size: 24.0),
+                                          loadingColor: Color(0xFF245C49),
+                                          child: Text(AppLocalizations.of(context)!.preparerMaConsultation, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.selectedDoctor = 'Dr Léa Bernard';
@@ -773,20 +765,17 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                             safeSetState(() {});
                                             context.pushNamed(BookingPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.deplacer,
-                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
-                                        FullButton(
+                                          icon: Icon(Icons.edit_calendar_outlined, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.deplacer, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
+                                        SizedBox(height: 44.0, child: ElevatedButton(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.defaultAppointment = false;
@@ -796,18 +785,15 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                               SnackBar(content: Text(AppLocalizations.of(context)!.rendezVousDExemple), duration: Duration(milliseconds: 3000)),
                                             );
                                           },
-                                          text: AppLocalizations.of(context)!.annuler,
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          child: Text(AppLocalizations.of(context)!.annuler, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ],
                                     ),
                                   ].divide(SizedBox(height: 20.0)),
@@ -872,22 +858,19 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
                                         ].divide(SizedBox(height: 7.0)),
                                       ),
                                     ),
-                                    FullButton(
+                                    SizedBox(height: 44.0, child: ElevatedButton(
                                       onPressed: () async {
                                         context.pushNamed(HealthRecordPage.routeName);
                                       },
-                                      text: AppLocalizations.of(context)!.documents,
-                                      options: FullButtonOptions(
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        height: 44.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                        color: Color(0xFFFFFFFF),
-                                        textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Color(0xFFFFFFFF),
+                                        foregroundColor: Color(0xFF245C49),
                                         elevation: 0.0,
-                                        borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                        borderRadius: BorderRadius.circular(10.0),
+                                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                       ),
-                                    ),
+                                      child: Text(AppLocalizations.of(context)!.documents, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                    )),
                                   ].divide(SizedBox(width: 15.0)),
                                 ),
                             ),

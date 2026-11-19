@@ -2,6 +2,7 @@ import '/core/app_theme.dart';
 import '/core/util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});

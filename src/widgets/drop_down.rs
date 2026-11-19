@@ -255,6 +255,104 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::WidgetProps, theme: &cr
 /// border, initial option, Disable, multi select, search, max height, elevation, border width, margin, underline,
 /// position, focus colour, offset, icon, option labels and the text style.
 pub fn code(g: &Gen, n: &Node) -> Call {
+    if g.standard() {
+        if let Some(c) = standard_code(g, n) { return c; }
+    }
+    flutterflow_code(g, n)
+}
+
+/// The dropdown in the standard style (PLAN_CODE_PROPRE.md, lot 4e): what FullDropDown/FlutterFlowDropDown builds,
+/// written out with Flutter's widgets — `SizedBox(width)` › `DropdownButtonFormField<String>` with its
+/// `InputDecoration`, or a `DropdownMenu<String>` when it is searchable. Their own state keeps the choice, as the old
+/// widget's did; the page keeps it in its values (onChanged). Kept as FullDropDown: multi select (Flutter has no
+/// dropdown of several choices), and a hint, fill or border colour, or initial option from a variable (the old widget
+/// read a null as no hint, grey, transparent; it read the initial option once only), or option labels over options
+/// from a variable.
+fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let bound = |key: &str| p.bindings.contains_key(key);
+    let labelled = p.spec.get("option_labels").is_some_and(|v| v == "true");
+    if ws::on(p, k, "multi") || ["hint", "fill", "border_color", "initial_option", "hides_underline"].iter().any(|key| bound(key)) || (labelled && bound("options")) { return None; }
+    let (head, body) = options::on_changed(g, n);
+    let initial = (!p.form().initial_option.trim().is_empty()).then(|| dart_str(g.names, p.form().initial_option.trim()));
+    let width = g.dimension(p, "width", p.width_mode, p.width);
+    let max_height = if bound("max_height") { Some(g.number(p, "max_height", 0.0).to_string()) } else {
+        ws::opt(p, k, "max_h").map(|v| if p.spec.get("max_h_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).height * {:.2}", v / 100.0) } else { format!("{v:.1}") })
+    };
+    let text_style = g.text_style_code(&text_props(g, p), if p.style().is_empty() { "Body Medium" } else { p.style() });
+    let overflow = p.text_overflow().map(|m| m.dart());
+    // Each option (its label when it has one), or the options of a list variable.
+    let written = written(g, p);
+    let labels: Vec<String> = if labelled { p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default() } else { vec![] };
+    let label = |i: usize, value: &str| labels.get(i).cloned().unwrap_or_else(|| value.to_string());
+    let options = crate::bindings::dart_value(g.project, p, "options");
+    if ws::on(p, k, "search") {
+        let entries = match &options {
+            Some(list) => format!("[for (final option in {list}) DropdownMenuEntry(value: option, label: option)]"),
+            None => format!("[{}]", written.iter().enumerate().map(|(i, v)| format!("DropdownMenuEntry(value: {v}, label: {})", label(i, v))).collect::<Vec<_>>().join(", ")),
+        };
+        let mut c = Call::new("DropdownMenu<String>");
+        if let Some(w) = &width { c = c.arg("width", w.clone()); }
+        return Some(c.arg_if(p.form().disabled, "enabled", || "false".into())
+            .arg("enableFilter", "true")
+            .arg("enableSearch", "true")
+            .arg("hintText", g.spec_text(p, k, "search_hint"))
+            .arg_if(initial.is_some(), "initialSelection", || initial.clone().unwrap_or_default())
+            .arg_if(max_height.is_some(), "menuHeight", || max_height.clone().unwrap_or_default())
+            .arg("textStyle", text_style)
+            .arg("dropdownMenuEntries", entries)
+            .arg_callback("onSelected", head, body));
+    }
+    let item = |value: &str, label: &str| Call::new("DropdownMenuItem").one_line().arg("value", value).arg("child", match overflow {
+        Some(o) => format!("Text({label}, overflow: {o})"),
+        None => format!("Text({label})"),
+    });
+    // One item a line, or the items of a list variable.
+    let items: Result<Vec<Call>, String> = match &options {
+        Some(list) => Err(format!("[for (final option in {list}) {}]", item("option", "option").flat())),
+        None => Ok(written.iter().enumerate().map(|(i, v)| item(v, &label(i, v))).collect()),
+    };
+    let elevation = if bound("elevation") { format!("({}).round()", g.number(p, "elevation", 0.0)) } else { format!("{}", ws::num(p, k, "elevation").round() as i64) };
+    let border_width = ws::num(p, k, "border_w");
+    let (border_w, focus_w) = if bound("border_w") {
+        let w = g.number(p, "border_w", border_width).to_string();
+        (w.clone(), format!("({w}).clamp(1, 100).toDouble()"))
+    } else {
+        (format!("{border_width:.1}"), format!("{:.1}", border_width.clamp(1.0, 100.0)))
+    };
+    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { color(g.names, p.fill()) };
+    let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
+    let border = color(g.names, p.border_color());
+    let focus = g.spec_color(p, k, "focus_border").unwrap_or_else(|| border.clone());
+    let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
+    let decoration = Call::new("InputDecoration")
+        .arg("filled", "true")
+        .arg("fillColor", fill)
+        .arg("contentPadding", edge(&margin))
+        .arg("enabledBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {border}, width: {border_w}), borderRadius: {radius})"))
+        .arg("focusedBorder", format!("OutlineInputBorder(borderSide: BorderSide(color: {focus}, width: {focus_w}), borderRadius: {radius})"));
+    let icon_name = ws::text(p, k, "icon");
+    let mut field = Call::new("DropdownButtonFormField<String>")
+        .arg_if(initial.is_some(), "initialValue", || initial.clone().unwrap_or_default())
+        .arg("hint", format!("Text({})", g.bound_text(p, "hint", p.hint())))
+        .arg("style", text_style)
+        .arg("elevation", elevation)
+        .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        ;
+    field = match items { Ok(items) => field.arg_list("items", items), Err(items) => field.arg("items", items) };
+    field = if p.form().disabled { field.arg("onChanged", "null") } else { field.arg_callback("onChanged", head, body) };
+    let field = field.arg_call("decoration", decoration);
+    Some(match width {
+        Some(w) => Call::new("SizedBox").inline(format!("width: {w}")).child_open(field),
+        None => field,
+    })
+}
+
+/// FlutterFlowDropDown (the FlutterFlow style; the canvas reads it in both styles).
+pub fn flutterflow_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
@@ -527,7 +625,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Constraints, Edges, Size};
     use crate::layout::prim::{StackFit, StackSpec};
     use crate::layout::tree::BorderSide;
-    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let d = Dart::parse(&flutterflow_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let project = cx.project;
     let options = d.get("options").and_then(|v| f::dart_texts(project, v)).unwrap_or_else(|| n.props.options().clone());
     // Add Option Labels: each option shows its label (VocoStar's languages: « French » for « fr »).

@@ -1,8 +1,8 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '/core/widgets/full_animated_widget.dart';
 
 class InfoLibrary extends StatefulWidget {
   const InfoLibrary({super.key});
@@ -63,22 +63,19 @@ class _InfoLibraryState extends State<InfoLibrary> {
                   ),
                 ),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 0.0), child:
-                  FullButton(
+                  SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                     onPressed: () async {
                     },
-                    text: AppLocalizations.of(context)!.generate,
-                    icon: Icon(Icons.auto_awesome, size: 20.0),
-                    options: FullButtonOptions(
-                      iconPadding: EdgeInsets.all(0.0),
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: 60.0,
-                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      color: context.appColors.tertiary,
-                      textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.alternate),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.appColors.tertiary,
+                      foregroundColor: context.appColors.alternate,
                       elevation: 0.0,
-                      borderRadius: BorderRadius.circular(8.0),
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                     ),
-                  ),
+                    icon: Icon(Icons.auto_awesome, size: 20.0),
+                    label: Text(AppLocalizations.of(context)!.generate, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                  )),
                 ),
               ],
             ),

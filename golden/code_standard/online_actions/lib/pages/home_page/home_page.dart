@@ -5,6 +5,7 @@ import '/actions/action_blocks.dart' as action_blocks;
 import '/pages/chat_room/chat_room.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '/core/widgets/full_button.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -76,7 +77,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             ClipRect(child: Signature(controller: _signatures['9201'] ??= SignatureController(penStrokeWidth: 2.0, penColor: context.appColors.primaryText, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
-            FullButton(
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 AddNumbersCloudFunctionCallResponse sum;
                 try {
@@ -113,18 +114,17 @@ class _HomePageState extends State<HomePage> {
                   },
                 );
               },
-              text: 'Functions',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Functions', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 final uploadedSignatureUrlImage = await _signatures['9201']?.toPngBytes(height: 120, width: MediaQuery.sizeOf(context).width.round());
                 if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
@@ -135,18 +135,17 @@ class _HomePageState extends State<HomePage> {
                 await FirebaseStorage.instance.refFromURL(fileUrl).delete();
                 await deleteSupabaseFileFromPublicUrl(fileUrl);
               },
-              text: 'Files',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Files', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 final streamingApiResult = await ChatStreamCall.call(prompt: 'Hello');
                 if (streamingApiResult.succeeded) {
@@ -168,33 +167,31 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
               },
-              text: 'Stream',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Stream', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 await ApiManager.instance.cancelActiveStreamingResponseSubscription('chat');
               },
-              text: 'Stop',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Stop', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 final currentPageLink = (() {
                   final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
@@ -204,18 +201,17 @@ class _HomePageState extends State<HomePage> {
                 })();
                 await Share.share('${currentPageLink}');
               },
-              text: 'Share',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
-            FullButton(
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Share', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
+            SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 final groupChat = await ChatManager.instance.createChat(documentReferences(selectedUsers));
                 ChatManager.instance.currentChat = groupChat;
@@ -223,17 +219,16 @@ class _HomePageState extends State<HomePage> {
                 await ChatManager.instance.addGroupMembers(groupChat, documentReferences(selectedUsers));
                 await ChatManager.instance.removeGroupMembers(groupChat!, documentReferences(selectedUsers.first));
               },
-              text: 'Chat',
-              options: FullButtonOptions(
-                iconPadding: EdgeInsets.all(0.0),
-                height: 40.0,
-                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                color: context.appColors.primary,
-                textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
-                borderRadius: BorderRadius.circular(8.0),
+                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-            ),
+              loadingColor: Color(0xFFFFFFFF),
+              child: Text('Chat', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+            )),
           ],
         ),
         ),

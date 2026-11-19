@@ -1,6 +1,5 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
-import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
@@ -378,21 +377,23 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                 ].divide(SizedBox(width: 6.0)),
                               ),
                           ),
-                          FullIconButton(
-                            borderRadius: 0.0,
-                            buttonSize: 36.0,
-                            fillColor: Color(0xFFF6F8F7),
-                            icon: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0),
-                            onPressed: () async {
-                              await showDialog(
-                                context: context,
-                                builder: (alertDialogContext) => AlertDialog(
-                                  title: Text(AppLocalizations.of(context)!.vosNotifications),
-                                  content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
-                                ),
-                              );
-                            },
+                          Material(
+                            color: Color(0xFFF6F8F7),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () async {
+                                await showDialog(
+                                  context: context,
+                                  builder: (alertDialogContext) => AlertDialog(
+                                    title: Text(AppLocalizations.of(context)!.vosNotifications),
+                                    content: Text(AppLocalizations.of(context)!.retrouvezLeDetailDe),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
+                                  ),
+                                );
+                              },
+                              child: SizedBox(width: 36.0, height: 36.0, child: Center(child: Icon(Icons.notifications_none_rounded, color: Color(0xFF203D32), size: 22.0))),
+                            ),
                           ),
                           if (responsiveVisibility(context: context, phone: false, tablet: false, tabletLandscape: true, desktop: true))
                           InkWell(
@@ -848,7 +849,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             ),
                                           ].divide(SizedBox(width: 8.0)),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.selectedDoctor = 'Dr Léa Bernard';
@@ -867,19 +868,16 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             safeSetState(() {});
                                             context.pushNamed(DoctorDetailPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.consulterLeProfil,
-                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.consulterLeProfil, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                       ].divide(SizedBox(height: 18.0)),
                                     ),
                                 ),
@@ -983,7 +981,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             ),
                                           ].divide(SizedBox(width: 8.0)),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.selectedDoctor = 'Dr Thomas Martin';
@@ -1002,19 +1000,16 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             safeSetState(() {});
                                             context.pushNamed(DoctorDetailPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.consulterLeProfil,
-                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.consulterLeProfil, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                       ].divide(SizedBox(height: 18.0)),
                                     ),
                                 ),
@@ -1118,7 +1113,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             ),
                                           ].divide(SizedBox(width: 8.0)),
                                         ),
-                                        FullButton(
+                                        SizedBox(width: double.infinity, height: 44.0, child: ElevatedButton.icon(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.selectedDoctor = 'Dr Sarah Moreau';
@@ -1137,19 +1132,16 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             safeSetState(() {});
                                             context.pushNamed(DoctorDetailPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.consulterLeProfil,
-                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            width: double.infinity,
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFF245C49),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFF245C49),
+                                            foregroundColor: Color(0xFFFFFFFF),
                                             elevation: 0.0,
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
                                           ),
-                                        ),
+                                          icon: Icon(Icons.arrow_forward_rounded, size: 24.0),
+                                          label: Text(AppLocalizations.of(context)!.consulterLeProfil, style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
+                                        )),
                                       ].divide(SizedBox(height: 18.0)),
                                     ),
                                 ),
@@ -1184,7 +1176,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                         Text(AppLocalizations.of(context)!.essayezUnAutreNom,
                                           style: context.appTextStyles.bodyMedium.override(color: Color(0xFF7B8882), fontSize: 13.0),
                                         ),
-                                        FullButton(
+                                        SizedBox(height: 44.0, child: ElevatedButton(
                                           onPressed: () async {
                                             final appState = context.read<AppState>();
                                             appState.searchQuery = '';
@@ -1193,18 +1185,15 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                             safeSetState(() {});
                                             context.pushNamed(DoctorsPage.routeName);
                                           },
-                                          text: AppLocalizations.of(context)!.reinitialiserLesFiltres,
-                                          options: FullButtonOptions(
-                                            iconPadding: EdgeInsets.all(0.0),
-                                            height: 44.0,
-                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                            color: Color(0xFFFFFFFF),
-                                            textStyle: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49)),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Color(0xFFFFFFFF),
+                                            foregroundColor: Color(0xFF245C49),
                                             elevation: 0.0,
-                                            borderSide: BorderSide(color: Color(0xFFE8EDE9), width: 1.0),
-                                            borderRadius: BorderRadius.circular(10.0),
+                                            padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: BorderSide(color: Color(0xFFE8EDE9), width: 1.0)),
                                           ),
-                                        ),
+                                          child: Text(AppLocalizations.of(context)!.reinitialiserLesFiltres, style: context.appTextStyles.titleSmall.override(color: Color(0xFF245C49))),
+                                        )),
                                       ].divide(SizedBox(height: 14.0)),
                                     ),
                                 ),

@@ -1,5 +1,4 @@
 # flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
 info curly_braces_in_flow_control_structures 1
-info deprecated_member_use 4
 info use_key_in_widget_constructors 1
 warning asset_does_not_exist 1
