@@ -963,7 +963,10 @@ mod tests {
     fn every_setting_goes_in_the_archive_and_reads_back() {
         let mut projects = vec![crate::codegen::kitchen_sink(), crate::model::project_from_template("Travel App", "My App")];
         for f in std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
-            projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
+            let mut project = crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
+            // What the opening of an older file rewrote in the custom code is the editor's to show, not an archive's.
+            project.code_rewrites.clear();
+            projects.push(project);
         }
         let mut checked = 0;
         for project in &projects {
