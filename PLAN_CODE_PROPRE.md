@@ -857,7 +857,7 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   appel d'API en forme d'appel, instructions Flutter d'abord, 10 pages écrites par un agent ajoutées au corpus (premier
   coup 3 → 7 / 10 ; corpus 37 / 42). T7 dans le banc corrigé, deux passages de chaque côté, noté à la main : réussite
   44 · 44 → 45 · 47 / 48, refus FlowCraft 1 · 4 → 2 · 2, durée égale (1 474 → 1 473 / 1 483 s), tokens d'entrée
-  −3 %, coût −12 %. Le nombre d'essais n'est pas départagé (bruit du même ordre). Portes : `cargo test` 1276 réussis,
+  −3 %, coût −12 %. Le nombre d'essais n'est pas départagé (bruit du même ordre). Portes : `cargo test` 1278 réussis,
   0 échec ; T5 identique à l'octet dans les deux styles, analyse sans erreur du générateur.
 - **Phase 1 · Filet de sécurité : terminée** (branche `code-propre/phase-1-analyse`). `golden/export.sh` lance
   `flutter analyze` sur les 11 projets (`golden/analyze.sh`) ; le code exporté a les règles `flutter_lints`. Départ :
