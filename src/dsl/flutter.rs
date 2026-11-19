@@ -3106,6 +3106,8 @@ fn callback_trigger(kind: Kind, name: &str) -> Option<&'static str> {
         "onChanged" if toggles => "Toggle",
         "onChanged" | "onSelected" if selects => "OnSelected",
         "onChanged" if matches!(kind, Kind::TextField | Kind::PinCode) => "OnChanged",
+        // The day chosen: the Calendar's On Date Changed (crate::widgets::calendar).
+        "onChanged" | "onDaySelected" if kind == Kind::Calendar => "OnChanged",
         "onSubmitted" | "onFieldSubmitted" if kind == Kind::TextField => "OnSubmit",
         _ => return None,
     })

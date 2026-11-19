@@ -830,3 +830,16 @@ fn an_app_bar_title_says_what_it_keeps() {
     assert_eq!(page.app_bar.unwrap().text_color, crate::model::ColorRef::Custom([255, 255, 255, 255]));
     assert!(warnings.len() == 2 && warnings.iter().all(|w| w.contains("the title keeps a theme text style and a colour only")), "{warnings:?}");
 }
+
+/// A Calendar's day chosen is its `onChanged` (T7 bench, phase 0 bis, 11: refused as « a function here »).
+#[test]
+fn a_calendar_has_on_changed() {
+    let mut p = small_project();
+    p.app_state = vec![crate::model::Variable::new("day", crate::model::VarType::DateTime, "")];
+    let text = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [Calendar(id: 5, onChanged: (value) => context.read<AppState>().day = value)]))";
+    let (page, _) = page_from_dart(text, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    let flows = serde_json::to_value(&page.root.children[0].flows).unwrap();
+    assert_eq!((flows[0]["trigger"].as_str(), flows[0]["actions"][0]["UpdateAppState"]["value"].as_str()), (Some("OnChanged"), Some("{{widget:5}}")), "{flows}");
+    let written = page_to_dart(&p, &page);
+    assert!(written.contains("onChanged: (value) => context.read<AppState>().day = value") && page_from_dart(&written, &p, Some(12)).unwrap().0 == page, "{written}");
+}
