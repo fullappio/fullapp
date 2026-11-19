@@ -659,6 +659,21 @@ mod tests {
         let task = app.local.export_task.lock().unwrap().clone();
         assert_eq!(task.code, Some(1));
         assert!(!task.running && task.lines.iter().any(|l| l.contains("Undefined name 'mesage'")) && task.lines.last().map(String::as_str) == Some(crate::localrun::CUSTOM_CODE_ERRORS), "{:?}", task.lines);
+        // Code not checked yet: Local Run checks it first, and stops before any Flutter command of the build.
+        let export_dir = std::env::temp_dir().join(format!("flowcraft-check-run-{}", std::process::id()));
+        app.local.export_dir = export_dir.display().to_string();
+        app.project.custom_code[1].source.push_str("\n// changed\n");
+        assert!(known_errors(&app.project).is_empty());
+        crate::localrun::start_export_for_test(&mut app, &ctx);
+        let began = Instant::now();
+        while app.local.export_task.lock().unwrap().running {
+            assert!(began.elapsed() < Duration::from_secs(300), "Local Run's check didn't end");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let task = app.local.export_task.lock().unwrap().clone();
+        assert_eq!(task.code, Some(1), "{:?}", task.lines);
+        assert!(task.lines.iter().any(|l| l == "[CLI INFO] Checking custom code...") && task.lines.iter().any(|l| l.contains("Undefined name 'mesage'"))
+            && task.lines.iter().any(|l| l == crate::localrun::CUSTOM_CODE_ERRORS) && !task.lines.iter().any(|l| l.starts_with("$ ")) && !export_dir.exists(), "{:?}", task.lines);
         let _ = std::fs::remove_dir_all(work_dir(&app.project, &owner_of(&app.project, None)));
         eprintln!("custom_sample: cold {:.1} s, warm {:.1} s", cold.as_secs_f32(), warm.as_secs_f32());
         let _ = std::fs::remove_dir_all(&dir);

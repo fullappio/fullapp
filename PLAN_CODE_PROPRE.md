@@ -299,7 +299,7 @@ compilation. L'IA la voit aussi et la corrige avant de rendre la main.
 Fait : `code_check::tests::a_type_error_in_a_custom_action_is_found_without_run` (ignoré par défaut : il lance Flutter)
 met `int count = message;` et `mesage` dans `uppercaseMessage`, trouve `invalid_assignment` et `undefined_identifier` à
 leur ligne, dans les diagnostics, dans l'éditeur ouvert (« Line <n>: Undefined name 'mesage'. … ») et dans Local Run, qui
-s'arrête aussitôt. Sans SDK : `without_flutter_only_the_syntax_is_checked_and_it_says_so` et
+s'arrête aussitôt sur une erreur connue, et sinon vérifie d'abord et s'arrête avant toute commande Flutter. Sans SDK : `without_flutter_only_the_syntax_is_checked_and_it_says_so` et
 `without_flutter_the_editor_says_so_and_shows_the_syntax_error`.
 
 ### Comment la vérification décide (décisions)
