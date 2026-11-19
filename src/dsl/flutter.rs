@@ -674,7 +674,11 @@ impl<'a> Lower<'a> {
             }
             "width" | "height" => self.size(out, &a),
             _ => {
-                let name = a.name.clone();
+                // Flutter's name of a prop the builder names otherwise (`Button(backgroundColor: …)` is its fillColor).
+                let name = match flutter_prop_name(kind, &a.name) {
+                    Some(own) if !crate::widgets::agent_names(kind).contains(&a.name) => own.to_string(),
+                    _ => a.name.clone(),
+                };
                 let value = self.prop_value(kind, &name, a.value);
                 out.args.push(Arg { name, pos: a.pos, value });
             }
@@ -831,7 +835,7 @@ impl<'a> Lower<'a> {
             }
             ExprKind::Member(..) => {
                 if let Some(c) = self.theme_member_color(e) {
-                    return s(pos, c);
+                    return s(pos, &c);
                 }
                 ex(pos, e.kind.clone())
             }
@@ -887,7 +891,7 @@ impl<'a> Lower<'a> {
                 }
             },
             ExprKind::Member(..) => match self.theme_member_color(e) {
-                Some(c) => Some(c.into()),
+                Some(c) => Some(c),
                 None => {
                     self.error(e.pos, format!("{} isn't a theme colour FlowCraft has: the theme colours are colorScheme.primary, secondary, tertiary, error, surface, onSurface, onPrimary, outline… or a name ('Primary Text')", expr_text(e).unwrap_or_default()));
                     None
@@ -948,9 +952,15 @@ impl<'a> Lower<'a> {
     }
 
     /// `Theme.of(context).colorScheme.primary`, `Theme.of(context).primaryColor`: the theme colour's name.
-    fn theme_member_color(&self, e: &Expr) -> Option<&'static str> {
+    /// Also a colour of the project's theme by its name in lowerCamelCase (`colorScheme.secondaryBackground`,
+    /// `colorScheme.accent1`), as FlutterFlow's theme names them.
+    fn theme_member_color(&self, e: &Expr) -> Option<String> {
         match &e.kind {
-            ExprKind::Member(target, member) if is_theme_of(target) => theme_color(member),
+            ExprKind::Member(target, member) if is_theme_of(target) => theme_color(member).map(str::to_string).or_else(|| {
+                let m = member.strip_prefix("colorScheme.").unwrap_or(member);
+                let key = |n: &str| n.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+                self.project.theme.colors.iter().find(|c| key(&c.name) == key(m)).map(|c| c.name.clone())
+            }),
             _ => None,
         }
     }
@@ -2327,7 +2337,7 @@ impl<'a> Lower<'a> {
             }
         }
         if !fields.is_empty() {
-            set_arg(&mut out, "inspector", json_expr(c.pos, &json!({ "widget_fields": Value::Object(fields) })));
+            set_widget_fields(&mut out, fields, c.pos);
         }
         self.add_flows(&mut out, flows);
         Some(out)
@@ -2458,7 +2468,7 @@ impl<'a> Lower<'a> {
             }
         }
         if !fields.is_empty() {
-            set_arg(&mut out, "inspector", json_expr(pos, &json!({ "widget_fields": Value::Object(fields) })));
+            set_widget_fields(&mut out, fields, pos);
         }
         self.add_flows(&mut out, flows);
         Some(out)
@@ -3054,6 +3064,44 @@ fn fixed_sizes(w: &mut Call) {
                 w.args.push(arg(&mode, s(pos, "Fixed")));
             }
         }
+    }
+}
+
+/// Adds Additional Properties (`inspector: {'widget_fields': …}`) to a widget, into the `inspector` the text gives
+/// it, if any (`ListView(primary: false, inspector: {'dynamic': …})`: the generated children stay).
+fn set_widget_fields(w: &mut Call, fields: serde_json::Map<String, Value>, pos: Pos) {
+    let given = w.args.iter_mut().find(|a| a.name == "inspector");
+    match given {
+        Some(a) => match &mut a.value.kind {
+            ExprKind::Map(entries) => match entries.iter_mut().find(|(k, _, _)| k == "widget_fields") {
+                Some((_, _, wf)) => {
+                    if let ExprKind::Map(own) = &mut wf.kind {
+                        for (k, v) in fields {
+                            if !own.iter().any(|(o, _, _)| *o == k) {
+                                own.push((k, pos, json_expr(pos, &v)));
+                            }
+                        }
+                    }
+                }
+                None => entries.push(("widget_fields".into(), pos, json_expr(pos, &Value::Object(fields)))),
+            },
+            _ => {}
+        },
+        None => w.args.push(arg("inspector", json_expr(pos, &json!({ "widget_fields": Value::Object(fields) })))),
+    }
+}
+
+/// The builder's prop for a Flutter argument of the same meaning, on a widget written under the builder's kind
+/// (`Button(…)`, as the files show it): the colours Flutter's buttons and boxes name otherwise.
+fn flutter_prop_name(kind: Kind, name: &str) -> Option<&'static str> {
+    match (kind, name) {
+        (Kind::Button, "foregroundColor" | "textColor") => Some("color"),
+        (Kind::Button | Kind::IconButton | Kind::Container | Kind::Card | Kind::TextField, "backgroundColor") => Some("fillColor"),
+        (Kind::IconButton, "color" | "foregroundColor") => Some("iconColor"),
+        (Kind::Container | Kind::Card, "color") => Some("fillColor"),
+        (Kind::ListTile, "tileColor" | "backgroundColor") => Some("tileColor"),
+        (Kind::Switch | Kind::Checkbox, "value") => Some("initialValue"),
+        _ => None,
     }
 }
 

@@ -1437,7 +1437,19 @@ impl FlowApp {
                 if let Some((severity, message)) = crate::widgets::component_ref::missing_component(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
+                // A condition from a custom function (`fn:{"name": …, "args": {"left": "{{x}}", …}}`): the variables its
+                // arguments read; it said the whole call was an unknown variable (medica's specialty filter).
+                if let Some(call) = n.props.visible_if.strip_prefix("fn:") {
+                    let mut rest = call;
+                    while let Some(i) = rest.find("{{") {
+                        let Some(j) = rest[i..].find("}}") else { break };
+                        let key = rest[i + 2..i + j].trim();
+                        if !vars.contains(key) {
+                            v.push((1, format!("Visibility uses an unknown variable \"{key}\""), Some((pg.id, n.id))));
+                        }
+                        rest = &rest[i + j + 2..];
+                    }
+                } else if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
                     v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
                 }
                 // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widgets::component_ref).

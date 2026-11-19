@@ -937,7 +937,8 @@ pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<Strin
     std::fs::create_dir_all(path.parent()?).ok()?;
     std::fs::write(&path, &text).ok()?;
     // The problems the project has before the agent starts: --check-project tells them apart from new ones.
-    std::fs::write(path.with_file_name(KNOWN_ISSUES_FILE), check_problems(p).0.join("\n")).ok()?;
+    std::fs::write(path.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(p)).ok()?;
+    record_media_project(&path);
     std::fs::write(dir.join("flowcraft/README.md"), PROJECT_README).ok()?;
     // Its pages and components as Dart files (flowcraft/dsl/), which the agent edits and applies with --apply-dart.
     crate::dsl::workspace::write_files(dir, p).ok()?;
@@ -1115,6 +1116,40 @@ pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result
 
 pub const KNOWN_ISSUES_FILE: &str = "known-issues.txt";
 
+/// Beside the agent's project.json: the builder's own project file, which its media are found from
+/// (`media::local_path`: `medica.media/x.jpg` is beside it). The agent's checks run in other processes
+/// (`--check-dart`, `--check-project`, the MCP server), which otherwise look for them from the agent's folder and
+/// call every image of such a project missing.
+const MEDIA_PROJECT_FILE: &str = ".project-file";
+
+fn record_media_project(agent_file: &Path) {
+    let file = agent_file.with_file_name(MEDIA_PROJECT_FILE);
+    match crate::media::project_file().and_then(|f| std::fs::canonicalize(f).ok()) {
+        Some(project) => { let _ = std::fs::write(file, project.display().to_string()); }
+        None => { let _ = std::fs::remove_file(file); }
+    }
+}
+
+/// The media of the agent's project (`known_issues` is beside its project.json) are those of the builder's project.
+fn use_media_project(known_issues: &Path) {
+    if let Ok(recorded) = std::fs::read_to_string(known_issues.with_file_name(MEDIA_PROJECT_FILE)) {
+        let project = PathBuf::from(recorded.trim());
+        if project.exists() {
+            crate::media::set_project_file(Some(&project));
+        }
+    }
+}
+
+/// A warning's line in known-issues.txt (after the errors).
+const KNOWN_WARNING: &str = "(warning) ";
+
+/// known-issues.txt: the project's errors before the agent starts, then its warnings (each after `KNOWN_WARNING`),
+/// which the check says apart from the agent's own.
+fn known_issues_text(p: &crate::model::Project) -> String {
+    let (errors, warnings) = check_problems(p);
+    errors.into_iter().chain(warnings.into_iter().map(|w| format!("{KNOWN_WARNING}{w}"))).collect::<Vec<_>>().join("\n")
+}
+
 /// Errors and warnings of a project (crate::diagnostics), each said with where it is.
 fn check_problems(p: &crate::model::Project) -> (Vec<String>, Vec<String>) {
     let (mut errors, mut warnings) = (vec![], vec![]);
@@ -1157,8 +1192,11 @@ pub fn check_report(file: &Path) -> (bool, String) {
 /// listed in `known_issues` set apart (also what `--check-dart` says of the project the Dart files make).
 pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_issues: &Path) -> (bool, String) {
     let known: std::collections::HashSet<String> = std::fs::read_to_string(known_issues).unwrap_or_default().lines().map(str::to_string).collect();
+    use_media_project(known_issues);
     let (errors, warnings) = check_problems(p);
     let (before, errors): (Vec<String>, Vec<String>) = errors.into_iter().partition(|e| known.contains(e));
+    // The warnings already there aren't listed again: only their number (the agent read them in known-issues.txt).
+    let (warned_before, warnings): (Vec<String>, Vec<String>) = warnings.into_iter().partition(|w| known.contains(&format!("{KNOWN_WARNING}{w}")));
     let errors: Vec<String> = unknown.into_iter().chain(errors).collect();
     let widgets: usize = p.pages.iter().map(|pg| { let mut n = 0; pg.root.walk(&mut |_| n += 1); n }).sum();
     let mut out = if errors.is_empty() {
@@ -1168,6 +1206,10 @@ pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_iss
     };
     if !warnings.is_empty() {
         out.push_str(&format!("\nWarnings (not blocking):\n{}", warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
+    }
+    if !warned_before.is_empty() {
+        let n = warned_before.len();
+        out.push_str(&format!("\n{n} warning{} already there before this change, not listed (flowcraft/known-issues.txt)", if n == 1 { "" } else { "s" }));
     }
     if !before.is_empty() {
         out.push_str(&format!("\nAlready there before this change (leave them unless the person asks):\n{}", before.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n")));
@@ -1738,7 +1780,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         if crate::code_check::has_dart_code(&base_project) {
             let file = dir.join(PROJECT_FILE);
             if crate::code_check::check_for_agent(&base_project, &file).is_none() && !crate::code_check::known_errors(&base_project).is_empty() {
-                let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), check_problems(&base_project).0.join("\n"));
+                let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), known_issues_text(&base_project));
             }
         }
         let before = snapshot(&dir);
