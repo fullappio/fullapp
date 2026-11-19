@@ -32,7 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Google Map"),
     packages: &["google_maps_flutter"],
     stored: &[],
-    description: "A Google map (FFGoogleMap, over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
+    description: "A Google map («google_map», over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
         lines or read from an app state LatLng or data type variable (named in the marker source). Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules,
@@ -108,7 +108,7 @@ static PROPS: [PropSpec; 26] = [
         "MapType (normal: Roadmap); null: normal"),
     // Not `style`: the stored one is a text style.
     spec_prop!("mapStyle", "Map Style", PropType::Choice(&["standard", "silver", "retro", "dark", "night", "aubergine"]), SpecValue::Choice(MAP_STYLES), "map_style", None,
-        "one of the original's styles (FFGoogleMap's style); null: standard (none)"),
+        "one of the original's styles («google_map»'s style); null: standard (none)"),
     spec_prop!("lat", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"),
         "the centre's latitude, kept as written; null, \"\" or not a number: 13.106061"),
     spec_prop!("lng", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"),
@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["mapType"]["choices"], &props["markerLatLngs"]["bindable"]), (&json!(["normal", "satellite", "terrain", "hybrid"]), &json!("marker_latlngs")));
@@ -633,7 +633,7 @@ mod tests {
         set(&mut p, json!({ "markerIcon": null })).unwrap();
         assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("markerImage:"));
         assert!(!crate::media::sources(&p).contains(&image));
-        let schema = crate::widgets::schema(Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
         assert_eq!(schema["props"]["markerImage"]["type"], json!("string"));
     }
 }

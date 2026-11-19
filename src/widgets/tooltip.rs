@@ -75,7 +75,7 @@ static PROPS: [PropSpec; 26] = [
             p.form_mut().prefer_above = match s.as_str() { "down" => false, "up" => true, _ => return Err(format!("\"preferredDirection\" is one of {}", DIRECTIONS.join(", "))) };
             Ok(())
         } },
-    spec_prop!("showOnFocus", "Show Tooltip on Focus", PropType::Bool, SpecValue::Bool, "focus", None, "the bubble shows while the child has the focus (FFTooltipOnFocus); null: false"),
+    spec_prop!("showOnFocus", "Show Tooltip on Focus", PropType::Bool, SpecValue::Bool, "focus", None, "the bubble shows while the child has the focus («tooltip_on_focus»); null: false"),
     spec_prop!("tailBaseWidth", "Tail Width", PropType::Number, SpecValue::Number, "tail_w", Some("tail_w"), "null: 24"),
     spec_prop!("tailLength", "Tail Length", PropType::Number, SpecValue::Number, "tail_l", Some("tail_l"), "null: 12"),
     spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"), "the bubble's colour; null: Secondary Background; \"\": Unset (Colors.black87)"),
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Tooltip).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Tooltip).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["message"]["default"], &props["message"]["bindable"]), (&json!("Message..."), &json!("text")));

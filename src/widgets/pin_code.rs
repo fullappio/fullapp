@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["length"]["default"], json!(6));
@@ -229,7 +229,7 @@ mod tests {
     /// they have no effect on a PinCode.
     #[test]
     fn text_align_and_overflow_say_they_have_no_effect() {
-        let schema = crate::widgets::schema(Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
         for name in ["textAlign", "overflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("no effect on a PinCode") && help.contains("PinCodeTextField has no such argument"), "{name}: {help}");

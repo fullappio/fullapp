@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "Chips, one per option (FlutterFlowChoiceChips), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\"), each one from a variable (\"option_0\"…).",
+    description: "Chips, one per option («choice_chips»), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\"), each one from a variable (\"option_0\"…).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::ChoiceChips).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChoiceChips).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialOption"]["default"], json!("Option 1"));

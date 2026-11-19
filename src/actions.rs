@@ -1408,8 +1408,9 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
     let project = g.project;
     let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
     let out = output_name(c, g);
-    let comp = |k: &str| project.component(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
-    let page = |k: &str| project.page(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
+    // The classes of the page or component an argument names.
+    let comp = |k: &str| project.component(c.get(k).parse().unwrap_or(0)).map(|x| g.names.component_class(&x.name));
+    let page = |k: &str| project.page(c.get(k).parse().unwrap_or(0)).map(|x| g.names.page_class(&x.name));
     let q = |s: &str| crate::localization::expression(project,s);
     if let Some(lines) = crate::online_actions::dart_lines(c, g, &out) {
         return lines;
@@ -1431,7 +1432,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let has = c.get("transition") != "None";
             let ms = c.get("duration").trim().parse::<f64>().unwrap_or(TRANSITION_DEFAULT_MS as f64) as i64;
             vec![format!(
-                "context.{}({p}Widget.routeName, transition: TransitionInfo(hasTransition: {has}, transitionType: PageTransitionType.{ty}, duration: Duration(milliseconds: {ms})));",
+                "context.{}({p}.routeName, transition: TransitionInfo(hasTransition: {has}, transitionType: PageTransitionType.{ty}, duration: Duration(milliseconds: {ms})));",
                 if c.get("allow_back") == "false" { "goNamed" } else { "pushNamed" }
             )]
         }
@@ -1455,11 +1456,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             ");".into(),
         ],
         "bottom_sheet" => match comp("component") {
-            Some(n) => vec![format!("await showModalBottomSheet(isScrollControlled: true, isDismissible: {}, context: context, builder: (context) => {n}Widget());", c.get("dismissible") != "false")],
+            Some(n) => vec![format!("await showModalBottomSheet(isScrollControlled: true, isDismissible: {}, context: context, builder: (context) => {n}());", c.get("dismissible") != "false")],
             None => vec!["// Bottom Sheet: no component selected".into()],
         },
         "custom_dialog" => match comp("component") {
-            Some(n) => vec![format!("await showDialog(barrierDismissible: {}, context: context, builder: (dialogContext) => Dialog(child: {n}Widget()));", c.get("dismissible") != "false")],
+            Some(n) => vec![format!("await showDialog(barrierDismissible: {}, context: context, builder: (dialogContext) => Dialog(child: {n}()));", c.get("dismissible") != "false")],
             None => vec!["// Custom Dialog: no component selected".into()],
         },
         "dismiss_dialog" => vec!["Navigator.pop(context);".into()],

@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::SlidableListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SlidableListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         let names = |s: &crate::widgets::WidgetSpec| s.props.iter().map(|p| p.name).collect::<Vec<_>>();
         // The ListTile's props.
@@ -312,7 +312,7 @@ mod tests {
         assert_eq!(props["tileColor"]["default"], json!("Secondary Background"));
         assert_eq!(props["borderRadius"]["bindable"], json!("radius"));
         assert_eq!(props["dense"]["default"], json!(false));
-        let schema = crate::widgets::schema(Kind::SlidableActionWidget).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SlidableActionWidget).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::ACTION.props.len());
         assert_eq!((props["actionLabel"]["default"].clone(), props["actionLabel"]["bindable"].clone()), (json!("Delete"), json!("text")));

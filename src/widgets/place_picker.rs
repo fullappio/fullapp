@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Button Default Style"),
     packages: &["http"],
     stored: &[],
-    description: "A place picker's button (FFButtonWidget): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
+    description: "A place picker's button («button»): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
         name, its size, colour and padding). A tap searches Google's places with the project's Google Maps API keys; the place chosen is the widget's value \
         (a GooglePlace) and its name the button's text.",
     props: &PROPS,
@@ -57,11 +57,11 @@ pub(crate) static ROWS: &[R] = &[
 ];
 
 static PROPS: [PropSpec; 24] = [
-    spec_size_prop!("buttonWidth", "Width", "w", "FFButtonOptions' width: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 200"),
-    spec_size_prop!("buttonHeight", "Height", "h", "FFButtonOptions' height: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 40"),
+    spec_size_prop!("buttonWidth", "Width", "w", "«button_options»' width: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 200"),
+    spec_size_prop!("buttonHeight", "Height", "h", "«button_options»' height: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 40"),
     // Not `color` (the stored one is the text's) nor `elevation`, `radius` (other stored fields).
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the button's colour; null: Primary; \"\": transparent"),
-    spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "FFButtonOptions' elevation; null: 0"),
+    spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "«button_options»' elevation; null: 0"),
     spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null: transparent (#00000000); \"\": transparent"),
     spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 1"),
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the button's corners; null: 8"),
@@ -74,9 +74,9 @@ static PROPS: [PropSpec; 24] = [
     COLOR,
     LINE_HEIGHT,
     LETTER_SPACING,
-    PropSpec { help: "FFButtonOptions' textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "«button_options»' textAlign", ..TEXT_ALIGN },
     SHADOWS,
-    PropSpec { help: "FFButtonOptions' textOverflow", ..OVERFLOW },
+    PropSpec { help: "«button_options»' textOverflow", ..OVERFLOW },
     spec_prop!("maxLines", "Max Lines", PropType::Integer, SpecValue::Number, "max_lines", Some("max_lines"), "the text's lines at most; null, \"\" or below 1: no limit"),
     // Not `icon` nor `iconSize`'s stored field: the stored ones are a Button's.
     spec_prop!("buttonIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "a Material icon's name; \"\": no icon; null: place"),
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::PlacePicker).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PlacePicker).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["buttonWidth"]["bindable"], &props["text"]["default"], &props["maxLines"]["type"]), (&json!("w"), &json!("Select Location"), &json!("integer")));
@@ -346,7 +346,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).info), elevation:"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
-        let schema = crate::widgets::schema(Kind::PlacePicker).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PlacePicker).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert!(["italic", "underline", "lineThrough"].iter().all(|k| !props.contains_key(*k)), "{props:?}");
         let names = crate::widgets::agent_names(Kind::PlacePicker);

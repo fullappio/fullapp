@@ -211,14 +211,14 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::Switch).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Switch).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["activeColor"]["default"], json!("Primary"));
         assert_eq!(props["inactiveThumbColor"]["bindable"], json!("inactive_thumb"));
         assert_eq!(props["platformType"]["default"], json!("adaptive"));
         assert_eq!(props["disabledInactiveThumbColor"]["default"], serde_json::Value::Null);
-        let schema = crate::widgets::schema(Kind::SwitchListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SwitchListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LIST_TILE.props.len());
         assert_eq!(props["activeThumbColor"]["default"], json!("Alternate"));

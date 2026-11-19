@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &["spec.outer_padding"],
-    description: "A button with a text and an optional icon (FlutterFlow's FFButtonWidget and its FFButtonOptions); its On Tap actions run on onPressed.",
+    description: "A button with a text and an optional icon (FlutterFlow's «button» and its «button_options»); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -58,7 +58,7 @@ static PROPS: [PropSpec; 35] = [
     LETTER_SPACING,
     LINE_HEIGHT,
     SHADOWS,
-    PropSpec { help: "the button's text (FFButtonOptions' textOverflow)", ..OVERFLOW },
+    PropSpec { help: "the button's text («button_options»' textOverflow)", ..OVERFLOW },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon name, \"fa:<name>\" for Font Awesome, or empty for no icon", binding: Some("icon"), fields: &["icon"],
         get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
@@ -75,7 +75,7 @@ static PROPS: [PropSpec; 35] = [
     PropSpec { name: "iconPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around the icon: [start, top, end, bottom]", binding: None, fields: &["button.icon_padding"],
         get: |p| json!(p.button().icon_padding), set: |p, v| { p.button_mut().icon_padding = from("iconPadding", v)?; Ok(()) } },
     // Not `color`: the stored `color` is the text's.
-    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour (FFButtonOptions' color)", binding: Some("fill"), fields: &["fill"],
+    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour («button_options»' color)", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
@@ -86,7 +86,7 @@ static PROPS: [PropSpec; 35] = [
     BORDER_RADIUS,
     // Not `padding`: on other widgets the stored `padding` is the space around them. A Button's stored `padding` is
     // this one, inside the button; the padding around it is spec "outer_padding".
-    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "FFButtonOptions' padding, around the text inside the button: [start, top, end, bottom]", binding: None, fields: &["padding"],
+    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "«button_options»' padding, around the text inside the button: [start, top, end, bottom]", binding: None, fields: &["padding"],
         get: |p| json!(p.padding), set: |p, v| { p.padding = from("buttonPadding", v)?; Ok(()) } },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["button.show_loading"],
         get: |p| json!(p.button().show_loading), set: |p, v| { p.button_mut().show_loading = from("showLoadingIndicator", v)?; Ok(()) } },
@@ -450,7 +450,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree.node_mut(button).origin.flutter = if p.icon().is_empty() { "ElevatedButton" } else { "ElevatedButton.icon" };
     let width = cx.dimension(p, "width", p.width_mode, p.width);
     let sized = compose::sized_box(&mut cx.tree, width, Some(p.height as f64), Some(button));
-    cx.tree.node_mut(sized).origin.flutter = "FFButtonWidget";
+    cx.tree.node_mut(sized).origin.flutter = crate::codegen::Names::of(cx.project).button;
     sized
 }
 
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Button).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Button).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["text"]["default"], serde_json::json!("Button"));

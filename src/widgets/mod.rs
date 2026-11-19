@@ -718,8 +718,9 @@ pub fn agent_names(kind: Kind) -> Vec<String> {
     spec(kind).map(|s| s.props.iter().map(|p| p.name.to_string()).collect()).unwrap_or_default()
 }
 
-/// What the agent is told about a kind: its props with type, default, choices and help.
-pub fn schema(kind: Kind) -> Option<Value> {
+/// What the agent is told about a kind: its props with type, default, choices and help. The description and the
+/// helps name the exported code with tokens (crate::codegen::Names::apply), said here in the project's names.
+pub fn schema(names: &crate::codegen::Names, kind: Kind) -> Option<Value> {
     let spec = spec(kind)?;
     let fresh = template(kind);
     let props: Map<String, Value> = spec
@@ -738,12 +739,12 @@ pub fn schema(kind: Kind) -> Option<Value> {
             let mut o = json!({ "type": ty, "label": p.label, "default": (p.get)(&fresh.props) });
             if let PropType::Choice(c) = p.ty { o["choices"] = json!(c); }
             if p.optional { o["nullable"] = json!(true); }
-            if !p.help.is_empty() { o["help"] = json!(p.help); }
+            if !p.help.is_empty() { o["help"] = json!(names.apply(p.help)); }
             if let Some(b) = p.binding { o["bindable"] = json!(b); }
             (p.name.to_string(), o)
         })
         .collect();
-    Some(json!({ "kind": format!("{:?}", spec.kind), "description": spec.description, "props": props,
+    Some(json!({ "kind": format!("{:?}", spec.kind), "description": names.apply(spec.description), "props": props,
         "colors": "a theme colour name (\"Primary\", \"Primary Text\"…), \"#RRGGBB\" or \"#AARRGGBB\", or null",
         "common": "padding, alignment, visibility and the other props every widget has keep their stored names (see get_page)" }))
 }

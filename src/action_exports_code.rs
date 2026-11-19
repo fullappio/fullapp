@@ -207,7 +207,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
     // In lib/actions/action_blocks.dart there is no page state.
     let block = g.in_action_block;
     let set_state = |body: &str| if block { body.to_string() } else { format!("safeSetState(() {{ {body} }});") };
-    let page_route = |k: &str| p.page(c.get(k).parse().unwrap_or(0)).map(|x| format!("{}Widget.routeName", pascal(&x.name)));
+    let page_route = |k: &str| p.page(c.get(k).parse().unwrap_or(0)).map(|x| format!("{}.routeName", g.names.page_class(&x.name)));
     Some(match c.kind.as_str() {
         // The Firestore backend calls (pool 0x6b5b8…0x6b5e8): XRecord.collection.doc(), set(createXRecordData(…)),
         // getDocumentFromData; update(…) and delete() on the document's reference.
@@ -409,7 +409,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         // The Color Picker generator (pool 0x6b948…0x6b9b8): showFFColorPicker with the theme's colours.
         "color_picker" => {
             let initial = crate::custom::value_dart(c.get("initial"), &param("initial", "Color", false), p);
-            vec![format!("final {out} = await {show_color_picker}(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: {theme}.of(context).primaryText, secondaryTextColor: {theme}.of(context).secondaryText, backgroundColor: {theme}.of(context).secondaryBackground, primaryButtonBackgroundColor: {theme}.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);", show_color_picker = g.names.show_color_picker, theme = g.names.theme)]
+            vec![format!("final {out} = await showFFColorPicker(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: {theme}.of(context).primaryText, secondaryTextColor: {theme}.of(context).secondaryText, backgroundColor: {theme}.of(context).secondaryBackground, primaryButtonBackgroundColor: {theme}.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);", theme = g.names.theme)]
         }
         // Start Walkthrough (pool 0x69ce8…0x69d18): createPageWalkthrough, then show; Next and Skip on its controller.
         "walkthrough" => {

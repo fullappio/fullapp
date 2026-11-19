@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A round-cornered button showing an icon (FlutterFlowIconButton); its On Tap actions run on onPressed.",
+    description: "A round-cornered button showing an icon («icon_button»); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -161,7 +161,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let side = (*p.border_color() != ColorRef::None).then(|| BorderSide::solid(if p.border_width() > 0.0 { p.border_width() as f64 } else { 1.0 }, cx.color(p.border_color())));
     let fill = if *p.fill() == ColorRef::None { 0 } else { cx.color(p.fill()) };
     let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius() as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
-    cx.tree.node_mut(b).origin.flutter = "FlutterFlowIconButton";
+    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::of(cx.project).icon_button;
     b
 }
 
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::IconButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::IconButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["buttonSize"]["default"], serde_json::json!(40.0));

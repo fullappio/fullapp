@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A dropdown menu of options (FlutterFlowDropDown) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "A dropdown menu of options («drop_down») whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::DropDown).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DropDown).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));

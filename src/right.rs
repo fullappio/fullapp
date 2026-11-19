@@ -160,7 +160,8 @@ fn page_header(app: &mut FlowApp, ui: &mut Ui) {
     }
     if open == 3 {
         card(ui, |ui| {
-            ui.label(RichText::new("import 'package:flutter/material.dart';\nimport '/flutter_flow/flutter_flow_theme.dart';").monospace().size(11.0).color(MUTED));
+            let n = crate::codegen::Names::of(&app.project);
+            ui.label(RichText::new(format!("import 'package:flutter/material.dart';\nimport '{}';", n.support_import(n.theme_file))).monospace().size(11.0).color(MUTED));
         });
     }
     ui.data_mut(|d| d.insert_temp(id, open));

@@ -1309,8 +1309,8 @@ pub fn project_diff(a: &crate::model::Project, b: &crate::model::Project) -> Str
 /// Instructions for the agents, written next to the code once: AGENTS.md for every agent and, for Claude Code,
 /// CLAUDE.md plus a check after each edit ("Made for Claude Code; other agents get the same files and AGENTS.md,
 /// without the automatic check after each edit.", 0x3dd9650).
-pub fn write_agent_files(dir: &Path, project_name: &str) -> Vec<String> {
-    write_agent_files_for(dir, project_name, None)
+pub fn write_agent_files(dir: &Path, names: &crate::codegen::Names, project_name: &str) -> Vec<String> {
+    write_agent_files_for(dir, names, project_name, None)
 }
 
 /// The instructions as written before pages and components were Dart files: a file still holding them (with the
@@ -1357,7 +1357,7 @@ fn replace_block(old: &str, block: &str) -> Option<String> {
 }
 
 /// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
-pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
+pub fn write_agent_files_for(dir: &Path, names: &crate::codegen::Names, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
     let mut written = vec![];
     let sdk = match flutter {
         Some((root, v)) => format!("- Use Flutter {v}, the SDK FlowCraft's Local Run uses: {}/bin/flutter. It is first on PATH here, so plain\n  `flutter` and `dart` are that one. Don't look for or use another Flutter.\n", root.display()),
@@ -1402,14 +1402,15 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
   problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
 - Don't write screens as Flutter code under lib/ and don't edit generated files (lib/main.dart, lib/pages/,\n\
-  lib/app_state.dart, lib/flutter_flow/, pubspec.yaml): they're rewritten from the builder's project. Only logic the\n\
+  lib/app_state.dart, lib/{support_dir}/, pubspec.yaml): they're rewritten from the builder's project. Only logic the\n\
   builder can't express goes in new files under lib/custom_code/; say so to the person.\n\n{sdk}\
 - The code is refreshed from the builder before each message, so it matches what the person sees there.\n\
 - Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
 - Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
 - For builder-only edits, use the checks above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
 - FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .flowcraft/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
-- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
+- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n",
+        support_dir = names.support_dir,
     );
     // FlowCraft's part of the file, between two lines it finds again: rewritten before each message, the person's
     // own lines around it kept.
@@ -1588,7 +1589,7 @@ pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option
         TurnExport { files, kept, changed, first }
     });
     let project_hash = write_project_file(dir, project).ok_or(format!("Couldn't write {PROJECT_FILE} for the agent"))?;
-    let written = write_agent_files_for(dir, &project.name, flutter);
+    let written = write_agent_files_for(dir, crate::codegen::Names::of(project), &project.name, flutter);
     Ok(Prepared { export, project_hash, written })
 }
 
@@ -2875,7 +2876,7 @@ mod tests {
         let previous = agents_before_dart("Demo", &exe, "", &crate::widgets::described_kinds());
         std::fs::write(dir.join("AGENTS.md"), format!("{previous}\nKeep French labels.\n")).unwrap();
         std::fs::write(dir.join("CLAUDE.md"), format!("{previous}\nSee also AGENTS.md.\n")).unwrap();
-        let written = write_agent_files(&dir, "Demo");
+        let written = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
         assert!(written.contains(&"AGENTS.md".to_string()) && written.contains(&"CLAUDE.md".to_string()), "{written:?}");
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.starts_with(AGENTS_START) && agents.ends_with(&format!("{AGENTS_END}\n\nKeep French labels.\n")), "{agents}");
@@ -2885,10 +2886,10 @@ mod tests {
         for name in ["CLAUDE.md", "GEMINI.md"] {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
         }
-        assert!(write_agent_files(&dir, "Demo").is_empty());
+        assert!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo").is_empty());
         // Notes before FlowCraft's part stay too when the part is rewritten.
         std::fs::write(dir.join("AGENTS.md"), format!("My notes first.\n{}", agents.replace("apply your edits before you finish", "old words"))).unwrap();
-        assert_eq!(write_agent_files(&dir, "Demo"), ["AGENTS.md"]);
+        assert_eq!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo"), ["AGENTS.md"]);
         assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), format!("My notes first.\n{agents}"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2904,24 +2905,24 @@ mod tests {
             }
         }
         let _ = std::fs::remove_file(dir.join("GEMINI.md"));
-        let first = write_agent_files(&dir, "Demo");
+        let first = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
         assert!(dir.join("GEMINI.md").exists());
-        let again = write_agent_files(&dir, "Demo");
+        let again = write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
         assert!(again.is_empty());
         assert!(first.len() <= 5);
         let settings = std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap();
         assert!(settings == "kept" || serde_json::from_str::<serde_json::Value>(&settings).is_ok());
         // the old slow hook is replaced by the allow list
         std::fs::write(dir.join(".claude/settings.json"), "flutter analyze --no-pub lib 2>&1 | tail -n 20").unwrap();
-        write_agent_files(&dir, "Demo");
+        write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
         assert!(std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap().contains("Bash(flutter:*)"));
         let legacy = "# Demo\nThis Flutter app is built in FlowCraft Studio\n- Run the app with `flutter run`.\nProject-specific requirement: keep French labels.\n";
         std::fs::write(dir.join("AGENTS.md"), legacy).unwrap();
-        write_agent_files(&dir, "Demo");
+        write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo");
         let migrated = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(migrated.contains("keep French labels"));
         assert!(!migrated.contains("- Run the app with `flutter run`."));
-        assert!(write_agent_files(&dir, "Demo").is_empty());
+        assert!(write_agent_files(&dir, &crate::codegen::Names::FLUTTERFLOW, "Demo").is_empty());
     }
 }
 

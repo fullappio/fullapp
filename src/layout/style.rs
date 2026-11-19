@@ -182,11 +182,11 @@ pub fn look_span(cx: &BuildCx, look: &crate::model::TextLook, text: String, inhe
     theme_span(cx, &look.style, text, &o, inherit)
 }
 
-/// A colour of the exported Dart: `FlutterFlowTheme.of(context).<name>`, `Color(0xAARRGGBB)`, `Colors.transparent`,
+/// A colour of the exported Dart: `<theme>.of(context).<name>` (crate::codegen::Names::theme), `Color(0xAARRGGBB)`, `Colors.transparent`,
 /// `Colors.white`, `Colors.black`; `None` for anything else (a variable).
 pub fn dart_color(cx: &BuildCx, v: &str) -> Option<u32> {
     let v = v.trim();
-    if let Some(name) = v.strip_prefix("FlutterFlowTheme.of(context).") {
+    if let Some(name) = v.strip_prefix(&format!("{}.of(context).", crate::codegen::Names::of(cx.project).theme)) {
         let c = cx.project.theme.colors.iter().find(|c| crate::codegen::camel(&c.name) == name)?;
         return Some(super::build::argb(if cx.dark { c.dark } else { c.light }));
     }
@@ -233,7 +233,8 @@ pub fn dart_args(s: &str) -> Vec<(String, String)> {
 /// the very style the widget's `code()` writes. An argument from a variable keeps the style's own value.
 pub fn dart_span(cx: &BuildCx, expr: &str, text: String, inherit: Inherited) -> Span {
     let expr = expr.trim();
-    let rest = expr.strip_prefix("FlutterFlowTheme.of(context).").unwrap_or("bodyMedium");
+    let theme = format!("{}.of(context).", crate::codegen::Names::of(cx.project).theme);
+    let rest = expr.strip_prefix(&theme).unwrap_or("bodyMedium");
     let (name, args) = match rest.find(".override(") {
         Some(i) => (&rest[..i], rest[i + ".override(".len()..].strip_suffix(')').unwrap_or("")),
         None => (rest, ""),

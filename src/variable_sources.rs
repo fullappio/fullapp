@@ -210,11 +210,11 @@ pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
 
 /// stateVarCode (0x3ead5c) / internalGenerateStateInfo (0x49bad4): each list value's field,
 /// 0.0 / FFScrollDirection.idle / 0 / [] until the list reports it.
-fn list_value_dart(id: &str, state: &str) -> String {
+fn list_value_dart(names: &crate::codegen::Names, id: &str, state: &str) -> String {
     match state {
         "_ScrollOffset_" => format!("(_ffScrollOffsets['{id}'] ?? 0.0)"),
         "_ScrollMaxExtent_" => format!("(_ffScrollMaxExtents['{id}'] ?? 0.0)"),
-        "_ScrollDirection_" => format!("(_ffScrollDirections['{id}'] ?? FFScrollDirection.idle).name"),
+        "_ScrollDirection_" => format!("(_ffScrollDirections['{id}'] ?? {}.idle).name", names.scroll_direction),
         "_FirstVisibleIndex_" => format!("(_ffFirstVisibleIndexes['{id}'] ?? 0)"),
         "_LastVisibleIndex_" => format!("(_ffLastVisibleIndexes['{id}'] ?? 0)"),
         _ => format!("(_ffVisibleIndexes['{id}'] ?? <int>[])"),
@@ -1020,7 +1020,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         },
         Source::WidgetState if b.name.contains(':') => {
             let (id, state) = b.name.split_once(':').unwrap_or_default();
-            if LIST_VALUES.iter().any(|v| v.1 == state) { list_value_dart(id, state) } else { table_value_dart(id, state) }
+            if LIST_VALUES.iter().any(|v| v.1 == state) { list_value_dart(names, id, state) } else { table_value_dart(id, state) }
         }
         Source::WidgetState => {
             let ty = b.ty.unwrap_or_else(|| node(project, b.name.parse().unwrap_or(0)).map(|n| widget_type(n.kind)).unwrap_or(String));

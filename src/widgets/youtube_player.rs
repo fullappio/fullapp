@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("YouTube Player"),
     packages: &["youtube_player_iframe"],
     stored: &[],
-    description: "A YouTube video (FFYoutubePlayer, over youtube_player_iframe) from its address: muted or not, its controls, the full screen button and related \
+    description: "A YouTube video («youtube_player», over youtube_player_iframe) from its address: muted or not, its controls, the full screen button and related \
         videos. Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules: super::no_rules,
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::YoutubePlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::YoutubePlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["url"]["type"], &props["mute"]["bindable"]), (&json!("string"), &json!("mute")));

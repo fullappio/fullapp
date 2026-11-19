@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("PDF Viewer"),
     packages: &["pdfx", "internet_file"],
     stored: &[],
-    description: "A PDF (FFPdfViewer, over pdfx and internet_file) from a network address or an asset, scrolled vertically or horizontally, a network file through \
+    description: "A PDF («pdf_viewer», over pdfx and internet_file) from a network address or an asset, scrolled vertically or horizontally, a network file through \
         a CORS proxy (the custom one, else FlutterFlow's). Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules: super::no_rules,
@@ -99,7 +99,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::PdfViewer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PdfViewer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["label"], &props["proxyUrl"]["bindable"]), (&json!("PDF Source"), &json!("proxy_url")));

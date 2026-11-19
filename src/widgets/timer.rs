@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A countdown or a count up shown as text (FlutterFlowTimer), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
+    description: "A countdown or a count up shown as text («timer»), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -53,8 +53,8 @@ static PROPS: [PropSpec; 18] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "FlutterFlowTimer's textAlign", ..TEXT_ALIGN },
-    PropSpec { help: "FlutterFlowTimer's overflow", ..OVERFLOW },
+    PropSpec { help: "«timer»'s textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "«timer»'s overflow", ..OVERFLOW },
     SHADOWS,
 ];
 
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Timer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Timer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialTime"]["default"], json!(60000.0));

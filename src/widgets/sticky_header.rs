@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::StickyHeader).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::StickyHeader).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["overlapHeaders"]["default"], &props["overlapHeaders"]["bindable"]), (&Value::Null, &json!("overlap")));

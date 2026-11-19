@@ -35,7 +35,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &["data_table_2"],
     stored: &["options"],
-    description: "A paginated table (FlutterFlowDataTable, data_table_2). Its children are its columns: one DataTableHeader per column (holding the header's widget), then one cell widget per column, repeated on every row; keep as many cells as headers. Its rows come from a list (Generate Dynamic Children; required), each row's item and index named after the dynamic variable. Number of Columns is the number of headers; from a variable with the binding num_columns, the first header and cell are repeated, each reading the Dynamic Column Index (Widget State). Widget State values: Selected Rows, Sort Column Index, Sorted Ascending, Rows Per Page; the Data Table action pages, sorts and sets the rows per page.",
+    description: "A paginated table («data_table», data_table_2). Its children are its columns: one DataTableHeader per column (holding the header's widget), then one cell widget per column, repeated on every row; keep as many cells as headers. Its rows come from a list (Generate Dynamic Children; required), each row's item and index named after the dynamic variable. Number of Columns is the number of headers; from a variable with the binding num_columns, the first header and cell are repeated, each reading the Dynamic Column Index (Widget State). Widget State values: Selected Rows, Sort Column Index, Sorted Ascending, Rows Per Page; the Data Table action pages, sorts and sets the rows per page.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &[],
@@ -135,18 +135,18 @@ macro_rules! table_size {
 }
 
 static PROPS: [PropSpec; 32] = [
-    table_value!("numRows", "Number of Rows (Optional)", PropType::Integer, true, num_rows, "the total number of rows the paginator counts (FlutterFlowDataTable's numRows; null: the list's length)"),
+    table_value!("numRows", "Number of Rows (Optional)", PropType::Integer, true, num_rows, "the total number of rows the paginator counts («data_table»'s numRows; null: the list's length)"),
     table_value!("builderRows", "UI Builder Number of Rows (Optional)", PropType::Integer, false, builder_rows, "the rows the editor draws (4 by default); the exported row count of a table whose rows aren't generated, without numRows"),
     table_value!("builderColumns", "UI Builder Number of Columns (Optional)", PropType::Integer, true, builder_columns, "the columns the editor draws while Number of Columns comes from a variable (null: the variable's value); not exported"),
     table_value!("paginated", "Paginated", PropType::Bool, false, paginated, "whether the table is paginated"),
     // Not `selectable`: the stored field `selectable` is a Text's.
-    table_value!("selectableRows", "Selectable", PropType::Bool, false, selectable, "whether rows are selectable with a checkbox (FlutterFlowDataTable's selectable)"),
+    table_value!("selectableRows", "Selectable", PropType::Bool, false, selectable, "whether rows are selectable with a checkbox («data_table»'s selectable)"),
     table_value!("rebuildOnSelect", "Rebuild Page on Select", PropType::Bool, false, rebuild_on_select, "rebuild the page when a row is selected (the panel shows it while selectableRows is on)"),
     table_value!("hidePaginator", "Hide Paginator", PropType::Bool, false, hide_paginator, "hide the pagination widget at the bottom"),
     table_value!("showFirstLastButtons", "Show First And Last Buttons", PropType::Bool, false, show_first_last, "also show the first and last page buttons"),
     // Not `width` / `height`: the stored fields are the widget's own size.
-    table_size!("tableWidth", "Table Width", table_width, "FlutterFlowDataTable's width: null (unset), a number (px), \"<n>%\" of the screen width or \"infinity\""),
-    table_size!("tableHeight", "Table Height", table_height, "FlutterFlowDataTable's height: null (unset), a number (px), \"<n>%\" of the screen height or \"infinity\""),
+    table_size!("tableWidth", "Table Width", table_width, "«data_table»'s width: null (unset), a number (px), \"<n>%\" of the screen width or \"infinity\""),
+    table_size!("tableHeight", "Table Height", table_height, "«data_table»'s height: null (unset), a number (px), \"<n>%\" of the screen height or \"infinity\""),
     table_size!("minWidth", "Min Width", min_width, "the minimum width (horizontally scrollable beyond it): null (unset), a number (px), \"<n>%\" of the screen width or \"infinity\""),
     table_value!("headingRowHeight", "Header Row Height", PropType::Number, false, heading_row_height, "the header row's height"),
     table_value!("dataRowHeight", "Data Row Height", PropType::Number, false, data_row_height, "each data row's height"),
@@ -1284,7 +1284,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::PaginatedDataTable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PaginatedDataTable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["numRows"]["default"], Value::Null);
@@ -1304,12 +1304,12 @@ mod tests {
         for word in ["DataTableHeader", "num_columns", "Dynamic Column Index", "Generate Dynamic Children", "Selected Rows", "Data Table action"] {
             assert!(description.contains(word), "{word}");
         }
-        let schema = crate::widgets::schema(Kind::DataTableHeader).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DataTableHeader).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::HEADER.props.len());
         assert_eq!((&props["widthMode"]["default"], &props["fixedWidth"]["default"], &props["sortable"]["default"]), (&json!("auto"), &json!(100.0), &json!(false)));
         assert_eq!(props["widthMode"]["choices"], json!(["auto", "fixed", "fill"]));
-        let schema = crate::widgets::schema(Kind::DataTable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DataTable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::DATA_TABLE.props.len());
         assert_eq!(props["columnLabels"]["default"], json!(["Name", "Role", "Status"]));

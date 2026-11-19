@@ -342,12 +342,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::LottieAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::LottieAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LOTTIE.props.len());
         assert_eq!(props["fit"]["choices"].as_array().unwrap().len(), 7);
         assert_eq!((&props["animate"]["default"], &props["animate"]["bindable"]), (&Value::Null, &json!("auto")));
-        let schema = crate::widgets::schema(Kind::RiveAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RiveAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::RIVE.props.len());
         assert_eq!((&props["animations"]["type"], &props["animationType"]["choices"]), (&json!("object"), &json!(["once", "loop"])));

@@ -698,7 +698,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Image).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Image).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["fit"]["default"], json!("cover"));
@@ -709,7 +709,7 @@ mod tests {
         assert_eq!(props["useBlurHash"]["nullable"], json!(true));
         assert_eq!(props["alignment"]["default"], json!("center"));
         assert_eq!(props["hero"]["default"], json!(false));
-        let schema = crate::widgets::schema(Kind::CircleImage).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CircleImage).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::CIRCLE.props.len());
         assert_eq!(props["diameter"]["default"], json!(200.0));

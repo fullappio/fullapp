@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "Radio buttons, one per option (FlutterFlowRadioButton), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "Radio buttons, one per option («radio_button»), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::RadioButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RadioButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!("Option 1"));

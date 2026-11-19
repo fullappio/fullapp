@@ -340,8 +340,9 @@ pub fn expression(p: &Project, text: &str) -> String {
     format!(
         "{localizations}.of(context).getText({}, fallback: {fallback}, variables: {{{}}})",
         dart_string(&key(text)),
-        vars.join(", ")
-    , localizations = n.localizations)
+        vars.join(", "),
+        localizations = n.localizations,
+    )
 }
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {

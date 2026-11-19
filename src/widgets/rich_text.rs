@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::RichText).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichText).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["themeStyle"]["default"], json!("Body Medium"));
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(props["color"]["bindable"], json!("text_color"));
         assert_eq!(props["maxLines"]["bindable"], json!("max_lines"));
         assert_eq!(props["fontFamily"]["default"], json!(""));
-        let schema = crate::widgets::schema(Kind::RichTextSpan).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichTextSpan).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPAN.props.len());
         assert_eq!(props["text"]["default"], json!("Hello World "));

@@ -718,7 +718,7 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, spec, first) in [(Kind::ShaderWrapper, &WRAPPER, "RIPPLE"), (Kind::ShaderFill, &FILL, "GRITTY_GRADIENT")] {
-            let schema = crate::widgets::schema(kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), spec.props.len());
             assert_eq!(props["preset"]["default"], json!(first));
@@ -728,8 +728,8 @@ mod tests {
             assert_eq!((&props["time"]["default"], &props["loop"]["default"], &props["tapCurve"]["default"]), (&json!(0.0), &json!(false), &Value::Null));
             assert!(props.values().all(|p| p.get("bindable").is_none()));
         }
-        assert_eq!(crate::widgets::schema(Kind::ShaderWrapper).unwrap()["props"]["cache"]["default"], Value::Null);
-        assert_eq!(crate::widgets::schema(Kind::ShaderFill).unwrap()["props"]["cache"]["default"], json!(true));
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ShaderWrapper).unwrap()["props"]["cache"]["default"], Value::Null);
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ShaderFill).unwrap()["props"]["cache"]["default"], json!(true));
         // Every preset is offered by its kind.
         assert!(PRESETS.iter().all(|p| if p.fill { FILL_PRESETS.contains(&p.id) } else { WRAP_PRESETS.contains(&p.id) }));
         assert_eq!(WRAP_PRESETS.len() + FILL_PRESETS.len(), PRESETS.len());

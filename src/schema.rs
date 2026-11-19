@@ -1768,8 +1768,9 @@ pub fn agents_file(p: &Project) -> Option<crate::codegen::CodeFile> {
             a.max_tokens,
             a.response_type,
             inputs.join(", "),
-            pre.join(", ")
-        , ai_agent = names.ai_agent));
+            pre.join(", "),
+            ai_agent = names.ai_agent,
+        ));
     }
     t.push_str("};\n");
     Some(crate::codegen::CodeFile { path: "lib/ai_agents/ai_agents.dart".into(), text: t })

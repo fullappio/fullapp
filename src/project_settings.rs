@@ -2007,7 +2007,7 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     }
     if !imports.is_empty() {
         files.push(crate::codegen::CodeFile {
-            path: "lib/flutter_flow/custom_classes.dart".into(),
+            path: format!("lib/{}", crate::codegen::Names::of(p).support("custom_classes.dart")),
             text: imports,
         });
     }

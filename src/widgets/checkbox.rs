@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::Checkbox).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Checkbox).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!(true));
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(props["visualDensity"]["default"], json!("compact"));
         assert_eq!(props["disableOptions"]["bindable"], json!("disabled"));
         assert_eq!(props["disabledCheckColor"]["nullable"], json!(true));
-        let schema = crate::widgets::schema(Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LIST_TILE.props.len());
         assert_eq!(props["title"]["default"], json!("Title"));
@@ -322,7 +322,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("checkboxShape: ").count(), 1, "{code}");
         assert!(code.contains("checkboxShape: const CircleBorder(),\n"), "{code}");
-        let schema = crate::widgets::schema(Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
         assert!(schema["props"].get("checkboxRadius").is_none());
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "checkboxRadius": 2 }) }).is_err());
     }

@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A checkbox for each option (FFCheckboxGroup); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
+    description: "A checkbox for each option («checkbox_group»); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::CheckboxGroup).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxGroup).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));

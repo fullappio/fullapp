@@ -31,7 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &["options"],
-    description: "Tabs above or below their pages: a DefaultTabController holding a Column of the bar (Flutter TabBar for the indicator style, FlutterFlowButtonTabBar for the button and toggleButton styles) and an Expanded TabBarView. Its children alternate a Tab and its page: tab 1, page 1, tab 2, page 2…; each page is a PlaceholderWidget (\"TabBar Page\") whose one child is the page's content. Keep every tab followed by its page (a page alone or a tab in a page's place is an error). The number of tabs is the number of Tab children (DefaultTabController's length). A tab's On Tap actions run when it is tapped (onTap).",
+    description: "Tabs above or below their pages: a DefaultTabController holding a Column of the bar (Flutter TabBar for the indicator style, «button_tab_bar» for the button and toggleButton styles) and an Expanded TabBarView. Its children alternate a Tab and its page: tab 1, page 1, tab 2, page 2…; each page is a PlaceholderWidget (\"TabBar Page\") whose one child is the page's content. Keep every tab followed by its page (a page alone or a tab in a page's place is an error). The number of tabs is the number of Tab children (DefaultTabController's length). A tab's On Tap actions run when it is tapped (onTap).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &[],
@@ -124,7 +124,7 @@ const NOT_EXPORTED_AS_ORIGINAL: &str = "shown in the panel and saved, but not ex
 // Not `padding` / `elevation`: those stored fields are the widget's padding and a shadow.
 static PROPS: [PropSpec; 44] = [
     PropSpec { name: "tabBarStyle", label: "Tab Bar Style", ty: PropType::Choice(&["indicator", "button", "toggleButton"]), optional: false,
-        help: "indicator: Flutter's TabBar with an indicator line; button / toggleButton: FlutterFlowButtonTabBar (useToggleButtonStyle for toggleButton)", binding: None,
+        help: "indicator: Flutter's TabBar with an indicator line; button / toggleButton: «button_tab_bar» (useToggleButtonStyle for toggleButton)", binding: None,
         fields: &["tab_bar.style"],
         get: |p| json!(STYLES.iter().find(|(s, _)| *s == p.tab_bar().style).map_or("indicator", |(_, n)| *n)),
         set: |p, v| {
@@ -174,7 +174,7 @@ static PROPS: [PropSpec; 44] = [
     bar_color!("unselectedBorderColor", "Idle Border Color", idle_border_color, None, "the other tabs' border (button styles; \"Div Border Color\" for toggleButton)"),
     bar_value!("borderWidth", "Border Width", PropType::Number, false, border_width, None, "the buttons' border width (button styles)"),
     bar_value!("borderRadius", "Border Radius", PropType::Number, false, border_radius, None, "the buttons' corner radius (button styles)"),
-    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "FlutterFlowButtonTabBar's elevation (button styles; no row for toggleButton)"),
+    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "«button_tab_bar»'s elevation (button styles; no row for toggleButton)"),
     bar_value!("buttonMargin", "Button Margin", PropType::Object, false, button_margin, None, "[start, top, end, bottom] around each button (button styles; no row for toggleButton)"),
     bar_value!("tabBarMargin", "Tab Bar Margin", PropType::Object, false, padding, None, "the bar's padding, [start, top, end, bottom]; written when not all 0"),
     bar_value!("initialIndex", "Initial Tab Index", PropType::Integer, false, initial_index, Some("initial_tab_index"), "the tab shown first (DefaultTabController's initialIndex), at most the last tab"),
@@ -900,7 +900,7 @@ mod tests {
     /// not exported: TabBarCodeGen writes only labelStyle / unselectedLabelStyle); their help says so.
     #[test]
     fn label_align_and_overflow_say_they_are_not_exported_as_in_the_original() {
-        let schema = crate::widgets::schema(Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
         for name in ["labelTextAlign", "labelOverflow", "unselectedLabelTextAlign", "unselectedLabelOverflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("as in the original") && help.contains("no effect on the tabs"), "{name}: {help}");
@@ -909,7 +909,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["tabBarStyle"]["default"], json!("indicator"));
@@ -937,7 +937,7 @@ mod tests {
         for word in ["Tab", "PlaceholderWidget", "TabBar Page", "FlutterFlowButtonTabBar", "On Tap"] {
             assert!(description.contains(word), "{word}");
         }
-        let schema = crate::widgets::schema(Kind::Tab).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Tab).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::TAB.props.len());
         assert_eq!((&props["text"]["default"], &props["icon"]["default"], &props["iconColor"]["default"]), (&json!("Example Tab"), &json!(""), &Value::Null));

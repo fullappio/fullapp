@@ -46,7 +46,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     }
     // Every component an instance may place (crate::widgets::component_ref).
     for c in &project.components {
-        t.push_str(&crate::widgets::component_ref::import(c));
+        t.push_str(&crate::widgets::component_ref::import(n, c));
     }
     for other in project.pages.iter().filter(|o| o.id != page.id) {
         t.push_str(&format!("import '/{}';\n", n.page_path(&other.name)));
@@ -206,7 +206,7 @@ pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile
     text = text.replace(&marker, &format!("{marker}{state}"));
     let referenced = crate::widgets::support::referenced_components(&c.root);
     let imports = project.components.iter().filter(|other| other.id != c.id && referenced.contains(&other.id))
-        .map(crate::widgets::component_ref::import).collect::<String>();
+        .map(|other| crate::widgets::component_ref::import(n, other)).collect::<String>();
     text.insert_str(0,&imports);
     CodeFile { path: format!("lib/{}", n.component_path(&c.name)), text }
 }

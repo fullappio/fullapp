@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("WebView"),
     packages: &["webview_flutter"],
     stored: &[],
-    description: "A web page from its address, or HTML (FFWebView, over webview_flutter), scrolling forced or not. Width and Height are the widget's stored width / \
+    description: "A web page from its address, or HTML («web_view», over webview_flutter), scrolling forced or not. Width and Height are the widget's stored width / \
         height (no height: 500).",
     props: &PROPS,
     rules: super::no_rules,
@@ -48,7 +48,7 @@ pub(crate) static ROWS: &[R] = &[
 static PROPS: [PropSpec; 6] = [
     spec_prop!("url", "Webview URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the page's address; null: https://flutter.dev"),
     spec_prop!("loadFromHtml", "Load content from HTML", PropType::Bool, SpecValue::Bool, "html_on", None, "shows the html instead of the page; null: off"),
-    spec_prop!("html", "HTML", PropType::Text, SpecValue::Text, "html", Some("html"), "the HTML shown while loadFromHtml is on (FFWebView's html); null: none"),
+    spec_prop!("html", "HTML", PropType::Text, SpecValue::Text, "html", Some("html"), "the HTML shown while loadFromHtml is on («web_view»'s html); null: none"),
     spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "as the original (webviewx_plus urlBypass): on the web, the page comes through a public CORS proxy (api.codetabs.com), so a site that refuses to be framed shows; on mobile, no effect needed; null: off"),
     spec_prop!("verticalScroll", "Force Allow Vertical Scrolling", PropType::Bool, SpecValue::Bool, "vertical", Some("vertical"), "null: off"),
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::WebView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::WebView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["html"]["bindable"], &props["loadFromHtml"]["type"]), (&json!("html"), &json!("boolean")));
@@ -147,7 +147,7 @@ mod tests {
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));"), "{widgets}");
         assert!(widgets.contains("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\n"), "{widgets}");
-        let schema = crate::widgets::schema(Kind::WebView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::WebView).unwrap();
         assert!(schema["props"]["bypassDomainRestrictions"]["help"].as_str().unwrap_or_default().contains("CORS proxy"));
     }
 }
