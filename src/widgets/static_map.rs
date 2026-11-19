@@ -125,7 +125,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let url = format!("https://api.mapbox.com/styles/v1/mapbox/{style_id}/static/{marker}{lng},{lat},{},{},{}/{w}x{h}@2x?access_token={key}",
         number("zoom"), number("rotation"), number("tilt"));
     // The text typed as dart_str writes it, each variable as `${…}`.
-    let text = |s: &str| { let quoted = dart_str(s); quoted[1..quoted.len() - 1].to_string() };
+    let text = |s: &str| { let quoted = dart_str(g.names, s); quoted[1..quoted.len() - 1].to_string() };
     let url = url.split('\u{0}').enumerate().map(|(i, part)| match part.split_once('\u{1}') {
         Some((expr, rest)) if i > 0 => format!("${{{expr}}}{}", text(rest)),
         _ => text(part),
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::StaticMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::StaticMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["mapStyle"]["choices"], &props["apiKey"]["bindable"]), (&json!(["light", "dark", "streets", "outdoors", "satellite"]), &json!("key")));

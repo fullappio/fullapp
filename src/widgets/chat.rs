@@ -33,7 +33,7 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A FlutterFlow group chat page (ChatPage). The chat service (FlutterFlow's group chat on Firebase) isn't exported: the export writes the chat's look, FFChat of the widget's stored height, with sample bubbles in bubbleColor and a message input with hintText (a message sent there joins the bubbles on the device only).",
+    description: "A FlutterFlow group chat page (ChatPage). The chat service (FlutterFlow's group chat on Firebase) isn't exported: the export writes the chat's look, «chat» of the widget's stored height, with sample bubbles in bubbleColor and a message input with hintText (a message sent there joins the bubbles on the device only).",
     props: &CHAT_PROPS,
     rules: super::no_rules,
     panel: &CHAT_PANEL,
@@ -48,7 +48,7 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A chat with an AI agent whose answers can be widgets (GenUI Chat). The agent (Firebase AI Logic) isn't exported: the export writes the chat's look, FFChat(ai: true) of the widget's stored height, with an \"✦ AI assistant\" header, sample bubbles in bubbleColor and a message input with hintText.",
+    description: "A chat with an AI agent whose answers can be widgets (GenUI Chat). The agent (Firebase AI Logic) isn't exported: the export writes the chat's look, «chat»(ai: true) of the widget's stored height, with an \"✦ AI assistant\" header, sample bubbles in bubbleColor and a message input with hintText.",
     props: &CHAT_PROPS,
     rules: super::no_rules,
     panel: &CHAT_PANEL,
@@ -73,9 +73,9 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
 
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.
 static CHAT_PROPS: [PropSpec; 2] = [
-    PropSpec { name: "hintText", label: "Input hint", ty: PropType::Text, optional: false, help: "the hint of the message input (FFChat's hintText)", binding: Some("hint"),
+    PropSpec { name: "hintText", label: "Input hint", ty: PropType::Text, optional: false, help: "the hint of the message input («chat»'s hintText)", binding: Some("hint"),
         fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
-    PropSpec { name: "bubbleColor", label: "Bubble Color", ty: PropType::Color, optional: true, help: "the colour of the user's message bubbles and of the send button (FFChat's bubbleColor); null: none",
+    PropSpec { name: "bubbleColor", label: "Bubble Color", ty: PropType::Color, optional: true, help: "the colour of the user's message bubbles and of the send button («chat»'s bubbleColor); null: none",
         binding: Some("fill"), fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("bubbleColor", v)?; Ok(()) } },
 ];
 
@@ -146,7 +146,7 @@ pub fn gen_ui_chat_code(g: &Gen, n: &Node) -> Call {
 /// `FFChat(…)` on one line: the Input hint and Bubble Color, or their variables, and the stored height.
 fn chat_code(g: &Gen, n: &Node, ai: bool) -> Call {
     let p = &n.props;
-    let c = Call::new("FFChat").one_line();
+    let c = Call::new(g.names.chat).one_line();
     let c = if ai { c.arg("ai", "true") } else { c };
     c.arg("hintText", g.bound_text(p, "hint", p.hint())).arg("bubbleColor", g.bound_color(p, "fill", p.fill())).arg("height", format!("{:.1}", p.height))
 }
@@ -174,7 +174,7 @@ pub fn uses_date_time(project: &Project) -> bool {
 /// variable, `Text(…)` for another variable.
 fn time_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
     match p.bindings.get("chat_time") {
-        Some(b) if date_time(g.project, b) => format!("Text(ffChatTime({}))", b.dart(g.project)),
+        Some(b) if date_time(g.project, b) => format!("Text({chat_time}({}))", b.dart(g.project), chat_time = g.names.chat_time),
         Some(_) => format!("Text({})", g.bound_text(p, "chat_time", "")),
         None => format!("const Text({})", crate::localization::dart_string(time(p))),
     }
@@ -191,7 +191,7 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
     };
     Call::new("ListTile").one_line()
         .arg_call("leading", Call::new("CircleAvatar").arg_call("child", initial))
-        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style("Title Medium")))
+        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style(g.names, "Title Medium")))
         .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", p.label())))
         .arg("trailing", time_code(g, p))
         .arg("tileColor", g.bound_color(p, "fill", p.fill()))
@@ -358,7 +358,7 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
     let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
     let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
-    let title = style::dart_span(cx, &style("Title Medium"), name, style::BODY_LARGE);
+    let title = style::dart_span(cx, &style(crate::codegen::Names::of(cx.project), "Title Medium"), name, style::BODY_LARGE);
     let title = reserved::span_text(cx, title, TextAlign::Start, None);
     let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
     let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);
@@ -391,13 +391,13 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, hint) in [(Kind::ChatPage, "Type message here"), (Kind::GenUIChat, "Ask me anything...")] {
-            let schema = crate::widgets::schema(kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), super::CHAT_PROPS.len());
             assert_eq!((&props["hintText"]["default"], &props["bubbleColor"]["default"]), (&json!(hint), &json!("Primary")));
             assert_eq!((&props["hintText"]["bindable"], &props["bubbleColor"]["bindable"]), (&json!("hint"), &json!("fill")));
         }
-        let schema = crate::widgets::schema(Kind::ChatPreview).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChatPreview).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PREVIEW_PROPS.len());
         assert_eq!((&props["title"]["default"], &props["subtitle"]["default"], &props["tileColor"]["default"]), (&json!("Sam"), &json!("See you tomorrow!"), &json!("Secondary Background")));

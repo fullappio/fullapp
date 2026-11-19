@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A checkbox for each option (FFCheckboxGroup); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
+    description: "A checkbox for each option («checkbox_group»); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -116,8 +116,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(dart_str).collect();
-    let mut c = Call::new("FFCheckboxGroup").one_line()
+    let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(|s| dart_str(g.names, s)).collect();
+    let mut c = Call::new(g.names.checkbox_group).one_line()
         .arg("options", options::options_code(g, p, &options::written(g, p)))
         .arg("initiallySelected", format!("[{}]", initial.join(", ")))
         .arg("disabled", g.spec_on(p, k, "disabled"))
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::CheckboxGroup).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxGroup).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));

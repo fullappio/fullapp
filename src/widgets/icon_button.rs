@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A round-cornered button showing an icon (FlutterFlowIconButton); its On Tap actions run on onPressed.",
+    description: "A round-cornered button showing an icon («icon_button»); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -118,13 +118,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let b = p.button();
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-    let mut c = Call::new("FlutterFlowIconButton")
+    let mut c = Call::new(g.names.icon_button)
         .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
         .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(&b.hover_text_color));
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(g.names, &b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(g.names, &b.hover_text_color));
     match crate::bindings::dart_value(g.project, p, "show_loading") {
         Some(v) => c = c.arg("showLoadingIndicator", v),
         None if p.form().loading => c = c.arg("showLoadingIndicator", "true"),
@@ -161,7 +161,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let side = (*p.border_color() != ColorRef::None).then(|| BorderSide::solid(if p.border_width() > 0.0 { p.border_width() as f64 } else { 1.0 }, cx.color(p.border_color())));
     let fill = if *p.fill() == ColorRef::None { 0 } else { cx.color(p.fill()) };
     let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius() as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
-    cx.tree.node_mut(b).origin.flutter = "FlutterFlowIconButton";
+    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::of(cx.project).icon_button;
     b
 }
 
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::IconButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::IconButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["buttonSize"]["default"], serde_json::json!(40.0));

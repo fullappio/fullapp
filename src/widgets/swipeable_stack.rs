@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("SwipeableStack Properties"),
     packages: &[],
     stored: &[],
-    description: "A stack of cards swiped away one by one (FFSwipeableStack): each child is a card (or cards generated from a list); its height is the stored height.",
+    description: "A stack of cards swiped away one by one («swipeable_stack»): each child is a card (or cards generated from a list); its height is the stored height.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -82,7 +82,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let constant = if p.bindings.contains_key("offset_x") || p.bindings.contains_key("offset_y") { "" } else { "const " };
     let count = crate::bindings::dart_value(g.project, p, "count").map_or_else(|| (ws::num(p, k, "count").round() as i64).max(1).to_string(), |v| format!("({v}).round()"));
     let pad = ws::pad(p, k, "card_pad");
-    let mut c = Call::new("FFSwipeableStack")
+    let mut c = Call::new(g.names.swipeable_stack)
         .inline(format!("height: {:.1}", g.number(p, "height", p.height)))
         .inline(format!("loop: {}", g.spec_on(p, k, "loop")))
         .inline(format!("direction: {}", g.spec_text(p, k, "direction")))
@@ -95,7 +95,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         c = c.inline(format!("cardPadding: {}", crate::codegen::edge(&pad)));
     }
     // The Swipeable Stack actions' controller (actions::controller_fields).
-    c.inline(format!("controller: _ffSwipeableStackControllers['{}'] ??= FFSwipeableStackController()", n.id))
+    c.inline(format!("controller: _ffSwipeableStackControllers['{}'] ??= {swipeable_stack_controller}()", n.id, swipeable_stack_controller = g.names.swipeable_stack_controller))
         .inline("children:")
         .open()
         .children(cards)
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::SwipeableStack).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::SwipeableStack).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["direction"]["choices"], json!(["all", "horizontal", "vertical"]));

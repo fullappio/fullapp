@@ -208,7 +208,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Minimum / Maximum, or their variables, or the older projects' limits.
     let minimum = bound("count_min").or_else(|| f.count_min.or(p.limit().then_some(p.min())).map(|v| (v as i64).to_string()));
     let maximum = bound("count_max").or_else(|| f.count_max.or(p.limit().then_some(p.max())).map(|v| (v as i64).to_string()));
-    let mut counter = Call::new("FlutterFlowCountController").one_line()
+    let mut counter = Call::new(g.names.count_controller).one_line()
         .arg("count", count)
         .arg_callback("updateCount", head, body)
         .arg("stepSize", (p.step().max(1.0) as i64).to_string());
@@ -229,7 +229,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("contentPadding", edge(&f.content_padding));
     // Container Properties (right/strips/counterbutton): the box around the controller, Border Color and Elevation
     // from their variables when they have some.
-    let fill = if *p.fill() == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", p.fill()) };
+    let fill = if *p.fill() == ColorRef::None { color(g.names, &ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", p.fill()) };
     let border = if *p.border_color() == ColorRef::None && !p.bindings.contains_key("border_color") { "Colors.transparent".to_string() } else { g.bound_color(p, "border_color", p.border_color()) };
     let shadow = match crate::bindings::dart_value(g.project, p, "elevation") {
         Some(_) => {
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::CountController).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CountController).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["count"]["default"], json!(0.0));

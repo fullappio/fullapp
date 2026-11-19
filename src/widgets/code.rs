@@ -5,8 +5,8 @@ use crate::codegen::*;
 use crate::model::*;
 
 /// A TextLook's style expression alone (chip labels).
-pub(crate) fn text_look_style(look: &crate::model::TextLook) -> String {
-    let full = text_look_widget("''", look);
+pub(crate) fn text_look_style(n: &Names, look: &crate::model::TextLook) -> String {
+    let full = text_look_widget(n, "''", look);
     let inner = &full["Text('', style: ".len()..full.len() - 1];
     // Drop the Text's own arguments that follow the style.
     let mut depth = 0i32;
@@ -17,9 +17,9 @@ pub(crate) fn text_look_style(look: &crate::model::TextLook) -> String {
 }
 
 /// A Text with a full TextLook (the list tiles' Title and Subtitle).
-fn text_look_widget(text: &str, look: &crate::model::TextLook) -> String {
+fn text_look_widget(n: &Names, text: &str, look: &crate::model::TextLook) -> String {
     let mut extra = String::new();
-    if look.color != ColorRef::None { extra.push_str(&format!("color: {}, ", color(&look.color))); }
+    if look.color != ColorRef::None { extra.push_str(&format!("color: {}, ", color(n, &look.color))); }
     if look.size > 0.0 { extra.push_str(&format!("fontSize: {:.1}, ", look.size)); }
     if look.weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", look.weight)); }
     if !look.family.is_empty() && !matches!(look.family.as_str(), "Primary Family" | "Secondary Family") { extra.push_str(&format!("fontFamily: '{}', ", look.family.replace('\'', ""))); }
@@ -36,7 +36,7 @@ fn text_look_widget(text: &str, look: &crate::model::TextLook) -> String {
         let shadows: Vec<String> = look.shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
     }
-    let style = if extra.is_empty() { style(&look.style) } else { format!("{}.override({})", style(&look.style), extra.trim_end_matches(", ")) };
+    let style = if extra.is_empty() { style(n, &look.style) } else { format!("{}.override({})", style(n, &look.style), extra.trim_end_matches(", ")) };
     let mut rest = String::new();
     match look.align {
         TextAlignment::Center => rest.push_str(", textAlign: TextAlign.center"),
@@ -131,10 +131,10 @@ impl Gen<'_> {
         if values[2].is_some() { look.line_height = 0.0; }
         if values[3].is_some() { look.letter_spacing = 0.0; }
         let look = &look;
-        let base = text_look_widget(text, look);
+        let base = text_look_widget(self.names, text, look);
         if extra.is_empty() { return base; }
         // Bound values join the style's override (or start one).
-        let style = style(&look.style);
+        let style = style(self.names, &look.style);
         if let Some(at) = base.find(&format!("{style}.override(")) {
             let open = at + style.len() + ".override(".len();
             format!("{}{}, {}", &base[..open], extra.join(", "), &base[open..])
@@ -149,7 +149,7 @@ impl Gen<'_> {
         // A colour row set from a variable (its ⚙ in the panel) exports the variable.
         if let Some(v) = crate::bindings::dart_value(self.project, p, key) { return Some(v); }
         let c = crate::widget_specs::color(p, kind, key);
-        (c != ColorRef::None).then(|| color(&c))
+        (c != ColorRef::None).then(|| color(self.names, &c))
     }
 
     /// A switch row of a widget's table, or the variable set on it.
@@ -159,7 +159,7 @@ impl Gen<'_> {
 
     /// A text row of a widget's table as a Dart string, or the variable set on it.
     pub(crate) fn spec_text(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
-        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(&crate::widget_specs::text(p, kind, key)))
+        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(self.names, &crate::widget_specs::text(p, kind, key)))
     }
 
     /// A short custom style (Theme Text Style, Font Size, Text Color) kept under `prefix` in the spec.
@@ -171,7 +171,7 @@ impl Gen<'_> {
         if p.bindings.contains_key(&size_key) { extra.push(format!("fontSize: {}", self.number(p, &size_key, 0.0))); }
         else if let Some(size) = ws::opt(p, kind, &size_key) { extra.push(format!("fontSize: {size:.1}")); }
         if let Some(c) = self.spec_color(p, kind, &format!("{prefix}.color")) { extra.push(format!("color: {c}")); }
-        let base = style(&ws::text(p, kind, &format!("{prefix}.style")));
+        let base = style(self.names, &ws::text(p, kind, &format!("{prefix}.style")));
         if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
     }
 
@@ -197,6 +197,6 @@ impl Gen<'_> {
             let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
             extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
         }
-        if extra.is_empty() { style(base) } else { format!("{}.override({})", style(base), extra.trim_end_matches(", ")) }
+        if extra.is_empty() { style(self.names, base) } else { format!("{}.override({})", style(self.names, base), extra.trim_end_matches(", ")) }
     }
 }

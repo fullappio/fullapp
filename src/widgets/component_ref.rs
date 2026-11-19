@@ -5,7 +5,7 @@
 //! PlaceholderWidget child, crate::extra::sync_child_slots), or `const SizedBox.shrink()`. Every page file imports
 //! every component (`import`), a component file those its tree places (codegen::component_file).
 //!
-//! The component being generated (`codegen::current_component`, which Execute Callback reads) belongs to the
+//! The component being generated (`codegen::Gen::component`, which Execute Callback reads) belongs to the
 //! component's own file, not to its instances: it stays in crate::codegen (page.rs).
 //!
 //! The widget filling a slot is written at the instance's depth; an Action parameter is connected to a trigger whose flow
@@ -15,7 +15,7 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::codegen::{camel, list_literal, pascal, snake, state_literal, Gen};
+use crate::codegen::{camel, list_literal, state_literal, Gen};
 use crate::dart::Call;
 use crate::model::{Component, Kind, Node, Project, WidgetProps, VarType};
 use egui::{RichText, Ui};
@@ -156,7 +156,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let project = g.project;
     let parameters = project.component(p.component()).map(|c| c.root.inspector.component_parameters.clone()).unwrap_or_default();
     let callbacks = parameters.iter().any(|v| v.ty == VarType::Action && action_trigger(n, v).is_some());
-    let mut call = Call::new(&format!("{}Widget", pascal(&name)));
+    let mut call = Call::new(&g.names.component_class(&name));
     if !callbacks { call = call.one_line(); }
     for v in &parameters {
         if v.ty == VarType::Action {
@@ -223,8 +223,8 @@ pub(crate) fn default_args(component: &Component) -> String {
 }
 
 /// The import of a component's file from a page or another component.
-pub fn import(component: &Component) -> String {
-    format!("import '/components/{}_widget.dart';\n", snake(&component.name))
+pub fn import(names: &crate::codegen::Names, component: &Component) -> String {
+    format!("import '/{}';\n", names.component_path(&component.name))
 }
 
 /// A component instance whose component was deleted. `project_issues` checks it at its place (after the missing
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::ComponentRef).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ComponentRef).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::PROPS.len());
         assert_eq!((&props["component"]["default"], &props["parameters"]["default"], &props["parameters"]["type"]), (&json!(0), &json!({}), &json!("object")));

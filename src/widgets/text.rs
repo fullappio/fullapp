@@ -321,7 +321,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c = c.arg("minFontSize", format!("{min:.1}"));
     }
     if let Some(gradient) = p.text_gradient() {
-        c = c.arg("colors", format!("[{}]", gradient.colors.iter().map(color).collect::<Vec<_>>().join(",")));
+        c = c.arg("colors", format!("[{}]", gradient.colors.iter().map(|c| color(g.names, c)).collect::<Vec<_>>().join(",")));
         c = c.arg_if(!gradient.radial, "gradientDirection", || gradient.direction.dart().to_string());
         c = c.arg("gradientType", if gradient.radial { "GradientType.radial" } else { "GradientType.linear" });
         // The radius as Dart prints the double (0x41c8b0).
@@ -435,7 +435,7 @@ pub(crate) fn text_style(g: &Gen, n: &Node) -> String {
         let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push(format!("shadows: [{}]", shadows.join(", ")));
     }
-    if extra.is_empty() { style(p.style()) } else { format!("{}.override({})", style(p.style()), extra.join(", ")) }
+    if extra.is_empty() { style(g.names, p.style()) } else { format!("{}.override({})", style(g.names, p.style()), extra.join(", ")) }
 }
 
 #[cfg(test)]
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Text).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Text).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["textAlign"]["choices"], serde_json::json!(["start", "center", "end", "justify"]));

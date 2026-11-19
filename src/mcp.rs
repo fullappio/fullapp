@@ -235,7 +235,7 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
                 let topic = crate::dsl::formats::topic(s(a, "kind")).map(|_| format!(": get_formats(topic: \"{}\") describes it", s(a, "kind").trim().to_lowercase())).unwrap_or_default();
                 format!("unknown widget kind {}{topic}. Actions, bindings, generated children, page and component fields aren't widgets: see get_formats.", s(a, "kind"))
             })?;
-            return crate::widgets::schema(kind)
+            return crate::widgets::schema(crate::codegen::Names::of(&p), kind)
                 .map(|schema| serde_json::to_string_pretty(&schema).unwrap_or_default())
                 .ok_or(format!("{kind:?} isn't described in the registry yet: its props are the stored fields get_page shows"));
         }

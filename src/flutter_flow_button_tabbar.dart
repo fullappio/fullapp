@@ -6,9 +6,9 @@ const double _kTextAndIconTabHeight = 72.0;
 
 /// Tabs drawn as buttons: the "Button" and "Toggle Button" Tab Bar styles. It takes the
 /// same arguments as the tab bar FlutterFlow exports, written for this export.
-class FlutterFlowButtonTabBar extends StatefulWidget
+class «button_tab_bar» extends StatefulWidget
     implements PreferredSizeWidget {
-  const FlutterFlowButtonTabBar({
+  const «button_tab_bar»({
     super.key,
     required this.tabs,
     this.controller,
@@ -59,10 +59,10 @@ class FlutterFlowButtonTabBar extends StatefulWidget
       (_tall ? _kTextAndIconTabHeight : _kTabHeight) + padding.vertical);
 
   @override
-  State<FlutterFlowButtonTabBar> createState() => _FlutterFlowButtonTabBarState();
+  State<«button_tab_bar»> createState() => _«button_tab_bar»State();
 }
 
-class _FlutterFlowButtonTabBarState extends State<FlutterFlowButtonTabBar> {
+class _«button_tab_bar»State extends State<«button_tab_bar»> {
   TabController? _controller;
 
   @override
@@ -72,7 +72,7 @@ class _FlutterFlowButtonTabBarState extends State<FlutterFlowButtonTabBar> {
   }
 
   @override
-  void didUpdateWidget(covariant FlutterFlowButtonTabBar oldWidget) {
+  void didUpdateWidget(covariant «button_tab_bar» oldWidget) {
     super.didUpdateWidget(oldWidget);
     _attach();
   }

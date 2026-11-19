@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::ConditionalBuilder).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ConditionalBuilder).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["condition"]["default"], &props["elseIfConditions"]["default"], &props["shownBranch"]["default"]), (&json!(""), &Value::Null, &Value::Null));

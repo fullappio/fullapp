@@ -31,7 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &["options"],
-    description: "Tabs above or below their pages: a DefaultTabController holding a Column of the bar (Flutter TabBar for the indicator style, FlutterFlowButtonTabBar for the button and toggleButton styles) and an Expanded TabBarView. Its children alternate a Tab and its page: tab 1, page 1, tab 2, page 2…; each page is a PlaceholderWidget (\"TabBar Page\") whose one child is the page's content. Keep every tab followed by its page (a page alone or a tab in a page's place is an error). The number of tabs is the number of Tab children (DefaultTabController's length). A tab's On Tap actions run when it is tapped (onTap).",
+    description: "Tabs above or below their pages: a DefaultTabController holding a Column of the bar (Flutter TabBar for the indicator style, «button_tab_bar» for the button and toggleButton styles) and an Expanded TabBarView. Its children alternate a Tab and its page: tab 1, page 1, tab 2, page 2…; each page is a PlaceholderWidget (\"TabBar Page\") whose one child is the page's content. Keep every tab followed by its page (a page alone or a tab in a page's place is an error). The number of tabs is the number of Tab children (DefaultTabController's length). A tab's On Tap actions run when it is tapped (onTap).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &[],
@@ -124,7 +124,7 @@ const NOT_EXPORTED_AS_ORIGINAL: &str = "shown in the panel and saved, but not ex
 // Not `padding` / `elevation`: those stored fields are the widget's padding and a shadow.
 static PROPS: [PropSpec; 44] = [
     PropSpec { name: "tabBarStyle", label: "Tab Bar Style", ty: PropType::Choice(&["indicator", "button", "toggleButton"]), optional: false,
-        help: "indicator: Flutter's TabBar with an indicator line; button / toggleButton: FlutterFlowButtonTabBar (useToggleButtonStyle for toggleButton)", binding: None,
+        help: "indicator: Flutter's TabBar with an indicator line; button / toggleButton: «button_tab_bar» (useToggleButtonStyle for toggleButton)", binding: None,
         fields: &["tab_bar.style"],
         get: |p| json!(STYLES.iter().find(|(s, _)| *s == p.tab_bar().style).map_or("indicator", |(_, n)| *n)),
         set: |p, v| {
@@ -174,7 +174,7 @@ static PROPS: [PropSpec; 44] = [
     bar_color!("unselectedBorderColor", "Idle Border Color", idle_border_color, None, "the other tabs' border (button styles; \"Div Border Color\" for toggleButton)"),
     bar_value!("borderWidth", "Border Width", PropType::Number, false, border_width, None, "the buttons' border width (button styles)"),
     bar_value!("borderRadius", "Border Radius", PropType::Number, false, border_radius, None, "the buttons' corner radius (button styles)"),
-    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "FlutterFlowButtonTabBar's elevation (button styles; no row for toggleButton)"),
+    bar_value!("buttonElevation", "Elevation", PropType::Number, false, elevation, None, "«button_tab_bar»'s elevation (button styles; no row for toggleButton)"),
     bar_value!("buttonMargin", "Button Margin", PropType::Object, false, button_margin, None, "[start, top, end, bottom] around each button (button styles; no row for toggleButton)"),
     bar_value!("tabBarMargin", "Tab Bar Margin", PropType::Object, false, padding, None, "the bar's padding, [start, top, end, bottom]; written when not all 0"),
     bar_value!("initialIndex", "Initial Tab Index", PropType::Integer, false, initial_index, Some("initial_tab_index"), "the tab shown first (DefaultTabController's initialIndex), at most the last tab"),
@@ -560,7 +560,7 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
 
 /// The support file's import, which a page or component with a bar in the button styles needs
 /// (TabBarCodeGen.requiredImportsInternal 0x40a5cc).
-pub const BUTTON_TAB_BAR_IMPORT: &str = "/flutter_flow/flutter_flow_button_tabbar.dart";
+pub const BUTTON_TAB_BAR_IMPORT: &str = "/«support_dir»/«button_tab_bar_file»";
 
 /// Whether a tree holds a TabBar drawn as buttons, which needs flutter_flow_button_tabbar.dart.
 pub fn uses_button_tab_bar(root: &Node) -> bool {
@@ -617,7 +617,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg("length", tabs.len().to_string())
         .arg("initialIndex", initial)
         // A TabBar the Tab Bar action moves: its Column's key, under the DefaultTabController (crate::action_exports).
-        .arg_call("child", Call::new("Column").arg_if(crate::action_exports::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("ffTabKey('{}')", n.id)).arg_list("children", children))
+        .arg_call("child", Call::new("Column").arg_if(crate::action_exports::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("{tab_key}('{}')", n.id, tab_key = g.names.tab_key)).arg_list("children", children))
 }
 
 /// The bar for a call written at `ind`: `Align(alignment: Alignment(x, 0), child: TabBar(…))`, or a
@@ -629,7 +629,7 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t = p.tab_bar();
     let (tabs, _) = crate::model::tab_bar_parts(n);
     let button = t.style != TabBarStyle::Indicator;
-    let mut c = Call::new(if button { "FlutterFlowButtonTabBar" } else { "TabBar" })
+    let mut c = Call::new(if button { g.names.button_tab_bar } else { "TabBar" })
         .arg_if(button, "useToggleButtonStyle", || (t.style == TabBarStyle::ToggleButton).to_string())
         // round18/tabbar-code.dart, round19/code/TabBar-button.dart: isScrollable only when on.
         .arg_if(t.scrollable, "isScrollable", || "true".into())
@@ -649,10 +649,10 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c = c.arg("unselectedLabelStyle", unselected);
     if button {
         c = c
-            .arg("backgroundColor", color(&t.fill_color))
-            .arg("unselectedBackgroundColor", color(&t.idle_fill_color))
-            .arg("borderColor", color(&t.border_color))
-            .arg("unselectedBorderColor", color(&t.idle_border_color))
+            .arg("backgroundColor", color(g.names, &t.fill_color))
+            .arg("unselectedBackgroundColor", color(g.names, &t.idle_fill_color))
+            .arg("borderColor", color(g.names, &t.border_color))
+            .arg("unselectedBorderColor", color(g.names, &t.idle_border_color))
             .arg("borderWidth", format!("{:.1}", t.border_width))
             .arg("borderRadius", format!("{:.1}", t.border_radius))
             .arg("elevation", format!("{:.1}", t.elevation))
@@ -699,7 +699,7 @@ fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
         let shadows: Vec<String> = t.unselected_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
     }
-    if extra.is_empty() { style(&t.unselected_style) } else { format!("{}.override({})", style(&t.unselected_style), extra.trim_end_matches(", ")) }
+    if extra.is_empty() { style(g.names, &t.unselected_style) } else { format!("{}.override({})", style(g.names, &t.unselected_style), extra.trim_end_matches(", ")) }
 }
 
 /// TabCodeGen.internalGenerateCode (0x47a544): `Tab(text, icon, iconMargin)`, or with "Align Horizontally" a centred
@@ -708,7 +708,7 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
     let p = &tab.props;
     let text = g.bound_text(p, "text", p.text());
     let icon = (!p.icon().is_empty()).then(|| {
-        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
+        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(g.names, p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
     });
     let margin = (p.padding != [0.0; 4]).then(|| edge(&p.padding));
     match icon {
@@ -900,7 +900,7 @@ mod tests {
     /// not exported: TabBarCodeGen writes only labelStyle / unselectedLabelStyle); their help says so.
     #[test]
     fn label_align_and_overflow_say_they_are_not_exported_as_in_the_original() {
-        let schema = crate::widgets::schema(Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
         for name in ["labelTextAlign", "labelOverflow", "unselectedLabelTextAlign", "unselectedLabelOverflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("as in the original") && help.contains("no effect on the tabs"), "{name}: {help}");
@@ -909,7 +909,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::TabBar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TabBar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["tabBarStyle"]["default"], json!("indicator"));
@@ -937,7 +937,7 @@ mod tests {
         for word in ["Tab", "PlaceholderWidget", "TabBar Page", "FlutterFlowButtonTabBar", "On Tap"] {
             assert!(description.contains(word), "{word}");
         }
-        let schema = crate::widgets::schema(Kind::Tab).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Tab).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::TAB.props.len());
         assert_eq!((&props["text"]["default"], &props["icon"]["default"], &props["iconColor"]["default"]), (&json!("Example Tab"), &json!(""), &Value::Null));

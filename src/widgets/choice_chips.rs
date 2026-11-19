@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "Chips, one per option (FlutterFlowChoiceChips), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\"), each one from a variable (\"option_0\"…).",
+    description: "Chips, one per option («choice_chips»), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\"), each one from a variable (\"option_0\"…).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -236,29 +236,29 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let [_, ki, ks, ke, kb, kw] = chip_keys(selected);
         let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
         let mut parts = vec![format!("backgroundColor: {bg}")];
-        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(&l.icon_color))) { parts.push(format!("iconColor: {v}")); }
+        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(g.names, &l.icon_color))) { parts.push(format!("iconColor: {v}")); }
         if let Some(v) = bound(ks).or_else(|| l.icon_size.map(|s| format!("{s:.1}"))) { parts.push(format!("iconSize: {v}")); }
         parts.push(format!("elevation: {}", bound(ke).unwrap_or_else(|| format!("{:.1}", l.elevation))));
-        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
+        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(g.names, &l.border_color))) { parts.push(format!("borderColor: {v}")); }
         if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
         parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
         parts.push(format!("labelPadding: {}", edge(&l.padding)));
         // The label's text look (Selected / Unselected Text Style).
-        parts.push(format!("textStyle: {}", text_look_style(&l.text)));
+        parts.push(format!("textStyle: {}", text_look_style(g.names, &l.text)));
         format!("ChipStyle({})", parts.join(", "))
     };
     let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
-    let unselected_color = if c.unselected.color == ColorRef::None { "FlutterFlowTheme.of(context).secondaryBackground".to_string() } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
+    let unselected_color = if c.unselected.color == ColorRef::None { g.names.apply("«theme».of(context).secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
     let unselected = look(&c.unselected, unselected_color, false);
     let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
         Some(v) => format!("[{v}]"),
         None if c.initial_option.trim().is_empty() => "null".to_string(),
-        None => format!("[{}]", dart_str(c.initial_option.trim())),
+        None => format!("[{}]", dart_str(g.names, c.initial_option.trim())),
     };
     // Options from a list variable become chips of its values.
     let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => ChipData(label)).toList()")).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
-    let call = Call::new("FlutterFlowChoiceChips").one_line().arg("options", chip_options);
+    let call = Call::new(g.names.choice_chips).one_line().arg("options", chip_options);
     let call = if c.disabled {
         call.arg("onChanged", "null")
     } else {
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::ChoiceChips).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ChoiceChips).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialOption"]["default"], json!("Option 1"));

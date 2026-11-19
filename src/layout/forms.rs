@@ -384,7 +384,8 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
 /// fallback: '<text>', …)`, a project with languages) in the language the canvas shows. The translated ones were read as
 /// their key (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
 pub fn dart_shown(project: &crate::model::Project, v: &str) -> Option<String> {
-    if let Some(call) = v.trim().strip_prefix("FFLocalizations.of(context).") {
+    let n = crate::codegen::Names::of(project);
+    if let Some(call) = v.trim().strip_prefix(&n.apply("«localizations».of(context).")) {
         let d = Dart::parse(call).filter(|d| d.name == "getText")?;
         return d.get("fallback").and_then(dart_string).map(|text| crate::localization::preview_text(project, &text));
     }
@@ -526,7 +527,7 @@ pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal>
 /// of node `part_of` (where the preview puts its live text box).
 pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Option<String>, part_of: Option<u64>) -> BoxId {
     use super::style::{dart_color, BODY_LARGE};
-    let style = field.get("style").unwrap_or("FlutterFlowTheme.of(context).bodyLarge").to_string();
+    let style = field.get("style").map(str::to_string).unwrap_or_else(|| crate::codegen::style(crate::codegen::Names::of(cx.project), "bodyLarge"));
     let base = dart_span(cx, &style, String::new(), BODY_LARGE);
     let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: Some(base.height.unwrap_or(1.5)), ..BODY_LARGE };
     let obscure = field.flag("obscureText").unwrap_or(false);

@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &["spec.outer_padding"],
-    description: "A button with a text and an optional icon (FlutterFlow's FFButtonWidget and its FFButtonOptions); its On Tap actions run on onPressed.",
+    description: "A button with a text and an optional icon (FlutterFlow's «button» and its «button_options»); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -58,7 +58,7 @@ static PROPS: [PropSpec; 35] = [
     LETTER_SPACING,
     LINE_HEIGHT,
     SHADOWS,
-    PropSpec { help: "the button's text (FFButtonOptions' textOverflow)", ..OVERFLOW },
+    PropSpec { help: "the button's text («button_options»' textOverflow)", ..OVERFLOW },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon name, \"fa:<name>\" for Font Awesome, or empty for no icon", binding: Some("icon"), fields: &["icon"],
         get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
@@ -75,7 +75,7 @@ static PROPS: [PropSpec; 35] = [
     PropSpec { name: "iconPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around the icon: [start, top, end, bottom]", binding: None, fields: &["button.icon_padding"],
         get: |p| json!(p.button().icon_padding), set: |p, v| { p.button_mut().icon_padding = from("iconPadding", v)?; Ok(()) } },
     // Not `color`: the stored `color` is the text's.
-    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour (FFButtonOptions' color)", binding: Some("fill"), fields: &["fill"],
+    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour («button_options»' color)", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
@@ -86,7 +86,7 @@ static PROPS: [PropSpec; 35] = [
     BORDER_RADIUS,
     // Not `padding`: on other widgets the stored `padding` is the space around them. A Button's stored `padding` is
     // this one, inside the button; the padding around it is spec "outer_padding".
-    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "FFButtonOptions' padding, around the text inside the button: [start, top, end, bottom]", binding: None, fields: &["padding"],
+    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "«button_options»' padding, around the text inside the button: [start, top, end, bottom]", binding: None, fields: &["padding"],
         get: |p| json!(p.padding), set: |p, v| { p.padding = from("buttonPadding", v)?; Ok(()) } },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["button.show_loading"],
         get: |p| json!(p.button().show_loading), set: |p, v| { p.button_mut().show_loading = from("showLoadingIndicator", v)?; Ok(()) } },
@@ -312,7 +312,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.actions(at + 1, &acts);
         g.line(at, "},");
     });
-    let mut c = Call::new("FFButtonWidget")
+    let mut c = Call::new(g.names.button)
         .arg_block(on_pressed)
         .arg("text", g.bound_text(p, "text", p.text()))
         .arg_if(!p.icon().is_empty(), "icon", || format!("Icon({}, size: {:.1})", g.icon_code(p), g.number(p, "icon_size", p.icon_size())));
@@ -329,16 +329,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 fn options(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let b = p.button();
-    let mut o = Call::new("FFButtonOptions")
+    let mut o = Call::new(g.names.button_options)
         .arg_if(b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color"), "iconColor", || g.bound_color(p, "icon_color", &b.icon_color))
         // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
         .arg("iconPadding", edge(&b.icon_padding))
         .arg_if(b.icon_trailing, "iconAlignment", || "IconAlignment.end".into())
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledTextColor", || color(&b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverTextColor", || color(&b.hover_text_color))
-        .arg_if(b.hover_style && b.hover_border_color != ColorRef::None, "hoverBorderSide", || format!("BorderSide(color: {}, width: 1.0)", color(&b.hover_border_color)));
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledTextColor", || color(g.names, &b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverTextColor", || color(g.names, &b.hover_text_color))
+        .arg_if(b.hover_style && b.hover_border_color != ColorRef::None, "hoverBorderSide", || format!("BorderSide(color: {}, width: 1.0)", color(g.names, &b.hover_border_color)));
     if let Some(e) = b.hover_elevation.filter(|_| b.hover_style) {
         o = o.arg("hoverElevation", format!("{e:.1}"));
     }
@@ -380,7 +380,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
         let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
     }
-    format!("{}.override(color: {}{extra})", style(p.style()), g.bound_color(p, "color", p.color()))
+    format!("{}.override(color: {}{extra})", style(g.names, p.style()), g.bound_color(p, "color", p.color()))
 }
 
 /// FFButtonWidget's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
@@ -450,7 +450,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree.node_mut(button).origin.flutter = if p.icon().is_empty() { "ElevatedButton" } else { "ElevatedButton.icon" };
     let width = cx.dimension(p, "width", p.width_mode, p.width);
     let sized = compose::sized_box(&mut cx.tree, width, Some(p.height as f64), Some(button));
-    cx.tree.node_mut(sized).origin.flutter = "FFButtonWidget";
+    cx.tree.node_mut(sized).origin.flutter = crate::codegen::Names::of(cx.project).button;
     sized
 }
 
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Button).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Button).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["text"]["default"], serde_json::json!("Button"));

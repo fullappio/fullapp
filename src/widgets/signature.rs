@@ -78,7 +78,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let controller = Call::new("SignatureController").one_line().trailing_comma()
         .arg("penStrokeWidth", format!("{:.1}", crate::model::signature_pen_width(p)))
         .arg("penColor", g.bound_color(p, "color", p.color()))
-        .arg("exportBackgroundColor", color(p.export_background()));
+        .arg("exportBackgroundColor", color(g.names, p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
         .arg("controller", format!("_ffSignatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Signature).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Signature).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["penColor"]["default"], json!("Primary Text"));

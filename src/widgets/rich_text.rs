@@ -340,7 +340,7 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
     if sp.underline() {
         extra.push("decoration: TextDecoration.underline".into());
     }
-    if extra.is_empty() { style(sp.style()) } else { format!("{}.override({})", style(sp.style()), extra.join(", ")) }
+    if extra.is_empty() { style(g.names, sp.style()) } else { format!("{}.override({})", style(g.names, sp.style()), extra.join(", ")) }
 }
 
 /// A span written at `ind` (textSpanCodeBuild 0x46e2b4): a TextSpan, tappable with On Tap actions (a
@@ -350,7 +350,7 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
     let sp = &span.props;
     let acts: Vec<Action> = span.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
     if let Some(focus) = crate::inspector::shows_focus_border(span).then(|| span.inspector.focus_border.clone()).flatten() {
-        let mut indicator = Call::new("FFFocusIndicator");
+        let mut indicator = Call::new(g.names.focus_indicator);
         if !acts.is_empty() {
             indicator = indicator.arg_block(g.block(ind + 2, |g, at| {
                 g.line(at, "onTap: () async {");
@@ -359,7 +359,7 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
             }));
         }
         // `border: …,`, `borderRadius: …,` and `padding: …,`, as the other focus borders write them.
-        for line in focus_border_props(&focus) {
+        for line in focus_border_props(g.names, &focus) {
             let (name, value) = line.split_once(": ").unwrap_or((&line, ""));
             indicator = indicator.arg(name, value.strip_suffix(',').unwrap_or(value));
         }
@@ -406,7 +406,7 @@ fn rich_style(g: &Gen, p: &WidgetProps) -> String {
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
         extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));
     }
-    let base = style(if p.style().is_empty() { "Body Medium" } else { p.style() });
+    let base = style(g.names, if p.style().is_empty() { "Body Medium" } else { p.style() });
     if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
 }
 
@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::RichText).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichText).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["themeStyle"]["default"], json!("Body Medium"));
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(props["color"]["bindable"], json!("text_color"));
         assert_eq!(props["maxLines"]["bindable"], json!("max_lines"));
         assert_eq!(props["fontFamily"]["default"], json!(""));
-        let schema = crate::widgets::schema(Kind::RichTextSpan).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RichTextSpan).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPAN.props.len());
         assert_eq!(props["text"]["default"], json!("Hello World "));

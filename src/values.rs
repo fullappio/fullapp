@@ -488,7 +488,7 @@ mod tests {
             fields: vec![],
             folder: String::new(),
         };
-        assert!(crate::codegen::struct_file(&empty)
+        assert!(crate::codegen::struct_file(&crate::codegen::Names::FLUTTERFLOW, &empty)
             .text
             .contains("EmptyStruct();"));
         let restored: Project =

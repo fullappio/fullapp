@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Audio Player"),
     packages: &["assets_audio_player", "assets_audio_player_web"],
     stored: &[],
-    description: "An audio player (FFAudioPlayer, over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
+    description: "An audio player («audio_player», over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
         colours and elevation, and the playback duration's style.",
     props: &PROPS,
     rules: super::no_rules,
@@ -72,7 +72,7 @@ static PROPS: [PropSpec; 24] = [
     spec_prop!("activeTrackColor", "Active Track Color", PropType::Color, SpecValue::Color, "active", Some("active"), "null: Primary; \"\": the helper's own"),
     spec_prop!("inactiveTrackColor", "Inactive Track Color", PropType::Color, SpecValue::Color, "inactive", Some("inactive"), "null: Alternate; \"\": the helper's own"),
     // Not `elevation`: the stored one is another field (not exported).
-    spec_prop!("playerElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "FFAudioPlayer's elevation; null: 0"),
+    spec_prop!("playerElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "«audio_player»'s elevation; null: 0"),
     PropSpec { label: "Title Text Style › Theme Text Style", help: "the title's theme text style; empty for Title Large", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -106,7 +106,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     *title.italic_mut() = false;
     *title.underline_mut() = false;
     title.button_mut().strikethrough = false;
-    let mut c = Call::new("FFAudioPlayer")
+    let mut c = Call::new(g.names.audio_player)
         .one_line()
         .arg("url", g.spec_text(p, k, "path"))
         .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())
@@ -128,7 +128,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Play in Background, by name (FFAudioPlayer reads assets_audio_player's PlayInBackground).
     let background = BACKGROUND.iter().find(|(label, _)| *label == ws::text(p, k, "background")).map_or("disabledRestoreOnForeground", |(_, name)| *name);
     if background != "disabledRestoreOnForeground" {
-        c = c.arg("playInBackground", crate::codegen::dart_str(background));
+        c = c.arg("playInBackground", crate::codegen::dart_str(g.names, background));
     }
     c
 }
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::AudioPlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AudioPlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["label"], &props["url"]["bindable"]), (&json!("Audio Type"), &json!("path")));
@@ -264,6 +264,6 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: FFAppState().flag, playInBackground: 'enabled'),"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
-        assert!(crate::widgets::schema(Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
+        assert!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
     }
 }

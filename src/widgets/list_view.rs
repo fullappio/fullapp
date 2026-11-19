@@ -16,7 +16,7 @@
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{choice_from, choice_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
-use crate::codegen::{dart_str, esc, pascal, scroll_controller, Gen};
+use crate::codegen::{dart_str, esc, scroll_controller, Gen};
 use crate::dart::Call;
 use crate::model::{DragHandle, Kind, Node, Project, SeparatorType, Trigger, VarType};
 use crate::right::{dropdown, field_choice, field_switch, optional_box, optional_number, switch_line};
@@ -438,8 +438,8 @@ fn separator_code(g: &Gen, n: &Node) -> Option<String> {
             Some(var) => format!("({var}).toDouble()"),
             None => v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into()),
         };
-        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension("separator_width", p.list_view().separator_width), dimension("separator_height", p.list_view().separator_height),
-            pascal(&component.name), super::component_ref::default_args(component)));
+        return Some(format!("SizedBox(width: {}, height: {}, child: {}({}))", dimension("separator_width", p.list_view().separator_width), dimension("separator_height", p.list_view().separator_height),
+            g.names.component_class(&component.name), super::component_ref::default_args(component)));
     }
     (p.spacing() > 0.0 || p.bindings.contains_key("spacing"))
         .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, g.number(p, "spacing", p.spacing())))
@@ -453,7 +453,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
     let mut widget = if lv.empty_kind == "Image" {
         let source = lv.empty_image.trim();
         if source.is_empty() { return None; }
-        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
+        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(g.names, source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
     } else {
         g.project.component(lv.empty_component)?;
         let mut node = Node::new(Kind::ComponentRef);
@@ -579,8 +579,8 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
             // 0x45d454: the direction value, when a binding reads it.
             if reads_direction {
                 let field = format!("_ffScrollDirections['{}']", n.id);
-                g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.ffScrollDirection != {field}) {{"));
-                g.line(a + 2, &format!("safeSetState(() => {field} = notification.direction.ffScrollDirection);"));
+                g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.{scroll_direction_getter} != {field}) {{", scroll_direction_getter = g.names.scroll_direction_getter));
+                g.line(a + 2, &format!("safeSetState(() => {field} = notification.direction.{scroll_direction_getter});", scroll_direction_getter = g.names.scroll_direction_getter));
                 g.line(a + 1, "}");
             }
             let threshold = SCROLL_EDGE_THRESHOLD;
@@ -608,7 +608,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
                 g.line(a + 2, &format!("{last} = notification.direction;"));
                 // 0x45d6b0: the actions may read the direction as FFScrollDirection.
                 if body.contains("scrollDirection") {
-                    g.line(a + 2, "final scrollDirection = notification.direction.ffScrollDirection;");
+                    g.line(a + 2, &g.names.apply("final scrollDirection = notification.direction.«scroll_direction_getter»;"));
                 }
                 g.line(a + 2, "(() async {");
                 g.out.push_str(&body);
@@ -681,7 +681,7 @@ fn reorderable_list(g: &mut Gen, n: &Node, ind: usize, list: &str, variable: &st
             let handle = project.component(lv.drag_component).filter(|_| lv.drag_handle == DragHandle::Custom);
             let item = if let Some(component) = handle {
                 let grip = Call::new("ReorderableDragStartListener").arg("index", index.clone())
-                    .arg("child", format!("{}Widget({})", pascal(&component.name), super::component_ref::default_args(component)));
+                    .arg("child", format!("{}({})", g.names.component_class(&component.name), super::component_ref::default_args(component)));
                 let mouse = Call::new("MouseRegion").arg("cursor", "SystemMouseCursors.grab").arg_call("child", grip);
                 let align = Call::new("Align").arg("alignment", "AlignmentDirectional.centerEnd").arg_call("child", mouse);
                 let handle = Call::new("Positioned.fill").arg_call("child", align);
@@ -869,7 +869,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::ListView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::ListView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["separatorType"]["default"], json!("spacing"));

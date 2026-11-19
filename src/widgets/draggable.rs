@@ -69,7 +69,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         "Integer" => ("int", value.trim().parse::<i64>().unwrap_or(0).to_string()),
         "Double" => ("double", format!("{:.2}", value.trim().parse::<f64>().unwrap_or(0.0))),
         "Boolean" => ("bool", (value.trim() == "true").to_string()),
-        _ => ("String", dart_str(&value)),
+        _ => ("String", dart_str(g.names, &value)),
     };
     // Value from a variable (its ⚙), in the Draggable's type.
     let data = match crate::bindings::dart_value(g.project, p, "value") {
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Draggable).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Draggable).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["dataType"]["choices"], json!(["string", "int", "double", "bool"]));

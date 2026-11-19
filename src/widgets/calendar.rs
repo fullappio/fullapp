@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Calendar"),
     packages: &[],
     stored: &[],
-    description: "A month calendar (FFCalendar, a grid of its own) to pick a date or a range: its look (modern or classic), week view, first weekday, week numbers, \
+    description: "A month calendar («calendar», a grid of its own) to pick a date or a range: its look (modern or classic), week view, first weekday, week numbers, \
         outside days, booked dates, months shown, sizes, colours and text styles. The page keeps the dates picked.",
     props: &PROPS,
     rules: super::no_rules,
@@ -65,7 +65,7 @@ const STYLES: &[(&str, &str)] = &[("Modern", "modern"), ("Classic", "classic")];
 static PROPS: [PropSpec; 23] = [
     // Not `style`: the stored one is a text style.
     spec_prop!("calendarStyle", "Style", PropType::Choice(&["modern", "classic"]), SpecValue::Choice(STYLES), "style", None,
-        "classic: round marks and today filled (FFCalendar's classic); null: modern"),
+        "classic: round marks and today filled («calendar»'s classic); null: modern"),
     PropSpec { name: "rangeSelection", label: "Selection", ty: PropType::Bool, optional: true, help: "picks a date range (Date Range); false: one date (Single Date); null: false",
         binding: None, fields: &["spec.selection"], get: |p| choice_bool(p, "selection", "Date Range", "Single Date"),
         set: |p, v| set_choice_bool(p, "selection", "Date Range", "Single Date", "rangeSelection", v) },
@@ -73,7 +73,7 @@ static PROPS: [PropSpec; 23] = [
         "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙: a date, or a text read as one"),
     // Not `color`: the stored one is a text colour.
     spec_prop!("calendarColor", "Color", PropType::Color, SpecValue::Color, "color", Some("color"),
-        "the picked days' fill and today's mark (FFCalendar's color); null: Primary; \"\": the helper's own"),
+        "the picked days' fill and today's mark («calendar»'s color); null: Primary; \"\": the helper's own"),
     spec_prop!("iconColor", "Icon Colors", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "the arrows' colour; null: Secondary Text; \"\": Flutter's own"),
     spec_prop!("weekView", "Week View", PropType::Bool, SpecValue::Bool, "week", Some("week"), "one week instead of the month; null: off"),
     spec_prop!("startOnMonday", "Start week on Monday", PropType::Bool, SpecValue::Bool, "monday", Some("monday"), "null: off (Sunday first)"),
@@ -148,10 +148,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         (Some(v), Some((_, true))) => format!("(({v}) as List? ?? const []).map((e) => e is DateTime ? e : DateTime.tryParse(e.toString())).whereType<DateTime>().toList()"),
         (Some(v), Some((VarType::DateTime, false))) => format!("[{v}].whereType<DateTime>().toList()"),
         (Some(v), _) => format!("({v}).toString().split(RegExp(r'[,\\n]')).map((d) => DateTime.tryParse(d.trim())).whereType<DateTime>().toList()"),
-        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(d))).collect::<Vec<_>>().join(", ")),
-        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(d)) } else { format!("DateTime.tryParse({})", dart_str(d)) }).collect::<Vec<_>>().join(", ")),
+        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(g.names, d))).collect::<Vec<_>>().join(", ")),
+        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(g.names, d)) } else { format!("DateTime.tryParse({})", dart_str(g.names, d)) }).collect::<Vec<_>>().join(", ")),
     };
-    let mut c = Call::new("FFCalendar")
+    let mut c = Call::new(g.names.calendar)
         .one_line()
         .arg("rangeSelection", (ws::text(p, k, "selection") == "Date Range").to_string())
         .arg("weekView", g.spec_on(p, k, "week"))
@@ -165,20 +165,20 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showNavigation", g.spec_on(p, k, "nav"))
         .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
         .arg("bookedDates", booked)
-        .arg("titleStyle", style(&ws::text(p, k, "title_style")))
-        .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
-        .arg("dateStyle", style(&ws::text(p, k, "date_style")))
-        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))))
-        .arg("todayDateStyle", style(&ws::text(p, k, "today_style")))
-        .arg("bookedDateStyle", style(&ws::text(p, k, "booked_style")))
-        .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
+        .arg("titleStyle", style(g.names, &ws::text(p, k, "title_style")))
+        .arg("dayOfWeekStyle", style(g.names, &ws::text(p, k, "dow_style")))
+        .arg("dateStyle", style(g.names, &ws::text(p, k, "date_style")))
+        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(g.names, &ws::text(p, k, "selected_style"))))
+        .arg("todayDateStyle", style(g.names, &ws::text(p, k, "today_style")))
+        .arg("bookedDateStyle", style(g.names, &ws::text(p, k, "booked_style")))
+        .arg("inactiveDateStyle", style(g.names, &ws::text(p, k, "inactive_style")));
     if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
     if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
     // Initial Date, or its variable (⚙): a date as it is, another value read as text.
     match (crate::bindings::dart_value(g.project, p, "initial"), var_type("initial")) {
         (Some(v), Some((VarType::DateTime, false))) => c = c.arg("initialDate", v),
         (Some(v), _) => c = c.arg("initialDate", format!("DateTime.tryParse(({v}).toString())")),
-        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))),
+        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(g.names, initial.trim()))),
         _ => {}
     }
     if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
@@ -342,7 +342,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let tint = color.unwrap_or(0xFF21_96F3);
     // `Icon(color: iconColor)`, else the IconButton's foreground (`_IconButtonDefaultsM3`: onSurfaceVariant).
     let icon_color = spec_color(cx, "icon_color").unwrap_or(crate::layout::forms::ON_SURFACE_VARIANT);
-    let text_style = |key: &str| style(&ws::text(p, k, key));
+    let text_style = |key: &str| style(crate::codegen::Names::of(cx.project), &ws::text(p, k, key));
     let selected_style = format!("{}.override(color: Colors.white)", text_style("selected_style"));
     let booked: Vec<i64> = ws::text(p, k, "booked").split(['\n', ',']).filter_map(parse_date).collect();
     // The focused day: the Initial Date (else today), then the last day picked (`_tap`: `focused = d`).
@@ -462,7 +462,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         blocks.push(column_min(cx, &rows));
     }
     let b = column_min(cx, &blocks);
-    cx.tree.node_mut(b).origin.flutter = "FFCalendar";
+    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::of(cx.project).calendar;
     b
 }
 
@@ -523,7 +523,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Calendar).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Calendar).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["rangeSelection"]["type"], &props["calendarStyle"]["choices"], &props["monthsShown"]["bindable"]),

@@ -32,7 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Google Map"),
     packages: &["google_maps_flutter"],
     stored: &[],
-    description: "A Google map (FFGoogleMap, over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
+    description: "A Google map («google_map», over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
         lines or read from an app state LatLng or data type variable (named in the marker source). Width and Height are the widget's stored width / height.",
     props: &PROPS,
     rules,
@@ -108,7 +108,7 @@ static PROPS: [PropSpec; 26] = [
         "MapType (normal: Roadmap); null: normal"),
     // Not `style`: the stored one is a text style.
     spec_prop!("mapStyle", "Map Style", PropType::Choice(&["standard", "silver", "retro", "dark", "night", "aubergine"]), SpecValue::Choice(MAP_STYLES), "map_style", None,
-        "one of the original's styles (FFGoogleMap's style); null: standard (none)"),
+        "one of the original's styles («google_map»'s style); null: standard (none)"),
     spec_prop!("lat", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"),
         "the centre's latitude, kept as written; null, \"\" or not a number: 13.106061"),
     spec_prop!("lng", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"),
@@ -280,6 +280,7 @@ pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -
 /// read through the first LatLng field of their collection (a Firestore GeoPoint, `ffLatLngOf`); Err(the widget's error)
 /// when unset or unreadable; None for markers of another type or none.
 pub fn document_markers(project: &Project, p: &WidgetProps) -> Option<Result<String, String>> {
+    let n = crate::codegen::Names::of(project);
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let multiple = match ws::text(p, k, "markers").as_str() { "Single" => false, "Multiple" => true, _ => return None };
@@ -298,7 +299,7 @@ pub fn document_markers(project: &Project, p: &WidgetProps) -> Option<Result<Str
         let mut document = b.clone();
         document.ty.get_or_insert(VarType::Document);
         let value = document.dart(project);
-        let read = format!("ffLatLngOf(e is Map ? e[{}] : null)", crate::localization::dart_string(&field.name));
+        let read = format!("{lat_lng_of}(e is Map ? e[{}] : null)", crate::localization::dart_string(&field.name), lat_lng_of = n.lat_lng_of);
         let take = if is_list && !multiple { ".take(1)" } else { "" };
         Ok(if is_list { format!("(({value}) as List? ?? const []){take}.map((e) => {read}).whereType<LatLng>().toList()") }
             else { format!("[{value}].map((e) => {read}).whereType<LatLng>().toList()") })
@@ -319,6 +320,7 @@ fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
 /// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, an app state data type
 /// variable's first LatLng field, or Firestore documents (`document_markers`).
 fn markers_code(project: &Project, p: &WidgetProps) -> String {
+    let n = crate::codegen::Names::of(project);
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let literal = || format!("[{}]", map_markers(p).iter().map(|(lat, lng)| format!("LatLng({lat:?}, {lng:?})")).collect::<Vec<_>>().join(", "));
@@ -341,9 +343,9 @@ fn markers_code(project: &Project, p: &WidgetProps) -> String {
         let read = match declared.filter(|v| v.ty == VarType::DataType) {
             Some(var) => {
                 let Some(field) = project.data_types.iter().find(|d| d.name == var.data_type).and_then(|d| d.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list)) else { return "<LatLng>[]".into() };
-                format!("ffLatLngOf(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name))
+                format!("{lat_lng_of}(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name), lat_lng_of = n.lat_lng_of)
             }
-            None => "ffLatLngOf(e)".into(),
+            None => n.apply("«lat_lng_of»(e)"),
         };
         return if is_list { format!("(({value}) as List? ?? const []).map((e) => {read}).whereType<LatLng>().toList()") }
             else { format!("[{value}].map((e) => {read}).whereType<LatLng>().toList()") };
@@ -352,13 +354,13 @@ fn markers_code(project: &Project, p: &WidgetProps) -> String {
     let Some(var) = project.app_state.iter().find(|v| v.name == source.trim()) else { return literal() };
     let name = camel(&var.name);
     match var.ty {
-        VarType::LatLng if var.is_list => format!("FFAppState().{name}"),
-        VarType::LatLng => format!("[FFAppState().{name}]"),
+        VarType::LatLng if var.is_list => format!("{app_state}().{name}", app_state = n.app_state),
+        VarType::LatLng => format!("[{app_state}().{name}]", app_state = n.app_state),
         VarType::DataType => {
             let Some(field) = project.data_types.iter().find(|d| d.name == var.data_type).and_then(|d| d.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list)) else { return "<LatLng>[]".into() };
-            let read = format!("ffLatLngOf(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name));
-            if var.is_list { format!("(FFAppState().{name} as List).map((e) => {read}).whereType<LatLng>().toList()") }
-            else { format!("[FFAppState().{name}].map((e) => {read}).whereType<LatLng>().toList()") }
+            let read = format!("{lat_lng_of}(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name), lat_lng_of = n.lat_lng_of);
+            if var.is_list { format!("({app_state}().{name} as List).map((e) => {read}).whereType<LatLng>().toList()", app_state = n.app_state) }
+            else { format!("[{app_state}().{name}].map((e) => {read}).whereType<LatLng>().toList()", app_state = n.app_state) }
         }
         _ => literal(),
     }
@@ -373,7 +375,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let num = |key: &str, d: f64| ws::text(p, k, key).trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(d);
     let map_type = match ws::text(p, k, "map_type").as_str() { "Satellite" => "satellite", "Terrain" => "terrain", "Hybrid" => "hybrid", _ => "normal" };
-    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(s) };
+    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(g.names, s) };
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
     // Markers: the LatLng ones, coloured with the marker colour's hue.
@@ -381,7 +383,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         "Red" => "hueRed", "Orange" => "hueOrange", "Yellow" => "hueYellow", "Green" => "hueGreen", "Cyan" => "hueCyan",
         "Azure" => "hueAzure", "Blue" => "hueBlue", "Magenta" => "hueMagenta", "Rose" => "hueRose", _ => "hueViolet",
     };
-    let c = Call::new("FFGoogleMap")
+    let c = Call::new(g.names.google_map)
         .one_line()
         // A map the Google Map action moves: its id, which keeps its controller (crate::action_exports).
         .arg_if(crate::action_exports::targets(g.project, &["google_map"]).contains(&n.id), "mapId", || format!("'{}'", n.id))
@@ -426,7 +428,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["mapType"]["choices"], &props["markerLatLngs"]["bindable"]), (&json!(["normal", "satellite", "terrain", "hybrid"]), &json!("marker_latlngs")));
@@ -588,7 +590,7 @@ mod tests {
     /// with them, and still refuses what isn't a point.
     #[test]
     fn lat_lng_of_reads_a_firestore_geopoint() {
-        let file = crate::widgets::dart_helpers::LAT_LNG_FILE;
+        let file = crate::codegen::Names::FLUTTERFLOW.apply(crate::widgets::dart_helpers::LAT_LNG_FILE);
         assert!(file.contains("  try {\n    final lat = value.latitude;\n    final lng = value.longitude;\n    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());\n  } on NoSuchMethodError {"), "{file}");
         assert!(file.contains("if (value is num || value is bool || value is Iterable) return null;"));
     }
@@ -631,7 +633,7 @@ mod tests {
         set(&mut p, json!({ "markerIcon": null })).unwrap();
         assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("markerImage:"));
         assert!(!crate::media::sources(&p).contains(&image));
-        let schema = crate::widgets::schema(Kind::GoogleMap).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::GoogleMap).unwrap();
         assert_eq!(schema["props"]["markerImage"]["type"], json!("string"));
     }
 }

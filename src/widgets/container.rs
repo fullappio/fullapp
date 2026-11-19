@@ -33,7 +33,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 const BORDER_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted"), ("Dashdotted", "dashdotted")];
 const BORDER_STYLE_NAMES: &[&str] = &["solid", "dashed", "dotted", "dashdotted"];
 /// The helper a dotted, dashed or dash-dotted border is drawn with (also the focus border's).
-pub const STYLED_BORDER_IMPORT: &str = "/flutter_flow/flutter_flow_styled_border.dart";
+pub const STYLED_BORDER_IMPORT: &str = "/«support_dir»/«styled_border_file»";
 
 /// The border's FlutterFlowDashStyle when it isn't solid.
 fn dash_style(style: &str) -> Option<&'static str> {
@@ -154,7 +154,7 @@ static PROPS: [PropSpec; 21] = [
         get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
         get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
-    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "dashed, dotted and dashdotted export FlutterFlowStyledBorder (dashes 6, gaps 4, as the original)", binding: None, fields: &["container.border_style"],
+    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "dashed, dotted and dashdotted export «styled_border» (dashes 6, gaps 4, as the original)", binding: None, fields: &["container.border_style"],
         get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
     PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
         get: |p| names_on(&SIDES, p.container().border_sides), set: |p, v| { p.container_mut().border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
@@ -437,11 +437,11 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
         // Not solid: the original's FlutterFlowStyledBorder, dashes 6.0 and gaps 4.0 (no dash length for dots), the
         // sides left out as `showTop: false`… (ff2/code/D2-D4/home_page_widget.dart 800-846). It was written solid.
         d = if let Some(style) = dash_style(&x.border_style) {
-            let mut parts = vec![format!("side: {side}"), format!("style: FlutterFlowDashStyle.{style}")];
+            let mut parts = vec![format!("side: {side}"), format!("style: {dash_style}.{style}", dash_style = g.names.dash_style)];
             if style != "dotted" { parts.push("dashLength: 6.0".into()); }
             parts.push("dashGap: 4.0".into());
             for (name, on) in ["showTop", "showRight", "showBottom", "showLeft"].iter().zip(x.border_sides) { if !on { parts.push(format!("{name}: false")); } }
-            d.arg("border", format!("FlutterFlowStyledBorder({})", parts.join(", "))).import(STYLED_BORDER_IMPORT)
+            d.arg("border", format!("{styled_border}({})", parts.join(", "), styled_border = g.names.styled_border)).import(STYLED_BORDER_IMPORT)
         } else if x.border_sides == [true; 4] {
             d.arg("border", format!("Border.fromBorderSide({side})"))
         } else {
@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Container).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Container).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["fillColor"]["default"], json!("Secondary Background"));

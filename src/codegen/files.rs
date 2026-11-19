@@ -9,6 +9,7 @@ use super::*;
 /// 0xf9e1ec, generateAppEventsHandlerTemplate 0xf9d01c). The service itself is the rebuild's own
 /// code: the original imports it from its ff_commons package.
 pub(super) fn app_events_file(project: &Project) -> CodeFile {
+    let names = Names::of(project);
     let mut t = String::from("// ignore_for_file: constant_identifier_names\nimport 'dart:async';\nimport 'package:flutter/material.dart';\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     // Struct types the events carry ("import '/backend/schema/structs/index.dart';" in the
     // original); also exported so pages that trigger the events can build their data.
@@ -17,9 +18,9 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
         t.push_str(&format!("import '{path}';\nexport '{path}';\n"));
     }
     t.push('\n');
-    t.push_str("/// Scope of where the event is being handled.\nenum FFAppEventScope { GLOBAL, LOCAL }\n\n");
-    t.push_str("abstract class FFAppEvent {\n  const FFAppEvent({required this.scope, this.debugId, this.waitForCompletion = true, required this.timestamp});\n  final FFAppEventScope scope;\n  final String? debugId;\n  final bool waitForCompletion;\n  final DateTime timestamp;\n}\n\n");
-    t.push_str("class FFAppEventService {\n  FFAppEventService._();\n  static final FFAppEventService instance = FFAppEventService._();\n  final StreamController<FFAppEvent> _localEvents = StreamController<FFAppEvent>.broadcast();\n  Stream<FFAppEvent> get localEventsStream => _localEvents.stream;\n\n  Future<void> triggerAppEvent(FFAppEvent event, {BuildContext? context}) async {\n    if (event.scope == FFAppEventScope.LOCAL) {\n      _localEvents.add(event);\n      return;\n    }\n    final handled = handleGlobalEvent(event, context);\n    if (event.waitForCompletion) {\n      await handled;\n    }\n  }\n}\n");
+    t.push_str(&names.apply("/// Scope of where the event is being handled.\nenum «app_event_scope» { GLOBAL, LOCAL }\n\n"));
+    t.push_str(&names.apply("abstract class «app_event» {\n  const «app_event»({required this.scope, this.debugId, this.waitForCompletion = true, required this.timestamp});\n  final «app_event_scope» scope;\n  final String? debugId;\n  final bool waitForCompletion;\n  final DateTime timestamp;\n}\n\n"));
+    t.push_str(&names.apply("class «app_event_service» {\n  «app_event_service»._();\n  static final «app_event_service» instance = «app_event_service»._();\n  final StreamController<«app_event»> _localEvents = StreamController<«app_event»>.broadcast();\n  Stream<«app_event»> get localEventsStream => _localEvents.stream;\n\n  Future<void> triggerAppEvent(«app_event» event, {BuildContext? context}) async {\n    if (event.scope == «app_event_scope».LOCAL) {\n      _localEvents.add(event);\n      return;\n    }\n    final handled = handleGlobalEvent(event, context);\n    if (event.waitForCompletion) {\n      await handled;\n    }\n  }\n}\n"));
     let (_, blocks) = crate::actions::custom_code_names(project);
     let mut cases = String::new();
     for event in &project.app_events {
@@ -33,7 +34,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
             if event.nullable { (format!("  /// Structured data associated with {class}\n  final {ty}? data;\n"), "this.data, ".to_string()) }
             else { (format!("  /// Structured data associated with {class}\n  final {ty} data;\n"), "required this.data, ".to_string()) }
         };
-        t.push_str(&format!("\nclass {class} extends FFAppEvent {{\n{field}  const {class}({{{param}super.debugId, super.waitForCompletion = true, required super.timestamp}}) : super(scope: FFAppEventScope.{scope});\n}}\n"));
+        t.push_str(&format!("\nclass {class} extends {event} {{\n{field}  const {class}({{{param}super.debugId, super.waitForCompletion = true, required super.timestamp}}) : super(scope: {event_scope}.{scope});\n}}\n", event = names.app_event, event_scope = names.app_event_scope));
         // _generateSingleEventHandler 0xf9d654: case, optional description comment, the
         // block call with `data: event.data` when the event has data, then return.
         if scope == "GLOBAL" {
@@ -46,11 +47,12 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
             cases.push_str(&format!("    case {class}():\n{comment}{call}      return;\n"));
         }
     }
-    t.push_str(&format!("\n/// Handles global events.\nFuture<void> handleGlobalEvent(FFAppEvent event, BuildContext? context) async {{\n  if (context == null) return;\n  switch (event) {{\n{cases}    default:\n      return;\n  }}\n}}\n"));
+    t.push_str(&format!("\n/// Handles global events.\nFuture<void> handleGlobalEvent({} event, BuildContext? context) async {{\n  if (context == null) return;\n  switch (event) {{\n{cases}    default:\n      return;\n  }}\n}}\n", names.app_event));
     CodeFile { path: "lib/app_events/app_events.dart".into(), text: t }
 }
 
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
+    let names = Names::of(project);
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
     // The files of lib/flutter_flow/ the widgets need.
     v.extend(crate::widgets::support::files(project));
@@ -59,11 +61,11 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.extend(pages);
     v.extend(components);
     for d in &project.data_types {
-        v.push(struct_file(d));
+        v.push(struct_file(names, d));
     }
     // FlutterFlow's app constants (FFAppConstants.<name>), read by the project's custom code.
     if !project.constants.is_empty() {
-        let mut c = String::from("import 'package:flutter/material.dart';\n\nabstract class FFAppConstants {\n");
+        let mut c = format!("import 'package:flutter/material.dart';\n\nabstract class {} {{\n", names.app_constants);
         for k in &project.constants {
             let ty = if k.is_list { format!("List<{}>", k.ty.dart()) } else { k.ty.dart().to_string() };
             let value = if k.is_list {
@@ -88,7 +90,8 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     let mut b = String::from("import 'package:flutter/material.dart';\n");
     // A defined block's actions are written as a page's: they use what pages import (and call other blocks).
     if project.action_blocks.iter().any(|b| !b.actions.is_empty()) {
-        b.push_str("import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+        b.push_str(&names.support_imports());
+        b.push_str("import '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
         b.push_str(&crate::action_exports::page_imports(project));
     }
     b.push_str("\n// Action blocks: reusable groups of actions.\n");
@@ -99,10 +102,8 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
             let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
             format!("{ty}? {}, ", crate::actions::ident(&v.name))
         }).collect();
-        let mut g = Gen::new(project);
-        crate::actions::IN_ACTION_BLOCK.with(|b| b.set(true));
+        let mut g = Gen { in_action_block: true, ..Gen::new(project) };
         g.actions(1, &block.actions);
-        crate::actions::IN_ACTION_BLOCK.with(|b| b.set(false));
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }
         b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}dynamic data}}) async {{\n{}}}\n", g.out));
     }
@@ -124,8 +125,9 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::project_settings::extra_export_files(project));
     v.extend(crate::file_editor::export_files(project));
     if crate::platform_settings::enabled(project).contains(&"web") { v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) }); }
-    for file in &mut v {if file.path == "lib/flutter_flow/flutter_flow_util.dart" {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
-    v.push(CodeFile { path: "lib/flutter_flow/lat_lng.dart".into(), text: crate::widgets::dart_helpers::LAT_LNG_FILE.into() });
+    let util = format!("lib/{}", names.support(names.util_file));
+    for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
+    v.push(CodeFile { path: format!("lib/{}", names.support("lat_lng.dart")), text: names.apply(crate::widgets::dart_helpers::LAT_LNG_FILE) });
     // The packages the image and icon code uses.
     v.iter_mut().for_each(crate::widgets::support::package_imports);
     v.push(pubspec(project));

@@ -38,7 +38,7 @@ pub fn query_widget(widget: &QueryWidget, project: &Project, loading: bool) -> S
         let path = if widget.image_type == "Asset" { crate::media::export_path(&widget.image) } else { widget.image.clone() };
         format!("Image.{}({}, width: {}, fit: BoxFit.contain)", if widget.image_type == "Asset" { "asset" } else { "network" }, state_literal(VarType::String, &path), widget.width)
     } else if widget.kind == "Component" {
-        project.component(widget.component).map(|c| format!("{}Widget()", pascal(&c.name))).unwrap_or_else(|| "const SizedBox.shrink()".into())
+        project.component(widget.component).map(|c| format!("{}()", crate::codegen::Names::of(project).component_class(&c.name))).unwrap_or_else(|| "const SizedBox.shrink()".into())
     } else if loading { "const Center(child: CircularProgressIndicator())".into() } else { "const SizedBox.shrink()".into() };
     let child = format!("Padding(padding: EdgeInsets.all({}), child: {child})", widget.padding);
     if widget.center { format!("Center(child: {child})") } else { child }
@@ -58,36 +58,37 @@ pub fn animation_groups(node: &Node, project: &Project) -> String {
 }
 
 pub fn files(project: &Project) -> Vec<CodeFile> {
-    let mut text = include_str!("inspector_runtime.dart").to_string();
+    let names = crate::codegen::Names::of(project);
+    let mut text = names.apply(include_str!("inspector_runtime.dart"));
     let queries = nodes(project).into_iter().filter(|n| n.inspector.backend.is_some()).collect::<Vec<_>>();
     let config: std::collections::BTreeMap<String, &BackendQuery> = queries.iter().map(|n| (n.id.to_string(), n.inspector.backend.as_ref().unwrap())).collect();
-    text.push_str(&format!("\nfinal Map<String, dynamic> ffBackendConfigurations = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap())));
+    text.push_str(&format!("\nfinal Map<String, dynamic> {backend_configurations} = (jsonDecode({}) as Map).cast<String, dynamic>();\n", state_literal(VarType::String,&serde_json::to_string(&config).unwrap()), backend_configurations = names.backend_configurations));
     let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
     let supabase = uses_query(project, QueryKind::Supabase);
     let algolia = uses_query(project, QueryKind::Algolia);
     let sqlite = uses_sqlite(project);
-    if firestore { text.insert_str(0,"import 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(FIRESTORE); }
-    if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(SUPABASE); }
-    if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(ALGOLIA); }
+    if firestore { text.insert_str(0,"import 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(&names.apply(FIRESTORE)); }
+    if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(&names.apply(SUPABASE)); }
+    if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(&names.apply(ALGOLIA)); }
     if sqlite { text.insert_str(0,"import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';\n"); }
     // The calls' file exists only with calls (schema::api_file): a query of a deleted call (its error is listed) reads
     // none, and the import of a missing file didn't compile.
     if uses_query(project,QueryKind::Api) && !project.api_calls.is_empty() { text.insert_str(0,"import '/backend/api_requests/api_calls.dart';\n"); }
     if uses_animations(project) {
         text.insert_str(0,"import 'package:flutter_animate/flutter_animate.dart';\n");
-        text.push_str(&format!("\nconst double ffRadiansPerDegree = {RADIANS_PER_DEGREE};\n"));
-        text.push_str(include_str!("inspector_animations.dart"));
+        text.push_str(&format!("\nconst double {radians_per_degree} = {RADIANS_PER_DEGREE};\n", radians_per_degree = names.radians_per_degree));
+        text.push_str(&names.apply(include_str!("inspector_animations.dart")));
     }
     // `q` (the query's settings) only when a query reads them: an unused local otherwise.
     let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Algolia)));
-    text.push_str(&format!("\nStream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { "  final q = ffBackendConfigurations[id] as Map<String, dynamic>;\n" } else { "" }));
+    text.push_str(&format!("\nStream<dynamic> {backend_stream}(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { names.apply("  final q = «backend_configurations»[id] as Map<String, dynamic>;\n") } else { String::new() }, backend_stream = names.backend_stream));
     for node in &queries {
         let query = node.inspector.backend.as_ref().unwrap();
         text.push_str(&format!("    case '{}':\n",node.id));
         let expression = match query.kind {
-            QueryKind::Collection | QueryKind::Document => "ffFirestoreQuery(q, values, pageLimit)".into(),
-            QueryKind::Supabase => "ffSupabaseQuery(q, values, pageLimit)".into(),
-            QueryKind::Algolia => format!("Stream.fromFuture(ffAlgoliaQuery(q, values, {}, {}))",state_literal(VarType::String,&crate::settings::get(project,"algolia.app_id","")),state_literal(VarType::String,&crate::settings::get(project,"algolia.search_key",""))),
+            QueryKind::Collection | QueryKind::Document => names.apply("«firestore_query»(q, values, pageLimit)"),
+            QueryKind::Supabase => names.apply("«supabase_query»(q, values, pageLimit)"),
+            QueryKind::Algolia => format!("Stream.fromFuture({algolia_query}(q, values, {}, {}))",state_literal(VarType::String,&crate::settings::get(project,"algolia.app_id","")),state_literal(VarType::String,&crate::settings::get(project,"algolia.search_key","")), algolia_query = names.algolia_query),
             QueryKind::Sqlite => {
                 let sql: Vec<crate::provider_pages::SqlQuery> = serde_json::from_str(&crate::settings::get(project,"sqlite.read_queries","[]")).unwrap_or_default();
                 if let Some(sql) = sql.iter().find(|s| s.name == query.source) {
@@ -102,7 +103,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
                         rest=&rest[start+end+1..];
                     }
                     statement.push_str(rest);
-                    format!("Stream.fromFuture(ffSqliteRead({}, [{}]))",state_literal(VarType::String,&statement),values.join(", "))
+                    format!("Stream.fromFuture({sqlite_read}({}, [{}]))",state_literal(VarType::String,&statement),values.join(", "), sqlite_read = names.sqlite_read)
                 } else { "Stream.error(StateError('Select an existing SQLite read query.'))".into() }
             }
             QueryKind::Api => {
@@ -115,16 +116,16 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         text.push_str(&format!("      return {expression};\n"));
     }
     text.push_str("    default: return Stream.error(StateError('Unknown backend query: $id'));\n  }\n}\n");
-    let mut files = vec![CodeFile { path:"lib/flutter_flow/inspector_runtime.dart".into(),text }];
+    let mut files = vec![CodeFile { path:names.apply("lib/«support_dir»/inspector_runtime.dart"),text }];
     if sqlite {
-        files.push(CodeFile { path:"lib/flutter_flow/sqlite_stub.dart".into(),text:"Future<List<Map<String, Object?>>> ffSqliteRead(String sql, List<Object?> args) => Future.error(UnsupportedError('SQLite queries require an Android, iOS or macOS local run.'));\n".into() });
-        files.push(CodeFile { path:"lib/flutter_flow/sqlite_native.dart".into(),text:SQLITE.into() });
+        files.push(CodeFile { path:names.apply("lib/«support_dir»/sqlite_stub.dart"),text:names.apply("Future<List<Map<String, Object?>>> «sqlite_read»(String sql, List<Object?> args) => Future.error(UnsupportedError('SQLite queries require an Android, iOS or macOS local run.'));\n") });
+        files.push(CodeFile { path:names.apply("lib/«support_dir»/sqlite_native.dart"),text:names.apply(SQLITE) });
     }
     files
 }
 
 const FIRESTORE: &str = r#"
-Stream<dynamic> ffFirestoreQuery(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
+Stream<dynamic> «firestore_query»(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
   if (q['kind'] == 'Document') {
     final reference = values['reference'];
     final doc = reference is DocumentReference ? reference : FirebaseFirestore.instance.doc(reference.toString().contains('/') ? reference.toString() : '${q['source']}/$reference');
@@ -155,10 +156,10 @@ Stream<dynamic> ffFirestoreQuery(Map<String, dynamic> q, Map<String, dynamic> va
   }
   if (conditions.isNotEmpty) query = query.where(conditions.reduce((a, b) => q['filter_any'] == true ? Filter.or(a,b) : Filter.and(a,b)));
   for (final order in q['orders'] as List) { query = query.orderBy(order['field'] as String, descending: order['descending'] == true); }
-  final limit = q['single'] == true ? 1 : ffQueryLimit(q, pageLimit);
+  final limit = q['single'] == true ? 1 : «query_limit»(q, pageLimit);
   if (limit > 0) query = query.limit(limit);
   if (q['infinite_scroll'] == true) {
-    return ffListenToLoadedDocuments(query, q['listen_for_changes'] == true);
+    return «listen_to_loaded_documents»(query, q['listen_for_changes'] == true);
   }
   final stream = q['single_time'] == true ? Stream.fromFuture(query.get()) : query.snapshots();
   return stream.map((snapshot) {
@@ -169,7 +170,7 @@ Stream<dynamic> ffFirestoreQuery(Map<String, dynamic> q, Map<String, dynamic> va
 
 // paginationPropertiesWidget 0x1f73e84: listen to loaded documents only.
 // Insertions, deletions and sort-field changes must not change list membership.
-Stream<dynamic> ffListenToLoadedDocuments(Query<Map<String,dynamic>> query, bool listen) {
+Stream<dynamic> «listen_to_loaded_documents»(Query<Map<String,dynamic>> query, bool listen) {
   final subscriptions = <StreamSubscription>[];
   var cancelled = false;
   late final StreamController<dynamic> controller;
@@ -202,7 +203,7 @@ Stream<dynamic> ffListenToLoadedDocuments(Query<Map<String,dynamic>> query, bool
 "#;
 
 const SUPABASE: &str = r#"
-Stream<dynamic> ffSupabaseQuery(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
+Stream<dynamic> «supabase_query»(Map<String, dynamic> q, Map<String, dynamic> values, int pageLimit) {
   final live = q['listen_for_changes'] == true;
   dynamic query = live ? Supabase.instance.client.from(q['source'] as String).stream(primaryKey: [(q['primary_key'] ?? 'id') as String]) : Supabase.instance.client.from(q['source'] as String).select();
   final filters = q['filters'] as List;
@@ -221,14 +222,14 @@ Stream<dynamic> ffSupabaseQuery(Map<String, dynamic> q, Map<String, dynamic> val
     };
   }
   for (final order in q['orders'] as List) { query = query.order(order['field'] as String, ascending: order['descending'] != true); }
-  final limit = q['single'] == true ? 1 : ffQueryLimit(q,pageLimit); if (limit > 0) query = query.limit(limit);
+  final limit = q['single'] == true ? 1 : «query_limit»(q,pageLimit); if (limit > 0) query = query.limit(limit);
   dynamic result(dynamic rows) => q['single'] == true ? ((rows as List).isEmpty ? null : rows.first) : rows;
   return live ? (query as Stream).map(result) : Stream.fromFuture((query as Future).then(result));
 }
 "#;
 
 const ALGOLIA: &str = r#"
-Future<dynamic> ffAlgoliaQuery(Map<String, dynamic> q, Map<String, dynamic> values, String appId, String searchKey) async {
+Future<dynamic> «algolia_query»(Map<String, dynamic> q, Map<String, dynamic> values, String appId, String searchKey) async {
   if (appId.isEmpty || searchKey.isEmpty) throw StateError('Configure Algolia Application ID and Search API Key.');
   final response = await http.post(Uri.https('$appId-dsn.algolia.net', '/1/indexes/${Uri.encodeComponent(q['source'] as String)}/query'),
     headers: {'X-Algolia-Application-Id': appId, 'X-Algolia-API-Key':searchKey, 'Content-Type':'application/json'},
@@ -252,7 +253,7 @@ Future<Database> _open() async {
   }
   return openDatabase(file.path, readOnly: true);
 }
-Future<List<Map<String,Object?>>> ffSqliteRead(String sql, List<Object?> args) async {
+Future<List<Map<String,Object?>>> «sqlite_read»(String sql, List<Object?> args) async {
   final database = await (_database ??= _open());
   return database.rawQuery(sql,args);
 }

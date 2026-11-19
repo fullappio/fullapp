@@ -4,6 +4,7 @@ use super::*;
 
 /// The Dart of the integration actions (Stripe, Braintree, Razorpay, RevenueCat, AdMob, OneSignal, Gemini, the AI agents).
 pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
+    let names = crate::codegen::Names::of(p);
     let t = |k: &str| text(c, k, p);
     let n = |k: &str, d: f64| number(c, k, p, d);
     Some(match c.kind.as_str() {
@@ -103,7 +104,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         // callAiAgent and the media agents (pool 0x6c278…0x6c678): the agent's Cloud Function.
         "ai_agent" => {
             let Some(agent) = p.ai_agents.iter().find(|a| a.name == c.get("agent")).filter(|_| firebase(p)) else { return Some(vec![]) };
-            vec![format!("final {out} = await callAiAgent(context: context, prompt: {}, threadId: 'default', agentCloudFunctionName: {}, provider: {}, responseType: {},);", t("message"), dart_str(&agent_function(&agent.name)), dart_str(&agent.provider), dart_str(&agent.response_type))]
+            vec![format!("final {out} = await callAiAgent(context: context, prompt: {}, threadId: 'default', agentCloudFunctionName: {}, provider: {}, responseType: {},);", t("message"), dart_str(names, &agent_function(&agent.name)), dart_str(names, &agent.provider), dart_str(names, &agent.response_type))]
         }
         "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
             if !firebase(p) {
@@ -130,12 +131,13 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
 
 /// The prefixed imports the original gives a page for these actions (RevenueCat, AdMob: pool 0x6aa50, 0x6c6a0).
 pub fn page_imports(p: &Project) -> String {
+    let names = crate::codegen::Names::of(p);
     let mut s = String::new();
     if uses(p, &["revenuecat"]) && on(p, "revenuecat.enabled") {
-        s.push_str("import '/flutter_flow/revenue_cat_util.dart' as revenue_cat;\n");
+        s.push_str(&names.apply("import '/«support_dir»/revenue_cat_util.dart' as revenue_cat;\n"));
     }
     if uses(p, &["admob"]) && on(p, "admob.enabled") {
-        s.push_str("import '/flutter_flow/admob_util.dart' as admob;\n");
+        s.push_str(&names.apply("import '/«support_dir»/admob_util.dart' as admob;\n"));
     }
     s
 }
@@ -213,18 +215,19 @@ pub fn uses_firebase(p: &Project) -> bool {
 
 /// What flutter_flow_widgets.dart exports for these actions.
 pub fn widget_exports(p: &Project) -> String {
+    let names = crate::codegen::Names::of(p);
     let mut s = String::new();
     let mut add = |cond: bool, line: &str| if cond { s.push_str(line); s.push('\n'); };
     add(uses_records(p), "export 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore, DocumentReference;\nexport '/backend/backend.dart';");
     add(uses_auth(p), "export '/auth/auth_util.dart' show authManager, currentUserUid, currentUserEmail;");
     add(uses_cloud_calls(p), "export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;");
-    add(uses_sqlite(p) && !get(p, "sqlite.database", "").trim().is_empty(), "export '/flutter_flow/sqlite_stub.dart' if (dart.library.io) '/flutter_flow/sqlite_native.dart' show ffSqliteRead;");
+    add(uses_sqlite(p) && !get(p, "sqlite.database", "").trim().is_empty(), &names.apply("export '/«support_dir»/sqlite_stub.dart' if (dart.library.io) '/«support_dir»/sqlite_native.dart' show «sqlite_read»;"));
     add(uses_media(p) && !media_to_firebase(p) && supabase(p), "export '/backend/supabase/storage/upload_files.dart' show uploadSupabaseStorageFiles;");
     let tables: Vec<String> = p.data_types.iter().filter(|t| t.folder == "Supabase" && crate::action_exports::uses_table(p, &t.name)).map(|t| format!("{}Table", pascal(&t.name))).collect();
     add(!tables.is_empty(), &format!("export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, {};", tables.join(", ")));
     add(uses(p, &["simple_search"]), "export 'package:text_search/text_search.dart' show TextSearch, TextSearchItem;");
-    add(uses(p, &["expand_image"]), "export '/flutter_flow/flutter_flow_expanded_image_view.dart';");
-    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]), "export '/flutter_flow/action_utils.dart';");
+    add(uses(p, &["expand_image"]), &names.apply("export '/«support_dir»/«expanded_image_view_file»';"));
+    add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]), &names.apply("export '/«support_dir»/action_utils.dart';"));
     add(uses(p, &["start_audio_recording", "stop_audio_recording"]), "export 'package:record/record.dart' show AudioRecorder;");
     add(uses(p, &["update_app_badge_count"]), "export 'package:flutter_app_badger/flutter_app_badger.dart' show FlutterAppBadger;");
     add(uses(p, &["color_picker"]), "export 'package:flutterflow_colorpicker/flutterflow_colorpicker.dart' show showFFColorPicker;");

@@ -285,7 +285,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         TextAlignment::Start => None,
     };
     // Initial Value, or its variable (⚙ "value").
-    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field().initial_value));
+    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(g.names, &p.text_field().initial_value));
     // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
     let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_ffValues['{}#'] ?? 0}}')", n.id, n.id))
         .arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
@@ -315,13 +315,13 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,)");
         let icon = match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
             // wrapWithFocusIndicator at 0x4805f8.
-            Some(focus) => Call::new("FFFocusIndicator").arg("onTap", flip).arg_block(focus_border_props(focus).into_iter().map(|line| (Some(0), line)).collect()),
+            Some(focus) => Call::new(g.names.focus_indicator).arg("onTap", flip).arg_block(focus_border_props(g.names, focus).into_iter().map(|line| (Some(0), line)).collect()),
             None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal())),
         };
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
     }
     // Custom Label / Hint / Error Style (right/textfield).
-    let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style("Label Medium") };
+    let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style(g.names, "Label Medium") };
     // Input Decoration Properties (right/textfield): border type, the enabled, focused and error borders, filled,
     // hover colour, content padding, dense.
     let width = g.number(p, "border_width", p.border_width());
@@ -331,7 +331,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
         _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
     };
-    let focus = if tf.focus_border_color == ColorRef::None { "FlutterFlowTheme.of(context).primary".to_string() } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
+    let focus = if tf.focus_border_color == ColorRef::None { g.names.apply("«theme».of(context).primary") } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
     call.arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", p.label()))
         .arg("labelStyle", label_style)
@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::TextField).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::TextField).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["labelText"]["default"], json!("Label here..."));

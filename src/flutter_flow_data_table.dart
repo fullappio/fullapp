@@ -11,8 +11,8 @@ typedef ColumnsBuilder<T> = List<DataColumn> Function(void Function(int, bool) o
 typedef DataRowBuilder<T> = DataRow? Function(T item, int index, bool selected, void Function(bool?)? onSelectChanged);
 
 /// The table's rows, selection, sorting and paging.
-class FlutterFlowDataTableController<T> extends DataTableSource {
-  FlutterFlowDataTableController();
+class «data_table_controller»<T> extends DataTableSource {
+  «data_table_controller»();
 
   final PaginatorController paginatorController = PaginatorController();
   final Set<int> selectedRows = {};
@@ -71,8 +71,8 @@ class FlutterFlowDataTableController<T> extends DataTableSource {
   int get selectedRowCount => selectedRows.length;
 }
 
-class FlutterFlowDataTable<T> extends StatefulWidget {
-  const FlutterFlowDataTable({
+class «data_table»<T> extends StatefulWidget {
+  const «data_table»({
     super.key,
     required this.controller,
     required this.data,
@@ -111,7 +111,7 @@ class FlutterFlowDataTable<T> extends StatefulWidget {
     this.checkboxSelectedBorderColor,
   });
 
-  final FlutterFlowDataTableController<T> controller;
+  final «data_table_controller»<T> controller;
   final List<T> data;
   final int? numRows;
   final ColumnsBuilder<T> columnsBuilder;
@@ -148,11 +148,11 @@ class FlutterFlowDataTable<T> extends StatefulWidget {
   final Color? checkboxSelectedBorderColor;
 
   @override
-  State<FlutterFlowDataTable<T>> createState() => _FlutterFlowDataTableState<T>();
+  State<«data_table»<T>> createState() => _«data_table»State<T>();
 }
 
-class _FlutterFlowDataTableState<T> extends State<FlutterFlowDataTable<T>> {
-  FlutterFlowDataTableController<T> get controller => widget.controller;
+class _«data_table»State<T> extends State<«data_table»<T>> {
+  «data_table_controller»<T> get controller => widget.controller;
 
   void _onSortChanged(int columnIndex, bool ascending) {
     setState(() {

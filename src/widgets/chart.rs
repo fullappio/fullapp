@@ -465,7 +465,7 @@ fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
         // Font Family once chosen (the theme's primary or secondary font); the theme style's own until then.
         if let Some(family) = p.spec.get(&key(&format!("{prefix}_family"))) {
             let font = if family == "Primary Family" { &g.project.theme.heading_font } else { &g.project.theme.body_font };
-            if !font.trim().is_empty() { extra.push(format!("fontFamily: {}", dart_str(font.trim()))); }
+            if !font.trim().is_empty() { extra.push(format!("fontFamily: {}", dart_str(g.names, font.trim()))); }
         }
         // Shadows ("x,y,blur;...": right/live/chart-xaxis-open).
         let shadows: Vec<String> = ws::text(p, k, &key(&format!("{prefix}_shadows"))).split(';').filter_map(|s| {
@@ -473,7 +473,7 @@ fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
             (v.len() == 3).then(|| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", v[0], v[1], v[2]))
         }).collect();
         if !shadows.is_empty() { extra.push(format!("shadows: [{}]", shadows.join(", "))); }
-        format!("{}.override({})", style(&ws::text(p, k, &key(&format!("{prefix}_style")))), extra.join(", "))
+        format!("{}.override({})", style(g.names, &ws::text(p, k, &key(&format!("{prefix}_style")))), extra.join(", "))
     };
     let overflow = |prefix: &str| match ws::text(p, k, &key(&format!("{prefix}_overflow"))).as_str() {
         "Clip" => Some("TextOverflow.clip"), "Ellipsis" => Some("TextOverflow.ellipsis"), "Fade" => Some("TextOverflow.fade"), "Visible" => Some("TextOverflow.visible"), _ => None,
@@ -484,7 +484,7 @@ fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
     let title = ws::text(p, k, &key("title"));
     let mut c = Call::new("AxisTitles");
     if !title.trim().is_empty() || p.bindings.contains_key(&key("title")) {
-        let text = if p.bindings.contains_key(&key("title")) { g.bound_text(p, &key("title"), "") } else { dart_str(title.trim()) };
+        let text = if p.bindings.contains_key(&key("title")) { g.bound_text(p, &key("title"), "") } else { dart_str(g.names, title.trim()) };
         let mut name = Call::new("Text").inline(text).arg("style", look("title"));
         if let Some(align) = align("title") { name = name.arg("textAlign", align); }
         if let Some(o) = overflow("title") { name = name.arg("overflow", o); }
@@ -649,7 +649,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let body = if ws::on(p, k, "legend_on") {
         let entries: Vec<Call> = (0..drawn).map(|i| {
             let key = skey("legend", i);
-            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else { dart_str(ws::text(p, k, &key).trim()) };
+            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else { dart_str(g.names, ws::text(p, k, &key).trim()) };
             Call::new("Row").arg("mainAxisSize", "MainAxisSize.min").arg_list("children", vec![
                 Call::new("Container").arg("width", "10.0").arg("height", "10.0").arg("color", colour(i)),
                 Call::new("Padding").arg("padding", "const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0)").child_inline(Call::new("Text").inline(name)),
@@ -1152,7 +1152,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Chart).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Chart).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["chartType"]["choices"], &props["moreSeries"]["type"], &props["values"]["bindable"], &props["chartWidth"]["bindable"], &props["xAxisTitleFontWeight"]["choices"][6]),

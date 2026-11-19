@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A countdown or a count up shown as text (FlutterFlowTimer), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
+    description: "A countdown or a count up shown as text («timer»), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -53,8 +53,8 @@ static PROPS: [PropSpec; 18] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "FlutterFlowTimer's textAlign", ..TEXT_ALIGN },
-    PropSpec { help: "FlutterFlowTimer's overflow", ..OVERFLOW },
+    PropSpec { help: "«timer»'s textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "«timer»'s overflow", ..OVERFLOW },
     SHADOWS,
 ];
 
@@ -105,14 +105,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
-    let mut c = Call::new("FlutterFlowTimer").one_line()
+    let mut c = Call::new(g.names.timer).one_line()
         .arg("initialTime", ((p.value() * 1000.0) as i64).to_string())
         .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
-        .arg("format", dart_str(&f.timer_format))
+        .arg("format", dart_str(g.names, &f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
         // The Timer actions' controller (actions::controller_fields).
-        .arg("controller", format!("_ffTimerControllers['{}'] ??= FlutterFlowTimerController()", n.id));
+        .arg("controller", format!("_ffTimerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
     c
 }
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Timer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Timer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialTime"]["default"], json!(60000.0));

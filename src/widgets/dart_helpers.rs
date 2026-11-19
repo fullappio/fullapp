@@ -4,8 +4,8 @@
 
 pub const VIDEO_HELPER: &str = r#"
 /// Video Player (right/videoplayer): video_player with chewie's controls.
-class FFVideoPlayer extends StatefulWidget {
-  const FFVideoPlayer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.aspectRatio, this.autoPlay = false, this.looping = true, this.showControls = true, this.allowFullScreen = true, this.allowPlaybackSpeedChanging = false, this.pauseOnNavigate = true, this.lazyLoad = false});
+class «video_player» extends StatefulWidget {
+  const «video_player»({super.key, required this.path, this.isAsset = false, this.width, this.height, this.aspectRatio, this.autoPlay = false, this.looping = true, this.showControls = true, this.allowFullScreen = true, this.allowPlaybackSpeedChanging = false, this.pauseOnNavigate = true, this.lazyLoad = false});
   final String path;
   final bool isAsset;
   final double? width;
@@ -22,10 +22,10 @@ class FFVideoPlayer extends StatefulWidget {
   final bool lazyLoad;
 
   @override
-  State<FFVideoPlayer> createState() => _FFVideoPlayerState();
+  State<«video_player»> createState() => _«video_player»State();
 }
 
-class _FFVideoPlayerState extends State<FFVideoPlayer> {
+class _«video_player»State extends State<«video_player»> {
   late final VideoPlayerController video = widget.isAsset ? VideoPlayerController.asset(widget.path) : VideoPlayerController.networkUrl(Uri.parse(widget.path));
   ChewieController? chewie;
   bool loading = false;
@@ -91,8 +91,8 @@ class _FFVideoPlayerState extends State<FFVideoPlayer> {
 
 pub const AUDIO_HELPER: &str = r#"
 /// Audio Player (right/audioplayer): assets_audio_player with a play button and a seek bar.
-class FFAudioPlayer extends StatefulWidget {
-  const FFAudioPlayer({super.key, required this.url, this.isAsset = false, this.title = '', this.titleStyle, this.fillColor, this.playbackButtonColor, this.activeTrackColor, this.inactiveTrackColor, this.elevation = 0, this.durationTextStyle, this.titleAlign, this.titleOverflow, this.pauseOnNavigate = true, this.playInBackground = 'disabledRestoreOnForeground'});
+class «audio_player» extends StatefulWidget {
+  const «audio_player»({super.key, required this.url, this.isAsset = false, this.title = '', this.titleStyle, this.fillColor, this.playbackButtonColor, this.activeTrackColor, this.inactiveTrackColor, this.elevation = 0, this.durationTextStyle, this.titleAlign, this.titleOverflow, this.pauseOnNavigate = true, this.playInBackground = 'disabledRestoreOnForeground'});
   final TextStyle? durationTextStyle;
   final TextAlign? titleAlign;
   final TextOverflow? titleOverflow;
@@ -111,10 +111,10 @@ class FFAudioPlayer extends StatefulWidget {
   final double elevation;
 
   @override
-  State<FFAudioPlayer> createState() => _FFAudioPlayerState();
+  State<«audio_player»> createState() => _«audio_player»State();
 }
 
-class _FFAudioPlayerState extends State<FFAudioPlayer> {
+class _«audio_player»State extends State<«audio_player»> {
   final player = AssetsAudioPlayer.newPlayer();
   Animation<double>? covered;
 
@@ -194,7 +194,7 @@ class _FFAudioPlayerState extends State<FFAudioPlayer> {
 /// AnimationController (its own ticker) that FFLottieController drives.
 pub const LOTTIE_HELPER: &str = r#"
 /// The Lottie Animation actions on a Lottie: Play (looping or once, as its Animation Type), Pause, Stop (back to the start).
-class FFLottieController {
+class «lottie_controller» {
   AnimationController? _animation;
   bool _repeat = true;
   void play() {
@@ -211,18 +211,18 @@ class FFLottieController {
 }
 
 /// A Lottie (`builder`) played by its controller: Auto Animate plays it once loaded.
-class FFLottieAnimation extends StatefulWidget {
-  const FFLottieAnimation({super.key, required this.controller, required this.builder, this.animate = true, this.repeat = true});
-  final FFLottieController controller;
+class «lottie_animation» extends StatefulWidget {
+  const «lottie_animation»({super.key, required this.controller, required this.builder, this.animate = true, this.repeat = true});
+  final «lottie_controller» controller;
   final Widget Function(AnimationController animation, void Function(LottieComposition composition) onLoaded) builder;
   final bool animate;
   final bool repeat;
 
   @override
-  State<FFLottieAnimation> createState() => _FFLottieAnimationState();
+  State<«lottie_animation»> createState() => _«lottie_animation»State();
 }
 
-class _FFLottieAnimationState extends State<FFLottieAnimation> with SingleTickerProviderStateMixin {
+class _«lottie_animation»State extends State<«lottie_animation»> with SingleTickerProviderStateMixin {
   late final AnimationController animation = AnimationController(vsync: this);
 
   @override
@@ -251,8 +251,8 @@ class _FFLottieAnimationState extends State<FFLottieAnimation> with SingleTicker
 
 pub const YOUTUBE_HELPER: &str = r#"
 /// YouTube Player (right/youtubeplayer): youtube_player_iframe.
-class FFYoutubePlayer extends StatefulWidget {
-  const FFYoutubePlayer({super.key, required this.url, this.width, this.height, this.mute = false, this.showControls = true, this.showFullScreen = true, this.strictRelatedVideos = true, this.pauseOnNavigate = true});
+class «youtube_player» extends StatefulWidget {
+  const «youtube_player»({super.key, required this.url, this.width, this.height, this.mute = false, this.showControls = true, this.showFullScreen = true, this.strictRelatedVideos = true, this.pauseOnNavigate = true});
   final String url;
   final double? width;
   final double? height;
@@ -264,10 +264,10 @@ class FFYoutubePlayer extends StatefulWidget {
   final bool pauseOnNavigate;
 
   @override
-  State<FFYoutubePlayer> createState() => _FFYoutubePlayerState();
+  State<«youtube_player»> createState() => _«youtube_player»State();
 }
 
-class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
+class _«youtube_player»State extends State<«youtube_player»> {
   late final YoutubePlayerController controller = YoutubePlayerController.fromVideoId(
     videoId: YoutubePlayerController.convertUrlToId(widget.url) ?? '',
     params: YoutubePlayerParams(mute: widget.mute, showControls: widget.showControls, showFullscreenButton: widget.showFullScreen, strictRelatedVideos: widget.strictRelatedVideos),
@@ -304,8 +304,8 @@ class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
 
 pub const WEBVIEW_HELPER: &str = r#"
 /// WebView (right/webview): webview_flutter, a URL or HTML, optional forced scrolling.
-class FFWebView extends StatefulWidget {
-  const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false, this.bypass = false});
+class «web_view» extends StatefulWidget {
+  const «web_view»({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false, this.bypass = false});
   final String url;
   /// Bypass Domain Restrictions: on the web, the page comes through a CORS proxy (a page that refuses to be framed
   /// shows all the same), as webviewx_plus's urlBypass.
@@ -317,10 +317,10 @@ class FFWebView extends StatefulWidget {
   final bool horizontalScroll;
 
   @override
-  State<FFWebView> createState() => _FFWebViewState();
+  State<«web_view»> createState() => _«web_view»State();
 }
 
-class _FFWebViewState extends State<FFWebView> {
+class _«web_view»State extends State<«web_view»> {
   late final WebViewController controller = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
 
   @override
@@ -349,8 +349,8 @@ class _FFWebViewState extends State<FFWebView> {
 /// Calendar (right/calendar): a month grid with the captured settings (no table_calendar
 /// package offline). Always present in flutter_flow_widgets.dart (no package).
 pub const CALENDAR_HELPER: &str = r#"
-class FFCalendar extends StatefulWidget {
-  const FFCalendar({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
+class «calendar» extends StatefulWidget {
+  const «calendar»({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
   final bool classic;
   final Color? color;
   final Color? iconColor;
@@ -377,10 +377,10 @@ class FFCalendar extends StatefulWidget {
   final void Function(List<DateTime>)? onChange;
 
   @override
-  State<FFCalendar> createState() => _FFCalendarState();
+  State<«calendar»> createState() => _«calendar»State();
 }
 
-class _FFCalendarState extends State<FFCalendar> {
+class _«calendar»State extends State<«calendar»> {
   static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   late DateTime focused = widget.initialDate ?? DateTime.now();
@@ -488,16 +488,16 @@ pub const GOOGLE_MAP_HELPER: &str = r##"
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).
 /// The controllers of the maps the Google Map action moves, by widget id.
-final Map<String, gm.GoogleMapController> ffGoogleMapControllers = {};
+final Map<String, gm.GoogleMapController> «google_map_controllers» = {};
 
 /// Google Map action: the map's camera moves to the place (the original's animateCamera(CameraUpdate.newLatLng…)).
-Future<void> ffMoveGoogleMap(String id, LatLng location, {double? zoom}) async {
+Future<void> «move_google_map»(String id, LatLng location, {double? zoom}) async {
   final target = gm.LatLng(location.latitude, location.longitude);
-  await ffGoogleMapControllers[id]?.animateCamera(zoom == null ? gm.CameraUpdate.newLatLng(target) : gm.CameraUpdate.newLatLngZoom(target, zoom));
+  await «google_map_controllers»[id]?.animateCamera(zoom == null ? gm.CameraUpdate.newLatLng(target) : gm.CameraUpdate.newLatLngZoom(target, zoom));
 }
 
-class FFGoogleMap extends StatefulWidget {
-  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
+class «google_map» extends StatefulWidget {
+  const «google_map»({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
   /// Set when the Google Map action moves this map: its controller is kept under this id.
   final String? mapId;
   final double lat;
@@ -523,10 +523,10 @@ class FFGoogleMap extends StatefulWidget {
   final VoidCallback? onCameraIdle;
 
   @override
-  State<FFGoogleMap> createState() => _FFGoogleMapState();
+  State<«google_map»> createState() => _«google_map»State();
 }
 
-class _FFGoogleMapState extends State<FFGoogleMap> {
+class _«google_map»State extends State<«google_map»> {
   gm.GoogleMapController? _controller;
   gm.BitmapDescriptor? _markerImage;
 
@@ -537,7 +537,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
   }
 
   @override
-  void didUpdateWidget(FFGoogleMap oldWidget) {
+  void didUpdateWidget(«google_map» oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.markerImage != widget.markerImage) _loadMarkerImage();
   }
@@ -556,7 +556,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
         width: widget.width,
         height: widget.height,
         child: gm.GoogleMap(
-          onMapCreated: (controller) { _controller = controller; if (widget.mapId != null) ffGoogleMapControllers[widget.mapId!] = controller; },
+          onMapCreated: (controller) { _controller = controller; if (widget.mapId != null) «google_map_controllers»[widget.mapId!] = controller; },
           initialCameraPosition: gm.CameraPosition(target: gm.LatLng(widget.lat, widget.lng), zoom: widget.zoom),
           mapType: widget.mapType,
           style: widget.style == null ? null : kFFMapStyles[widget.style],
@@ -616,7 +616,7 @@ class LatLng {
 
 /// A LatLng from a LatLng, "lat, lng" text, a map with lat / lng, or an object with latitude / longitude (a Firestore
 /// GeoPoint: a document's LatLng field); null otherwise.
-LatLng? ffLatLngOf(dynamic value) {
+LatLng? «lat_lng_of»(dynamic value) {
   if (value == null) return null;
   if (value is LatLng) return value;
   if (value is String) {
@@ -647,8 +647,8 @@ LatLng? ffLatLngOf(dynamic value) {
 /// platform; the place chosen goes to onSelect and its name becomes the button's text.
 pub const PLACE_PICKER_HELPER: &str = r#"
 /// A place chosen with a Place Picker: its point, name and address.
-class FFPlace {
-  const FFPlace({this.latLng = const LatLng(0.0, 0.0), this.name = '', this.address = '', this.city = '', this.state = '', this.country = '', this.zipCode = ''});
+class «place» {
+  const «place»({this.latLng = const LatLng(0.0, 0.0), this.name = '', this.address = '', this.city = '', this.state = '', this.country = '', this.zipCode = ''});
   final LatLng latLng;
   final String name;
   final String address;
@@ -663,21 +663,21 @@ class FFPlace {
 
 /// Place Picker (right/placepicker): its button searches Google's Places API (New) with the project's Google Maps
 /// API key of the platform; the place chosen is given to onSelect and its name becomes the button's text.
-class FFPlacePicker extends StatefulWidget {
-  const FFPlacePicker({super.key, required this.iOSGoogleMapsApiKey, required this.androidGoogleMapsApiKey, required this.webGoogleMapsApiKey, required this.onSelect, required this.defaultText, this.icon, required this.buttonOptions});
+class «place_picker» extends StatefulWidget {
+  const «place_picker»({super.key, required this.iOSGoogleMapsApiKey, required this.androidGoogleMapsApiKey, required this.webGoogleMapsApiKey, required this.onSelect, required this.defaultText, this.icon, required this.buttonOptions});
   final String iOSGoogleMapsApiKey;
   final String androidGoogleMapsApiKey;
   final String webGoogleMapsApiKey;
-  final Future Function(FFPlace place) onSelect;
+  final Future Function(«place» place) onSelect;
   final String defaultText;
   final Widget? icon;
-  final FFButtonOptions buttonOptions;
+  final «button_options» buttonOptions;
 
   @override
-  State<FFPlacePicker> createState() => _FFPlacePickerState();
+  State<«place_picker»> createState() => _«place_picker»State();
 }
 
-class _FFPlacePickerState extends State<FFPlacePicker> {
+class _«place_picker»State extends State<«place_picker»> {
   String? _selected;
 
   String get _apiKey {
@@ -698,25 +698,25 @@ class _FFPlacePickerState extends State<FFPlacePicker> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Place Picker: this platform has no Google Maps API key (Settings › Google Maps).')));
       return;
     }
-    final place = await showModalBottomSheet<FFPlace>(context: context, isScrollControlled: true, builder: (context) => _FFPlaceSearch(apiKey: key));
+    final place = await showModalBottomSheet<«place»>(context: context, isScrollControlled: true, builder: (context) => _«place»Search(apiKey: key));
     if (place == null || !mounted) return;
     setState(() => _selected = place.name);
     await widget.onSelect(place);
   }
 
   @override
-  Widget build(BuildContext context) => FFButtonWidget(onPressed: _pick, text: _selected ?? widget.defaultText, icon: widget.icon, options: widget.buttonOptions);
+  Widget build(BuildContext context) => «button»(onPressed: _pick, text: _selected ?? widget.defaultText, icon: widget.icon, options: widget.buttonOptions);
 }
 
-class _FFPlaceSearch extends StatefulWidget {
-  const _FFPlaceSearch({required this.apiKey});
+class _«place»Search extends StatefulWidget {
+  const _«place»Search({required this.apiKey});
   final String apiKey;
 
   @override
-  State<_FFPlaceSearch> createState() => _FFPlaceSearchState();
+  State<_«place»Search> createState() => _«place»SearchState();
 }
 
-class _FFPlaceSearchState extends State<_FFPlaceSearch> {
+class _«place»SearchState extends State<_«place»Search> {
   List<Map> _suggestions = const [];
   String? _error;
   Timer? _debounce;
@@ -745,7 +745,7 @@ class _FFPlaceSearchState extends State<_FFPlaceSearch> {
       final body = jsonDecode(response.body);
       if (!mounted || request != _request) return;
       if (response.statusCode != 200) {
-        setState(() => _error = ffPlacesError(body, response.statusCode));
+        setState(() => _error = «places_error»(body, response.statusCode));
         return;
       }
       final suggestions = (body is Map ? body['suggestions'] as List? ?? const [] : const []).map((s) => s is Map ? s['placePrediction'] : null).whereType<Map>().toList();
@@ -765,10 +765,10 @@ class _FFPlaceSearchState extends State<_FFPlaceSearch> {
       final body = jsonDecode(response.body);
       if (!mounted) return;
       if (response.statusCode != 200 || body is! Map) {
-        setState(() => _error = ffPlacesError(body, response.statusCode));
+        setState(() => _error = «places_error»(body, response.statusCode));
         return;
       }
-      Navigator.of(context).pop(ffPlaceOf(body));
+      Navigator.of(context).pop(«place_of»(body));
     } catch (error) {
       if (mounted) setState(() => _error = 'Google Places details failed: $error');
     }
@@ -803,14 +803,14 @@ class _FFPlaceSearchState extends State<_FFPlaceSearch> {
 }
 
 /// Google Places' error message, with its HTTP status.
-String ffPlacesError(dynamic body, int status) {
+String «places_error»(dynamic body, int status) {
   final error = body is Map ? body['error'] : null;
   final message = error is Map ? error['message'] : null;
   return 'Google Places returned HTTP $status${message == null ? '' : ': $message'}';
 }
 
-/// An FFPlace from a Place of Google's Places API (New).
-FFPlace ffPlaceOf(Map place) {
+/// An «place» from a Place of Google's Places API (New).
+«place» «place_of»(Map place) {
   String part(String type) {
     for (final c in place['addressComponents'] as List? ?? const []) {
       if (c is Map && (c['types'] as List? ?? const []).contains(type)) return '${c['longText'] ?? ''}';
@@ -820,7 +820,7 @@ FFPlace ffPlaceOf(Map place) {
   final location = place['location'] is Map ? place['location'] as Map : const {};
   final lat = location['latitude'];
   final lng = location['longitude'];
-  return FFPlace(
+  return «place»(
     latLng: LatLng(lat is num ? lat.toDouble() : 0.0, lng is num ? lng.toDouble() : 0.0),
     name: '${(place['displayName'] as Map?)?['text'] ?? ''}',
     address: '${place['formattedAddress'] ?? ''}',
@@ -834,15 +834,15 @@ FFPlace ffPlaceOf(Map place) {
 
 pub const TOOLTIP_FOCUS_HELPER: &str = r#"
 /// Show Tooltip on Focus: an AlignedTooltipController shown while the tooltip's child has focus.
-class FFTooltipOnFocus extends StatefulWidget {
-  const FFTooltipOnFocus({super.key, required this.builder});
+class «tooltip_on_focus» extends StatefulWidget {
+  const «tooltip_on_focus»({super.key, required this.builder});
   final Widget Function(AlignedTooltipController controller) builder;
 
   @override
-  State<FFTooltipOnFocus> createState() => _FFTooltipOnFocusState();
+  State<«tooltip_on_focus»> createState() => _«tooltip_on_focus»State();
 }
 
-class _FFTooltipOnFocusState extends State<FFTooltipOnFocus> {
+class _«tooltip_on_focus»State extends State<«tooltip_on_focus»> {
   final _controller = AlignedTooltipController();
 
   @override
@@ -866,8 +866,8 @@ pub const PDF_HELPER: &str = r#"
 /// asset; Horizontal Scroll turns the pages sideways. On the web, with Use Proxy, the file's URL
 /// goes after a proxy: the custom one, else FlutterFlow's proxy of the app user's region (from the
 /// device's time zone offset: the Americas, Asia and Oceania, the rest EMEA).
-class FFPdfViewer extends StatefulWidget {
-  const FFPdfViewer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.useProxy = true, this.proxyUrl});
+class «pdf_viewer» extends StatefulWidget {
+  const «pdf_viewer»({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.useProxy = true, this.proxyUrl});
   final String path;
   final bool isAsset;
   final double? width;
@@ -877,10 +877,10 @@ class FFPdfViewer extends StatefulWidget {
   final String? proxyUrl;
 
   @override
-  State<FFPdfViewer> createState() => _FFPdfViewerState();
+  State<«pdf_viewer»> createState() => _«pdf_viewer»State();
 }
 
-class _FFPdfViewerState extends State<FFPdfViewer> {
+class _«pdf_viewer»State extends State<«pdf_viewer»> {
   static const regionalProxies = [/*FF_CORS_PROXIES*/];
 
   String get proxy {
@@ -919,8 +919,8 @@ class _FFPdfViewerState extends State<FFPdfViewer> {
 pub const CHAT_HELPER: &str = r#"
 /// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. FlutterFlow's chat service isn't
 /// exported: a message sent here only joins the bubbles on this device.
-class FFChat extends StatefulWidget {
-  const FFChat({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});
+class «chat» extends StatefulWidget {
+  const «chat»({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});
   /// A GenUI Chat (its "✦ AI assistant" header), else a ChatPage.
   final bool ai;
   /// Input hint: the message input's hint.
@@ -930,10 +930,10 @@ class FFChat extends StatefulWidget {
   final double? height;
 
   @override
-  State<FFChat> createState() => _FFChatState();
+  State<«chat»> createState() => _«chat»State();
 }
 
-class _FFChatState extends State<FFChat> {
+class _«chat»State extends State<«chat»> {
   final controller = TextEditingController();
   /// (sent by this user, text).
   final List<(bool, String)> messages = [(false, 'Hi! How can I help?'), (true, 'Show me something nice.')];
@@ -955,7 +955,7 @@ class _FFChatState extends State<FFChat> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = FlutterFlowTheme.of(context);
+    final theme = «theme».of(context);
     final bubble = widget.bubbleColor ?? Colors.transparent;
     return Container(
       height: widget.height,
@@ -1029,7 +1029,7 @@ class _FFChatState extends State<FFChat> {
 /// 17"); "Unknown" without a time. Written when a ChatPreview's time is set from a DateTime variable.
 pub const CHAT_TIME_HELPER: &str = r#"
 /// A chat's last message time as FlutterFlow's chat preview shows it.
-String ffChatTime(DateTime? dateTime) {
+String «chat_time»(DateTime? dateTime) {
   if (dateTime == null) {
     return 'Unknown';
   }
@@ -1063,12 +1063,12 @@ String ffChatTime(DateTime? dateTime) {
 /// box stays empty.
 pub const AD_BANNER_HELPER: &str = r#"
 /// Where AdMob runs: Android and iOS.
-bool get ffAdMobSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get «ad_mob_supported» => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// Starts the Mobile Ads SDK with the project's AdMob settings (Child-directed setting, Users under the age of
 /// consent, Ad content filtering); nothing where AdMob doesn't run.
-void ffAdMobInitialize({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating}) {
-  if (!ffAdMobSupported) return;
+void «ad_mob_initialize»({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating}) {
+  if (!«ad_mob_supported») return;
   MobileAds.instance.updateRequestConfiguration(RequestConfiguration(
     tagForChildDirectedTreatment: childDirected ? TagForChildDirectedTreatment.yes : null,
     tagForUnderAgeOfConsent: underAgeOfConsent ? TagForUnderAgeOfConsent.yes : null,
@@ -1078,8 +1078,8 @@ void ffAdMobInitialize({bool childDirected = false, bool underAgeOfConsent = fal
 }
 
 /// AdBanner: an AdMob banner (Google's test banner while showsTestAd).
-class FlutterFlowAdBanner extends StatefulWidget {
-  const FlutterFlowAdBanner({
+class «ad_banner» extends StatefulWidget {
+  const «ad_banner»({
     super.key,
     this.width,
     this.height,
@@ -1095,10 +1095,10 @@ class FlutterFlowAdBanner extends StatefulWidget {
   final String? androidAdUnitID;
 
   @override
-  State<FlutterFlowAdBanner> createState() => _FlutterFlowAdBannerState();
+  State<«ad_banner»> createState() => _«ad_banner»State();
 }
 
-class _FlutterFlowAdBannerState extends State<FlutterFlowAdBanner> {
+class _«ad_banner»State extends State<«ad_banner»> {
   static const AdRequest request = AdRequest();
 
   BannerAd? _anchoredBanner;
@@ -1117,7 +1117,7 @@ class _FlutterFlowAdBannerState extends State<FlutterFlowAdBanner> {
   @override
   void initState() {
     super.initState();
-    if (!ffAdMobSupported || adUnitId == null) return;
+    if (!«ad_mob_supported» || adUnitId == null) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _createAnchoredBanner(context);
     });
@@ -1131,7 +1131,7 @@ class _FlutterFlowAdBannerState extends State<FlutterFlowAdBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (!ffAdMobSupported) {
+    if (!«ad_mob_supported») {
       return SizedBox(width: widget.width, height: widget.height);
     }
     var loadingText = 'Ad Loading... \n\n';

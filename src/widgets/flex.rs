@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         for (kind, spec) in [(Kind::Row, &super::ROW), (Kind::Column, &super::COLUMN), (Kind::Flex, &super::FLEX)] {
-            let schema = crate::widgets::schema(kind).unwrap();
+            let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), spec.props.len());
             assert_eq!(props["mainAxisAlignment"]["default"], json!("start"));
@@ -473,10 +473,10 @@ mod tests {
             assert_eq!(props.contains_key("intrinsicHeight"), kind == Kind::Row);
             assert_eq!(props.contains_key("intrinsicWidth"), kind == Kind::Column);
         }
-        let flex = crate::widgets::schema(Kind::Flex).unwrap();
+        let flex = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Flex).unwrap();
         assert_eq!(flex["props"]["direction"]["default"], json!("vertical"));
         assert_eq!(flex["props"]["direction"]["bindable"], json!("flex_horizontal"));
-        assert_eq!(crate::widgets::schema(Kind::Column).unwrap()["props"]["primary"]["default"], json!(true));
+        assert_eq!(crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Column).unwrap()["props"]["primary"]["default"], json!(true));
     }
 
     /// Scrollable turns on from the panel, except over an Expanded child: the change is undone and the panel says so.

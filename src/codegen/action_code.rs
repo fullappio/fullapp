@@ -5,14 +5,14 @@ use super::*;
 impl Gen<'_> {
     /// A flow's Dart; its numbered outputs (crate::actions::numbered_outputs) hold while it is written.
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
-        let top = crate::actions::OUTPUT_NAMES.with(|m| m.borrow().is_none());
+        let top = self.output_names.is_none();
         if top {
-            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = Some(crate::actions::numbered_outputs(actions)));
+            self.output_names = Some(crate::actions::numbered_outputs(actions));
         }
         let start = self.out.len();
         self.flow_actions(ind, actions);
         if top {
-            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = None);
+            self.output_names = None;
             let flow = unread_outputs_allowed(&self.out[start..]);
             self.out.truncate(start);
             self.out.push_str(&flow);
@@ -25,7 +25,7 @@ impl Gen<'_> {
                 // A page that doesn't exist (deleted) was `HomePageWidget`, which didn't compile in a project without
                 // a HomePage; it is said like the catalogue's Navigate To without a page.
                 Action::NavigateTo { page } => match self.project.page(*page) {
-                    Some(p) => self.line(ind, &format!("context.pushNamed({}Widget.routeName);", pascal(&p.name))),
+                    Some(p) => self.line(ind, &format!("context.pushNamed({}.routeName);", self.names.page_class(&p.name))),
                     None => self.line(ind, "// Navigate To: no page selected"),
                 },
                 Action::NavigateBack => self.line(ind, "context.safePop();"),
@@ -53,12 +53,13 @@ impl Gen<'_> {
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
                     let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { state_value(self.project, ty, value) };
+                    let state = self.names.app_state;
                     let stmt = match op {
-                        StateOp::Set => format!("FFAppState().{v} = {lit};"),
-                        StateOp::Toggle => format!("FFAppState().{v} = !FFAppState().{v};"),
-                        StateOp::Increment => format!("FFAppState().{v} = FFAppState().{v} + {lit};"),
-                        StateOp::Decrement => format!("FFAppState().{v} = FFAppState().{v} - {lit};"),
-                        StateOp::Clear => format!("FFAppState().{v} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
+                        StateOp::Set => format!("{state}().{v} = {lit};"),
+                        StateOp::Toggle => format!("{state}().{v} = !{state}().{v};"),
+                        StateOp::Increment => format!("{state}().{v} = {state}().{v} + {lit};"),
+                        StateOp::Decrement => format!("{state}().{v} = {state}().{v} - {lit};"),
+                        StateOp::Clear => format!("{state}().{v} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
                         // The arm above.
                         _ => unreachable!("list operations are written by list_update_dart"),
                     };
@@ -85,7 +86,7 @@ impl Gen<'_> {
                     } else if let Some(old) = crate::actions::to_legacy(call).filter(|_| call.kind != "navigate_to") {
                         self.actions(ind, &[old]);
                     } else {
-                        for l in crate::actions::dart_lines(call, self.project) {
+                        for l in crate::actions::dart_lines(call, self) {
                             self.line(ind, &l);
                         }
                     }

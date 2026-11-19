@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Credit Card Form"),
     packages: &[],
     stored: &[],
-    description: "A credit card form (card number, expiry date, CVV) in one widget (FFCreditCardForm), with its text style and input decoration.",
+    description: "A credit card form (card number, expiry date, CVV) in one widget («credit_card_form»), with its text style and input decoration.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -53,7 +53,7 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("obscureNumber", "Obscure Card Number", PropType::Bool, SpecValue::Bool, "obscure_number", Some("obscure_number"), "null: on"),
     spec_prop!("obscureCvv", "Obscure CVV", PropType::Bool, SpecValue::Bool, "obscure_cvv", None, "null: off"),
     // Not `spacing`: the stored `spacing` is another field.
-    spec_prop!("lineSpacing", "Line Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "FFCreditCardForm's spacing between the fields; null: 12"),
+    spec_prop!("lineSpacing", "Line Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "«credit_card_form»'s spacing between the fields; null: 12"),
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -69,7 +69,7 @@ static PROPS: [PropSpec; 25] = [
     PropSpec { help: "shown in the panel and saved, but no effect on a CreditCardForm: its text fields have no such argument (not exported)", ..OVERFLOW },
     SHADOWS,
     spec_prop!("borderType", "Input Border Type", PropType::Choice(&["outline", "underline", "none"]), SpecValue::Choice(BORDER_TYPES), "border_type", None,
-        "FFCreditCardForm's borderType ('Outline', 'Underline' or 'None'); null: outline"),
+        "«credit_card_form»'s borderType ('Outline', 'Underline' or 'None'); null: outline"),
     spec_prop!("filled", "Filled", PropType::Bool, SpecValue::Bool, "filled", None, "the fields filled with fillColor; null: on"),
     spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null or \"\": the theme's"),
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "null: Secondary Background; \"\": the theme's"),
@@ -95,7 +95,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let border = g.spec_color(p, k, "border");
     let fill = g.spec_color(p, k, "fill");
-    Call::new("FFCreditCardForm").one_line()
+    Call::new(g.names.credit_card_form).one_line()
         .arg("obscureNumber", g.spec_on(p, k, "obscure_number"))
         .arg("obscureCvv", g.spec_on(p, k, "obscure_cvv"))
         .arg("spacing", format!("{:.1}", g.number(p, "spacing", ws::num(p, k, "spacing"))))
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::CreditCardForm).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CreditCardForm).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["lineSpacing"]["bindable"], json!("spacing"));
@@ -133,7 +133,7 @@ mod tests {
     /// on a CreditCardForm.
     #[test]
     fn text_overflow_says_it_has_no_effect() {
-        let schema = crate::widgets::schema(Kind::CreditCardForm).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CreditCardForm).unwrap();
         let help = schema["props"]["overflow"]["help"].as_str().unwrap();
         assert!(help.contains("no effect on a CreditCardForm") && help.contains("no such argument"), "{help}");
     }
@@ -182,7 +182,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let spacing = d.num("spacing").unwrap_or(12.0);
-    let style = d.get("textStyle").unwrap_or("FlutterFlowTheme.of(context).bodyMedium").to_string();
+    let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style(crate::codegen::Names::of(cx.project), "bodyMedium"));
     let align = d.get("textAlign").unwrap_or("TextAlign.start").to_string();
     let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0xFF9E9E9E)"), d.get("borderWidth").unwrap_or("1.0"));
     let border = match d.get("borderType").and_then(f::dart_string).as_deref() {

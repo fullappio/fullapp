@@ -392,7 +392,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     }
     if draft.boilerplate {
         let mut close = false;
-        let code_text = crate::custom::boilerplate(&draft.file);
+        let code_text = crate::custom::boilerplate(crate::codegen::Names::of(&app.project), &draft.file);
         egui::Modal::new(egui::Id::new(("ce-boilerplate", &path))).show(ui.ctx(), |ui| {
             ui.set_width(786.0);
             ui.horizontal(|ui| {
@@ -454,7 +454,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
         let mut copy = saved.clone();
         let taken = |n: &str| app.project.custom_code.iter().any(|f| f.name == n);
         copy.name = (1..).map(|i| if i == 1 { format!("{}Copy", saved.name) } else { format!("{}Copy{i}", saved.name) }).find(|n| !taken(n)).unwrap();
-        if copy.category == "Functions" { crate::custom::managed_function(&mut copy); }
+        if copy.category == "Functions" { crate::custom::managed_function(crate::codegen::Names::of(&app.project), &mut copy); }
         // The copy joins the list; the editor stays on the original (orig/09-finish/15).
         app.project.custom_code.push(copy);
         ui.data_mut(|d| d.insert_temp(id, draft));
@@ -467,7 +467,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
             let (old, new) = if file.category == "Widgets" { (crate::codegen::pascal(&saved.name), crate::codegen::pascal(&file.name)) } else { (saved.name.clone(), file.name.clone()) };
             file.source = crate::sources::rename_identifier(&file.source, &old, &new);
         }
-        if file.category == "Functions" { crate::custom::managed_function(&mut file); }
+        if file.category == "Functions" { crate::custom::managed_function(crate::codegen::Names::of(&app.project), &mut file); }
         let others: Vec<SourceFile> = app.project.custom_code.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, f)| f.clone()).chain(std::iter::once(file.clone())).collect();
         match crate::sources::source_error(&file, &others) {
             Some(error) => draft.error = Some(error.to_string()),
@@ -490,7 +490,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
     } else if draft.file.category == "Functions" && draft.file != saved && draft.tab == 0 {
         // The managed signature follows the settings as they change.
         let before = draft.file.source.clone();
-        crate::custom::managed_function(&mut draft.file);
+        crate::custom::managed_function(crate::codegen::Names::of(&app.project), &mut draft.file);
         if draft.file.source == before { /* unchanged */ }
     }
     ui.data_mut(|d| d.insert_temp(id, draft));

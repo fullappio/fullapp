@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Video Player"),
     packages: &["video_player", "chewie"],
     stored: &[],
-    description: "A video (FFVideoPlayer, over video_player and chewie) from a network address or an asset: its aspect ratio, playing on start, looping, controls, full \
+    description: "A video («video_player», over video_player and chewie) from a network address or an asset: its aspect ratio, playing on start, looping, controls, full \
         screen and speed menu. Width and Height are the widget's stored width / height (null: the parent's width at the aspect ratio).",
     props: &PROPS,
     rules: super::no_rules,
@@ -40,7 +40,7 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     title: Some("Media Display"),
     packages: &["video_player", "chewie"],
     stored: &[],
-    description: "A media path shown as a picture (Image.network in a ClipRRect: radius and box fit) or, for a video file (.mp4, .mov, .webm, .m3u8), in FFVideoPlayer \
+    description: "A media path shown as a picture (Image.network in a ClipRRect: radius and box fit) or, for a video file (.mp4, .mov, .webm, .m3u8), in «video_player» \
         with the video options. Width and Height are the widget's stored width / height; with no path, a sample photo (the stored image_seed).",
     props: &MEDIA_PROPS,
     rules: super::no_rules,
@@ -96,7 +96,7 @@ pub(super) const IS_ASSET: PropSpec = PropSpec { name: "isAsset", label: "Video 
     get: is_asset_value, set: set_is_asset };
 
 const ASPECT_RATIO: PropSpec = spec_prop!("aspectRatio", "Aspect Ratio", PropType::Number, SpecValue::Number, "aspect", None,
-    "width / height of the video (FFVideoPlayer's aspectRatio); null or \"\": the video's own");
+    "width / height of the video («video_player»'s aspectRatio); null or \"\": the video's own");
 const AUTO_PLAY: PropSpec = spec_prop!("autoPlay", "Auto Play", PropType::Bool, SpecValue::Bool, "autoplay", Some("autoplay"), "plays on start; null: off");
 const LOOPING: PropSpec = spec_prop!("looping", "Loop Video", PropType::Bool, SpecValue::Bool, "loop", Some("loop"), "null: on");
 const SHOW_CONTROLS: PropSpec = spec_prop!("showControls", "Show Controls", PropType::Bool, SpecValue::Bool, "controls", Some("controls"), "null: on");
@@ -184,7 +184,7 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
     let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
     // A MediaDisplay's video: an asset for a path of the app's assets (it was always a network one).
     let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else if media_asset(&ws::text(p, k, "path")) { "Asset".into() } else { "Network".into() };
-    Call::new("FFVideoPlayer")
+    Call::new(g.names.video_player)
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
         .arg("isAsset", (source == "Asset").to_string())
@@ -241,7 +241,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     let bound = crate::bindings::dart_value(g.project, p, "path");
     let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
     let asset = bound.is_none() && media_asset(&written);
-    let source = bound.clone().unwrap_or_else(|| dart_str(&written));
+    let source = bound.clone().unwrap_or_else(|| dart_str(g.names, &written));
     let cached = !asset && ws::on(p, k, "cached");
     let image = if asset { Call::new("Image.asset").inline(source) }
         else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {source}")) }
@@ -287,12 +287,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::VideoPlayer).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::VideoPlayer).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["isAsset"]["type"], &props["isAsset"]["label"]), (&json!("boolean"), &json!("Video Type")));
         assert_eq!((&props["looping"]["default"], &props["looping"]["bindable"]), (&Value::Null, &json!("loop")));
-        let schema = crate::widgets::schema(Kind::MediaDisplay).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::MediaDisplay).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::MEDIA.props.len());
         assert_eq!((&props["fit"]["choices"], &props["uiBuilderView"]["choices"]), (&json!(super::FIT_NAMES), &json!(["image", "video"])));

@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn state_decode(ty: VarType, value: &str) -> String {
+pub(super) fn state_decode(n: &Names, ty: VarType, value: &str) -> String {
     match ty {
         VarType::Integer => format!("({value} as num).toInt()"),
         VarType::Double => format!("({value} as num).toDouble()"),
@@ -10,7 +10,7 @@ pub(super) fn state_decode(ty: VarType, value: &str) -> String {
         VarType::Color => format!("Color(({value} as num).toInt())"),
         VarType::DateTime => format!("DateTime.parse({value} as String)"),
         VarType::DataType => value.into(),
-        VarType::LatLng => format!("ffLatLngOf({value}) ?? const LatLng(0.0, 0.0)"),
+        VarType::LatLng => format!("{}({value}) ?? const LatLng(0.0, 0.0)", n.lat_lng_of),
         _ => format!("{value} as String"),
     }
 }
@@ -26,15 +26,16 @@ pub(super) fn state_encode(ty: VarType, value: &str) -> String {
 }
 
 pub fn app_state_file(project: &Project) -> CodeFile {
+    let names = Names::of(project);
     let secure = crate::settings::get(project, "state.secure_persisted", "false") == "true";
     let mut t = String::from("import 'dart:convert';\nimport 'package:flutter/material.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\n");
     if secure {
         t.push_str("import 'package:flutter_secure_storage/flutter_secure_storage.dart';\n");
     }
     if project.app_state.iter().chain(project.constants.iter()).any(|v| v.ty == VarType::LatLng) {
-        t.push_str("import 'flutter_flow/lat_lng.dart';\n");
+        t.push_str(&format!("import '{}';\n", names.support("lat_lng.dart")));
     }
-    t.push_str("\nclass FFAppState extends ChangeNotifier {\n  static FFAppState _instance = FFAppState._internal();\n  factory FFAppState() => _instance;\n  FFAppState._internal();\n\n  late SharedPreferences prefs;\n");
+    t.push_str(&format!("\nclass {s} extends ChangeNotifier {{\n  static {s} _instance = {s}._internal();\n  factory {s}() => _instance;\n  {s}._internal();\n\n  late SharedPreferences prefs;\n", s = names.app_state));
     if secure {
         t.push_str("  final _secureStorage = const FlutterSecureStorage();\n  Future<void> _persistQueue = Future<void>.value();\n\n  void _persistSecure(String key, String value) {\n    _persistQueue = _persistQueue.then((_) => _secureStorage.write(key: key, value: value)).catchError((Object error, StackTrace stack) {\n      FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'app state persistence'));\n    });\n  }\n");
     }
@@ -48,8 +49,8 @@ pub fn app_state_file(project: &Project) -> CodeFile {
             format!("prefs.get('ff_{name}')")
         };
         let decoded = if v.is_list {
-            format!("(value as List).map((item) => {}).toList()", state_decode(v.ty, "item"))
-        } else { state_decode(v.ty, "value") };
+            format!("(value as List).map((item) => {}).toList()", state_decode(names, v.ty, "item"))
+        } else { state_decode(names, v.ty, "value") };
         t.push_str(&format!("    try {{\n      final stored = {read};\n      if (stored != null) {{\n"));
         if secure {
             t.push_str("        final dynamic value = jsonDecode(stored);\n");
@@ -109,10 +110,10 @@ pub fn app_state_file(project: &Project) -> CodeFile {
     CodeFile { path: "lib/app_state.dart".into(), text: t }
 }
 
-pub fn struct_file(dt: &DataType) -> CodeFile {
+pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     let class = format!("{}Struct", pascal(&dt.name));
     let mut t = String::from("import 'package:flutter/material.dart';\n");
-    if dt.fields.iter().any(|f| f.ty == VarType::LatLng) { t.push_str("import '/flutter_flow/lat_lng.dart';\n"); }
+    if dt.fields.iter().any(|f| f.ty == VarType::LatLng) { t.push_str(&format!("import '{}';\n", names.support_import("lat_lng.dart"))); }
     t.push('\n');
     t.push_str(&format!("class {class} {{\n"));
     // FlutterFlow's struct API (the code written against it, e.g. VocoStar's custom widgets,
@@ -146,7 +147,7 @@ pub fn struct_file(dt: &DataType) -> CodeFile {
     t.push_str(&format!("\n  static {class} fromMap(Map<String, dynamic> data) => {class}(\n"));
     for f in &dt.fields {
         if f.ty == VarType::LatLng && !f.is_list {
-            t.push_str(&format!("        {n}: ffLatLngOf(data[{key}]),\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+            t.push_str(&format!("        {n}: {lat_lng_of}(data[{key}]),\n", n = camel(&f.name), lat_lng_of = names.lat_lng_of, key=crate::localization::dart_string(&f.name)));
             continue;
         }
         t.push_str(&format!("        {n}: data[{key}],\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));

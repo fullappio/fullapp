@@ -320,6 +320,7 @@ pub fn dart_string(text: &str) -> String {
 }
 
 pub fn expression(p: &Project, text: &str) -> String {
+    let n = crate::codegen::Names::of(p);
     let fallback = crate::custom::string_dart(text, p);
     if codes(p).len() == 1 && crate::settings::rows(p, "lang.translations").is_empty() {
         return fallback;
@@ -337,13 +338,15 @@ pub fn expression(p: &Project, text: &str) -> String {
         vars.push(format!("{}: ({expression}).toString()", dart_string(&name)));
     }
     format!(
-        "FFLocalizations.of(context).getText({}, fallback: {fallback}, variables: {{{}}})",
+        "{localizations}.of(context).getText({}, fallback: {fallback}, variables: {{{}}})",
         dart_string(&key(text)),
-        vars.join(", ")
+        vars.join(", "),
+        localizations = n.localizations,
     )
 }
 
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
+    let names = crate::codegen::Names::of(p);
     let codes = codes(p);
     let mut default = crate::settings::get(p, "lang.default", &codes[0]).replace('-', "_");
     if !codes.contains(&default) {
@@ -380,7 +383,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         }
     }
     let data = serde_json::to_string(&catalog).unwrap();
-    let mut code = LOCALIZATION
+    let mut code = names.apply(LOCALIZATION)
         .replace("CATALOG_JSON", &dart_string(&data))
         .replace("DEFAULT_LOCALE", &dart_string(&default))
         .replace("LANGUAGE_CODES", &serde_json::to_string(&codes).unwrap());
@@ -402,11 +405,11 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if !persist {
         code = code.replace("    // Migration preserves projects exported by this rebuild before the native trace.\n    if (PERSIST_LANGUAGE && getStoredLocale() == null) {\n      final legacy = _prefs.getString('ff_language');\n      if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }\n    }\n", "")
             .replace("    final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;\n    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (DETECT_LANGUAGE ? null : parseLocale(defaultCode));", "    localeNotifier.value = DETECT_LANGUAGE ? null : parseLocale(defaultCode);")
-            .replace("  if (PERSIST_LANGUAGE) { await FFLocalizations.storeLocale(code); }\n", "");
+            .replace(&names.apply("  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }\n"), "");
     } else {
         code = code.replace("if (PERSIST_LANGUAGE && getStoredLocale() == null) {", "if (getStoredLocale() == null) {")
             .replace("final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;", "final saved = getStoredLocale();")
-            .replace("  if (PERSIST_LANGUAGE) { await FFLocalizations.storeLocale(code); }", "  await FFLocalizations.storeLocale(code);");
+            .replace(&names.apply("  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }"), &names.apply("  await «localizations».storeLocale(code);"));
     }
     // The device's language (null: Flutter picks it), else the project's default.
     let start = if crate::settings::get(p, "lang.detect_device", "true") == "true" { "null" } else { "parseLocale(defaultCode)" };
@@ -428,7 +431,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         },
     );
     files.push(CodeFile {
-        path: "lib/flutter_flow/internationalization.dart".into(),
+        path: names.apply("lib/«support_dir»/internationalization.dart"),
         text: code,
     });
     files
@@ -444,8 +447,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Original generator template, App ARM64 0x45bbde0 (key at 0x45bbeb5).
 const _kLocaleStorageKey = '__locale_key__';
 
-class FFLocalizations {
-  FFLocalizations(this.locale);
+class «localizations» {
+  «localizations»(this.locale);
   final Locale locale;
   static const defaultCode = DEFAULT_LOCALE;
   static final Map<String, dynamic> _catalog = jsonDecode(CATALOG_JSON);
@@ -488,8 +491,8 @@ class FFLocalizations {
     final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;
     localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (DETECT_LANGUAGE ? null : parseLocale(defaultCode));
   }
-  static FFLocalizations of(BuildContext context) => Localizations.of<FFLocalizations>(context, FFLocalizations) ?? FFLocalizations(parseLocale(defaultCode));
-  static const delegate = FFLocalizationsDelegate();
+  static «localizations» of(BuildContext context) => Localizations.of<«localizations»>(context, «localizations») ?? «localizations»(parseLocale(defaultCode));
+  static const delegate = «localizations_delegate»();
   String getText(String key, {String fallback = '', Map<String, String> variables = const {}}) {
     String text = (_catalog[locale.toString()]?[key] ?? fallback).toString();
     for (final entry in variables.entries) { text = text.replaceAll(RegExp(r'\{\{\s*' + RegExp.escape(entry.key) + r'\s*\}\}'), entry.value); }
@@ -498,9 +501,9 @@ class FFLocalizations {
 }
 
 Future<void> setAppLanguage(BuildContext context, String language) async {
-  final code = FFLocalizations.resolveCode(FFLocalizations.parseLocale(language));
-  FFLocalizations.localeNotifier.value = FFLocalizations.parseLocale(code);
-  if (PERSIST_LANGUAGE) { await FFLocalizations.storeLocale(code); }
+  final code = «localizations».resolveCode(«localizations».parseLocale(language));
+  «localizations».localeNotifier.value = «localizations».parseLocale(code);
+  if (PERSIST_LANGUAGE) { await «localizations».storeLocale(code); }
 }
 
 // Original public helper at App ARM64 0x3f7a4a0. The rebuild's parseLocale
@@ -510,28 +513,28 @@ Locale createLocale(String language) => language.contains('_')
     : Locale(language);
 
 // Framework controls fall back to English when a selected app language has no SDK translation.
-class FFMaterialDelegate extends LocalizationsDelegate<MaterialLocalizations> {
-  const FFMaterialDelegate();
+class «material_delegate» extends LocalizationsDelegate<MaterialLocalizations> {
+  const «material_delegate»();
   @override bool isSupported(Locale locale) => true;
   @override Future<MaterialLocalizations> load(Locale locale) => GlobalMaterialLocalizations.delegate.load(GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FFMaterialDelegate old) => false;
+  @override bool shouldReload(«material_delegate» old) => false;
 }
-class FFCupertinoDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
-  const FFCupertinoDelegate();
+class «cupertino_delegate» extends LocalizationsDelegate<CupertinoLocalizations> {
+  const «cupertino_delegate»();
   @override bool isSupported(Locale locale) => true;
   @override Future<CupertinoLocalizations> load(Locale locale) => GlobalCupertinoLocalizations.delegate.load(GlobalCupertinoLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FFCupertinoDelegate old) => false;
+  @override bool shouldReload(«cupertino_delegate» old) => false;
 }
-class FFWidgetsDelegate extends LocalizationsDelegate<WidgetsLocalizations> {
-  const FFWidgetsDelegate();
+class «widgets_delegate» extends LocalizationsDelegate<WidgetsLocalizations> {
+  const «widgets_delegate»();
   @override bool isSupported(Locale locale) => true;
   @override Future<WidgetsLocalizations> load(Locale locale) => GlobalWidgetsLocalizations.delegate.load(GlobalWidgetsLocalizations.delegate.isSupported(locale) ? locale : const Locale('en'));
-  @override bool shouldReload(FFWidgetsDelegate old) => false;
+  @override bool shouldReload(«widgets_delegate» old) => false;
 }
 // Original public delegate APIs and support check, App ARM64 0x3f7a4a0.
 bool _isSupportedLocale(Locale locale) {
   final language = locale.toString();
-  return FFLocalizations.languages().contains(language.endsWith('_') ? language.substring(0, language.length - 1) : language);
+  return «localizations».languages().contains(language.endsWith('_') ? language.substring(0, language.length - 1) : language);
 }
 class FallbackMaterialLocalizationDelegate extends LocalizationsDelegate<MaterialLocalizations> {
   const FallbackMaterialLocalizationDelegate();
@@ -545,11 +548,11 @@ class FallbackCupertinoLocalizationDelegate extends LocalizationsDelegate<Cupert
   @override Future<CupertinoLocalizations> load(Locale locale) => SynchronousFuture<CupertinoLocalizations>(const DefaultCupertinoLocalizations());
   @override bool shouldReload(FallbackCupertinoLocalizationDelegate old) => false;
 }
-class FFLocalizationsDelegate extends LocalizationsDelegate<FFLocalizations> {
-  const FFLocalizationsDelegate();
+class «localizations_delegate» extends LocalizationsDelegate<«localizations»> {
+  const «localizations_delegate»();
   @override bool isSupported(Locale locale) => _isSupportedLocale(locale);
-  @override Future<FFLocalizations> load(Locale locale) => SynchronousFuture<FFLocalizations>(FFLocalizations(locale));
-  @override bool shouldReload(FFLocalizationsDelegate old) => false;
+  @override Future<«localizations»> load(Locale locale) => SynchronousFuture<«localizations»>(«localizations»(locale));
+  @override bool shouldReload(«localizations_delegate» old) => false;
 }
 "#;
 

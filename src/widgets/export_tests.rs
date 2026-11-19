@@ -358,7 +358,7 @@ fn shader_widgets_export_like_the_original() {
         let mut call = crate::actions::new_call(crate::actions::def("shader_animation").unwrap());
         call.params.insert("widget".into(), target.to_string());
         call.params.insert("action".into(), action.into());
-        crate::actions::dart_lines(&call, &project).join("\n")
+        crate::actions::dart_lines(&call, &crate::codegen::Gen::new(&project)).join("\n")
     };
     assert_eq!(line_for("Start Shader Animation"), format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = true);"));
     assert_eq!(line_for("Stop Shader Animation"), format!("safeSetState(() => _ffShaderAnimRunning['{target}'] = false);"));
@@ -776,7 +776,7 @@ fn scroll_to_exports_like_the_original_generator() {
     assert!(source.contains(&format!("await _ffScrollControllers['{list_id}']?.animateTo(")));
     assert!(source.contains(&format!("(_ffScrollControllers['{list_id}']!.position.maxScrollExtent * (0.5)) + (20.0),")));
     assert!(source.contains("duration: Duration(milliseconds: 300),") && source.contains("curve: Curves.easeInOut,"));
-    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &project).join("\n");
+    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     let mut bottom = call.clone();
     bottom.params.insert("value".into(), "1".into());
     bottom.params.insert("offset".into(), "0".into());
@@ -829,7 +829,7 @@ fn scroll_to_index_exports_like_the_original_generator() {
     assert!(source.contains("separatorBuilder: (_, __) => SizedBox(height: 8.0),") && source.contains("reverse: true,") && !source.contains("primary: true,"));
     // scrollToIndexActionCode 0x1159960: jumpTo unless animated; Center aligns at 0.5.
     assert!(source.contains(&format!("if (_ffItemScrollControllers['{list_id}']?.isAttached ?? false) {{ _ffItemScrollControllers['{list_id}']!.jumpTo(index: 3, alignment: 0.5); }}")));
-    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &project).join("\n");
+    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     let mut animated = call.clone();
     animated.params.insert("animate".into(), "true".into());
     animated.params.insert("alignment".into(), "Start".into());
@@ -1177,7 +1177,7 @@ fn data_table_action_follows_the_original_generator() {
     // initializeAction 0x11df9d8: Control Page, Next.
     assert_eq!((call.get("type"), call.get("action")), ("Control Page", "Next Page"));
     call.params.insert("widget".into(), id.clone());
-    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &project).join("\n");
+    let lines = |c: &crate::model::ActionCall| crate::actions::dart_lines(c, &crate::codegen::Gen::new(&project)).join("\n");
     // createDataTableActionCode 0x1146208.
     assert_eq!(lines(&call), format!("_ffDataTableControllers['{id}']?.paginatorController.goToNextPage();"));
     let mut page = call.clone();

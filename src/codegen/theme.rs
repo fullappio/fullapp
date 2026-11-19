@@ -4,8 +4,9 @@ use super::*;
 
 pub fn theme_file(project: &Project) -> CodeFile {
     let th = &project.theme;
+    let n = Names::of(project);
     let mut t = String::from("import 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\n\n");
-    t.push_str("abstract class FlutterFlowTheme {\n  static FlutterFlowTheme of(BuildContext context) =>\n      Theme.of(context).brightness == Brightness.dark ? DarkModeTheme() : LightModeTheme();\n\n");
+    t.push_str(&format!("abstract class {theme} {{\n  static {theme} of(BuildContext context) =>\n      Theme.of(context).brightness == Brightness.dark ? DarkModeTheme() : LightModeTheme();\n\n", theme = n.theme));
     for c in &th.colors {
         t.push_str(&format!("  late Color {};\n", camel(&c.name)));
     }
@@ -23,7 +24,7 @@ pub fn theme_file(project: &Project) -> CodeFile {
     }
     t.push_str("}\n\n");
     for (cls, dark) in [("LightModeTheme", false), ("DarkModeTheme", true)] {
-        t.push_str(&format!("class {cls} extends FlutterFlowTheme {{\n"));
+        t.push_str(&format!("class {cls} extends {} {{\n", n.theme));
         for c in &th.colors {
             t.push_str(&format!("  late Color {} = const {};\n", camel(&c.name), hex(if dark { c.dark } else { c.light })));
         }
@@ -34,7 +35,7 @@ pub fn theme_file(project: &Project) -> CodeFile {
     // goes back through google_fonts, which loads the matching font (FlutterFlow passes `font: GoogleFonts.inter(…)`).
     t.push_str("/// The Google Fonts families by the name google_fonts gives their fonts ('InterTight' for 'Inter Tight').\nfinal Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts.asMap().keys) name.replaceAll(' ', ''): name};\n\n");
     t.push_str("extension TextStyleHelper on TextStyle {\n  TextStyle override({Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, bool useGoogleFonts = true}) {\n    final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);\n    // A Google font holds one weight and style ('Inter_regular', 'InterTight_600'): another weight, style or family\n    // is loaded through google_fonts.\n    if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;\n    final current = this.fontFamily ?? '';\n    final variant = current.lastIndexOf('_');\n    final family = fontFamily ?? (variant > 0 ? _googleFontsFamilies[current.substring(0, variant)] : null);\n    return family != null && GoogleFonts.asMap().containsKey(family) ? GoogleFonts.getFont(family, textStyle: style) : style;\n  }\n}\n");
-    CodeFile { path: "lib/flutter_flow/flutter_flow_theme.dart".into(), text: t }
+    CodeFile { path: format!("lib/{}", n.support(n.theme_file)), text: t }
 }
 
 /// Theme › Scrollbar as ScrollbarThemeData (None when nothing is set); a theme colour is written in

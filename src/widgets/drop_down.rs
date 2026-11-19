@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A dropdown menu of options (FlutterFlowDropDown) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "A dropdown menu of options («drop_down») whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -279,7 +279,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // With multi select, onMultiChanged keeps the values then runs the On Selected actions, as onChanged does.
     let multi_changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "vals");
     let multi_actions = multi_changed.lines().count() > 1;
-    let mut c = Call::new("FlutterFlowDropDown<String>")
+    let mut c = Call::new(&g.names.apply("«drop_down»<String>"))
         .arg("options", options::options_code(g, p, &written(g, p)))
         .arg_callback("onChanged", head, body)
         .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())
@@ -288,7 +288,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("borderColor", g.bound_color(p, "border_color", p.border_color()))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius())))
         .arg_if(!p.form().initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
-            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form().initial_option.trim()))
+            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(g.names, p.form().initial_option.trim()))
         })
         .arg_if(p.form().disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
@@ -308,7 +308,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(g.spec_color(p, k, "focus_border").is_some(), "focusBorderColor", || g.spec_color(p, k, "focus_border").unwrap_or_default())
         .arg_if(offset || bound("offset_x") || bound("offset_y"), "menuOffset", || menu_offset.clone())
         // An icon from a String variable keeps the icon set (Gen::bound_icon).
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
         .arg_if(p.spec.get("option_labels").is_some_and(|v| v == "true"), "optionLabels", || {
             let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default();
             format!("[{}]", labels.join(", "))
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::DropDown).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::DropDown).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["options"]["default"], json!(["Option 1", "Option 2", "Option 3"]));

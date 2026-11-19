@@ -2007,7 +2007,7 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     }
     if !imports.is_empty() {
         files.push(crate::codegen::CodeFile {
-            path: "lib/flutter_flow/custom_classes.dart".into(),
+            path: format!("lib/{}", crate::codegen::Names::of(p).support("custom_classes.dart")),
             text: imports,
         });
     }
@@ -2275,9 +2275,9 @@ mod tests {
         assert!(permission_fragments(&permissions(&project)).1.contains("READ_MEDIA_IMAGES"));
         let mut request = crate::actions::new_call(crate::actions::def("request_permissions").unwrap());
         request.params.insert("permission".into(), "Photo Library".into());
-        assert_eq!(crate::actions::dart_lines(&request, &project).join("\n").matches("Permission.photos.request()").count(), 2);
+        assert_eq!(crate::actions::dart_lines(&request, &crate::codegen::Gen::new(&project)).join("\n").matches("Permission.photos.request()").count(), 2);
         project.settings.insert("android.broad_media".into(), "false".into());
-        let request = crate::actions::dart_lines(&request, &project).join("\n");
+        let request = crate::actions::dart_lines(&request, &crate::codegen::Gen::new(&project)).join("\n");
         assert!(request.contains("Permission.storage.request()"));
         assert_eq!(request.matches("Permission.photos.request()").count(), 1);
         let mut request_action = crate::actions::new_call(crate::actions::def("request_permissions").unwrap());

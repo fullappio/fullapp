@@ -210,11 +210,11 @@ pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
 
 /// stateVarCode (0x3ead5c) / internalGenerateStateInfo (0x49bad4): each list value's field,
 /// 0.0 / FFScrollDirection.idle / 0 / [] until the list reports it.
-fn list_value_dart(id: &str, state: &str) -> String {
+fn list_value_dart(names: &crate::codegen::Names, id: &str, state: &str) -> String {
     match state {
         "_ScrollOffset_" => format!("(_ffScrollOffsets['{id}'] ?? 0.0)"),
         "_ScrollMaxExtent_" => format!("(_ffScrollMaxExtents['{id}'] ?? 0.0)"),
-        "_ScrollDirection_" => format!("(_ffScrollDirections['{id}'] ?? FFScrollDirection.idle).name"),
+        "_ScrollDirection_" => format!("(_ffScrollDirections['{id}'] ?? {}.idle).name", names.scroll_direction),
         "_FirstVisibleIndex_" => format!("(_ffFirstVisibleIndexes['{id}'] ?? 0)"),
         "_LastVisibleIndex_" => format!("(_ffLastVisibleIndexes['{id}'] ?? 0)"),
         _ => format!("(_ffVisibleIndexes['{id}'] ?? <int>[])"),
@@ -951,26 +951,28 @@ fn literal(input: &Input, project: &Project) -> String {
     crate::codegen::state_literal(input.ty, &input.value)
 }
 fn random_dart(b: &Binding, project: &Project) -> String {
+    let n = crate::codegen::Names::of(project);
     let arg = |key: &str| b.args.get(key).map(|v| literal(v, project)).unwrap_or_else(|| "null".into());
     match b.name.as_str() {
-        "Random Integer" => format!("ffRandomInt({}, {})", arg("min"), arg("max")),
-        "Random Double" => format!("ffRandomDouble({}, {})", arg("min"), arg("max")),
-        "Random String" => format!("ffRandomString({}, {}, {}, {}, {})", arg("min_length"), arg("max_length"), arg("lowercase"), arg("uppercase"), arg("digits")),
-        "Random Color" => "ffRandomColor()".into(),
-        "Name" | "Random Name" => format!("ffRandomName({})", arg("name_type")),
-        "Image" | "Random Image" => format!("ffRandomImage({}, {})", arg("width"), arg("height")),
-        "Random Date" if b.args.contains_key("start") => format!("ffRandomDate({}, {})", arg("start"), arg("end")),
-        "Random Date" => "ffRandomDate()".into(), _ => "null".into(),
+        "Random Integer" => format!("{random_int}({}, {})", arg("min"), arg("max"), random_int = n.random_int),
+        "Random Double" => format!("{random_double}({}, {})", arg("min"), arg("max"), random_double = n.random_double),
+        "Random String" => format!("{random_string}({}, {}, {}, {}, {})", arg("min_length"), arg("max_length"), arg("lowercase"), arg("uppercase"), arg("digits"), random_string = n.random_string),
+        "Random Color" => n.apply("«random_color»()"),
+        "Name" | "Random Name" => format!("{random_name}({})", arg("name_type"), random_name = n.random_name),
+        "Image" | "Random Image" => format!("{random_image}({}, {})", arg("width"), arg("height"), random_image = n.random_image),
+        "Random Date" if b.args.contains_key("start") => format!("{random_date}({}, {})", arg("start"), arg("end"), random_date = n.random_date),
+        "Random Date" => n.apply("«random_date»()"), _ => "null".into(),
     }
 }
 
 pub fn dart(b: &Binding, project: &Project) -> String {
+    let names = crate::codegen::Names::of(project);
     use VarType::*;
     let arg = |key: &str| b.args.get(key).map(|v| literal(v, project)).unwrap_or_else(|| "null".into());
     let name = crate::codegen::camel(&b.name);
     let q = |s: &str| crate::codegen::state_literal(String, s);
     let raw = match b.source {
-        Source::AppState | Source::Constant => format!("FFAppState().{name}"),
+        Source::AppState | Source::Constant => format!("{app_state}().{name}", app_state = names.app_state),
         Source::BackendQuery => format!("query{}", b.page.unwrap_or(0)),
         Source::DynamicItem => crate::inspector::dynamic_item_dart(b),
         Source::PageState | Source::ComponentState => name,
@@ -981,7 +983,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             let default = variable.map(|v| if v.is_list { crate::codegen::list_literal(v.ty,&v.default) } else { crate::codegen::state_literal(v.ty, &v.default) }).unwrap_or_else(|| "''".into());
             format!("(widget.{name} ?? {default})")
         }
-        Source::Environment => format!("FFDevEnvironmentValues().{name}"),
+        Source::Environment => format!("{dev_environment}().{name}", dev_environment = names.dev_environment),
         Source::Responsive => { let bp = project.theme.breakpoints.normalized();
             format!("(MediaQuery.sizeOf(context).width < {} ? {} : MediaQuery.sizeOf(context).width < {} ? {} : MediaQuery.sizeOf(context).width < {} ? {} : {})", bp.small, arg("mobile"), bp.medium, arg("tablet"), bp.large, arg("desktop"), arg("wide")) }
         Source::Conditional => {
@@ -993,8 +995,8 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         Source::Sample => arg("value"),
         Source::CombineText => format!("[{}].join()", (0..b.args.len()).filter_map(|i| b.args.get(&format!("text{i}")).map(|v| literal(v, project))).collect::<Vec<_>>().join(", ")),
         Source::DesignToken => {
-            if let Some(name) = b.name.strip_prefix("color:") { format!("FlutterFlowTheme.of(context).{}", crate::codegen::camel(name)) }
-            else if let Some(name) = b.name.strip_prefix("font:") { format!("(FlutterFlowTheme.of(context).{}.fontSize ?? 14.0)", crate::codegen::camel(name)) }
+            if let Some(name) = b.name.strip_prefix("color:") { format!("{theme}.of(context).{}", crate::codegen::camel(name), theme = names.theme) }
+            else if let Some(name) = b.name.strip_prefix("font:") { format!("({theme}.of(context).{}.fontSize ?? 14.0)", crate::codegen::camel(name), theme = names.theme) }
             else { project.design_tokens.iter().find(|v| v.name == b.name).map(|v| {
                 if v.is_list { crate::codegen::list_literal(v.ty, &v.default) }
                 else { crate::codegen::state_literal(v.ty, &v.default) }
@@ -1004,33 +1006,33 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             "Screen Width" => "MediaQuery.sizeOf(context).width".into(), "Screen Height" => "MediaQuery.sizeOf(context).height".into(),
             "Fraction of Screen Width" => format!("(MediaQuery.sizeOf(context).width * {})", arg("fraction")),
             "Fraction of Screen Height" => format!("(MediaQuery.sizeOf(context).height * {})", arg("fraction")),
-            "Current Time" => if let Some(f) = b.args.get("format") { format!("ffFormatDate(DateTime.now(), {})", literal(f, project)) } else { "DateTime.now()".into() },
+            "Current Time" => if let Some(f) = b.args.get("format") { format!("{format_date}(DateTime.now(), {})", literal(f, project), format_date = names.format_date) } else { "DateTime.now()".into() },
             "Is Dark Mode" => "(Theme.of(context).brightness == Brightness.dark)".into(), "Is Light Mode" => "(Theme.of(context).brightness == Brightness.light)".into(),
             "Is Android" => "(!kIsWeb && defaultTargetPlatform == TargetPlatform.android)".into(), "Is iOS" => "(!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)".into(), "Is Web" => "kIsWeb".into(), "Is Debug Mode" => "kDebugMode".into(),
             "Is On-Screen Keyboard Visible" => "(MediaQuery.viewInsetsOf(context).bottom > 0)".into(),
             "Current Environment" => q(crate::schema::env_name(&project.current_env)),
             "Current Route Path" => "(ModalRoute.of(context)?.settings.name ?? '/')".into(),
             "Link To Current Page" => "Uri.base.resolve(ModalRoute.of(context)?.settings.name ?? '/').toString()".into(),
-            "Current Route Stack" => "ffRouteObserver.routes".into(),
-            "Is User Logged In" => "ffVariableServices.loggedIn".into(),
-            "Current Device Location" => "ffVariableServices.location".into(),
+            "Current Route Stack" => names.apply("«route_observer».routes"),
+            "Is User Logged In" => names.apply("«variable_services».loggedIn"),
+            "Current Device Location" => names.apply("«variable_services».location"),
             _ => "null".into(),
         },
         Source::WidgetState if b.name.contains(':') => {
             let (id, state) = b.name.split_once(':').unwrap_or_default();
-            if LIST_VALUES.iter().any(|v| v.1 == state) { list_value_dart(id, state) } else { table_value_dart(id, state) }
+            if LIST_VALUES.iter().any(|v| v.1 == state) { list_value_dart(names, id, state) } else { table_value_dart(id, state) }
         }
         Source::WidgetState => {
             let ty = b.ty.unwrap_or_else(|| node(project, b.name.parse().unwrap_or(0)).map(|n| widget_type(n.kind)).unwrap_or(String));
             format!("(_ffValues[{}] ?? {})", q(&b.name), crate::codegen::state_literal(ty, default_value(ty)))
         }
         Source::WidgetFocus => format!("(_ffFocus[{}]?.hasFocus ?? false)", q(&b.name)),
-        Source::Internationalization => "FFLocalizations.of(context).languageCode".into(),
+        Source::Internationalization => names.apply("«localizations».of(context).languageCode"),
         Source::RemoteConfig => {
             let ty = project.remote_config.iter().find(|v| v.name == b.name).map(|v| v.ty).unwrap_or(String);
-            format!("ffVariableServices.remote{}({})", match ty { Integer => "Int", Double => "Double", Boolean => "Bool", DataType => "Json", _ => "String" }, q(&b.name))
+            format!("{variable_services}.remote{}({})", match ty { Integer => "Int", Double => "Double", Boolean => "Bool", DataType => "Json", _ => "String" }, q(&b.name), variable_services = names.variable_services)
         }
-        Source::RevenueCat => format!("ffVariableServices.revenue[{}]", q(&b.name)),
+        Source::RevenueCat => format!("{variable_services}.revenue[{}]", q(&b.name), variable_services = names.variable_services),
         Source::CustomFunction => {
             let args = project.custom_code.iter().find(|f| f.category == "Functions" && f.name == b.name).map(|f| f.parameters.iter().map(|p| arg(&p.name)).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             format!("functions.{}({args})", b.name)
@@ -1055,8 +1057,8 @@ pub fn dart(b: &Binding, project: &Project) -> String {
     let result = match b.operation.as_str() {
         "To String" => format!("({raw}).toString()"),
         "Number of Items" => format!("(({raw}) as List? ?? const []).length"), "Is Set and Not Empty" => format!("(({raw}) as List? ?? const []).isNotEmpty"),
-        "Item at Index" => format!("ffListItem({raw}, {})", arg("index")), "First Item" => format!("ffListItem({raw}, 0)"), "Last Item" => format!("ffListItem({raw}, -1)"),
-        "Get JSON Field" => format!("ffJsonField({raw}, {})", arg("path")), _ => raw,
+        "Item at Index" => format!("{list_item}({raw}, {})", arg("index"), list_item = names.list_item), "First Item" => format!("{list_item}({raw}, 0)", list_item = names.list_item), "Last Item" => format!("{list_item}({raw}, -1)", list_item = names.list_item),
+        "Get JSON Field" => format!("{json_field}({raw}, {})", arg("path"), json_field = names.json_field), _ => raw,
     };
     if matches!(b.operation.as_str(), "Item at Index" | "First Item" | "Last Item" | "Get JSON Field") || matches!(b.source, Source::RevenueCat | Source::WidgetState | Source::DynamicItem) {
         let ty = b.ty.unwrap_or(String);
@@ -1453,7 +1455,8 @@ fn format_time(seconds: i64, pattern: &str) -> String {
 }
 
 pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
-    let mut text = include_str!("variable_helpers.dart")
+    let names = crate::codegen::Names::of(p);
+    let mut text = names.apply(include_str!("variable_helpers.dart"))
         .replace("/*FF_FIRST_NAMES*/", include_str!("sample_first_names.json").trim())
         .replace("/*FF_LAST_NAMES*/", include_str!("sample_last_names.json").trim());
     let remote = crate::settings::get(p, "firebase.remote_config", "false") == "true";
@@ -1474,7 +1477,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     if location { text.insert_str(0, "import 'package:geolocator/geolocator.dart';\n"); }
     text.insert_str(0, "import 'package:flutter/foundation.dart';\n");
     let defaults = p.remote_config.iter().map(|v| format!("{}: {}", crate::codegen::state_literal(VarType::String, &v.name), crate::codegen::state_literal(v.ty, &v.default))).collect::<Vec<_>>().join(", ");
-    text.push_str(&format!("\nfinal ffVariableServices = FFVariableServices();\nclass FFVariableServices extends ChangeNotifier {{\n  final Map<String, dynamic> _remote = {{{defaults}}};\n  final Map<String, dynamic> revenue = {{}};\n  dynamic location;\n"));
+    text.push_str(&format!("\nfinal {variable_services} = {variable_services_class}();\nclass {variable_services_class} extends ChangeNotifier {{\n  final Map<String, dynamic> _remote = {{{defaults}}};\n  final Map<String, dynamic> revenue = {{}};\n  dynamic location;\n", variable_services = names.variable_services, variable_services_class = names.variable_services_class));
     text.push_str("  String remoteString(String key) => (_remote[key] ?? '').toString();\n  int remoteInt(String key) => (_remote[key] as num?)?.toInt() ?? 0;\n  double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;\n  bool remoteBool(String key) => _remote[key] == true;\n  dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }\n");
     text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else { "  bool get loggedIn => false;\n" });
     text.push_str("  Future<void> initialize() async {\n");
@@ -1541,7 +1544,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
 "#);
     }
     text.push_str("}\n");
-    crate::codegen::CodeFile { path: "lib/flutter_flow/variable_sources.dart".into(), text }
+    crate::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
 }
 
 pub fn uses_global(project: &Project, name: &str) -> bool {
@@ -1557,6 +1560,7 @@ pub fn uses_global(project: &Project, name: &str) -> bool {
 }
 
 pub fn widget_fields(root: &Node, project: &Project) -> String {
+    let names = crate::codegen::Names::of(project);
     let mut defaults = vec![]; let mut focus = vec![];
     // Carousel controllers (CarouselCodeGen 0x422410) only where a carousel is.
     let mut has_carousel = false;
@@ -1579,7 +1583,7 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     // The data tables' controllers (PaginatedDataTableCodeGen.stateVarCode 0x3ebac0).
     let mut has_table = false;
     root.walk(&mut |n| has_table |= n.kind == Kind::PaginatedDataTable);
-    let tables = if has_table { "  final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};\n" } else { "" };
+    let tables = if has_table { &names.apply("  final Map<String, «data_table_controller»<dynamic>> _ffDataTableControllers = {};\n") } else { "" };
     // internalGenerateStateInfo (0x49d818) disposes the table's controller with the page.
     let table_dispose = if has_table { "    for (final controller in _ffDataTableControllers.values) { controller.dispose(); }\n" } else { "" };
     // generateShaderAnimStateInfo (0x49ecb0): a running flag per shader a Shader Animation
@@ -1614,7 +1618,7 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         list_values.push_str("  final Map<String, double> _ffScrollOffsets = {};\n  final Map<String, double> _ffScrollMaxExtents = {};\n  final Map<String, double> _ffScrollOffsetsRebuilt = {};\n");
     }
     if reads.1 {
-        list_values.push_str("  final Map<String, FFScrollDirection> _ffScrollDirections = {};\n");
+        list_values.push_str(&names.apply("  final Map<String, «scroll_direction»> _ffScrollDirections = {};\n"));
     }
     if reads.2 {
         list_values.push_str("  final Map<String, int> _ffFirstVisibleIndexes = {};\n  final Map<String, int> _ffLastVisibleIndexes = {};\n  final Map<String, List<int>> _ffVisibleIndexes = {};\n  final Map<String, bool> _ffItemPositionsAttached = {};\n");
@@ -1636,5 +1640,5 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     });
     // Signature controllers live in the state, keyed by widget id, so Clear Signatures
     // and Upload Signature can reach them (createClearSignatureCode 0x1141cc0).
-    format!("  final Map<String, dynamic> _ffValues = {{{}}};\n  final Map<String, FocusNode> _ffFocus = {{{}}};\n  final Map<String, dynamic> _ffSignatures = {{}};\n  final Map<String, dynamic> _ffEventSubscriptions = {{}};\n  final Map<String, PageController> _ffPageControllers = {{}};\n  final Map<String, ScrollController> _ffScrollControllers = {{}};\n{}{}{}{}{}  void _ffVariableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    ffVariableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) {{ node.dispose(); }}\n    for (final signature in _ffSignatures.values) {{ signature.dispose(); }}\n    for (final subscription in _ffEventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _ffPageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _ffScrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose)
+    format!("  final Map<String, dynamic> _ffValues = {{{}}};\n  final Map<String, FocusNode> _ffFocus = {{{}}};\n  final Map<String, dynamic> _ffSignatures = {{}};\n  final Map<String, dynamic> _ffEventSubscriptions = {{}};\n  final Map<String, PageController> _ffPageControllers = {{}};\n  final Map<String, ScrollController> _ffScrollControllers = {{}};\n{}{}{}{}{}  void _ffVariableChanged() {{ if (mounted) setState(() {{}}); }}\n  @override\n  void dispose() {{\n    {variable_services}.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) {{ node.dispose(); }}\n    for (final signature in _ffSignatures.values) {{ signature.dispose(); }}\n    for (final subscription in _ffEventSubscriptions.values) {{ subscription.cancel(); }}\n    for (final controller in _ffPageControllers.values) {{ controller.dispose(); }}\n    for (final controller in _ffScrollControllers.values) {{ controller.dispose(); }}\n{}    super.dispose();\n  }}\n", defaults.join(", "), focus.join(", "), carousels, positioned, start_at_end, directions, tables, table_dispose, variable_services = names.variable_services)
 }

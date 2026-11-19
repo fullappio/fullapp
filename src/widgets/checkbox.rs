@@ -181,7 +181,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body)
         .arg("activeColor", active.clone())
-        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
+        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
         .arg("checkColor", g.bound_color(p, "check_color", &f.check_color))
         .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
         .arg("shape", shape)
@@ -202,7 +202,7 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
             .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
             .arg_if(f.circular_check, "checkboxShape", || "const CircleBorder()".to_string())
             .arg("visualDensity", density(f))
-            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
+            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
     })
 }
 
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_schemas_tell_every_prop() {
-        let schema = crate::widgets::schema(Kind::Checkbox).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Checkbox).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!(true));
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(props["visualDensity"]["default"], json!("compact"));
         assert_eq!(props["disableOptions"]["bindable"], json!("disabled"));
         assert_eq!(props["disabledCheckColor"]["nullable"], json!(true));
-        let schema = crate::widgets::schema(Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LIST_TILE.props.len());
         assert_eq!(props["title"]["default"], json!("Title"));
@@ -322,7 +322,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("checkboxShape: ").count(), 1, "{code}");
         assert!(code.contains("checkboxShape: const CircleBorder(),\n"), "{code}");
-        let schema = crate::widgets::schema(Kind::CheckboxListTile).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::CheckboxListTile).unwrap();
         assert!(schema["props"].get("checkboxRadius").is_none());
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "checkboxRadius": 2 }) }).is_err());
     }

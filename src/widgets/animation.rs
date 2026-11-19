@@ -177,8 +177,8 @@ fn path(p: &WidgetProps, kind: Kind) -> String {
 /// export gives it (`media::export_path`, as an image).
 fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| match asset_path(p, kind) {
-        Some(file) => dart_str(&crate::media::export_path(&file)),
-        None => dart_str(&path(p, kind)),
+        Some(file) => dart_str(g.names, &crate::media::export_path(&file)),
+        None => dart_str(g.names, &path(p, kind)),
     })
 }
 
@@ -221,9 +221,9 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     }
     // Played by the Lottie Animation actions: FFLottieAnimation's controller, Auto Animate and Animation Type its own.
     let c = c.arg("controller", "animation").arg("onLoaded", "onLoaded");
-    Call::new("FFLottieAnimation")
+    Call::new(g.names.lottie_animation)
         .one_line()
-        .arg("controller", format!("_ffLottieControllers['{}'] ??= FFLottieController()", n.id))
+        .arg("controller", format!("_ffLottieControllers['{}'] ??= {lottie_controller}()", n.id, lottie_controller = g.names.lottie_controller))
         .arg("animate", g.spec_on(p, k, "auto"))
         .arg("repeat", (ws::text(p, k, "type") == "Loop").to_string())
         .arg("builder", format!("(animation, onLoaded) => {}", c.flat()))
@@ -235,11 +235,11 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(dart_str).collect();
+    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| dart_str(g.names, s)).collect();
     let artboard = ws::text(p, k, "artboard");
     let mut rive = Call::new(&format!("RiveAnimation.{}", constructor(p, k))).inline(path_code(g, p, k));
     if !artboard.trim().is_empty() {
-        rive = rive.arg("artboard", dart_str(artboard.trim()));
+        rive = rive.arg("artboard", dart_str(g.names, artboard.trim()));
     }
     rive = rive.arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     if !animations.is_empty() {
@@ -342,12 +342,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::LottieAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::LottieAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::LOTTIE.props.len());
         assert_eq!(props["fit"]["choices"].as_array().unwrap().len(), 7);
         assert_eq!((&props["animate"]["default"], &props["animate"]["bindable"]), (&Value::Null, &json!("auto")));
-        let schema = crate::widgets::schema(Kind::RiveAnimation).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RiveAnimation).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::RIVE.props.len());
         assert_eq!((&props["animations"]["type"], &props["animationType"]["choices"]), (&json!("object"), &json!(["once", "loop"])));

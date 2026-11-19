@@ -115,12 +115,12 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::Markdown).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::Markdown).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!((&props["selectableText"]["default"], &props["data"]["bindable"]), (&json!(true), &json!("text")));
         assert!(props["data"]["default"].as_str().unwrap().starts_with("# Header 1"));
-        let schema = crate::widgets::schema(Kind::HtmlView).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::HtmlView).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::HTML.props.len());
         assert_eq!((&props["html"]["type"], &props["html"]["bindable"]), (&json!("string"), &json!("text")));

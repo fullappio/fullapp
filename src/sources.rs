@@ -634,25 +634,22 @@ pub fn exportable(file: &SourceFile, all: &[SourceFile]) -> bool {
 
 /// The source as exported: the original's editor imports FlutterFlow paths ('/flutter_flow/…',
 /// '/backend/…') and packages this export doesn't generate; those lines are left out.
-pub fn exported_source(source: &str) -> String {
-    if !source.lines().any(unresolved_import) { return source.to_string(); }
-    source.split_inclusive('\n').filter(|line| !unresolved_import(line)).collect()
+pub fn exported_source(names: &crate::codegen::Names, source: &str) -> String {
+    if !source.lines().any(|line| unresolved_import(names, line)) { return source.to_string(); }
+    source.split_inclusive('\n').filter(|line| !unresolved_import(names, line)).collect()
 }
-
 /// An import line `exported_source` leaves out.
-fn unresolved_import(line: &str) -> bool {
+fn unresolved_import(names: &crate::codegen::Names, line: &str) -> bool {
     // These the export does generate (codegen): a widget brought from the original keeps them.
-    const GENERATED: &[&str] = &["import '/flutter_flow/flutter_flow_theme.dart'", "import '/flutter_flow/flutter_flow_util.dart'",
-        "import '/flutter_flow/flutter_flow_widgets.dart'", "import '/flutter_flow/lat_lng.dart'", "import '/flutter_flow/internationalization.dart'",
-        "import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/"];
+    let support = [names.theme_file, names.util_file, names.widgets_file, "lat_lng.dart", "internationalization.dart"].map(|f| format!("import '{}'", names.support_import(f)));
+    let generated: Vec<&str> = support.iter().map(String::as_str).chain(["import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/"]).collect();
     let l = line.trim_start();
-    ((l.starts_with("import '/") || l.starts_with("import '../")) && (!GENERATED.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:google_fonts/") || l.starts_with("import 'package:timeago/")
+    ((l.starts_with("import '/") || l.starts_with("import '../")) && (!generated.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:google_fonts/") || l.starts_with("import 'package:timeago/")
 }
-
-/// For each line of `exported_source(source)`, the line of `source` it comes from (1-based): an error the analyzer
-/// finds in the exported file is shown at its line in the editor.
-pub fn exported_lines(source: &str) -> Vec<usize> {
-    source.split_inclusive('\n').enumerate().filter(|(_, line)| !unresolved_import(line)).map(|(i, _)| i + 1).collect()
+/// For each line of `exported_source(names, source)`, the line of `source` it comes from (1-based): an error the
+/// analyzer finds in the exported file is shown at its line in the editor.
+pub fn exported_lines(names: &crate::codegen::Names, source: &str) -> Vec<usize> {
+    source.split_inclusive('\n').enumerate().filter(|(_, line)| !unresolved_import(names, line)).map(|(i, _)| i + 1).collect()
 }
 
 pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
@@ -662,7 +659,7 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
         if exportable(file, &project.custom_code) {
             files.push(CodeFile {
                 path: source_path(file),
-                text: exported_source(&file.source),
+                text: exported_source(crate::codegen::Names::of(project), &file.source),
             });
         }
     }

@@ -1830,7 +1830,8 @@ fn custom_widgets(project: &mut Project, files: &BTreeMap<String, String>) {
             }
         }
         let code = if code.contains("package:flutter/material.dart") { format!("{uses}{code}") } else {
-            let header = crate::custom::original_template(category);
+            // A FlutterFlow project's custom code keeps FlutterFlow's names.
+            let header = crate::custom::original_template(&crate::codegen::Names::FLUTTERFLOW, category);
             let header = header.split("\n\n").next().unwrap_or("").to_string();
             format!("{header}\n{uses}\n{code}")
         };

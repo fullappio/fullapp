@@ -190,10 +190,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(curve.is_some(), "animationCurve", || curve.unwrap_or_default().to_string())
         .arg_if(duration.is_some() || p.bindings.contains_key("duration"), "animationDuration", || millis("duration", duration.unwrap_or_default()))
         .arg("obscureText", g.spec_on(p, k, "obscure"))
-        .arg("obscuringCharacter", dart_str(&s("obscuring")))
+        .arg("obscuringCharacter", dart_str(g.names, &s("obscuring")))
         .arg("blinkWhenObscuring", g.spec_on(p, k, "blink"))
         .arg("blinkDuration", millis("blink_ms", ws::num(p, k, "blink_ms")))
-        .arg_if(ws::on(p, k, "hint"), "hintCharacter", || dart_str(&s("hint_char")))
+        .arg_if(ws::on(p, k, "hint"), "hintCharacter", || dart_str(g.names, &s("hint_char")))
         .arg("autoFocus", g.spec_on(p, k, "autofocus"))
         .arg("enablePinAutofill", g.spec_on(p, k, "autofill"))
         .arg("mainAxisAlignment", format!("MainAxisAlignment.{}", main_axis_name(&s("align"))))
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["length"]["default"], json!(6));
@@ -229,7 +229,7 @@ mod tests {
     /// they have no effect on a PinCode.
     #[test]
     fn text_align_and_overflow_say_they_have_no_effect() {
-        let schema = crate::widgets::schema(Kind::PinCode).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::PinCode).unwrap();
         for name in ["textAlign", "overflow"] {
             let help = schema["props"][name]["help"].as_str().unwrap();
             assert!(help.contains("no effect on a PinCode") && help.contains("PinCodeTextField has no such argument"), "{name}: {help}");

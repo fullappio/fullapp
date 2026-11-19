@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "Radio buttons, one per option (FlutterFlowRadioButton), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "Radio buttons, one per option («radio_button»), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -113,15 +113,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let (head, body) = options::on_changed(g, n);
-    let mut c = Call::new("FlutterFlowRadioButton").one_line().trailing_comma()
+    let mut c = Call::new(g.names.radio_button).one_line().trailing_comma()
         .arg("options", format!("{}.toList()", options::options_code(g, p, &options::written(g, p))))
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))
         .arg("direction", format!("Axis.{}", if ws::text(p, k, "axis") == "Horizontal" { "horizontal" } else { "vertical" }))
-        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(p.form().initial_option.trim()));
+        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(g.names, p.form().initial_option.trim()));
     // 0x46ca64: the focus border goes to the radio button's own focus parameters.
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
-        for line in focus_border_props_named(f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
+        for line in focus_border_props_named(g.names, f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
             let (name, value) = line.trim_end_matches(',').split_once(": ").unwrap_or_default();
             c = c.arg(name, value);
         }
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        let schema = crate::widgets::schema(Kind::RadioButton).unwrap();
+        let schema = crate::widgets::schema(&crate::codegen::Names::FLUTTERFLOW, Kind::RadioButton).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
         assert_eq!(props["initialValue"]["default"], json!("Option 1"));

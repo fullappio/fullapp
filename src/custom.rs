@@ -228,15 +228,16 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
     }
     file
 }
-/// The original's import block over a new custom function (orig/08-custom-items/03).
-pub const FUNCTION_IMPORTS: &str = "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:intl/intl.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\n";
+/// The original's import block over a new custom function (orig/08-custom-items/03), said with tokens
+/// (crate::codegen::Names::apply).
+pub const FUNCTION_IMPORTS: &str = "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:intl/intl.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/«support_dir»/custom_functions.dart';\nimport '/«support_dir»/lat_lng.dart';\nimport '/«support_dir»/place.dart';\nimport '/«support_dir»/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/«support_dir»/«builtin_enums_file»';\nimport '/backend/sqlite/sqlite_manager.dart';\n\n";
 const BELOW: &str = "  /// MODIFY CODE ONLY BELOW THIS LINE\n";
 const ABOVE: &str = "  /// MODIFY CODE ONLY ABOVE THIS LINE\n";
 
 /// The comment-only start of a new custom action or widget (orig/08-custom-items/27, 46).
-pub fn original_template(category: &str) -> String {
+pub fn original_template(names: &crate::codegen::Names, category: &str) -> String {
     let (kind, plural) = if category == "Widgets" { ("widget", "widgets") } else { ("action", "actions") };
-    let mut text = format!("// Automatic FlutterFlow imports\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/custom_code/{plural}/index.dart'; // Imports other custom {plural}\nimport '/flutter_flow/custom_functions.dart'; // Imports custom functions\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom {kind} code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\n");
+    let mut text = format!("// Automatic FlutterFlow imports\nimport '/backend/schema/structs/index.dart';\nimport '/{support_dir}/{builtin_enums_file}';\nimport '/backend/sqlite/sqlite_manager.dart';\nimport '/{support_dir}/{theme_file}';\nimport '/{support_dir}/{util_file}';\nimport '/custom_code/{plural}/index.dart'; // Imports other custom {plural}\nimport '/{support_dir}/custom_functions.dart'; // Imports custom functions\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom {kind} code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\n\n", support_dir = names.support_dir, builtin_enums_file = names.builtin_enums_file, theme_file = names.theme_file, util_file = names.util_file);
     text.push_str(if category == "Widgets" { "// Set your widget name, define your parameter, and then add the\n// boilerplate code using the `</>` button on the right!\n" }
         else { "// Set your action name, define your arguments and return parameter,\n// and then add the boilerplate code using the `</>` button on the right!\n" });
     text
@@ -244,8 +245,8 @@ pub fn original_template(category: &str) -> String {
 
 /// The code "View Boilerplate Code" offers for an action or widget: the template's header and the
 /// signature its settings describe (orig/08-custom-items/33).
-pub fn boilerplate(file: &SourceFile) -> String {
-    let header = original_template(&file.category);
+pub fn boilerplate(names: &crate::codegen::Names, file: &SourceFile) -> String {
+    let header = original_template(names, &file.category);
     let header = header.split("\n\n").next().unwrap_or("").to_string() + "\n\n";
     let params: Vec<String> = file.parameters.iter().filter(|p| !p.name.is_empty()).map(|p| format!("{} {}", ty(&p.ty, p.is_list, p.nullable), p.name)).collect();
     if file.category == "Widgets" {
@@ -270,21 +271,22 @@ pub fn new_original(project: &Project, category: &str) -> SourceFile {
     let name = std::iter::once(base.to_string()).chain((2..).map(|i| format!("{base}{i}"))).find(|n| !taken(n)).unwrap();
     let mut file = SourceFile { name, category: category.into(), return_type: if category == "Functions" { "String".into() } else { "void".into() },
         return_nullable: category == "Functions", include_context: false, ..Default::default() };
-    file.source = if category == "Functions" { String::new() } else { original_template(category) };
-    if category == "Functions" { managed_function(&mut file); }
+    let names = crate::codegen::Names::of(project);
+    file.source = if category == "Functions" { String::new() } else { original_template(names, category) };
+    if category == "Functions" { managed_function(names, &mut file); }
     file
 }
 
 /// Rewrites a function's signature from its settings, keeping its imports and the code between the
 /// "MODIFY CODE ONLY" lines (the original manages the signature, orig/08-custom-items/03).
-pub fn managed_function(file: &mut SourceFile) {
+pub fn managed_function(names: &crate::codegen::Names, file: &mut SourceFile) {
     let (head, body) = match (file.source.find("/// MODIFY CODE ONLY BELOW THIS LINE"), file.source.find("  /// MODIFY CODE ONLY ABOVE THIS LINE")) {
         (Some(b), Some(a)) if a > b => {
             let start = file.source[b..].find('\n').map(|i| b + i + 1).unwrap_or(file.source.len());
             let sig = file.source[..b].rfind('\n').map(|i| file.source[..i].rfind('\n').map(|j| j + 1).unwrap_or(0)).unwrap_or(0);
             (file.source[..sig].to_string(), file.source[start..a].to_string())
         }
-        _ if file.source.is_empty() => (FUNCTION_IMPORTS.to_string(), "\n".to_string()),
+        _ if file.source.is_empty() => (names.apply(FUNCTION_IMPORTS), "\n".to_string()),
         _ => { update_signature(file); return; }
     };
     // An argument joins the signature once it has a name (orig/08-custom-items/14).
@@ -502,6 +504,7 @@ fn quote(value: &str) -> String {
     )
 }
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
+    let n = crate::codegen::Names::of(project);
     if let Some(binding) = decode(value) {
         return function_dart(&binding, project);
     }
@@ -521,7 +524,7 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
         }
         if let Some(name) = key.strip_prefix("env.") {
             if project.env_values.iter().any(|v|v.name==name && !v.private) {
-                return format!("FFDevEnvironmentValues().{}",crate::codegen::camel(name));
+                return format!("{dev_environment}().{}",crate::codegen::camel(name), dev_environment = n.dev_environment);
             }
         }
         if project
@@ -530,7 +533,7 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
             .chain(&project.constants)
             .any(|v| v.name == key)
         {
-            return format!("FFAppState().{}", crate::codegen::camel(key));
+            return format!("{app_state}().{}", crate::codegen::camel(key), app_state = n.app_state);
         }
         return key
             .split('.')
@@ -1270,7 +1273,7 @@ mod tests {
         call.params.insert("arg:name".into(), "Grace".into());
         call.output = "greetResult".into();
         assert_eq!(
-            crate::actions::dart_lines(&call, &p),
+            crate::actions::dart_lines(&call, &crate::codegen::Gen::new(&p)),
             vec!["final greetResult = functions.greeting('Grace');"]
         );
         p.app_state

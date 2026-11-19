@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 export 'dart:convert' show jsonDecode;
 
-dynamic ffQueryPath(dynamic value, String path) {
+dynamic «query_path»(dynamic value, String path) {
   for (final key in path.replaceFirst(RegExp(r'^\$\.?'), '').replaceAll('[', '.').replaceAll(']', '').split('.').where((s) => s.isNotEmpty)) {
     if (value is Map) { value = value[key]; }
     else if (value is List) { final i = int.tryParse(key) ?? -1; value = i >= 0 && i < value.length ? value[i] : null; }
@@ -11,23 +11,23 @@ dynamic ffQueryPath(dynamic value, String path) {
   }
   return value;
 }
-int ffQueryLimit(Map<String,dynamic> q, int pageLimit) {
+int «query_limit»(Map<String,dynamic> q, int pageLimit) {
   final limit = (q['limit'] as num?)?.toInt() ?? 0;
   if (q['infinite_scroll'] != true) return limit;
   return limit > 0 && limit < pageLimit ? limit : pageLimit;
 }
 
-String ffQueryRequestKey(String id, Map<String,dynamic> values, Object owner, bool appLevel) =>
+String «query_request_key»(String id, Map<String,dynamic> values, Object owner, bool appLevel) =>
   '${appLevel ? 'app' : identityHashCode(owner)}:$id:${jsonEncode(values, toEncodable: (value) => value.toString())}';
 final Map<String, dynamic> _ffQueryCache = {};
-void ffClearQueryCache() => _ffQueryCache.clear();
+void «clear_query_cache»() => _ffQueryCache.clear();
 /// Clear Query Cache: forget the cached results of one named query, or only those of
 /// one unique key when given.
-void ffClearQueryCacheNamed(String id, {String? uniqueKey}) =>
+void «clear_query_cache_named»(String id, {String? uniqueKey}) =>
   _ffQueryCache.removeWhere((key, _) => key.contains(':$id:') && (uniqueKey == null || key.contains(uniqueKey)));
 
-class FFBackendQuery extends StatefulWidget {
-  const FFBackendQuery({super.key, required this.requestKey, required this.stream, required this.builder,
+class «backend_query» extends StatefulWidget {
+  const «backend_query»({super.key, required this.requestKey, required this.stream, required this.builder,
     this.loading = const Center(child: CircularProgressIndicator()), this.empty,
     this.cache = false, this.overrideCache = false, this.hideIfEmpty = false,
     this.pageSize = 0, this.maxItems = 0});
@@ -38,15 +38,15 @@ class FFBackendQuery extends StatefulWidget {
   final Widget? empty;
   final bool cache, overrideCache, hideIfEmpty;
   final int pageSize, maxItems;
-  @override State<FFBackendQuery> createState() => _FFBackendQueryState();
+  @override State<«backend_query»> createState() => _«backend_query»State();
 }
-class _FFBackendQueryState extends State<FFBackendQuery> {
+class _«backend_query»State extends State<«backend_query»> {
   late Stream<dynamic> _stream;
   int _limit = 0;
   bool _hasMore = true;
   bool _loadingMore = false;
   @override void initState() { super.initState(); _reset(); }
-  @override void didUpdateWidget(FFBackendQuery old) {
+  @override void didUpdateWidget(«backend_query» old) {
     super.didUpdateWidget(old);
     if (old.requestKey != widget.requestKey || old.pageSize != widget.pageSize ||
         (!old.overrideCache && widget.overrideCache)) _reset();
