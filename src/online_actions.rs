@@ -325,10 +325,11 @@ fn value(c: &ActionCall, key: &str, param: &Parameter, p: &Project) -> String {
 /// The `{ 'name': value, }` map of the arguments with a value (and of the required ones), as the original writes the
 /// arguments of a cloud function, an edge function's body or a Postgres function's params.
 fn arguments_map(c: &ActionCall, params: &[Parameter], p: &Project, ind: &str) -> String {
+    let names = crate::codegen::Names::of(p);
     let entries: Vec<String> = params
         .iter()
         .filter(|a| !a.nullable || !c.get(&format!("arg:{}", a.name)).trim().is_empty())
-        .map(|a| format!("{ind}  {}: {},", dart_str(crate::codegen::Names::of(p), &a.name), value(c, &format!("arg:{}", a.name), a, p)))
+        .map(|a| format!("{ind}  {}: {},", dart_str(names, &a.name), value(c, &format!("arg:{}", a.name), a, p)))
         .collect();
     if entries.is_empty() { "{}".into() } else { format!("{{\n{}\n{ind}}}", entries.join("\n")) }
 }
@@ -370,8 +371,9 @@ pub fn link_base(p: &Project) -> Option<String> {
 /// The users' references (Single or Multiple Users): ffDocumentReferences takes one user's or a list's, whatever the
 /// variable's declared type.
 fn users_dart(c: &ActionCall, p: &Project) -> String {
+    let n = crate::codegen::Names::of(p);
     let any = Parameter { name: "users".into(), ty: "dynamic".into(), is_list: false, nullable: false };
-    format!("ffDocumentReferences({})", value(c, "users", &any, p))
+    format!("{document_references}({})", value(c, "users", &any, p), document_references = n.document_references)
 }
 
 /// The page holding a ChatPage widget (Navigate to Chat Page opens it).
@@ -565,9 +567,9 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let chat = || value(c, "chat", &Parameter { name: "chat".into(), ty: "dynamic".into(), is_list: false, nullable: false }, p);
             let (call, nothing) = match c.get("type") {
                 "Add Group Members" | "Remove Group Members" if c.get("chat").trim().is_empty() => (String::new(), true),
-                "Add Group Members" => (format!("FFChatManager.instance.addGroupMembers({}, {users})", chat()), false),
-                "Remove Group Members" => (format!("FFChatManager.instance.removeGroupMembers({}!, {users})", chat()), false),
-                _ => (format!("FFChatManager.instance.createChat({users})"), false),
+                "Add Group Members" => (format!("{chat_manager}.instance.addGroupMembers({}, {users})", chat(), chat_manager = g.names.chat_manager), false),
+                "Remove Group Members" => (format!("{chat_manager}.instance.removeGroupMembers({}!, {users})", chat(), chat_manager = g.names.chat_manager), false),
+                _ => (format!("{chat_manager}.instance.createChat({users})", chat_manager = g.names.chat_manager), false),
             };
             if nothing {
                 return Some(vec![]);
@@ -579,8 +581,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             if creates && c.get("navigate") == "true" && !g.in_action_block {
                 if let Some(page) = chat_page(p) {
                     let chat = if has_out { out.to_string() } else { "null".into() };
-                    lines.push(format!("FFChatManager.instance.currentChat = {chat};"));
-                    lines.push(format!("if (FFChatManager.instance.currentChat != null) {{ context.pushNamed({}Widget.routeName); }}", pascal(&page.name)));
+                    lines.push(format!("{chat_manager}.instance.currentChat = {chat};", chat_manager = g.names.chat_manager));
+                    lines.push(format!("if ({chat_manager}.instance.currentChat != null) {{ context.pushNamed({}.routeName); }}", g.names.page_class(&page.name), chat_manager = g.names.chat_manager));
                 }
             }
             lines
@@ -698,6 +700,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
 
 /// What flutter_flow_widgets.dart exports for these actions (every page and component imports it).
 pub fn widget_exports(p: &Project) -> String {
+    let names = crate::codegen::Names::of(p);
     let n = needs(p);
     let mut s = String::new();
     if n.cloud_functions {
@@ -707,7 +710,7 @@ pub fn widget_exports(p: &Project) -> String {
         s.push_str("export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;\nexport '/backend/firebase_storage/storage.dart';\n");
     }
     if n.signature_upload || (crate::action_exports::uses_media(p) && (crate::action_exports::media_to_firebase(p) || supabase(p))) {
-        s.push_str("export '/flutter_flow/upload_data.dart';\n");
+        s.push_str(&names.apply("export '/«support_dir»/upload_data.dart';\n"));
     }
     if n.supabase_client {
         s.push_str("export '/backend/supabase/supabase.dart' show SupaFlow, Supabase;\n");
@@ -716,7 +719,7 @@ pub fn widget_exports(p: &Project) -> String {
         s.push_str("export '/backend/supabase/storage/storage.dart' show deleteSupabaseFileFromPublicUrl;\n");
     }
     if n.chat {
-        s.push_str("export 'package:cloud_firestore/cloud_firestore.dart' show DocumentReference;\nexport '/flutter_flow/chat/index.dart';\n");
+        s.push_str(&names.apply("export 'package:cloud_firestore/cloud_firestore.dart' show DocumentReference;\nexport '/«support_dir»/chat/index.dart';\n"));
     }
     if n.api_calls {
         s.push_str("export '/backend/api_requests/api_calls.dart';\n");
@@ -729,6 +732,7 @@ pub fn widget_exports(p: &Project) -> String {
 
 /// The files these actions need: Cloud Function responses, storage helpers, the chat manager, the streaming API's.
 pub fn export_files(p: &Project) -> Vec<CodeFile> {
+    let names = crate::codegen::Names::of(p);
     let n = needs(p);
     let mut v = vec![];
     if n.cloud_functions {
@@ -763,19 +767,19 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         };
         if media {
             text = text.replacen("import 'package:flutter/material.dart';\n", "import 'dart:typed_data';\n\nimport 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart';\n", 1);
-            text.push_str(crate::action_exports::MEDIA_UPLOAD);
-            text.push_str(if n.signature_upload || firebase_media { "\nString ffUploadUserId() => FirebaseAuth.instance.currentUser?.uid ?? '';\n" } else { "\nString ffUploadUserId() => Supabase.instance.client.auth.currentUser?.id ?? '';\n" });
+            text.push_str(&names.apply(crate::action_exports::MEDIA_UPLOAD));
+            text.push_str(&if n.signature_upload || firebase_media { names.apply("\nString «upload_user_id»() => FirebaseAuth.instance.currentUser?.uid ?? '';\n") } else { names.apply("\nString «upload_user_id»() => Supabase.instance.client.auth.currentUser?.id ?? '';\n") });
         }
-        v.push(CodeFile { path: "lib/flutter_flow/upload_data.dart".into(), text });
+        v.push(CodeFile { path: names.apply("lib/«support_dir»/upload_data.dart"), text });
     }
     if n.supabase_storage {
         v.push(CodeFile { path: "lib/backend/supabase/storage/storage.dart".into(), text: SUPABASE_STORAGE.into() });
     }
     if n.chat {
         let users = get(p, "auth.users_collection", "users");
-        v.push(CodeFile { path: "lib/flutter_flow/chat/index.dart".into(), text: "export 'flutter_flow_chat_manager.dart';\n".into() });
+        v.push(CodeFile { path: names.apply("lib/«support_dir»/chat/index.dart"), text: names.apply("export '«chat_manager_file»';\n") });
         let _ = users;
-        v.push(CodeFile { path: "lib/flutter_flow/chat/flutter_flow_chat_manager.dart".into(), text: CHAT_MANAGER.into() });
+        v.push(CodeFile { path: names.apply("lib/«support_dir»/chat/«chat_manager_file»"), text: names.apply(CHAT_MANAGER) });
     }
     if has_streaming_api(p) {
         v.push(CodeFile { path: "lib/backend/api_requests/api_streaming.dart".into(), text: API_STREAMING.into() });
@@ -931,17 +935,17 @@ import '/auth/auth_util.dart';
 import '/backend/backend.dart';
 
 /// The users of a chat action: one user's reference or a list of them.
-List<DocumentReference> ffDocumentReferences(dynamic value) => value is Iterable
+List<DocumentReference> «document_references»(dynamic value) => value is Iterable
     ? value.whereType<DocumentReference>().toList()
     : value is DocumentReference
         ? [value]
         : [];
 
-class FFChatManager {
-  FFChatManager._();
+class «chat_manager» {
+  «chat_manager»._();
 
-  static FFChatManager? _instance;
-  static FFChatManager get instance => _instance ??= FFChatManager._();
+  static «chat_manager»? _instance;
+  static «chat_manager» get instance => _instance ??= «chat_manager»._();
 
   /// The chat Navigate to Chat Page opened (the chat page shows it).
   ChatsRecord? currentChat;

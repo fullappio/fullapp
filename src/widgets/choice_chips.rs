@@ -248,7 +248,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         format!("ChipStyle({})", parts.join(", "))
     };
     let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
-    let unselected_color = if c.unselected.color == ColorRef::None { "FlutterFlowTheme.of(context).secondaryBackground".to_string() } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
+    let unselected_color = if c.unselected.color == ColorRef::None { g.names.apply("«theme».of(context).secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
     let unselected = look(&c.unselected, unselected_color, false);
     let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
@@ -258,7 +258,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     };
     // Options from a list variable become chips of its values.
     let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => ChipData(label)).toList()")).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
-    let call = Call::new("FlutterFlowChoiceChips").one_line().arg("options", chip_options);
+    let call = Call::new(g.names.choice_chips).one_line().arg("options", chip_options);
     let call = if c.disabled {
         call.arg("onChanged", "null")
     } else {

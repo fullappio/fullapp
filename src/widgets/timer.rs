@@ -105,14 +105,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
-    let mut c = Call::new("FlutterFlowTimer").one_line()
+    let mut c = Call::new(g.names.timer).one_line()
         .arg("initialTime", ((p.value() * 1000.0) as i64).to_string())
         .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
         .arg("format", dart_str(g.names, &f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
         // The Timer actions' controller (actions::controller_fields).
-        .arg("controller", format!("_ffTimerControllers['{}'] ??= FlutterFlowTimerController()", n.id));
+        .arg("controller", format!("_ffTimerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
     c
 }

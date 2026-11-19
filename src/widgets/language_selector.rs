@@ -130,7 +130,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let text_style = g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() });
     // The language's Text with the text block's Text Align and Text Overflow Replacement.
     // Its name as FlutterFlow's selector shows it (ffLanguageName: « français », not « fr »).
-    let mut language = Call::new("Text").inline("ffLanguageName(locale)");
+    let mut language = Call::new("Text").inline(&g.names.apply("«language_name»(locale)"));
     if p.text_align() != TextAlignment::Start {
         language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
@@ -147,17 +147,17 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let (size, gap) = (g.number(p, "flag", ws::num(p, k, "flag")), g.number(p, "gap", ws::opt(p, k, "gap").unwrap_or(8.0)));
         let constant = |key: &str| if p.bindings.contains_key(key) { "" } else { "const " };
         let shown = hide.map(|h| format!("!({h}) && ")).unwrap_or_default();
-        format!("(locale) {{ final flag = ffLanguageFlag(locale, {size:.1}); return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if ({shown}flag != null) ...[flag, {}SizedBox(width: {gap:.1})], {language}])); }}",
-            constant("gap"))
+        format!("(locale) {{ final flag = {language_flag}(locale, {size:.1}); return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if ({shown}flag != null) ...[flag, {}SizedBox(width: {gap:.1})], {language}])); }}",
+            constant("gap"), language_flag = g.names.language_flag)
     };
     let mut dropdown = Call::new("DropdownButton<String>").arg("isExpanded", "true");
     if let Some(c) = g.spec_color(p, k, "items") { dropdown = dropdown.arg("dropdownColor", c); }
     if let Some(c) = g.spec_color(p, k, "icon") { dropdown = dropdown.arg("iconEnabledColor", c); }
     let dropdown = dropdown
         .arg("style", text_style)
-        .arg("value", "FFLocalizations.resolveCode(Localizations.localeOf(context))")
+        .arg("value", &g.names.apply("«localizations».resolveCode(Localizations.localeOf(context))"))
         .arg("onChanged", "(v) { if (v != null) setAppLanguage(context, v); }")
-        .arg("items", format!("FFLocalizations.supportedLocales.map({item}).toList()"));
+        .arg("items", format!("{localizations}.supportedLocales.map({item}).toList()", localizations = g.names.localizations));
     Call::new("Container")
         .one_line()
         .arg("width", w)

@@ -65,7 +65,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "500.0".into());
     let html = if crate::widget_specs::on(p, k, "html_on") { g.spec_text(p, k, "html") } else { "null".into() };
-    Call::new("FFWebView")
+    Call::new(g.names.web_view)
         .one_line()
         .arg("url", g.spec_text(p, k, "url"))
         .arg("html", html)

@@ -146,7 +146,7 @@ pub fn gen_ui_chat_code(g: &Gen, n: &Node) -> Call {
 /// `FFChat(…)` on one line: the Input hint and Bubble Color, or their variables, and the stored height.
 fn chat_code(g: &Gen, n: &Node, ai: bool) -> Call {
     let p = &n.props;
-    let c = Call::new("FFChat").one_line();
+    let c = Call::new(g.names.chat).one_line();
     let c = if ai { c.arg("ai", "true") } else { c };
     c.arg("hintText", g.bound_text(p, "hint", p.hint())).arg("bubbleColor", g.bound_color(p, "fill", p.fill())).arg("height", format!("{:.1}", p.height))
 }
@@ -174,7 +174,7 @@ pub fn uses_date_time(project: &Project) -> bool {
 /// variable, `Text(…)` for another variable.
 fn time_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
     match p.bindings.get("chat_time") {
-        Some(b) if date_time(g.project, b) => format!("Text(ffChatTime({}))", b.dart(g.project)),
+        Some(b) if date_time(g.project, b) => format!("Text({chat_time}({}))", b.dart(g.project), chat_time = g.names.chat_time),
         Some(_) => format!("Text({})", g.bound_text(p, "chat_time", "")),
         None => format!("const Text({})", crate::localization::dart_string(time(p))),
     }

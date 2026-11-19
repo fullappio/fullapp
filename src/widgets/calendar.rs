@@ -151,7 +151,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(g.names, d))).collect::<Vec<_>>().join(", ")),
         (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(g.names, d)) } else { format!("DateTime.tryParse({})", dart_str(g.names, d)) }).collect::<Vec<_>>().join(", ")),
     };
-    let mut c = Call::new("FFCalendar")
+    let mut c = Call::new(g.names.calendar)
         .one_line()
         .arg("rangeSelection", (ws::text(p, k, "selection") == "Date Range").to_string())
         .arg("weekView", g.spec_on(p, k, "week"))

@@ -488,8 +488,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         if v.is_infinite() { "double.infinity".into() } else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else { format!("{v:.1}") }
     };
     let sortable = headers.iter().any(|h| h.props.sortable());
-    Call::new("FlutterFlowDataTable<dynamic>")
-        .arg("controller", format!("_ffDataTableControllers['{}'] ??= FlutterFlowDataTableController<dynamic>()", n.id))
+    Call::new(&g.names.apply("«data_table»<dynamic>"))
+        .arg("controller", format!("_ffDataTableControllers['{}'] ??= {data_table_controller}<dynamic>()", n.id, data_table_controller = g.names.data_table_controller))
         .arg("data", data)
         .arg_if(t.num_rows.is_some(), "numRows", || t.num_rows.unwrap_or_default().to_string())
         .arg_block(columns_builder)

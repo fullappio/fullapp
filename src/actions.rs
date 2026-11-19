@@ -1370,6 +1370,7 @@ pub fn cond_dart(c: &Condition, project: &Project) -> String {
 }
 
 fn cond_dart_one(c: &Condition, project: &Project) -> String {
+    let n = crate::codegen::Names::of(project);
     // A check with no value yet (the diagnostics warn about it): what the editor's preview gives for it, as a constant
     // the analyzer takes without a warning. `null > 1` didn't compile, and `null == true` was an
     // unnecessary_null_comparison warning (a literal `false` would be dead_code).
@@ -1382,7 +1383,7 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
     } else if let Some((base, field)) = c.left.split_once('.') {
         format!("{}.{}", ident(base), field)
     } else if project.app_state.iter().chain(project.constants.iter()).any(|v| v.name == c.left) {
-        format!("FFAppState().{}", ident(&c.left))
+        format!("{app_state}().{}", ident(&c.left), app_state = n.app_state)
     } else {
         ident(&c.left)
     };
@@ -1500,7 +1501,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             "Toggle" => "setDarkModeSetting(context, Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark);".into(),
             _ => "setDarkModeSetting(context, ThemeMode.dark);".into(),
         }],
-        "api_call" => vec![format!("final {out} = await FFApi.call({}, {}, body: {});", q(c.get("method")), q(c.get("url")), q(c.get("body")))],
+        "api_call" => vec![format!("final {out} = await {api}.call({}, {}, body: {});", q(c.get("method")), q(c.get("url")), q(c.get("body")), api = g.names.api)],
         // createShaderAnimationActionCode (0x113b7dc): the shader's running flag; Reset turns it
         // off, then on again after the next frame.
         "shader_animation" if c.get("widget").is_empty() => vec![],
@@ -1518,7 +1519,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             }
         }
         "widget_animation" => if crate::inspector_export::uses_animations(project) {
-            vec![format!("ffRunWidgetAnimation({}, {});",crate::codegen::state_literal(VarType::String,c.get("widget")),crate::codegen::state_literal(VarType::String,c.get("action")))]
+            vec![format!("{run_widget_animation}({}, {});",crate::codegen::state_literal(VarType::String,c.get("widget")),crate::codegen::state_literal(VarType::String,c.get("action")), run_widget_animation = g.names.run_widget_animation)]
         } else { vec![] },
         "update_page_state" | "update_component_state" if c.get("variable").trim().is_empty() => vec![format!("// {label}: no field selected")],
         "update_page_state" | "update_component_state" => {
@@ -1697,8 +1698,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         "clear_query_cache" => {
             let Some(id) = query_cache_id(project, c.get("query")) else { return vec![] };
             let key = c.get("key").trim();
-            if key.is_empty() { vec![format!("ffClearQueryCacheNamed({});", crate::codegen::state_literal(VarType::String, &id))] }
-            else { vec![format!("ffClearQueryCacheNamed({}, uniqueKey: {});", crate::codegen::state_literal(VarType::String, &id), q(key))] }
+            if key.is_empty() { vec![format!("{clear_query_cache_named}({});", crate::codegen::state_literal(VarType::String, &id), clear_query_cache_named = g.names.clear_query_cache_named)] }
+            else { vec![format!("{clear_query_cache_named}({}, uniqueKey: {});", crate::codegen::state_literal(VarType::String, &id), q(key), clear_query_cache_named = g.names.clear_query_cache_named)] }
         }
         // triggerAppEventCode 0x11629a8: nothing when the event does not exist; otherwise
         // FFAppEventService.instance.triggerAppEvent(<Event>(data:, timestamp:, waitForCompletion:)).
@@ -1711,8 +1712,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 let value = if !value.is_empty() { value.to_string() } else if event.nullable { "null".into() } else { format!("{}Struct()", crate::codegen::pascal(&event.data_type)) };
                 format!("data: {value}, ")
             };
-            vec![format!("FFAppEventService.instance.triggerAppEvent({}({data}timestamp: DateTime.now(), waitForCompletion: {},), context: context,);",
-                crate::codegen::pascal(&event.name), c.get("wait") != "false")]
+            vec![format!("{app_event_service}.instance.triggerAppEvent({}({data}timestamp: DateTime.now(), waitForCompletion: {},), context: context,);",
+                crate::codegen::pascal(&event.name), c.get("wait") != "false", app_event_service = g.names.app_event_service)]
         }
         // addLocalAppEventHandlerCode 0x1134ec0: subscription to localEventsStream filtered by type.
         "add_local_app_event_handler" => {
@@ -1723,7 +1724,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let body = if block.is_empty() { String::new() } else { format!(" await action_blocks.{}(context,{data});", ident(block)) };
             vec![
                 format!("_ffEventSubscriptions['{class}']?.cancel();"),
-                format!("_ffEventSubscriptions['{class}'] = FFAppEventService.instance.localEventsStream.where((event) => event is {class}).cast<{class}>().listen(({class} event) async {{{body} }});"),
+                format!("_ffEventSubscriptions['{class}'] = {app_event_service}.instance.localEventsStream.where((event) => event is {class}).cast<{class}>().listen(({class} event) async {{{body} }});", app_event_service = g.names.app_event_service),
             ]
         }
         // cancelLocalAppEventHandlerCode 0x1140a74: <subscription>?.cancel();
@@ -1735,12 +1736,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let block = c.get("block").trim();
             let body = if block.is_empty() { String::new() } else { format!(" await action_blocks.{}(context);", ident(block)) };
             vec![
-                format!("ffPeriodicTimers['{name}']?.cancel();"),
-                format!("ffPeriodicTimers['{name}'] = InstantTimer.periodic(duration: Duration(milliseconds: {ms}), callback: (timer) async {{{body} }}, startImmediately: {},);", c.get("start_immediately") != "false"),
+                format!("{periodic_timers}['{name}']?.cancel();", periodic_timers = g.names.periodic_timers),
+                format!("{periodic_timers}['{name}'] = InstantTimer.periodic(duration: Duration(milliseconds: {ms}), callback: (timer) async {{{body} }}, startImmediately: {},);", c.get("start_immediately") != "false", periodic_timers = g.names.periodic_timers),
             ]
         }
         // createStopPeriodicActionCode 0x115e0e0: <timer>?.cancel();
-        "stop_periodic_action" => vec![format!("ffPeriodicTimers['{}']?.cancel();", ident(c.get("name")))],
+        "stop_periodic_action" => vec![format!("{periodic_timers}['{}']?.cancel();", ident(c.get("name")), periodic_timers = g.names.periodic_timers)],
         // createBarcodeScanActionCode 0x113e08c.
         "scan_barcode" => {
             let mode = if c.get("mode") == "Barcode" { "ScanMode.BARCODE" } else { "ScanMode.QR" };
@@ -1799,13 +1800,13 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
 }
 
 /// The widget kinds whose actions reach a controller kept in the state by widget id: (kind, its actions, the map, its
-/// declaration).
+/// declaration, said with tokens: crate::codegen::Names::apply).
 const CONTROLLED: [(Kind, &[&str], &str); 6] = [
-    (Kind::Timer, &["timer"], "  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};\n"),
+    (Kind::Timer, &["timer"], "  final Map<String, «timer_controller»> _ffTimerControllers = {};\n"),
     (Kind::Form, &["validate_form"], "  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};\n"),
-    (Kind::SwipeableStack, &["swipeable_stack", "clear_swipeable_stack"], "  final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};\n"),
+    (Kind::SwipeableStack, &["swipeable_stack", "clear_swipeable_stack"], "  final Map<String, «swipeable_stack_controller»> _ffSwipeableStackControllers = {};\n"),
     (Kind::FlippableCard, &["flippable_card"], "  final Map<String, FlipCardController> _ffFlipCardControllers = {};\n"),
-    (Kind::LottieAnimation, &["lottie_animation"], "  final Map<String, FFLottieController> _ffLottieControllers = {};\n"),
+    (Kind::LottieAnimation, &["lottie_animation"], "  final Map<String, «lottie_controller»> _ffLottieControllers = {};\n"),
     (Kind::RiveAnimation, &["rive_animation"], "  final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};\n"),
 ];
 
@@ -1828,7 +1829,7 @@ pub fn controller_fields(project: &Project, root: &Node) -> String {
     let lottie_here = { let mut found = false; root.walk(&mut |n| found |= n.kind == Kind::LottieAnimation && lottie_targets.contains(&n.id.to_string())); found };
     CONTROLLED.iter()
         .filter(|(kind, _, _)| acted.contains(kind) || if *kind == Kind::LottieAnimation { lottie_here } else { kinds.contains(kind) })
-        .map(|(_, _, field)| *field)
+        .map(|(_, _, field)| crate::codegen::Names::of(project).apply(field))
         .collect()
 }
 

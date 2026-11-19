@@ -579,8 +579,8 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
             // 0x45d454: the direction value, when a binding reads it.
             if reads_direction {
                 let field = format!("_ffScrollDirections['{}']", n.id);
-                g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.ffScrollDirection != {field}) {{"));
-                g.line(a + 2, &format!("safeSetState(() => {field} = notification.direction.ffScrollDirection);"));
+                g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.{scroll_direction_getter} != {field}) {{", scroll_direction_getter = g.names.scroll_direction_getter));
+                g.line(a + 2, &format!("safeSetState(() => {field} = notification.direction.{scroll_direction_getter});", scroll_direction_getter = g.names.scroll_direction_getter));
                 g.line(a + 1, "}");
             }
             let threshold = SCROLL_EDGE_THRESHOLD;
@@ -608,7 +608,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
                 g.line(a + 2, &format!("{last} = notification.direction;"));
                 // 0x45d6b0: the actions may read the direction as FFScrollDirection.
                 if body.contains("scrollDirection") {
-                    g.line(a + 2, "final scrollDirection = notification.direction.ffScrollDirection;");
+                    g.line(a + 2, &g.names.apply("final scrollDirection = notification.direction.«scroll_direction_getter»;"));
                 }
                 g.line(a + 2, "(() async {");
                 g.out.push_str(&body);

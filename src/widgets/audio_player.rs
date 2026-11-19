@@ -106,7 +106,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     *title.italic_mut() = false;
     *title.underline_mut() = false;
     title.button_mut().strikethrough = false;
-    let mut c = Call::new("FFAudioPlayer")
+    let mut c = Call::new(g.names.audio_player)
         .one_line()
         .arg("url", g.spec_text(p, k, "path"))
         .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())

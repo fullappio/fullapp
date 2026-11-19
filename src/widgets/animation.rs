@@ -221,9 +221,9 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     }
     // Played by the Lottie Animation actions: FFLottieAnimation's controller, Auto Animate and Animation Type its own.
     let c = c.arg("controller", "animation").arg("onLoaded", "onLoaded");
-    Call::new("FFLottieAnimation")
+    Call::new(g.names.lottie_animation)
         .one_line()
-        .arg("controller", format!("_ffLottieControllers['{}'] ??= FFLottieController()", n.id))
+        .arg("controller", format!("_ffLottieControllers['{}'] ??= {lottie_controller}()", n.id, lottie_controller = g.names.lottie_controller))
         .arg("animate", g.spec_on(p, k, "auto"))
         .arg("repeat", (ws::text(p, k, "type") == "Loop").to_string())
         .arg("builder", format!("(animation, onLoaded) => {}", c.flat()))

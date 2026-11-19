@@ -95,7 +95,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let border = g.spec_color(p, k, "border");
     let fill = g.spec_color(p, k, "fill");
-    Call::new("FFCreditCardForm").one_line()
+    Call::new(g.names.credit_card_form).one_line()
         .arg("obscureNumber", g.spec_on(p, k, "obscure_number"))
         .arg("obscureCvv", g.spec_on(p, k, "obscure_cvv"))
         .arg("spacing", format!("{:.1}", g.number(p, "spacing", ws::num(p, k, "spacing"))))

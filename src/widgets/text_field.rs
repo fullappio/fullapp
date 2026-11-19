@@ -315,7 +315,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,)");
         let icon = match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
             // wrapWithFocusIndicator at 0x4805f8.
-            Some(focus) => Call::new("FFFocusIndicator").arg("onTap", flip).arg_block(focus_border_props(g.names, focus).into_iter().map(|line| (Some(0), line)).collect()),
+            Some(focus) => Call::new(g.names.focus_indicator).arg("onTap", flip).arg_block(focus_border_props(g.names, focus).into_iter().map(|line| (Some(0), line)).collect()),
             None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal())),
         };
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
@@ -331,7 +331,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
         _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
     };
-    let focus = if tf.focus_border_color == ColorRef::None { "FlutterFlowTheme.of(context).primary".to_string() } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
+    let focus = if tf.focus_border_color == ColorRef::None { g.names.apply("«theme».of(context).primary") } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
     call.arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", p.label()))
         .arg("labelStyle", label_style)

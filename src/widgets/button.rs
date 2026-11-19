@@ -312,7 +312,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.actions(at + 1, &acts);
         g.line(at, "},");
     });
-    let mut c = Call::new("FFButtonWidget")
+    let mut c = Call::new(g.names.button)
         .arg_block(on_pressed)
         .arg("text", g.bound_text(p, "text", p.text()))
         .arg_if(!p.icon().is_empty(), "icon", || format!("Icon({}, size: {:.1})", g.icon_code(p), g.number(p, "icon_size", p.icon_size())));
@@ -329,7 +329,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 fn options(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let b = p.button();
-    let mut o = Call::new("FFButtonOptions")
+    let mut o = Call::new(g.names.button_options)
         .arg_if(b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color"), "iconColor", || g.bound_color(p, "icon_color", &b.icon_color))
         // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
         .arg("iconPadding", edge(&b.icon_padding))

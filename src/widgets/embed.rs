@@ -127,6 +127,7 @@ pub fn uses_ad_banner(project: &Project) -> bool {
 /// settings' request configuration (the original's adMobUpdateRequestConfiguration: Child-directed setting, Users under
 /// the age of consent, Ad content filtering), each written only when set.
 pub fn admob_initialize(project: &Project) -> Option<String> {
+    let n = crate::codegen::Names::of(project);
     if !uses_ad_banner(project) {
         return None;
     }
@@ -142,12 +143,12 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     if matches!(rating.as_str(), "G" | "PG" | "T" | "MA") {
         args.push(format!("maxAdContentRating: '{rating}'"));
     }
-    Some(format!("ffAdMobInitialize({})", args.join(", ")))
+    Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
 }
 
 /// `FFEmbed(kind: '…', url: ''` without its size.
 fn stand_in_box(g: &Gen, kind: &str) -> Call {
-    Call::new("FFEmbed").one_line().arg("kind", format!("'{kind}'")).arg("url", g.text(""))
+    Call::new(g.names.embed).one_line().arg("kind", format!("'{kind}'")).arg("url", g.text(""))
 }
 
 /// A MuxBroadcast's stand-in: "Live broadcast", its height (a fixed one, a share of the screen, its variable, or the
@@ -165,7 +166,7 @@ pub fn mux_code(g: &Gen, n: &Node) -> Call {
 pub fn ad_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let size = |key: &str, mode, value| g.dimension(p, key, mode, value).unwrap_or_else(|| "null".into());
-    let mut c = Call::new("FlutterFlowAdBanner").one_line()
+    let mut c = Call::new(g.names.ad_banner).one_line()
         .arg("width", size("width", p.width_mode, p.width))
         .arg("height", size("height", p.height_mode, p.height))
         .arg("showsTestAd", test_ads(g.project).to_string());

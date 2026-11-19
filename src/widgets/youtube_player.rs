@@ -62,7 +62,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-    Call::new("FFYoutubePlayer")
+    Call::new(g.names.youtube_player)
         .one_line()
         .arg("url", g.spec_text(p, k, "url"))
         .arg("width", w)

@@ -208,7 +208,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Minimum / Maximum, or their variables, or the older projects' limits.
     let minimum = bound("count_min").or_else(|| f.count_min.or(p.limit().then_some(p.min())).map(|v| (v as i64).to_string()));
     let maximum = bound("count_max").or_else(|| f.count_max.or(p.limit().then_some(p.max())).map(|v| (v as i64).to_string()));
-    let mut counter = Call::new("FlutterFlowCountController").one_line()
+    let mut counter = Call::new(g.names.count_controller).one_line()
         .arg("count", count)
         .arg_callback("updateCount", head, body)
         .arg("stepSize", (p.step().max(1.0) as i64).to_string());

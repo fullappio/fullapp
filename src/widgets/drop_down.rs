@@ -279,7 +279,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // With multi select, onMultiChanged keeps the values then runs the On Selected actions, as onChanged does.
     let multi_changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "vals");
     let multi_actions = multi_changed.lines().count() > 1;
-    let mut c = Call::new("FlutterFlowDropDown<String>")
+    let mut c = Call::new(&g.names.apply("«drop_down»<String>"))
         .arg("options", options::options_code(g, p, &written(g, p)))
         .arg_callback("onChanged", head, body)
         .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())

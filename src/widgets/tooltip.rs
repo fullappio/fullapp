@@ -146,7 +146,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some(child) => c.children(child),
         None => c.arg("child", "const SizedBox()"),
     };
-    if on_focus { Call::new("FFTooltipOnFocus").inline("builder: (tooltipController) =>").open().child_same(c) } else { c }
+    if on_focus { Call::new(g.names.tooltip_on_focus).inline("builder: (tooltipController) =>").open().child_same(c) } else { c }
 }
 
 /// Wait / Show Duration as a `Duration`: the ms written (`default` while empty), or the variable on its ⚙ (not const).

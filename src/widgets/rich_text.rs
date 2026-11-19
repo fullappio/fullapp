@@ -350,7 +350,7 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
     let sp = &span.props;
     let acts: Vec<Action> = span.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
     if let Some(focus) = crate::inspector::shows_focus_border(span).then(|| span.inspector.focus_border.clone()).flatten() {
-        let mut indicator = Call::new("FFFocusIndicator");
+        let mut indicator = Call::new(g.names.focus_indicator);
         if !acts.is_empty() {
             indicator = indicator.arg_block(g.block(ind + 2, |g, at| {
                 g.line(at, "onTap: () async {");

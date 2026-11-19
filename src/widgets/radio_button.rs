@@ -113,7 +113,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let (head, body) = options::on_changed(g, n);
-    let mut c = Call::new("FlutterFlowRadioButton").one_line().trailing_comma()
+    let mut c = Call::new(g.names.radio_button).one_line().trailing_comma()
         .arg("options", format!("{}.toList()", options::options_code(g, p, &options::written(g, p))))
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))

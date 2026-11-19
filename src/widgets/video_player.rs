@@ -184,7 +184,7 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
     let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
     // A MediaDisplay's video: an asset for a path of the app's assets (it was always a network one).
     let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else if media_asset(&ws::text(p, k, "path")) { "Asset".into() } else { "Network".into() };
-    Call::new("FFVideoPlayer")
+    Call::new(g.names.video_player)
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
         .arg("isAsset", (source == "Asset").to_string())

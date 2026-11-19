@@ -1531,6 +1531,7 @@ fn dart_str(s: &str) -> String {
 
 /// `lib/backend/schema/enums/enums.dart`, with the original's enum helpers.
 pub fn enums_file(p: &Project) -> Option<crate::codegen::CodeFile> {
+    let names = crate::codegen::Names::of(p);
     if p.enums.is_empty() {
         return None;
     }
@@ -1542,7 +1543,7 @@ pub fn enums_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         }
         t.push_str("}\n\n");
     }
-    t.push_str("extension FFEnumExtensions<T extends Enum> on T {\n  String serialize() => name;\n}\n\nextension FFEnumListExtensions<T extends Enum> on Iterable<T> {\n  T? deserialize(String? value) =>\n      firstWhereOrNull((e) => e.serialize() == value);\n}\n\nT? deserializeEnum<T>(String? value) {\n  switch (T) {\n");
+    t.push_str(&names.apply("extension «enum_extensions»<T extends Enum> on T {\n  String serialize() => name;\n}\n\nextension «enum_list_extensions»<T extends Enum> on Iterable<T> {\n  T? deserialize(String? value) =>\n      firstWhereOrNull((e) => e.serialize() == value);\n}\n\nT? deserializeEnum<T>(String? value) {\n  switch (T) {\n"));
     for e in &p.enums {
         let n = crate::codegen::pascal(&e.name);
         t.push_str(&format!("    case ({n}):\n      return {n}.values.deserialize(value) as T?;\n"));
@@ -1574,10 +1575,11 @@ fn dart_simple(ty: VarType) -> &'static str {
 
 /// `lib/environment_values.dart`: the values of the current environment.
 pub fn env_file(p: &Project) -> Option<crate::codegen::CodeFile> {
+    let names = crate::codegen::Names::of(p);
     let cur = env_name(&p.current_env);
     let environments = crate::project_settings::environments(p);
     let k = environments.iter().position(|e| e == cur).unwrap_or(0);
-    let mut t = format!("class FFDevEnvironmentValues {{\n  static const String currentEnvironment = {locale};\n\n  static final FFDevEnvironmentValues _instance = FFDevEnvironmentValues._internal();\n  factory FFDevEnvironmentValues() => _instance;\n  FFDevEnvironmentValues._internal();\n",locale=crate::localization::dart_string(cur));
+    let mut t = format!("class {dev_environment} {{\n  static const String currentEnvironment = {locale};\n\n  static final {dev_environment} _instance = {dev_environment}._internal();\n  factory {dev_environment}() => _instance;\n  {dev_environment}._internal();\n",locale=crate::localization::dart_string(cur), dev_environment = names.dev_environment);
     t.push_str(&format!("  static const bool testMode = {};\n",crate::settings::get(p,"env.test_mode","false")=="true"));
     for v in &p.env_values {
         let val = v.values.get(k).cloned().unwrap_or_default();
@@ -1741,10 +1743,11 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
 
 /// `lib/ai_agents/ai_agents.dart`: each agent's settings.
 pub fn agents_file(p: &Project) -> Option<crate::codegen::CodeFile> {
+    let names = crate::codegen::Names::of(p);
     if p.ai_agents.is_empty() {
         return None;
     }
-    let mut t = String::from("/// Saved AI agent configuration. Provider deployment is configured separately.\nclass FFAiAgent {\n  const FFAiAgent({\n    required this.name,\n    required this.provider,\n    required this.model,\n    required this.systemMessage,\n    required this.temperature,\n    required this.topP,\n    required this.maxTokens,\n    required this.responseType,\n    required this.inputTypes,\n    this.preloadedMessages = const [],\n  });\n\n  final String name;\n  final String provider;\n  final String model;\n  final String systemMessage;\n  final double temperature;\n  final double topP;\n  final int maxTokens;\n  final String responseType;\n  final List<String> inputTypes;\n  final List<Map<String, String>> preloadedMessages;\n}\n\nconst ffAiAgents = <String, FFAiAgent>{\n");
+    let mut t = String::from(&names.apply("/// Saved AI agent configuration. Provider deployment is configured separately.\nclass «ai_agent» {\n  const «ai_agent»({\n    required this.name,\n    required this.provider,\n    required this.model,\n    required this.systemMessage,\n    required this.temperature,\n    required this.topP,\n    required this.maxTokens,\n    required this.responseType,\n    required this.inputTypes,\n    this.preloadedMessages = const [],\n  });\n\n  final String name;\n  final String provider;\n  final String model;\n  final String systemMessage;\n  final double temperature;\n  final double topP;\n  final int maxTokens;\n  final String responseType;\n  final List<String> inputTypes;\n  final List<Map<String, String>> preloadedMessages;\n}\n\nconst «ai_agents» = <String, «ai_agent»>{\n"));
     for a in &p.ai_agents {
         let mut inputs = vec!["'TEXT'".to_string()];
         for (on, n) in [(a.image, "IMAGE"), (a.audio && a.provider == "GOOGLE", "AUDIO"), (a.video && a.provider == "GOOGLE", "VIDEO"), (a.pdf && a.provider != "OPENAI", "PDF")] {
@@ -1754,7 +1757,7 @@ pub fn agents_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         }
         let pre: Vec<String> = a.preloaded.iter().map(|m| format!("{{'role': {}, 'content': {}}}", dart_str(&m.key), dart_str(&m.value))).collect();
         t.push_str(&format!(
-            "  {}: FFAiAgent(\n    name: {},\n    provider: '{}',\n    model: {},\n    systemMessage: {},\n    temperature: {:?},\n    topP: {:?},\n    maxTokens: {},\n    responseType: '{}',\n    inputTypes: [{}],\n    preloadedMessages: [{}],\n  ),\n",
+            "  {}: {ai_agent}(\n    name: {},\n    provider: '{}',\n    model: {},\n    systemMessage: {},\n    temperature: {:?},\n    topP: {:?},\n    maxTokens: {},\n    responseType: '{}',\n    inputTypes: [{}],\n    preloadedMessages: [{}],\n  ),\n",
             dart_str(&a.name),
             dart_str(&a.name),
             a.provider,
@@ -1766,7 +1769,7 @@ pub fn agents_file(p: &Project) -> Option<crate::codegen::CodeFile> {
             a.response_type,
             inputs.join(", "),
             pre.join(", ")
-        ));
+        , ai_agent = names.ai_agent));
     }
     t.push_str("};\n");
     Some(crate::codegen::CodeFile { path: "lib/ai_agents/ai_agents.dart".into(), text: t })

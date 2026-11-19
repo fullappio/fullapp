@@ -128,7 +128,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             g.number(p, "icon_size", ws::num(p, k, "icon_size"))),
         None => "null".into(),
     };
-    let mut options = Call::new("FFButtonOptions")
+    let mut options = Call::new(g.names.button_options)
         .arg("width", spec_dim(g, p, k, "w"))
         .arg("height", spec_dim(g, p, k, "h"))
         .arg("color", fill)
@@ -145,7 +145,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if let Some(mode) = p.text_overflow() { options = options.arg("textOverflow", mode.dart()); }
     // The project's Google Maps API keys (Settings › Google Maps), as the original's FlutterFlowPlacePicker takes them.
     let key = |name: &str| crate::codegen::state_literal(VarType::String, crate::settings::get(g.project, name, "").trim());
-    Call::new("FFPlacePicker")
+    Call::new(g.names.place_picker)
         .one_line()
         .arg("iOSGoogleMapsApiKey", key("maps.ios"))
         .arg("androidGoogleMapsApiKey", key("maps.android"))
