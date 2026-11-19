@@ -1,8 +1,8 @@
-//! GoogleMap in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FFGoogleMap (a helper class of
-//! flutter_flow_widgets.dart over google_maps_flutter, its controller kept in the helper's own state) with the map
+//! GoogleMap in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FullGoogleMap (a helper class of
+//! widgets.dart over google_maps_flutter, its controller kept in the helper's own state) with the map
 //! type and style (the original's styles, `kFFMapStyles`), the centre, the zoom, the gestures and controls, and the
 //! markers: LatLngs typed ("lat, lng" per line), an app state LatLng variable or list, or an app state data type
-//! variable (or list) read through its first LatLng field (`ffLatLngOf` of lat_lng.dart). The helper class, its imports,
+//! variable (or list) read through its first LatLng field (`latLngOf` of lat_lng.dart). The helper class, its imports,
 //! the package and lat_lng.dart come from the registry entry (`packages`) and crate::widgets::support (`helpers`) and codegen::all_files; the Google Map action is
 //! in actions.rs; the API keys (`maps.*` settings) aren't read by the export. Its rows are spec rows (`ROWS`); the
 //! widget's Width and Height are its stored `width` / `height` (the size pair, ⚙ "width" / "height"), common stored
@@ -15,7 +15,7 @@
 //! variable), read through their collection's first LatLng field; unset or unreadable, an error of the widget (`rules`)
 //! and no marker. Firestore's packages and initialisation come with them (`uses_firestore`).
 //! Decided 17/11: Marker Icon's Asset has a Marker Image row right after it (the project's image assets, drawn here by
-//! `rows`), exported as FFGoogleMap's markerImage (BitmapDescriptor.asset) with the project's assets (`media::sources`).
+//! `rows`), exported as FullGoogleMap's markerImage (BitmapDescriptor.asset) with the project's assets (`media::sources`).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -277,7 +277,7 @@ pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -
 }
 
 /// Document markers (Marker Type Document, Num Markers not None): the List<LatLng> expression of the bound documents,
-/// read through the first LatLng field of their collection (a Firestore GeoPoint, `ffLatLngOf`); Err(the widget's error)
+/// read through the first LatLng field of their collection (a Firestore GeoPoint, `latLngOf`); Err(the widget's error)
 /// when unset or unreadable; None for markers of another type or none.
 pub fn document_markers(project: &Project, p: &WidgetProps) -> Option<Result<String, String>> {
     let n = &crate::codegen::Names::STANDARD;
@@ -366,7 +366,7 @@ fn markers_code(project: &Project, p: &WidgetProps) -> String {
     }
 }
 
-/// `FFGoogleMap(lat: …, lng: …, zoom: …, mapType: …, style: …, width: …, height: …, interactive: …, zooming: …,
+/// `FullGoogleMap(lat: …, lng: …, zoom: …, mapType: …, style: …, width: …, height: …, interactive: …, zooming: …,
 /// zoomButtons: …, gesturePreference: …, myLocation: …, compass: …, toolbar: …, traffic: …, markers: …, markerHue: …,
 /// centerOnMarkerTap: …)` on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
@@ -412,7 +412,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if ws::on(p, k, "update_move") { c.arg("onCameraIdle", "() => safeSetState(() {})") } else { c }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFGoogleMap` = `SizedBox(width:,
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullGoogleMap` = `SizedBox(width:,
 /// height:)` around google_maps_flutter's platform view, which takes the room it is given (rendering/platform_view.
 /// dart:144-155). The map is reserved.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

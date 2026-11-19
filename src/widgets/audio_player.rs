@@ -8,7 +8,7 @@
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `text`, `label`, `fill` and `radius` of a new player (Audio
 //! title, a sample address) have no row and are never exported. Fixed: Pause on Forward Navigation (and its ⚙) and Play
-//! in Background are FFAudioPlayer's pauseOnNavigate and playInBackground, the Title Text Style's Text Align and Text
+//! in Background are FullAudioPlayer's pauseOnNavigate and playInBackground, the Title Text Style's Text Align and Text
 //! Overflow Replacement its titleAlign and titleOverflow (they were shown and saved only); italic, underline and
 //! strikethrough, which the panel has no Styling row for (right/strips/audioplayer), are neither the agent's nor
 //! exported (they were exported, invisible in the panel).
@@ -95,7 +95,7 @@ static PROPS: [PropSpec; 24] = [
 /// The Audio Player section (its title hidden: Audio Options follows Value Key): its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFAudioPlayer(url: …, isAsset: …, title: …, titleStyle: …, elevation: …, durationTextStyle: …)` on one line, then
+/// `FullAudioPlayer(url: …, isAsset: …, title: …, titleStyle: …, elevation: …, durationTextStyle: …)` on one line, then
 /// the colours that aren't Unset.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
@@ -125,7 +125,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if let Some(pause) = pause_on_navigation(g, p, k) {
         c = c.arg("pauseOnNavigate", pause);
     }
-    // Play in Background, by name (FFAudioPlayer reads assets_audio_player's PlayInBackground).
+    // Play in Background, by name (FullAudioPlayer reads assets_audio_player's PlayInBackground).
     let background = BACKGROUND.iter().find(|(label, _)| *label == ws::text(p, k, "background")).map_or("disabledRestoreOnForeground", |(_, name)| *name);
     if background != "disabledRestoreOnForeground" {
         c = c.arg("playInBackground", crate::codegen::dart_str(g.names, background));
@@ -133,7 +133,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (widgets/dart_helpers.rs) before
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FullAudioPlayer (widgets/dart_helpers.rs) before
 /// the audio plays: `Material(color: fill, elevation:, borderRadius: 8) › Padding(12) › Column(min, start)` of its title
 /// (when set: `Text(title, style: titleStyle, textAlign:, overflow:)`) and a `Row` of `IconButton(iconSize: 40,
 /// Icons.play_circle_fill in the playback colour)` (56 square) and `Expanded(Row([Expanded(Slider(value: 0)),

@@ -1,4 +1,4 @@
-//! Dart helpers of the specialised widgets, written into flutter_flow_widgets.dart only when a
+//! Dart helpers of the specialised widgets, written into widgets.dart only when a
 //! project uses the widget (their packages come with them). Settings follow the live captures
 //! (evidence/original-screens20261113/right/<widget>/, widget_specs.rs).
 
@@ -190,8 +190,8 @@ class _«audio_player»State extends State<«audio_player»> {
 }
 "#;
 
-/// The Lottie Animation actions (Play, Pause, Stop) on a Lottie: FFLottieAnimation gives the Lottie an
-/// AnimationController (its own ticker) that FFLottieController drives.
+/// The Lottie Animation actions (Play, Pause, Stop) on a Lottie: FullLottieAnimation gives the Lottie an
+/// AnimationController (its own ticker) that FullLottieController drives.
 pub const LOTTIE_HELPER: &str = r#"
 /// The Lottie Animation actions on a Lottie: Play (looping or once, as its Animation Type), Pause, Stop (back to the start).
 class «lottie_controller» {
@@ -347,7 +347,7 @@ class _«web_view»State extends State<«web_view»> {
 "#;
 
 /// Calendar (right/calendar): a month grid with the captured settings (no table_calendar
-/// package offline). Always present in flutter_flow_widgets.dart (no package).
+/// package offline). Always present in widgets.dart (no package).
 pub const CALENDAR_HELPER: &str = r#"
 class «calendar» extends StatefulWidget {
   const «calendar»({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
@@ -596,7 +596,7 @@ const Map<String, String> kFFMapStyles = {
 };
 "##;
 
-/// lib/flutter_flow/lat_lng.dart: the project's LatLng type (written for the rebuild).
+/// lib/core/lat_lng.dart: the project's LatLng type (written for the rebuild).
 pub const LAT_LNG_FILE: &str = r#"/// A point on the map: latitude and longitude in degrees.
 class LatLng {
   const LatLng(this.latitude, this.longitude);
@@ -912,7 +912,7 @@ class _«pdf_viewer»State extends State<«pdf_viewer»> {
 "#;
 
 /// ChatPage and GenUI Chat (crate::widgets::chat), written when the project uses one. FlutterFlow's own chat runs on
-/// online services the export doesn't write (the group chat on the project's Firebase: FFChatManager, FFChatPage and
+/// online services the export doesn't write (the group chat on the project's Firebase: ChatManager, FFChatPage and
 /// the `chats` / `chat_messages` collections; GenUI Chat's agent on Firebase AI Logic). This is the chat's look as the
 /// canvas draws it: two sample bubbles, the user's in Bubble Color, and the message input with the Input hint. A
 /// message sent with the input joins the bubbles on this device only (nothing is sent anywhere).
@@ -1055,7 +1055,7 @@ String «chat_time»(DateTime? dateTime) {
 "#;
 
 /// AdBanner (crate::widgets::embed): the original's FlutterFlowAdBanner (flutter_flow_ad_banner_template.dart) on
-/// google_mobile_ads, written when the project uses one, with the SDK's start-up (`ffAdMobInitialize`, called by
+/// google_mobile_ads, written when the project uses one, with the SDK's start-up (`adMobInitialize`, called by
 /// main.dart: MobileAds.instance.initialize() and the original's adMobUpdateRequestConfiguration of admob_util).
 /// Differences, kept on purpose: the banner sits in a SizedBox of the widget's size (the original's loading box takes
 /// its parent's room), an infinite or unset side is the anchored adaptive banner's, a missing ad unit ID shows a

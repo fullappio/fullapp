@@ -344,7 +344,7 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
 }
 
 /// A span written at `ind` (textSpanCodeBuild 0x46e2b4): a TextSpan, tappable with On Tap actions (a
-/// TapGestureRecognizer); with a focus border, a WidgetSpan holding a Text in an FFFocusIndicator
+/// TapGestureRecognizer); with a focus border, a WidgetSpan holding a Text in a FullFocusIndicator
 /// (wrapWithFocusIndicator 0x1fb460).
 fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
     let sp = &span.props;

@@ -1,5 +1,5 @@
 //! The common wrappers of `Gen::node_inner` (codegen/tree.rs), in the same order from the outside in
-//! (conception § 3.5): backend query, `FFAnimatedWidget`, opacity, `KeyedSubtree`, `Semantics` (proxies), visibility,
+//! (conception § 3.5): backend query, `FullAnimatedWidget`, opacity, `KeyedSubtree`, `Semantics` (proxies), visibility,
 //! `Expanded` / `Flexible` (parent data), a size bound to a variable (`SizedBox`), the tap wrapper (proxy), the
 //! widget's own `Align`, its `Padding`, then the widget (`spec.build`).
 
@@ -97,7 +97,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
     {
         // ---- 7. padding (Container, Card and Button keep theirs; a Button's own outer padding).
         let p = &n.props;
-        // A Button's padding around it (spec "outer_padding"; its `padding` is FFButtonOptions' own): inside the
+        // A Button's padding around it (spec "outer_padding"; its `padding` is FullButtonOptions' own): inside the
         // other one, as `Gen::node_inner` writes them.
         if let Some(outer) = p.spec.get("outer_padding").filter(|_| n.kind == Kind::Button) {
             let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
@@ -118,7 +118,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         mark(cx, top, n, super::tree::Role::Outer, "Align");
     }
     {
-        // ---- 5. the tap wrapper (InkWell / FFFocusIndicator): no effect on layout.
+        // ---- 5. the tap wrapper (InkWell / FullFocusIndicator): no effect on layout.
         if n.flows.iter().any(|f| matches!(f.trigger, Trigger::OnTap | Trigger::OnDoubleTap | Trigger::OnLongPress) && !f.actions.is_empty())
             && !matches!(n.kind, Kind::Button | Kind::IconButton)
         {
@@ -169,7 +169,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         in_component: cx.in_component,
         parts,
     });
-    // ---- 1. `FFAnimatedWidget`, above the `KeyedSubtree` (so above the node's outer box).
+    // ---- 1. `FullAnimatedWidget`, above the `KeyedSubtree` (so above the node's outer box).
     top = super::anim::wrap(cx, n, top);
     Some(top)
 }

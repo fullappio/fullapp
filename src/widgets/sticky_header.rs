@@ -1,6 +1,6 @@
 //! StickyHeader in the widget registry (PLAN_MIGRATION.md, phase 4, family 5): sticky_headers' StickyHeader, its first
 //! child the header that stays on top, the others its content in a Column (a header Container and three ListTiles on
-//! a new one, extra::default_children). The package (sticky_headers, exported by flutter_flow_widgets.dart) is named in
+//! a new one, extra::default_children). The package (sticky_headers, exported by widgets.dart) is named in
 //! its registry entry (`WidgetSpec::packages`). Its one row is a spec row (`ROWS`); its ⚙ is exported.
 
 use super::panel::{Editor, PanelCtx, Row};

@@ -1,10 +1,10 @@
-//! PlacePicker in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): its button, FFButtonWidget with
-//! FFButtonOptions (size or its ⚙, colours, elevation, border, radius, the icon's padding, Max Lines, Text Align, Text
+//! PlacePicker in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): its button, FullButton with
+//! FullButtonOptions (size or its ⚙, colours, elevation, border, radius, the icon's padding, Max Lines, Text Align, Text
 //! Overflow Replacement), its text in the text block (props of crate::widgets::text, editor right::text_block without
 //! Styling, Max Lines beside Text Align) and its icon (the Material icon's name, "" for none, its size and colour). As
 //! the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): FFPlacePicker (widgets::dart_helpers::
 //! PLACE_PICKER_HELPER, with http) takes the project's Google Maps API keys (`maps.*`), the button's text, icon and
-//! options; a tap searches Google's Places API (New) from the app, the place chosen (an FFPlace) is kept in `_ffValues`
+//! options; a tap searches Google's Places API (New) from the app, the place chosen (an Place) is kept in `_ffValues`
 //! (the widget's value, a GooglePlace) and its name becomes the button's text. Without a key, a warning (`rules`) and,
 //! in the app, a message on a tap. Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
 //! (`spec_size_prop!`, an emptied one is the row's default), not the stored `width` / `height` of a new picker (200 × 40,
@@ -12,7 +12,7 @@
 //!
 //! Decided 17/11, as the original (its panel has no Styling row): italic, underline and strikethrough aren't props of the
 //! agent nor exported; a project that has them keeps them stored. An icon from a String variable keeps the icon set (it
-//! was written as it is, `Icon(FFAppState().name, …)`, which Dart refuses).
+//! was written as it is, `Icon(AppState().name, …)`, which Dart refuses).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE};
@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: Some("Button Default Style"),
     packages: &["http"],
     stored: &[],
-    description: "A place picker's button («button»): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
+    description: "A place picker's button («place_picker», its button with «button_options»): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
         name, its size, colour and padding). A tap searches Google's places with the project's Google Maps API keys; the place chosen is the widget's value \
         (a GooglePlace) and its name the button's text.",
     props: &PROPS,
@@ -101,8 +101,8 @@ pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     ws::dim(p, k, key)
 }
 
-/// `FFPlacePicker(iOSGoogleMapsApiKey: …, androidGoogleMapsApiKey: …, webGoogleMapsApiKey: …, onSelect: …,
-/// defaultText: …, icon: …, buttonOptions: FFButtonOptions(…))` on one line: Max Lines (or its variable) last in the
+/// `FullPlacePicker(iOSGoogleMapsApiKey: …, androidGoogleMapsApiKey: …, webGoogleMapsApiKey: …, onSelect: …,
+/// defaultText: …, icon: …, buttonOptions: FullButtonOptions(…))` on one line: Max Lines (or its variable) last in the
 /// options when set.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
@@ -138,7 +138,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))
         .arg("iconPadding", edge(&ws::pad(p, k, "btn_pad")));
     if let Some(v) = max_lines { options = options.arg("maxLines", v); }
-    // Text Align and Text Overflow Replacement of the text block (FFButtonOptions' textAlign, textOverflow).
+    // Text Align and Text Overflow Replacement of the text block (FullButtonOptions' textAlign, textOverflow).
     if p.text_align() != TextAlignment::Start {
         options = options.arg("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
@@ -166,7 +166,7 @@ fn rules(project: &Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): the `FFButtonWidget` that `code()` writes,
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): the `FullButton` that `code()` writes,
 /// built as a Button's (`button::build`): its options' width and height (always written), colour, border, radius,
 /// elevation, text style, icon (its own colour and size) and icon padding, the padding unset (`ElevatedButton.icon`'s
 /// Material 3 default, start 16 and end 24; 24 each side without an icon).

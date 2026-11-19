@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// generateFocusBorderProps (0x1fb7e4) for FFFocusIndicator: `border:` (Border.all, or
+/// generateFocusBorderProps (0x1fb7e4) for FullFocusIndicator: `border:` (Border.all, or
 /// FlutterFlowStyledBorder for a dotted / dashed / dash-dotted style, 0x1fbf70), `borderRadius:` and
 /// `padding:`; unset width or colour are left out.
 pub fn focus_border_props(n: &Names, f: &crate::inspector::FocusBorder) -> Vec<String> {
@@ -316,7 +316,7 @@ impl<'a> Gen<'a> {
             }
         }
         let has_other_gestures=n.flows.iter().any(|f|matches!(f.trigger,Trigger::OnDoubleTap|Trigger::OnLongPress)&&!f.actions.is_empty()&&!callbacks.contains(&f.trigger));
-        // wrapWithFocusIndicator (0x1fb460): with a focus border the tap wrapper is an FFFocusIndicator.
+        // wrapWithFocusIndicator (0x1fb460): with a focus border the tap wrapper is a FullFocusIndicator.
         let focus = (crate::inspector::shows_focus_border(n) && !own.focus_border).then(|| n.inspector.focus_border.clone()).flatten();
         if tap.is_some()||has_other_gestures {
             self.line(ind, &if focus.is_some() { format!("{}(", self.names.focus_indicator) } else { "InkWell(".into() });
@@ -356,7 +356,7 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("Padding(padding: {}, child:", edge(&n.props.padding)));
             ind += 1;
         }
-        // A Button's padding around it (its `padding` is FFButtonOptions' own).
+        // A Button's padding around it (its `padding` is FullButtonOptions' own).
         if let Some(outer) = crate::widgets::outer_padding(n) {
             self.line(ind, &format!("Padding(padding: {}, child:", edge(&outer)));
             ind += 1;

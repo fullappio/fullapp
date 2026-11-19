@@ -1,10 +1,10 @@
-//! YoutubePlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a YouTube video in FFYoutubePlayer (a
-//! helper class of flutter_flow_widgets.dart over youtube_player_iframe). The helper class, its import and the package
+//! YoutubePlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a YouTube video in FullYoutubePlayer (a
+//! helper class of widgets.dart over youtube_player_iframe). The helper class, its import and the package
 //! come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows
 //! (`ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair), common stored fields.
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `label` and `radius` of a new player have no row and are never
-//! exported. Pause on Forward Navigation (and its ⚙) is FFYoutubePlayer's pauseOnNavigate (it was shown and saved only);
+//! exported. Pause on Forward Navigation (and its ⚙) is FullYoutubePlayer's pauseOnNavigate (it was shown and saved only);
 //! Show Full Screen Control has its ⚙ in the panel (the export read a variable nothing showed).
 
 use super::panel::{spec_rows, Editor, Row};
@@ -55,7 +55,7 @@ static PROPS: [PropSpec; 6] = [
 /// The YouTube Player section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFYoutubePlayer(url: …, width: …, height: …, mute: …, showControls: …, showFullScreen: …, strictRelatedVideos: …)`
+/// `FullYoutubePlayer(url: …, width: …, height: …, mute: …, showControls: …, showFullScreen: …, strictRelatedVideos: …)`
 /// on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
@@ -90,7 +90,7 @@ impl crate::layout::prim::CustomBox for YoutubeBox {
     }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFYoutubePlayer` = `SizedBox(width:,
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullYoutubePlayer` = `SizedBox(width:,
 /// height:) › YoutubePlayer(aspectRatio: 16 / 9)`, the player painted (`platform_paint`: YouTube's page needs a browser).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::Prim, reserved};

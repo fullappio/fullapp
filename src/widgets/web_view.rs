@@ -1,5 +1,5 @@
-//! WebView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a web page, or HTML, in FFWebView (a helper
-//! class of flutter_flow_widgets.dart over webview_flutter). The helper class, its imports and the package stay in
+//! WebView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a web page, or HTML, in FullWebView (a helper
+//! class of widgets.dart over webview_flutter). The helper class, its imports and the package stay in
 //! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows (`ROWS`);
 //! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
 //!
@@ -57,7 +57,7 @@ static PROPS: [PropSpec; 6] = [
 /// The WebView section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
+/// `FullWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
 /// unless the content comes from HTML, a height of 500 when it has none.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
@@ -76,7 +76,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(g.spec_on(p, k, "bypass") != "false", "bypass", || g.spec_on(p, k, "bypass"))
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFWebView` = `SizedBox(width:, height:
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullWebView` = `SizedBox(width:, height:
 /// ?? 500)` around webview_flutter's platform view, which takes the room it is given (rendering/platform_view.dart:
 /// 144-155). The page is reserved.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

@@ -1,19 +1,19 @@
 //! MuxBroadcast and AdBanner in the widget registry (PLAN_MIGRATION.md, phase 4, family 6).
 //!
 //! MuxBroadcast is a widget of an online service (Mux's live streaming) that the export can't reproduce offline
-//! (RESTE_A_FAIRE.md, « Impossible hors ligne »): it is written as the stand-in FFEmbed of flutter_flow_widgets.dart (a
+//! (RESTE_A_FAIRE.md, « Impossible hors ligne »): it is written as the stand-in FullEmbed of widgets.dart (a
 //! dark box naming what it is, always there: widgets::support::WIDGETS_BODY), of its height (fixed, a share of the screen, its
 //! variable, filling; 16:9 of the width while unset, as the canvas). The Mux tokens of the settings (`mux.*`) aren't
 //! read by the export.
 //!
 //! AdBanner is exported as the original does (AdBannerCodeGen, flutter_flow_ad_banner_template.dart): a
 //! `FlutterFlowAdBanner(width:, height:, showsTestAd:, iOSAdUnitID:, androidAdUnitID:)` on the google_mobile_ads package
-//! (widgets::dart_helpers::AD_BANNER_HELPER in flutter_flow_widgets.dart, the package in pubspec.yaml), AdMob not being a
+//! (widgets::dart_helpers::AD_BANNER_HELPER in widgets.dart, the package in pubspec.yaml), AdMob not being a
 //! FlutterFlow service but Google's SDK in the app. Its settings: the widget's iOS / Android Ad Unit ID (the original's
 //! panel rows), Settings › AdMob's Show Test Ads (`admob.test_ads`: Google's test banner, the unit IDs may then stay
 //! empty), the app keys (`admob.android_app`, `admob.ios_app`: AndroidManifest.xml's APPLICATION_ID and Info.plist's
 //! GADApplicationIdentifier, project_settings::patch_admob) and the request configuration (`admob.child_directed`,
-//! `admob.under_age`, `admob.content_rating`: main.dart's `ffAdMobInitialize`, which also calls
+//! `admob.under_age`, `admob.content_rating`: main.dart's `adMobInitialize`, which also calls
 //! `MobileAds.instance.initialize()`). Nothing loads on the web or a desktop (the box of the banner's size stays
 //! empty). Without an app key, or without a unit ID while test ads are off, the widget has an error (`ad_rules`).
 
@@ -123,7 +123,7 @@ pub fn uses_ad_banner(project: &Project) -> bool {
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
 }
 
-/// main.dart's start of the Mobile Ads SDK when the project has an AdBanner: `ffAdMobInitialize(…)` with the
+/// main.dart's start of the Mobile Ads SDK when the project has an AdBanner: `adMobInitialize(…)` with the
 /// settings' request configuration (the original's adMobUpdateRequestConfiguration: Child-directed setting, Users under
 /// the age of consent, Ad content filtering), each written only when set.
 pub fn admob_initialize(project: &Project) -> Option<String> {
@@ -146,7 +146,7 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
 }
 
-/// `FFEmbed(kind: '…', url: ''` without its size.
+/// `FullEmbed(kind: '…', url: ''` without its size.
 fn stand_in_box(g: &Gen, kind: &str) -> Call {
     Call::new(g.names.embed).one_line().arg("kind", format!("'{kind}'")).arg("url", g.text(""))
 }
@@ -178,7 +178,7 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `FFEmbed(kind:, url: '', width:, height:)` (widgets/support.rs `FFEmbed`): `Container(width:, height:, decoration:
+/// `FullEmbed(kind:, url: '', width:, height:)` (widgets/support.rs `FullEmbed`): `Container(width:, height:, decoration:
 /// BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)), child: Center(child: Column(mainAxisSize:
 /// min, children: [Text(kind, style: TextStyle(color: Colors.white, fontSize: 16))])))`, the text in the Material's
 /// `bodyMedium`; the url is always empty (no « Open » button).
@@ -313,7 +313,7 @@ mod tests {
     }
 
     /// The banner is google_mobile_ads' as the original's: FullAdBanner with its test ads, the package, the
-    /// helper in flutter_flow_widgets.dart, the SDK started in main.dart with the request configuration; a project
+    /// helper in widgets.dart, the SDK started in main.dart with the request configuration; a project
     /// without a banner has none of it.
     #[test]
     fn ad_banner_exports_a_google_mobile_ads_banner() {

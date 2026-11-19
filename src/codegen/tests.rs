@@ -89,7 +89,7 @@ fn focus_border_follows_the_original() {
     assert!(source.contains("import '/core/widgets/full_focus_indicator.dart';"));
     assert!(balanced(&source));
     assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_styled_border.dart"));
-    // ButtonCodeGen 0x41f93c: a button with a focus border sits in an FullFocusIndicator without callbacks.
+    // ButtonCodeGen 0x41f93c: a button with a focus border sits in a FullFocusIndicator without callbacks.
     let mut focused_button = Node::new(Kind::Button);
     focused_button.flows = button.flows.clone();
     focused_button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), ..Default::default() });

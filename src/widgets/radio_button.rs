@@ -149,7 +149,7 @@ fn selected(cx_sel: Option<usize>, options: &[String], initial: Option<String>) 
 }
 
 /// `code()` lowered (conception § 3.5, step 6), as `FlutterFlowRadioButton.build` writes it
-/// (flutter_flow_widgets.dart): `Padding(margin)` › `Wrap(direction, alignment, spacing, runSpacing: spacing)` ›
+/// (widgets.dart): `Padding(margin)` › `Wrap(direction, alignment, spacing, runSpacing: spacing)` ›
 /// for each option `SizedBox(height: optionHeight, width: optionWidth)` › `Row(min, [Radio, Text])` (the Text
 /// first with the button on the right). The Radio is 48 × 48 on a phone (radio.dart:732), drawn by `paint`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

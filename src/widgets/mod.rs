@@ -396,7 +396,7 @@ pub struct OwnWrappers {
     pub padding: bool,
     /// Its focus border (TextField's decoration, RadioButton's options): no FullFocusIndicator around it.
     pub focus_border: bool,
-    /// Its focus border drawn by an FullFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
+    /// Its focus border drawn by a FullFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
     pub focus_indicator: bool,
 }
 
@@ -2153,7 +2153,7 @@ mod tests {
         golden_eq!(pubspec, "form_specialised_pubspec.yaml");
     }
 
-    /// ListTiles and SlidableListTiles in their main states, the whole page file, flutter_flow_widgets.dart and
+    /// ListTiles and SlidableListTiles in their main states, the whole page file, widgets.dart and
     /// pubspec.yaml the generator wrote before they moved to the registry: a new ListTile; its looks, tile colour,
     /// padding, different corners and Dense; corners never set with Border Radius from a variable; same corners with
     /// one from a variable; leading and trailing icons; no icon, subtitle or colour; its text, subtitle, colour, icons,
@@ -3241,7 +3241,7 @@ mod tests {
     }
 
     /// PageViews, Carousels, Expandables and StickyHeaders in their main states, the whole page file, a component,
-    /// flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the four moved to the registry.
+    /// widgets.dart and pubspec.yaml, as the generator wrote them before the four moved to the registry.
     #[test]
     fn navigation_widgets_export_as_before() {
         let p = navigation_project();
@@ -3514,7 +3514,7 @@ mod tests {
     }
 
     /// ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms in their main states, the whole page file, a
-    /// component, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the six moved to the
+    /// component, widgets.dart and pubspec.yaml, as the generator wrote them before the six moved to the
     /// registry.
     #[test]
     fn specialised_a_widgets_export_as_before() {
@@ -3747,7 +3747,7 @@ mod tests {
     }
 
     /// Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and FlippableCards in their
-    /// main states, the whole page file, a component, flutter_flow_widgets.dart and pubspec.yaml, as the generator
+    /// main states, the whole page file, a component, widgets.dart and pubspec.yaml, as the generator
     /// wrote them before the seven moved to the registry.
     #[test]
     fn specialised_b_widgets_export_as_before() {
@@ -3986,7 +3986,7 @@ mod tests {
     }
 
     /// Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations in their main states, the whole page file, a
-    /// component, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the five moved to the
+    /// component, widgets.dart and pubspec.yaml, as the generator wrote them before the five moved to the
     /// registry.
     #[test]
     fn specialised_c_widgets_export_as_before() {
@@ -4267,7 +4267,7 @@ mod tests {
     }
 
     /// VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers in their main states, the
-    /// whole page file, a component, flutter_flow_widgets.dart (their helper classes) and pubspec.yaml, as the
+    /// whole page file, a component, widgets.dart (their helper classes) and pubspec.yaml, as the
     /// generator wrote them before the six moved to the registry.
     #[test]
     fn specialised_d_widgets_export_as_before() {
@@ -4568,7 +4568,7 @@ mod tests {
     }
 
     /// GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars in their main states, the whole page file,
-    /// a component, flutter_flow_widgets.dart (FullGoogleMap with the map styles, FullCalendar), pubspec.yaml and
+    /// a component, widgets.dart (FullGoogleMap with the map styles, FullCalendar), pubspec.yaml and
     /// lat_lng.dart, as the generator wrote them before the five moved to the registry. Nothing here depends on the
     /// date or the machine (the Calendar's days are chosen by the app, at run time).
     #[test]
@@ -4799,7 +4799,7 @@ mod tests {
         p
     }
 
-    /// Charts in their main states, the whole page file, a component, flutter_flow_widgets.dart (no chart class:
+    /// Charts in their main states, the whole page file, a component, widgets.dart (no chart class:
     /// the page draws fl_chart) and pubspec.yaml (fl_chart), as the generator wrote them before Chart moved to the registry.
     #[test]
     fn chart_widgets_export_as_before() {
@@ -4944,7 +4944,7 @@ mod tests {
     }
 
     /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
-    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FullEmbed, FullChat,
+    /// again with two languages: the ChatPreview's texts translated), a component, widgets.dart (FullEmbed, FullChat,
     /// FullAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
     /// banner carry their settings (bugs of PLAN_MIGRATION.md, 17/11).
     #[test]
@@ -5208,7 +5208,7 @@ mod tests {
         p
     }
 
-    /// ShaderWrappers and ShaderFills in their main states, the whole page file, a component, flutter_flow_widgets.dart
+    /// ShaderWrappers and ShaderFills in their main states, the whole page file, a component, widgets.dart
     /// and pubspec.yaml (material_palette, the custom shaders under `shaders:`), as the generator wrote them before the two
     /// moved to the registry.
     #[test]
@@ -5459,7 +5459,7 @@ mod tests {
     }
 
     /// Custom Widgets, component instances, ChildSlots and PlaceholderWidgets in their main states, the whole page file,
-    /// the three components, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the four
+    /// the three components, widgets.dart and pubspec.yaml, as the generator wrote them before the four
     /// moved to the registry.
     #[test]
     fn components_export_as_before() {

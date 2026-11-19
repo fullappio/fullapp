@@ -228,7 +228,7 @@ impl Transform {
 
     /// `Matrix4.identity()..setEntry(3, 2, depth)..rotateX(x)..rotateY(y)` about `alignment`, seen in the plane (a point
     /// `(x, y, 0)`: `rotateY` gives `(cos y · x, y, −sin y · x)`, `rotateX` then `(…, cos x · y + sin x sin y · x, sin x · y
-    /// − cos x sin y · x)`, `w = 1 + depth · z`): flutter_animate's tilt and two-axis flip (`FFAnimatedWidget`'s
+    /// − cos x sin y · x)`, `w = 1 + depth · z`): flutter_animate's tilt and two-axis flip (`FullAnimatedWidget`'s
     /// `CustomEffect`), and with `y = 0` its `FlipEffect` (`rotateX(value × π)` under an entry (3, 2) of 0.002).
     pub fn tilt(x: f64, y: f64, depth: f64, alignment: Alignment) -> Transform {
         // A turn that ends whole (sin(2π) ≈ −2.4e-16) leaves no depth behind.

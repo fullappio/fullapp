@@ -368,7 +368,7 @@ pub fn link_base(p: &Project) -> Option<String> {
     Some(if scheme.is_empty() { format!("https://{host}") } else { format!("{}://{host}", scheme.trim_end_matches("://")) })
 }
 
-/// The users' references (Single or Multiple Users): ffDocumentReferences takes one user's or a list's, whatever the
+/// The users' references (Single or Multiple Users): documentReferences takes one user's or a list's, whatever the
 /// variable's declared type.
 fn users_dart(c: &ActionCall, p: &Project) -> String {
     let n = &crate::codegen::Names::STANDARD;
@@ -556,7 +556,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 "})();".into(),
             ]
         }
-        // The chat action generator (pool 0x6bb38…0x6bb90): FFChatManager.createChat / addGroupMembers /
+        // The chat action generator (pool 0x6bb38…0x6bb90): ChatManager.createChat / addGroupMembers /
         // removeGroupMembers.
         "group_chat" => {
             if c.get("users").trim().is_empty() {
@@ -697,7 +697,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     v
 }
 
-/// What flutter_flow_widgets.dart exports for these actions (every page and component imports it).
+/// What widgets.dart exports for these actions (every page and component imports it).
 pub fn widget_exports(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     let n = needs(p);
@@ -840,7 +840,7 @@ Future<String?> uploadData(String path, Uint8List data) async {
 }
 "#;
 
-/// `lib/flutter_flow/upload_data.dart`: where a signature goes (the signed-in user's uploads folder) and the upload
+/// `lib/core/upload_data.dart`: where a signature goes (the signed-in user's uploads folder) and the upload
 /// messages, as FlutterFlow's.
 /// The signature's storage path in UPLOAD_DATA (left out of a Supabase-only upload_data.dart).
 const UPLOAD_SIGNATURE_PATH: &str = r#"String _firebasePathPrefix() =>

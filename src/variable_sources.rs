@@ -99,7 +99,7 @@ pub fn value_type(kind: Kind) -> Option<VarType> {
         Kind::Checkbox | Kind::Switch | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::ToggleIcon => Some(Boolean),
         Kind::Slider | Kind::RatingBar | Kind::CountController => Some(Double),
         Kind::Calendar => Some(DateTime),
-        // The place chosen (crate::widgets::place_picker, an FFPlace).
+        // The place chosen (crate::widgets::place_picker, an Place).
         Kind::PlacePicker => Some(GooglePlace), _ => None,
     }
 }
@@ -209,7 +209,7 @@ pub fn list_reads(project: &Project, list: u64, states: &[&str]) -> bool {
 }
 
 /// stateVarCode (0x3ead5c) / internalGenerateStateInfo (0x49bad4): each list value's field,
-/// 0.0 / FFScrollDirection.idle / 0 / [] until the list reports it.
+/// 0.0 / ListScrollDirection.idle / 0 / [] until the list reports it.
 fn list_value_dart(names: &crate::codegen::Names, id: &str, state: &str) -> String {
     match state {
         "_ScrollOffset_" => format!("(_ffScrollOffsets['{id}'] ?? 0.0)"),

@@ -1,12 +1,12 @@
 //! VideoPlayer and MediaDisplay in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a video from the network
-//! or the app's assets in FFVideoPlayer (a helper class of flutter_flow_widgets.dart over video_player and chewie), and
+//! or the app's assets in FullVideoPlayer (a helper class of widgets.dart over video_player and chewie), and
 //! a media path shown as a picture (ClipRRect and Image.network) or, for a video file (.mp4, .mov, .webm, .m3u8), in the
-//! same FFVideoPlayer. The helper class, its imports and the packages (video_player, chewie) come from
+//! same FullVideoPlayer. The helper class, its imports and the packages (video_player, chewie) come from
 //! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one of the two. Their rows are spec rows (`ROWS`,
 //! `MEDIA_ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair, its % unit in spec
 //! "width_unit" / "height_unit", ⚙ "width" / "height"), common stored fields.
 //!
-//! Fixed (PLAN_MIGRATION.md, bugs): Load on Page Load (FFVideoPlayer's lazyLoad), Pause on Forward Navigation and its
+//! Fixed (PLAN_MIGRATION.md, bugs): Load on Page Load (FullVideoPlayer's lazyLoad), Pause on Forward Navigation and its
 //! ⚙ (pauseOnNavigate) and a MediaDisplay's Cached (CachedNetworkImage) are exported; they were shown and saved only.
 
 use super::panel::{spec_rows, Editor, Row};
@@ -172,7 +172,7 @@ fn set_is_asset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     Ok(())
 }
 
-/// `FFVideoPlayer(path: …, isAsset: …, width: …, height: …, aspectRatio: …, autoPlay: …, looping: …, showControls: …,
+/// `FullVideoPlayer(path: …, isAsset: …, width: …, height: …, aspectRatio: …, autoPlay: …, looping: …, showControls: …,
 /// allowFullScreen: …, allowPlaybackSpeedChanging: …)` on one line: a VideoPlayer, or a MediaDisplay's video (a network
 /// one).
 pub fn video_code(g: &Gen, n: &Node) -> Call {
@@ -224,7 +224,7 @@ fn media_sample(p: &WidgetProps) -> String {
     if p.label().trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed()) } else { p.label().trim().to_string() }
 }
 
-/// A MediaDisplay (right/mediadisplay): FFVideoPlayer for a video path, else `ClipRRect(borderRadius: …, child:
+/// A MediaDisplay (right/mediadisplay): FullVideoPlayer for a video path, else `ClipRRect(borderRadius: …, child:
 /// Image.network(…, width: …, height: …, fit: …))` on one line: Image.asset for an asset path, CachedNetworkImage when
 /// Cached, the variable on Media Path's ⚙, the sample photo the canvas shows without a path; the size as the panel
 /// writes it (∞, %).
@@ -253,7 +253,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFVideoPlayer` = `SizedBox(width:,
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullVideoPlayer` = `SizedBox(width:,
 /// height:)` around chewie 1.11.3's player, which takes the room it is given (player_with_controls.dart:86-98; an
 /// unbounded side is a constraint error, as in the app once the video has loaded). The player is reserved.
 pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
@@ -262,7 +262,7 @@ pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
 }
 
-/// A Media Display: a video path is an `FFVideoPlayer` ([`build_video`]); a picture `ClipRRect › Image.network(…,
+/// A Media Display: a video path is an `FullVideoPlayer` ([`build_video`]); a picture `ClipRRect › Image.network(…,
 /// width:, height:)` (`RenderImage`'s size, `layout::reserved::image`).
 pub fn build_media(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::widget_specs as ws;

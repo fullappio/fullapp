@@ -213,7 +213,7 @@ pub fn uses_firebase(p: &Project) -> bool {
     firebase(p) && (uses_cloud_calls(p) || uses_records(p) || uses(p, &["firebase_analytics", "trigger_push_notification"]) || (uses_auth(p) && auth_type(p) == Some("Firebase")) || (uses_media(p) && media_to_firebase(p)))
 }
 
-/// What flutter_flow_widgets.dart exports for these actions.
+/// What widgets.dart exports for these actions.
 pub fn widget_exports(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     let mut s = String::new();

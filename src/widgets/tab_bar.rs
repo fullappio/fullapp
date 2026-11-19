@@ -7,7 +7,7 @@
 //! export lets the DefaultTabController hold it (nothing in the page state). Its children alternate a Tab and its
 //! page (tabChildren 0x47c144 keeps even positions, tabViewChildren 0x47c040 odd ones: model::tab_bar_parts); each
 //! page is a PlaceholderWidget ("TabBar Page") holding the page's content, written in a KeepAliveWidgetWrapper with
-//! Keep Tab State Alive (flutter_flow_util.dart). New tabs and their pages come from the "Active Tab" selector
+//! Keep Tab State Alive (util.dart). New tabs and their pages come from the "Active Tab" selector
 //! (`active_tab`, extra::default_tab / default_tab_page); a tab deleted takes its page with it (FlowApp).
 //!
 //! The panel's sections (FFTabBarClass.internalPropertyEditors 0xe24c48) follow Value Key; the bar has no section of

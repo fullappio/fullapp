@@ -200,9 +200,9 @@ pub fn custom_code(project: &Project, source: &str) -> String {
     }
     paths.push((format!("/{}/", old.support_dir), format!("/{}/", new.support_dir)));
     let text = rename_identifiers(source, |word| words.get(word).cloned());
-    // `FFAppState()`: the one way to the state without a BuildContext (lot 4b).
+    // `AppState()`: the one way to the state without a BuildContext (lot 4b).
     let text = super::standard_state::custom_code_instance(new, &text);
-    // The paths of the import and export directives (`import '/flutter_flow/flutter_flow_util.dart';`).
+    // The paths of the import and export directives (`import '/core/util.dart';`).
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
         let directive = line.starts_with("import ") || line.starts_with("export ");

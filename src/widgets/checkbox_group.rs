@@ -1,4 +1,4 @@
-//! CheckboxGroup in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): FFCheckboxGroup with its options
+//! CheckboxGroup in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): FullCheckboxGroup with its options
 //! (crate::widgets::options), the options initially selected, Disable, the paddings, the checkbox's colours and
 //! radius, the checked label's text block (props of crate::widgets::text, editor right::text_block) and the unchecked
 //! label's style (spec rows, `ROWS`). The page keeps the options ticked; onChanged runs no action (the panel offers
@@ -110,7 +110,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::right::spec_ui(ui, k, id, p, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
-/// FFCheckboxGroup on one line (right/checkboxgroup): the options, those initially selected, Disable, the paddings,
+/// FullCheckboxGroup on one line (right/checkboxgroup): the options, those initially selected, Disable, the paddings,
 /// radius, both text styles, the colours set, onChanged keeping the ticked options.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
@@ -178,7 +178,7 @@ fn ticked(rt: Option<&crate::render::RtVal>, initial: &[String], options: &[Stri
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FullCheckboxGroup as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullCheckboxGroup as widgets.dart builds it,
 /// `Column(min)` › for each option `Padding(itemPadding)` › `Row(min, [Checkbox, Padding(labelPadding, Text)])`;
 /// the Checkbox takes the theme's tap target and density (48 × 48 on a phone), drawn by `paint`, the label the text
 /// style (ticked, or without an unchecked style) or the unchecked style.

@@ -1,9 +1,9 @@
-//! Calendar in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FFCalendar, a home-made month grid (a helper
-//! class of flutter_flow_widgets.dart, no table_calendar package offline) with the panel's settings: Modern or Classic,
+//! Calendar in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FullCalendar, a home-made month grid (a helper
+//! class of widgets.dart, no table_calendar package offline) with the panel's settings: Modern or Classic,
 //! one date or a range, week view, Monday first, week numbers, outside days, fixed weeks, navigation, booked (reserved)
 //! dates struck through, the months shown, the row height, the cells' radius, the colours and the seven text styles.
 //! The page keeps the dates picked (`_ffValues`, its Widget State value, crate::variable_sources). The helper class is
-//! always in flutter_flow_widgets.dart (crate::widgets::support::body). Its rows are spec rows (`ROWS`); the stored
+//! always in widgets.dart (crate::widgets::support::body). Its rows are spec rows (`ROWS`); the stored
 //! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
 //! time (the export doesn't depend on it).
 //!
@@ -102,7 +102,7 @@ static PROPS: [PropSpec; 23] = [
 /// The Calendar section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// A two-choice row (Selection, Header: spec `key`) as FFCalendar's switch: true for `on`, false for `off`, null while
+/// A two-choice row (Selection, Header: spec `key`) as FullCalendar's switch: true for `on`, false for `off`, null while
 /// unset, else the stored text.
 fn choice_bool(p: &WidgetProps, key: &str, on: &str, off: &str) -> Value {
     match p.spec.get(key).map(String::as_str) {
@@ -128,7 +128,7 @@ fn set_choice_bool(p: &mut WidgetProps, key: &str, on: &str, off: &str, name: &s
     Ok(())
 }
 
-/// `FFCalendar(rangeSelection: …, …, inactiveDateStyle: …, color: …, iconColor: …, initialDate: …, classic: true,
+/// `FullCalendar(rangeSelection: …, …, inactiveDateStyle: …, color: …, iconColor: …, initialDate: …, classic: true,
 /// onChange: …)` on one line: the colours while set, the initial date when typed, classic when Classic, onChange keeping
 /// the dates picked.
 pub fn code(g: &Gen, n: &Node) -> Call {
@@ -246,7 +246,7 @@ fn iso_week(days: i64) -> i64 {
     1 + (thursday - (first + 4 - weekday(first))) / 7
 }
 
-/// The cells FFCalendar lays out for month `(year, month)` (`_FFCalendarState._month`): `(offset, start cell,
+/// The cells FullCalendar lays out for month `(year, month)` (`_FFCalendarState._month`): `(offset, start cell,
 /// weeks)`, the first day's column (Sunday or Monday first), the first cell shown (Week View: the focused day's
 /// week) and the weeks (6 with Fixed Weeks, 1 in Week View).
 fn month_grid(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool, focused_day: i64) -> (i64, i64, i64) {
@@ -289,7 +289,7 @@ pub(super) fn with_opacity(c: u32, opacity: f64) -> u32 {
     ((255.0 * opacity).round() as u32) << 24 | (c & 0x00FF_FFFF)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FFCalendar as widgets/dart_helpers.rs writes it
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FullCalendar as widgets/dart_helpers.rs writes it
 /// (`CALENDAR_HELPER`), with the arguments `code()` writes. A `Column(min)` of the months shown (from the focused
 /// month: the Initial Date's, else today's), each `_month` a `Column(min)` of
 /// - the header `Row` (unless hidden): `IconButton(icon: Icon(Icons.chevron_left, color: iconColor))`,

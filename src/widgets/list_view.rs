@@ -4,7 +4,7 @@
 //! Generate Dynamic Children); a generated list can be reorderable (ReorderableListView.builder, On Reorder), or a
 //! ScrollablePositionedList when Scroll To Index moves it or a binding reads its visible items. Start at End jumps once
 //! to its end; On Scrolled To End / Start and On Scroll Direction Changed, and bindings on its scroll values (Widget
-//! State, crate::variable_sources), wrap it in scroll listeners. The backend query around a list (FFBackendQuery,
+//! State, crate::variable_sources), wrap it in scroll listeners. The backend query around a list (BackendQuery,
 //! infinite scroll) is a wrapper of `Gen::node_inner`, as for every widget.
 //!
 //! Axis, Shrink Wrap, Primary, Reverse and Scroll Physics aren't props: they are the Additional Properties fields
@@ -606,7 +606,7 @@ fn scroll_listener(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
                 let body = g.callback_body(n, &[Trigger::OnScrollDirectionChanged], "");
                 g.line(a + 1, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction != {last}) {{"));
                 g.line(a + 2, &format!("{last} = notification.direction;"));
-                // 0x45d6b0: the actions may read the direction as FFScrollDirection.
+                // 0x45d6b0: the actions may read the direction as ListScrollDirection.
                 if body.contains("scrollDirection") {
                     g.line(a + 2, &g.names.apply("final scrollDirection = notification.direction.«scroll_direction_getter»;"));
                 }

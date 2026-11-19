@@ -1,5 +1,5 @@
 //! What the widgets add to the exported files besides their own code: the imports of a page or component holding
-//! them, the files of lib/flutter_flow/ they need, the body of flutter_flow_widgets.dart and the helpers of the widgets
+//! them, the files of lib/core/ they need, the body of widgets.dart and the helpers of the widgets
 //! a project uses (crate::widgets::dart_helpers), with the imports those helpers need.
 
 use crate::codegen::{dart_str, CodeFile, Names, FF_CORS_PROXIES};
@@ -86,7 +86,7 @@ pub fn referenced_components(root: &Node) -> HashSet<u64> {
     referenced
 }
 
-/// The files of lib/flutter_flow/ the project's widgets need: the button-style TabBar, the focus border's, the built-in
+/// The files of lib/core/ the project's widgets need: the button-style TabBar, the focus border's, the built-in
 /// enums of On Scroll Direction Changed, the data table.
 pub fn files(project: &Project) -> Vec<CodeFile> {
     let n = &Names::STANDARD;
@@ -126,7 +126,7 @@ pub fn package_imports(file: &mut CodeFile) {
     }
 }
 
-/// The helpers of the widgets the project uses (`kinds`), added to flutter_flow_widgets.dart's body with the imports
+/// The helpers of the widgets the project uses (`kinds`), added to widgets.dart's body with the imports
 /// they need added to its head.
 pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body: &mut String) {
     let n = &Names::STANDARD;
@@ -177,7 +177,7 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(n, url)).collect();
         body.push_str(&n.apply(super::dart_helpers::PDF_HELPER).replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
-    // ChatPage and GenUI Chat (FFChat), a ChatPreview's time from a DateTime variable (ffChatTime), AdBanner
+    // ChatPage and GenUI Chat (FullChat), a ChatPreview's time from a DateTime variable (chatTime), AdBanner
     // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
     if kinds.contains(&Kind::ChatPage) || kinds.contains(&Kind::GenUIChat) {
         head.push_str(&n.apply("import '«theme_file»';\n"));
@@ -193,7 +193,7 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
 }
 
-/// The start of flutter_flow_widgets.dart's body: the helpers every project gets (the Calendar's too). In the
+/// The start of widgets.dart's body: the helpers every project gets (the Calendar's too). In the
 /// standard style (PLAN_CODE_PROPRE.md, lot 4e) the button is `FullButton` (`STANDARD_BUTTON`), the old one kept only
 /// inside the Place Picker (`place_picker_button`).
 pub fn body(n: &Names) -> String {

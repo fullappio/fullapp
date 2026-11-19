@@ -970,7 +970,7 @@ regenerates the Flutter code under lib/ from it.\n\n\
 - Colours: `{\"Theme\": \"Primary\"}` (a theme colour name from `theme`), `{\"Custom\": [r, g, b, a]}` or `{\"Hex\": \"#FF5722\"}`.\n\
   In the props of a Text (and the kinds get_schema describes), a colour is simply \"Primary\" or \"#FF5722\".\n\
 - `custom_code[]`: the custom actions, functions and widgets (`name`, `category`, `source`: Dart). Their code is\n\
-  standard Flutter whatever the export's style: `AppState.instance.value`, `context.appColors.primary`,\n\
+  standard Flutter, as the exported app is: `AppState.instance.value`, `context.appColors.primary`,\n\
   `context.appTextStyles.bodyMedium`, `AppLocalizations.of(context)!.name`, `ElevatedButton`, imports from '/core/'.\n\
   Never FlutterFlow's names (FFAppState, FlutterFlowTheme, FFButtonWidget, '/flutter_flow/'): the diagnostics list them.\n\
 - Keep what is there: change or add, don't rebuild the project from scratch.\n\

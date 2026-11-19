@@ -156,7 +156,7 @@ fn action_utils(p: &Project) -> String {
 }
 
 /// lib/walkthroughs/walkthroughs.dart: each walkthrough of App Settings as the original's createPageWalkthrough
-/// (tutorial_coach_mark), its steps on the widgets keyed by `ffWalkthroughKeys`.
+/// (tutorial_coach_mark), its steps on the widgets keyed by `walkthroughKeys`.
 fn walkthroughs_file(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:flutter/material.dart';\nimport 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n\n/// The keys of the widgets the walkthroughs point at, by widget id.\nfinal Map<String, GlobalKey> «walkthrough_keys» = {};\n\n/// The walkthroughs being shown, by name.\nfinal Map<String, TutorialCoachMark?> «walkthrough_controllers» = {};\n\nGlobalKey «walkthrough_key»(String id) => «walkthrough_keys».putIfAbsent(id, () => GlobalKey());\n"));

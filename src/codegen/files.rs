@@ -54,7 +54,7 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
     let names = &Names::STANDARD;
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
-    // The files of lib/flutter_flow/ the widgets need.
+    // The files of lib/core/ the widgets need.
     v.extend(crate::widgets::support::files(project));
     // page_file and component_file, reusing the files whose inputs didn't change (crate::gen_cache).
     let (pages, components) = crate::gen_cache::tree_files(project);

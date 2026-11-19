@@ -1,5 +1,5 @@
 //! Timer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FlutterFlowTimer (the helper class always
-//! written in flutter_flow_widgets.dart), counting down or up from a time in ms, its text styled by the text block (the
+//! written in widgets.dart), counting down or up from a time in ms, its text styled by the text block (the
 //! props shared with Text, crate::widgets::text, and the editor right::text_block). The "Timer" actions that start or
 //! stop it stay in actions.rs; its value in the Widget State, in variable_sources.rs.
 //!

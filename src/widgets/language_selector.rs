@@ -1,6 +1,6 @@
 //! LanguageSelector in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a Container holding a
-//! DropdownButton of the app's languages (`FFLocalizations.supportedLocales`, the project's localisation written by
-//! crate::localization), the current one chosen (`FFLocalizations.resolveCode`), `setAppLanguage` on change; each
+//! DropdownButton of the app's languages (`AppLocalizations.supportedLocales`, the project's localisation written by
+//! crate::localization), the current one chosen (`AppLocalizations.resolveCode`), `setAppLanguage` on change; each
 //! language with its flag (ffLanguageFlag: FlutterFlow's table of each language's country, its flag emoji or a
 //! picture, as flutterflow_ui's languageToCountryInfo; "fr" has the French flag) unless Hide Flags is on. Its
 //! colours, radius, border, flag size and gap, and its text style (the text block: props of crate::widgets::text, editor
@@ -86,7 +86,7 @@ pub fn language_name(code: &str) -> String {
     names.get(code).or_else(|| names.get(base)).and_then(serde_json::Value::as_str).unwrap_or(code).to_string()
 }
 
-/// A language's flag (ffLanguageFlag).
+/// A language's flag (languageFlag).
 #[derive(Clone, Debug, PartialEq)]
 pub enum LanguageFlag {
     /// Its country's flag emoji ([`flag_emoji`]): the country's code ("fr").
@@ -95,7 +95,7 @@ pub enum LanguageFlag {
     Picture(String),
 }
 
-/// A language's flag as ffLanguageFlag finds it: the table's country or picture for the locale, then for its
+/// A language's flag as languageFlag finds it: the table's country or picture for the locale, then for its
 /// language, else the locale's own country; none for a country code that isn't two letters.
 pub fn language_flag(code: &str) -> Option<LanguageFlag> {
     let flags = &languages_table()["flags"];
@@ -108,7 +108,7 @@ pub fn language_flag(code: &str) -> Option<LanguageFlag> {
     (country.chars().count() == 2).then_some(LanguageFlag::Country(country))
 }
 
-/// A country's flag emoji, as ffLanguageFlag writes it: each letter of the code in upper case moved to its regional
+/// A country's flag emoji, as languageFlag writes it: each letter of the code in upper case moved to its regional
 /// indicator symbol (`c + 127397`).
 pub fn flag_emoji(country: &str) -> String {
     country.to_uppercase().chars().map(|c| char::from_u32(c as u32 + 127397).unwrap_or(c)).collect()
@@ -173,9 +173,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 /// `_DropdownButtonState.build`): `DefaultTextStyle(style)` › `Row(spaceBetween, min)` of `Expanded(IndexedStack(centerStart,
 /// [SizedBox(height: 48) › DropdownMenuItem]))` and `Icon(Icons.arrow_drop_down, 24)` in `iconEnabledColor`
 /// (`Colors.grey.shade700` unset); the item shown is the app's language (the preview language, else the default),
-/// `ConstrainedBox(minHeight: 48) › Align(centerStart)` › its flag unless Hide Flags (ffLanguageFlag: its country's
+/// `ConstrainedBox(minHeight: 48) › Align(centerStart)` › its flag unless Hide Flags (languageFlag: its country's
 /// emoji in `TextStyle(fontSize:)`, drawn with the platform's colour emoji font, or `Image.network(width:, height:)`)
-/// and the gap, then `Text(ffLanguageName(locale))`. The style replaces the inherited one (`DefaultTextStyle`).
+/// and the gap, then `Text(languageName(locale))`. The style replaces the inherited one (`DefaultTextStyle`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
     use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize, StackSpec};

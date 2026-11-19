@@ -1,7 +1,7 @@
 //! ProgressBar in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): percent_indicator's
 //! CircularPercentIndicator or LinearPercentIndicator, with a text in the middle styled by the text block (the props
 //! shared with Text, crate::widgets::text, and the editor right::text_block). The package (percent_indicator, exported
-//! by flutter_flow_widgets.dart) is named in its registry entry (`WidgetSpec::packages`). width (a linear bar's Width) stays a common stored field.
+//! by widgets.dart) is named in its registry entry (`WidgetSpec::packages`). width (a linear bar's Width) stays a common stored field.
 //!
 //! Kept as it was (PLAN_MIGRATION.md, bugs): the ⚙ of Thickness (the stored `height`) also sizes the bar's box
 //! (`SizedBox(width: null, height: …)`). Fixed: the text block's Text Color is the centre text's own (spec

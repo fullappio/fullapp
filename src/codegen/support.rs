@@ -1,4 +1,4 @@
-//! The fixed files of `lib/flutter_flow/`: flutter_flow_util.dart and flutter_flow_widgets.dart (the helpers the
+//! The fixed files of `lib/core/`: util.dart and widgets.dart (the helpers the
 //! widgets need come from crate::widgets::support).
 
 use super::*;

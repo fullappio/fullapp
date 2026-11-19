@@ -293,7 +293,7 @@ pub trait LayoutHook {
     }
     fn constraints(&self, c: Constraints);
     /// What the builder sets in the boxes it built from the constraints before its child is laid out (a transform
-    /// reading `constraints.maxWidth`: FFSwipeableStack's dragged card).
+    /// reading `constraints.maxWidth`: FullSwipeableStack's dragged card).
     fn build(&self, _t: &mut BoxTree, _c: Constraints) {}
 }
 

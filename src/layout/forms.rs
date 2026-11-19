@@ -380,7 +380,7 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
 
 /// A list of string literals (`['a', 'b'].toList()`, `[ChipData('a'), …]`): each literal, or `None` when one is an
 /// expression (a variable).
-/// A text of the code as the app shows it: a literal, or a translated one (`FFLocalizations.of(context).getText('<key>',
+/// A text of the code as the app shows it: a literal, or a translated one (`AppLocalizations.of(context).getText('<key>',
 /// fallback: '<text>', …)`, a project with languages) in the language the canvas shows. The translated ones were read as
 /// their key (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
 pub fn dart_shown(project: &crate::model::Project, v: &str) -> Option<String> {

@@ -178,12 +178,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
             // (VocoStar's Header: `clean: 'true'` for a Boolean, `amount: '500000'` for a Double didn't compile).
             match &input.variable {
                 // A number or a Boolean passed to a String parameter: FlutterFlow writes it converted (VocoStar's
-                // `textRight: FFAppState().userCredits`, an int, didn't compile).
+                // `textRight: AppState().userCredits`, an int, didn't compile).
                 Some(b) if v.ty == VarType::String && !v.is_list && bound_scalar(b, project).is_some_and(|t| matches!(t, VarType::Integer | VarType::Double | VarType::Boolean)) =>
                     format!("({}).toString()", crate::inspector::input_dart(input, project)),
                 Some(_) => crate::inspector::input_dart(input, project),
                 None if v.is_list => list_literal(v.ty, &input.value),
-                // A text: in the app's language (FFLocalizations) when the project is translated.
+                // A text: in the app's language (AppLocalizations) when the project is translated.
                 None if v.ty == VarType::String => crate::localization::expression(project, &input.value),
                 None => state_literal(v.ty, &input.value),
             }

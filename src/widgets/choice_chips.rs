@@ -329,7 +329,7 @@ mod tests {
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FullChoiceChips as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullChoiceChips as widgets.dart builds it,
 /// `Wrap(spacing: chipSpacing, runSpacing: rowSpacing, alignment)` of ChoiceChips; a chip is RawChip's
 /// `ConstrainedBox(min 48 × 48 on a phone)` › `Center(widthFactor: 1, heightFactor: 1)` › Material / Ink (its colour
 /// and shape) › `_RenderChip` (Material 3: padding 8, the style's labelPadding) › the label (`labelLarge` merged

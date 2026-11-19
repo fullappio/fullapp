@@ -1,6 +1,6 @@
 //! Barcode in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): barcode_widget's BarcodeWidget, a 2D code
 //! (QR code, Data Matrix, PDF417, Aztec) or a 1D one (Code 128 … ITF) of a text, its size and colours. The package
-//! (barcode_widget, exported by flutter_flow_widgets.dart) is named in its registry entry (`WidgetSpec::packages`). Its rows are spec rows
+//! (barcode_widget, exported by widgets.dart) is named in its registry entry (`WidgetSpec::packages`). Its rows are spec rows
 //! (`ROWS`); the stored `text` (Data in old projects, "123456789012" on a new one) stays a stored field: an old
 //! project's Data is still read by the export while no Barcode Value is typed nor set from a variable; a new
 //! Barcode's "123456789012" isn't (it exported that text while the panel and the canvas showed https://flutterflow.io/,

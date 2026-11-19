@@ -322,7 +322,7 @@ mod tests {
 }
 
 /// `code()` lowered (conception § 3.5, step 6): `Container(width, height, decoration)` › FullCountController
-/// as flutter_flow_widgets.dart builds it: `Padding(contentPadding)` › `Row(min, [IconButton, Text(count),
+/// as widgets.dart builds it: `Padding(contentPadding)` › `Row(min, [IconButton, Text(count),
 /// IconButton])`. An IconButton is 48 × 48 on a phone (Material 3, `_InputPadding`), its icon drawn by `paint`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose::{self, ContainerSpec};

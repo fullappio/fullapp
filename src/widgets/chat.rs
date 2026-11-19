@@ -6,7 +6,7 @@
 //! Auth users, the `chats` and `chat_messages` Firestore collections, their streams and the "chat" actions), GenUIChat's
 //! FFGenUIChat on an agent of Firebase AI Logic (genui / genui_firebase_ai, a model with function calling, its catalog
 //! of components and tools generated from action blocks). None of that is written. What the export writes is the
-//! chat's look, the same as the canvas draws: `FFChat` (widgets::dart_helpers::CHAT_HELPER in flutter_flow_widgets.dart) of
+//! chat's look, the same as the canvas draws: `FullChat` (widgets::dart_helpers::CHAT_HELPER in widgets.dart) of
 //! the stored height, two sample bubbles, the user's in Bubble Color, the message input with the Input hint and a send
 //! button in Bubble Color, a GenUI Chat's "✦ AI assistant" header; both settings can come from a variable (⚙). A
 //! message sent with the input joins the bubbles on the device only (nothing is sent anywhere).
@@ -133,17 +133,17 @@ pub fn time(p: &crate::model::WidgetProps) -> &str {
     p.spec.get("time").map_or(DEFAULT_TIME, String::as_str)
 }
 
-/// A ChatPage's look: `FFChat(hintText: …, bubbleColor: …, height: …)`.
+/// A ChatPage's look: `FullChat(hintText: …, bubbleColor: …, height: …)`.
 pub fn chat_page_code(g: &Gen, n: &Node) -> Call {
     chat_code(g, n, false)
 }
 
-/// A GenUIChat's look: `FFChat(ai: true, hintText: …, bubbleColor: …, height: …)`.
+/// A GenUIChat's look: `FullChat(ai: true, hintText: …, bubbleColor: …, height: …)`.
 pub fn gen_ui_chat_code(g: &Gen, n: &Node) -> Call {
     chat_code(g, n, true)
 }
 
-/// `FFChat(…)` on one line: the Input hint and Bubble Color, or their variables, and the stored height.
+/// `FullChat(…)` on one line: the Input hint and Bubble Color, or their variables, and the stored height.
 fn chat_code(g: &Gen, n: &Node, ai: bool) -> Call {
     let p = &n.props;
     let c = Call::new(g.names.chat).one_line();
@@ -161,8 +161,8 @@ fn date_time(project: &Project, b: &crate::bindings::Binding) -> bool {
     bound_type(project, b) == Some(VarType::DateTime) && !b.args.contains_key("format")
 }
 
-/// Whether a ChatPreview of the project shows its time from a DateTime variable (flutter_flow_widgets.dart then has
-/// `ffChatTime`).
+/// Whether a ChatPreview of the project shows its time from a DateTime variable (widgets.dart then has
+/// `chatTime`).
 pub fn uses_date_time(project: &Project) -> bool {
     fn walk(project: &Project, n: &Node) -> bool {
         (n.kind == Kind::ChatPreview && n.props.bindings.get("chat_time").is_some_and(|b| date_time(project, b))) || n.children.iter().any(|c| walk(project, c))
@@ -170,7 +170,7 @@ pub fn uses_date_time(project: &Project) -> bool {
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| walk(project, root))
 }
 
-/// The ListTile's trailing time: `const Text('12:30')` for a stored time, `Text(ffChatTime(…))` for a DateTime
+/// The ListTile's trailing time: `const Text('12:30')` for a stored time, `Text(chatTime(…))` for a DateTime
 /// variable, `Text(…)` for another variable.
 fn time_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
     match p.bindings.get("chat_time") {
@@ -198,7 +198,7 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
 }
 
 /// The time the canvas shows: a date ("2026-11-17T15:05:00", "2026-11-17 15:05", a date alone), the value of a
-/// DateTime variable, as `ffChatTime` writes it at `now` (seconds since 1970, UTC as the canvas' Current Time);
+/// DateTime variable, as `chatTime` writes it at `now` (seconds since 1970, UTC as the canvas' Current Time);
 /// anything else as it is.
 pub fn time_label(value: &str, now: i64) -> String {
     let Some(at) = parse_date_time(value) else { return value.to_string() };
@@ -258,7 +258,7 @@ fn civil(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's `FFChat`
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's `FullChat`
 /// (widgets/dart_helpers.rs) at rest: `Container(height:, decoration: primaryBackground, radius 12) › Column(stretch)` of
 /// the GenUI Chat's header (`Padding(14, 14, 14, 0) › SizedBox(16) › Text('✦ AI assistant', primary 14 bold)`), the
 /// two sample messages in `Expanded(LayoutBuilder › ListView(padding: 12, 14, 12, 0))` (each `Padding(bottom: 10) ›
@@ -328,7 +328,7 @@ pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
 }
 
 /// The time a ChatPreview shows at `now` (seconds since 1970), as `code()` writes it: typed, its variable's value, or
-/// `ffChatTime` of a DateTime variable (`time_label`).
+/// `chatTime` of a DateTime variable (`time_label`).
 fn shown_time(project: &Project, rt: &crate::render::Runtime, viewport: egui::Vec2, dark: bool, p: &crate::model::WidgetProps, now: i64) -> String {
     let Some(b) = p.bindings.get("chat_time") else { return time(p).to_string() };
     let value = crate::variable_sources::evaluate(b, Some(project), rt, viewport, dark).unwrap_or_default();
@@ -433,7 +433,7 @@ mod tests {
     }
 
     /// Bug « ChatPage, GenUIChat » of PLAN_MIGRATION.md: the exported box carries the Input hint and the Bubble Color
-    /// (or their variables), not a stand-in box naming the chat; flutter_flow_widgets.dart has FullChat, its bubbles and
+    /// (or their variables), not a stand-in box naming the chat; widgets.dart has FullChat, its bubbles and
     /// its input.
     #[test]
     fn a_chat_exports_its_hint_and_bubble_color() {

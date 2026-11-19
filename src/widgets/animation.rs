@@ -1,6 +1,6 @@
 //! LottieAnimation and RiveAnimation in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): an animation file
 //! from the network or the app's assets, lottie's Lottie or rive's RiveAnimation (in a Container of its size). The
-//! packages (lottie, rive, exported by flutter_flow_widgets.dart) are named in its registry entry (`WidgetSpec::packages`); the Lottie Animation and
+//! packages (lottie, rive, exported by widgets.dart) are named in its registry entry (`WidgetSpec::packages`); the Lottie Animation and
 //! Rive Animation actions are in actions.rs; a Rive file's artboards and animations are read by crate::rive_file, a
 //! Lottie's frames for the canvas by crate::lottie. Their rows are spec rows (`LOTTIE_ROWS`, `RIVE_ROWS`); the stored
 //! `label` (the path of old projects) stays a stored field, still read by the export while no Path is typed.
@@ -9,7 +9,7 @@
 //! an emptied Width or Height is left out (it was written 0.0). A Rive's animations are its controllers (kept by widget
 //! id in `_ffRiveControllers`): Animation Type picks OneShotAnimation (Once) or SimpleAnimation (Loop), Auto Animate
 //! (and its ⚙) their autoplay (both were shown and saved only; RiveAnimation always played its animations); the Rive
-//! Animation action plays or pauses them. A Lottie a Lottie Animation action targets is in FFLottieAnimation, whose
+//! Animation action plays or pauses them. A Lottie a Lottie Animation action targets is in FullLottieAnimation, whose
 //! controller (`_ffLottieControllers`) the action drives (the actions were exported as comments).
 
 use super::panel::{spec_rows, Editor, Row};
@@ -219,7 +219,7 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     if !crate::actions::lottie_is_controlled(g.project, n.id) {
         return c;
     }
-    // Played by the Lottie Animation actions: FFLottieAnimation's controller, Auto Animate and Animation Type its own.
+    // Played by the Lottie Animation actions: FullLottieAnimation's controller, Auto Animate and Animation Type its own.
     let c = c.arg("controller", "animation").arg("onLoaded", "onLoaded");
     Call::new(g.names.lottie_animation)
         .one_line()
@@ -291,7 +291,7 @@ fn lottie_error(p: &WidgetProps, kind: Kind, path: &str) -> String {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Lottie.network(…, width:, height:)`
-/// (or in `FFLottieAnimation`'s builder, the same box), the animation reserved.
+/// (or in `FullLottieAnimation`'s builder, the same box), the animation reserved.
 pub fn build_lottie(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::Prim, reserved};
     let p = &n.props;

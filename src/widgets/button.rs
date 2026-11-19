@@ -3,7 +3,7 @@
 //! in the same fields (the `button` group of `WidgetProps` holds Text's font settings too).
 //!
 //! What stays outside: "has no action" is a shared rule (crate::widgets::rules::missing_action, with IconButton)
-//! checked by `project_issues` at its place; the focus border (FFFocusIndicator around the button, outside its
+//! checked by `project_issues` at its place; the focus border (FullFocusIndicator around the button, outside its
 //! alignment) and the padding around it (spec "outer_padding") are wrappers of `Gen::node_inner`, like every
 //! widget's; the "Button Text" section's title comes from right.rs as every widget's does.
 
@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &["spec.outer_padding"],
-    description: "A button with a text and an optional icon (FlutterFlow's «button» and its «button_options»); its On Tap actions run on onPressed.",
+    description: "A button with a text and an optional icon, exported as Flutter's ElevatedButton (ElevatedButton.icon) in a SizedBox of its size, its look in ElevatedButton.styleFrom («button» when its loading spinner can show); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -58,7 +58,7 @@ static PROPS: [PropSpec; 35] = [
     LETTER_SPACING,
     LINE_HEIGHT,
     SHADOWS,
-    PropSpec { help: "the button's text («button_options»' textOverflow)", ..OVERFLOW },
+    PropSpec { help: "the button's text (its Text's overflow)", ..OVERFLOW },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon name, \"fa:<name>\" for Font Awesome, or empty for no icon", binding: Some("icon"), fields: &["icon"],
         get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
@@ -75,7 +75,7 @@ static PROPS: [PropSpec; 35] = [
     PropSpec { name: "iconPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around the icon: [start, top, end, bottom]", binding: None, fields: &["button.icon_padding"],
         get: |p| json!(p.button().icon_padding), set: |p, v| { p.button_mut().icon_padding = from("iconPadding", v)?; Ok(()) } },
     // Not `color`: the stored `color` is the text's.
-    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour («button_options»' color)", binding: Some("fill"), fields: &["fill"],
+    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the button's colour (styleFrom's backgroundColor)", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
@@ -86,7 +86,7 @@ static PROPS: [PropSpec; 35] = [
     BORDER_RADIUS,
     // Not `padding`: on other widgets the stored `padding` is the space around them. A Button's stored `padding` is
     // this one, inside the button; the padding around it is spec "outer_padding".
-    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "«button_options»' padding, around the text inside the button: [start, top, end, bottom]", binding: None, fields: &["padding"],
+    PropSpec { name: "buttonPadding", label: "Button Padding", ty: PropType::Object, optional: false, help: "the padding around the text inside the button (styleFrom's padding): [start, top, end, bottom]", binding: None, fields: &["padding"],
         get: |p| json!(p.padding), set: |p, v| { p.padding = from("buttonPadding", v)?; Ok(()) } },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["button.show_loading"],
         get: |p| json!(p.button().show_loading), set: |p, v| { p.button_mut().show_loading = from("showLoadingIndicator", v)?; Ok(()) } },
@@ -301,7 +301,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     standard_code(g, n, ind)
 }
 
-/// The button in the standard style (PLAN_CODE_PROPRE.md, lot 4e): the `ElevatedButton` that FullButton/FFButtonWidget
+/// The button in the standard style (PLAN_CODE_PROPRE.md, lot 4e): the `ElevatedButton` that FullButton/FullButton
 /// builds, written out — `SizedBox(width, height)` › `ElevatedButton` (`ElevatedButton.icon` with an icon), its
 /// `ButtonStyle` from `ElevatedButton.styleFrom` with the same values (`.copyWith` for the hover state), the text as
 /// its child. The same widgets with the same values: the same look in every state. While the On Tap actions run, the
@@ -357,7 +357,7 @@ fn standard_code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     sized.inline(format!("height: {:.1}", g.number(p, "height", p.height))).child_open(button)
 }
 
-/// The button's `ButtonStyle`: what FullButton/FFButtonWidget gave `ElevatedButton.styleFrom` (then `.copyWith` for the
+/// The button's `ButtonStyle`: what FullButton/FullButton gave `ElevatedButton.styleFrom` (then `.copyWith` for the
 /// hover colours and elevation), with the button's values.
 fn button_style(g: &Gen, n: &Node, text_color: &str) -> Call {
     let p = &n.props;
@@ -413,7 +413,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
     format!("{}.override(color: {}{extra})", style(g.names, p.style()), g.bound_color(p, "color", p.color()))
 }
 
-/// FFButtonWidget's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
+/// FullButton's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
 /// options.height)` › `ElevatedButton` / `ElevatedButton.icon`, a `ButtonStyleButton` (button_style_button.dart:473-600)
 /// with the M3 defaults of `_ElevatedButtonDefaultsM3`: `_InputPadding(48 × 48 on a phone)` › `ConstrainedBox(min
 /// 64 × 40 + density)` › `Material(color, elevation, RoundedRectangleBorder(radius, side))` › `InkWell` ›

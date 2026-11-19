@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "An icon button switching between onIcon and offIcon; its On Toggle actions run on each tap. Toggle Value can come from a Boolean variable (binding \"checked\").",
+    description: "An icon button switching between onIcon and offIcon (Flutter's IconButton); its On Toggle actions run on each tap. Toggle Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,

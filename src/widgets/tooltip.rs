@@ -1,6 +1,6 @@
 //! Tooltip in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): aligned_tooltip's AlignedTooltip around its
 //! one child, its message styled by the text block (the props shared with Text, crate::widgets::text, and the editor
-//! right::text_block). Show Tooltip on Focus puts it in FFTooltipOnFocus (widgets/dart_helpers.rs), whose controller follows
+//! right::text_block). Show Tooltip on Focus puts it in FullTooltipOnFocus (widgets/dart_helpers.rs), whose controller follows
 //! the child's focus. The package (aligned_tooltip) and the helper class come from the registry entry (`packages`) and crate::widgets::support (`helpers`).
 //! Its bubble's settings are spec rows (`ROWS`).
 //!
@@ -117,7 +117,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     spec_ui(ui, k, id, p, theme, bindings, choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
-/// `AlignedTooltip(` (in `FFTooltipOnFocus(builder: (tooltipController) =>` on focus) for a call written at `ind`: the
+/// `AlignedTooltip(` (in `FullTooltipOnFocus(builder: (tooltipController) =>` on focus) for a call written at `ind`: the
 /// message as content, the trigger, the direction, the bubble (colour, elevation, radius, offset, tail), the
 /// durations (round19/code/Tooltip.dart: 100 ms and 1500 ms when unset), then `child:` and the child, or `child: const
 /// SizedBox()` (AlignedTooltip needs something to point at).
@@ -159,7 +159,7 @@ fn duration(g: &Gen, p: &crate::model::WidgetProps, k: Kind, key: &str, default:
 }
 
 /// `AlignedTooltip(…, child)` (aligned_tooltip 0.0.1 `build`: `CompositedTransformTarget` › [`MouseRegion`] ›
-/// `GestureDetector` › child), in `FFTooltipOnFocus` with On Focus: proxies; the bubble is an overlay, not laid
+/// `GestureDetector` › child), in `FullTooltipOnFocus` with On Focus: proxies; the bubble is an overlay, not laid
 /// out at rest.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     let child = super::aspect_ratio::one_child(cx, n);

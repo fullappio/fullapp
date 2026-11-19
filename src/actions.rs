@@ -1703,7 +1703,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             else { vec![format!("{clear_query_cache_named}({}, uniqueKey: {});", crate::codegen::state_literal(VarType::String, &id), q(key), clear_query_cache_named = g.names.clear_query_cache_named)] }
         }
         // triggerAppEventCode 0x11629a8: nothing when the event does not exist; otherwise
-        // FFAppEventService.instance.triggerAppEvent(<Event>(data:, timestamp:, waitForCompletion:)).
+        // AppEventService.instance.triggerAppEvent(<Event>(data:, timestamp:, waitForCompletion:)).
         "trigger_app_event" => {
             let Some(event) = project.app_events.iter().find(|e| e.name == c.get("event")) else { return vec![] };
             // With a data type the event always gets `data:` — the Data field is a Dart
@@ -1839,7 +1839,7 @@ fn target_of(project: &Project, id: &str, kind: Kind) -> bool {
     id.parse::<u64>().ok().and_then(|id| crate::app::find_node(project, id)).is_some_and(|n| n.kind == kind)
 }
 
-/// Whether a Lottie is the target of a Lottie Animation action (it is then written in FFLottieAnimation).
+/// Whether a Lottie is the target of a Lottie Animation action (it is then written in FullLottieAnimation).
 pub fn lottie_is_controlled(project: &Project, id: u64) -> bool {
     action_targets(project, "lottie_animation").contains(&id.to_string())
 }

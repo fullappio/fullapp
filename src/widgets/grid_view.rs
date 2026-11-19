@@ -1,6 +1,6 @@
 //! GridView in the widget registry (PLAN_MIGRATION.md, phase 4, family 4): its children in a fixed number of columns
 //! (`GridView(` with a SliverGridDelegateWithFixedCrossAxisCount, right/strips/gridview). Its children may be
-//! generated from a list (crate::inspector's Generate Dynamic Children); the backend query around it (FFBackendQuery,
+//! generated from a list (crate::inspector's Generate Dynamic Children); the backend query around it (BackendQuery,
 //! infinite scroll) is a wrapper of `Gen::node_inner`, as for every widget. A Scroll To action gives it a controller.
 //!
 //! Axis, Shrink Wrap, Primary and Scroll Physics aren't props: they are the Additional Properties fields

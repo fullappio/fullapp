@@ -1,5 +1,5 @@
-//! CreditCardForm in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): the export's FFCreditCardForm (a
-//! helper class of flutter_flow_widgets.dart, written whatever the project uses) on one line, with its rows (spec rows,
+//! CreditCardForm in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): the export's FullCreditCardForm (a
+//! helper class of widgets.dart, written whatever the project uses) on one line, with its rows (spec rows,
 //! `ROWS`): obscuring, line spacing, the Text Style (the text block: props of crate::widgets::text, editor
 //! right::text_block, without Styling) and the Input Decoration Properties.
 //!
@@ -87,7 +87,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     spec_ui(ui, Kind::CreditCardForm, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
-/// FFCreditCardForm on one line: obscuring, spacing, the text style, the decoration (border type, filled, colours,
+/// FullCreditCardForm on one line: obscuring, spacing, the text style, the decoration (border type, filled, colours,
 /// border, radius, padding) and Dense.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
@@ -173,7 +173,7 @@ mod tests {
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FullCreditCardForm as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullCreditCardForm as widgets.dart builds it,
 /// `Column(min, [TextFormField('Card number'), SizedBox(height: spacing), Row([Expanded(TextFormField('MM/YY')),
 /// SizedBox(width: spacing), Expanded(TextFormField('CVV'))])])`, each field its `_decoration(label)` (the border
 /// type, `Colors.grey` without a border colour) through `layout::forms::text_form_field`.

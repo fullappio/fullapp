@@ -1,5 +1,5 @@
-//! SwipeableStack in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FFSwipeableStack (a class of
-//! flutter_flow_widgets.dart, widgets/support.rs) showing its children as a stack of cards swiped away one by one (three Cards
+//! SwipeableStack in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FullSwipeableStack (a class of
+//! widgets.dart, widgets/support.rs) showing its children as a stack of cards swiped away one by one (three Cards
 //! with a photo on a new one, extra::default_children), or cards generated from a list. Its rows are spec rows
 //! (`ROWS`); the card the canvas shows is the "Active Page" selector above Visibility, shared with PageView
 //! (`page_view::active_page`, spec "active_page"). The Swipeable Stack actions are in actions.rs.
@@ -68,7 +68,7 @@ static PROPS: [PropSpec; 10] = [
 /// The SwipeableStack Properties section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFSwipeableStack(height: …, loop: …, …, children:` on one line, then its cards (written out, or generated from a
+/// `FullSwipeableStack(height: …, loop: …, …, children:` on one line, then its cards (written out, or generated from a
 /// list), for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::widget_specs as ws;
@@ -101,7 +101,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .children(cards)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFSwipeableStack (widgets/support.rs) is
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FullSwipeableStack (widgets/support.rs) is
 /// `SizedBox(height:) › Padding(symmetric(horizontal: 20, vertical: 25)) › LayoutBuilder › Stack` of the cards shown
 /// (the top one and up to Card Display Count − 1 behind it, the last drawn on top), each `Positioned.fill ›
 /// Padding(cardPadding)`; `SizedBox(height:)` alone once the cards are gone. The cards behind are moved and scaled by
@@ -170,7 +170,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     compose::sized_box(&mut cx.tree, None, Some(height), Some(padded))
 }
 
-/// FFSwipeableStack's `LayoutBuilder` under a drag: the top card's angle, `(drag.dx / w).clamp(-1.0, 1.0) × maxAngle × π
+/// FullSwipeableStack's `LayoutBuilder` under a drag: the top card's angle, `(drag.dx / w).clamp(-1.0, 1.0) × maxAngle × π
 /// / 180` with `w = c.maxWidth`.
 struct Tilt {
     rotated: crate::layout::BoxId,

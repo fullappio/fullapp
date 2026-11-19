@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A round-cornered button showing an icon («icon_button»); its On Tap actions run on onPressed.",
+    description: "A round-cornered button showing an icon, exported as Flutter's Material › InkWell › icon («icon_button» when it keeps a hover fill or a loading spinner); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,

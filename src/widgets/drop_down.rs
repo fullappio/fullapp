@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "A dropdown menu of options («drop_down») whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
+    description: "A dropdown menu of options, exported as Flutter's DropdownButtonFormField (DropdownMenu when searchable; «drop_down» for several choices) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -615,7 +615,7 @@ mod tests {
     }
 }
 
-/// `code()` lowered (conception § 3.5, step 6): FullDropDown as flutter_flow_widgets.dart builds it,
+/// `code()` lowered (conception § 3.5, step 6): FullDropDown as widgets.dart builds it,
 /// `SizedBox(width)` › DropdownButtonFormField › its InputDecorator (`_decoration`: filled, `contentPadding: margin`,
 /// the outline border) with the button's suffix icon (`Padding(end: 12)` › the icon, at least 24 + 12 wide and 24
 /// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×

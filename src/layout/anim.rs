@@ -1,4 +1,4 @@
-//! The widget animations (`FFAnimatedWidget`, src/inspector_animations.dart on flutter_animate 4.5.0) in the exact
+//! The widget animations (`FullAnimatedWidget`, src/inspector_animations.dart on flutter_animate 4.5.0) in the exact
 //! canvas (conception § 3.5, wrapper 1): each effect is a proxy above the node's `KeyedSubtree` — an `Opacity` for
 //! Fade, a `Transform` for Move, Scale, Rotate, Shake, the flips and the tilt (with their perspective), an
 //! `ImageFiltered` blur for Blur, a `ColorFiltered` matrix for Saturate and Tint, a `ShaderMask` (`srcATop`) over a
@@ -57,7 +57,7 @@ enum Layer {
 fn effect(cx: &BuildCx, a: &Animation, e: f64) -> Vec<Layer> {
     match a.effect {
         Effect::Shimmer => {
-            // `ShimmerEffect(color:, angle: angle × ffRadiansPerDegree)`, begin 0, end 1: the padding always, the
+            // `ShimmerEffect(color:, angle: angle × radiansPerDegree)`, begin 0, end 1: the padding always, the
             // band swept out of the box at both ends.
             vec![Layer::Padding(0.5), Layer::Paint(shimmer(e, number(cx, a, "angle").to_radians(), color(cx, a)), "ShaderMask")]
         }

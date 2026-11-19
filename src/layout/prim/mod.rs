@@ -116,7 +116,7 @@ pub enum Prim {
     /// size constrained in its ratio, the child scaled into it by the box's `Paint::Transform` (set at layout).
     FittedBox,
     /// A `ConstrainedBox` whose added constraints are a function of the room it gets (a `LayoutBuilder`'s child reading
-    /// `constraints.maxWidth`: FFChat's bubbles, `maxWidth: box.maxWidth * 0.62 + 24`).
+    /// `constraints.maxWidth`: FullChat's bubbles, `maxWidth: box.maxWidth * 0.62 + 24`).
     ConstrainedBy(ConstraintsRule),
     /// `RenderTable` (`table.rs`).
     Table(Rc<table::TableSpec>),
@@ -177,7 +177,7 @@ pub fn layout(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         n.scroll_extent = 0.0;
     }
     // `BoxConstraints.debugAssertIsValid` when `RenderObject.layout` gets them: the first error Flutter reports for a
-    // box made as wide (high) as an unbounded parent (an FFButtonWidget of width double.infinity in a Row, medica).
+    // box made as wide (high) as an unbounded parent (a FullButton of width double.infinity in a Row, medica).
     let forcing = c.min_w.is_infinite() || c.min_h.is_infinite();
     if forcing && t.forcing_infinite == 0 {
         let axis = if c.min_w.is_infinite() { "width" } else { "height" };

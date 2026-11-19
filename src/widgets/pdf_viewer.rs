@@ -1,5 +1,5 @@
 //! PdfViewer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a PDF from the network or the app's assets
-//! in FFPdfViewer (a helper class of flutter_flow_widgets.dart over pdfx and internet_file), a network file fetched
+//! in FullPdfViewer (a helper class of widgets.dart over pdfx and internet_file), a network file fetched
 //! through a CORS proxy on the web: the custom one, else FlutterFlow's proxy of the app user's region, chosen by the app
 //! (it was chosen from the exporting computer's time zone, so two computers exported two codes). The
 //! helper class, its imports and the packages come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the
@@ -59,7 +59,7 @@ static PROPS: [PropSpec; 6] = [
 /// The PDF Viewer section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …)` on one line, then `useProxy: false` without a
+/// `FullPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …)` on one line, then `useProxy: false` without a
 /// proxy, or the custom `proxyUrl` (written or from its ⚙); FlutterFlow's regional proxy is the app's choice.
 pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
@@ -83,7 +83,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(proxy.is_some(), "proxyUrl", || proxy.clone().unwrap_or_default())
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFPdfViewer` = `SizedBox(width:,
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullPdfViewer` = `SizedBox(width:,
 /// height:)` around pdfx 2.9.2's `PdfViewPinch`, which once loaded takes the room it is given (an `InteractiveViewer`,
 /// pdf_view_pinch.dart:507-589). The document is reserved.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

@@ -193,7 +193,7 @@ pub fn variable_name_problem(name: &str) -> Option<String> {
 }
 
 /// The variables of the project whose generated names can't compile: no name (app state's `String get  => _;`), a
-/// word Dart keeps for itself (`FFAppState().class`), or two of one list with the same Dart name (a data type with
+/// word Dart keeps for itself (`AppState().class`), or two of one list with the same Dart name (a data type with
 /// two fields `a`). The editor's panels refuse such names, but the agent's tools, an import or a file edited
 /// elsewhere could still give them, and the export wrote an app that didn't compile.
 fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
@@ -252,7 +252,7 @@ fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
 }
 
 /// A prop set from a variable of the project (app state, a constant, a page's or component's parameter or state) that
-/// doesn't exist (deleted, renamed, or a name an import kept): the export wrote `FFAppState().appBoard` or
+/// doesn't exist (deleted, renamed, or a name an import kept): the export wrote `AppState().appBoard` or
 /// `widget.voiceName`, which don't compile (VocoStar), and nothing said so.
 fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
     use crate::bindings::Source;
