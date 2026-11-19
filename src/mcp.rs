@@ -602,7 +602,7 @@ mod tests {
         assert!(out.starts_with("Checked only, nothing was written: applied with apply_page_dart, this Dart would add the page Probe (id ") && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");
         assert!(unchanged(), "check_page_dart wrote something");
         let home = call(&dir, "get_page_dart", &json!({ "page": "HomePage" })).unwrap();
-        let out = call(&dir, "check_page_dart", &json!({ "page": "HomePage", "dart": home.replacen("root: Column(", "root: Column(children: [Text(text: 'New')], ", 1) })).unwrap();
+        let out = call(&dir, "check_page_dart", &json!({ "page": "HomePage", "dart": home.replacen("body: Column(", "body: Column(children: [Text(text: 'New')], ", 1) })).unwrap();
         assert!(out.contains("this Dart would change the page HomePage"), "{out}");
         assert!(unchanged());
         let _ = std::fs::remove_dir_all(&dir);

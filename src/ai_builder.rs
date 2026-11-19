@@ -1445,10 +1445,12 @@ pub fn write_agent_files_for(dir: &Path, names: &crate::codegen::Names, project_
     let agents = format!(
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
-- **Pages and components are Dart files** in `flowcraft/dsl/`: `pages/<page>.dart` and `components/<component>.dart`\n\
-  (the format: flowcraft/dsl/README.md). They read like Flutter: `Page(id:, name:, route:, root: Column(children: [...]))`,\n\
-  each widget `Kind(id:, props..., children: [...])` with only what differs from a new widget of its kind. Use the\n\
-  props' Flutter names (fontSize, textAlign, mainAxisAlignment...): get_schema describes the props of {described}.\n\
+- **Pages and components are Dart files** in `flowcraft/dsl/`: `pages/<page>.dart` and `components/<component>.dart`.\n\
+  Write them as ordinary Flutter: `final loginPage = Page(name: 'LoginPage', route: '/login', root: Scaffold(appBar:\n\
+  AppBar(title: Text('Log in')), body: Column(children: [TextField(…), FilledButton(onPressed: () =>\n\
+  context.pushNamed('HomePage'), child: Text('Go'))])));`. FlowCraft reads the tree back into the builder;\n\
+  flowcraft/dsl/README.md says the few differences from Flutter (read it once). The builder's widgets also have\n\
+  props of their own: get_schema <Kind> lists them for {described}.\n\
   Keep the `id` of every widget you keep; a new widget has none. A new page is a new file in pages/.\n\
 - **Check, then apply** what you edited: `\"{exe}\" --check-dart flowcraft/dsl` reads every file and prints each\n\
   problem with its file:line:column, widget and fix, then the project's diagnostics; it writes nothing.\n\
@@ -1464,9 +1466,11 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - **Test before you apply, never in the project**: to try a form you aren't sure of, check a scratch file\n\
   (`\"{exe}\" --check-dart scratch/try.dart` takes a file anywhere, checked against this project) or use\n\
   check_page_dart. Never add test or probe pages to the person's project.\n\
-- **Actions, bindings, generated children, animations, page params/state, component parameters**: their formats,\n\
-  with every action and its fields, are in flowcraft/dsl/FORMATS.md (MCP: get_formats). Read it before writing\n\
-  them. An action reads a widget's value (a TextField's text, a Switch's state…) as `{{{{widget:<its id or name>}}}}`.\n\
+- **Actions** are callbacks of ordinary calls (`onPressed: () => context.pushNamed('Details')`, a SnackBar,\n\
+  `context.read<AppState>().count++`, `http.get(…)`, `actions.myAction()`…: the list is in dsl/README.md). Only the\n\
+  builder's other actions, conditions, lists built from data, animations, page params/state and component\n\
+  parameters need flowcraft/dsl/FORMATS.md; read just the part you need (MCP: get_formats with its topic). An\n\
+  action reads a widget's value (a TextField's text, a Switch's state…) as `{{{{widget:<its name>}}}}`.\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
   create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages ({deprecated})\n\
   are deprecated: use the Dart.\n\

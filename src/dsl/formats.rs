@@ -237,7 +237,7 @@ fn catalogue_line(d: &ActionDef) -> String {
 
 pub fn actions() -> String {
     let mut out = String::from("## Actions\n\n");
-    out.push_str("The common actions are Flutter callbacks of these calls, which the files write the same way: `onTap: () => context.pushNamed('Details')`, `onPressed: () async {\n  context.read<AppState>().count++;\n  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved!')));\n}`, `onChanged: (value) => context.read<AppState>().email = value` (the calls: README.md, « Actions and variables »). The rest is below.\n\n");
+    out.push_str("The common actions are Flutter callbacks of these calls, which the files write the same way: `onTap: () => context.pushNamed('Details')`, `onPressed: () async {\n  context.read<AppState>().count++;\n  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved!')));\n}`, `onChanged: (value) => context.read<AppState>().email = value`, `final users = await http.get(Uri.parse('https://…'))` (the calls: README.md, « Actions and variables »). The rest is below.\n\n");
     out.push_str("A widget's actions are its `flows`, a list of {'trigger': …, 'actions': [ … ]}; a page's `on_load` is a list of actions run when it opens.\n\n```dart\nButton(\n  text: 'Save',\n  flows: [{'trigger': 'OnTap', 'actions': [");
     out.push_str(&dart_of(&Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 }));
     out.push_str(", ");
@@ -416,13 +416,13 @@ pub fn page() -> String {
     o.remove("root");
     let fields: Vec<String> = o.keys().filter(|k| !["id", "name", "route"].contains(&k.as_str())).cloned().collect();
     let mut out = String::from("## A page's other fields\n\n");
-    out.push_str("`Page(id:, name:, route:, root:)` plus, when they differ from a new page, its fields under these names (`root: Scaffold(appBar: AppBar(…), body: …, backgroundColor: …)` is read into app_bar, background and root): ");
+    out.push_str("`Page(id:, name:, route:, root:)`. The app bar, the background, the floating button and resizeToAvoidBottomInset are the page's `root: Scaffold(appBar: AppBar(title: Text('…'), backgroundColor: …, foregroundColor: …, centerTitle: …, elevation: …, toolbarHeight: …, automaticallyImplyLeading: …), backgroundColor: …, floatingActionButton: FloatingActionButton(onPressed: () {}, child: Icon(Icons.add)), body: …)`, as the files write them (an app bar of its own height: `appBar: PreferredSize(preferredSize: Size.fromHeight(0), child: AppBar(…))`). The page's other fields, when they differ from a new page, are written under these names: ");
     out.push_str(&fields.join(", "));
     out.push_str(".\n\n");
     out.push_str(&format!("- params: the page's parameters, a list of variables (see variables): `params: [{}]`. Read them with a binding {{'source': 'PageParameter', 'name': …, 'page': <page id>}}.\n", dart_of(&Variable::new("productId", VarType::String, ""))));
     out.push_str(&format!("- state: the page's state variables, same form; change one with `{}`.\n", dart_of(&Action::Do(call("update_page_state", &[("variable", "selected"), ("op", "Set Value"), ("value", "2")])))));
     out.push_str(&format!("- on_load: actions run when the page opens (see actions): `on_load: [{}]`.\n", dart_of(&Action::UpdateAppState { variable: "visits".into(), op: StateOp::Increment, value: "1".into(), index: String::new() })));
-    out.push_str(&format!("- app_bar: null for none, else `{}`.\n", dart_of(&crate::model::AppBar::default())));
+    out.push_str(&format!("- app_bar: what the Scaffold's AppBar says, also accepted as a map: `{}`.\n", dart_of(&crate::model::AppBar::default())));
     out.push_str("- nav_item: the page's item in the bottom navigation bar (null: not in it); the bar itself is the project's show_nav_bar setting (project.json).\n");
     out.push_str("- bindings: the page's own settings set from variables (background…), as a widget's (see bindings).\n");
     out

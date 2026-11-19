@@ -104,3 +104,13 @@ fn flutter_pages_go_back_and_forth() {
     assert!(n >= 27, "{n}");
 }
 
+
+/// The corpus's project as a project file, for an agent to write pages against it (golden/dsl_flutter/README.md,
+/// « Pages écrites par un agent »): `FLOWCRAFT_CORPUS_PROJECT=<file.json> cargo test write_the_corpus_project --
+/// --ignored`.
+#[test]
+#[ignore]
+fn write_the_corpus_project() {
+    let out = std::env::var("FLOWCRAFT_CORPUS_PROJECT").expect("FLOWCRAFT_CORPUS_PROJECT=<file.json>");
+    std::fs::write(out, crate::model::project_to_json(&corpus_project())).unwrap();
+}
