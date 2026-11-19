@@ -490,3 +490,38 @@ fn the_exported_code_has_no_earlier_name() {
     }
     assert!(found.is_empty(), "earlier names in the exported code:\n{}", found.join("\n"));
 }
+
+/// The time of a whole generation of the 11 projects of T5, without the cache (crate::gen_cache), and the share of
+/// `standard::finish` (PLAN_CODE_PROPRE.md, phase 6c): `cargo test generation_timing -- --ignored --nocapture`.
+#[test]
+#[ignore = "timing measurement (--nocapture)"]
+fn generation_timing() {
+    use std::time::{Duration, Instant};
+    let mut projects: Vec<(String, Project)> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
+        .collect();
+    projects.sort_by(|a, b| a.0.cmp(&b.0));
+    projects.push(("sample".into(), crate::model::project_from_template("Travel App", "My App")));
+    projects.push(("custom_sample".into(), crate::custom::sample_project()));
+    projects.push(("kitchen_sink".into(), kitchen_sink()));
+    const RUNS: u32 = 5;
+    let (mut all, mut finish) = (Duration::ZERO, Duration::ZERO);
+    println!("| projet | all_files sans cache | dont standard::finish |\n|---|---:|---:|");
+    for (name, project) in &projects {
+        let t = Instant::now();
+        let mut files = vec![];
+        for _ in 0..RUNS { files = crate::gen_cache::without(|| all_files(project)); }
+        let whole = t.elapsed() / RUNS;
+        // `finish` alone, on the files as they were before it: the step is measured on a copy of what it read.
+        let before = crate::gen_cache::without(|| unfinished_files(project));
+        let t = Instant::now();
+        for _ in 0..RUNS { let mut copy = before.clone(); standard::finish(project, &mut copy); std::hint::black_box(copy); }
+        let step = t.elapsed() / RUNS;
+        std::hint::black_box(files);
+        all += whole;
+        finish += step;
+        println!("| {name} | {whole:.1?} | {step:.1?} |");
+    }
+    println!("| **11 projets** | **{all:.1?}** | **{finish:.1?}** |");
+}

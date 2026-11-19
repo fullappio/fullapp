@@ -52,6 +52,13 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
 }
 
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
+    let mut v = unfinished_files(project);
+    standard::finish(project, &mut v);
+    v
+}
+
+/// Every file as the generator writes it, before the passes over the whole export (`standard::finish`).
+pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     let names = &Names::STANDARD;
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
     // The files of lib/core/ the widgets need.
@@ -135,6 +142,5 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     // dev_dependencies. The original wrote `unused_import: ignore` instead (0x3d57ce0): the unused imports are now
     // reported, the list of what phase 4 cleans.
     v.push(CodeFile { path: "analysis_options.yaml".into(), text: "include: package:flutter_lints/flutter.yaml\n".into() });
-    standard::finish(project, &mut v);
     v
 }
