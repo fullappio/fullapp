@@ -95,12 +95,19 @@ et l'IA écrit une page correcte sans avoir lu `FORMATS.md`.
 
 **Pour l'utilisateur :** rien de visible. Moins d'exports cassés.
 
-- ☐ `golden/export.sh` lance `flutter analyze` sur le code exporté des 11 projets de référence.
-- ☐ Le nombre d'erreurs et d'avertissements de départ est noté ici, projet par projet.
-- ☐ Une erreur d'analyse fait échouer la porte T5 ; les avertissements sont comptés et ne doivent pas augmenter.
-- ☐ Le code exporté reçoit les règles officielles `flutter_lints` (dans `pubspec.yaml` et `analysis_options.yaml`), et
+- ☑ `golden/export.sh` lance `flutter analyze` sur le code exporté des 11 projets de référence
+  (`golden/analyze.sh`, environ 1 min).
+- ☑ Le nombre d'erreurs et d'avertissements de départ est noté ici, projet par projet (plus bas).
+- ☑ Une erreur d'analyse fait échouer la porte T5 ; les avertissements sont comptés et ne doivent pas augmenter
+  (`golden/analyze/<projet>.txt`, par gravité et par règle).
+- ☑ Le code exporté reçoit les règles officielles `flutter_lints` (dans `pubspec.yaml` et `analysis_options.yaml`), et
   la ligne `unused_import: ignore` est retirée. Les avertissements obtenus sont la liste de ce qu'il reste à nettoyer
-  en phase 4.
+  en phase 4 (tableau plus bas).
+- ☑ Zéro erreur du générateur sur les 11 projets (déjà le cas au départ : les seules erreurs sont celles du code de
+  l'utilisateur de `tasks`).
+- ☑ Compilation réelle une fois (`golden/build_web.sh`, `flutter build web`) : une erreur qu'analyze ne voyait pas,
+  corrigée (VocoStar, icônes non constantes ; voir plus bas). Les 11 projets compilent, sauf `tasks` à cause de la
+  ligne fautive de son code personnalisé ; sans elle, il compile aussi.
 
 **Terminé quand :** les 11 projets passent `flutter analyze` sans erreur sur mabzawork.
 
@@ -156,6 +163,86 @@ Règles : infos `deprecated_member_use` et `unnecessary_import` partout ; averti
 `dead_null_aware_expression` (6), `duplicate_import` (5), `unnecessary_cast` (3),
 `invalid_use_of_protected_member` (2), `invalid_use_of_visible_for_testing_member` (2), `invalid_null_aware_operator`,
 `null_argument_to_non_null_type`, `unused_local_variable`.
+
+### Avec `flutter_lints` : la liste de travail de la phase 4
+
+Comptes de `golden/analyze/` après l'ajout des règles officielles (Flutter 3.38.9). Les erreurs de `tasks` sont
+celles du code de l'utilisateur (voir plus haut) ; le générateur n'en produit aucune. `asset_does_not_exist` vient
+des médias absents de `--generate`, pas de l'export. Le reste est à nettoyer en phase 4 : `unused_import` (lot 4a),
+`overridden_fields` / `annotate_overrides` (les 32 de `flutter_flow_theme.dart`, lot 4c), `deprecated_member_use`
+(`withOpacity`, `Radio.groupValue`…), `use_build_context_synchronously` (actions après un `await`), etc.
+
+| Règle | Gravité | ai_small | custom_sample | kitchen_sink | medica | online_actions | rendez_vous | sample | tasks | tiny | travel_app | vocostar | Total |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `illegal_character` | erreur | · | · | · | · | · | · | · | 3 | · | · | · | 3 |
+| `expected_token` | erreur | · | · | · | · | · | · | · | 1 | · | · | · | 1 |
+| `undefined_identifier` | erreur | · | · | · | · | · | · | · | 1 | · | · | · | 1 |
+| `unused_import` | avert. | 18 | 9 | 13 | 106 | 39 | 31 | 51 | 32 | 20 | 51 | 1168 | 1538 |
+| `undefined_hidden_name` | avert. | · | · | · | · | · | · | · | · | · | · | 33 | 33 |
+| `asset_does_not_exist` | avert. | 1 | · | · | 5 | 1 | · | · | · | · | · | 8 | 15 |
+| `dead_null_aware_expression` | avert. | · | · | · | · | · | · | · | · | · | · | 6 | 6 |
+| `duplicate_import` | avert. | · | · | · | · | · | · | · | · | · | · | 5 | 5 |
+| `unnecessary_cast` | avert. | · | · | · | · | · | · | · | · | · | · | 3 | 3 |
+| `invalid_use_of_protected_member` | avert. | · | · | · | · | · | · | · | · | · | · | 2 | 2 |
+| `invalid_use_of_visible_for_testing_member` | avert. | · | · | · | · | · | · | · | · | · | · | 2 | 2 |
+| `dead_code` | avert. | · | · | · | · | · | · | · | 1 | · | · | · | 1 |
+| `invalid_null_aware_operator` | avert. | · | · | · | · | · | · | · | · | · | · | 1 | 1 |
+| `null_argument_to_non_null_type` | avert. | · | · | · | · | · | · | · | · | · | · | 1 | 1 |
+| `unused_local_variable` | avert. | · | · | · | · | · | · | · | · | · | · | 1 | 1 |
+| `annotate_overrides` | info | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 352 |
+| `overridden_fields` | info | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 32 | 352 |
+| `unnecessary_import` | info | 4 | 3 | 4 | 16 | 3 | 6 | 6 | 4 | 4 | 6 | 51 | 107 |
+| `use_build_context_synchronously` | info | · | 2 | 27 | · | 58 | · | · | 1 | · | · | · | 88 |
+| `deprecated_member_use` | info | 4 | 4 | 8 | 4 | 5 | 7 | 4 | 4 | 4 | 4 | 20 | 68 |
+| `sized_box_for_whitespace` | info | · | 1 | 3 | 6 | · | 4 | 1 | · | · | 1 | 20 | 36 |
+| `unnecessary_getters_setters` | info | · | · | 2 | 14 | 1 | 1 | 2 | 1 | 2 | 2 | 8 | 33 |
+| `unnecessary_brace_in_string_interps` | info | · | 1 | 2 | · | 3 | · | · | · | · | · | 24 | 30 |
+| `curly_braces_in_flow_control_structures` | info | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 11 | 21 |
+| `unnecessary_string_interpolations` | info | · | 2 | · | 13 | 1 | · | · | · | · | · | · | 16 |
+| `non_constant_identifier_names` | info | · | · | · | · | · | · | · | · | · | · | 13 | 13 |
+| `prefer_final_fields` | info | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 11 |
+| `use_key_in_widget_constructors` | info | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 11 |
+| `avoid_print` | info | · | · | 1 | · | · | · | · | · | · | · | 6 | 7 |
+| `no_leading_underscores_for_local_identifiers` | info | · | · | 2 | · | 1 | · | · | · | · | · | 4 | 7 |
+| `avoid_init_to_null` | info | · | · | · | · | 2 | · | · | · | · | · | 3 | 5 |
+| `prefer_interpolation_to_compose_strings` | info | · | · | 1 | · | 2 | · | · | · | · | · | 1 | 4 |
+| `use_super_parameters` | info | · | · | · | · | · | · | 1 | · | · | · | 3 | 4 |
+| `avoid_unnecessary_containers` | info | · | · | 1 | · | · | 1 | · | · | · | · | · | 2 |
+| `library_private_types_in_public_api` | info | · | · | · | · | · | · | 1 | · | · | · | 1 | 2 |
+| `prefer_const_constructors_in_immutables` | info | · | · | · | · | · | · | 1 | · | · | · | 1 | 2 |
+| `type_literal_in_constant_pattern` | info | · | · | 1 | · | · | · | · | 1 | · | · | · | 2 |
+| `empty_catches` | info | · | · | 1 | · | · | · | · | · | · | · | · | 1 |
+| `unrelated_type_equality_checks` | info | · | · | · | · | · | · | · | · | · | · | 1 | 1 |
+| **Erreurs** | | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | **5** |
+| **Avertissements** | | 19 | 9 | 13 | 111 | 40 | 31 | 51 | 33 | 20 | 51 | 1230 | **1608** |
+| **Infos** | | 75 | 80 | 120 | 120 | 143 | 86 | 83 | 78 | 77 | 80 | 233 | **1175** |
+
+### Compilation réelle (`golden/build_web.sh`, `flutter build web` en release, Flutter 3.38.9)
+
+Mesuré sur mabzawork le 19/11, avec deux autres agents qui compilaient en même temps (les durées varient donc d'une
+fois à l'autre). « export » : l'app de `--export` (avec ses médias) ; « generate » : export refusé, code de
+`--generate`, médias absents remplacés par des fichiers vides.
+
+| Projet | Avant la correction | Après | Durée | App |
+|---|---|---|---|---|
+| ai_small | OK | OK | 61 s | generate |
+| custom_sample | OK | OK | 42 s | export |
+| kitchen_sink | OK | OK | 81 s | export |
+| medica | OK | OK | 58 s | export |
+| online_actions | OK | OK | 151 s | export |
+| rendez_vous | OK | OK | 72 s | generate |
+| sample | OK | OK | 54 s | export |
+| tasks | échec : code de l'utilisateur (`è¨olpèok`) | idem ; OK sans cette ligne (82 s) | 37 s | generate |
+| tiny | OK | OK | 48 s | generate |
+| travel_app | OK | OK | 46 s | generate |
+| vocostar | **échec** : `IconData` non constant | OK | 82 s | export |
+
+Total : environ 10 min pour les 11 projets.
+
+**Changement du code exporté (2ᵉ) :** une icône d'une police du projet s'écrit `const IconData(0xe801, fontFamily:
+'MyFlutterApp')` au lieu de `IconData(…)`. **Raison :** une compilation en release (`flutter build web`, `apk`)
+réduit les polices d'icônes et s'arrête sur tout `IconData` non constant ; `flutter analyze` ne le voit pas, Local
+Run (debug) et l'aperçu Dart (`--no-tree-shake-icons`) non plus. Référence T5 de vocostar refaite (2 lignes).
 
 ## Phase 2 · Regrouper les noms (sans rien changer au code exporté)
 
@@ -283,4 +370,10 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
 
 ## Avancement
 
-Rien n'est commencé. Aucune ligne de code n'a été modifiée pour ce plan.
+- **Phase 1 · Filet de sécurité : terminée** (branche `code-propre/phase-1-analyse`). `golden/export.sh` lance
+  `flutter analyze` sur les 11 projets (`golden/analyze.sh`) ; le code exporté a les règles `flutter_lints`. Départ :
+  5 erreurs (toutes dans le code de l'utilisateur de `tasks`), 70 avertissements, 175 infos. Avec `flutter_lints` :
+  0 erreur du générateur, 1 608 avertissements (dont 1 538 `unused_import`) et 1 175 infos, la liste de la phase 4.
+  `flutter build web` passe sur les 11 projets (sauf la ligne fautive de `tasks`) après une correction (`const
+  IconData`).
+- Les autres phases ne sont pas commencées sur cette branche.
