@@ -145,7 +145,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Container(),
             ),
             ShaderWrap(
-              shaderPath: 'assets/shaders/glow_e200f2dda051545f.frag',
+              shaderPath: 'assets/shaders/glow_25b6085d1363116d.frag',
               uniformsCallback: (uniforms, size, time) {
                 uniforms
                   ..setSize(size)
@@ -162,7 +162,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 ),
             ),
             ShaderWrap(
-              shaderPath: 'assets/shaders/wave_lines_de98c063cd1fab6a.frag',
+              shaderPath: 'assets/shaders/wave_lines_80425f7e45714f6c.frag',
               uniformsCallback: (uniforms, size, time) {
                 uniforms
                   ..setSize(size)
@@ -253,7 +253,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 return ShaderFill(
                   width: 200.0,
                   height: 90.0,
-                  shaderPath: 'assets/shaders/glow_e200f2dda051545f.frag',
+                  shaderPath: 'assets/shaders/glow_25b6085d1363116d.frag',
                   uniformsCallback: (shader, size, time) {
                     var idx = 0;
                     shader.setFloat(idx++, size.width);
@@ -271,7 +271,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 return ShaderFill(
                   width: 200.0,
                   height: 200.0,
-                  shaderPath: 'assets/shaders/noise_caadfdad0c921696.frag',
+                  shaderPath: 'assets/shaders/noise_90eac5a1da5eff90.frag',
                   uniformsCallback: (shader, size, time) {
                     var idx = 0;
                     shader.setFloat(idx++, size.width);
