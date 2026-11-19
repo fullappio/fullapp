@@ -24,11 +24,13 @@
 //! Only pages and components are written in Dart; app state, data types, theme and settings stay JSON (MCP) for now.
 //! The agent's files, `--check-dart` / `--apply-dart` and the MCP tools: `workspace`.
 
+mod flutter;
 pub mod formats;
 mod parse;
 pub mod workspace;
 
 pub use parse::DslError;
+pub(crate) use flutter::dart_template;
 use parse::{Arg, Call, Expr, ExprKind, Parser, Pos};
 
 use crate::model::{Component, Kind, Node, Page, Project};
@@ -86,14 +88,14 @@ pub fn page_to_dart(project: &Project, page: &Page) -> String {
         }
     }
     // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
-    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root(&page.root))));
+    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root_dart(&page.root))));
     file(project, "page", &page.name, "Page", args)
 }
 
 /// A component as the agent reads it in Dart.
 /// Its parameters and state variables are written `params:` and `state:` (as a page's), not in its root's inspector.
 pub fn component_to_dart(project: &Project, component: &Component) -> String {
-    let mut root = crate::ai_builder::compact_node(&component.root);
+    let mut root = crate::ai_builder::compact_node_dart(&component.root);
     let mut args = vec![
         ("id".into(), Item::Value(json!(component.id))),
         ("name".into(), Item::Value(json!(component.name))),
@@ -164,7 +166,7 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &P
         let lead = (level + 1) * 2 + k.len() + 2;
         let text = match item {
             Item::Value(v) => value(v, level + 1, lead),
-            Item::Widget(w) => widget(w, level + 1, lead, project),
+            Item::Widget(w) => widget(w, level + 1, lead, project, k == "root" && name == "Page"),
         };
         out.push_str(&format!("{}{k}: {text},\n", pad(level + 1)));
     }
@@ -175,7 +177,7 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &P
 
 /// The named arguments of a widget, in order: `id`, `name`, the registry's props (in its order), the other stored
 /// fields, `inspector`, `animations`, `flows`; then its children, if it has them.
-fn widget_args(w: &Value, project: &Project) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) {
+fn widget_args(w: &Value, project: &Project, root: bool) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) {
     let mut w = w.clone();
     let kind = w.get("kind").and_then(|k| k.as_str()).unwrap_or_default().to_string();
     let k = serde_json::from_value::<Kind>(json!(kind)).ok();
@@ -227,6 +229,7 @@ fn widget_args(w: &Value, project: &Project) -> (String, Vec<(String, Value)>, O
         }
     }
     let children = w.get("children").and_then(|c| c.as_array()).cloned();
+    flutter::show_args(&kind, &mut args, project, root, w.get("id").and_then(|i| i.as_u64()));
     (kind, args, children)
 }
 
@@ -251,28 +254,31 @@ fn short_arguments(project: &Project, component: u64, arguments: Value) -> Value
 }
 
 /// A widget at `level`, its first line starting at column `lead`: on one line when it has no children and fits.
-fn widget(w: &Value, level: usize, lead: usize, project: &Project) -> String {
-    let (kind, args, children) = widget_args(w, project);
+/// `root`: a page's root (compared with a new page's root).
+fn widget(w: &Value, level: usize, lead: usize, project: &Project, root: bool) -> String {
+    let (kind, args, children) = widget_args(w, project, root);
+    let named = |k: &str| if k.is_empty() { String::new() } else { format!("{k}: ") };
     if children.as_ref().is_none_or(|c| c.is_empty()) {
-        let mut parts: Vec<String> = args.iter().map(|(k, x)| format!("{k}: {}", inline(x))).collect();
+        let mut parts: Vec<String> = args.iter().map(|(k, x)| format!("{}{}", named(k), inline(x))).collect();
         if children.is_some() {
             parts.push("children: []".into());
         }
         let one = format!("{kind}({})", parts.join(", "));
-        if lead + one.chars().count() < WIDTH {
+        if lead + one.chars().count() < WIDTH && !one.contains('\n') {
             return one;
         }
     }
     let mut out = format!("{kind}(\n");
     for (k, x) in &args {
-        out.push_str(&format!("{}{k}: {},\n", pad(level + 1), value(x, level + 1, (level + 1) * 2 + k.len() + 2)));
+        let lead = (level + 1) * 2 + named(k).len();
+        out.push_str(&format!("{}{}{},\n", pad(level + 1), named(k), value(x, level + 1, lead)));
     }
     match children {
         Some(c) if c.is_empty() => out.push_str(&format!("{}children: [],\n", pad(level + 1))),
         Some(c) => {
             out.push_str(&format!("{}children: [\n", pad(level + 1)));
             for child in &c {
-                out.push_str(&format!("{}{},\n", pad(level + 2), widget(child, level + 2, (level + 2) * 2, project)));
+                out.push_str(&format!("{}{},\n", pad(level + 2), widget(child, level + 2, (level + 2) * 2, project, false)));
             }
             out.push_str(&format!("{}],\n", pad(level + 1)));
         }
@@ -286,6 +292,9 @@ fn widget(w: &Value, level: usize, lead: usize, project: &Project) -> String {
 /// A JSON value as a Dart literal at `level`, starting at column `lead`: on one line when it fits, else a list or a
 /// map with one item per line.
 fn value(v: &Value, level: usize, lead: usize) -> String {
+    if let Some(code) = flutter::raw_code(v) {
+        return code.replace('\n', &format!("\n{}", pad(level)));
+    }
     let one = inline(v);
     if lead + one.chars().count() < WIDTH {
         return one;
@@ -316,7 +325,10 @@ fn inline(v: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         // The JSON number's own text: an f32 stored as 24.0 stays 24.0 (and an integer stays an integer).
         Value::Number(n) => n.to_string(),
-        Value::String(s) => string(s),
+        Value::String(s) => match flutter::raw_code(v) {
+            Some(code) => code.to_string(),
+            None => string(s),
+        },
         Value::Array(items) => format!("[{}]", items.iter().map(inline).collect::<Vec<_>>().join(", ")),
         Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, x)| format!("{}: {}", string(k), inline(x))).collect::<Vec<_>>().join(", ")),
     }
@@ -348,20 +360,28 @@ pub(crate) fn string(s: &str) -> String {
 /// when the file says none (or 0), and its widgets' ids aren't taken as used elsewhere. On success, the page and
 /// warnings (ids given anew…); else every problem found, each with its line and column.
 pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Page, Vec<String>), Vec<DslError>> {
-    let call = parse_file(text, "Page")?;
+    let mut call = parse_file(text, "Page")?;
+    let mut low = flutter::Lower::new(project);
+    low.page(&mut call);
     let mut r = Reader::new(project, current);
+    r.take(low);
     let page = r.page(&call);
     let (mut page, mut warnings): (Page, Vec<String>) = r.finish(page, true, |r, item| r.complete_page(item, &call))?;
+    link_self_refs(&mut page.root);
     warnings.extend(link_widget_refs(&mut page.root, Some(&mut page.on_load), text)?);
     Ok((page, warnings))
 }
 
 /// Read a component written in Dart (as `page_from_dart`, `current` being the component it replaces).
 pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Component, Vec<String>), Vec<DslError>> {
-    let call = parse_file(text, "Component")?;
+    let mut call = parse_file(text, "Component")?;
+    let mut low = flutter::Lower::new(project);
+    low.component(&mut call);
     let mut r = Reader::new(project, current);
+    r.take(low);
     let component = r.component(&call);
     let (mut component, mut warnings): (Component, Vec<String>) = r.finish(component, false, |r, item| r.complete_component(item, &call))?;
+    link_self_refs(&mut component.root);
     warnings.extend(link_widget_refs(&mut component.root, None, text)?);
     Ok((component, warnings))
 }
@@ -371,10 +391,10 @@ pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) 
 /// a new page's root, as in the page's file.
 pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bool) -> String {
     let v = match page_root {
-        true => crate::ai_builder::compact_page_root(node),
-        false => crate::ai_builder::compact_node(node),
+        true => crate::ai_builder::compact_page_root_dart(node),
+        false => crate::ai_builder::compact_node_dart(node),
     };
-    format!("// FlowCraft {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project))
+    format!("// FlowCraft {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project, page_root))
 }
 
 /// Read one widget written in Dart (`widget_to_dart`, edited) in place of the widget `id` of `root` (the root of the
@@ -397,7 +417,10 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     if matches!(call.name.as_str(), "Page" | "Component") {
         return Err(vec![DslError::at(call.pos, None, format!("this is a whole {}: send it without a widget, or send only the widget #{id}", call.name.to_lowercase()))]);
     }
+    let mut low = flutter::Lower::new(project);
+    let Some(call) = low.widget_call(call) else { return Err(sorted(low.errors)) };
     let mut r = Reader::new(project, Some(owner));
+    r.take(low);
     // The rest of the page or component keeps its ids.
     let mut kept = HashSet::new();
     root.walk(&mut |n| { kept.insert(n.id); });
@@ -408,8 +431,8 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
     let Some(mut v) = read.filter(|_| r.errors.is_empty()) else { return Err(sorted(r.errors)) };
     let mut seen = r.elsewhere.clone();
     let fixed = match page && id == root.id {
-        true => crate::ai_builder::fix_page_root(&mut v, &mut seen),
-        false => crate::ai_builder::fix_node(&mut v, &mut seen),
+        true => crate::ai_builder::fix_page_root_dart(&mut v, &mut seen),
+        false => crate::ai_builder::fix_node_dart(&mut v, &mut seen),
     };
     fixed.map_err(at)?;
     // The generated children's items above it (link_dynamic_items, as on the whole page).
@@ -441,6 +464,7 @@ pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, 
         }
     }
     let mut warnings = r.warnings;
+    link_self_refs(&mut new_root);
     warnings.extend(link_widget_refs(&mut new_root, None, text)?);
     Ok((new_root, warnings))
 }
@@ -506,6 +530,12 @@ impl<'a> Reader<'a> {
         Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere }
     }
 
+    /// What reading Flutter's forms found (`flutter::Lower`): its problems and warnings come first.
+    fn take(&mut self, low: flutter::Lower) {
+        self.errors.extend(low.errors);
+        self.warnings.extend(low.warnings);
+    }
+
     /// The JSON read, completed (`complete`), as `T`; or the errors. A page's root is completed from a new page's
     /// root, as the writer compared it (`page`).
     fn finish<T: serde::de::DeserializeOwned>(mut self, item: Option<Value>, page: bool, complete: impl Fn(&mut Self, &mut Value)) -> Result<(T, Vec<String>), Vec<DslError>> {
@@ -514,8 +544,8 @@ impl<'a> Reader<'a> {
         let mut seen = self.elsewhere.clone();
         if let Some(root) = item.get_mut("root") {
             let fixed = match page {
-                true => crate::ai_builder::fix_page_root(root, &mut seen),
-                false => crate::ai_builder::fix_node(root, &mut seen),
+                true => crate::ai_builder::fix_page_root_dart(root, &mut seen),
+                false => crate::ai_builder::fix_node_dart(root, &mut seen),
             };
             if let Err(e) = fixed {
                 return Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e)]);
@@ -841,10 +871,31 @@ impl<'a> Reader<'a> {
             }
             ExprKind::Call(c) => {
                 let what = match serde_json::from_value::<Kind>(json!(c.name)) {
-                    Ok(_) => format!("a widget ({}) can only be in children: […], child: or root:", c.name),
-                    Err(_) => format!("{}(…) isn't a value of the format: write the value as a literal (a string, a number, a list, a map)", c.name),
+                    Ok(_) if c.target.is_none() => format!("a widget ({}) can only be in children: […], child: or root:", c.name),
+                    _ => format!("{} isn't a value FlowCraft keeps here: write the value itself (a text, a number, a colour Colors.x, EdgeInsets.all(8)…); computed values are a custom function's", flutter::expr_text(e).map(|t| short(&t)).unwrap_or_else(|| format!("{}(…)", c.name))),
                 };
                 self.error(e.pos, widget, what);
+                return None;
+            }
+            ExprKind::Name(n) => {
+                let hint = match n.rsplit_once('.') {
+                    Some((_, last)) if last.chars().next().is_some_and(char::is_lowercase) => format!(" (maybe '{last}')"),
+                    _ => String::new(),
+                };
+                self.error(e.pos, widget, format!("{n} is a Dart variable or constant FlowCraft doesn't know here: write the value itself{hint}; a variable of the project is a binding (get_formats('bindings'))"));
+                return None;
+            }
+            ExprKind::Member(..) => {
+                let t = flutter::expr_text(e).unwrap_or_default();
+                self.error(e.pos, widget, format!("{} isn't a value FlowCraft knows here: write the value itself; a variable of the project is a binding (get_formats('bindings'))", short(&t)));
+                return None;
+            }
+            ExprKind::Closure(_) => {
+                self.error(e.pos, widget, "a function here: the actions of a widget are its callbacks (onTap: () => …, onPressed:, onChanged:) or its flows (get_formats('actions'))");
+                return None;
+            }
+            ExprKind::Computed(what) => {
+                self.error(e.pos, widget, format!("{what} isn't kept in a page: write the value itself; a value from a variable is a binding, a condition the binding's Conditional source (get_formats('bindings')), a computation a code expression '{{{{= a + b}}}}' in an action or a custom function"));
                 return None;
             }
             ExprKind::Invalid => return None,
@@ -873,7 +924,7 @@ impl<'a> Reader<'a> {
             }
         }
         let names = kind.map(crate::widgets::agent_names).unwrap_or_default();
-        for p in &call.positional {
+        for p in call.positional.iter().filter(|_| kind.is_some()) {
             let hint = match names.first() {
                 Some(first) => format!(" ({first}: …)"),
                 None => String::new(),
@@ -1166,7 +1217,7 @@ pub(crate) fn expr_json(e: &Expr) -> Option<Value> {
             }
             v
         }
-        ExprKind::Call(_) | ExprKind::Invalid => return None,
+        ExprKind::Call(_) | ExprKind::Invalid | ExprKind::Name(_) | ExprKind::Member(..) | ExprKind::Closure(_) | ExprKind::Computed(_) => return None,
     })
 }
 
@@ -1362,6 +1413,23 @@ fn long_options(v: &Value) -> Result<Value, String> {
 
 fn quoted(names: &[String]) -> String {
     names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
+}
+
+/// A widget's own value in its flows (`flutter::SELF_REF`, from `onChanged: (value) => … = value`): its id.
+fn link_self_refs(root: &mut Node) {
+    root.walk_mut(&mut |n| {
+        if n.flows.is_empty() {
+            return;
+        }
+        let Ok(text) = serde_json::to_string(&n.flows) else { return };
+        if !text.contains(flutter::SELF_REF) {
+            return;
+        }
+        let own = format!("{{{{{}{}}}}}", crate::variable_sources::WIDGET_REF, n.id);
+        if let Ok(flows) = serde_json::from_str(&text.replace(flutter::SELF_REF, &own)) {
+            n.flows = flows;
+        }
+    });
 }
 
 /// The widgets' values the actions of `root` (and a page's `on_load`) read, `{{widget:…}}` in a value and `widget:…` as

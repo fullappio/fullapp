@@ -966,24 +966,38 @@ use crate::storage::fill_missing;
 /// it (crate::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the
 /// same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
-    compact_node_with(n, &crate::storage::template_value(n.kind))
+    compact_node_with(n, &crate::storage::template_value(n.kind), &crate::widgets::template(n.kind), &compact_node)
+}
+
+/// `compact_node` for the Dart view (crate::dsl): each widget compared with a new one as Flutter has it
+/// (`dsl::dart_template`: a Container without colour and the size of its child…). Read back by `fix_node_dart`.
+pub fn compact_node_dart(n: &crate::model::Node) -> serde_json::Value {
+    let fresh = crate::dsl::dart_template(n.kind);
+    let template = serde_json::to_value(&fresh).unwrap_or_default();
+    compact_node_with(n, &template, &fresh, &compact_node_dart)
+}
+
+/// `compact_page_root` for the Dart view: the root as `compact_page_root`, its children as `compact_node_dart`.
+pub fn compact_page_root_dart(n: &crate::model::Node) -> serde_json::Value {
+    compact_node_with(n, &crate::storage::page_root_template(n.kind), &crate::widgets::template(n.kind), &compact_node_dart)
 }
 
 /// A page's root as the agent reads it: compared with a new page's root (`storage::page_root_template`), so that
 /// every page doesn't show `height_mode: 'Fill', width_mode: 'Fill'`. Read back by `fix_page_root`. Only the agent's
 /// views: project files compare the root with a new widget of its kind.
 pub fn compact_page_root(n: &crate::model::Node) -> serde_json::Value {
-    compact_node_with(n, &crate::storage::page_root_template(n.kind))
+    compact_node_with(n, &crate::storage::page_root_template(n.kind), &crate::widgets::template(n.kind), &compact_node)
 }
 
 /// `compact_node`, the widget itself (not its children) compared with `template`.
-fn compact_node_with(n: &crate::model::Node, template: &serde_json::Value) -> serde_json::Value {
+/// `fresh` is the new widget its registry props are compared with; `child` writes its children.
+fn compact_node_with(n: &crate::model::Node, template: &serde_json::Value, fresh: &crate::model::Node, child: &dyn Fn(&crate::model::Node) -> serde_json::Value) -> serde_json::Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
     crate::storage::compact_own_with(&mut v, template);
     // A widget in the registry shows its props under their names (fontSize, textAlign…).
     if crate::widgets::spec(n.kind).is_some() {
         let mut props = v.get("props").and_then(|p| p.as_object()).cloned().unwrap_or_default();
-        crate::widgets::agent_props(n, &mut props);
+        crate::widgets::agent_props_with(n, fresh, &mut props);
         match props.is_empty() {
             true => { v.as_object_mut().map(|o| o.remove("props")); }
             false => v["props"] = serde_json::Value::Object(props),
@@ -995,23 +1009,33 @@ fn compact_node_with(n: &crate::model::Node, template: &serde_json::Value) -> se
     match n.children.is_empty() {
         true if template_children => v["children"] = serde_json::json!([]),
         true => {}
-        false => v["children"] = serde_json::Value::Array(n.children.iter().map(compact_node).collect()),
+        false => v["children"] = serde_json::Value::Array(n.children.iter().map(child).collect()),
     }
     v
 }
 
 /// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones.
 pub(crate) fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, |kind| serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default())
+    fix_node_with(v, seen, |kind| serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default(), false)
 }
 
 /// `fix_node` for a page's root as `compact_page_root` gives it: completed from a new page's root.
 pub(crate) fn fix_page_root(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
-    fix_node_with(v, seen, crate::storage::page_root_template)
+    fix_node_with(v, seen, crate::storage::page_root_template, false)
+}
+
+/// `fix_node` for the Dart view (`compact_node_dart`): completed from a new widget as Flutter has it.
+pub(crate) fn fix_node_dart(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
+    fix_node_with(v, seen, |kind| serde_json::to_value(crate::dsl::dart_template(kind)).unwrap_or_default(), true)
+}
+
+/// `fix_page_root` for the Dart view (`compact_page_root_dart`): its children as `fix_node_dart`.
+pub(crate) fn fix_page_root_dart(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
+    fix_node_with(v, seen, crate::storage::page_root_template, true)
 }
 
 /// `fix_node`, the widget itself (not its children) completed from `template(kind)`.
-fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: impl Fn(crate::model::Kind) -> serde_json::Value) -> Result<(), String> {
+fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: impl Fn(crate::model::Kind) -> serde_json::Value, dart: bool) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
     let template = template(kind);
@@ -1034,7 +1058,10 @@ fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet
     }
     if let Some(children) = v.get_mut("children").and_then(|c| c.as_array_mut()) {
         for c in children {
-            fix_node(c, seen)?;
+            match dart {
+                true => fix_node_dart(c, seen)?,
+                false => fix_node(c, seen)?,
+            }
         }
     }
     Ok(())

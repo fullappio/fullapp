@@ -110,9 +110,9 @@ final homePage = Page(
   route: '/homePage',
   root: Column(
     id: 34,
-    mainAxisAlignment: 'spaceBetween',
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text(id: 56, text: 'Hello', color: '#FF5722', fontSize: 24.0),
+      Text('Hello', id: 56, color: Color(0xFFFF5722), fontSize: 24.0),
       Button(id: 57, text: 'Go'),
     ],
   ),
@@ -131,7 +131,8 @@ fn a_small_page_is_written_like_flutter() {
 #[test]
 fn the_readme_example_is_a_page_as_written() {
     let example = README.split("```dart\n").nth(1).and_then(|r| r.split("```").next()).unwrap();
-    let p = Project::blank("Readme");
+    let mut p = Project::blank("Readme");
+    p.pages.push(Page::new("DetailsPage"));
     let (page, warnings) = page_from_dart(example, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(page_to_dart(&p, &page), example);
@@ -201,15 +202,18 @@ fn mistakes_are_said_where_they_are() {
     assert_eq!(read_errors("      Text(id: 56, fontsize: 24.0),"), ["8:20: Text #56: unknown argument fontsize; did you mean fontSize?"]);
     assert_eq!(read_errors("      Text(id: 56, fontSize: 'big'),"), ["8:30: Text #56: fontSize can't be 'big': expected a number"]);
     assert_eq!(read_errors("      Text(id: 56, textAlign: 'middle'),"), ["8:31: Text #56: textAlign is one of start, center, end, justify"]);
-    assert_eq!(read_errors("      Text('Hello', id: 56),"), ["8:12: Text #56: positional argument: every argument is named (text: …)"]);
+    assert_eq!(read_errors("      Text('Hello', id: 56),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text('Hello', 'again', id: 56),"), ["8:21: Text takes one text: Text('Hello', style: …)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hello',\n      Text(id: 57),"), ["10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it"]);
-    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: name is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
-    assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: write the text itself, and \\$ for a dollar sign"]);
-    assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), ["8:27: Colors.red is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
-    assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:30: unexpected `+`: expressions aren't part of the format, only literal values"]);
-    assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding isn't a widget of the builder: padding is a prop of every widget: padding: [start, top, end, bottom] on the widget itself"]);
+    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FlowCraft doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: a variable of the project (app state, page state, a constant) is written {{name}} in the text ('Hello {{name}}'), a computed text is a custom function's; \\$ is a dollar sign"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hi ${context.watch<AppState>().userName}'),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FlowCraft knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:26: Text #56: a computation (+) isn't kept in a page: write the value itself; a value from a variable is a binding, a condition the binding's Conditional source (get_formats('bindings')), a computation a code expression '{{= a + b}}' in an action or a custom function"]);
+    assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding has no padding: add padding: EdgeInsets.all(8)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
-    assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), ["8:29: EdgeInsets.all(…) is a Dart call, not part of the format: widgets are written Kind(…) with named arguments, other values as literals"]);
+    assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text(id: 56, maxLines: 2.5),"), ["8:30: Text #56: maxLines can't be 2.5: expected a whole number"]);
     // Past an f32 it was "Text (new): invalid type: null, expected f32", without the number nor where it is.
     assert_eq!(read_errors("      Text(id: 56, fontSize: 1e40),"), ["8:30: Text #56: 1e40 is too big: numbers go up to 3.4e38"]);

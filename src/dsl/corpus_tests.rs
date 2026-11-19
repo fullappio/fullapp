@@ -72,4 +72,33 @@ fn flutter_corpus() {
     }
     println!("corpus: {accepted} / {} accepted as written, {errors} problems in all", read.len());
     assert!(read.len() >= 30, "{} files", read.len());
+    // 19 novembre 2026 : 0 au départ, 27 après la phase 0 (les 5 autres ont une forme que le modèle ne garde pas).
+    assert!(accepted >= 27, "{accepted} accepted");
+    // The forms the builder can't keep are refused, each with what to write instead.
+    for (file, needle) in [("09_login_controller.dart", "remove controller"), ("14_settings_setstate.dart", "Update Page State"), ("18_products_map.dart", "generated children"), ("23_login_loading.dart", "showLoadingIndicator"), ("29_product_detail_wide.dart", "percentage")] {
+        let problems = &read.iter().find(|(f, _)| f == file).unwrap().1;
+        assert!(problems.iter().any(|e| e.contains(needle)), "{file}: {problems:?}");
+    }
 }
+
+/// A page read from Flutter, written by FlowCraft and read again, is the same page, written the same.
+#[test]
+fn flutter_pages_go_back_and_forth() {
+    let p = corpus_project();
+    let mut n = 0;
+    for f in std::fs::read_dir("golden/dsl_flutter").unwrap().flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "dart")) {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let current = peek(&text).and_then(|(_, _, name)| name).and_then(|n| p.pages.iter().find(|pg| pg.name == n).map(|pg| pg.id));
+        let Ok((page, _)) = page_from_dart(&text, &p, current) else { continue };
+        let written = page_to_dart(&p, &page);
+        let (back, warnings) = page_from_dart(&written, &p, current).unwrap_or_else(|e| panic!("{}:\n{}\n{written}", f.display(), e.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
+        assert!(back == page, "{}: changed when written and read again\n{written}", f.display());
+        assert!(warnings.is_empty(), "{}: {warnings:?}", f.display());
+        assert_eq!(page_to_dart(&p, &back), written, "{}", f.display());
+        // What FlowCraft writes is Flutter's forms: no '#RRGGBB' colour, no choice as a string.
+        assert!(!written.contains("mainAxisAlignment: '") && !written.contains("color: '#"), "{}\n{written}", f.display());
+        n += 1;
+    }
+    assert!(n >= 27, "{n}");
+}
+

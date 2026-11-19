@@ -263,20 +263,40 @@ impl<'a> Lexer<'a> {
                 }
                 '$' if !raw => {
                     let mut name = String::new();
+                    let mut inner = String::new();
                     if self.peek() == Some('{') {
                         name.push('{');
+                        self.bump();
+                        let mut depth = 1;
                         while let Some(c) = self.peek() {
-                            if c == quote || c == '\n' { break; }
-                            name.push(self.bump().unwrap());
-                            if c == '}' { break; }
+                            if c == '\n' || (c == quote && depth <= 1) { break; }
+                            self.bump();
+                            name.push(c);
+                            match c {
+                                '{' => depth += 1,
+                                '}' => {
+                                    depth -= 1;
+                                    if depth == 0 { break; }
+                                }
+                                _ => {}
+                            }
+                            inner.push(c);
                         }
                     } else {
                         while self.peek().is_some_and(|c| c.is_alphanumeric() || c == '_') {
-                            name.push(self.bump().unwrap());
+                            let c = self.bump().unwrap();
+                            name.push(c);
+                            inner.push(c);
                         }
                     }
+                    // `${context.watch<AppState>().userName}`: the app state variable, written {{userName}}.
+                    if let Some(variable) = app_state_read(&inner) {
+                        out.push_str(&format!("{{{{{variable}}}}}"));
+                        continue;
+                    }
+                    let hint = if inner.chars().all(|c| c.is_alphanumeric() || c == '_') && !inner.is_empty() { inner.clone() } else { "name".into() };
                     self.errors.push(DslError::at(at, None, format!(
-                        "string interpolation (${name}) isn't part of the format: write the text itself, and \\$ for a dollar sign")));
+                        "string interpolation (${name}) isn't part of the format: a variable of the project (app state, page state, a constant) is written {{{{{hint}}}}} in the text ('Hello {{{{{hint}}}}}'), a computed text is a custom function's; \\$ is a dollar sign")));
                     out.push('$');
                     out.push_str(&name);
                 }
@@ -305,18 +325,42 @@ pub enum ExprKind {
     /// Entries in order, each key with where it is.
     Map(Vec<(String, Pos, Expr)>),
     Call(Call),
-    /// Something refused (an error was recorded): a variable, a Dart expression.
+    /// A name or a dotted path: `Colors.red`, `MainAxisAlignment.center`, `Icons.home`, `context`.
+    Name(String),
+    /// A member after a call: `Theme.of(context).colorScheme.primary` is `colorScheme.primary` of the call.
+    Member(Box<Expr>, String),
+    /// A function: `() => …`, `(value) { … }`, `() async { … }`.
+    Closure(Closure),
+    /// A Dart expression the format keeps no value for (an operator, a condition, an index…): what it is.
+    Computed(String),
+    /// Something refused (an error was recorded).
     Invalid,
 }
 
-/// `Name(args)`: a widget, `Page` or `Component`.
+/// `Name(args)`: a widget, `Page` or `Component`, a Flutter value (`EdgeInsets.all(8)`), or a call in an action
+/// (`context.pushNamed('Home')`, `ScaffoldMessenger.of(context).showSnackBar(…)`: `showSnackBar` on its target).
 #[derive(Clone, Debug)]
 pub struct Call {
     pub name: String,
     pub pos: Pos,
     pub args: Vec<Arg>,
-    /// Arguments written without a name (refused later, with the widget they belong to).
+    /// Arguments written without a name, in order.
     pub positional: Vec<Expr>,
+    /// What the call is made on, when it follows another call (`….showSnackBar(…)`).
+    pub target: Option<Box<Expr>>,
+    /// Its type arguments: `context.read<AppState>()`, `DropdownButton<String>(…)`.
+    pub types: Vec<String>,
+}
+
+impl Call {
+    pub fn new(name: &str, pos: Pos) -> Call {
+        Call { name: name.into(), pos, args: vec![], positional: vec![], target: None, types: vec![] }
+    }
+
+    /// The value of its argument `name`.
+    pub fn arg(&self, name: &str) -> Option<&Expr> {
+        self.args.iter().find(|a| a.name == name).map(|a| &a.value)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -324,6 +368,44 @@ pub struct Arg {
     pub name: String,
     pub pos: Pos,
     pub value: Expr,
+}
+
+/// A function of the text: its parameters and its statements (an arrow function has one).
+#[derive(Clone, Debug)]
+pub struct Closure {
+    pub params: Vec<String>,
+    pub body: Vec<Stmt>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Stmt {
+    pub pos: Pos,
+    pub kind: StmtKind,
+}
+
+#[derive(Clone, Debug)]
+pub enum StmtKind {
+    /// A call or another expression (`await` left aside).
+    Expr(Expr),
+    /// `target = value`, `target += value`, `target++` (op `++`, no value).
+    Assign(Expr, String, Option<Expr>),
+    /// A statement the format has no action for: `if`, `for`, a local variable… (what it is).
+    Other(String),
+}
+
+/// The app state variable a Dart expression reads, as the format writes it in a text (`{{name}}`):
+/// `context.watch<AppState>().name`, `context.read<AppState>().name`, `Provider.of<AppState>(context).name`,
+/// `AppState.instance.name`, `AppState().name`, `FFAppState().name`.
+pub(crate) fn app_state_read(text: &str) -> Option<String> {
+    let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let prefixes = [
+        "context.watch<AppState>().", "context.read<AppState>().", "AppState.instance.", "AppState().", "FFAppState().",
+        "Provider.of<AppState>(context).", "Provider.of<AppState>(context,listen:false).", "context.watch<FFAppState>().",
+        "context.read<FFAppState>().",
+    ];
+    let rest = prefixes.iter().find_map(|p| t.strip_prefix(p))?;
+    let ident = rest.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && rest.chars().all(|c| c.is_alphanumeric() || c == '_');
+    ident.then(|| rest.to_string())
 }
 
 pub struct Parser {
@@ -419,7 +501,7 @@ impl Parser {
 
     /// The arguments of `name(`, up to its `)`.
     fn call_args(&mut self, name: String, pos: Pos) -> Result<Call, DslError> {
-        let mut call = Call { name, pos, args: vec![], positional: vec![] };
+        let mut call = Call::new(&name, pos);
         loop {
             if self.is(')') {
                 self.bump();
@@ -457,11 +539,345 @@ impl Parser {
         }
     }
 
-    /// A value.
+    /// Whether the token `n` ahead touches the one before it (`=>`, `?.`, `==`).
+    fn joined(&self, n: usize) -> bool {
+        let (a, b) = (self.toks[(self.i + n - 1).min(self.toks.len() - 1)].1, self.toks[(self.i + n).min(self.toks.len() - 1)].1);
+        a.line == b.line && b.column == a.column + 1
+    }
+
+    fn is_arrow(&self) -> bool {
+        self.is('=') && *self.ahead(1) == Tok::Punct('>') && self.joined(1)
+    }
+
+    /// A value: a literal, a widget or a Flutter value (`EdgeInsets.all(8)`, `Colors.red`), a function; an operator or
+    /// a condition is read whole and kept as `Computed`, for the reader to say what to write instead.
     fn value(&mut self) -> Result<Expr, DslError> {
-        while self.is_ident("const") || self.is_ident("new") {
+        let first = self.unary()?;
+        self.binary_rest(first)
+    }
+
+    /// The operators after a value, read whole (`a + b`, `a ?? b`, `a == b && c`, `a ? b : c`): `Computed`.
+    fn binary_rest(&mut self, first: Expr) -> Result<Expr, DslError> {
+        if !self.binary_ahead() {
+            return Ok(first);
+        }
+        let pos = first.pos;
+        let mut what = String::new();
+        while self.binary_ahead() {
+            if self.is('?') && !(*self.ahead(1) == Tok::Punct('?') && self.joined(1)) {
+                // a ? b : c
+                self.bump();
+                self.value()?;
+                if !self.is(':') {
+                    return Err(DslError::at(self.pos(), None, format!("expected : in the condition that starts at {pos}, found {}", self.tok().describe())));
+                }
+                self.bump();
+                self.value()?;
+                what = "a condition (a ? b : c)".into();
+                continue;
+            }
+            let op = match self.bump() {
+                (Tok::Ident(w), _) => w,
+                (Tok::Punct(c), _) => {
+                    let mut op = c.to_string();
+                    while matches!(self.tok(), Tok::Punct('=' | '&' | '|' | '?' | '<' | '>')) && self.joined_prev() {
+                        if let (Tok::Punct(c), _) = self.bump() { op.push(c); }
+                    }
+                    op
+                }
+                _ => String::new(),
+            };
+            if what.is_empty() {
+                what = match op.as_str() {
+                    "??" => "a default value (a ?? b)".into(),
+                    "as" | "is" => format!("a type test ({op})"),
+                    "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||" => format!("a comparison ({op})"),
+                    _ => format!("a computation ({op})"),
+                };
+            }
+            self.unary()?;
+        }
+        Ok(Expr { pos, kind: ExprKind::Computed(what) })
+    }
+
+    /// Whether the token touches the one before it.
+    fn joined_prev(&self) -> bool {
+        if self.i == 0 { return false; }
+        let (a, b) = (self.toks[self.i - 1].1, self.toks[self.i].1);
+        a.line == b.line && b.column == a.column + 1
+    }
+
+    /// Whether an operator follows a value (`+`, `??`, `==`, `a ? b : c`, `is`, `as`; not `=>`).
+    fn binary_ahead(&self) -> bool {
+        match self.tok() {
+            Tok::Punct('=') => *self.ahead(1) == Tok::Punct('=') && self.joined(1),
+            Tok::Punct('!') => *self.ahead(1) == Tok::Punct('=') && self.joined(1),
+            Tok::Punct('+' | '-' | '*' | '/' | '%' | '<' | '>' | '&' | '|' | '?' | '^') => {
+                // `x++` / `x += 1` / `x -= 1` are statements (read by `statement`).
+                !(matches!(self.tok(), Tok::Punct('+' | '-')) && matches!(self.ahead(1), Tok::Punct('+' | '-' | '=')) && self.joined(1))
+                    && !(matches!(self.tok(), Tok::Punct('*' | '/' | '%' | '&' | '|' | '^' | '?')) && *self.ahead(1) == Tok::Punct('=') && self.joined(1) && *self.ahead(2) != Tok::Punct('='))
+            }
+            Tok::Ident(w) => w == "is" || w == "as",
+            _ => false,
+        }
+    }
+
+    /// A value without a binary operator after it: a prefix (`!`, `-`, `await`), then a primary value and what
+    /// follows it (`.name`, `(…)`, `?.`, `!`, `[…]`).
+    fn unary(&mut self) -> Result<Expr, DslError> {
+        while self.is_ident("const") || self.is_ident("new") || self.is_ident("await") {
             self.bump();
         }
+        if self.is('!') {
+            let pos = self.pos();
+            self.bump();
+            self.unary()?;
+            return Ok(Expr { pos, kind: ExprKind::Computed("a negation (!)".into()) });
+        }
+        if self.is('-') && !matches!(self.ahead(1), Tok::Num(_)) {
+            let pos = self.pos();
+            self.bump();
+            self.unary()?;
+            return Ok(Expr { pos, kind: ExprKind::Computed("a computation (-)".into()) });
+        }
+        let mut e = self.primary()?;
+        loop {
+            // null-safety marks: `a?.b`, `a!.b`, `a!`
+            if self.is('?') && *self.ahead(1) == Tok::Punct('.') && self.joined(1) {
+                self.bump();
+            }
+            if self.is('!') && !(*self.ahead(1) == Tok::Punct('=') && self.joined(1)) {
+                self.bump();
+                continue;
+            }
+            if self.is('.') {
+                self.bump();
+                if self.is('.') {
+                    // a cascade (`..add(x)`)
+                    return Err(DslError::at(self.pos(), None, "a cascade (..) isn't part of the format: write each value"));
+                }
+                let (name, at) = match self.bump() {
+                    (Tok::Ident(n), at) => (n, at),
+                    (other, at) => return Err(DslError::at(at, None, format!("expected a name after `.`, found {}", other.describe()))),
+                };
+                let types = self.type_args();
+                if self.is('(') {
+                    self.bump();
+                    let mut call = self.call_args(name, at)?;
+                    call.types = types;
+                    call.pos = e.pos;
+                    call.target = Some(Box::new(e));
+                    e = Expr { pos: call.pos, kind: ExprKind::Call(call) };
+                } else {
+                    e = match e.kind {
+                        ExprKind::Member(target, path) => Expr { pos: e.pos, kind: ExprKind::Member(target, format!("{path}.{name}")) },
+                        ExprKind::Name(path) => Expr { pos: e.pos, kind: ExprKind::Name(format!("{path}.{name}")) },
+                        _ => Expr { pos: e.pos, kind: ExprKind::Member(Box::new(e), name) },
+                    };
+                }
+                continue;
+            }
+            if self.is('[') && matches!(e.kind, ExprKind::Name(_) | ExprKind::Member(..) | ExprKind::Call(_)) {
+                // `Colors.grey[300]`, `items[0]`
+                let pos = e.pos;
+                self.bump();
+                let index = self.value()?;
+                if !self.is(']') {
+                    return Err(DslError::at(self.pos(), None, format!("expected ] after the index, found {}", self.tok().describe())));
+                }
+                self.bump();
+                e = match (&e.kind, &index.kind) {
+                    (ExprKind::Name(path), ExprKind::Num(n)) if path.starts_with("Colors.") => Expr { pos, kind: ExprKind::Name(format!("{path}.shade{n}")) },
+                    _ => Expr { pos, kind: ExprKind::Computed("an index (a[i])".into()) },
+                };
+                continue;
+            }
+            return Ok(e);
+        }
+    }
+
+    /// `<A, B>` before a call's `(` (type arguments), if there is one.
+    fn type_args(&mut self) -> Vec<String> {
+        if !self.is('<') {
+            return vec![];
+        }
+        // only when it is closed before a `(`: `read<AppState>()`
+        let mut j = 1;
+        let mut depth = 1;
+        loop {
+            match self.ahead(j) {
+                Tok::Punct('<') => depth += 1,
+                Tok::Punct('>') => {
+                    depth -= 1;
+                    if depth == 0 { break; }
+                }
+                Tok::Ident(_) | Tok::Punct(',') | Tok::Punct('?') => {}
+                _ => return vec![],
+            }
+            j += 1;
+        }
+        if *self.ahead(j + 1) != Tok::Punct('(') {
+            return vec![];
+        }
+        let mut out = vec![];
+        self.bump();
+        for _ in 1..j {
+            if let (Tok::Ident(t), _) = self.bump() { out.push(t); }
+        }
+        self.bump();
+        out
+    }
+
+    /// A function's parameters and body, `(` next: None when the parenthesis isn't a function's.
+    fn closure_ahead(&self) -> bool {
+        // ( [names, types, `,`] ) then => or { or async
+        let mut j = 1;
+        loop {
+            match self.ahead(j) {
+                Tok::Punct(')') => break,
+                Tok::Ident(_) | Tok::Punct(',') | Tok::Punct('?') | Tok::Punct('<') | Tok::Punct('>') => {}
+                _ => return false,
+            }
+            j += 1;
+        }
+        match self.ahead(j + 1) {
+            Tok::Punct('{') => true,
+            Tok::Punct('=') => *self.ahead(j + 2) == Tok::Punct('>'),
+            Tok::Ident(a) => a == "async",
+            _ => false,
+        }
+    }
+
+    fn closure(&mut self) -> Result<Expr, DslError> {
+        let (_, pos) = self.bump(); // (
+        let mut params = vec![];
+        let mut last = None;
+        while !self.is(')') {
+            match self.bump() {
+                (Tok::Ident(n), _) => last = Some(n),
+                (Tok::Punct(','), _) => params.extend(last.take()),
+                _ => {}
+            }
+        }
+        params.extend(last.take());
+        self.bump(); // )
+        if self.is_ident("async") {
+            self.bump();
+            if self.is('*') { self.bump(); }
+        }
+        let body = if self.is_arrow() {
+            self.bump();
+            self.bump();
+            vec![self.statement_expr()?]
+        } else if self.is('{') {
+            self.block()?
+        } else {
+            return Err(DslError::at(self.pos(), None, format!("expected => or {{ after the function's parameters, found {}", self.tok().describe())));
+        };
+        Ok(Expr { pos, kind: ExprKind::Closure(Closure { params, body }) })
+    }
+
+    /// `{ statements }`, `{` next.
+    fn block(&mut self) -> Result<Vec<Stmt>, DslError> {
+        let (_, open) = self.bump();
+        let mut out = vec![];
+        loop {
+            if self.is('}') {
+                self.bump();
+                return Ok(out);
+            }
+            if *self.tok() == Tok::Eof {
+                return Err(DslError::at(open, None, "this { is never closed: add }"));
+            }
+            if self.is(';') {
+                self.bump();
+                continue;
+            }
+            out.push(self.statement()?);
+        }
+    }
+
+    /// One statement of a function's block, its `;` included.
+    fn statement(&mut self) -> Result<Stmt, DslError> {
+        let pos = self.pos();
+        let other = match self.tok() {
+            Tok::Ident(w) if ["if", "for", "while", "do", "switch", "try"].contains(&w.as_str()) => Some(format!("`{w}`")),
+            Tok::Ident(w) if ["final", "var", "late"].contains(&w.as_str()) => Some("a local variable".to_string()),
+            Tok::Ident(w) if w == "return" => Some("return".to_string()),
+            Tok::Ident(_) if matches!(self.ahead(1), Tok::Ident(_)) && matches!(self.ahead(2), Tok::Punct('=') | Tok::Punct(';')) => Some("a local variable".to_string()),
+            Tok::Ident(w) if w == "const" && matches!(self.ahead(1), Tok::Ident(_)) && matches!(self.ahead(2), Tok::Ident(_) | Tok::Punct('=')) => Some("a local variable".to_string()),
+            _ => None,
+        };
+        if let Some(what) = other {
+            if what == "return" && *self.ahead(1) == Tok::Punct(';') {
+                self.bump();
+                self.bump();
+                return Ok(Stmt { pos, kind: StmtKind::Other("return".into()) });
+            }
+            self.skip_statement()?;
+            return Ok(Stmt { pos, kind: StmtKind::Other(what) });
+        }
+        let s = self.statement_expr()?;
+        if self.is(';') {
+            self.bump();
+        } else if !self.is('}') {
+            return Err(DslError::at(self.pos(), None, format!("expected ; after the statement that starts at {pos}, found {}", self.tok().describe())));
+        }
+        Ok(s)
+    }
+
+    /// An expression statement: a call, or an assignment (`a.b = v`, `a.b += 1`, `a.b++`).
+    fn statement_expr(&mut self) -> Result<Stmt, DslError> {
+        let pos = self.pos();
+        let target = self.unary()?;
+        let op = match (self.tok(), self.ahead(1)) {
+            (Tok::Punct('='), t) if *t != Tok::Punct('=') && *t != Tok::Punct('>') => "=".to_string(),
+            (Tok::Punct(c @ ('+' | '-' | '*' | '/' | '?')), Tok::Punct('=')) if self.joined(1) => format!("{c}="),
+            (Tok::Punct('+'), Tok::Punct('+')) if self.joined(1) => "++".into(),
+            (Tok::Punct('-'), Tok::Punct('-')) if self.joined(1) => "--".into(),
+            _ => {
+                let e = self.binary_rest(target)?;
+                return Ok(Stmt { pos, kind: StmtKind::Expr(e) });
+            }
+        };
+        for _ in 0..op.len() {
+            self.bump();
+        }
+        let value = if op == "++" || op == "--" { None } else { Some(self.value()?) };
+        Ok(Stmt { pos, kind: StmtKind::Assign(target, op, value) })
+    }
+
+    /// Skips a statement the format doesn't read (`if (…) {…} else {…}`, `final x = …;`).
+    fn skip_statement(&mut self) -> Result<(), DslError> {
+        let start = self.pos();
+        let mut depth = 0i32;
+        loop {
+            match self.tok() {
+                Tok::Eof => return Err(DslError::at(start, None, "this statement is never closed: add ; or }")),
+                Tok::Punct('(') | Tok::Punct('[') | Tok::Punct('{') => depth += 1,
+                Tok::Punct(')') | Tok::Punct(']') => depth -= 1,
+                Tok::Punct('}') => {
+                    if depth == 0 { return Ok(()); }
+                    depth -= 1;
+                    if depth == 0 {
+                        self.bump();
+                        // `} else {`
+                        if self.is_ident("else") { continue; }
+                        return Ok(());
+                    }
+                }
+                Tok::Punct(';') if depth == 0 => {
+                    self.bump();
+                    return Ok(());
+                }
+                _ => {}
+            }
+            self.bump();
+        }
+    }
+
+    /// A value without what may follow it.
+    fn primary(&mut self) -> Result<Expr, DslError> {
         // `<Widget>[…]`, `<String, dynamic>{…}`: the type is left aside.
         if self.is('<') {
             let start = self.pos();
@@ -480,6 +896,19 @@ impl Parser {
             if !self.is('[') && !self.is('{') {
                 return Err(DslError::at(self.pos(), None, format!("expected [ or {{ after the type that starts at {start}, found {}", self.tok().describe())));
             }
+        }
+        if self.is('(') {
+            if self.closure_ahead() {
+                return self.closure();
+            }
+            // (a value)
+            self.bump();
+            let inner = self.value()?;
+            if !self.is(')') {
+                return Err(DslError::at(self.pos(), None, format!("expected ) after the value in parentheses, found {}", self.tok().describe())));
+            }
+            self.bump();
+            return Ok(inner);
         }
         let (tok, pos) = self.bump();
         let kind = match tok {
@@ -507,7 +936,7 @@ impl Parser {
                         return Err(DslError::at(pos, None, format!("this [ is never closed: add ] (the file ended at {})", self.pos())));
                     }
                     if self.is('.') || self.is_ident("if") || self.is_ident("for") {
-                        return Err(DslError::at(self.pos(), None, "spreads (...), `if` and `for` in a list aren't part of the format: write each item"));
+                        return Err(DslError::at(self.pos(), None, "spreads (...), `if` and `for` in a list aren't part of the format: write each item (a list made from data: generated children, get_formats('dynamic'))"));
                     }
                     items.push(self.value()?);
                     if self.is(',') {
@@ -557,42 +986,36 @@ impl Parser {
             Tok::Ident(id) if id == "false" => ExprKind::Bool(false),
             Tok::Ident(id) if id == "null" => ExprKind::Null,
             Tok::Ident(first) => {
-                // A name, a.b.c, maybe called: only Kind(…) is a value of the format.
+                // A name, a.b.c, maybe called: Kind(…), EdgeInsets.all(8), context.pushNamed('Home').
                 let mut name = first;
-                while self.is('.') {
+                while self.is('.') && matches!(self.ahead(1), Tok::Ident(_)) {
                     self.bump();
-                    match self.bump() {
-                        (Tok::Ident(next), _) => { name.push('.'); name.push_str(&next); }
-                        (other, at) => return Err(DslError::at(at, None, format!("expected a name after {name}., found {}", other.describe()))),
+                    if let (Tok::Ident(next), _) = self.bump() {
+                        name.push('.');
+                        name.push_str(&next);
                     }
                 }
+                let types = self.type_args();
                 if self.is('(') {
                     self.bump();
-                    let call = self.call_args(name, pos)?;
-                    if call.name.contains('.') {
-                        self.errors.push(DslError::at(pos, None, format!("{}(…) is a Dart call, not part of the format: widgets are written Kind(…) with named arguments, other values as literals", call.name)));
-                        ExprKind::Invalid
-                    } else {
-                        ExprKind::Call(call)
-                    }
+                    let mut call = self.call_args(name, pos)?;
+                    call.types = types;
+                    ExprKind::Call(call)
                 } else {
-                    let hint = match name.rsplit_once('.') {
-                        Some((_, last)) if last.chars().next().is_some_and(char::is_lowercase) && !name.starts_with("Colors.") => format!(" (maybe '{last}')"),
-                        _ => String::new(),
-                    };
-                    self.errors.push(DslError::at(pos, None, format!(
-                        "{name} is a Dart variable or constant, not part of the format: write the value itself as a literal{hint}")));
-                    ExprKind::Invalid
+                    ExprKind::Name(name)
                 }
             }
             other => {
                 return Err(DslError::at(pos, None, format!("expected {VALUE}, found {}", other.describe())));
             }
         };
-        // Operators after a value: `'a' + b`, `x ?? y`, `a ? b : c`.
-        if let Tok::Punct(c @ ('+' | '*' | '/' | '?' | '|' | '&' | '!' | '%' | '<' | '>' | '=' | '-')) = self.tok() {
-            return Err(DslError::at(self.pos(), None, format!("unexpected `{c}`: expressions aren't part of the format, only literal values")));
-        }
         Ok(Expr { pos, kind })
     }
+}
+
+/// One value of the text alone (the writer checks how a callback it writes reads back: `flutter::show`).
+pub(crate) fn parse_value(text: &str) -> Option<Expr> {
+    let mut p = Parser::new(text).ok()?;
+    let e = p.value().ok()?;
+    (p.errors.is_empty() && *p.tok() == Tok::Eof).then_some(e)
 }
