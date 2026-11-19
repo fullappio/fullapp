@@ -77,18 +77,39 @@ pub fn page_to_dart(project: &Project, page: &Page) -> String {
     for k in ["params", "state"] {
         if let Some(x) = v.get_mut(k) { compact_variables(x); }
     }
+    // The settings a Scaffold says are written as one (`root: Scaffold(appBar: AppBar(…), body: …)`), when the page
+    // reads back the same from it; else under the names of project.json (`app_bar: {…}`), as before.
+    let fields = v.as_object().cloned().unwrap_or_default();
+    let mut rest = fields.clone();
+    let scaffold = flutter::show_scaffold(&mut rest);
+    if !scaffold.is_empty() {
+        let text = page_text(project, page, &rest, scaffold);
+        if page_from_dart(&text, project, Some(page.id)).is_ok_and(|(back, _)| back == *page) {
+            return text;
+        }
+    }
+    page_text(project, page, &fields, vec![])
+}
+
+/// A page's file: its fields (those that differ from a new page's), then its root, in a `Scaffold` with `scaffold`'s
+/// arguments when there are some.
+fn page_text(project: &Project, page: &Page, fields: &serde_json::Map<String, Value>, scaffold: Vec<(String, String)>) -> String {
     let mut args: Vec<(String, Item)> = vec![
         ("id".into(), Item::Value(json!(page.id))),
         ("name".into(), Item::Value(json!(page.name))),
         ("route".into(), Item::Value(json!(page.route))),
     ];
-    for (k, x) in v.as_object().into_iter().flatten() {
+    for (k, x) in fields {
         if !["id", "name", "route"].contains(&k.as_str()) {
             args.push((k.clone(), Item::Value(x.clone())));
         }
     }
     // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
-    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root_dart(&page.root))));
+    let root = crate::ai_builder::compact_page_root_dart(&page.root);
+    args.push(("root".into(), match scaffold.is_empty() {
+        true => Item::Widget(root),
+        false => Item::Scaffold(scaffold, root),
+    }));
     file(project, "page", &page.name, "Page", args)
 }
 
@@ -117,6 +138,8 @@ enum Item {
     Value(Value),
     /// A widget's JSON as `compact_node` gives it.
     Widget(Value),
+    /// A page's `Scaffold(…)`: its arguments as Dart code, then its body (the page's root).
+    Scaffold(Vec<(String, String)>, Value),
 }
 
 /// A component's own fields kept in its root's inspector, and the argument of `Component(…)` each is written as.
@@ -167,6 +190,14 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &P
         let text = match item {
             Item::Value(v) => value(v, level + 1, lead),
             Item::Widget(w) => widget(w, level + 1, lead, project, k == "root" && name == "Page"),
+            Item::Scaffold(settings, body) => {
+                let mut out = "Scaffold(\n".to_string();
+                for (a, code) in settings {
+                    out.push_str(&format!("{}{a}: {},\n", pad(level + 2), code.replace('\n', &format!("\n{}", pad(level + 2)))));
+                }
+                out.push_str(&format!("{}body: {},\n", pad(level + 2), widget(body, level + 2, (level + 2) * 2 + 6, project, true)));
+                out + &pad(level + 1) + ")"
+            }
         };
         out.push_str(&format!("{}{k}: {text},\n", pad(level + 1)));
     }

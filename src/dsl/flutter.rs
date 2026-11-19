@@ -298,16 +298,37 @@ impl<'a> Lower<'a> {
         for a in std::mem::take(&mut c.args) {
             match a.name.as_str() {
                 "body" => body = Some(a.value),
-                "appBar" => match a.value.kind {
-                    ExprKind::Call(bar) if bar.name == "AppBar" => {
-                        let (m, actions) = self.app_bar(bar);
-                        if let Some(m) = m {
-                            settings.push(Arg { name: "app_bar".into(), pos: a.pos, value: m });
+                "appBar" => {
+                    // PreferredSize(preferredSize: Size.fromHeight(h), child: AppBar(…)): the bar's own height.
+                    let (bar, height) = match a.value.kind {
+                        ExprKind::Call(ps) if ps.name == "PreferredSize" => {
+                            let height = match ps.arg("preferredSize").map(|e| &e.kind) {
+                                Some(ExprKind::Call(size)) if size.name == "Size.fromHeight" || (size.name == "fromHeight" && size.target.as_ref().is_some_and(|t| matches!(&t.kind, ExprKind::Name(n) if n == "Size"))) => size.positional.first().and_then(num_of),
+                                _ => None,
+                            };
+                            match (ps.args.into_iter().find(|x| x.name == "child").map(|x| x.value.kind), height) {
+                                (Some(ExprKind::Call(bar)), Some(h)) if bar.name == "AppBar" => (Some(bar), Some(h)),
+                                _ => (None, None),
+                            }
                         }
-                        bar_actions = actions;
+                        ExprKind::Call(bar) if bar.name == "AppBar" => (Some(bar), None),
+                        _ => (None, None),
+                    };
+                    match bar {
+                        Some(bar) => {
+                            let (m, actions) = self.app_bar(bar);
+                            if let Some(mut m) = m {
+                                if let (Some(h), ExprKind::Map(entries)) = (height, &mut m.kind) {
+                                    entries.retain(|(k, _, _)| k != "appbar_height");
+                                    entries.push(("appbar_height".into(), a.pos, num(a.pos, h)));
+                                }
+                                settings.push(Arg { name: "app_bar".into(), pos: a.pos, value: m });
+                            }
+                            bar_actions = actions;
+                        }
+                        None => self.error(a.value.pos, "appBar: the page's app bar is AppBar(title: Text('…'), backgroundColor: …, centerTitle: …), or PreferredSize(preferredSize: Size.fromHeight(56), child: AppBar(…))"),
                     }
-                    _ => self.error(a.value.pos, "appBar: the page's app bar is AppBar(title: Text('…'), backgroundColor: …, centerTitle: …)"),
-                },
+                }
                 "backgroundColor" => {
                     if let Some(c) = self.color_value(&a.value) {
                         settings.push(Arg { name: "background".into(), pos: a.pos, value: stored_color(a.value.pos, &c) });
@@ -486,6 +507,16 @@ impl<'a> Lower<'a> {
                     }
                     None => ok = false,
                 },
+                // iconTheme: IconThemeData(color: …): the colour of the bar's buttons (its back arrow).
+                "iconTheme" => match &a.value.kind {
+                    ExprKind::Call(t) if t.name == "IconThemeData" && t.args.iter().all(|x| x.name == "color") && t.arg("color").is_some() => {
+                        match self.color_value(t.arg("color").expect("given")) {
+                            Some(c) => v["button_color"] = color_json(&c),
+                            None => ok = false,
+                        }
+                    }
+                    _ => self.error(a.value.pos, "iconTheme is IconThemeData(color: …): the colour of the bar's buttons"),
+                },
                 "centerTitle" => match a.value.kind {
                     ExprKind::Bool(b) => v["center_title"] = json!(b),
                     _ => self.error(a.value.pos, "centerTitle is true or false"),
@@ -527,7 +558,7 @@ impl<'a> Lower<'a> {
                 },
                 "key" => {}
                 other => {
-                    self.error(a.pos, format!("AppBar: {other} isn't a setting of the page's app bar (it has title, backgroundColor, foregroundColor, centerTitle, elevation, toolbarHeight, automaticallyImplyLeading)"));
+                    self.error(a.pos, format!("AppBar: {other} isn't a setting of the page's app bar (it has title, backgroundColor, foregroundColor, iconTheme, centerTitle, elevation, toolbarHeight, automaticallyImplyLeading)"));
                     ok = false;
                 }
             }
@@ -3330,6 +3361,119 @@ pub(crate) fn show_args(kind_name: &str, args: &mut Vec<(String, Value)>, projec
             }
         }
     }
+}
+
+/// A colour of a page's settings as the files write one: `{'Theme': 'Primary'}` → `'Primary'`, `{'Custom': [r, g, b,
+/// a]}` → `Color(0xAARRGGBB)`, `'None'` → `null` (read back by `color_value` and `color_json`).
+fn color_ref_code(v: &Value) -> Option<String> {
+    if let Some(t) = v.get("Theme").and_then(|t| t.as_str()) {
+        return Some(super::string(t));
+    }
+    if let Some(c) = v.get("Custom").and_then(|c| c.as_array()) {
+        let n: Vec<u64> = c.iter().map(|x| x.as_u64().filter(|x| *x < 256)).collect::<Option<_>>()?;
+        let [r, g, b, a] = n.as_slice() else { return None };
+        return Some(format!("Color(0x{a:02X}{r:02X}{g:02X}{b:02X})"));
+    }
+    (v.as_str() == Some("None")).then(|| "null".into())
+}
+
+/// `Theme.of(context).textTheme.titleLarge` for the theme text style 'Title Large'.
+fn text_theme_code(style: &str) -> Option<String> {
+    let mut words = style.split(' ');
+    let (n, size) = (words.next()?, words.next()?);
+    let member = format!("textTheme.{}{size}", n.to_lowercase());
+    (words.next().is_none() && theme_text_style(&member).as_deref() == Some(style)).then(|| format!("Theme.of(context).{member}"))
+}
+
+/// The page's app bar (its stored map) as `AppBar(…)`: only what differs from the app bar Flutter gives a page that
+/// can go back, as `Lower::app_bar` reads it. None when the map holds what an AppBar can't say (the bar's own height).
+fn app_bar_code(bar: &Value) -> Option<String> {
+    let mut read = serde_json::to_value(crate::model::AppBar::default()).ok()?;
+    read["back_button"] = json!(true);
+    let o = bar.as_object()?;
+    if o.keys().any(|k| read.get(k).is_none()) {
+        return None;
+    }
+    let get = |k: &str| o.get(k).unwrap_or(&read[k]).clone();
+    let differs = |k: &str| get(k) != read[k];
+    let height = match differs("appbar_height") {
+        true => Some(number_text(get("appbar_height").as_f64()?)),
+        false => None,
+    };
+    let mut style = vec![];
+    if differs("title_style") {
+        style.push(get("title_style").as_str().and_then(text_theme_code)?);
+    }
+    let mut args = vec![];
+    let (text, button) = (get("text_color"), get("button_color"));
+    if differs("text_color") || differs("button_color") {
+        if text == button {
+            args.push(format!("foregroundColor: {}", color_ref_code(&text)?));
+        } else {
+            if differs("text_color") {
+                style.push(format!("TextStyle(color: {})", color_ref_code(&text)?));
+            }
+            if differs("button_color") {
+                args.push(format!("iconTheme: IconThemeData(color: {})", color_ref_code(&button)?));
+            }
+        }
+    }
+    let title = super::string(get("title").as_str()?);
+    let title = match style.as_slice() {
+        [] => format!("Text({title})"),
+        [one] => format!("Text({title}, style: {one})"),
+        [theme, color] => format!("Text({title}, style: {theme}.copyWith(color: {}))", color.strip_prefix("TextStyle(color: ")?.strip_suffix(')')?),
+        _ => return None,
+    };
+    args.insert(0, format!("title: {title}"));
+    if differs("fill") {
+        args.push(format!("backgroundColor: {}", color_ref_code(&get("fill"))?));
+    }
+    if differs("center_title") {
+        args.push(format!("centerTitle: {}", get("center_title")));
+    }
+    if differs("elevation") {
+        args.push(format!("elevation: {}", number_text(get("elevation").as_f64()?)));
+    }
+    if differs("toolbar_height") {
+        args.push(format!("toolbarHeight: {}", number_text(get("toolbar_height").as_f64()?)));
+    }
+    if differs("back_button") {
+        args.push(format!("automaticallyImplyLeading: {}", get("back_button")));
+    }
+    let one = format!("AppBar({})", args.join(", "));
+    let bar = match one.len() < 80 {
+        true => one,
+        false => format!("AppBar(\n{}\n)", args.iter().map(|a| format!("  {a},")).collect::<Vec<_>>().join("\n")),
+    };
+    Some(match height {
+        Some(h) => format!("PreferredSize(\n  preferredSize: Size.fromHeight({h}),\n  child: {},\n)", bar.replace('\n', "\n  ")),
+        None => bar,
+    })
+}
+
+/// The page's settings a `Scaffold(…)` says (`appBar`, `backgroundColor`, `floatingActionButton`,
+/// `resizeToAvoidBottomInset`), taken out of `fields` (the page's fields that differ from a new page's): the
+/// arguments of the Scaffold, its body aside. Those it can't say stay in `fields` (written `app_bar: {…}`).
+pub(crate) fn show_scaffold(fields: &mut serde_json::Map<String, Value>) -> Vec<(String, String)> {
+    let mut out = vec![];
+    if let Some(code) = fields.get("app_bar").filter(|b| b.is_object()).and_then(app_bar_code) {
+        fields.remove("app_bar");
+        out.push(("appBar".into(), code));
+    }
+    if let Some(code) = fields.get("background").and_then(color_ref_code) {
+        fields.remove("background");
+        out.push(("backgroundColor".into(), code));
+    }
+    if let Some(icon) = fields.get("fab").and_then(|f| f.as_str()).filter(|i| is_ident(i) && i.starts_with(|c: char| c.is_ascii_lowercase())) {
+        out.push(("floatingActionButton".into(), format!("FloatingActionButton(onPressed: () {{}}, child: Icon(Icons.{icon}))")));
+        fields.remove("fab");
+    }
+    if fields.get("disable_resize_to_avoid_bottom_inset") == Some(&json!(true)) {
+        fields.remove("disable_resize_to_avoid_bottom_inset");
+        out.push(("resizeToAvoidBottomInset".into(), "false".into()));
+    }
+    out
 }
 
 /// A widget's flows as callbacks (`onTap: () => context.pushNamed('Home')`), when each reads back as the same flow;
