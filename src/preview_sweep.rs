@@ -166,7 +166,7 @@ fn a_text_passed_to_a_component_shows_in_the_display_language() {
     let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
     assert!(shown.iter().any(|t| t == "Bonjour"), "{shown:?}");
     let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
-    assert!(code.contains("CardWidget(title: FFLocalizations.of(context).getText("), "{code}");
+    assert!(code.contains("CardWidget(title: AppLocalizations.of(context).getText("), "{code}");
 }
 
 /// Un projet traduit (VocoStar) : les widgets que le canevas lit dans leur code (DropDown, RadioButton…) recevaient

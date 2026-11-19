@@ -1742,7 +1742,7 @@ mod tests {
             });
         }
         assert_eq!(flows.len(), 1);
-        let code: String = crate::codegen::all_files(&p).into_iter().filter(|f| f.path.ends_with("_widget.dart")).map(|f| f.text).collect();
+        let code: String = crate::codegen::all_files(&p).into_iter().filter(|f| f.path.starts_with("lib/pages/") || f.path.starts_with("lib/components/")).map(|f| f.text).collect();
         for name in ["paymentId1", "paymentId2", "interstitialAdSuccess1", "interstitialAdSuccess2"] {
             assert!(code.contains(&format!("{name} ")), "{name}");
         }
@@ -1824,7 +1824,7 @@ mod tests {
     fn group_chat_actions_call_ffchatmanager_with_the_originals_checks() {
         let p = sample_project();
         let chat = actions_of(&p, 9306);
-        assert_eq!(lines(&chat[0], &p), "final groupChat = await ChatManager.instance.createChat(documentReferences(selectedUsers));\nFFChatManager.instance.currentChat = groupChat;\nif (ChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }");
+        assert_eq!(lines(&chat[0], &p), "final groupChat = await ChatManager.instance.createChat(documentReferences(selectedUsers));\nChatManager.instance.currentChat = groupChat;\nif (ChatManager.instance.currentChat != null) { context.pushNamed(ChatRoom.routeName); }");
         let mut no_chat_page = p.clone();
         no_chat_page.pages.retain(|page| page.id != 9600);
         let Action::Do(create) = chat[0].clone() else { panic!() };
@@ -1832,7 +1832,7 @@ mod tests {
         assert_eq!(lines(&chat[1], &p), "await ChatManager.instance.addGroupMembers(groupChat, documentReferences(selectedUsers));");
         assert_eq!(lines(&chat[2], &p), "await ChatManager.instance.removeGroupMembers(groupChat!, documentReferences(selectedUsers.first));");
         let files = crate::codegen::all_files(&p);
-        assert!(files.iter().any(|f| f.path == "lib/core/chat/flutter_flow_chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
+        assert!(files.iter().any(|f| f.path == "lib/core/chat/chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
         assert!(files.iter().any(|f| f.path == "lib/auth/auth_util.dart" && f.text.contains("collection('users')")));
         let mut q = p.clone();
         q.collections.retain(|c| c.name != "chats");

@@ -1191,7 +1191,7 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         let page = &files
             .iter()
-            .find(|f| f.path.contains("home_page_widget.dart"))
+            .find(|f| f.path.contains("home_page.dart"))
             .unwrap()
             .text;
         assert!(page.contains("functions.greeting('Ada')"));

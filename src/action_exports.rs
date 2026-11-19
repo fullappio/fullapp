@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
         assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
         assert!(code("simple_search").starts_with("final searchResults = TextSearch(AppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
-        assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);\n}");
+        assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePage.routeName);\n}");
         let files = crate::codegen::all_files(&p);
         let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();
         assert!(backend.text.contains("class ItemsRecord {") && backend.text.contains("Map<String, dynamic> createItemsRecordData({"));

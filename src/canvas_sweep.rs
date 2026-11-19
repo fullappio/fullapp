@@ -632,40 +632,41 @@ fn an_expandable_draws_its_chevron() {
 }
 
 /// Le vrai VocoStar (réimporté depuis l'archive de FlutterFlow) s'exportait « ok » mais l'app ne compilait pas : un
-/// entier passé à un paramètre texte d'un composant (`textRight: FFAppState().userCredits`), une visibilité liée à un
+/// entier passé à un paramètre texte d'un composant (`textRight: AppState().userCredits`), une visibilité liée à un
 /// paramètre Booléen du composant écrite `if (job)`, et `google_sign_in: any` (la 7, sans `GoogleSignIn(...)`).
 #[test]
 fn the_real_vocostar_exports_dart_that_compiles() {
     let project = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
     let files = crate::codegen::all_files(&project);
     let file = |end: &str| files.iter().find(|f| f.path.ends_with(end)).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{end}"));
-    assert!(file("settings_user_widget.dart").contains("textRight: (FFAppState().userCredits).toString()"));
-    assert!(file("card_clone_list_widget.dart").contains("if ((widget.job ?? false))"));
+    assert!(file("settings_user.dart").contains("textRight: (userCredits).toString()"));
+    assert!(file("card_clone_list.dart").contains("if ((widget.job ?? false))"));
     assert!(file("pubspec.yaml").contains("google_sign_in: ^6.2.1"));
     // Icons passed to a component by name: a table of those the project passes (a gear on every row before).
-    let rows = file("button_settings_widget.dart");
-    assert!(rows.contains("'fas:language:f1ab': FontAwesomeIcons.language") && rows.contains("[(widget.firstIcon ?? '')] ?? Icons.settings_sharp"), "{rows}");
+    let rows = file("button_settings.dart");
+    assert!(rows.contains("'fas:language:f1ab': FontAwesomeIcons.language") && rows.contains("[(firstIcon ?? '')] ?? Icons.settings_sharp"), "{rows}");
     // The project's icon font declared, its Lottie files read at their exported path.
     let pubspec = file("pubspec.yaml");
     assert!(pubspec.contains("  fonts:\n    - family: \"MyFlutterApp\"\n      fonts:\n        - asset: assets/files/my_flutter_app_"), "{pubspec}");
-    assert!(file("onboard05_widget.dart").contains("Lottie.asset('assets/files/"));
+    assert!(file("onboard05.dart").contains("Lottie.asset('assets/files/"));
     assert!(!files.iter().any(|f| f.text.contains("Lottie.asset('vocostar.media/")));
     // Expanded only in a Row / Column / Flex, and outside an animation (« Incorrect use of ParentDataWidget »).
-    let support = file("settings_support_widget.dart");
-    let onboard = file("onboard05_widget.dart");
-    let animated_inside = |code: &str| code.lines().collect::<Vec<_>>().windows(2).any(|w| w[0].contains("FFAnimatedWidget(") && w[1].trim_start().starts_with("Expanded("));
+    let support = file("settings_support.dart");
+    let onboard = file("onboard05.dart");
+    let animated_inside = |code: &str| code.lines().collect::<Vec<_>>().windows(2).any(|w| w[0].contains("FullAnimatedWidget(") && w[1].trim_start().starts_with("Expanded("));
     assert!(!animated_inside(&onboard), "{onboard}");
     // The FAQ headers in their own style: Display Small, 16, Secondary Text, w400, 10 above and below.
-    assert!(support.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(FFLocalizations.of(context).getText('txt_051c6946dbac44cf', fallback: 'How do I cancel my subscription ?', variables: {}), style: FlutterFlowTheme.of(context).displaySmall.override("), "{support}");
+    assert!(support.contains("Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text(AppLocalizations.of(context)!.howDoICancel, style: context.appTextStyles.displaySmall.override("), "{support}");
     assert!(support.contains("fontSize: 16.0") && support.contains("fontWeight: FontWeight.w400"));
     // Its 7 languages, the texts translated (« Débloquez… » in French for the paywall), Set App Language on each row of the
     // language page, the icons passed by name left untranslated.
     let arb = |code: &str| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&file(&format!("l10n/app_{code}.arb"))).unwrap();
-    let key = crate::localization::key("Unlock premium features and exclusive content");
+    let texts = crate::localization::standard_names(&project);
+    let key = texts[&crate::localization::key("Unlock premium features and exclusive content")].clone();
     assert_eq!(arb("fr")[&key], "Débloquez des fonctionnalités premium et du contenu exclusif");
     assert_eq!(arb("ko")[&key], "프리미엄 기능과 독점 콘텐츠를 이용하세요.");
     for code in ["en", "es", "pt", "de", "ja"] { assert!(arb(code).contains_key(&key), "{code}"); }
-    let languages = file("settings_language_widget.dart");
+    let languages = file("settings_language.dart");
     for code in ["en", "fr", "es", "pt", "de", "ja", "ko"] { assert!(languages.contains(&format!("await setAppLanguage(context, '{code}');")), "{code}\n{languages}"); }
     assert!(!arb("en").values().any(|v| v == "fas:language:f1ab"));
 }
@@ -687,7 +688,7 @@ fn expanded_is_written_only_in_a_flex_and_outermost() {
     let before = |i: usize, n: usize| lines[i.saturating_sub(n)..i].join("\n");
     assert!(!before(text_at("'in list'"), 3).contains("Expanded("), "{code}");
     let column = before(text_at("'in column'"), 6);
-    let (expanded, animated) = (column.find("Expanded(").expect("Expanded"), column.find("FFAnimatedWidget(").expect("animation"));
+    let (expanded, animated) = (column.find("Expanded(").expect("Expanded"), column.find("FullAnimatedWidget(").expect("animation"));
     assert!(expanded < animated, "{column}");
 }
 
@@ -745,5 +746,5 @@ fn the_exact_canvas_shows_what_the_app_shows() {
 fn a_floating_nav_bar_exports_its_margin() {
     let project = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
     let main = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/main.dart").unwrap().text;
-    assert!(main.contains("margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),"), "{main}");
+    assert!(main.contains("margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),"), "{main}");
 }

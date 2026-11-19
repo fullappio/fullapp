@@ -217,7 +217,11 @@ mod tests {
     fn snapshots_are_saved_compact_and_older_ones_still_read() {
         let dir = std::env::temp_dir().join(format!("fullapp-history-format-{}-{}", std::process::id(), new_id()));
         let path = dir.join("project.json");
-        let p = crate::codegen::kitchen_sink();
+        let mut p = crate::codegen::kitchen_sink();
+        // A Barcode of an older file without a value of its own keeps the older default (format 7): each has its own here.
+        for page in &mut p.pages {
+            page.root.walk_mut(&mut |n| if n.kind == crate::model::Kind::Barcode { n.props.spec.entry("value".into()).or_insert_with(|| "https://fullapp.dev".into()); });
+        }
         capture(&path, &p, "Compact", false).unwrap();
         let file = std::fs::read_dir(directory(&path)).unwrap().flatten().next().unwrap().path();
         let text = std::fs::read_to_string(&file).unwrap();

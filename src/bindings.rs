@@ -542,7 +542,7 @@ mod tests {
         let restored: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert_eq!(restored.pages[0].root.children[0].props.bindings, app.selected_node().unwrap().props.bindings);
         let dart = crate::codegen::page_file(&restored, &restored.pages[0]).text;
-        assert!(dart.contains("text: AppState().buttonCaption"), "{dart}");
+        assert!(dart.contains("child: Text(AppState().buttonCaption"), "{dart}");
         click(&ctx, &mut app, size, "×");
         assert!(app.selected_node().unwrap().props.bindings.is_empty());
     }
@@ -581,8 +581,8 @@ mod tests {
             button.props.bindings.insert(key.into(), bind(source, name));
         }
         project.pages[0].root.children.push(button);
-        let dart = crate::codegen::page_file(&project, &project.pages[0]).text;
-        for expected in ["this.caption", "final String? caption", "widget.caption ?? 'Default caption'", "width: (AppState().buttonWidth).toDouble()", "color: AppState().tint", "AppState().shown"] { assert!(dart.contains(expected), "Missing {expected}: {dart}"); }
+        let dart = crate::codegen::widgets_page_file(&project, &project.pages[0]).text;
+        for expected in ["this.caption", "final String? caption", "widget.caption ?? 'Default caption'", "SizedBox(width: (AppState().buttonWidth).toDouble()", "backgroundColor: AppState().tint", "AppState().shown"] { assert!(dart.contains(expected), "Missing {expected}: {dart}"); }
         // Layout widgets have no native width parameter; the binding must still
         // reach Flutter through the common size wrapper.
         project.pages[0].root.props.bindings.insert("width".into(), bind(Source::AppState, "buttonWidth"));

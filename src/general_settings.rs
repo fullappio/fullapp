@@ -1804,13 +1804,13 @@ mod nav_bar_component_tests {
         assert!(nav_bar_contract(&component).is_empty());
         assert_eq!(component.name, "NavBar");
         assert!(nav_bar_component(&p).is_some());
-        let code = crate::codegen::component_file(&p, &component).text;
+        let code = crate::codegen::widgets_component_file(&p, &component).text;
         assert!(code.contains("final Future Function(int index)? onItemTapped;"), "{code}");
         assert!(code.contains("await widget.onItemTapped?.call(0);"), "{code}");
         assert!(code.contains("await widget.onItemTapped?.call(1);"), "{code}");
         assert!(code.contains("widget.selectedIndex"), "{code}");
         let main = crate::codegen::main_file(&p).text;
-        assert!(main.contains("NavBarWidget(selectedIndex: tabs.keys.toList().indexOf(_currentPageName), onItemTapped: (i) async"), "{main}");
+        assert!(main.contains("NavBar(selectedIndex: tabs.keys.toList().indexOf(_currentPageName), onItemTapped: (i) async"), "{main}");
         assert!(main.contains("if (i < 0 || i >= tabs.length) return;"));
         // Outside a component Execute Callback has nothing to call.
         let call = crate::actions::new_call(crate::actions::def("execute_callback").unwrap());

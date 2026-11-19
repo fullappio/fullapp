@@ -1482,7 +1482,7 @@ mod tests {
         assert!(code.contains(custom));
         assert!(code.contains("const String launchLabel = 'Custom launch';"));
         assert!(code.contains("import 'package:flutter/material.dart';"));
-        assert!(code.contains("class MyApp extends StatefulWidget"));
+        assert!(code.contains("class MyApp extends StatelessWidget"));
         assert_eq!(code.matches("main() async {").count(),1);
         assert!(!code.contains("await startup_actions."));
         assert!(errors_for(&loaded,MAIN,&loaded_settings).is_empty());

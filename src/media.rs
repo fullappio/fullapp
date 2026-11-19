@@ -1210,7 +1210,7 @@ mod tests {
         let yaml = std::fs::read_to_string(export_dir.join("pubspec.yaml")).unwrap();
         assert!(yaml.contains(&export_path(&first)) && yaml.contains(&export_path(&second)));
         let page =
-            std::fs::read_to_string(export_dir.join("lib/pages/home_page/home_page_widget.dart"))
+            std::fs::read_to_string(export_dir.join("lib/pages/home_page/home_page.dart"))
                 .unwrap();
         assert!(page.contains("Image.asset(") && page.contains("fit: BoxFit.contain"));
         assert!(page.contains("Image.network('https://example.com/a.jpg?x=1&y=2'"));

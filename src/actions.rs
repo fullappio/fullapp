@@ -3558,23 +3558,24 @@ mod tests {
         let p = list_operations_project();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         for line in [
-            "AppState().items = AppState().items.toList()..add(AppState().newItem);",
-            "AppState().items = AppState().items.toList()..remove('Milk');",
-            "AppState().items = AppState().items.toList()..removeAt(0);",
-            "AppState().items = AppState().items.toList()..insert(AppState().position, 'Jam ${AppState().newItem}');",
-            "AppState().items = AppState().items.toList()..[1] = 'Butter';",
-            "AppState().items = [];",
-            "AppState().ids = AppState().ids.toList()..add(AppState().position);",
-            "AppState().ids = AppState().ids.toList()..remove(7);",
-            "AppState().ids = AppState().ids.toList()..insert(AppState().position, 7);",
-            "AppState().ids = AppState().ids.toList()..[1] = 7;",
-            "AppState().ids = [];",
-            "AppState().ids = AppState().ids.toList()..removeAt(reorderableOldIndex);",
-            "AppState().ids = AppState().ids.toList()..insert(reorderableNewIndex, AppState().position);",
+            "appState.items = appState.items.toList()..add(appState.newItem);",
+            "appState.items = appState.items.toList()..remove('Milk');",
+            "appState.items = appState.items.toList()..removeAt(0);",
+            "appState.items = appState.items.toList()..insert(appState.position, 'Jam ${appState.newItem}');",
+            "appState.items = appState.items.toList()..[1] = 'Butter';",
+            "appState.items = [];",
+            "appState.ids = appState.ids.toList()..add(appState.position);",
+            "appState.ids = appState.ids.toList()..remove(7);",
+            "appState.ids = appState.ids.toList()..insert(appState.position, 7);",
+            "appState.ids = appState.ids.toList()..[1] = 7;",
+            "appState.ids = [];",
+            "appState.ids = appState.ids.toList()..removeAt(reorderableOldIndex);",
+            "appState.ids = appState.ids.toList()..insert(reorderableNewIndex, appState.position);",
         ] {
             assert!(code.contains(line), "missing {line}\n{code}");
         }
-        assert_eq!(code.matches("safeSetState(() {});").count() >= 15, true);
+        // The page is rebuilt by the values it selects (lot 4i): no `safeSetState(() {})` after an update.
+        assert_eq!(code.matches("safeSetState(() {});").count(), 0);
         // No problem in the project made of them.
         let issues: Vec<String> = p.pages[0].root.children.iter().flat_map(|n| &n.flows).flat_map(|f| &f.actions).flat_map(|a| problems(a, &p)).collect();
         assert!(issues.is_empty(), "{issues:?}");

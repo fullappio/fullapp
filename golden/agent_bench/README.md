@@ -90,9 +90,21 @@ golden/agent_bench/run.py --bin <scratch>/bin/fullapp --out <scratch>/bench [--o
 | 22 | tasks | Le bouton « Mark one done » enregistre le texte du champ de saisie dans une variable d'état `lastNote` (à créer), et ne fait rien si le champ est vide. |
 | 23 | travel_app | Fais apparaître la page d'accueil en fondu (800 ms) et ajoute en haut une icône qui tourne en boucle. |
 | 24 | medica | Sur la page des médecins, renomme le bouton « Consulter le profil » de la première carte en « Voir le profil ». |
+| 25 | tiny | Crée une page « Profil » : une photo ronde, le nom en grand, l'e-mail en gris dessous et un bouton « Modifier le profil ». |
+| 26 | travel_app | Crée une page « Réservation » : la destination, la date de départ, la date de retour, le nombre de voyageurs et un bouton « Réserver » qui affiche « Réservation envoyée » en bas de l'écran. |
+| 27 | tasks | Crée une page « Statistiques » : trois cartes côte à côte (faites, en cours, en retard), chacune avec un nombre et un libellé, et une barre de progression dessous. |
+| 28 | rendez_vous | Crée une page « Contact » : l'adresse du cabinet, un bouton « Appeler » qui appelle le +33 1 23 45 67 89 et un bouton « Itinéraire » qui ouvre https://maps.google.com/?q=Paris. |
+| 29 | medica | Crée une page « FAQ » avec cinq questions qui se déplient chacune pour montrer sa réponse. |
+| 30 | ai_small | Crée une page d'accueil en trois écrans qu'on fait défiler (titre, texte et image sur chacun), avec des points qui montrent l'écran courant et un bouton « Commencer » qui mène à la page d'accueil. |
+| 31 | vocostar | Crée une page « Abonnement » : trois offres (mensuelle, annuelle, à vie) dans des cartes avec leur prix, l'annuelle mise en avant, et un bouton « S'abonner » sur chacune. |
+| 32 | tiny | Crée une page « Paramètres » : une liste avec Notifications (interrupteur), Langue (liste déroulante français / anglais), Mode sombre (interrupteur), puis un bouton « Se déconnecter » rouge. |
 
 Les demandes 14, 15, 17 et 24 portent sur les gros projets : elles mesurent ce qui se passe quand la page ne tient
 pas dans le contexte de l'agent (voir les tailles de `get_page` dans PLAN_MIGRATION.md, « Mesures de départ »).
+
+Demandes 25 à 32 (phase 6 de PLAN_CODE_PROPRE.md) : chacune crée une page neuve de zéro, là où l'agent écrit lui-même
+du Flutter au lieu de reprendre la forme d'une page existante (la phase 0 bis notait que les 24 premières ne
+départageaient plus le nombre d'essais).
 
 Demandes 21 à 24 (ajoutées après le deuxième passage, pour les causes qu'il a laissées) : 21 et 22 lisent la valeur
 d'un widget dans une action (`{{widget:…}}`, dans un texte et dans une condition), 23 le format des animations et

@@ -2180,7 +2180,7 @@ mod tests {
         assert_eq!(report.actions, 1);
         // Exported: the list from the expression, the item's field, the translated text passed to the card, the language.
         let code = crate::codegen::page_file(&project, page).text;
-        for part in ["List<Widget>.generate(", "boardItem['title']", "FFLocalizations.of(context).getText(", "setAppLanguage(context, 'ko')", ".where((e) =>"] {
+        for part in ["List<Widget>.generate(", "boardItem['title']", "AppLocalizations.of(context).getText(", "setAppLanguage(context, 'ko')", ".where((e) =>"] {
             assert!(code.contains(part), "{part}\n{code}");
         }
     }
@@ -2205,7 +2205,7 @@ mod tests {
         assert_eq!(menu.props.options(), &vec!["en".to_string(), "fr".into()]);
         assert_eq!((menu.props.spec["option_labels"].as_str(), menu.props.spec["option_label_list"].as_str(), menu.props.spec["search_hint"].as_str()), ("true", "English\nFrench", "Find..."));
         let code = crate::codegen::page_file(&project, &project.pages[0]).text;
-        assert!(code.contains("options: ['en', 'fr']") && code.contains("optionLabels: [FFLocalizations.of(context).getText("), "{code}");
+        assert!(code.contains("DropdownMenuItem(value: 'en', child: Text(AppLocalizations.of(context).getText(") && code.contains("DropdownMenuItem(value: 'fr', child: Text("), "{code}");
         let french = crate::localization::sources(&project).into_iter().find(|s| s.text == "French").unwrap();
         assert_eq!(crate::localization::translation(&project, &french, "fr"), "Français");
     }

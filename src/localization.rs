@@ -703,7 +703,8 @@ mod tests {
         let both = super::sources(&p).into_iter().find(|s|s.text==unknown.text).unwrap();
         assert_eq!(undefined_variables(&p,&both),["bookingCode"]);
         let files = export_files(&p);
-        assert!(files.iter().find(|f|f.path.ends_with("app_fr.arb")).unwrap().text.contains("Bonjour {{ name }}"));
+        let fr = &files.iter().find(|f|f.path.ends_with("app_fr.arb")).unwrap().text;
+        assert!(fr.contains("Bonjour {name}"), "{fr}");
         // Reproducible Flutter fixture: broken saved translation, valid variable text and language switching.
         let mut runtime = crate::translation_editor::review_project();
         runtime.package_name = "translation_review".into();
@@ -748,7 +749,8 @@ mod tests {
         let exported = super::export_files(&p);
         let arb = exported.iter().find(|f| f.path.ends_with("app_fr_CA.arb")).unwrap();
         let values: serde_json::Value = serde_json::from_str(&arb.text).unwrap();
-        assert_eq!(values[&source.key], "Texte enregistré");
+        // Each text under its name (lot 4d).
+        assert_eq!(values[&super::standard_names(&p)[&source.key]], "Texte enregistré");
         assert_eq!(values["@@locale"], "fr_CA");
         // Updating through either spelling replaces the same saved translation.
         super::set_translation(&mut p, &source.key, "fr_CA", "Nouveau texte".into());

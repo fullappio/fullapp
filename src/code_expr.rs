@@ -502,8 +502,8 @@ mod tests {
         use crate::model::{Action, VarType};
         let (mut p, list_id) = reorder_project();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("AppState().tasks = AppState().tasks.toList()..insert(reorderableNewIndex, AppState().tasks[reorderableOldIndex]);"), "{code}");
-        assert!(code.contains("AppState().tasks = AppState().tasks.toList()..removeAt(((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1)));"), "{code}");
+        assert!(code.contains("appState.tasks = appState.tasks.toList()..insert(reorderableNewIndex, appState.tasks[reorderableOldIndex]);"), "{code}");
+        assert!(code.contains("appState.tasks = appState.tasks.toList()..removeAt(((reorderableOldIndex < reorderableNewIndex) ? reorderableOldIndex : (reorderableOldIndex + 1)));"), "{code}");
         assert!(crate::diagnostics::of_project(&p).iter().all(|d| !d.message.contains("code expression")));
         // The preview: each action's value and index resolved with the variables, then the list operation.
         let moved = |old: usize, new: usize| {

@@ -464,7 +464,9 @@ mod tests {
         project.app_state.push(values);
         let shared = crate::codegen::app_state_file(&project).text;
         assert!(shared.contains("List<int> _counts = [1, 2, 3]"));
-        assert!(shared.contains("prefs.setString('ff_counts', jsonEncode("));
+        assert!(shared.contains("prefs.setString('counts', jsonEncode("));
+        // The key of the apps exported before (`ff_counts`) is read when the new one is absent.
+        assert!(shared.contains("prefs.get('counts') ?? prefs.get('ff_counts')"), "{shared}");
         assert!(shared.contains("(value as List).map((item) => (item as num).toInt()).toList()"));
         project
             .app_state
@@ -477,8 +479,8 @@ mod tests {
             .insert("state.secure_persisted".into(), "true".into());
         let secure = crate::codegen::app_state_file(&project).text;
         assert!(secure.contains("FlutterSecureStorage"));
-        assert!(secure.contains("_persistSecure('ff_counts', jsonEncode("));
-        assert!(secure.contains("await _secureStorage.read(key: 'ff_counts')"));
+        assert!(secure.contains("_persistSecure('counts', jsonEncode("));
+        assert!(secure.contains("await _secureStorage.read(key: 'counts') ?? await _secureStorage.read(key: 'ff_counts')"));
         assert!(!secure.contains("prefs.setString("));
         assert!(crate::codegen::pubspec(&project)
             .text

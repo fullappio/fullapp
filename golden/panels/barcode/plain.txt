@@ -152,7 +152,7 @@ text 1454 1146 969aa1ff "\u{e06d}"
 text 1149 1179.5 e6e7eaff "Barcode Value"
 text 1240.3 1179.5 dd976dff "\u{e986}"
 rect 1149 1205 328 30 fill 16191dff stroke 1 333c43ff
-text 1153 1212 e6e7eaff "https://flutterflow.io/"
+text 1153 1212 e6e7eaff "https://fullapp.dev"
 text 1149 1245.5 e6e7eaff "Width"
 text 1195.4 1245.5 dd976dff "\u{e986}"
 rect 1257 1241 52 21 fill 1e2024ff stroke 0 00000000

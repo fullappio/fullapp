@@ -517,8 +517,8 @@ fn actions_read_a_widgets_value() {
     p.pages[0] = page.clone();
     let code = crate::codegen::page_file(&p, &p.pages[0]).text;
     let value = format!("(((_ffValues['{field}'] ?? ''))?.toString() ?? '')");
-    assert!(code.contains(&format!("AppState().userEmail = '${{{value}}}';")), "{code}");
-    assert!(code.contains(&format!("AppState().volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
+    assert!(code.contains(&format!("appState.userEmail = '${{{value}}}';")), "{code}");
+    assert!(code.contains(&format!("appState.volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
     assert!(code.contains(&format!("if (({value} == null || '${{{value}}}'.isEmpty)) {{")), "{code}");
     assert!(code.contains(&format!("'Saved ${{{value}}}'")), "{code}");
     // The preview reads what was typed.

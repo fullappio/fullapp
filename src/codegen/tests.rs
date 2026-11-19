@@ -233,10 +233,10 @@ fn edited_files_are_kept() {
 /// platform file or image isn't (native edits have their own editor).
 #[test]
 fn hand_edits_of_generated_code_are_errors() {
-    let kept = ["lib/pages/home/home_widget.dart", "pubspec.yaml", "android/app/src/main/AndroidManifest.xml", "assets/images/a.png"].map(String::from);
+    let kept = ["lib/pages/home/home.dart", "pubspec.yaml", "android/app/src/main/AndroidManifest.xml", "assets/images/a.png"].map(String::from);
     let errors = hand_edit_errors(&kept);
     assert_eq!(errors.len(), 2);
-    assert!(errors[0].starts_with("lib/pages/home/home_widget.dart was changed outside FullApp"));
+    assert!(errors[0].starts_with("lib/pages/home/home.dart was changed outside FullApp"));
     assert!(errors.iter().all(|e| e.contains("lib/custom_code/") && e.contains("Lock")));
     assert!(hand_edit_errors(&[]).is_empty());
 }
@@ -408,7 +408,7 @@ fn a_dynamic_parameter_is_not_declared_nullable_twice() {
     assert!(file.text.contains("  final dynamic output;\n") && file.text.contains("  final String? name;\n"), "{}", file.text);
 }
 
-/// An older file's Navigate To (Action::NavigateTo) whose page was deleted went to `HomePageWidget`, which doesn't
+/// An older file's Navigate To (Action::NavigateTo) whose page was deleted went to `HomePage`, which doesn't
 /// compile in a project without a HomePage; it is the catalogue's comment for a Navigate To without a page.
 #[test]
 fn a_navigate_to_a_deleted_page_compiles() {
@@ -416,7 +416,7 @@ fn a_navigate_to_a_deleted_page_compiles() {
     p.pages[0].name = "Start".into();
     p.pages[0].on_load = vec![Action::NavigateTo { page: 987_654 }];
     let page = page_file(&p, &p.pages[0]).text;
-    assert!(page.contains("// Navigate To: no page selected") && !page.contains("HomePageWidget"), "{page}");
+    assert!(page.contains("// Navigate To: no page selected") && !page.contains("HomePage"), "{page}");
 }
 
 /// An app that keeps push tokens started blank when Firebase had no configuration yet (the Dart Preview of

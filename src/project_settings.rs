@@ -2521,10 +2521,10 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         assert!(files
             .iter()
-            .find(|f| f.path.contains("_widget.dart"))
+            .find(|f| f.path.starts_with("lib/pages/"))
             .unwrap()
             .text
-            .contains("AppLocalizations.of(context).getText"));
+            .contains("AppLocalizations.of(context)!.helloWorld"));
         assert!(files
             .iter()
             .any(|f| f.path == "lib/l10n/app_fr.arb" && f.text.contains("Bonjour le monde")));

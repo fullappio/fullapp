@@ -436,7 +436,7 @@ mod tests {
         }
         assert!(crate::codegen::uses_font_awesome(&p));
         let card_file = crate::codegen::all_files(&p).into_iter().find(|f| f.path.contains("card_widget.dart")).unwrap().text;
-        assert!(card_file.contains("((widget.createdAt ?? DateTime.now())).toString()"), "{card_file}");
+        assert!(card_file.contains("((createdAt ?? DateTime.now())).toString()"), "{card_file}");
         // A query of an API call the project no longer has: no import of a calls' file that isn't written.
         p.pages[0].root.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "gone".into(), ..Default::default() });
         let runtime = crate::inspector_export::files(&p).remove(0).text;

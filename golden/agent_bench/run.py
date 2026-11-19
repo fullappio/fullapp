@@ -42,12 +42,13 @@ def requests():
 
 def claude_args(prep, ws):
     """Ce que l'AI Builder passe à Claude Code en mode « Accept edits » (ai_builder::args_rules), resserré pour le banc :
-    seuls les outils MCP flutterflow_ai, Read/Edit/Write/Glob/Grep et, en Bash, les trois commandes de contrôle de
+    seuls les outils MCP de FullApp (serveur `fullapp`, `flutterflow_ai` pour un binaire d'avant la phase 6 de
+    PLAN_CODE_PROPRE.md), Read/Edit/Write/Glob/Grep et, en Bash, les trois commandes de contrôle de
     FullApp ; pas d'outils web. Les réglages de l'utilisateur (crochets, CLAUDE.md global, compétences, serveurs MCP
     de claude.ai) sont laissés de côté pour que chaque passage voie la même chose ; ceux du dossier
     (.claude/settings.json, CLAUDE.md) restent."""
     exe = prep["exe"]
-    allow = ["mcp__flutterflow_ai", "Read", "Edit", "Write", "Glob", "Grep"]
+    allow = ["mcp__fullapp", "mcp__flutterflow_ai", "Read", "Edit", "Write", "Glob", "Grep"]
     for flag in CHECKS:
         allow += [f"Bash({exe} {flag}:*)", f'Bash("{exe}" {flag}:*)']
     # .claude/settings.json (écrit par FullApp) autorise aussi flutter, dart, ls, cat… et les outils web. Les
