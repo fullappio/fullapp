@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- FullApp: a screen made of blocks, the top one the full width (Full), two tiles below (App). -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EEF0F6"/></linearGradient>
+  <filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)" filter="url(#s)"/>
+  <rect x="281" y="298" width="462" height="148" rx="48" fill="#4F46E5"/>
+  <rect x="281" y="512" width="206" height="214" rx="48" fill="#4F46E5"/>
+  <rect x="537" y="512" width="206" height="214" rx="48" fill="#06B6D4"/>
+  <circle cx="842" cy="182" r="74" fill="#F59E0B" stroke="#FFFFFF" stroke-width="16"/>
+</svg>
