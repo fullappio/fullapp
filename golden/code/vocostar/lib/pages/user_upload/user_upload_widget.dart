@@ -127,7 +127,7 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
           children: <Widget>[
             HeaderWidget(clean: true, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 50.0, 20.0, 0.0), child:
-              Text('AI Processing',
+              Text(FFLocalizations.of(context).getText('txt_12c5c05b26c0867e', fallback: 'AI Processing', variables: {}),
                 textAlign: TextAlign.center,
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 24.0),
               ),
@@ -135,7 +135,7 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 50.0, 0.0, 0.0), child:
               Lottie.asset('assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
             ),
-            Text('The time depends on your internet speed',
+            Text(FFLocalizations.of(context).getText('txt_82c9d9d1daf3793c', fallback: 'The time depends on your internet speed', variables: {}),
               style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0),
             ),
             Flexible(flex: 1, child:

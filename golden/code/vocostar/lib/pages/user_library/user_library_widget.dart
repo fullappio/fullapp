@@ -134,24 +134,30 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                   primary: false,
                   shrinkWrap: true,
                   scrollDirection: Axis.horizontal,
-                  children: <Widget>[
-                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
-                      FFButtonWidget(
-                        onPressed: () async {
-                        },
-                        text: '[menu item -> name_language]',
-                        options: FFButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          height: 40.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                          color: FlutterFlowTheme.of(context).secondaryBackground,
-                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
-                          elevation: 0.0,
-                          borderRadius: BorderRadius.circular(10.0),
+                  children: (() {
+                    final items560 = (((() { final dynamic v_appCategory = FFAppState().appCategory; return ((List.of(((((v_appCategory) as List? ?? const []).where((e) => (((((e as Map?)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as Map?)?['menu_index'])(a), ((e) => (e as Map?)?['menu_index'])(b))))); })()) as List? ?? const []);
+                    return List<Widget>.generate(items560.length, (menuIndex) {
+                      final menu = items560[menuIndex];
+                      return [
+                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
+                          FFButtonWidget(
+                            onPressed: () async {
+                            },
+                            text: (menu['name_language'])?.toString() ?? '',
+                            options: FFButtonOptions(
+                              iconPadding: EdgeInsets.all(0.0),
+                              height: 40.0,
+                              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                              color: FlutterFlowTheme.of(context).secondaryBackground,
+                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
+                              elevation: 0.0,
+                              borderRadius: BorderRadius.circular(10.0),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ].divide(SizedBox(width: 7.0)),
+                      ].first;
+                    });
+                  })().divide(SizedBox(width: 7.0)),
                 ),
             ),
             Expanded(flex: 1, child:
@@ -174,9 +180,15 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                               primary: false,
                               shrinkWrap: true,
                               scrollDirection: Axis.vertical,
-                              children: <Widget>[
-                                CardMediaListWidget(name: '', mediaType: '', job: false, vocalID: '', output: null, image: '', vocalType: '', progress: 0.0, createdAt: DateTime.now(), mediaID: ''),
-                              ].divide(SizedBox(height: 10.0)),
+                              children: (() {
+                                final items563 = (((() { final dynamic v_appUserMedias = FFAppState().appUserMedias; final dynamic v_selectMenu = selectMenu; return ((((((v_selectMenu).toString() == ('all').toString())).toString() == 'true') ? v_appUserMedias : ((v_appUserMedias) as List? ?? const []).where((e) => (((((e as Map?)?['media_type']).toString() == (v_selectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                                return List<Widget>.generate(items563.length, (getUserMediaIndex) {
+                                  final getUserMedia = items563[getUserMediaIndex];
+                                  return [
+                                    CardMediaListWidget(name: (getUserMedia['vocal_display'])?.toString() ?? '', mediaType: (getUserMedia['media_type'])?.toString() ?? '', job: ((getUserMedia['job']) as bool?) ?? false, vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: null, image: (getUserMedia['vocal_image'])?.toString() ?? '', vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), mediaID: (getUserMedia['id'])?.toString() ?? ''),
+                                  ].first;
+                                });
+                              })().divide(SizedBox(height: 10.0)),
                             ),
                           ),
                       ),

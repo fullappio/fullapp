@@ -58,12 +58,12 @@ class _InfoLibraryWidgetState extends State<InfoLibraryWidget> {
               children: <Widget>[
                 Icon(Icons.folder_rounded, color: FlutterFlowTheme.of(context).primary, size: 70.0),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                  Text('Your creations will appear here.',
+                  Text(FFLocalizations.of(context).getText('txt_7611ae363fb3ad11', fallback: 'Your creations will appear here.', variables: {}),
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 16.0, fontWeight: FontWeight.w600),
                   ),
                 ),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                  Text('Let\'s make magic',
+                  Text(FFLocalizations.of(context).getText('txt_361591019b234231', fallback: 'Let\'s make magic', variables: {}),
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -71,7 +71,7 @@ class _InfoLibraryWidgetState extends State<InfoLibraryWidget> {
                   FFButtonWidget(
                     onPressed: () async {
                     },
-                    text: 'Generate',
+                    text: FFLocalizations.of(context).getText('txt_45cb501abd43ba52', fallback: 'Generate', variables: {}),
                     icon: Icon(Icons.auto_awesome, size: 20.0),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),

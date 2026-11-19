@@ -141,28 +141,36 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                       PageView(
                         controller: _ffPageControllers['304'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
-                        children: [
-                          Container(
-                            width: MediaQuery.sizeOf(context).width * 1.00,
-                            height: MediaQuery.sizeOf(context).height * 1.00,
-                            child:
-                              Stack(
-                                alignment: AlignmentDirectional(-1.0, -1.0),
-                                children: <Widget>[
-                                  Align(alignment: AlignmentDirectional(0.0, 0.0), child:
-                                    Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-                                      custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
-                                        onPlayStateChanged: null,
-                                        onProgressUpdate: null,
-                                        onPositionUpdate: null,
-                                        onTotalUpdate: null,
-                                      ),
+                        children:
+                          (() {
+                            final items304 = (((() { final dynamic v_userListVocal = userListVocal; return (v_userListVocal); })()) as List? ?? const []);
+                            return List<Widget>.generate(items304.length, (userVocalIndex) {
+                              // ignore: unused_local_variable
+                              final userVocal = items304[userVocalIndex];
+                              return [
+                                Container(
+                                  width: MediaQuery.sizeOf(context).width * 1.00,
+                                  height: MediaQuery.sizeOf(context).height * 1.00,
+                                  child:
+                                    Stack(
+                                      alignment: AlignmentDirectional(-1.0, -1.0),
+                                      children: <Widget>[
+                                        Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                                          Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
+                                            custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
+                                              onPlayStateChanged: null,
+                                              onProgressUpdate: null,
+                                              onPositionUpdate: null,
+                                              onTotalUpdate: null,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
-                              ),
-                          ),
-                        ],
+                                ),
+                              ].first;
+                            });
+                          })(),
                       ),
                     ],
                   ),
@@ -195,7 +203,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                                 mainAxisAlignment: MainAxisAlignment.start,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: <Widget>[
-                                  Text('Name',
+                                  Text(FFLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
                                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 20.0, fontWeight: FontWeight.w600),
                                   ),
                                 ],
@@ -254,10 +262,10 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
-                              Text('Position',
+                              Text(FFLocalizations.of(context).getText('txt_c1611c0558728a2a', fallback: 'Position', variables: {}),
                                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                               ),
-                              Text('[timeTotal]',
+                              Text(FFLocalizations.of(context).getText('txt_7e904338f58cb482', fallback: '[timeTotal]', variables: {}),
                                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
                               ),
                             ],

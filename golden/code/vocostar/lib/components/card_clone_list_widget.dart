@@ -130,7 +130,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                                         ),
                                       ),
                                       Flexible(flex: 1, child:
-                                        Text('[createdAt]',
+                                        Text(FFLocalizations.of(context).getText('txt_e5b2b88af6123e52', fallback: '[createdAt]', variables: {}),
                                           style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 13.0),
                                         ),
                                       ),
@@ -161,7 +161,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text('PROCESSING',
+                          Text(FFLocalizations.of(context).getText('txt_635294187a8510e6', fallback: 'PROCESSING', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 16.0, fontWeight: FontWeight.w600),
                           ),
                           LinearPercentIndicator(percent: ((widget.progress ?? 0.0)).toDouble(), lineHeight: 20.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).tertiary, backgroundColor: FlutterFlowTheme.of(context).primaryBackground, barRadius: Radius.circular(10.0), padding: EdgeInsets.zero),

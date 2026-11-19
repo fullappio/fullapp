@@ -141,10 +141,10 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('xffg',
+                      Text(FFLocalizations.of(context).getText('txt_572abb5432c8d438', fallback: 'xffg', variables: {}),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                       ),
-                      Text('x',
+                      Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                       ),
                     ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
@@ -165,7 +165,7 @@ class _Onboard01WidgetState extends State<Onboard01Widget> {
                           onPressed: () async {
                             context.pushNamed(Onboard02Widget.routeName);
                           },
-                          text: 'Continue',
+                          text: FFLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
                           options: FFButtonOptions(
                             iconPadding: EdgeInsets.all(0.0),
                             width: MediaQuery.sizeOf(context).width * 1.00,

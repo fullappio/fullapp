@@ -125,7 +125,7 @@ class _UserLinkAccountWidgetState extends State<UserLinkAccountWidget> {
                 HeaderWidget(clean: false, menuVIew: false),
                 Align(alignment: AlignmentDirectional(0.0, -1.0), child:
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 30.0, 0.0, 70.0), child:
-                    Text('Create an account',
+                    Text(FFLocalizations.of(context).getText('txt_c84410561a2a8073', fallback: 'Create an account', variables: {}),
                       style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 32.0),
                     ),
                   ),
@@ -153,7 +153,7 @@ class _UserLinkAccountWidgetState extends State<UserLinkAccountWidget> {
                                 onPressed: () async {
                                   context.pushNamed(UserVocalsWidget.routeName);
                                 },
-                                text: 'Continue with Apple',
+                                text: FFLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
                                 icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
                                 options: FFButtonOptions(
                                   iconPadding: EdgeInsets.all(0.0),
@@ -173,7 +173,7 @@ class _UserLinkAccountWidgetState extends State<UserLinkAccountWidget> {
                                 onPressed: () async {
                                   context.pushNamed(UserVocalsWidget.routeName);
                                 },
-                                text: 'Continue with Google',
+                                text: FFLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
                                 icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
                                 options: FFButtonOptions(
                                   iconPadding: EdgeInsets.all(0.0),

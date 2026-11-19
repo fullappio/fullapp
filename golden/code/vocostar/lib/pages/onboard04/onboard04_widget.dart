@@ -145,10 +145,10 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('x',
+                        Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                         ),
-                        Text('x',
+                        Text(FFLocalizations.of(context).getText('txt_af63f54c86021707', fallback: 'x', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                         ),
                       ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
@@ -167,7 +167,7 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                     onPressed: () async {
                       context.pushNamed(Onboard05Widget.routeName);
                     },
-                    text: 'Maybe Later',
+                    text: FFLocalizations.of(context).getText('txt_a09c121fddea4dc5', fallback: 'Maybe Later', variables: {}),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
                       width: MediaQuery.sizeOf(context).width * 1.00,
@@ -184,7 +184,7 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                     onPressed: () async {
                       context.pushNamed(Onboard05Widget.routeName);
                     },
-                    text: 'Enable Notifications',
+                    text: FFLocalizations.of(context).getText('txt_f0561c87ea5f069e', fallback: 'Enable Notifications', variables: {}),
                     icon: Icon(FontAwesomeIcons.solidBell.data, size: 24.0),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),

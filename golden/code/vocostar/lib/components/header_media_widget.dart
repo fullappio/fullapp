@@ -151,7 +151,7 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
                 FFButtonWidget(
                   onPressed: () async {
                   },
-                  text: 'Video',
+                  text: FFLocalizations.of(context).getText('txt_85186a61e0d55bac', fallback: 'Video', variables: {}),
                   options: FFButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,
@@ -166,7 +166,7 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
                 FFButtonWidget(
                   onPressed: () async {
                   },
-                  text: 'Audio',
+                  text: FFLocalizations.of(context).getText('txt_08e6bd98452e6bb9', fallback: 'Audio', variables: {}),
                   options: FFButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,
@@ -181,7 +181,7 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
                 FFButtonWidget(
                   onPressed: () async {
                   },
-                  text: 'Text',
+                  text: FFLocalizations.of(context).getText('txt_2492f5fb1b05b45e', fallback: 'Text', variables: {}),
                   options: FFButtonOptions(
                     iconPadding: EdgeInsets.all(0.0),
                     width: 90.0,

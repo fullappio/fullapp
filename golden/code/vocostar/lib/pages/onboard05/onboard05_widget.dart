@@ -134,17 +134,17 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
             ),
             FFAnimatedWidget(id: '385', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
               [
-                Text('AI Architecture',
+                Text(FFLocalizations.of(context).getText('txt_f91b0146e84a20ea', fallback: 'AI Architecture', variables: {}),
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
                 ),
-                Text('Model Training',
+                Text(FFLocalizations.of(context).getText('txt_5a95b0e2ff60eae4', fallback: 'Model Training', variables: {}),
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
                 ),
-                Text('Performance processing',
+                Text(FFLocalizations.of(context).getText('txt_df7b3f29f38ae8ec', fallback: 'Performance processing', variables: {}),
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
                 ),
                 FFAnimatedWidget(id: '382', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
-                  Text('AI Voice Ready To Use',
+                  Text(FFLocalizations.of(context).getText('txt_39c9cf3ad36d5bf0', fallback: 'AI Voice Ready To Use', variables: {}),
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
                   ),
                 ),
@@ -173,7 +173,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
                       FFButtonWidget(
                         onPressed: () async {
                         },
-                        text: 'Continue',
+                        text: FFLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
                         options: FFButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
                           width: MediaQuery.sizeOf(context).width * 1.00,

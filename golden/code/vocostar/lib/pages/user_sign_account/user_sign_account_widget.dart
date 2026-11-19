@@ -134,7 +134,7 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
                     child:
                       Align(alignment: AlignmentDirectional(0.0, -1.0), child:
                         Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
-                          Text('Sign in account',
+                          Text(FFLocalizations.of(context).getText('txt_e2c6909e5f0c47a8', fallback: 'Sign in account', variables: {}),
                             style: FlutterFlowTheme.of(context).displaySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 32.0),
                           ),
                         ),
@@ -164,7 +164,7 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
                                 onPressed: () async {
                                   context.pushNamed(UserVocalsWidget.routeName);
                                 },
-                                text: 'Continue with Apple',
+                                text: FFLocalizations.of(context).getText('txt_05b5a4358c87c0f4', fallback: 'Continue with Apple', variables: {}),
                                 icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
                                 options: FFButtonOptions(
                                   iconPadding: EdgeInsets.all(0.0),
@@ -183,7 +183,7 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
                               onPressed: () async {
                                 context.pushNamed(UserVocalsWidget.routeName);
                               },
-                              text: 'Continue with Google',
+                              text: FFLocalizations.of(context).getText('txt_51a431d68ff7c47b', fallback: 'Continue with Google', variables: {}),
                               icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
                               options: FFButtonOptions(
                                 iconPadding: EdgeInsets.all(0.0),

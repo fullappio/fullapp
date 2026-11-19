@@ -1,4 +1,4 @@
-name: vocostar
+name: voco_star
 description: A new Flutter project.
 publish_to: 'none'
 version: 1.0.0+1
@@ -30,7 +30,7 @@ dependencies:
   gallery_saver_plus: ^3.2.9
   google_fonts: 6.3.3
   google_sign_in: ^6.2.1
-  http: any
+  http: ^1.2.2
   image_picker: ^1.1.2
   infinite_scroll_pagination: ^4.0.0
   intl: any

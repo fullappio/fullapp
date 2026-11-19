@@ -127,13 +127,55 @@ class _SettingsLanguageWidgetState extends State<SettingsLanguageWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonLanguageWidget(showIcon: false, textDown: 'English', textUp: 'English'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'Espanol', textUp: 'Español'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'French', textUp: 'Français'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'German', textUp: 'Deutsch'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'Portuguese', textUp: 'Português'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'Korean', textUp: '한국인'),
-                  ButtonLanguageWidget(showIcon: false, textDown: 'Japonese', textUp: '日本語'),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'en');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_4caed5b7a7e5d89b', fallback: 'English', variables: {}), textUp: FFLocalizations.of(context).getText('txt_4caed5b7a7e5d89b', fallback: 'English', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'es');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_3e84f6c8e798ab63', fallback: 'Espanol', variables: {}), textUp: FFLocalizations.of(context).getText('txt_8ecfdf9c54faf2b1', fallback: 'Español', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'fr');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_75a27f43413e02c5', fallback: 'French', variables: {}), textUp: FFLocalizations.of(context).getText('txt_d927ee610628dc33', fallback: 'Français', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'de');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_63e71d20d1eaca93', fallback: 'German', variables: {}), textUp: FFLocalizations.of(context).getText('txt_20f54720bc79dfe3', fallback: 'Deutsch', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'pt');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_cf932840a69dbb7c', fallback: 'Portuguese', variables: {}), textUp: FFLocalizations.of(context).getText('txt_44d76c429c878cc9', fallback: 'Português', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'ko');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_94d61907ee22a8c1', fallback: 'Korean', variables: {}), textUp: FFLocalizations.of(context).getText('txt_83f6e478ddc07548', fallback: '한국인', variables: {})),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await setAppLanguage(context, 'ja');
+                    },
+                    child:
+                    ButtonLanguageWidget(showIcon: false, textDown: FFLocalizations.of(context).getText('txt_6fb266bc89ae9dd4', fallback: 'Japonese', variables: {}), textUp: FFLocalizations.of(context).getText('txt_ee9ee2b5c854ef87', fallback: '日本語', variables: {})),
+                  ),
                 ].divide(SizedBox(height: 10.0)),
               ),
             ),

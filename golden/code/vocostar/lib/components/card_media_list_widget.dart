@@ -158,7 +158,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                                         Icon(Icons.text_snippet_rounded, color: FlutterFlowTheme.of(context).primaryText, size: 16.0),
                                     ),
                                   ][0],
-                                  Text('[createdAt]',
+                                  Text(FFLocalizations.of(context).getText('txt_e5b2b88af6123e52', fallback: '[createdAt]', variables: {}),
                                     style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
                                   ),
                                 ],
@@ -203,7 +203,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text('PROCESSING',
+                          Text(FFLocalizations.of(context).getText('txt_635294187a8510e6', fallback: 'PROCESSING', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600),
                           ),
                           Stack(

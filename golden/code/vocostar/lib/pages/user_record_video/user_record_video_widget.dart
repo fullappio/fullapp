@@ -141,7 +141,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                     ),
                   ),
                 ),
-                HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: 'video', vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+                HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: FFLocalizations.of(context).getText('txt_c36a8b51a75fc34c', fallback: 'video', variables: {}), vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -176,7 +176,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                               FFButtonWidget(
                                                 onPressed: () async {
                                                 },
-                                                text: 'Record',
+                                                text: FFLocalizations.of(context).getText('txt_8a4ff2bd9c13498c', fallback: 'Record', variables: {}),
                                                 icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
                                                 options: FFButtonOptions(
                                                   iconColor: FlutterFlowTheme.of(context).error,
@@ -193,7 +193,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                               FFButtonWidget(
                                                 onPressed: () async {
                                                 },
-                                                text: 'Stop',
+                                                text: FFLocalizations.of(context).getText('txt_d9ad53251f2330a5', fallback: 'Stop', variables: {}),
                                                 icon: Icon(Icons.stop, size: 24.0),
                                                 options: FFButtonOptions(
                                                   iconPadding: EdgeInsets.all(0.0),
@@ -234,7 +234,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                         onPressed: () async {
                                           await Future.delayed(const Duration(milliseconds: 600));
                                         },
-                                        text: 'Reset',
+                                        text: FFLocalizations.of(context).getText('txt_255857544a9d5ec0', fallback: 'Reset', variables: {}),
                                         icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
                                         options: FFButtonOptions(
                                           iconColor: FlutterFlowTheme.of(context).secondaryText,
@@ -253,7 +253,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                         FFButtonWidget(
                                           onPressed: () async {
                                           },
-                                          text: 'Generate ',
+                                          text: FFLocalizations.of(context).getText('txt_dc338f6f9a15cfb6', fallback: 'Generate ', variables: {}),
                                           icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
                                           options: FFButtonOptions(
                                             iconColor: FlutterFlowTheme.of(context).alternate,

@@ -70,7 +70,7 @@ class _MenuBottomWidgetState extends State<MenuBottomWidget> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: 'custom:MyFlutterApp:e801:crownn', textRight: (FFAppState().userCredits).toString()),
+              ButtonSettingsLargeWidget(textButton: FFLocalizations.of(context).getText('txt_801dbf3053a1f9e2', fallback: 'Upgrade plan', variables: {}), showLeft: true, textLeft: FFLocalizations.of(context).getText('txt_dbec36be4fdb5ac9', fallback: 'Remaining Credits : ', variables: {}), icon: 'custom:MyFlutterApp:e801:crownn', textRight: (FFAppState().userCredits).toString()),
               Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -80,26 +80,26 @@ class _MenuBottomWidgetState extends State<MenuBottomWidget> {
 safeSetState(() { _ffValues['242'] = v; });
 }, activeColor: FlutterFlowTheme.of(context).primary, activeTrackColor: FlutterFlowTheme.of(context).primary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, inactiveThumbColor: FlutterFlowTheme.of(context).secondaryBackground),
                   Expanded(flex: 1, child:
-                    ButtonSettingsWidget(text: 'Settings', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                    ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_9d8b8aa2b404c2c8', fallback: 'Settings', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
                 ],
               ),
               Flexible(flex: 1, child:
-                ButtonSettingsWidget(text: 'Audio Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_601e64a0f149481e', fallback: 'Audio Source', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettingsWidget(text: 'Audio HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_7477f6ebbf033d37', fallback: 'Audio HD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettingsWidget(text: 'Video Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_d7a8a4dddb221301', fallback: 'Video Source', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettingsWidget(text: 'Video HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_f85b1268aa0aea00', fallback: 'Video HD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
               Flexible(flex: 1, child:
-                ButtonSettingsWidget(text: 'Video SD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                ButtonSettingsWidget(text: FFLocalizations.of(context).getText('txt_f8807468aa2aacc3', fallback: 'Video SD', variables: {}), firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
               ),
-              Text('Generate the same AI voice change with a different voice',
+              Text(FFLocalizations.of(context).getText('txt_05d340d5ab9891a7', fallback: 'Generate the same AI voice change with a different voice', variables: {}),
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
               ),
               Flexible(flex: 1, child:
@@ -119,10 +119,9 @@ safeSetState(() { _ffValues['242'] = v; });
                       children: (() {
                         final items252 = ((FFAppState().appVocals) as List? ?? const []);
                         return List<Widget>.generate(items252.length, (vocalIndex) {
-                          // ignore: unused_local_variable
                           final vocal = items252[vocalIndex];
                           return [
-                            CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
+                            CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: vocal['audio_unlock'], vocalID: (vocal['id'])?.toString() ?? '', vocalImage: (vocal['image'])?.toString() ?? '', vocalName: (vocal['display_name'])?.toString() ?? ''),
                           ].first;
                         });
                       })().divide(SizedBox(width: 10.0)),

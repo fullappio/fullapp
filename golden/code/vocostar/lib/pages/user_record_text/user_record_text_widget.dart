@@ -128,7 +128,7 @@ class _UserRecordTextWidgetState extends State<UserRecordTextWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: 'text', vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+            HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: FFLocalizations.of(context).getText('txt_fa04f4ef1995407e', fallback: 'text', variables: {}), vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
             Container(
               width: MediaQuery.sizeOf(context).width * 0.95,
               height: 120.0,
@@ -160,11 +160,11 @@ class _UserRecordTextWidgetState extends State<UserRecordTextWidget> {
                   alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
                     FlutterFlowDropDown<String>(
-                      options: ['Option 1', 'Option 2', 'Option 3'],
+                      options: [FFLocalizations.of(context).getText('txt_cb9d8d82dc6a6857', fallback: 'Option 1', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8e82dc6a6a0a', fallback: 'Option 2', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8f82dc6a6bbd', fallback: 'Option 3', variables: {})],
                       onChanged: (val) async {
 safeSetState(() { _ffValues['469'] = val; });
 },
-                      hintText: 'language...',
+                      hintText: FFLocalizations.of(context).getText('txt_d8bb09f23d25d567', fallback: 'language...', variables: {}),
                       fillColor: FlutterFlowTheme.of(context).secondaryBackground,
                       borderColor: FlutterFlowTheme.of(context).accent1,
                       borderRadius: 10.0,
@@ -187,7 +187,7 @@ safeSetState(() { _ffValues['469'] = val; });
                   FFButtonWidget(
                     onPressed: () async {
                     },
-                    text: 'Generate',
+                    text: FFLocalizations.of(context).getText('txt_45cb501abd43ba52', fallback: 'Generate', variables: {}),
                     icon: Icon(Icons.auto_awesome, size: 23.0),
                     options: FFButtonOptions(
                       iconColor: FlutterFlowTheme.of(context).alternate,

@@ -143,10 +143,10 @@ class _IndexWidgetState extends State<IndexWidget> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('YOUR VOICE UNLIMITED',
+                          Text(FFLocalizations.of(context).getText('txt_bf3f8a57f63f997f', fallback: 'YOUR VOICE UNLIMITED', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 36.0, fontWeight: FontWeight.w600),
                           ),
-                          Text('Transform your voice into any celebrity or character. Clone it. Generate HD content. In seconds.',
+                          Text(FFLocalizations.of(context).getText('txt_7328861264685b69', fallback: 'Transform your voice into any celebrity or character. Clone it. Generate HD content. In seconds.', variables: {}),
                             style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 18.0),
                           ),
                         ].divide(SizedBox(height: 7.0)),
@@ -165,7 +165,7 @@ class _IndexWidgetState extends State<IndexWidget> {
                       FFButtonWidget(
                         onPressed: () async {
                         },
-                        text: 'Get Started',
+                        text: FFLocalizations.of(context).getText('txt_15361efa1eef6aee', fallback: 'Get Started', variables: {}),
                         icon: Icon(Icons.navigate_next_rounded, size: 24.0),
                         options: FFButtonOptions(
                           iconPadding: EdgeInsets.all(0.0),
@@ -185,10 +185,10 @@ class _IndexWidgetState extends State<IndexWidget> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Text('Already have an account?',
+                        Text(FFLocalizations.of(context).getText('txt_205b3e04ad286caa', fallback: 'Already have an account?', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898)),
                         ),
-                        Text('Log In',
+                        Text(FFLocalizations.of(context).getText('txt_ca974356724f8230', fallback: 'Log In', variables: {}),
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontWeight: FontWeight.w600),
                         ),
                       ].divide(SizedBox(width: 10.0)),

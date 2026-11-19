@@ -72,7 +72,7 @@ class _CardTokenWidgetState extends State<CardTokenWidget> {
                         mainAxisAlignment: MainAxisAlignment.start,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('[]',
+                          Text(FFLocalizations.of(context).getText('txt_09612b07b5ecb5a5', fallback: '[]', variables: {}),
                             style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0, fontWeight: FontWeight.w600),
                           ),
                         ].divide(SizedBox(height: 4.0)),
@@ -85,7 +85,7 @@ class _CardTokenWidgetState extends State<CardTokenWidget> {
                         alignment: AlignmentDirectional(-1.0, -1.0),
                         child:
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 8.0, 16.0, 8.0), child:
-                            Text('BEST VALUE',
+                            Text(FFLocalizations.of(context).getText('txt_e24c974413f3f66a', fallback: 'BEST VALUE', variables: {}),
                               style: FlutterFlowTheme.of(context).labelSmall.override(color: FlutterFlowTheme.of(context).primary),
                             ),
                           ),

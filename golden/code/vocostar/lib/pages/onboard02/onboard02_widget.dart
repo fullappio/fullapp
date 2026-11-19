@@ -136,7 +136,6 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                         (() {
                           final items539 = ((FFAppState().appQuestions) as List? ?? const []);
                           return List<Widget>.generate(items539.length, (appQuestionIndex) {
-                            // ignore: unused_local_variable
                             final appQuestion = items539[appQuestionIndex];
                             return [
                               Column(
@@ -146,7 +145,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                 children: <Widget>[
                                   Align(alignment: AlignmentDirectional(-1.0, 0.0), child:
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 50.0), child:
-                                      Text('[app_question item -> question]',
+                                      Text((appQuestion['question'])?.toString() ?? '',
                                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 24.0, fontWeight: FontWeight.w600),
                                       ),
                                     ),
@@ -158,45 +157,51 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                         primary: false,
                                         shrinkWrap: true,
                                         scrollDirection: Axis.vertical,
-                                        children: <Widget>[
-                                          Container(
-                                            width: MediaQuery.sizeOf(context).width * 1.00,
-                                            decoration: BoxDecoration(
-                                              color: FlutterFlowTheme.of(context).secondaryBackground,
-                                              borderRadius: BorderRadius.circular(10.0),
-                                            ),
-                                            alignment: AlignmentDirectional(-1.0, -1.0),
-                                            child:
-                                              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
-                                                Row(
-                                                  mainAxisSize: MainAxisSize.max,
-                                                  mainAxisAlignment: MainAxisAlignment.start,
-                                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                                  children: <Widget>[
-                                                    Container(
-                                                      width: 26.0,
-                                                      height: 26.0,
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.transparent,
-                                                      ),
-                                                      alignment: AlignmentDirectional(-1.0, -1.0),
-                                                      child:
-                                                        ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+                                        children: (() {
+                                          final items525 = (((() { final dynamic v_appReponse = FFAppState().appReponse; final dynamic v_item_PageView_dbwljbn6 = (appQuestion)?.toString() ?? ''; return (((v_appReponse) as List? ?? const []).where((e) => (((((v_item_PageView_dbwljbn6 as Map?)?['name']).toString() == ((e as Map?)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
+                                          return List<Widget>.generate(items525.length, (reponseIndex) {
+                                            final reponse = items525[reponseIndex];
+                                            return [
+                                              Container(
+                                                width: MediaQuery.sizeOf(context).width * 1.00,
+                                                decoration: BoxDecoration(
+                                                  color: FlutterFlowTheme.of(context).secondaryBackground,
+                                                  borderRadius: BorderRadius.circular(10.0),
+                                                ),
+                                                alignment: AlignmentDirectional(-1.0, -1.0),
+                                                child:
+                                                  Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
+                                                    Row(
+                                                      mainAxisSize: MainAxisSize.max,
+                                                      mainAxisAlignment: MainAxisAlignment.start,
+                                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                                      children: <Widget>[
+                                                        Container(
                                                           width: 26.0,
                                                           height: 26.0,
-                                                          fit: BoxFit.contain,
-                                                        )),
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.transparent,
+                                                          ),
+                                                          alignment: AlignmentDirectional(-1.0, -1.0),
+                                                          child:
+                                                            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: ((reponse['img'])?.toString() ?? '').startsWith('http') ? NetworkImage((reponse['img'])?.toString() ?? '') : AssetImage((reponse['img'])?.toString() ?? '') as ImageProvider,
+                                                              width: 26.0,
+                                                              height: 26.0,
+                                                              fit: BoxFit.contain,
+                                                            )),
+                                                        ),
+                                                        Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
+                                                          Text((reponse['name_language'])?.toString() ?? '',
+                                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
-                                                      Text('[reponse item -> name_language]',
-                                                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
+                                                  ),
                                               ),
-                                          ),
-                                        ].divide(SizedBox(height: 10.0)),
+                                            ].first;
+                                          });
+                                        })().divide(SizedBox(height: 10.0)),
                                       ),
                                     ),
                                   ),
@@ -210,7 +215,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                           FFButtonWidget(
                                             onPressed: () async {
                                             },
-                                            text: 'Continue',
+                                            text: FFLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
                                             options: FFButtonOptions(
                                               iconPadding: EdgeInsets.all(0.0),
                                               width: MediaQuery.sizeOf(context).width * 1.00,
@@ -226,7 +231,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                           FFButtonWidget(
                                             onPressed: () async {
                                             },
-                                            text: 'Continue',
+                                            text: FFLocalizations.of(context).getText('txt_81ecf2d4386b8e84', fallback: 'Continue', variables: {}),
                                             options: FFButtonOptions(
                                               iconPadding: EdgeInsets.all(0.0),
                                               width: MediaQuery.sizeOf(context).width * 1.00,
