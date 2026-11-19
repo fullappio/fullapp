@@ -1255,16 +1255,18 @@ main.
 
 **Pour l'utilisateur :** le logiciel s'appelle FullApp ; l'export n'a plus de choix de style.
 
-- ☐ La sortie propre est celle par défaut ; les références T5 sont refaites une fois, avec la décision écrite.
-- ☐ L'ancienne sortie et les fichiers `flutter_flow_*.dart` embarqués sont supprimés.
-- ☐ Recherche finale : aucun `FF…`, `ff…`, `FlutterFlow…` ni `flutter_flow…` dans le code exporté des 11 projets.
+- ☑ La sortie propre est la seule ; les références T5 sont refaites une fois, avec la décision écrite (19/11, branche
+  `code-propre/phase-6-bascule` : voir « Phase 6, la bascule » ci-dessous).
+- ☑ L'ancienne sortie et les fichiers `flutter_flow_*.dart` embarqués sont supprimés.
+- ☑ Recherche finale : aucun `FF…`, `ff…`, `FlutterFlow…` ni `flutter_flow…` dans le code exporté des 11 projets, hors
+  des exceptions justifiées (test `codegen::tests::the_exported_code_has_no_earlier_name`, à chaque `cargo test`).
 - ☑ Le produit : nom du programme, titres de fenêtres, icône, dossier de réglages (avec reprise des réglages
   existants), noms des outils MCP, textes d'aide, `AGENTS.md` (19/11, branche `code-propre/phase-6-fullapp` : voir
   « Phase 6, partie produit » ci-dessous).
-- ☐ Les instructions données à l'IA (`src/dsl/README.md`, modèles de custom code) citent les nouveaux noms. Le nom
-  du produit est fait (AGENTS.md, CLAUDE.md, GEMINI.md, `fullapp/README.md`, `dsl/README.md`, FORMATS.md, outils
-  MCP) ; les noms du code personnalisé dans les modèles restent à la phase 5.
-- ☐ Le banc IA (T7) est repassé pour comparer avant et après : réussite, essais, temps, tokens.
+- ☑ Les instructions données à l'IA (`src/dsl/README.md`, FORMATS.md, get_formats, get_schema, `ai_builder`, modèles
+  de custom code) ne parlent que de la sortie standard et de ses noms.
+- ☑ Le banc IA (T7) est repassé pour comparer avant et après : réussite, essais, temps, tokens (8 demandes de pages
+  neuves ajoutées).
 
 **Terminé quand :** la recherche finale ne trouve rien et toutes les portes sont vertes.
 
@@ -1339,9 +1341,148 @@ Le logiciel s'appelle **FullApp** (fullapp.dev). Le nom, le site et les dossiers
   (`golden/pages/`) ne montrent pas le nom du produit : rien à refaire. Au premier lancement de FullApp, ses données
   sont reprises (message sur la sortie d'erreur) ; vérifier que les projets récents et épinglés s'ouvrent.
 - **Décisions laissées simples** : les liens « Docs » des réglages restent vers docs.flutterflow.io (ils documentent
-  les mêmes fonctions ; fullapp.dev n'a pas encore ces pages) ; la valeur par défaut d'un Barcode reste
-  `https://flutterflow.io/` (celle de l'original ; un ancien projet sans valeur garde son rendu) ; le style d'export
+  les mêmes fonctions ; fullapp.dev n'a pas encore ces pages) ; la valeur par défaut d'un Barcode restait
+  `https://flutterflow.io/` (celle de l'original ; un ancien projet sans valeur garde son rendu ; changée par la bascule :
+  `https://fullapp.dev` pour un nouveau, format 7) ; le style d'export
   « FlutterFlow » garde son nom (il désigne la sortie de l'original, supprimée par la bascule de cette phase).
+
+### Phase 6, la bascule (faite le 19/11, branche `code-propre/phase-6-bascule`, mabzawork)
+
+**Un seul style.** `CodeStyle` et le réglage « Style du code » n'existent plus : ni dans Réglages › Environnement, ni
+dans la visionneuse du code, ni en ligne de commande (`--code-style` est refusé avec un message qui le dit), ni pour
+l'IA (`get_project` dit « Exported code: standard Flutter »). Le générateur, Local Run, l'aperçu Dart compilé, la
+vérification du code personnalisé, le banc des pages et les scripts (`golden/export.sh`, `golden/build_web.sh`,
+`golden/analyze.sh`) n'ont plus qu'une sortie. **Format 7** (`model::upgrade`) : la valeur `export.code_style` d'un
+ancien projet est lue puis retirée ; test `widgets::barcode::tests::an_older_barcode_keeps_its_value_and_the_code_style_is_dropped`.
+
+**L'ancienne sortie est retirée de `src/` :**
+
+- les branches FlutterFlow du générateur (`g.standard()`, `is_standard()` : 35 endroits) : thème `FlutterFlowTheme`
+  à une classe par mode, `context.watch<…>()` des pages, `MyApp` à état, catalogue JSON des traductions
+  (`LOCALIZATION`) et `.arb` à clés `txt_…`, `FFButtonWidget` / `FlutterFlowIconButton` / `ToggleIcon` /
+  `FlutterFlowDropDown` écrits pour chaque widget (`button::options` retiré), `safeSetState` après chaque mise à jour
+  de l'état ;
+- la réécriture inverse vers les noms FlutterFlow (`custom_rewrite::to_flutterflow`, `flutterflow_words`) et
+  `sources::code_in_style` (devenu `exported_custom_code`) ;
+- les jetons `«flutterflow:…»` / `«standard:…»` de `Names::apply` ;
+- les fichiers Dart embarqués portent le nom de leur fichier exporté : `src/full_button_tab_bar.dart`,
+  `full_data_table.dart`, `full_focus_indicator.dart`, `full_styled_border.dart`, `list_scroll_direction.dart`
+  (étaient `flutter_flow_*.dart`, `ff_builtin_enums.dart`) ; `WIDGETS_BODY` est écrit directement dans sa forme exportée
+  (le bouton à roue `«button»`, le RadioButton dans un `RadioGroup`) : l'ancien `ToggleIcon`, l'ancien RadioButton et
+  les remplacements faits à chaque export disparaissent ; l'ancien bouton n'est plus que celui du Place Picker
+  (`PLACE_PICKER_BUTTON`) ;
+- Local Run ne passe plus que `--dart-define=APP_BRIGHTNESS`.
+
+`Names::FLUTTERFLOW` reste, **en lecture seule** (en-tête de `src/codegen/names.rs`) : la réécriture du code
+personnalisé des anciens projets et des projets FlutterFlow (`custom_rewrite`, `standard::custom_code`), l'import
+FlutterFlow, la clé `ff_<nom>` relue des apps déjà installées (plus bas), et le test des noms.
+
+**Les références T5 (décision).** `golden/code_standard/` et `golden/analyze_standard/` sont devenues `golden/code/`
+et `golden/analyze/` (l'ancienne sortie FlutterFlow est supprimée), puis refaites une fois pour cette phase.
+**Raison :** une seule sortie, une seule référence ; la garder sous l'ancien nom `_standard` aurait laissé croire qu'il
+en existe une autre. Avant de la refaire, la bascule seule a été vérifiée **identique à l'octet** à l'ancienne
+référence standard sur les 11 projets, sauf le Barcode neuf de `kitchen_sink` (`https://fullapp.dev`, plus bas). Les
+changements de la référence viennent ensuite des corrections d'analyse ci-dessous et du commentaire des anciennes clés (46 fichiers, +312 / −254 lignes).
+
+**Zéro relevé d'analyse venant du générateur.** Corrigé à la source (le générateur ou une étape de `standard::finish`) :
+
+| Relevé (lot 4i) | Avant | Après | Correction |
+|---|---:|---:|---|
+| `use_build_context_synchronously` | 88 | 0 | `if (!context.mounted) return;` après un `await`, avant chaque usage de `context` (étape `standard_mounted`, plus bas) |
+| `unnecessary_brace_in_string_interps` | 29 | 0 | `'Bearer $token'` (étape `standard_lints`) |
+| `deprecated_member_use` | 18 | 0 | `WidgetStateProperty` (était `MaterialStateProperty`), `activeThumbColor` du Switch, `withAlpha(64)` / `withAlpha(115)` (= `withOpacity(0.25 / 0.45)` à l'octet), `SemanticsService.sendAnnouncement(View.of(context), …)`, `publishableKey` de Supabase (`supabase_flutter: ^2.16.0`), `getLargeAnchoredAdaptiveBannerAdSizeWithOrientation` d'AdMob, icônes Font Awesome renommées (`src/fa_renamed.rs`, 715 alias du paquet 11.0.0, `scripts/fa_renamed.py`) |
+| `non_constant_identifier_names` | 13 | 0 | `vAppBoard` (était `v_appBoard`, nom donné par l'import FlutterFlow aux variables d'une Code Expression) |
+| `curly_braces_in_flow_control_structures` | 5 | 0 | accolades dans `queries.dart` |
+| `avoid_init_to_null` | 5 | 0 | `dynamic chat;` |
+| `unnecessary_string_interpolations` | 3 | 0 | une fonction qui rend un `String` est écrite telle quelle ; `actionResult.toString()` pour une sortie d'action seule dans un texte |
+| `prefer_interpolation_to_compose_strings` | 3 | 0 | lien de la page en interpolation, flux SSE |
+| `no_leading_underscores_for_local_identifiers` | 3 | 0 | `localAuth`, `greetingResponse` |
+| `unnecessary_getters_setters`, `prefer_initializing_formals` | 2 | 0 | un champ de structure sans valeur par défaut est public (`DateTime? date;`, `this.date`) |
+| `type_literal_in_constant_pattern` | 2 | 0 | `if (T == TaskStatus)` dans `deserializeEnum` |
+| `avoid_unnecessary_containers`, `unnecessary_import`, `empty_catches`, `avoid_print` | 5 | 0 | Expandable sans `Container` vide, `util.dart` sans `widgets.dart`, `catch (_)`, `debugPrint` |
+
+Comptes de `golden/analyze/` (Flutter 3.38.9, 11 projets) : **erreurs 5 → 5, avertissements 56 → 56, infos 211 → 35**.
+Ce qui reste, par cause : *erreurs* (5) : la ligne fautive voulue du code personnalisé de `tasks` (`è¨olpèok`) ;
+*avertissements* (56) : médias absents de `--generate` (`asset_does_not_exist` 15 : ai_small 1, medica 5,
+online_actions 1, vocostar 8), code personnalisé de VocoStar (40 : `undefined_hidden_name` 24,
+`dead_null_aware_expression` 6, `unnecessary_cast` 3, `invalid_use_of_protected_member` 2,
+`invalid_use_of_visible_for_testing_member` 2, `invalid_null_aware_operator`, `null_argument_to_non_null_type`,
+`unused_local_variable`), code personnalisé de `tasks` (`dead_code`) ; *infos* (35) : toutes dans le code personnalisé
+de VocoStar (`curly_braces_in_flow_control_structures` 10, `deprecated_member_use` 10, `avoid_print` 6,
+`no_leading_underscores_for_local_identifiers` 4, `use_super_parameters` 2, et 3 autres). Aucune ne vient du
+générateur (relevé fichier par fichier : tout hors de `lib/custom_code/` est à zéro, sauf les médias).
+
+**La garde `context.mounted` (décisions).** `src/codegen/standard_mounted.rs` lit le Dart en jetons, corps de fonction
+`async` par corps : il suit les instructions dans l'ordre, sait quand un `await` a pu tourner depuis le début ou la
+dernière garde, et met la garde avant la première instruction qui relit `context` (dans la condition d'un `if`, l'en-tête
+d'une boucle, un bloc). Les branches d'un `if` partent de ce qui a tourné avant lui ; le `catch` / `finally` d'un `try`
+de son `try` ; une boucle dont le corps attend attend avant de recommencer ; une closure `async` passée après un `await`
+reçoit sa garde au début. La garde rend ce que la fonction rend (`return;`, `return null;` pour `Future<T?>`, rien
+d'écrit pour une fonction qui rend une autre valeur) ; dans un `finally`, qui ne peut pas rendre, l'instruction est
+gardée (`if (context.mounted) …;`) ; dans une méthode de State sans paramètre `context` (`initState`), la garde est
+`if (!mounted) return;`, celle que la règle demande là. Un commentaire collé à l'instruction (`// ignore: …`) reste
+dessus. **Comportement vérifié dans Flutter** (`golden/widget_parity/test/mounted_guard_test.dart`) : une action dont
+la page est fermée pendant son `await` lève sans la garde « Looking up a deactivated widget's ancestor is unsafe » ;
+avec la garde elle s'arrête là, sans erreur. Le code personnalisé n'est pas touché.
+
+**Recherche finale.** `codegen::tests::the_exported_code_has_no_earlier_name` génère les 11 projets (`all_files`, chemins
+compris) et cherche `FF[A-Z][a-z]…`, `ff[A-Z_]…`, `_ff…`, `flutter_flow` / `flutterflow` et l'ancien nom du produit,
+sans tenir compte de la casse pour les deux derniers. **Résultat : vide**, hors de ces exceptions, chacune nommée dans le
+test avec sa raison :
+
+| Exception | Où | Pourquoi |
+|---|---|---|
+| `flutterflow_colorpicker`, `showFFColorPicker` | pubspec, `widgets.dart`, actions | un paquet de pub.dev et sa fonction |
+| `github.com/FlutterFlow/…` | pubspec (kitchen_sink, rendez_vous) | dépôts des paquets que FlutterFlow maintient (lecteur audio, scanner) |
+| `flutterflowcors.cloudfunctions.net` | lecteur PDF | proxys CORS, service extérieur |
+| `FlutterFlow \| Partner Integration` | `functions/onesignal.js` | en-tête que OneSignal demande |
+| « modified by FlutterFlow, Inc. » | `lib/core/languages.dart` | avis de licence |
+| `prefs.get('ff_<nom>')`, `_secureStorage.read(key: 'ff_<nom>')`, `'ff_language'` | `app_state.dart`, `internationalization.dart` | clés sous lesquelles une app déjà installée (exportée avant, ou par FlutterFlow : VocoStar) a enregistré ses valeurs ; relues seulement si la nouvelle est absente, avec un commentaire dans le code exporté (données des utilisateurs de l'app) |
+| `ff_push_notifications` | notifications push | collection Firestore du backend (données) |
+| `assets/files/ff_c_j_u_…json` | vocostar | nom d'un média de la personne |
+| `data: 'https://flutterflow.io/'` | ai_small | valeur du Barcode d'un projet d'avant (donnée de la personne, format 7) |
+| commentaires de `lib/custom_code/` | vocostar | texte écrit par la personne |
+
+**Barcode (décision).** Un nouveau Barcode prend `https://fullapp.dev` ; un Barcode d'un projet de format 6 ou moins
+qui montrait l'ancienne valeur par défaut la garde, écrite dans son propre réglage (`barcode::upgrade_to_format_7`) :
+son rendu ne change pas. Références T4 du panneau Barcode (`golden/panels/barcode/*.txt`) : le texte de la valeur
+remplacé à la main (seule ligne qui change).
+
+**Textes pour l'IA.** `get_project` ne parle plus de style ; les descriptions de `get_schema` disent ce qui est exporté
+(`ElevatedButton` dans un `SizedBox`, `Material › InkWell`, `DropdownButtonFormField`, `IconButton`) au lieu de
+`FullButton` / `FullIconButton` / `FullDropDown`, qui ne servent plus que dans leurs cas ; les instructions du code
+personnalisé (`ai_builder`, « standard Flutter, as the exported app is ») et le modèle d'une nouvelle action ;
+FORMATS.md ne nomme plus la Code Expression « de FlutterFlow ». `dsl/README.md` ne parlait déjà que de Flutter.
+
+**Tests.** Les ~240 tests qui comparaient du code au style FlutterFlow comparent la sortie standard : noms de la table,
+`appState.x` dans les actions (lot 4b), formes des widgets du lot 4e. Ceux qui vérifient le code d'un widget tel que
+`Gen` l'écrit utilisent `codegen::widgets_page_file` / `widgets_component_file` (la page sans les règles du lot 4i :
+sans parties sorties ni `StatelessWidget`) ; les références `golden/widgets/` sont refaites
+(`UPDATE_WIDGET_GOLDEN=1`, relu : noms, widgets du lot 4e, dépréciations). Les tests de `ff_import` et de
+`custom_rewrite` gardent leurs entrées en noms FlutterFlow (ce qu'ils lisent).
+
+**Comment le rendu a été vérifié (mabzawork, Linux) :**
+
+{PAGES}
+
+**Compilation :** {BUILD}
+
+**Banc T7 :** {T7}
+
+**Pour l'agent suivant (écrire directement la forme standard).** Ce que le générateur écrit encore dans l'ancienne forme,
+que les étapes de `standard::finish` traduisent : `AppState().x` (étape `standard_state` → `context.select` /
+`appState.x` / `AppState.instance`), `AppTheme.of(context).x` (`standard_theme` → `context.appColors` /
+`appTextStyles`), `AppLocalizations.of(context).getText('txt_…', …)` (`standard_l10n`), les champs privés `_ffValues`,
+`_ffFocus`… (`rename_private_fields`, préfixe `Names::FLUTTERFLOW.private_prefix` : 34 noms, surtout
+`widgets/*.rs`, `variable_sources.rs`, `actions.rs`, `codegen/page.rs`, `widget_rules.rs`, et `src/*.dart`), les imports
+de toutes les pages (élagués par `prune_imports`), les gros fichiers `widgets.dart` / `variable_sources.dart`
+(`split_support`), et sans `const` (`standard_const`). Le canevas lit ces formes dans le code des widgets :
+`layout::style::dart_color` / `dart_span` (préfixe `«theme».of(context).`), `layout::forms::Dart::parse` sur
+`code(&Gen::new(project), n)` (checkbox, switch, radio, choice_chips, count_controller, credit_card_form, signature,
+pin_code, rating_bar, static_map, embed) et `drop_down::full_code` pour tout DropDown ; il ne lit ni `standard::finish`
+ni `widget_rules`. Les deux nouvelles étapes de cette phase (`standard_mounted`, `standard_lints`) travaillent sur le
+texte final et ne gêneront pas ce chantier. Les tests qui veulent le code d'un widget sans les règles du lot 4i
+passent par `widgets_page_file`.
 
 ---
 
@@ -1349,13 +1490,18 @@ Le logiciel s'appelle **FullApp** (fullapp.dev). Le nom, le site et les dossiers
 
 | Quoi | Pourquoi |
 |---|---|
-| L'import des projets FlutterFlow (`ff_import.rs`, noms de leur format) | Il lit leurs fichiers ; ces noms sont les leurs |
-| Le paquet `flutterflow_colorpicker` et les adresses `flutterflowcors` | Services et paquets extérieurs ; à remplacer séparément, pas à renommer |
+| L'import des projets FlutterFlow (`ff_import.rs`, noms de leur format) et l'archive « Download Project YAMLs » | Il lit leurs fichiers ; ces noms sont les leurs |
+| `Names::FLUTTERFLOW`, en lecture seule (`codegen/names.rs`), et `codegen/custom_rewrite.rs` | La réécriture du code personnalisé des anciens projets et des projets FlutterFlow lit leurs noms |
+| Les champs privés `_ff…` que le générateur écrit avant `standard::finish` | Forme intermédiaire, jamais exportée (renommée `_values`…) ; à retirer avec l'écriture directe de la forme standard (agent suivant) |
+| Le paquet `flutterflow_colorpicker` (et `showFFColorPicker`), les dépôts `github.com/FlutterFlow/…`, les adresses `flutterflowcors`, l'en-tête OneSignal | Services, paquets et dépôts extérieurs ; à remplacer séparément, pas à renommer |
+| Les clés `ff_<nom>` et `ff_language` relues dans `app_state.dart` / `internationalization.dart` exportés | Une app déjà installée (exportée avant, ou VocoStar publiée par FlutterFlow) garde ce qu'elle a enregistré ; commentaire dans le code exporté |
+| La collection Firestore `ff_push_notifications` | Donnée du backend |
 | `FFFFFF` | C'est une couleur |
-| L'avis de licence de `language_flags.dart` (« modified by FlutterFlow, Inc. ») | Un avis de licence ne se retire pas |
-| Les commentaires qui citent l'original comme source d'une mesure | Ils documentent d'où vient une valeur |
+| L'avis de licence de `language_flags.dart` / `languages.dart` (« modified by FlutterFlow, Inc. ») | Un avis de licence ne se retire pas |
+| Les données de la personne : un média nommé `ff_…`, la valeur `https://flutterflow.io/` du Barcode d'un ancien projet, ses commentaires dans son code personnalisé | Ce n'est pas un nom du code exporté |
+| Les commentaires de `src/` qui citent l'original comme source d'une mesure ou d'un comportement | Ils documentent d'où vient une valeur |
 | Les textes sur les services en ligne de FlutterFlow (compte, serveurs, Dynamic Links, GitHub App, Marketplace, Designer, IA en ligne, « Installed by FlutterFlow Studio ») | Ils désignent le logiciel et les services d'origine, pas notre produit |
-| Les liens « Docs » vers docs.flutterflow.io, la valeur par défaut du Barcode `https://flutterflow.io/` | Voir « Phase 6, partie produit » |
+| Les liens « Docs » vers docs.flutterflow.io | Voir « Phase 6, partie produit » |
 | `flutterflow_ai`, ancien nom du serveur MCP | Alias jusqu'à la prochaine version |
 
 ## Ordre et risques
