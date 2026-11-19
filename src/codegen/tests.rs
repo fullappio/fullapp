@@ -42,7 +42,7 @@ fn a_callback_body_keeps_its_state_and_imports() {
     switch.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![Action::UpdateAppState { variable: "flag".into(), op: StateOp::Set, value: "true".into(), index: String::new() }] });
     let mut g = Gen::new(&p);
     g.node(&switch, 0);
-    assert!(g.out.contains("AppState().flag = true;"), "{}", g.out);
+    assert!(g.out.contains("AppState.instance.flag = true;"), "{}", g.out);
     assert!(g.uses_state.get());
 }
 
@@ -534,7 +534,8 @@ fn t5_projects() -> Vec<(String, Project)> {
 
 /// The generator writes the code as it is exported (PLAN_CODE_PROPRE.md, phase 6c): before the passes over the whole
 /// export (`standard::finish`), no file it writes (the person's custom code aside) says FlutterFlow's forms that a
-/// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`.
+/// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`, the app state by `AppState()`. And no mark
+/// of a value a build reads (`/*@state x*/`, crate::codegen::state_access) is left in the export.
 #[test]
 fn the_generator_writes_the_exported_forms() {
     let mut found = vec![];
@@ -544,10 +545,13 @@ fn the_generator_writes_the_exported_forms() {
             for (range, part) in standard::parts(&file.text) {
                 if !matches!(part, standard::Part::Code | standard::Part::Interpolation) { continue; }
                 let code = &file.text[range];
-                for form in ["AppTheme.of("] {
+                for form in ["AppTheme.of(", "AppState()"] {
                     if code.contains(form) { found.push(format!("{name}/{}: {form}", file.path)); }
                 }
             }
+        }
+        for file in all_files(&project) {
+            if file.text.contains("/*@state ") { found.push(format!("{name}/{}: a mark left", file.path)); }
         }
     }
     found.dedup();

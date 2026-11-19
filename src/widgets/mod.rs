@@ -791,16 +791,18 @@ mod tests {
             bind(&mut n.props, "height", "h");
             p.pages[0].root.children.push(n);
             let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-            let (w, h) = (code.matches("AppState().w").count(), code.matches("AppState().h").count());
+            // The reads of each value the page selects (`final w = context.select…`, then `w`), its declaration aside.
+            let reads = |name: &str| regex::Regex::new(&format!(r"(?:^|[^.\w]){name}\b")).unwrap().find_iter(&code).count().saturating_sub(1);
+            let (w, h) = (reads("w"), reads("h"));
             // A height the widget doesn't write itself (a Slider's, a circle's…) stays in the SizedBox; a circle writes
             // its Diameter as its width and its height.
             let own_height = !matches!(kind, Kind::Slider | Kind::DropDown | Kind::IconButton | Kind::CircleImage);
             // A StaticMap writes its size in the Image and in the URL of the picture; an IconButton its Button Size as the
             // width and the height of its SizedBox.
             let twice = if kind == Kind::StaticMap { 2 } else { 1 };
-            assert_eq!((w, h, code.contains("SizedBox(width: null, height: (AppState().h")), (usize::from(width) * if matches!(kind, Kind::CircleImage | Kind::StaticMap | Kind::IconButton) { 2 } else { 1 }, twice, !own_height), "{kind:?}\n{code}");
+            assert_eq!((w, h, code.contains("SizedBox(width: null, height: (h")), (usize::from(width) * if matches!(kind, Kind::CircleImage | Kind::StaticMap | Kind::IconButton) { 2 } else { 1 }, twice, !own_height), "{kind:?}\n{code}");
             // The Button's and the IconButton's own size is their SizedBox (Flutter's widgets have none), written once.
-            assert!(matches!(kind, Kind::Button | Kind::IconButton) || !code.contains("SizedBox(width: (AppState().w).toDouble(), height:"), "{kind:?}\n{code}");
+            assert!(matches!(kind, Kind::Button | Kind::IconButton) || !code.contains("SizedBox(width: (w).toDouble(), height:"), "{kind:?}\n{code}");
         }
     }
 
@@ -849,7 +851,7 @@ mod tests {
         let start = code.find("Wrap(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((AppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
+        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
         assert_eq!(got, expected, "\n{got}");
         // The import of the AutoSizeText in the Stack reaches the page.
         assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
@@ -923,7 +925,7 @@ mod tests {
         let start = code.find("Container(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [context.appColors.secondaryBackground, AppState().value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (AppState().value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: AppState().value),\n              decoration: BoxDecoration(\n                color: context.appColors.secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: context.appColors.primary, width: (AppState().value).toDouble()), bottom: BorderSide(color: context.appColors.primary, width: (AppState().value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: context.appColors.secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: AppState().value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (AppState().value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: context.appColors.secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
+        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [context.appColors.secondaryBackground, value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: value),\n              decoration: BoxDecoration(\n                color: context.appColors.secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: context.appColors.primary, width: (value).toDouble()), bottom: BorderSide(color: context.appColors.primary, width: (value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: context.appColors.secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: context.appColors.secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
         assert_eq!(got, expected, "\n{got}");
     }
 
@@ -1417,7 +1419,7 @@ mod tests {
             "import '/core/widgets/full_tooltip_on_focus.dart';",
         ]);
         golden_eq!(component_code, "cards_rich_texts_component.dart");
-        let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: context.appTextStyles.bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: AppState().name,\n                      style: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: context.appColors.primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: context.appTextStyles.bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: context.appTextStyles.bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (AppState().value).toString(),\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                  ],\n                  style: context.appTextStyles.titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n                ),\n                textAlign: TextAlign.center,\n                maxLines: (AppState().value).toInt(),\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
+        let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: context.appTextStyles.bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: name,\n                      style: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: context.appColors.primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: context.appTextStyles.bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FullFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: context.appTextStyles.bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (value).toString(),\n                      style: context.appTextStyles.bodyMedium,\n                    ),\n                  ],\n                  style: context.appTextStyles.titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n                ),\n                textAlign: TextAlign.center,\n                maxLines: (value).toInt(),\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
         assert_eq!(selectable_got, expected_selectable, "\n{selectable_got}");
     }
 
@@ -5632,7 +5634,7 @@ mod tests {
         p.pages[0].root.children = kids;
         let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
-        assert_eq!(got.matches("titleLarge.override(fontSize: AppState().value, color: AppState().tint, lineHeight: AppState().value, letterSpacing: AppState().value)").count(), 3, "\n{got}");
+        assert_eq!(got.matches("titleLarge.override(fontSize: appValue, color: tint, lineHeight: appValue, letterSpacing: appValue)").count(), 3, "\n{got}");
         assert!(!got.contains("fontSize: 14.0") && !got.contains("lineHeight: 1.50") && !got.contains("letterSpacing: 0.5"), "\n{got}");
     }
 
@@ -5717,7 +5719,7 @@ mod tests {
         n.props.form_mut().error_image = true;
         bind_var(&mut n.props, "image_path", "photo", "ImagePath");
         let got = bug_page(vec![n]);
-        assert!(got.contains("child: Image(image: (AppState().photo)"), "\n{got}");
+        assert!(got.contains("child: Image(image: (photo)"), "\n{got}");
         assert!(got.contains("\n              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n"), "\n{got}");
         assert!(!got.contains("errorWidget"), "\n{got}");
     }
@@ -5729,7 +5731,7 @@ mod tests {
         bind_var(&mut n.props, "error_image", "flag", "Boolean");
         let got = bug_page(vec![n]);
         assert!(got.contains("child: CachedNetworkImage("), "\n{got}");
-        assert!(got.contains("\n              errorWidget: (AppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n"), "\n{got}");
+        assert!(got.contains("\n              errorWidget: (flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n"), "\n{got}");
         assert!(!got.contains("errorBuilder"), "\n{got}");
     }
 
@@ -5745,7 +5747,7 @@ mod tests {
         bind_var(&mut n.props, "off_icon", "name", "String");
         let got = bug_page(vec![n]);
         assert!(got.contains("? Icon(Icons.favorite, ") && got.contains(": Icon(Icons.favorite_border, "), "\n{got}");
-        assert!(!got.contains("Icon(AppState().name"), "\n{got}");
+        assert!(!got.contains("Icon(name"), "\n{got}");
     }
 
     /// A CountController's Decrement / Increment Icon bound to a String variable keeps the icon set on it.
@@ -5759,7 +5761,7 @@ mod tests {
         bind_var(&mut n.props, "increment_icon", "name", "String");
         let got = bug_page(vec![n]);
         assert!(got.contains("decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, "), "\n{got}");
-        assert!(!got.contains("AppState().name"), "\n{got}");
+        assert!(!got.contains("(s) => s.name)"), "\n{got}");
     }
 
     /// A ListTile's leading icon bound to a String variable keeps the icon set on it; without one it has no leading.
@@ -5776,7 +5778,7 @@ mod tests {
         let got = bug_page(vec![chosen, none]);
         assert_eq!(got.matches("leading: ").count(), 1, "\n{got}");
         assert!(got.contains("leading: Icon(Icons.home),"), "\n{got}");
-        assert!(!got.contains("AppState().name"), "\n{got}");
+        assert!(!got.contains("(s) => s.name)"), "\n{got}");
     }
 
     /// The page code of `n` with an Integer variable `count` on its Start and End Spacing.
@@ -5793,7 +5795,7 @@ mod tests {
     #[test]
     fn a_list_view_integer_start_end_spacing_is_a_double() {
         let got = integer_start_end_spacing(list_view(9534));
-        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (AppState().count).toDouble(), 0, (AppState().count).toDouble()),"), "\n{got}");
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (count).toDouble(), 0, (count).toDouble()),"), "\n{got}");
     }
 
     /// A GridView's (and a ListView's) Axis, Shrink Wrap, Primary and Scroll Physics set, by value or from a variable,
@@ -5825,7 +5827,7 @@ mod tests {
         for arg in ["scrollDirection: Axis.horizontal,", "shrinkWrap: false,", "primary: true,", "physics: const BouncingScrollPhysics(),"] {
             assert_eq!(grids[0].matches(arg).count(), 1, "{arg}\n{got}");
         }
-        for arg in ["scrollDirection: (AppState().flag) ? Axis.horizontal : Axis.vertical,", "shrinkWrap: AppState().flag,", "primary: AppState().flag,"] {
+        for arg in ["scrollDirection: (flag) ? Axis.horizontal : Axis.vertical,", "shrinkWrap: flag,", "primary: flag,"] {
             assert_eq!(grids[1].matches(arg).count(), 1, "{arg}\n{got}");
         }
     }
@@ -5836,7 +5838,7 @@ mod tests {
         let mut n = Node::new(Kind::GridView);
         n.id = 9535;
         let got = integer_start_end_spacing(n);
-        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (AppState().count).toDouble(), 0, (AppState().count).toDouble()),"), "\n{got}");
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (count).toDouble(), 0, (count).toDouble()),"), "\n{got}");
     }
 
     /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
@@ -5894,10 +5896,10 @@ mod tests {
         let mut y = translate(9551);
         bind_var(&mut y.props, "dy", "value", "Double");
         let got = bug_page(vec![x, y, translate(9552)]);
-        assert!(got.contains("Transform.translate(offset: Offset((AppState().value).toDouble(), -4.0),\n"), "\n{got}");
-        assert!(got.contains("Transform.translate(offset: Offset(12.0, (AppState().value).toDouble()),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: Offset((value).toDouble(), -4.0),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: Offset(12.0, (value).toDouble()),\n"), "\n{got}");
         assert!(got.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"), "\n{got}");
-        assert!(!got.contains("const Offset((AppState()") && !got.contains("const Offset(12.0, (AppState()"), "\n{got}");
+        assert!(!got.contains("const Offset((value)") && !got.contains("const Offset(12.0, (value)"), "\n{got}");
     }
 
     /// A ConditionalBuilder's conditions read each variable where it lives: the app state and the constants in
@@ -5916,7 +5918,7 @@ mod tests {
         n.props.spec.insert("else_if".into(), "flag\nisBeta\nenv.debugMode".into());
         p.pages[0].root.children = vec![n];
         let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(got.contains("][pageOpen ? 0 : AppState().flag ? 1 : AppState().isBeta ? 2 : EnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
+        assert!(got.contains("][pageOpen ? 0 : flag ? 1 : isBeta ? 2 : EnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
     }
 
     /// A PlacePicker's icon bound to a String variable keeps the icon set on it (none when it is cleared).
@@ -5933,7 +5935,7 @@ mod tests {
         let got = bug_page(vec![n, cleared]);
         assert!(got.contains("icon: Icon(Icons.map, color: "), "\n{got}");
         assert!(got.contains("icon: null, buttonOptions: "), "\n{got}");
-        assert!(!got.contains("Icon(AppState().name"), "\n{got}");
+        assert!(!got.contains("Icon(name"), "\n{got}");
     }
 
     /// "inf", "infinity" and "NaN" typed in a chart's Data Source aren't numbers: skipped, as an unreadable entry.
@@ -5985,12 +5987,12 @@ mod tests {
         bind_var(&mut listed.props, "values", "points", "Double");
         p.pages[0].root.children = vec![line, chart(9591, "Bar"), chart(9592, "Pie"), listed];
         let got = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(!got.contains("(AppState().value).length") && !got.contains("(AppState().flag).length"), "\n{got}");
+        assert!(!got.contains("(value).length") && !got.contains("(flag).length"), "\n{got}");
         assert!(got.contains("spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)]"), "\n{got}");
         assert!(got.contains("spots: [FlSpot(0, 3.00)]"), "\n{got}");
         assert!(got.contains("barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 1.00, "), "\n{got}");
         assert!(got.contains("sections: [PieChartSectionData(value: 1.00, "), "\n{got}");
-        assert!(got.contains("spots: [...List.generate((AppState().points).length, (i) => FlSpot(i.toDouble(), (AppState().points)[i].toDouble()))]"), "\n{got}");
+        assert!(got.contains("spots: [...List.generate((points).length, (i) => FlSpot(i.toDouble(), (points)[i].toDouble()))]"), "\n{got}");
     }
 
     /// A ChildSlot whose Child Widget parameter is gone writes what it shows without a value (`const

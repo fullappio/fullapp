@@ -228,7 +228,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             }
             let data = match collection(p, c.get("collection")) {
                 Some(col) => create_data(c, col, p),
-                None => format!("{{{}}}", field_lines(c.get("fields")).iter().map(|(k, val)| format!("{}: {}", dart_str(g.names, k), field_value(val, VarType::String, false, p))).collect::<Vec<_>>().join(", ")),
+                None => format!("{{{}}}", field_lines(c.get("fields")).iter().map(|(k, val)| format!("{}: {}", dart_str(k), field_value(val, VarType::String, false, p))).collect::<Vec<_>>().join(", ")),
             };
             vec![format!("await {}.update({data});", reference_dart(c.get("document"), p))]
         }
@@ -243,7 +243,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         "insert_row" | "update_row" | "delete_row" | "query_rows" => {
             let Some(tb) = table(p, c.get("table")).filter(|_| supabase(p)) else { return Some(vec![]) };
             let class = format!("{}Table", pascal(&tb.name));
-            let data = || format!("{{{}}}", field_lines(c.get("fields")).iter().filter_map(|(k, val)| tb.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", dart_str(g.names, k), field_value(val, f.ty, f.is_list, p)))).collect::<Vec<_>>().join(", "));
+            let data = || format!("{{{}}}", field_lines(c.get("fields")).iter().filter_map(|(k, val)| tb.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", dart_str(k), field_value(val, f.ty, f.is_list, p)))).collect::<Vec<_>>().join(", "));
             let filter = filter_dart(c.get("filter"), tb, p);
             match c.kind.as_str() {
                 "insert_row" => vec![if has_out { format!("final {out} = await {class}().insert({});", data()) } else { format!("await {class}().insert({});", data()) }],
@@ -267,7 +267,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             if get(p, "sqlite.database", "").trim().is_empty() || c.get("query").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("final {out} = await {sqlite_read}({}, []);", dart_str(g.names, c.get("query").trim()), sqlite_read = g.names.sqlite_read)]
+            vec![format!("final {out} = await {sqlite_read}({}, []);", dart_str(c.get("query").trim()), sqlite_read = g.names.sqlite_read)]
         }
         // The refresh of a widget's request (RefreshRequest, pool 0x6eac8…0x6eb48): its request starts again.
         "refresh_database_request" => {
@@ -279,12 +279,12 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 return Some(vec![]);
             }
             let max = c.get("max").trim().parse::<i64>().unwrap_or(20).max(1);
-            vec![format!("final {out} = await {algolia_search}(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(g.names, c.get("index").trim()), t("term"), algolia_search = g.names.algolia_search)]
+            vec![format!("final {out} = await {algolia_search}(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"), algolia_search = g.names.algolia_search)]
         }
         // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
         "simple_search" => {
             let Some(list) = p.app_state.iter().find(|x| x.name == c.get("list") && x.is_list) else { return Some(vec![]) };
-            let items = if list.ty == VarType::String { format!("{app_state}().{}", camel(&list.name), app_state = g.names.app_state) } else { format!("{app_state}().{}.map((e) => e.toString())", camel(&list.name), app_state = g.names.app_state) };
+            let items = if list.ty == VarType::String { crate::codegen::app_state_value(&camel(&list.name)) } else { format!("{}.map((e) => e.toString())", crate::codegen::app_state_value(&camel(&list.name))) };
             vec![format!("final {out} = TextSearch({items}.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]
         }
         // The authentication generator (pool 0x6f178…0x6f3d8): authManager calls, `if (user == null) { return; }`, then
@@ -388,7 +388,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                     "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_values.remove('{id}'); {bump}") } else { format!("_values.remove('{id}');") }),
                     "multiselect" => {
                         if !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips) { continue }
-                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(g.names, o)).collect::<Vec<_>>().join(", ")) };
+                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")) };
                         body.push(format!("_values['{id}'] = {all};"));
                     }
                     _ => {
@@ -443,7 +443,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             if !firebase(p) || c.get("event").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("logFirebaseEvent({});", dart_str(g.names, c.get("event").trim()))]
+            vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))]
         }
         // The Upload Data generator (pool 0x6a0b0…0x6a360): selectMedia(WithSourceBottomSheet), the upload of each file,
         // its messages; the uploaded URL kept for Clear Uploaded Data.
@@ -461,7 +461,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let upload = if media_to_firebase(p) {
                 "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
             } else {
-                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(g.names, &get(p, "supabase.bucket", "")))
+                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
             };
             let keep = if block { String::new() } else { format!(" safeSetState(() => {uploaded_file_urls}['{out}'] = {out});", uploaded_file_urls = g.names.uploaded_file_urls) };
             vec![
@@ -492,7 +492,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
-            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(g.names, &page))]
+            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page))]
         }
         _ => return integration_lines(c, p, out),
     })
@@ -512,11 +512,10 @@ pub fn record_field(name: &str) -> String {
 
 /// A document reference: a variable (`{{doc.reference}}`), or a path ("users/abc").
 fn reference_dart(value: &str, p: &Project) -> String {
-    let n = &crate::codegen::Names::STANDARD;
     let v = value.trim();
     if v.starts_with("{{") {
         crate::custom::value_dart(v, &param("document", "dynamic", false), p)
     } else {
-        format!("FirebaseFirestore.instance.doc({})", dart_str(n, v))
+        format!("FirebaseFirestore.instance.doc({})", dart_str(v))
     }
 }

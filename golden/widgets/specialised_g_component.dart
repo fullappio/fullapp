@@ -38,6 +38,8 @@ class _SpecialGState extends State<SpecialG> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AppState, String>((s) => s.name);
+
     return
     Column(
       mainAxisSize: MainAxisSize.max,
@@ -48,7 +50,7 @@ class _SpecialGState extends State<SpecialG> {
         FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
         FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
         FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
-        ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name, style: context.appTextStyles.titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
+        ListTile(leading: CircleAvatar(child: Text((name).toString().characters.take(1).toString())), title: Text(name, style: context.appTextStyles.titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
       ],
     );
   }

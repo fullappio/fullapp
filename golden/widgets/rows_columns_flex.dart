@@ -34,7 +34,7 @@
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: (() {
-                final items8003 = ((AppState().names) as List? ?? const []);
+                final items8003 = ((names) as List? ?? const []);
                 return List<Widget>.generate(items8003.length, (nameIndex) {
                   // ignore: unused_local_variable
                   final name = items8003[nameIndex];
@@ -75,7 +75,7 @@
               physics: const AlwaysScrollableScrollPhysics(),
               child:
                 Flex(
-                  direction: (AppState().wide) ? Axis.horizontal : Axis.vertical,
+                  direction: (wide) ? Axis.horizontal : Axis.vertical,
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,9 +110,9 @@
               ],
             ),
             Column(
-              mainAxisSize: MainAxisSize.values.firstWhere((e) => e.name.toLowerCase() == (AppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisSize.max),
-              mainAxisAlignment: MainAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (AppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisAlignment.start),
-              crossAxisAlignment: CrossAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (AppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => CrossAxisAlignment.start),
+              mainAxisSize: MainAxisSize.values.firstWhere((e) => e.name.toLowerCase() == (axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisSize.max),
+              mainAxisAlignment: MainAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => MainAxisAlignment.start),
+              crossAxisAlignment: CrossAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => CrossAxisAlignment.start),
               children: <Widget>[
                 Text('I',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -120,7 +120,7 @@
                 Text('J',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-              ].divide(SizedBox(height: (AppState().value).toDouble())).addToStart(SizedBox(height: (AppState().value).toDouble())).addToEnd(SizedBox(height: (AppState().value).toDouble())),
+              ].divide(SizedBox(height: (value).toDouble())).addToStart(SizedBox(height: (value).toDouble())).addToEnd(SizedBox(height: (value).toDouble())),
             ),
             Row(
               mainAxisSize: MainAxisSize.max,

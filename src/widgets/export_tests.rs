@@ -1121,7 +1121,7 @@ fn data_table_rows_can_be_generated_from_a_list() {
     project.pages[0].root.children = vec![table.clone()];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     // PaginatedDataTableCodeGen 0x464bc0: `data: <list>` and the item / index names.
-    assert!(source.contains("data: ((AppState().people) as List? ?? const []),"));
+    assert!(source.contains("data: ((people) as List? ?? const []),"));
     assert!(source.contains("dataRowBuilder: (person, personIndex, selected, onSelectChanged) => DataRow("));
     assert!(source.contains("color: WidgetStateProperty.all(personIndex % 2 == 0 ?"));
     assert!(balanced(&source));

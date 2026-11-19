@@ -118,7 +118,7 @@ mod tests {
         sticky.props.bindings.insert("overlap".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(sticky);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("StickyHeader(overlapHeaders: AppState().flag,\n"), "{code}");
+        assert!(code.contains("StickyHeader(overlapHeaders: flag,\n"), "{code}");
     }
 
     /// Without a scroll view above it the app throws (`Scrollable.of()`); the canvas reports it as a constraint error

@@ -334,7 +334,7 @@ mod tests {
         p.pages[0].root.children = vec![bar, bound];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("center: Text('50%', style: context.appTextStyles.headlineSmall.override(color: context.appColors.tertiary), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: context.appColors.secondary,"), "{code}");
-        assert!(code.contains("center: Text('50%', style: context.appTextStyles.headlineSmall.override(color: AppState().tint)), progressColor: context.appColors.primary,"), "{code}");
-        assert!(code.contains("barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),"), "{code}");
+        assert!(code.contains("center: Text('50%', style: context.appTextStyles.headlineSmall.override(color: tint)), progressColor: context.appColors.primary,"), "{code}");
+        assert!(code.contains("barRadius: Radius.circular((value).toDouble() / 2), padding: EdgeInsets.zero),"), "{code}");
     }
 }

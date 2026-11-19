@@ -55,6 +55,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final count = context.select<AppState, int>((s) => s.count);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final value = context.select<AppState, double>((s) => s.value);
+    final name = context.select<AppState, String>((s) => s.name);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -609,24 +615,24 @@ class _HomePageState extends State<HomePage> {
             Expanded(flex: 1, child:
               DefaultTabController(
                 length: 3,
-                initialIndex: (AppState().count).toInt().clamp(0, 2),
+                initialIndex: (count).toInt().clamp(0, 2),
                 child: Column(
                   children: [
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppState().tint,
-                        unselectedLabelColor: AppState().tint,
-                        labelStyle: context.appTextStyles.titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
-                        unselectedLabelStyle: context.appTextStyles.titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
-                        indicatorColor: AppState().tint,
-                        indicatorWeight: (AppState().count).toDouble(),
+                        labelColor: tint,
+                        unselectedLabelColor: tint,
+                        labelStyle: context.appTextStyles.titleMedium.override(fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble()),
+                        unselectedLabelStyle: context.appTextStyles.titleMedium.override(fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble()),
+                        indicatorColor: tint,
+                        indicatorWeight: (count).toDouble(),
                         tabs: [
                           Tab(
-                            text: AppState().name,
+                            text: name,
                           ),
                           Tab(
-                            text: (AppState().value).toString(),
+                            text: (value).toString(),
                           ),
                           Tab(
                             text: 'Tab 3',
@@ -646,7 +652,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Expanded(
                       child: TabBarView(
-                        physics: (AppState().flag) ? const NeverScrollableScrollPhysics() : null,
+                        physics: (flag) ? const NeverScrollableScrollPhysics() : null,
                         children: [
                           Column(
                             mainAxisSize: MainAxisSize.max,

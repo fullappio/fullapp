@@ -59,6 +59,13 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final appValue = context.select<AppState, double>((s) => s.value);
+    final appCount = context.select<AppState, int>((s) => s.count);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final appItems = context.select<AppState, List<String>>((s) => s.items);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final name = context.select<AppState, String>((s) => s.name);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -324,13 +331,13 @@ safeSetState(() { _values['7004'] = value; });
             ),
             Expanded(flex: 1, child:
               Container(
-                width: (AppState().value).toDouble(),
-                height: (AppState().value).toDouble(),
+                width: (appValue).toDouble(),
+                height: (appValue).toDouble(),
                 child: Stack(
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _pageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
+                        controller: _pageControllers['7005'] ??= PageController(initialPage: (appCount).toInt().clamp(0, 2)),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -359,14 +366,14 @@ safeSetState(() { _values['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _pageControllers['7005'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),
+                        controller: _pageControllers['7005'] ??= PageController(initialPage: (appCount).toInt().clamp(0, 2)),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _pageControllers['7005']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
-                        effect: (AppState().value) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().value).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill),
+                        effect: (appValue) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (appValue).toDouble(), spacing: (appValue).toDouble(), radius: (appValue).toDouble(), dotWidth: (appValue).toDouble(), dotHeight: (appValue).toDouble(), dotColor: tint, activeDotColor: tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (appValue).toDouble(), radius: (appValue).toDouble(), dotWidth: (appValue).toDouble(), dotHeight: (appValue).toDouble(), dotColor: tint, activeDotColor: tint, paintStyle: PaintingStyle.fill),
                       ),
                     )),
                   ],
@@ -537,7 +544,7 @@ safeSetState(() { _values['7004'] = value; });
                         scrollDirection: Axis.horizontal,
                         children:
                           (() {
-                            final items7009 = ((AppState().items) as List? ?? const []);
+                            final items7009 = ((appItems) as List? ?? const []);
                             return List<Widget>.generate(items7009.length, (itemIndex) {
                               // ignore: unused_local_variable
                               final item = items7009[itemIndex];
@@ -557,7 +564,7 @@ safeSetState(() { _values['7004'] = value; });
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
                         controller: _pageControllers['7009'] ??= PageController(initialPage: 0),
-                        count: (((AppState().items) as List? ?? const [])).length,
+                        count: (((appItems) as List? ?? const [])).length,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _pageControllers['7009']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
@@ -723,8 +730,8 @@ disableGesture: true,
               ),
             ),
             Container(
-              width: (AppState().value).toDouble(),
-              height: (AppState().value).toDouble(),
+              width: (appValue).toDouble(),
+              height: (appValue).toDouble(),
               child: CarouselSlider(
                 items:
                   [
@@ -747,14 +754,14 @@ disableGesture: true,
                 carouselController: _carouselControllers['7105'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
-                  viewportFraction: (AppState().value).toDouble(),
-                  disableCenter: !(AppState().flag),
-                  enlargeCenterPage: (AppState().value) != 0,
-                  enlargeFactor: (AppState().value).toDouble(),
+                  viewportFraction: (appValue).toDouble(),
+                  disableCenter: !(flag),
+                  enlargeCenterPage: (appValue) != 0,
+                  enlargeFactor: (appValue).toDouble(),
                   enableInfiniteScroll: true,
                   scrollDirection: Axis.horizontal,
-                  autoPlay: AppState().flag,
-                  autoPlayAnimationDuration: Duration(milliseconds: (AppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((AppState().count).toInt() + (AppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,
+                  autoPlay: flag,
+                  autoPlayAnimationDuration: Duration(milliseconds: (appCount).toInt()), autoPlayInterval: Duration(milliseconds: ((appCount).toInt() + (appCount).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,
                 ),
               ),
             ),
@@ -764,7 +771,7 @@ disableGesture: true,
               child: CarouselSlider(
                 items:
                   (() {
-                    final items7106 = ((AppState().items) as List? ?? const []);
+                    final items7106 = ((appItems) as List? ?? const []);
                     return List<Widget>.generate(items7106.length, (itemIndex) {
                       // ignore: unused_local_variable
                       final item = items7106[itemIndex];
@@ -901,12 +908,12 @@ maintainState: true,
             ),
             Expanded(flex: 1, child:
               Container(
-                width: (AppState().value).toDouble(),
-                color: AppState().tint,
+                width: (appValue).toDouble(),
+                color: tint,
                 child: ExpandableNotifier(
-                  controller: _expandableControllers['7204'] ??= ExpandableController(initialExpanded: AppState().flag),
+                  controller: _expandableControllers['7204'] ??= ExpandableController(initialExpanded: flag),
                   child: ExpandablePanel(
-                    header: Text(AppState().name, style: context.appTextStyles.titleMedium),
+                    header: Text(name, style: context.appTextStyles.titleMedium),
                     collapsed: Container(),
                     expanded: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -915,14 +922,14 @@ maintainState: true,
                     ),
                     theme: ExpandableThemeData(
                       tapHeaderToExpand: true,
-                      tapBodyToExpand: AppState().flag,
+                      tapBodyToExpand: flag,
                       tapBodyToCollapse: false,
                       headerAlignment: ExpandablePanelHeaderAlignment.center,
-                      hasIcon: AppState().flag,
+                      hasIcon: flag,
                       expandIcon: Icons.expand_more,
                       collapseIcon: Icons.expand_less,
-                      iconSize: (AppState().value).toDouble(),
-                      iconColor: AppState().tint,
+                      iconSize: (appValue).toDouble(),
+                      iconColor: tint,
                     ),
                   ),
                 ),
@@ -999,7 +1006,7 @@ maintainState: true,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   )),
-                  if (AppState().flag)
+                  if (flag)
                   Material(color: Colors.transparent, child: ListTile(
                     title: Text('Item 2', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
                     trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
@@ -1050,7 +1057,7 @@ reverse: true,
                 ],
               ),
             ),
-            StickyHeader(overlapHeaders: AppState().flag,
+            StickyHeader(overlapHeaders: flag,
               header:
                 [
                   Container(

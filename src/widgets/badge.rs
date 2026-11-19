@@ -237,7 +237,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("import 'package:badges/badges.dart' as badges;\nimport 'package:flutter/material.dart';"), "{code}");
         assert!(code.contains("badges.Badge(badgeContent: Text('1', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: context.appColors.primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
-        assert!(code.contains("elevation: (AppState().lift).toDouble(), padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: false),"), "{code}");
+        assert!(code.contains("elevation: (lift).toDouble(), padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: false),"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("  badges: 2.0.2\n"));
         let mut c = Project::blank("Badge");
         c.components.push(crate::model::Component { id: crate::model::new_id(), name: "Tag".into(), root: Node::new(Kind::Column) });

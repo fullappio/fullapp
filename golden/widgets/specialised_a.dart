@@ -58,6 +58,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final name = context.select<AppState, String>((s) => s.name);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final count = context.select<AppState, int>((s) => s.count);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -87,11 +93,11 @@ class _HomePageState extends State<HomePage> {
             CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: context.appTextStyles.titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: context.appColors.accent4),
             CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
-            CircularPercentIndicator(percent: (AppState().value).toDouble(), radius: (AppState().value) / 2, lineWidth: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, startAngle: AppState().value, center: Text(AppState().name, style: context.appTextStyles.headlineSmall.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())), progressColor: AppState().tint, backgroundColor: AppState().tint),
-            LinearPercentIndicator(percent: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, center: Text((AppState().count).toString(), style: context.appTextStyles.headlineSmall), progressColor: AppState().tint, backgroundColor: AppState().tint, barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),
+            CircularPercentIndicator(percent: (value).toDouble(), radius: (value) / 2, lineWidth: (value).toDouble(), animation: flag, animateFromLastPercent: true, startAngle: value, center: Text(name, style: context.appTextStyles.headlineSmall.override(fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble())), progressColor: tint, backgroundColor: tint),
+            LinearPercentIndicator(percent: (value).toDouble(), lineHeight: (value).toDouble(), animation: flag, animateFromLastPercent: true, center: Text((count).toString(), style: context.appTextStyles.headlineSmall), progressColor: tint, backgroundColor: tint, barRadius: Radius.circular((value).toDouble() / 2), padding: EdgeInsets.zero),
             FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8101'] ??= FullTimerController()),
             FullTimer(initialTime: 90500, style: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _timerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-            FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
+            FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: tint, fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 _timerControllers['8101']?.start();
@@ -190,24 +196,24 @@ safeSetState(() { _values['82041'] = v; });
             ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppState().name, style: context.appTextStyles.bodyLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble()))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(name, style: context.appTextStyles.bodyLarge.override(color: tint, fontSize: (value).toDouble()))),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: AppState().tint,
-              elevation: (AppState().value).toDouble(),
-              borderRadius: BorderRadius.circular((AppState().value).toDouble()),
-              offset: (AppState().value).toDouble(),
-              tailBaseWidth: (AppState().value).toDouble(),
-              tailLength: (AppState().value).toDouble(),
-              waitDuration: Duration(milliseconds: (AppState().value).toInt()),
-              showDuration: Duration(milliseconds: (AppState().value).toInt()),
+              backgroundColor: tint,
+              elevation: (value).toDouble(),
+              borderRadius: BorderRadius.circular((value).toDouble()),
+              offset: (value).toDouble(),
+              tailBaseWidth: (value).toDouble(),
+              tailLength: (value).toDouble(),
+              waitDuration: Duration(milliseconds: (value).toInt()),
+              showDuration: Duration(milliseconds: (value).toInt()),
               child:
                 Text('Bound',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((AppState().count).toString(), style: context.appTextStyles.bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((count).toString(), style: context.appTextStyles.bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
               backgroundColor: context.appColors.secondaryBackground,
@@ -269,7 +275,7 @@ safeSetState(() { _values['82041'] = v; });
                   ),
                 ][0],
             ),
-            AspectRatio(aspectRatio: (AppState().value).toDouble(),
+            AspectRatio(aspectRatio: (value).toDouble(),
               child:
                 const SizedBox(),
             ),
@@ -304,14 +310,14 @@ safeSetState(() { _values['82041'] = v; });
                   const SizedBox(),
               ),
             )),
-            ClipRRect(borderRadius: BorderRadius.circular((AppState().value).toDouble()), child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: (AppState().value).toDouble()),
-              child: Container(color: AppState().tint,
+            ClipRRect(borderRadius: BorderRadius.circular((value).toDouble()), child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: (value).toDouble(), sigmaY: (value).toDouble()),
+              child: Container(color: tint,
                 child:
                   const SizedBox(),
               ),
             )),
-            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: 0.5),
+            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: (value).toDouble(), sigmaY: 0.5),
               child:
                 const SizedBox(),
             ),
@@ -379,7 +385,7 @@ safeSetState(() { _values['82041'] = v; });
                   ),
                 ][0],
             ),
-            Transform.translate(offset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()),
+            Transform.translate(offset: Offset((value).toDouble(), (value).toDouble()),
               child:
                 [
                   Text('Moved',

@@ -159,7 +159,7 @@ impl Gen<'_> {
 
     /// A text row of a widget's table as a Dart string, or the variable set on it.
     pub(crate) fn spec_text(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
-        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(self.names, &crate::widget_specs::text(p, kind, key)))
+        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(&crate::widget_specs::text(p, kind, key)))
     }
 
     /// A short custom style (Theme Text Style, Font Size, Text Color) kept under `prefix` in the spec.

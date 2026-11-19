@@ -109,7 +109,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("initialTime", ((p.value() * 1000.0) as i64).to_string())
         .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
-        .arg("format", dart_str(g.names, &f.timer_format))
+        .arg("format", dart_str(&f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
         // The Timer actions' controller (actions::controller_fields).
         .arg("controller", format!("_timerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));

@@ -32,7 +32,7 @@ pub fn main_file(project: &Project) -> CodeFile {
     // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
     if let Some(users) = crate::action_exports::push_users_collection(project) {
         t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
-            .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(n, &users)));
+            .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
     }
     if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace(&init_localizations,&format!("  await SupaFlow.initialize();\n{init_localizations}"));}
     // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).

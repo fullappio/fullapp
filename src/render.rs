@@ -606,7 +606,7 @@ mod component_parameter_tests {
         assert!(expression.contains("listItem(<int>[12, 24, 48], 1)"),"{expression}");
         let page=crate::codegen::page_file(&project,&project.pages[0]).text;
         assert!(page.contains("ParameterCard(title: 'First component', cardWidth: 140.0)"),"{page}");
-        assert!(page.contains("AppState().caption"));
+        assert!(page.contains("context.select<AppState, String>((s) => s.caption)"),"{page}");
         let nested=crate::codegen::component_file(&project,&project.components[1]).text;
         assert!(nested.contains("widget.title"));
         assert!(nested.contains("import '/components/parameter_card.dart';"));

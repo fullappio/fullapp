@@ -1370,7 +1370,6 @@ pub fn cond_dart(c: &Condition, project: &Project) -> String {
 }
 
 fn cond_dart_one(c: &Condition, project: &Project) -> String {
-    let n = &crate::codegen::Names::STANDARD;
     // A check with no value yet (the diagnostics warn about it): what the editor's preview gives for it, as a constant
     // the analyzer takes without a warning. `null > 1` didn't compile, and `null == true` was an
     // unnecessary_null_comparison warning (a literal `false` would be dead_code).
@@ -1383,7 +1382,7 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
     } else if let Some((base, field)) = c.left.split_once('.') {
         format!("{}.{}", ident(base), field)
     } else if project.app_state.iter().chain(project.constants.iter()).any(|v| v.name == c.left) {
-        format!("{app_state}().{}", ident(&c.left), app_state = n.app_state)
+        crate::codegen::app_state_value(&ident(&c.left))
     } else {
         ident(&c.left)
     };
@@ -1671,7 +1670,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let block = project.action_blocks.iter().find(|b| b.name == c.get("name"));
             let args: Vec<String> = block.map(|b| b.params.iter().filter_map(|v| {
                 let value = c.params.get(&format!("arg:{}", v.name)).map(|s| s.trim()).filter(|s| !s.is_empty())?;
-                Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(g.names, value) } else { value.to_string() }))
+                Some(format!(" {}: {}", ident(&v.name), if v.ty == VarType::String && !value.starts_with(['\'', '"']) { crate::codegen::dart_str(value) } else { value.to_string() }))
             }).collect()).unwrap_or_default();
             vec![format!("await action_blocks.{}(context,{});", ident(c.get("name")), args.join(","))]
         }

@@ -1,5 +1,5 @@
             Icon(Icons.arrow_back, color: context.appColors.primaryText, size: 24.0),
-            Icon(Icons.favorite, color: AppState().tint, size: (AppState().value).toDouble()),
+            Icon(Icons.favorite, color: tint, size: (value).toDouble()),
             Icon(FontAwesomeIcons.house.data, color: Color(0x80112233), size: 18.0),
             FullIconButton(
               borderColor: context.appColors.secondary,
@@ -23,13 +23,13 @@
               },
             ),
             FullIconButton(
-              borderColor: AppState().tint,
-              borderWidth: (AppState().value).toDouble(),
-              showLoadingIndicator: AppState().flag,
-              borderRadius: (AppState().value).toDouble(),
-              buttonSize: (AppState().value).toDouble(),
-              fillColor: AppState().tint,
-              icon: Icon(Icons.arrow_back, color: AppState().tint, size: (AppState().value).toDouble()),
+              borderColor: tint,
+              borderWidth: (value).toDouble(),
+              showLoadingIndicator: flag,
+              borderRadius: (value).toDouble(),
+              buttonSize: (value).toDouble(),
+              fillColor: tint,
+              icon: Icon(Icons.arrow_back, color: tint, size: (value).toDouble()),
               onPressed: () async {
               },
             ),
@@ -45,13 +45,13 @@
             ),
             IconButton(
               onPressed: () async {
-                safeSetState(() => AppState().flag = !AppState().flag);
+                safeSetState(() => flag = !flag);
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Toggled'), duration: Duration(milliseconds: 4000)),
                 );
               },
-              icon: AppState().flag ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
+              icon: flag ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: context.appColors.secondaryText, size: 24.0),
             ),
             IconButton(
               onPressed: () async {
@@ -63,10 +63,10 @@
               onPressed: () async {
                 safeSetState(() { _values['9006'] = !(_values['9006'] as bool? ?? false); });
               },
-              icon: (_values['9006'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: AppState().tint, size: (AppState().value).toDouble()),
+              icon: (_values['9006'] as bool? ?? false) ? Icon(Icons.check_box, color: context.appColors.primary, size: 24.0) : Icon(Icons.check_box_outline_blank, color: tint, size: (value).toDouble()),
             ),
             badges.Badge(
-              badgeContent: Text((AppState().value).toString(), style: context.appTextStyles.bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)),
+              badgeContent: Text((value).toString(), style: context.appTextStyles.bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)),
               showBadge: false,
               shape: badges.BadgeShape.circle,
               badgeColor: context.appColors.primary,

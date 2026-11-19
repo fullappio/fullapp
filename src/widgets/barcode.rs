@@ -323,7 +323,7 @@ mod tests {
         p.pages[0].root.children = vec![Node::new(Kind::Barcode), bound, old];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0,"), "{code}");
-        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: AppState().name, width: 200.0,"), "{code}");
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: name, width: 200.0,"), "{code}");
         assert!(code.contains("data: 'OLD-DATA',") && !code.contains("123456789012"), "{code}");
     }
 
@@ -345,7 +345,7 @@ mod tests {
         emptied.props.spec.insert("w".into(), "".into());
         p.pages[0].root.children = vec![bound, emptied];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("width: (AppState().value).toDouble(), height: (AppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("width: (value).toDouble(), height: (value).toDouble(),"), "{code}");
         assert!(code.contains("data: 'https://fullapp.dev', height: 200.0,") && !code.contains("width: 0.0"), "{code}");
     }
 }

@@ -303,7 +303,7 @@ mod tests {
         grid.props.bindings.insert("scroll_horizontal".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(grid);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("padding: (AppState().flag) ? EdgeInsets.fromLTRB(16.0, 0, 8.0, 0) : EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
-        assert!(code.contains("scrollDirection: (AppState().flag) ? Axis.horizontal : Axis.vertical,"), "{code}");
+        assert!(code.contains("padding: (flag) ? EdgeInsets.fromLTRB(16.0, 0, 8.0, 0) : EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
+        assert!(code.contains("scrollDirection: (flag) ? Axis.horizontal : Axis.vertical,"), "{code}");
     }
 }

@@ -10,7 +10,7 @@ use super::container::BORDER_RADIUS;
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{from, set_width_value, width_value, PropSpec, PropType, WidgetSpec};
 use crate::app::{MUTED, RED};
-use crate::codegen::{dart_str, esc, Gen, Names};
+use crate::codegen::{dart_str, esc, Gen};
 use crate::dart::Call;
 use crate::model::{Align9, ImageFit, Kind, Node, Project, WidgetProps, SizeMode, VarType};
 use crate::right::{align_grid_keyed, dropdown, lucide_text, seg_bar, toggle};
@@ -390,7 +390,7 @@ fn picture(g: &Gen, p: &WidgetProps) -> Call {
     }
     let source = p.image_path().trim();
     let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'{}'", sample_photo(p))) }
-        else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(g.names, source)) }
+        else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(source)) }
         else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
     // Its ⚙ (mem_width / mem_height), else the value typed.
     for (key, binding, arg) in [("mem_w", "mem_width", "cacheWidth"), ("mem_h", "mem_height", "cacheHeight")] {
@@ -416,8 +416,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // A path from a variable gives an Image, not a CachedNetworkImage.
     let cached_widget = cached && !p.bindings.contains_key("image_path");
     if blur {
-        let url = if path.is_empty() { format!("'{}'", sample_photo(p)) } else { dart_str(g.names, path) };
-        let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(g.names, p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
+        let url = if path.is_empty() { format!("'{}'", sample_photo(p)) } else { dart_str(path) };
+        let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
         let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
         let mut octo = Call::new("OctoImage")
             .inline(format!("placeholderBuilder: (context) => {hash}.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage({hash}), fit: BoxFit.cover))"))
@@ -425,7 +425,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         for mem in image.inline.into_iter().skip(1) { octo = octo.inline(mem); }
         image = octo;
     } else if cached_widget {
-        image = cached_network(g.names, image, path);
+        image = cached_network(image, path);
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { image = image.arg("height", h); }
@@ -449,8 +449,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 }
 
 /// The network picture `image` (`Image.network(url, cacheWidth…`) as a CachedNetworkImage of `path`.
-fn cached_network(n: &Names, image: Call, path: &str) -> Call {
-    let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(n, path)));
+fn cached_network(image: Call, path: &str) -> Call {
+    let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
     // CachedNetworkImage's names for Mem Width / Height.
     for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
     c
@@ -492,7 +492,7 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let cached_widget = p.form().cached && crate::media::is_remote(path) && !p.bindings.contains_key("image_path");
     let mut image = picture(g, p);
     if cached_widget {
-        image = cached_network(g.names, image, path);
+        image = cached_network(image, path);
     }
     image = image.arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit().dart()));
     image = error_image(g, p, image, cached_widget);
@@ -785,7 +785,7 @@ mod tests {
         }
         p.pages[0].root.children.push(image);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (AppState().w).toInt(), cacheHeight: (AppState().w).toInt(),"), "{code}");
+        assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (w).toInt(), cacheHeight: (w).toInt(),"), "{code}");
     }
 
     /// A CircleImage's Cached (a URL: CachedNetworkImage), Show Error Image on Failure (and its ⚙) and Make Expandable
@@ -809,7 +809,7 @@ mod tests {
         assert!(code.contains("child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/c.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),"), "{code}");
         assert!(code.contains("InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(") && code.contains("Image.network('https://example.com/c.png', fit: BoxFit.contain)"), "{code}");
         assert!(code.contains("child: Image.network('https://example.com/p.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover),"), "{code}");
-        assert!(code.contains("child: Image.network('https://example.com/b.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (AppState().flag) ? (context"), "{code}");
+        assert!(code.contains("child: Image.network('https://example.com/b.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (flag) ? (context"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("cached_network_image"));
     }
 }

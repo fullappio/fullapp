@@ -54,6 +54,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AppState, String>((s) => s.name);
+    final value = context.select<AppState, double>((s) => s.value);
+    final count = context.select<AppState, int>((s) => s.count);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -84,20 +90,20 @@ class _HomePageState extends State<HomePage> {
             FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, width: MediaQuery.sizeOf(context).width * 0.80, height: MediaQuery.sizeOf(context).height * 0.40, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
             FullVideoPlayer(path: '', isAsset: false, width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
             FullVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, width: null, height: null, aspectRatio: 0.562, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
-            FullVideoPlayer(path: AppState().name, isAsset: false, width: (AppState().value).toDouble(), height: (AppState().count).toDouble(), aspectRatio: null, autoPlay: AppState().flag, looping: AppState().flag, showControls: AppState().flag, allowFullScreen: AppState().flag, allowPlaybackSpeedChanging: AppState().flag, pauseOnNavigate: AppState().flag),
+            FullVideoPlayer(path: name, isAsset: false, width: (value).toDouble(), height: (count).toDouble(), aspectRatio: null, autoPlay: flag, looping: flag, showControls: flag, allowFullScreen: flag, allowPlaybackSpeedChanging: flag, pauseOnNavigate: flag),
             FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
             FullAudioPlayer(url: 'assets/audios/morning.mp3', isAsset: true, title: 'It\'s on', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 4.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: Color(0xFF123456), playbackButtonColor: context.appColors.secondary, activeTrackColor: context.appColors.tertiary, inactiveTrackColor: Color(0x8000FF00), pauseOnNavigate: false, playInBackground: 'enabled'),
             FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, titleAlign: TextAlign.center, titleOverflow: TextOverflow.ellipsis),
             FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(fontWeight: FontWeight.w600), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium, fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
             FullAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.bodySmall.override(fontSize: 13.0, color: context.appColors.primary), fillColor: context.appColors.secondaryBackground, playbackButtonColor: context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate),
             FullAudioPlayer(url: '', isAsset: false, title: '', titleStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText), elevation: 0.0, durationTextStyle: context.appTextStyles.labelMedium),
-            FullAudioPlayer(url: AppState().name, isAsset: false, title: AppState().name, titleStyle: context.appTextStyles.titleLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), elevation: (AppState().value).toDouble(), durationTextStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble(), color: AppState().tint), fillColor: AppState().tint, playbackButtonColor: AppState().tint, activeTrackColor: AppState().tint, inactiveTrackColor: AppState().tint, pauseOnNavigate: AppState().flag),
+            FullAudioPlayer(url: name, isAsset: false, title: name, titleStyle: context.appTextStyles.titleLarge.override(color: tint, fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble()), elevation: (value).toDouble(), durationTextStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble(), color: tint), fillColor: tint, playbackButtonColor: tint, activeTrackColor: tint, inactiveTrackColor: tint, pauseOnNavigate: flag),
             FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
             FullYoutubePlayer(url: 'https://youtu.be/it\'s', width: null, height: null, mute: true, showControls: false, showFullScreen: false, strictRelatedVideos: false, pauseOnNavigate: false),
             FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: double.infinity, height: 220.0, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
             FullYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: MediaQuery.sizeOf(context).width * 0.90, height: MediaQuery.sizeOf(context).height * 0.30, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
             FullYoutubePlayer(url: '', width: null, height: null, mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),
-            FullYoutubePlayer(url: AppState().name, width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), mute: AppState().flag, showControls: AppState().flag, showFullScreen: AppState().flag, strictRelatedVideos: AppState().flag, pauseOnNavigate: AppState().flag),
+            FullYoutubePlayer(url: name, width: (value).toDouble(), height: (value).toDouble(), mute: flag, showControls: flag, showFullScreen: flag, strictRelatedVideos: flag, pauseOnNavigate: flag),
             ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/7/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
             ClipRRect(borderRadius: BorderRadius.circular(16.0), child: CachedNetworkImage(imageUrl: 'https://example.com/it\'s.jpg', width: 240.0, height: 180.0, fit: BoxFit.contain)),
             ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.asset('assets/images/photo.png', width: 300.0, height: 300.0, fit: BoxFit.fill)),
@@ -114,17 +120,17 @@ class _HomePageState extends State<HomePage> {
             ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://picsum.photos/seed/7/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
             ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/7/600', width: MediaQuery.sizeOf(context).width * 0.50, height: double.infinity, fit: BoxFit.cover)),
             FullVideoPlayer(path: 'https://example.com/clip.mp4', isAsset: false, width: MediaQuery.sizeOf(context).width * 0.50, height: MediaQuery.sizeOf(context).height * 0.25, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),
-            ClipRRect(borderRadius: BorderRadius.circular((AppState().value).toDouble()), child: Image.network(AppState().name, width: (AppState().value).toDouble(), height: (AppState().count).toDouble(), fit: BoxFit.cover)),
-            FullVideoPlayer(path: AppState().name, isAsset: false, width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), aspectRatio: null, autoPlay: AppState().flag, looping: AppState().flag, showControls: AppState().flag, allowFullScreen: AppState().flag, allowPlaybackSpeedChanging: AppState().flag, pauseOnNavigate: AppState().flag),
+            ClipRRect(borderRadius: BorderRadius.circular((value).toDouble()), child: Image.network(name, width: (value).toDouble(), height: (count).toDouble(), fit: BoxFit.cover)),
+            FullVideoPlayer(path: name, isAsset: false, width: (value).toDouble(), height: (value).toDouble(), aspectRatio: null, autoPlay: flag, looping: flag, showControls: flag, allowFullScreen: flag, allowPlaybackSpeedChanging: flag, pauseOnNavigate: flag),
             FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
             FullWebView(url: 'https://flutter.dev', html: '<h1>Hello</h1>\n<p>It\'s here</p>', width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
-            FullWebView(url: 'https://flutter.dev', html: AppState().name, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
+            FullWebView(url: 'https://flutter.dev', html: name, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
             FullWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
             FullWebView(url: 'https://example.com/it\'s', html: null, width: null, height: 500.0, verticalScroll: true, horizontalScroll: true, bypass: true),
             FullWebView(url: 'https://flutter.dev', html: null, width: 360.0, height: 500.0, verticalScroll: false, horizontalScroll: false),
             FullWebView(url: 'https://flutter.dev', html: null, width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.60, verticalScroll: false, horizontalScroll: false),
             FullWebView(url: '', html: null, width: null, height: 500.0, verticalScroll: false, horizontalScroll: false),
-            FullWebView(url: AppState().name, html: null, width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), verticalScroll: AppState().flag, horizontalScroll: AppState().flag, bypass: AppState().flag),
+            FullWebView(url: name, html: null, width: (value).toDouble(), height: (value).toDouble(), verticalScroll: flag, horizontalScroll: flag, bypass: flag),
             FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
             FullPdfViewer(path: 'assets/pdfs/it\'s.pdf', isAsset: true, width: null, height: 300.0, horizontal: true, useProxy: false),
             FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, proxyUrl: 'https://proxy.example/?url='),
@@ -132,7 +138,7 @@ class _HomePageState extends State<HomePage> {
             FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
             FullPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.70, horizontal: false),
             FullPdfViewer(path: '', isAsset: false, width: null, height: 300.0, horizontal: false),
-            FullPdfViewer(path: AppState().name, isAsset: false, width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), horizontal: AppState().flag, proxyUrl: AppState().name),
+            FullPdfViewer(path: name, isAsset: false, width: (value).toDouble(), height: (value).toDouble(), horizontal: flag, proxyUrl: name),
           ],
         ),
         ),

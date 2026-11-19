@@ -39,6 +39,8 @@ class _SpecialCState extends State<SpecialC> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AppState, String>((s) => s.name);
+
     return
     Column(
       mainAxisSize: MainAxisSize.max,
@@ -46,7 +48,7 @@ class _SpecialCState extends State<SpecialC> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Expanded(flex: 1, child:
-          MarkdownBody(data: AppState().name, selectable: true),
+          MarkdownBody(data: name, selectable: true),
         ),
         HtmlWidget('<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>'),
         BarcodeWidget(barcode: Barcode.qrCode(), data: 'component', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),

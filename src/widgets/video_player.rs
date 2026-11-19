@@ -241,7 +241,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     let bound = crate::bindings::dart_value(g.project, p, "path");
     let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
     let asset = bound.is_none() && media_asset(&written);
-    let source = bound.clone().unwrap_or_else(|| dart_str(g.names, &written));
+    let source = bound.clone().unwrap_or_else(|| dart_str(&written));
     let cached = !asset && ws::on(p, k, "cached");
     let image = if asset { Call::new("Image.asset").inline(source) }
         else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {source}")) }
@@ -368,7 +368,7 @@ mod tests {
         p.pages[0].root.children = vec![video, youtube, media];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("allowPlaybackSpeedChanging: false, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
-        assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: AppState().flag),"), "{code}");
+        assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: flag),"), "{code}");
         assert!(code.contains("child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, height: 300.0, fit: BoxFit.cover)),"), "{code}");
         assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cached_network_image"));
         let widgets = crate::codegen::widgets_file(&p).text;
@@ -396,7 +396,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("child: Image.asset('assets/images/photo.png', width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.cover)),"), "{code}");
         assert!(code.contains("FullVideoPlayer(path: 'assets/videos/loop.webm', isAsset: true,"), "{code}");
-        assert!(code.contains("child: Image.network(AppState().photo, width: 300.0,"), "{code}");
+        assert!(code.contains("child: Image.network(photo, width: 300.0,"), "{code}");
         assert!(code.contains("child: Image.network('https://picsum.photos/seed/321/600', width: 300.0,"), "{code}");
     }
 }

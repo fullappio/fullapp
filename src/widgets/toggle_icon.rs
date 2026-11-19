@@ -215,7 +215,7 @@ mod tests {
         };
         p.pages[0].root.children.extend([bound("AppState", "liked"), bound("PageState", "open")]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("onPressed: () async {\n                safeSetState(() => AppState().liked = !AppState().liked);\n              },\n              icon: AppState().liked ? "), "{code}");
+        assert!(code.contains("onPressed: () async {\n                safeSetState(() => liked = !liked);\n              },\n              icon: liked ? "), "{code}");
         assert!(code.contains("onPressed: () async {\n                safeSetState(() => open = !open);\n              },\n              icon: open ? "), "{code}");
     }
 }

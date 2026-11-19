@@ -453,7 +453,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
     let mut widget = if lv.empty_kind == "Image" {
         let source = lv.empty_image.trim();
         if source.is_empty() { return None; }
-        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(g.names, source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
+        if crate::media::is_remote(source) { format!("Image.network({})", dart_str(source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
     } else {
         g.project.component(lv.empty_component)?;
         let mut node = Node::new(Kind::ComponentRef);
@@ -1000,7 +1000,7 @@ mod tests {
         let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
         p.pages[0].root.children = vec![separated, reorderable, outer, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("SizedBox(width: null, height: (AppState().value).toDouble(), child: ItemDivider())"), "{code}");
+        assert!(code.contains("SizedBox(width: null, height: (value).toDouble(), child: ItemDivider())"), "{code}");
         assert!(!code.contains("SizedBox(width: null, height: null, child:"), "{code}");
         assert_eq!(code.matches("return NoItems();").count(), 2, "{code}");
         assert!(code.contains("primary: true,"), "{code}");

@@ -42,7 +42,7 @@ pub(crate) fn theme_color(name: &str) -> String {
     format!("context.{}.{}", super::theme::COLORS_GETTER, camel(name))
 }
 
-pub fn dart_str(n: &Names, s: &str) -> String {
+pub fn dart_str(s: &str) -> String {
     // {{var}} becomes the app state's var
     let mut out = String::from("'");
     let mut rest = s;
@@ -50,7 +50,7 @@ pub fn dart_str(n: &Names, s: &str) -> String {
         out.push_str(&esc(&rest[..i]));
         if let Some(j) = rest[i..].find("}}") {
             let key = rest[i + 2..i + j].trim();
-            out.push_str(&format!("${{{}().{}}}", n.app_state, camel(key)));
+            out.push_str(&format!("${{{}}}", app_state_value(&camel(key))));
             rest = &rest[i + j + 2..];
         } else {
             out.push_str(&esc(&rest[i..]));
@@ -133,7 +133,7 @@ pub(crate) fn list_update_dart(project: &Project, variable: &str, op: StateOp, v
     let Some(var) = project.app_state.iter().find(|x| x.name == variable).filter(|x| x.is_list) else {
         return format!("// Update App State: {} needs a list variable", op.label());
     };
-    let target = format!("{}().{}", Names::STANDARD.app_state, camel(variable));
+    let target = app_state_target(&camel(variable));
     let reference = |s: &str| s.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
     let item = if let Some(function) = crate::custom::decode(value) {
         crate::custom::function_dart(&function, project)

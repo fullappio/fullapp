@@ -15,7 +15,7 @@
 use super::panel::{Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
-use crate::codegen::{color, esc, Gen, Names};
+use crate::codegen::{color, esc, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, WidgetProps};
 use crate::right::{color_field, row, toggle};
@@ -832,7 +832,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("RippleShaderWrap(") && code.matches("GrittyGradientShaderFill(").count() == 1, "{code}");
         assert!(code.contains("Container(\n") && code.contains("child:\n") && code.contains("return Container(\n"), "{code}");
-        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,\n") && code.contains("height: (AppState().value).toDouble(),\n") && code.contains("time: 7.125,"), "{code}");
+        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,\n") && code.contains("height: (value).toDouble(),\n") && code.contains("time: 7.125,"), "{code}");
         assert!(code.contains("rangeEnd: 0.825)") && code.contains("rangeStart: 0.2)"), "{code}");
     }
 }

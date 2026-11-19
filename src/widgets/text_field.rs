@@ -285,7 +285,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         TextAlignment::Start => None,
     };
     // Initial Value, or its variable (⚙ "value").
-    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(g.names, &p.text_field().initial_value));
+    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field().initial_value));
     // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
     let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_values['{}#'] ?? 0}}')", n.id, n.id))
         .arg("initialValue", format!("(_values['{}'] ?? {initial}).toString()", n.id))
@@ -504,11 +504,11 @@ mod tests {
         }
         p.pages[0].root.children = vec![radio, group, field];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble(), color: context.appColors.primaryText)",
-            "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble())",
-            "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble())",
-            "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble())",
-            "errorStyle: context.appTextStyles.bodySmall.override(fontSize: (AppState().value).toDouble(), color: context.appColors.error)"] {
+        for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble(), color: context.appColors.primaryText)",
+            "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble())",
+            "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
+            "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
+            "errorStyle: context.appTextStyles.bodySmall.override(fontSize: (value).toDouble(), color: context.appColors.error)"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -527,8 +527,8 @@ mod tests {
         let number_id = number.id;
         p.pages[0].root.children = vec![field, number];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("initialValue: (_values['{id}'] ?? AppState().name).toString(),")), "{code}");
-        assert!(code.contains(&format!("initialValue: (_values['{number_id}'] ?? AppState().value).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_values['{id}'] ?? name).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_values['{number_id}'] ?? value).toString(),")), "{code}");
     }
 
     /// A fixed width (in pixels or in % of the screen) sizes the field, as a width from a variable does, once (bug:
@@ -565,7 +565,7 @@ mod tests {
         bind(&mut bound, "label", "name", "String");
         p.pages[0].root.children = vec![field, bound];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: AppState().name,"), "{code}");
+        assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: name,"), "{code}");
     }
 }
 

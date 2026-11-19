@@ -190,10 +190,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_if(curve.is_some(), "animationCurve", || curve.unwrap_or_default().to_string())
         .arg_if(duration.is_some() || p.bindings.contains_key("duration"), "animationDuration", || millis("duration", duration.unwrap_or_default()))
         .arg("obscureText", g.spec_on(p, k, "obscure"))
-        .arg("obscuringCharacter", dart_str(g.names, &s("obscuring")))
+        .arg("obscuringCharacter", dart_str(&s("obscuring")))
         .arg("blinkWhenObscuring", g.spec_on(p, k, "blink"))
         .arg("blinkDuration", millis("blink_ms", ws::num(p, k, "blink_ms")))
-        .arg_if(ws::on(p, k, "hint"), "hintCharacter", || dart_str(g.names, &s("hint_char")))
+        .arg_if(ws::on(p, k, "hint"), "hintCharacter", || dart_str(&s("hint_char")))
         .arg("autoFocus", g.spec_on(p, k, "autofocus"))
         .arg("enablePinAutofill", g.spec_on(p, k, "autofill"))
         .arg("mainAxisAlignment", format!("MainAxisAlignment.{}", main_axis_name(&s("align"))))
@@ -287,7 +287,7 @@ mod tests {
         let code = bug_code(vec![plain, styled, bound]);
         for expected in ["textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),",
             "textStyle: context.appTextStyles.titleMedium.override(color: context.appColors.primaryText, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),",
-            "textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),"] {
+            "textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (value).toDouble()),"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -301,8 +301,8 @@ mod tests {
         bind(&mut pin, "blink_ms", "count", "Integer");
         bind(&mut pin, "error_w", "value", "Double");
         let code = bug_code(vec![pin]);
-        for expected in ["animationDuration: Duration(milliseconds: (AppState().count).toInt()),", "blinkDuration: Duration(milliseconds: (AppState().count).toInt()),",
-            ", errorBorderWidth: (AppState().value).toDouble()"] {
+        for expected in ["animationDuration: Duration(milliseconds: (count).toInt()),", "blinkDuration: Duration(milliseconds: (count).toInt()),",
+            ", errorBorderWidth: (value).toDouble()"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }

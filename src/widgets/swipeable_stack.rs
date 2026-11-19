@@ -250,8 +250,8 @@ mod tests {
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("swipeable_stack", "Swipe Right"), action("swipeable_stack", "Undo"), action("clear_swipeable_stack", "")] });
         p.pages[0].root.children = vec![stack, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("displayCount: (AppState().value).round(), nextCardScale: 0.90, maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), \
-            backCardOffset: Offset(0.0, (AppState().value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
+        assert!(code.contains("displayCount: (value).round(), nextCardScale: 0.90, maxAngle: (value).toDouble(), threshold: (value).toDouble(), \
+            backCardOffset: Offset(0.0, (value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
             controller: _swipeableStackControllers['7731'] ??= FullSwipeableStackController(), children:"), "{code}");
         for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_swipeableStackControllers['7731']?.{method}();")), "{code}"); }
         assert!(!code.contains("needs its online service"), "{code}");

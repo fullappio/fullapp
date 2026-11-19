@@ -204,6 +204,6 @@ mod tests {
         blur.props.bindings.insert("apply_blur".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(blur);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ImageFiltered(enabled: AppState().flag, imageFilter: ImageFilter.blur(sigmaX: (AppState().value).toDouble(), sigmaY: (AppState().value).toDouble()),"), "{code}");
+        assert!(code.contains("ImageFiltered(enabled: flag, imageFilter: ImageFilter.blur(sigmaX: (value).toDouble(), sigmaY: (value).toDouble()),"), "{code}");
     }
 }

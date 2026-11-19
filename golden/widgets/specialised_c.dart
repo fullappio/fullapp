@@ -56,6 +56,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AppState, String>((s) => s.name);
+    final count = context.select<AppState, int>((s) => s.count);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final value = context.select<AppState, double>((s) => s.value);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -87,20 +93,20 @@ class _HomePageState extends State<HomePage> {
               MarkdownBody(data: 'It\'s *here*\n- one\n- two', selectable: false),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: AppState().name, selectable: true),
+              MarkdownBody(data: name, selectable: true),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: (AppState().count).toString(), selectable: true),
+              MarkdownBody(data: (count).toString(), selectable: true),
             ),
             Expanded(flex: 1, child:
-              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: AppState().flag),
+              MarkdownBody(data: '# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**', selectable: flag),
             ),
             Expanded(flex: 1, child:
               MarkdownBody(data: '', selectable: true),
             ),
             HtmlWidget('<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>'),
             HtmlWidget('<p class=\'x\'>It\'s</p>'),
-            HtmlWidget(AppState().name),
+            HtmlWidget(name),
             HtmlWidget(''),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.dataMatrix(), data: '2D-42', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
@@ -115,21 +121,21 @@ class _HomePageState extends State<HomePage> {
             BarcodeWidget(barcode: Barcode.upcA(), data: '123456789012', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.itf(), data: '123456789012', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: false),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
-            BarcodeWidget(barcode: Barcode.qrCode(), data: AppState().name, width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
-            BarcodeWidget(barcode: Barcode.qrCode(), data: AppState().name, width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
-            BarcodeWidget(barcode: Barcode.qrCode(), data: (AppState().count).toString(), width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
+            BarcodeWidget(barcode: Barcode.qrCode(), data: name, width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
+            BarcodeWidget(barcode: Barcode.qrCode(), data: name, width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
+            BarcodeWidget(barcode: Barcode.qrCode(), data: (count).toString(), width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: MediaQuery.sizeOf(context).width * 0.50, height: double.infinity, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', height: MediaQuery.sizeOf(context).height * 0.25, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
-            BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
+            BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: (value).toDouble(), height: (value).toDouble(), color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'it\'s', width: 200.0, height: 200.0, color: Color(0xFF123456), backgroundColor: context.appColors.primary, drawText: true),
             BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: Colors.black, backgroundColor: Colors.transparent, drawText: true),
-            BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: AppState().tint, backgroundColor: AppState().tint, drawText: AppState().flag),
+            BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://fullapp.dev', width: 200.0, height: 200.0, color: tint, backgroundColor: tint, drawText: flag),
             FullLottieAnimation(controller: _lottieControllers['9051'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
             FullLottieAnimation(controller: _lottieControllers['9052'] ??= FullLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => Lottie.asset('assets/lottie/hello.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),
             FullLottieAnimation(controller: _lottieControllers['9053'] ??= FullLottieController(), animate: true, repeat: false, builder: (animation, onLoaded) => Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.cover, animate: true, repeat: false, frameRate: FrameRate(30.0), controller: animation, onLoaded: onLoaded)),
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: false, frameRate: FrameRate(24.5)),
-            Lottie.network(AppState().name, width: 200.0, height: 200.0, fit: BoxFit.contain, animate: AppState().flag),
+            Lottie.network(name, width: 200.0, height: 200.0, fit: BoxFit.contain, animate: flag),
             Lottie.network('https://example.com/old.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
             Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: MediaQuery.sizeOf(context).width * 0.40, height: double.infinity, fit: BoxFit.contain, animate: true),
             Lottie.network('', height: 200.0, fit: BoxFit.contain, animate: true),
@@ -145,7 +151,7 @@ class _HomePageState extends State<HomePage> {
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://example.com/old.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9075'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
             Container(width: MediaQuery.sizeOf(context).width * 0.60, height: double.infinity, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9076'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9077'] ??= [SimpleAnimation('Main Loop', autoplay: false)])),
-            Container(width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), child: RiveAnimation.network(AppState().name, artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9078'] ??= [OneShotAnimation('Main Loop', autoplay: AppState().flag)])),
+            Container(width: (value).toDouble(), height: (value).toDouble(), child: RiveAnimation.network(name, artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9078'] ??= [OneShotAnimation('Main Loop', autoplay: flag)])),
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fill, controllers: _riveControllers['9079'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.contain, controllers: _riveControllers['9080'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
             Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.fitWidth, controllers: _riveControllers['9081'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),

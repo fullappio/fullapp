@@ -6,7 +6,7 @@
 use super::panel::{Cell, Editor, Row};
 use super::toggle::{disabled_color, DISABLED_ACTIVE_TRACK_COLOR, DISABLED_INACTIVE_THUMB_COLOR, DISABLED_INACTIVE_TRACK_COLOR};
 use super::{color_from, color_value, list_tile, toggle, PropSpec, PropType, WidgetSpec};
-use crate::codegen::{color, Gen, Names};
+use crate::codegen::{color, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, FormExtras, Kind, Node, VarType};
 

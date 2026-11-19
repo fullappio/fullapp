@@ -60,6 +60,14 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final ready = context.select<AppState, bool>((s) => s.ready);
+    final appName = context.select<AppState, String>((s) => s.name);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final count = context.select<AppState, int>((s) => s.count);
+    final names = context.select<AppState, List<String>>((s) => s.names);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -243,7 +251,7 @@ safeSetState(() { _values['90031'] = v; });
                     ),
                     child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
                   )),
-                ].divide(SizedBox(height: (AppState().value).toDouble())),
+                ].divide(SizedBox(height: (value).toDouble())),
               ),
             ),
             Form(
@@ -279,7 +287,7 @@ safeSetState(() { _values['90031'] = v; });
               Text('No',
                 style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
-            ][AppState().flag ? 0 : 1],
+            ][flag ? 0 : 1],
             [
               Text('First',
                 style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -289,7 +297,7 @@ safeSetState(() { _values['90031'] = v; });
               ),
               const SizedBox(),
               const SizedBox(),
-            ][AppState().flag ? 0 : AppState().ready ? 1 : 2],
+            ][flag ? 0 : ready ? 1 : 2],
             [
               Text('Open',
                 style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -334,7 +342,7 @@ safeSetState(() { _values['90031'] = v; });
               child:
                 const SizedBox(),
             ),
-            MouseRegion(cursor: MouseCursor.defer, opaque: AppState().flag,
+            MouseRegion(cursor: MouseCursor.defer, opaque: flag,
               child:
                 [
                   Text('Hover',
@@ -420,7 +428,7 @@ safeSetState(() { _values['90031'] = v; });
                 Text('Card',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 );
-              return Draggable<String>(data: AppState().name,
+              return Draggable<String>(data: appName,
                 feedback: Material(color: Colors.transparent, child: draggableChild),
                 child: draggableChild,
               );
@@ -457,7 +465,7 @@ safeSetState(() { _values['90031'] = v; });
             DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
-                Container(height: (AppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: AppState().tint), borderRadius: BorderRadius.circular((AppState().value).toDouble()))),
+                Container(height: (value).toDouble(), decoration: BoxDecoration(border: Border.all(color: tint), borderRadius: BorderRadius.circular((value).toDouble()))),
             ),
             Expanded(flex: 1, child:
               FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9501'] ??= FullSwipeableStackController(), children:
@@ -586,7 +594,7 @@ safeSetState(() { _values['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FullSwipeableStack(height: (AppState().value).toDouble(), loop: AppState().flag, direction: AppState().name, displayCount: (AppState().count).round(), nextCardScale: (AppState().value).toDouble(), maxAngle: (AppState().value).toDouble(), threshold: (AppState().value).toDouble(), backCardOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()), controller: _swipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
+              FullSwipeableStack(height: (value).toDouble(), loop: flag, direction: appName, displayCount: (count).round(), nextCardScale: (value).toDouble(), maxAngle: (value).toDouble(), threshold: (value).toDouble(), backCardOffset: Offset((value).toDouble(), (value).toDouble()), controller: _swipeableStackControllers['9504'] ??= FullSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -630,7 +638,7 @@ safeSetState(() { _values['90031'] = v; });
             Expanded(flex: 1, child:
               FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9505'] ??= FullSwipeableStackController(), children:
                 (() {
-                  final items9505 = ((AppState().names) as List? ?? const []).take(2).toList();
+                  final items9505 = ((names) as List? ?? const []).take(2).toList();
                   return List<Widget>.generate(items9505.length, (nameIndex) {
                     // ignore: unused_local_variable
                     final name = items9505[nameIndex];
@@ -762,7 +770,7 @@ safeSetState(() { _values['90031'] = v; });
             SizedBox(
               width: 100.0,
               height: 100.0,
-              child: FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().count).toInt(), controller: _flipCardControllers['9605'] ??= FlipCardController(),
+              child: FlipCard(flipOnTouch: flag, direction: FlipDirection.HORIZONTAL, speed: (count).toInt(), controller: _flipCardControllers['9605'] ??= FlipCardController(),
                 front:
                   [
                     Container(

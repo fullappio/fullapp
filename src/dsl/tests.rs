@@ -442,7 +442,7 @@ fn component_parameters_and_instance_arguments() {
     // Exported with these values.
     p.pages[0] = read;
     let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-    assert!(code.contains("title: 'Alpine lodge'") && code.contains("nights: 5") && code.contains("image: AppState().cover"), "{code}");
+    assert!(code.contains("title: 'Alpine lodge'") && code.contains("nights: 5") && code.contains("image: cover"), "{code}");
     // Mistakes: a parameter it doesn't have, a component that doesn't exist.
     let wrong = page.replace("'title': 'Alpine", "'titel': 'Alpine");
     assert_eq!(errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err()), "1:127: ComponentRef #60: arguments: DestinationCard has no parameter 'titel': did you mean 'title'? its parameters are title, nights, image, popular");

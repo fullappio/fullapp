@@ -58,6 +58,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final name = context.select<AppState, String>((s) => s.name);
+    final appCount = context.select<AppState, int>((s) => s.count);
+    final value = context.select<AppState, double>((s) => s.value);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -102,7 +106,7 @@ class _HomePageState extends State<HomePage> {
               },
               child:
               Container(width: 220.0, height: 100.0, child:
-                custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: AppState().name, stars: AppState().count, ratio: 0.0, enabled: false, note: null, labels: [],
+                custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: name, stars: appCount, ratio: 0.0, enabled: false, note: null, labels: [],
                   onRate: null,
                   onClear: () async {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -118,8 +122,8 @@ class _HomePageState extends State<HomePage> {
             ),
             custom_widgets.Blank(width: 220.0, height: 100.0),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
-              Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble(), child:
-                custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble()),
+              Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (value).toDouble(), child:
+                custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (value).toDouble()),
               ),
             ),
             custom_widgets.Blank(width: 220.0, height: null),
@@ -134,7 +138,7 @@ class _HomePageState extends State<HomePage> {
             ),
             ProductCard(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Padding(padding: EdgeInsets.all(4.0), child:
-              ProductCard(title: 'Lamp', price: 24.9, count: AppState().count, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
+              ProductCard(title: 'Lamp', price: 24.9, count: appCount, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ), onBuy: null),
             ),

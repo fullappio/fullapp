@@ -53,6 +53,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+    final name = context.select<AppState, String>((s) => s.name);
+    final count = context.select<AppState, int>((s) => s.count);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -102,7 +108,7 @@ class _HomePageState extends State<HomePage> {
               tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((value).toDouble())),
             )),
             Material(color: Colors.transparent, child: ListTile(
               title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
@@ -111,7 +117,7 @@ class _HomePageState extends State<HomePage> {
               tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsets.all(10.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(6.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(6.0))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((value).toDouble()), topRight: Radius.circular(6.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(6.0))),
             )),
             Material(color: Colors.transparent, child: ListTile(
               title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
@@ -131,18 +137,18 @@ class _HomePageState extends State<HomePage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text(AppState().name, style: context.appTextStyles.titleLarge.override(fontSize: AppState().value, color: context.appColors.primaryText)),
-              subtitle: Text((AppState().count).toString(), style: context.appTextStyles.labelMedium.override(color: AppState().tint)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
-              tileColor: AppState().tint,
-              dense: AppState().flag,
+              title: Text(name, style: context.appTextStyles.titleLarge.override(fontSize: value, color: context.appColors.primaryText)),
+              subtitle: Text((count).toString(), style: context.appTextStyles.labelMedium.override(color: tint)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: tint, size: 24.0),
+              tileColor: tint,
+              dense: flag,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
               title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
               subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: tint, size: 24.0),
               tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
@@ -215,8 +221,8 @@ class _HomePageState extends State<HomePage> {
                 extentRatio: 0.25,
                 children: [
                   SlidableAction(
-                    label: AppState().name,
-                    backgroundColor: AppState().tint,
+                    label: name,
+                    backgroundColor: tint,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                   ),
@@ -225,12 +231,12 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text(AppState().name, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
-                  subtitle: Text((AppState().count).toString(), style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
-                  tileColor: AppState().tint,
+                  title: Text(name, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text((count).toString(), style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: tint,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((value).toDouble())),
                 ),
               ),
             ),

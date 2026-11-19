@@ -325,11 +325,10 @@ fn value(c: &ActionCall, key: &str, param: &Parameter, p: &Project) -> String {
 /// The `{ 'name': value, }` map of the arguments with a value (and of the required ones), as the original writes the
 /// arguments of a cloud function, an edge function's body or a Postgres function's params.
 fn arguments_map(c: &ActionCall, params: &[Parameter], p: &Project, ind: &str) -> String {
-    let names = &crate::codegen::Names::STANDARD;
     let entries: Vec<String> = params
         .iter()
         .filter(|a| !a.nullable || !c.get(&format!("arg:{}", a.name)).trim().is_empty())
-        .map(|a| format!("{ind}  {}: {},", dart_str(names, &a.name), value(c, &format!("arg:{}", a.name), a, p)))
+        .map(|a| format!("{ind}  {}: {},", dart_str(&a.name), value(c, &format!("arg:{}", a.name), a, p)))
         .collect();
     if entries.is_empty() { "{}".into() } else { format!("{{\n{}\n{ind}}}", entries.join("\n")) }
 }
@@ -552,7 +551,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             vec![
                 format!("final {out} = (() {{"),
                 "  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');".into(),
-                format!("  return '{}${{uri.path}}${{uri.hasQuery ? '?${{uri.query}}' : ''}}${{uri.hasFragment ? '#${{uri.fragment}}' : ''}}';", dart_str(g.names, &base).trim_matches('\'')),
+                format!("  return '{}${{uri.path}}${{uri.hasQuery ? '?${{uri.query}}' : ''}}${{uri.hasFragment ? '#${{uri.fragment}}' : ''}}';", dart_str(&base).trim_matches('\'')),
                 "})();".into(),
             ]
         }

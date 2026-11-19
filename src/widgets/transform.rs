@@ -209,9 +209,9 @@ mod tests {
         };
         p.pages[0].root.children = vec![transform("Rotate", "rotate", false), transform("Rotate", "rotate", true), transform("Scale", "scale", false), transform("Scale", "scale", true)];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Transform.rotate(angle: (AppState().value).toDouble() * 3.141592653589793 / 180,\n"), "{code}");
-        assert!(code.contains("AnimatedRotation(turns: (AppState().value).toDouble() / 360, duration: const Duration(milliseconds: 300),\n"), "{code}");
-        assert!(code.contains("Transform.scale(scale: (AppState().value).toDouble(),\n"), "{code}");
-        assert!(code.contains("AnimatedScale(scale: (AppState().value).toDouble(), duration: const Duration(milliseconds: 300),\n"), "{code}");
+        assert!(code.contains("Transform.rotate(angle: (value).toDouble() * 3.141592653589793 / 180,\n"), "{code}");
+        assert!(code.contains("AnimatedRotation(turns: (value).toDouble() / 360, duration: const Duration(milliseconds: 300),\n"), "{code}");
+        assert!(code.contains("Transform.scale(scale: (value).toDouble(),\n"), "{code}");
+        assert!(code.contains("AnimatedScale(scale: (value).toDouble(), duration: const Duration(milliseconds: 300),\n"), "{code}");
     }
 }

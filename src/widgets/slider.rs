@@ -227,7 +227,7 @@ mod tests {
         bind(&mut slider, "value");
         let id = slider.id;
         let code = bug_code(vec![slider]);
-        assert!(code.contains(&format!("value: ((_values['{id}'] as num?)?.toDouble() ?? (AppState().value).toDouble()),")), "{code}");
+        assert!(code.contains(&format!("value: ((_values['{id}'] as num?)?.toDouble() ?? (appValue).toDouble()),")), "{code}");
     }
 
     /// With Step Size, the divisions come from the limits' variables when they have some (bug: from the panel's
@@ -238,7 +238,7 @@ mod tests {
         slider.props.form_mut().step = Some(0.5);
         bind(&mut slider, "max");
         let code = bug_code(vec![slider]);
-        assert!(code.contains("divisions: (((AppState().value).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
+        assert!(code.contains("divisions: (((appValue).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
     }
 }
 

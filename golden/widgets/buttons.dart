@@ -1,17 +1,17 @@
-            SizedBox(width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), child: FullButton(
+            SizedBox(width: (value).toDouble(), height: (value).toDouble(), child: FullButton(
               onPressed: () async {
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppState().tint,
-                foregroundColor: AppState().tint,
-                elevation: (AppState().value).toDouble(),
+                backgroundColor: tint,
+                foregroundColor: tint,
+                elevation: (value).toDouble(),
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble()), side: BorderSide(color: AppState().tint, width: (AppState().value).toDouble())),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((value).toDouble()), side: BorderSide(color: tint, width: (value).toDouble())),
               ),
-              icon: Icon(Icons.add, color: AppState().tint, size: (AppState().value).toDouble()),
-              showLoadingIndicator: AppState().flag,
-              loadingColor: AppState().tint,
-              child: Text(AppState().name, style: context.appTextStyles.titleSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())),
+              icon: Icon(Icons.add, color: tint, size: (value).toDouble()),
+              showLoadingIndicator: flag,
+              loadingColor: tint,
+              child: Text(name, style: context.appTextStyles.titleSmall.override(color: tint, fontSize: (value).toDouble(), letterSpacing: (value).toDouble(), lineHeight: (value).toDouble())),
             )),
             SizedBox(width: double.infinity, height: 48.0, child: ElevatedButton(
               onPressed: () async {

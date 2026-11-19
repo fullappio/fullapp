@@ -307,9 +307,9 @@ mod tests {
         }
         p.pages[0].root.children.push(carousel);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["viewportFraction: (AppState().value).toDouble(),", "disableCenter: !(AppState().flag),", "enlargeCenterPage: (AppState().value) != 0,",
-            "enlargeFactor: (AppState().value).toDouble(),", "autoPlay: AppState().flag,",
-            "autoPlayAnimationDuration: Duration(milliseconds: (AppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((AppState().count).toInt() + (AppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
+        for line in ["viewportFraction: (value).toDouble(),", "disableCenter: !(flag),", "enlargeCenterPage: (value) != 0,",
+            "enlargeFactor: (value).toDouble(),", "autoPlay: flag,",
+            "autoPlayAnimationDuration: Duration(milliseconds: (count).toInt()), autoPlayInterval: Duration(milliseconds: ((count).toInt() + (count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
     }

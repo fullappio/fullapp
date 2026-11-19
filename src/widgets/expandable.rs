@@ -310,8 +310,8 @@ mod tests {
         let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
         p.pages[0].root.children = vec![expandable, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["width: 240.0,", "ExpandableController(initialExpanded: AppState().flag),", "tapBodyToExpand: AppState().flag,", "hasIcon: AppState().flag,",
-            "expandIcon: AppState().glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (AppState().value).toDouble(),", "controller: null,",
+        for line in ["width: 240.0,", "ExpandableController(initialExpanded: flag),", "tapBodyToExpand: flag,", "hasIcon: flag,",
+            "expandIcon: glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (value).toDouble(),", "controller: null,",
             &format!("_expandableControllers['{id}']?.toggle();")] {
             assert!(code.contains(line), "{line}\n{code}");
         }

@@ -131,7 +131,7 @@ mod tests {
         bound.props.bindings.insert("bypass".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children = vec![on, bound, Node::new(Kind::WebView)];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: AppState().flag),"), "{code}");
+        assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: flag),"), "{code}");
         assert!(code.contains("horizontalScroll: false),"), "{code}");
         assert!(crate::codegen::widgets_file(&p).text.contains("kIsWeb && widget.bypass"));
     }

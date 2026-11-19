@@ -125,7 +125,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let url = format!("https://api.mapbox.com/styles/v1/mapbox/{style_id}/static/{marker}{lng},{lat},{},{},{}/{w}x{h}@2x?access_token={key}",
         number("zoom"), number("rotation"), number("tilt"));
     // The text typed as dart_str writes it, each variable as `${…}`.
-    let text = |s: &str| { let quoted = dart_str(g.names, s); quoted[1..quoted.len() - 1].to_string() };
+    let text = |s: &str| { let quoted = dart_str(s); quoted[1..quoted.len() - 1].to_string() };
     let url = url.split('\u{0}').enumerate().map(|(i, part)| match part.split_once('\u{1}') {
         Some((expr, rest)) if i > 0 => format!("${{{expr}}}{}", text(rest)),
         _ => text(part),
@@ -263,12 +263,12 @@ mod tests {
         url.props.spec.insert("key".into(), "pk".into());
         p.pages[0].root.children.extend([map, plain, url]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-s+${(AppState().tint).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}\
-            (-79.891704,${AppState().value})/-79.891704,${AppState().value},${AppState().value},${AppState().value},${AppState().value}/\
-            ${(MediaQuery.sizeOf(context).width * 0.80).clamp(1, 1280).toInt()}x${((AppState().value).toDouble()).clamp(1, 1280).toInt()}@2x?access_token=${AppState().token}', \
-            width: MediaQuery.sizeOf(context).width * 0.80, height: (AppState().value).toDouble(), fit: BoxFit.cover)),"), "{code}");
+        assert!(code.contains("Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-s+${(tint).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}\
+            (-79.891704,$value)/-79.891704,$value,$value,$value,$value/\
+            ${(MediaQuery.sizeOf(context).width * 0.80).clamp(1, 1280).toInt()}x${((value).toDouble()).clamp(1, 1280).toInt()}@2x?access_token=$token', \
+            width: MediaQuery.sizeOf(context).width * 0.80, height: (value).toDouble(), fit: BoxFit.cover)),"), "{code}");
         assert!(code.contains("static/-79.891704,9.341465,12,0,0/${MediaQuery.sizeOf(context).width.clamp(1, 1280).toInt()}x300@2x?access_token=', width: double.infinity, height: 300.0,"), "{code}");
-        assert!(code.contains("static/url-${Uri.encodeComponent((AppState().token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
+        assert!(code.contains("static/url-${Uri.encodeComponent((token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
         let issues: Vec<_> = p.pages[0].root.children.iter().map(|n| super::rules(&p, n).len()).collect();
         assert_eq!(issues, [0, 1, 0]);
     }

@@ -62,7 +62,7 @@ fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
         return crate::custom::value_dart(v, &param("v", "dynamic", false), p);
     }
     if ty == VarType::DocumentReference && !list {
-        return format!("FirebaseFirestore.instance.doc({})", dart_str(&crate::codegen::Names::STANDARD, v));
+        return format!("FirebaseFirestore.instance.doc({})", dart_str(v));
     }
     crate::custom::value_dart(v, &param("v", field_ty(ty), list), p)
 }
@@ -116,7 +116,7 @@ fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
         if let Some((col, value)) = f.split_once(op) {
             let col = col.trim();
             let field = t.fields.iter().find(|x| x.name == col)?;
-            return Some(format!("{method}({}, {})", dart_str(&crate::codegen::Names::STANDARD, col), field_value(value, field.ty, false, p)));
+            return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
         }
     }
     None
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(code("insert_row"), "final insertedRow = await NotesTable().insert({'title': 'Hello'});");
         assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
         assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
-        assert!(code("simple_search").starts_with("final searchResults = TextSearch(AppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
+        assert!(code("simple_search").starts_with("final searchResults = TextSearch(AppState.instance.tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
         assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePage.routeName);\n}");
         let files = crate::codegen::all_files(&p);
         let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();

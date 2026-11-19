@@ -148,8 +148,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         (Some(v), Some((_, true))) => format!("(({v}) as List? ?? const []).map((e) => e is DateTime ? e : DateTime.tryParse(e.toString())).whereType<DateTime>().toList()"),
         (Some(v), Some((VarType::DateTime, false))) => format!("[{v}].whereType<DateTime>().toList()"),
         (Some(v), _) => format!("({v}).toString().split(RegExp(r'[,\\n]')).map((d) => DateTime.tryParse(d.trim())).whereType<DateTime>().toList()"),
-        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(g.names, d))).collect::<Vec<_>>().join(", ")),
-        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(g.names, d)) } else { format!("DateTime.tryParse({})", dart_str(g.names, d)) }).collect::<Vec<_>>().join(", ")),
+        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(d))).collect::<Vec<_>>().join(", ")),
+        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(d)) } else { format!("DateTime.tryParse({})", dart_str(d)) }).collect::<Vec<_>>().join(", ")),
     };
     let mut c = Call::new(g.names.calendar)
         .one_line()
@@ -178,7 +178,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     match (crate::bindings::dart_value(g.project, p, "initial"), var_type("initial")) {
         (Some(v), Some((VarType::DateTime, false))) => c = c.arg("initialDate", v),
         (Some(v), _) => c = c.arg("initialDate", format!("DateTime.tryParse(({v}).toString())")),
-        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(g.names, initial.trim()))),
+        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))),
         _ => {}
     }
     if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
@@ -589,8 +589,8 @@ mod tests {
         let id = typed.id;
         p.pages[0].root.children.extend([bound, typed]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("monthsShown: (AppState().count).toInt(),") && code.contains("bookedDates: ((AppState().days) as List? ?? const []).map((e) => e is DateTime ? e : \
-            DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: AppState().day,"), "{code}");
+        assert!(code.contains("monthsShown: (count).toInt(),") && code.contains("bookedDates: ((days) as List? ?? const []).map((e) => e is DateTime ? e : \
+            DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: day,"), "{code}");
         assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
         assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _values['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
     }

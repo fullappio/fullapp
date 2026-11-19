@@ -7,7 +7,7 @@
 //! exported (drawing the panel deleted one, the child after the conditions' branches, before).
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): an empty condition is `true`. Each condition is read where its
-//! variable lives (`condition_dart`; every one was written `AppState().<name>`, a page state variable or an
+//! variable lives (`condition_dart`; every one was written `<name>`, a page state variable or an
 //! environment value included, and the Dart didn't compile then).
 
 use super::panel::{Editor, PanelCtx, Row};
@@ -146,8 +146,8 @@ pub fn fit_branches(n: &mut Node) {
 
 /// A condition, the name of a variable the panel offers (PanelCtx::vars: the app state, the constants, the page state,
 /// then the environment values as `env.<name>`), read where that variable lives, as any value from that source is
-/// (variable_sources::dart): `AppState().flag`, `pageOpen`, `EnvironmentValues().debugMode`. A name that
-/// none of them has stays `AppState().<name>`.
+/// (variable_sources::dart): `flag`, `pageOpen`, `EnvironmentValues().debugMode`. A name that
+/// none of them has stays `<name>`.
 fn condition_dart(project: &crate::model::Project, name: &str) -> String {
     use crate::bindings::{Binding, Source};
     let has = |vars: &[crate::model::Variable]| vars.iter().any(|v| v.name == name);
@@ -161,7 +161,7 @@ fn condition_dart(project: &crate::model::Project, name: &str) -> String {
 }
 
 /// `[` then a branch per condition and the ELSE branch (`const SizedBox()` for a missing child), then `][pick],`: the
-/// first condition that holds picks its branch (`AppState().flag ? 0 : … : <ELSE>`), for a call written at `ind`.
+/// first condition that holds picks its branch (`flag ? 0 : … : <ELSE>`), for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     // IF … THEN, Else If …, ELSE: one branch per condition, the last child for ELSE.
     let conditions = conditions(&n.props);
@@ -238,7 +238,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "condition": "flag", "elseIfConditions": ["ready"], "shownBranch": 2 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("][AppState().flag ? 0 : AppState().ready ? 1 : 2],\n") && code.contains("Text('Maybe',"), "{code}");
+        assert!(code.contains("][flag ? 0 : ready ? 1 : 2],\n") && code.contains("Text('Maybe',"), "{code}");
         let node = p.pages[0].root.find(id).unwrap();
         assert_eq!((node.props.label().as_str(), node.props.spec.get("else_if").map(String::as_str), node.props.spec.get("cb_show").map(String::as_str)), ("flag", Some("ready"), Some("2")));
         let view = crate::ai_builder::compact_node(node);

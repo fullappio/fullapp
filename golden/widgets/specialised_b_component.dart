@@ -42,6 +42,8 @@ class _SpecialBState extends State<SpecialB> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final ready = context.select<AppState, bool>((s) => s.ready);
+
     return
     Column(
       mainAxisSize: MainAxisSize.max,
@@ -123,7 +125,7 @@ safeSetState(() { _values['98021'] = v; });
         [
           Container(),
           Container(),
-        ][AppState().ready ? 0 : 1],
+        ][ready ? 0 : 1],
         DragTarget<Object>(
           onAcceptWithDetails: (details) {},
           builder: (context, candidates, rejected) =>

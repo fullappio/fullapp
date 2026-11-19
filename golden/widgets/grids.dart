@@ -53,6 +53,11 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final value = context.select<AppState, double>((s) => s.value);
+    final count = context.select<AppState, int>((s) => s.count);
+    final items = context.select<AppState, List<String>>((s) => s.items);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -176,11 +181,11 @@ primary: false,
             ),
             Expanded(flex: 1, child:
               GridView(
-                padding: (AppState().flag) ? EdgeInsets.fromLTRB((AppState().value).toDouble(), 0, (AppState().value).toDouble(), 0) : EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, (AppState().value).toDouble()),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: (AppState().count).toInt(), crossAxisSpacing: (AppState().value).toDouble(), mainAxisSpacing: (AppState().value).toDouble(), childAspectRatio: (AppState().value).toDouble()),
-                scrollDirection: (AppState().flag) ? Axis.horizontal : Axis.vertical,
-                shrinkWrap: AppState().flag,
-                primary: AppState().flag,
+                padding: (flag) ? EdgeInsets.fromLTRB((value).toDouble(), 0, (value).toDouble(), 0) : EdgeInsets.fromLTRB(0, (value).toDouble(), 0, (value).toDouble()),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: (count).toInt(), crossAxisSpacing: (value).toDouble(), mainAxisSpacing: (value).toDouble(), childAspectRatio: (value).toDouble()),
+                scrollDirection: (flag) ? Axis.horizontal : Axis.vertical,
+                shrinkWrap: flag,
+                primary: flag,
                 children: <Widget>[
                   Text('Hello World',
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -212,7 +217,7 @@ primary: false,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10.0, mainAxisSpacing: 10.0, childAspectRatio: 1.00),
                 shrinkWrap: true,
                 children: (() {
-                  final items9709 = ((AppState().items) as List? ?? const []);
+                  final items9709 = ((items) as List? ?? const []);
                   return List<Widget>.generate(items9709.length, (itemIndex) {
                     // ignore: unused_local_variable
                     final item = items9709[itemIndex];
@@ -270,7 +275,7 @@ primary: false,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10.0, mainAxisSpacing: 10.0, childAspectRatio: 1.00),
                   shrinkWrap: true,
                   children: (() {
-                    final items9711 = ((AppState().items) as List? ?? const []);
+                    final items9711 = ((items) as List? ?? const []);
                     return List<Widget>.generate(items9711.length, (itemIndex) {
                       // ignore: unused_local_variable
                       final item = items9711[itemIndex];
@@ -347,7 +352,7 @@ cacheExtent: 100.0,
               Builder(builder: (context) {
                 final children =
                   (() {
-                    final items9754 = ((AppState().items) as List? ?? const []);
+                    final items9754 = ((items) as List? ?? const []);
                     return List<Widget>.generate(items9754.length, (itemIndex) {
                       // ignore: unused_local_variable
                       final item = items9754[itemIndex];
@@ -372,7 +377,7 @@ cacheExtent: 100.0,
                       style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
-                return MasonryGridView.count(crossAxisCount: (AppState().count).toInt(), mainAxisSpacing: (AppState().value).toDouble(), crossAxisSpacing: (AppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, (AppState().value).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index]);
+                return MasonryGridView.count(crossAxisCount: (count).toInt(), mainAxisSpacing: (value).toDouble(), crossAxisSpacing: (value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (value).toDouble(), 0, (value).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index]);
               }),
             ),
             Expanded(flex: 1, child:

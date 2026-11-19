@@ -118,7 +118,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))
         .arg("direction", format!("Axis.{}", if ws::text(p, k, "axis") == "Horizontal" { "horizontal" } else { "vertical" }))
-        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(g.names, p.form().initial_option.trim()));
+        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(p.form().initial_option.trim()));
     // 0x46ca64: the focus border goes to the radio button's own focus parameters.
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
         for line in focus_border_props_named(g.names, f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
@@ -257,9 +257,9 @@ mod tests {
             n
         });
         let code = bug_project(nodes.into());
-        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'],"), "{code}");
-        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'].toList(),"), "{code}");
-        assert!(code.contains("options: ['Option 1', AppState().name, 'Option 3'], initiallySelected"), "{code}");
+        assert!(code.contains("options: ['Option 1', name, 'Option 3'],"), "{code}");
+        assert!(code.contains("options: ['Option 1', name, 'Option 3'].toList(),"), "{code}");
+        assert!(code.contains("options: ['Option 1', name, 'Option 3'], initiallySelected"), "{code}");
     }
 
     /// The ⚙ of Option Spacing, Option Height and Option Width are exported as the static values are, the last two
@@ -269,7 +269,7 @@ mod tests {
         let mut radio = Node::new(Kind::RadioButton);
         for key in ["spacing", "height", "width"] { bind(&mut radio, key, "value", "Double"); }
         let code = bug_project(vec![radio]);
-        assert!(code.contains("optionHeight: (AppState().value).toDouble(), optionWidth: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("optionHeight: (value).toDouble(), optionWidth: (value).toDouble(), spacing: (value).toDouble(),"), "{code}");
         assert!(!code.contains("SizedBox("), "{code}");
     }
 }

@@ -258,6 +258,6 @@ mod tests {
         p.pages[0].root.children.push(button);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(width: MediaQuery.sizeOf(context).width * 0.20, height: MediaQuery.sizeOf(context).width * 0.20,"), "{code}");
-        assert!(code.contains("side: BorderSide(color: AppState().tint, width: (AppState().w).toDouble())"), "{code}");
+        assert!(code.contains("side: BorderSide(color: tint, width: (w).toDouble())"), "{code}");
     }
 }

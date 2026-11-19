@@ -54,6 +54,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final appValue = context.select<AppState, double>((s) => s.value);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final appCount = context.select<AppState, int>((s) => s.count);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -95,7 +99,7 @@ ScaffoldMessenger.of(context).showSnackBar(
 );
 }),
             SizedBox(width: 240.0, child: Slider(min: 0.0, max: 10.0, value: ((_values['9503'] as num?)?.toDouble() ?? 5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 3, onChanged: null)),
-            SizedBox(width: (AppState().value).toDouble(), child: Slider(min: (AppState().value).toDouble(), max: (AppState().value).toDouble(), value: ((_values['9504'] as num?)?.toDouble() ?? (AppState().value).toDouble()), activeColor: AppState().tint, inactiveColor: AppState().tint, label: (((_values['9504'] as num?)?.toDouble() ?? (AppState().value).toDouble())).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _values['9504'] = double.parse(v.toStringAsFixed(2)); }))),
+            SizedBox(width: (appValue).toDouble(), child: Slider(min: (appValue).toDouble(), max: (appValue).toDouble(), value: ((_values['9504'] as num?)?.toDouble() ?? (appValue).toDouble()), activeColor: tint, inactiveColor: tint, label: (((_values['9504'] as num?)?.toDouble() ?? (appValue).toDouble())).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _values['9504'] = double.parse(v.toStringAsFixed(2)); }))),
             SizedBox(width: MediaQuery.sizeOf(context).width * 0.50, child: Slider(min: 0.0, max: 10.0, value: ((_values['9505'] as num?)?.toDouble() ?? 5), activeColor: context.appColors.primary, inactiveColor: context.appColors.alternate, onChanged: (v) async {
 safeSetState(() { _values['9505'] = v; });
 },
@@ -116,7 +120,7 @@ allowHalfRating: true,
             RatingBar.builder(onRatingUpdate: (v) async {
 safeSetState(() { _values['9513'] = v; });
 context.safePop();
-}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: AppState().tint), direction: Axis.horizontal, initialRating: AppState().value, unratedColor: AppState().tint, itemCount: (AppState().count).toInt(), itemSize: (AppState().value).toDouble(), glowColor: AppState().tint, itemPadding: EdgeInsets.all(2.0),),
+}, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: tint), direction: Axis.horizontal, initialRating: appValue, unratedColor: tint, itemCount: (appCount).toInt(), itemSize: (appValue).toDouble(), glowColor: tint, itemPadding: EdgeInsets.all(2.0),),
             Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
               FullCountController(count: (_values['9521'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _values['9521'] = c; });
@@ -141,11 +145,11 @@ safeSetState(() { _values['9523'] = c; });
 safeSetState(() { _values['9524'] = c; });
 }, stepSize: 1, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: context.appColors.secondary, disabledColor: Colors.transparent, textStyle: context.appTextStyles.titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),
             ),
-            Container(width: (AppState().value).toDouble(), height: (AppState().value).toDouble(), decoration: BoxDecoration(color: AppState().tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: AppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (AppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (AppState().value).toDouble()))]), child:
-              FullCountController(count: (AppState().count).toInt(), updateCount: (c) async {
+            Container(width: (appValue).toDouble(), height: (appValue).toDouble(), decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (appValue).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (appValue).toDouble()))]), child:
+              FullCountController(count: (appCount).toInt(), updateCount: (c) async {
 safeSetState(() { _values['9525'] = c; });
 context.safePop();
-}, stepSize: 1, minimum: AppState().count, maximum: AppState().count, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: (AppState().value).toDouble(), decrementColor: AppState().tint, incrementColor: AppState().tint, disabledColor: AppState().tint, textStyle: context.appTextStyles.titleLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), fontWeight: FontWeight.w600, letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 1, minimum: appCount, maximum: appCount, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: (appValue).toDouble(), decrementColor: tint, incrementColor: tint, disabledColor: tint, textStyle: context.appTextStyles.titleLarge.override(color: tint, fontSize: (appValue).toDouble(), fontWeight: FontWeight.w600, letterSpacing: (appValue).toDouble(), lineHeight: (appValue).toDouble()), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
             ),
           ],
         ),

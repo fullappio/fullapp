@@ -354,13 +354,13 @@ fn markers_code(project: &Project, p: &WidgetProps) -> String {
     let Some(var) = project.app_state.iter().find(|v| v.name == source.trim()) else { return literal() };
     let name = camel(&var.name);
     match var.ty {
-        VarType::LatLng if var.is_list => format!("{app_state}().{name}", app_state = n.app_state),
-        VarType::LatLng => format!("[{app_state}().{name}]", app_state = n.app_state),
+        VarType::LatLng if var.is_list => crate::codegen::app_state_value(&name),
+        VarType::LatLng => format!("[{}]", crate::codegen::app_state_value(&name)),
         VarType::DataType => {
             let Some(field) = project.data_types.iter().find(|d| d.name == var.data_type).and_then(|d| d.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list)) else { return "<LatLng>[]".into() };
             let read = format!("{lat_lng_of}(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name), lat_lng_of = n.lat_lng_of);
-            if var.is_list { format!("({app_state}().{name} as List).map((e) => {read}).whereType<LatLng>().toList()", app_state = n.app_state) }
-            else { format!("[{app_state}().{name}].map((e) => {read}).whereType<LatLng>().toList()", app_state = n.app_state) }
+            if var.is_list { format!("({} as List).map((e) => {read}).whereType<LatLng>().toList()", crate::codegen::app_state_value(&name)) }
+            else { format!("[{}].map((e) => {read}).whereType<LatLng>().toList()", crate::codegen::app_state_value(&name)) }
         }
         _ => literal(),
     }
@@ -375,7 +375,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let num = |key: &str, d: f64| ws::text(p, k, key).trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(d);
     let map_type = match ws::text(p, k, "map_type").as_str() { "Satellite" => "satellite", "Terrain" => "terrain", "Hybrid" => "hybrid", _ => "normal" };
-    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(g.names, s) };
+    let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(s) };
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
     // Markers: the LatLng ones, coloured with the marker colour's hue.
@@ -493,12 +493,12 @@ mod tests {
         bind(&mut one, "marker_latlng", "spot");
         p.pages[0].root.children.extend([map, single, one]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullGoogleMap(lat: (AppState().value).toDouble(), lng: (AppState().value).toDouble(), zoom: 11.3, mapType: MapType.normal, style: null, \
-            width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: AppState().flag, \
-            toolbar: false, traffic: false, markers: ((AppState().spots) as List? ?? const []).map((e) => latLngOf(e)).whereType<LatLng>().toList(), \
+        assert!(code.contains("FullGoogleMap(lat: (value).toDouble(), lng: (value).toDouble(), zoom: 11.3, mapType: MapType.normal, style: null, \
+            width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: flag, \
+            toolbar: false, traffic: false, markers: ((spots) as List? ?? const []).map((e) => latLngOf(e)).whereType<LatLng>().toList(), \
             markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true, onCameraIdle: () => safeSetState(() {})),"), "{code}");
-        assert!(code.contains("zoom: (AppState().value).toDouble(), mapType:") && code.contains("markers: [AppState().shop].map((e) => latLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
-        assert!(code.contains("markers: [AppState().spot].map((e) => latLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
+        assert!(code.contains("zoom: (value).toDouble(), mapType:") && code.contains("markers: [shop].map((e) => latLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
+        assert!(code.contains("markers: [spot].map((e) => latLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
     }
 
     /// Document markers (round16/googlemap-single.png: a variable, "Unset" in red): a Firestore Backend Query of a parent
@@ -576,7 +576,7 @@ mod tests {
         assert!(why[0].1.contains("spotRef is a DocumentReference: read its document with a Document from Reference Backend Query"), "{why:?}");
         q.pages[0].root.children[0] = map("Single", "marker_document", Some(Binding::new(Source::AppState, "spot")));
         assert!(super::rules(&q, &q.pages[0].root.children[0]).is_empty());
-        assert!(crate::codegen::widgets_page_file(&q, &q.pages[0]).text.contains("markers: [AppState().spot].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"));
+        assert!(crate::codegen::widgets_page_file(&q, &q.pages[0]).text.contains("markers: [spot].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"));
         assert!(crate::inspector_export::uses_firestore(&q));
         let pubspec = crate::codegen::pubspec(&q).text;
         assert!(pubspec.contains("cloud_firestore") && pubspec.contains("firebase_core"), "{pubspec}");

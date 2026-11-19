@@ -71,7 +71,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let use_proxy = ws::on(p, k, "proxy");
     let proxy = if !use_proxy || !ws::on(p, k, "custom_proxy") { None }
         else if let Some(v) = crate::bindings::dart_value(g.project, p, "proxy_url") { Some(v) }
-        else { (!custom.trim().is_empty()).then(|| dart_str(g.names, custom.trim())) };
+        else { (!custom.trim().is_empty()).then(|| dart_str(custom.trim())) };
     Call::new(g.names.pdf_viewer)
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
@@ -141,7 +141,7 @@ mod tests {
         bound.props.bindings.insert("proxy_url".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name", "ty": "String" })).unwrap());
         p.pages[0].root.children = vec![off, bound, Node::new(Kind::PdfViewer)];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("horizontal: false, useProxy: false),") && code.contains("horizontal: false, proxyUrl: AppState().name),"), "{code}");
+        assert!(code.contains("horizontal: false, useProxy: false),") && code.contains("horizontal: false, proxyUrl: name),"), "{code}");
         assert!(code.contains("horizontal: false),") && !code.contains("flutterflowcors"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("static const regionalProxies = ['https://us-central1-flutterflowcors.cloudfunctions.net/corsAmericas?url=',"), "{widgets}");

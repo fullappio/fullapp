@@ -57,6 +57,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final items = context.select<AppState, List<String>>((s) => s.items);
+    final count = context.select<AppState, int>((s) => s.count);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -147,7 +150,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9902'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -284,7 +287,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9904'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -351,7 +354,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9905'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -424,7 +427,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9906'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -490,9 +493,9 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9907'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => List.generate(
-                (AppState().count).toInt(),
+                (count).toInt(),
                 (columnIndex) => DataColumn2(
                   label: DefaultTextStyle.merge(
                     softWrap: true,
@@ -509,7 +512,7 @@ class _HomePageState extends State<HomePage> {
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: List.generate(
-                  (AppState().count).toInt(),
+                  (count).toInt(),
                   (columnIndex) => DataCell(
                     Text(((columnIndex).toString())?.toString() ?? '',
                       style: context.appTextStyles.bodyMedium,
@@ -536,7 +539,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9908'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -594,7 +597,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9909'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -646,7 +649,7 @@ class _HomePageState extends State<HomePage> {
             ),
             FullDataTable<dynamic>(
               controller: _dataTableControllers['9910'] ??= FullDataTableController<dynamic>(),
-              data: ((AppState().items) as List? ?? const []),
+              data: ((items) as List? ?? const []),
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(

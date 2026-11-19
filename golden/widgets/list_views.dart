@@ -70,6 +70,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+    final items = context.select<AppState, List<String>>((s) => s.items);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -140,7 +143,7 @@ physics: const BouncingScrollPhysics(),
               ],
             ),
             ListView(
-              padding: EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, 4.0),
+              padding: EdgeInsets.fromLTRB(0, (value).toDouble(), 0, 4.0),
               primary: false,
               shrinkWrap: true,
               scrollDirection: Axis.vertical,
@@ -151,7 +154,7 @@ physics: const BouncingScrollPhysics(),
                 Text('Hello World',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-              ].divide(SizedBox(height: (AppState().value).toDouble())),
+              ].divide(SizedBox(height: (value).toDouble())),
             ),
             ListView(
               padding: EdgeInsets.zero,
@@ -168,7 +171,7 @@ physics: const BouncingScrollPhysics(),
               ].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),
             ),
             Builder(builder: (context) {
-              final items9806 = ((AppState().items) as List? ?? const []);
+              final items9806 = ((items) as List? ?? const []);
               return ReorderableListView.builder(
                 padding: EdgeInsets.zero,
                 primary: false,
@@ -204,7 +207,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 });
                 return
                   Builder(builder: (context) {
-                    final items9807 = ((AppState().items) as List? ?? const []);
+                    final items9807 = ((items) as List? ?? const []);
                     return ReorderableListView.builder(
                       padding: EdgeInsets.zero,
                       primary: false,
@@ -239,7 +242,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               },
             ),
             Builder(builder: (context) {
-              final items9808 = ((AppState().items) as List? ?? const []);
+              final items9808 = ((items) as List? ?? const []);
               return ReorderableListView.builder(
                 padding: EdgeInsets.zero,
                 primary: false,
@@ -357,7 +360,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 ),
             ),
             Builder(builder: (context) {
-              final items9811 = ((AppState().items) as List? ?? const []);
+              final items9811 = ((items) as List? ?? const []);
               return ScrollablePositionedList.separated(
                 itemScrollController: _itemScrollControllers['9811'] ??= ItemScrollController(),
                 itemPositionsListener: _itemPositionsListeners['9811'] ??= ItemPositionsListener.create(),
@@ -427,7 +430,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 }
                 return
                   Builder(builder: (context) {
-                    final items9813 = ((AppState().items) as List? ?? const []);
+                    final items9813 = ((items) as List? ?? const []);
                     return ScrollablePositionedList.builder(
                       itemScrollController: _itemScrollControllers['9813'] ??= ItemScrollController(),
                       itemPositionsListener: _itemPositionsListeners['9813'] ??= ItemPositionsListener.create(),
@@ -452,7 +455,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
             Builder(builder: (context) {
-              if ((((AppState().items) as List? ?? const [])).isEmpty) {
+              if ((((items) as List? ?? const [])).isEmpty) {
                 return Center(child: SizedBox(width: 200.0, height: null, child: NoItems()));
               }
               return
@@ -462,7 +465,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: (() {
-                  final items9814 = ((AppState().items) as List? ?? const []);
+                  final items9814 = ((items) as List? ?? const []);
                   return List<Widget>.generate(items9814.length, (itemIndex) {
                     // ignore: unused_local_variable
                     final item = items9814[itemIndex];
@@ -486,7 +489,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: (() {
-                  final items9815 = ((AppState().items) as List? ?? const []);
+                  final items9815 = ((items) as List? ?? const []);
                   return List<Widget>.generate(items9815.length, (itemIndex) {
                     // ignore: unused_local_variable
                     final item = items9815[itemIndex];
@@ -576,7 +579,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             Builder(builder: (context) {
-              if ((((AppState().items) as List? ?? const [])).isEmpty) {
+              if ((((items) as List? ?? const [])).isEmpty) {
                 return Center(child: SizedBox(width: null, height: 80.0, child: Image.network('https://example.com/empty.png')));
               }
               return
@@ -586,7 +589,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: (() {
-                  final items9817 = ((AppState().items) as List? ?? const []);
+                  final items9817 = ((items) as List? ?? const []);
                   return List<Widget>.generate(items9817.length, (itemIndex) {
                     // ignore: unused_local_variable
                     final item = items9817[itemIndex];

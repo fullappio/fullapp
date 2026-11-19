@@ -260,7 +260,7 @@ mod tests {
         let id = w.id;
         p.pages[0].root.children.push(w);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (AppState().value).toDouble(), child:\n"), "{code}");
+        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (value).toDouble(), child:\n"), "{code}");
         assert!(!code.contains("onLongPress:") && code.contains("onClear: () async {"), "{code}");
         let node = p.pages[0].root.find(id).unwrap();
         assert!(super::rules(&p, node).is_empty());

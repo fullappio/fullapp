@@ -177,8 +177,8 @@ fn path(p: &WidgetProps, kind: Kind) -> String {
 /// export gives it (`media::export_path`, as an image).
 fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| match asset_path(p, kind) {
-        Some(file) => dart_str(g.names, &crate::media::export_path(&file)),
-        None => dart_str(g.names, &path(p, kind)),
+        Some(file) => dart_str(&crate::media::export_path(&file)),
+        None => dart_str(&path(p, kind)),
     })
 }
 
@@ -235,11 +235,11 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| dart_str(g.names, s)).collect();
+    let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| dart_str(s)).collect();
     let artboard = ws::text(p, k, "artboard");
     let mut rive = Call::new(&format!("RiveAnimation.{}", constructor(p, k))).inline(path_code(g, p, k));
     if !artboard.trim().is_empty() {
-        rive = rive.arg("artboard", dart_str(g.names, artboard.trim()));
+        rive = rive.arg("artboard", dart_str(artboard.trim()));
     }
     rive = rive.arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     if !animations.is_empty() {
@@ -423,8 +423,8 @@ mod tests {
         rive.props.spec.insert("w".into(), " ".into());
         p.pages[0].root.children = vec![lottie, rive];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Lottie.network(AppState().name, width: (AppState().value).toDouble(), fit: BoxFit.contain,"), "{code}");
-        assert!(code.contains("Container(height: (AppState().value).toDouble(), child: RiveAnimation.network(AppState().name,"), "{code}");
+        assert!(code.contains("Lottie.network(name, width: (value).toDouble(), fit: BoxFit.contain,"), "{code}");
+        assert!(code.contains("Container(height: (value).toDouble(), child: RiveAnimation.network(name,"), "{code}");
     }
 
     /// A Rive's Animation Type and Auto Animate (and its ⚙) are its controllers', kept by widget id; the Rive Animation
@@ -454,7 +454,7 @@ mod tests {
         p.pages[0].root.children = vec![once, looping, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("controllers: _riveControllers['7701'] ??= [OneShotAnimation('Main Loop', autoplay: false)])"), "{code}");
-        assert!(code.contains("controllers: _riveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: AppState().flag), SimpleAnimation('Run', autoplay: AppState().flag)])"), "{code}");
+        assert!(code.contains("controllers: _riveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: flag), SimpleAnimation('Run', autoplay: flag)])"), "{code}");
         assert!(code.contains("final Map<String, List<RiveAnimationController>> _riveControllers = {};"), "{code}");
         assert!(code.contains("for (final controller in _riveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = true; }"), "{code}");
         assert!(code.contains("for (final controller in _riveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = false; }"), "{code}");

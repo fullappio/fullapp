@@ -56,6 +56,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -286,7 +288,7 @@ class _HomePageState extends State<HomePage> {
               builder: (context, constraints) {
                 return LiquidPatinaShaderFill(
                   width: MediaQuery.sizeOf(context).width * 0.50,
-                  height: (AppState().value).toDouble(),
+                  height: (value).toDouble(),
                   params: ShaderParams(values: {'rotAngle': 0.78, 'patternScale': 1.2, 'timeScale': 0.05, 'warpFreqInner': 3.0, 'warpFreqMiddle': 2.0, 'warpFreqHigh': 1.3, 'seed': 19.37, 'sampleEps': 0.003, 'ambientGain': 0.1, 'rimGain': 0.0, 'edgeGain': 3.11, 'paletteStops': 4.0}, colors: {'edgeTint': Color(0xFFFFC099), 'color0': Color(0xFF00008A), 'color1': Color(0xFFA70000), 'color2': Color(0xFF000000), 'color3': Color(0xFFFCAA25), 'color4': Color(0xFFE66626), 'color5': Color(0xFFFFBF59), 'color6': Color(0xFFFFEB99), 'color7': Color(0xFFFFF7D9), 'color8': Color(0xFFB3CCFF), 'color9': Color(0xFF40598C)}),
                   animationMode: ShaderAnimationMode.continuous,
                   cache: true,

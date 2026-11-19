@@ -10,7 +10,13 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     // The widget code rules (lot 4i, crate::codegen::widget_rules).
     let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
+    file.text = selected(project, file.text);
     file
+}
+
+/// A page's or component's file with the app state values its builds read selected (crate::codegen::standard_state).
+fn selected(project: &Project, text: String) -> String {
+    super::standard_state::select_in_builds(&Names::STANDARD, &super::state_access::state_types(project), &text)
 }
 
 /// A page or component whose widgets and actions keep no value leaves out `_values` (an unused field), and one whose
@@ -30,6 +36,10 @@ pub(super) fn drop_unused_values(mut text: String) -> String {
 /// The page's file as `Gen` writes it: before the widget code rules (`page_file`), its widgets marked for them
 /// (`rules`) or not (`widgets_page_file`).
 pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> CodeFile {
+    super::state_access::with_access(super::state_access::Access::Build, || page_file_written(project, page, rules)).0
+}
+
+fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let mut g = Gen { page: Some(page.id), ..Gen::new(project) };
     g.mark_nodes = rules;
     let n = g.names;
@@ -90,8 +100,8 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
         t.push_str(&lg.out);
         t.push_str("    });\n  }\n\n");
     }
-    // The page is rebuilt on the app state values it reads (`context.select`, lot 4b: `standard::finish`), not on
-    // the whole state.
+    // The page is rebuilt on the app state values it reads (`context.select`, lot 4b: `select_in_builds`), not on the
+    // whole state.
     t.push_str("  @override\n  Widget build(BuildContext context) {\n    return ");
     let opacity = crate::opacity::dart_open(&page.opacity, project);
     if let Some(open) = &opacity { t.push_str(open); t.push('\n'); }
@@ -187,7 +197,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
 #[cfg(test)]
 pub fn widgets_page_file(project: &Project, page: &Page) -> CodeFile {
     let mut file = page_file_inner(project, page, false);
-    file.text = drop_unused_values(file.text);
+    file.text = selected(project, drop_unused_values(file.text));
     file
 }
 
@@ -195,7 +205,7 @@ pub fn widgets_page_file(project: &Project, page: &Page) -> CodeFile {
 #[cfg(test)]
 pub fn widgets_component_file(project: &Project, c: &Component) -> CodeFile {
     let mut file = component_file_inner(project, c, false);
-    file.text = drop_unused_values(file.text);
+    file.text = selected(project, drop_unused_values(file.text));
     file
 }
 
@@ -205,10 +215,15 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     let n = &Names::STANDARD;
     let state: Vec<String> = c.root.inspector.component_state.iter().map(|v| camel(&v.name)).collect();
     file.text = super::widget_rules::apply(&n.component_class(&c.name), &c.root, &state, file.text);
+    file.text = selected(project, file.text);
     file
 }
 
 pub(super) fn component_file_inner(project: &Project, c: &Component, rules: bool) -> CodeFile {
+    super::state_access::with_access(super::state_access::Access::Build, || component_file_written(project, c, rules)).0
+}
+
+fn component_file_written(project: &Project, c: &Component, rules: bool) -> CodeFile {
     let mut g = Gen { component: Some(c.id), ..Gen::new(project) };
     g.mark_nodes = rules;
     g.node(&c.root, 2);

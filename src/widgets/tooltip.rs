@@ -238,7 +238,7 @@ mod tests {
         }
         p.pages[0].root.children.push(tooltip);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("  waitDuration: Duration(milliseconds: (AppState().value).toInt()),\n"), "{code}");
-        assert!(code.contains("  showDuration: Duration(milliseconds: (AppState().count).toInt()),\n"), "{code}");
+        assert!(code.contains("  waitDuration: Duration(milliseconds: (value).toInt()),\n"), "{code}");
+        assert!(code.contains("  showDuration: Duration(milliseconds: (count).toInt()),\n"), "{code}");
     }
 }

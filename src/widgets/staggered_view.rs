@@ -190,7 +190,7 @@ mod tests {
         view.inspector.additional_properties = "cacheExtent: 100.0,".into();
         p.pages[0].root.children.push(view);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("return MasonryGridView.count(crossAxisCount: (AppState().count).toInt(), mainAxisSpacing: (AppState().value).toDouble(), crossAxisSpacing: (AppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, (AppState().count).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index],\ncacheExtent: 100.0,\n);"), "{code}");
+        assert!(code.contains("return MasonryGridView.count(crossAxisCount: (count).toInt(), mainAxisSpacing: (value).toDouble(), crossAxisSpacing: (value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (value).toDouble(), 0, (count).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index],\ncacheExtent: 100.0,\n);"), "{code}");
     }
 
     /// The agent's props reach the view and its Dart: three columns, both spacings, Start / End Spacing, Shrink Wrap

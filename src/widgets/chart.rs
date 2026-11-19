@@ -465,7 +465,7 @@ fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
         // Font Family once chosen (the theme's primary or secondary font); the theme style's own until then.
         if let Some(family) = p.spec.get(&key(&format!("{prefix}_family"))) {
             let font = if family == "Primary Family" { &g.project.theme.heading_font } else { &g.project.theme.body_font };
-            if !font.trim().is_empty() { extra.push(format!("fontFamily: {}", dart_str(g.names, font.trim()))); }
+            if !font.trim().is_empty() { extra.push(format!("fontFamily: {}", dart_str(font.trim()))); }
         }
         // Shadows ("x,y,blur;...": right/live/chart-xaxis-open).
         let shadows: Vec<String> = ws::text(p, k, &key(&format!("{prefix}_shadows"))).split(';').filter_map(|s| {
@@ -484,7 +484,7 @@ fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
     let title = ws::text(p, k, &key("title"));
     let mut c = Call::new("AxisTitles");
     if !title.trim().is_empty() || p.bindings.contains_key(&key("title")) {
-        let text = if p.bindings.contains_key(&key("title")) { g.bound_text(p, &key("title"), "") } else { dart_str(g.names, title.trim()) };
+        let text = if p.bindings.contains_key(&key("title")) { g.bound_text(p, &key("title"), "") } else { dart_str(title.trim()) };
         let mut name = Call::new("Text").inline(text).arg("style", look("title"));
         if let Some(align) = align("title") { name = name.arg("textAlign", align); }
         if let Some(o) = overflow("title") { name = name.arg("overflow", o); }
@@ -649,7 +649,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let body = if ws::on(p, k, "legend_on") {
         let entries: Vec<Call> = (0..drawn).map(|i| {
             let key = skey("legend", i);
-            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else { dart_str(g.names, ws::text(p, k, &key).trim()) };
+            let name = if p.bindings.contains_key(&key) { g.bound_text(p, &key, "") } else { dart_str(ws::text(p, k, &key).trim()) };
             Call::new("Row").arg("mainAxisSize", "MainAxisSize.min").arg_list("children", vec![
                 Call::new("Container").arg("width", "10.0").arg("height", "10.0").arg("color", colour(i)),
                 Call::new("Padding").arg("padding", "const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0)").child_inline(Call::new("Text").inline(name)),
@@ -1248,13 +1248,13 @@ mod tests {
         p.pages[0].root.children.extend([chart, emptied]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let heading = p.theme.heading_font.clone();
-        assert!(code.contains("Container(width: (AppState().value).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
-        assert!(code.contains("gridData: FlGridData(show: AppState().flag),") && code.contains("preventCurveOverShooting: AppState().flag,")
-            && code.contains("barWidth: (AppState().value).toDouble(),") && code.contains("child: Text(AppState().name))"), "{code}");
-        assert!(code.contains(&format!("axisNameWidget: Text(AppState().name, style: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble(), \
-            fontFamily: '{heading}')), axisNameSize: (AppState().value).toDouble() + 12.0,")), "{code}");
-        assert!(code.contains("SideTitles(showTitles: true, interval: (AppState().value).toDouble(), reservedSize: (AppState().value).toDouble(), getTitlesWidget: (value, meta) => \
-            Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble()), textAlign: TextAlign.center))"), "{code}");
+        assert!(code.contains("Container(width: (appValue).toDouble(), height: 230.0, color: null, child: Stack(children: [LineChart(LineChartData("), "{code}");
+        assert!(code.contains("gridData: FlGridData(show: flag),") && code.contains("preventCurveOverShooting: flag,")
+            && code.contains("barWidth: (appValue).toDouble(),") && code.contains("child: Text(name))"), "{code}");
+        assert!(code.contains(&format!("axisNameWidget: Text(name, style: context.appTextStyles.bodyMedium.override(fontSize: (appValue).toDouble(), \
+            fontFamily: '{heading}')), axisNameSize: (appValue).toDouble() + 12.0,")), "{code}");
+        assert!(code.contains("SideTitles(showTitles: true, interval: (appValue).toDouble(), reservedSize: (appValue).toDouble(), getTitlesWidget: (value, meta) => \
+            Text(meta.formattedValue, style: context.appTextStyles.bodyMedium.override(fontSize: (appValue).toDouble()), textAlign: TextAlign.center))"), "{code}");
         assert!(code.contains("Container(width: 370.0, height: 230.0, color: null, child: LineChart("), "{code}");
         let size = p.theme.style("Body Medium").size + 12.0;
         assert!(code.contains(&format!("axisNameWidget: Text('Month', style: context.appTextStyles.bodyMedium.override()), axisNameSize: {size:.1}, sideTitles: \

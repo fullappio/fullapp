@@ -162,6 +162,6 @@ mod tests {
         bind(&mut md, "selectable", "flag", "Boolean");
         p.pages[0].root.children.push(md);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("selectable: AppState().flag)"), "{code}");
+        assert!(code.contains("selectable: flag)"), "{code}");
     }
 }

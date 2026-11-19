@@ -54,6 +54,11 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final value = context.select<AppState, double>((s) => s.value);
+    final name = context.select<AppState, String>((s) => s.name);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final count = context.select<AppState, int>((s) => s.count);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -80,21 +85,21 @@ class _HomePageState extends State<HomePage> {
           children: <Widget>[
             FullEmbed(kind: 'Live broadcast', url: '', height: 200.0),
             FullEmbed(kind: 'Live broadcast', url: '', height: 320.5),
-            FullEmbed(kind: 'Live broadcast', url: '', height: (AppState().value).toDouble()),
+            FullEmbed(kind: 'Live broadcast', url: '', height: (value).toDouble()),
             FullEmbed(kind: 'Live broadcast', url: '', height: double.infinity),
             FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
             FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true),
             FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
             FullChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 600.0),
-            FullChat(hintText: AppState().name, bubbleColor: AppState().tint, height: 420.0),
+            FullChat(hintText: name, bubbleColor: tint, height: 420.0),
             FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
             FullChat(ai: true, hintText: 'Ask the agent', bubbleColor: Colors.transparent, height: 250.0),
             ListTile(leading: CircleAvatar(child: Text('S')), title: Text(AppLocalizations.of(context).getText('txt_9836be19fa8f043c', fallback: 'Sam', variables: {}), style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
             ListTile(leading: CircleAvatar(child: Text('É')), title: Text(AppLocalizations.of(context).getText('txt_7d42b57feff24fb4', fallback: 'Élise O\'Neil', variables: {}), style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_3dab774db3ea2793', fallback: 'It\'s \$5, see you', variables: {})), trailing: const Text('12:30'), tileColor: context.appColors.primary),
             ListTile(leading: CircleAvatar(child: Text('')), title: Text('', style: context.appTextStyles.titleMedium), subtitle: Text(''), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
-            ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name, style: context.appTextStyles.titleMedium), subtitle: Text((AppState().count).toString()), trailing: const Text('12:30'), tileColor: AppState().tint),
+            ListTile(leading: CircleAvatar(child: Text((name).toString().characters.take(1).toString())), title: Text(name, style: context.appTextStyles.titleMedium), subtitle: Text((count).toString()), trailing: const Text('12:30'), tileColor: tint),
             ListTile(leading: CircleAvatar(child: Text('S')), title: Text(AppLocalizations.of(context).getText('txt_9836be19fa8f043c', fallback: 'Sam', variables: {}), style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: Colors.transparent),
-            ListTile(leading: CircleAvatar(child: Text('H')), title: Text(AppLocalizations.of(context).getText('txt_26cb57da078ccf59', fallback: 'Hi ${AppState().name}', variables: {'name': (AppState().name).toString()}), style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: Color(0x80ABCDEF)),
+            ListTile(leading: CircleAvatar(child: Text('H')), title: Text(AppLocalizations.of(context).getText('txt_26cb57da078ccf59', fallback: 'Hi $name', variables: {'name': (name).toString()}), style: context.appTextStyles.titleMedium), subtitle: Text(AppLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: Color(0x80ABCDEF)),
           ],
         ),
         ),

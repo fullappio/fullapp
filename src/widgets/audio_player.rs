@@ -128,7 +128,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // Play in Background, by name (FullAudioPlayer reads assets_audio_player's PlayInBackground).
     let background = BACKGROUND.iter().find(|(label, _)| *label == ws::text(p, k, "background")).map_or("disabledRestoreOnForeground", |(_, name)| *name);
     if background != "disabledRestoreOnForeground" {
-        c = c.arg("playInBackground", crate::codegen::dart_str(g.names, background));
+        c = c.arg("playInBackground", crate::codegen::dart_str(background));
     }
     c
 }
@@ -262,7 +262,7 @@ mod tests {
         audio.props.bindings.insert("pause_nav".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(audio);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: AppState().flag, playInBackground: 'enabled'),"), "{code}");
+        assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: flag, playInBackground: 'enabled'),"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
         assert!(crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
     }

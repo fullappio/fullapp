@@ -972,7 +972,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
     let name = crate::codegen::camel(&b.name);
     let q = |s: &str| crate::codegen::state_literal(String, s);
     let raw = match b.source {
-        Source::AppState | Source::Constant => format!("{app_state}().{name}", app_state = names.app_state),
+        Source::AppState | Source::Constant => crate::codegen::app_state_value(&name),
         Source::BackendQuery => format!("query{}", b.page.unwrap_or(0)),
         Source::DynamicItem => crate::inspector::dynamic_item_dart(b),
         Source::PageState | Source::ComponentState => name,

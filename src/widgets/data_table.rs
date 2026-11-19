@@ -1437,7 +1437,7 @@ mod tests {
         empty.props.options_mut().clear();
         p.pages[0].root.children = vec![bound, empty];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("rows: List.generate((AppState().count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
+        assert!(code.contains("rows: List.generate((count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
         assert!(!code.contains("columns: []") && code.contains("const SizedBox(),"), "{code}");
     }
 

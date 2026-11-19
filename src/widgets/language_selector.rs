@@ -340,8 +340,8 @@ mod tests {
         *selector.props.text_overflow_mut() = Some(TextOverflowMode::Fade);
         p.pages[0].root.children.push(selector);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("final flag = languageFlag(locale, (AppState().value).toDouble());") && code.contains("children: [if (!(AppState().flag) && flag != null) ...[flag, \
-            SizedBox(width: (AppState().value).toDouble())], Text(languageName(locale), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
+        assert!(code.contains("final flag = languageFlag(locale, (appValue).toDouble());") && code.contains("children: [if (!(appFlag) && flag != null) ...[flag, \
+            SizedBox(width: (appValue).toDouble())], Text(languageName(locale), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
     }
 
     /// The selector names and flags languages as FlutterFlow's does (flutterflow_ui's tables): « français » with the

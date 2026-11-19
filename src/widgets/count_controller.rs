@@ -305,7 +305,7 @@ mod tests {
             counter.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         let (code, _) = bug_code(vec![counter]);
-        assert!(code.contains("border: Border.all(color: AppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (AppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (AppState().value).toDouble()))]"), "{code}");
+        assert!(code.contains("border: Border.all(color: tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (value).toDouble()))]"), "{code}");
     }
 
     /// Text Align and Text Overflow Replacement of Count Text Style are exported (bug: shown and saved, never

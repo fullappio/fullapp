@@ -56,6 +56,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final names = context.select<AppState, List<String>>((s) => s.names);
+    final appValue = context.select<AppState, double>((s) => s.value);
+    final name = context.select<AppState, String>((s) => s.name);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -138,24 +144,24 @@ context.safePop();
               textStyle: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
             ),
             FullDropDown<String>(
-              options: AppState().names,
+              options: names,
               onChanged: (val) async {
 safeSetState(() { _values['9203'] = val; });
 },
-              width: (AppState().value).toDouble(),
-              hintText: AppState().name,
-              fillColor: AppState().tint,
-              borderColor: AppState().tint,
-              borderRadius: (AppState().value).toDouble(),
-              initialOption: AppState().name,
-              searchable: true, searchHintText: AppState().name,
-              elevation: (AppState().value).toDouble(),
-              borderWidth: (AppState().value).toDouble(),
+              width: (appValue).toDouble(),
+              hintText: name,
+              fillColor: tint,
+              borderColor: tint,
+              borderRadius: (appValue).toDouble(),
+              initialOption: name,
+              searchable: true, searchHintText: name,
+              elevation: (appValue).toDouble(),
+              borderWidth: (appValue).toDouble(),
               margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-              focusBorderColor: AppState().tint,
+              focusBorderColor: tint,
               menuOffset: const Offset(0.0, 8.0),
-              icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppState().tint, size: (AppState().value).toDouble()),
-              textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),
+              icon: Icon(Icons.keyboard_arrow_down_rounded, color: tint, size: (appValue).toDouble()),
+              textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble()),
             ),
             SizedBox(width: 200.0, child: DropdownButtonFormField<String>(
               hint: Text(''),
@@ -184,7 +190,7 @@ ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Chosen'), duration: Duration(milliseconds: 4000)),
 );
 }, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
-            FullRadioButton(options: AppState().names.toList(), onChanged: (val) async {
+            FullRadioButton(options: names.toList(), onChanged: (val) async {
 safeSetState(() { _values['9212'] = val; });
 context.safePop();
 }, radioButtonColor: context.appColors.secondary, direction: Axis.horizontal, focusBorder: Border.all(color: context.appColors.primary, width: 2.0), focusBorderRadius: BorderRadius.circular(8.0), focusBorderPadding: EdgeInsets.all(4.0), showBorderAroundRadioButtonAndText: false, textStyle: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), optionHeight: 40.0, optionWidth: 120.0, spacing: 6.0, margin: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), alignment: WrapAlignment.center, buttonOnRight: true, toggleable: true, isDisabled: true,),
@@ -197,7 +203,7 @@ ScaffoldMessenger.of(context).showSnackBar(
 }, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'It\'s', focusBorder: Border.all(color: context.appColors.secondary, width: 1.0), focusBorderRadius: BorderRadius.circular(4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.titleSmall.override(fontSize: 17.0, color: Color(0x80112233)), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.end, buttonOnRight: false,),
             FullRadioButton(options: ['Option 1', 'Option 2', 'Option 3'].toList(), onChanged: (val) async {
 safeSetState(() { _values['9214'] = val; });
-}, radioButtonColor: AppState().tint, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint), inactiveRadioButtonColor: AppState().tint, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
+}, radioButtonColor: tint, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble()), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: tint), inactiveRadioButtonColor: tint, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
             FullChoiceChips(options: [FullChipData('Option 1'), FullChipData('Option 2'), FullChipData('Option 3')], onChanged: (val) async {
 safeSetState(() { _values['9221'] = val; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -205,16 +211,16 @@ ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Chip'), duration: Duration(milliseconds: 4000)),
 );
 }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
-            FullChoiceChips(options: AppState().names.map((label) => FullChipData(label)).toList(), onChanged: null, chipSpacing: (AppState().value).toDouble(), rowSpacing: (AppState().value).toDouble(), multiselect: false, requireSelection: AppState().flag, initiallySelected: [AppState().name], alignment: WrapAlignment.spaceEvenly, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
-            FullChoiceChips(options: [FullChipData('It\'s', Icons.star), FullChipData(AppState().name), FullChipData('Three', Icons.favorite)], onChanged: (val) async {
+            FullChoiceChips(options: names.map((label) => FullChipData(label)).toList(), onChanged: null, chipSpacing: (appValue).toDouble(), rowSpacing: (appValue).toDouble(), multiselect: false, requireSelection: flag, initiallySelected: [name], alignment: WrapAlignment.spaceEvenly, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+            FullChoiceChips(options: [FullChipData('It\'s', Icons.star), FullChipData(name), FullChipData('Three', Icons.favorite)], onChanged: (val) async {
 safeSetState(() { _values['9223'] = val; });
 }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: true, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.center, selectedChipStyle: FullChipStyle(backgroundColor: context.appColors.primary, iconColor: context.appColors.info, iconSize: 16.0, elevation: 2.5, borderColor: context.appColors.primary, borderWidth: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info, fontSize: 13.0, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
             FullChoiceChips(options: [FullChipData('Option 1'), FullChipData('Option 2'), FullChipData('Option 3')], onChanged: (val) async {
 safeSetState(() { _values['9224'] = val; });
-}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: AppState().tint, iconColor: AppState().tint, iconSize: AppState().value, elevation: AppState().value, borderColor: AppState().tint, borderWidth: AppState().value, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, iconColor: AppState().tint, iconSize: AppState().value, elevation: AppState().value, borderColor: AppState().tint, borderWidth: AppState().value, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
+}, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: FullChipStyle(backgroundColor: tint, iconColor: tint, iconSize: appValue, elevation: appValue, borderColor: tint, borderWidth: appValue, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, iconColor: tint, iconSize: appValue, elevation: appValue, borderColor: tint, borderWidth: appValue, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),
             FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), uncheckedTextStyle: context.appTextStyles.bodyMedium, activeColor: context.appColors.primary, checkboxBorderColor: context.appColors.secondaryText, checkColor: context.appColors.info, onChanged: (vals) => safeSetState(() { _values['9231'] = vals; })),
-            FullCheckboxGroup(options: AppState().names, initiallySelected: ['Option 1', 'It\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 8.5, textStyle: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), uncheckedTextStyle: context.appTextStyles.labelLarge.override(fontSize: 15.0, color: context.appColors.error), activeColor: context.appColors.secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() { _values['9232'] = vals; })),
-            FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: AppState().flag, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: (AppState().value).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (AppState().value).toDouble()), uncheckedTextStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint), activeColor: AppState().tint, checkboxBorderColor: AppState().tint, checkColor: AppState().tint, onChanged: (vals) => safeSetState(() { _values['9233'] = vals; })),
+            FullCheckboxGroup(options: names, initiallySelected: ['Option 1', 'It\'s'], disabled: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0), borderRadius: 8.5, textStyle: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), uncheckedTextStyle: context.appTextStyles.labelLarge.override(fontSize: 15.0, color: context.appColors.error), activeColor: context.appColors.secondary, checkboxBorderColor: Color(0x80112233), onChanged: (vals) => safeSetState(() { _values['9232'] = vals; })),
+            FullCheckboxGroup(options: ['Option 1', 'Option 2', 'Option 3'], initiallySelected: [], disabled: flag, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: (appValue).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (appValue).toDouble()), uncheckedTextStyle: context.appTextStyles.bodyMedium.override(color: tint), activeColor: tint, checkboxBorderColor: tint, checkColor: tint, onChanged: (vals) => safeSetState(() { _values['9233'] = vals; })),
           ],
         ),
         ),

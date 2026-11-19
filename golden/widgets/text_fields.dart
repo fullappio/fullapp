@@ -57,6 +57,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final appValue = context.select<AppState, double>((s) => s.value);
+    final name = context.select<AppState, String>((s) => s.name);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -315,27 +319,27 @@ safeSetState(() { _values['9410'] = v; });
               ),
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
-            SizedBox(width: (AppState().value).toDouble(), height: null, child:
+            SizedBox(width: (appValue).toDouble(), height: null, child:
               TextFormField(
-                initialValue: (_values['9411'] ?? AppState().value).toString(),
+                initialValue: (_values['9411'] ?? appValue).toString(),
                 focusNode: _focus['9411'],
                 onChanged: (v) async {
 safeSetState(() { _values['9411'] = v; });
 },
                 obscureText: false,
                 decoration: InputDecoration(
-                  labelText: AppState().name,
-                  labelStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble(), color: AppState().tint),
-                  hintText: (AppState().value).toString(),
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
-                  errorBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
-                  focusedErrorBorder: OutlineInputBorder(borderSide: BorderSide(color: AppState().tint, width: (AppState().value).toDouble()), borderRadius: BorderRadius.circular((AppState().value).toDouble())),
-                  hoverColor: AppState().tint,
+                  labelText: name,
+                  labelStyle: context.appTextStyles.labelMedium.override(fontSize: (appValue).toDouble(), color: tint),
+                  hintText: (appValue).toString(),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
+                  errorBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
+                  focusedErrorBorder: OutlineInputBorder(borderSide: BorderSide(color: tint, width: (appValue).toDouble()), borderRadius: BorderRadius.circular((appValue).toDouble())),
+                  hoverColor: tint,
                   filled: true,
-                  fillColor: AppState().tint,
+                  fillColor: tint,
                 ),
-                style: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
+                style: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble(), letterSpacing: (appValue).toDouble(), lineHeight: (appValue).toDouble()),
               ),
             ),
 Focus(onFocusChange: (focused) async {

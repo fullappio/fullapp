@@ -446,7 +446,7 @@ mod tests {
         p.pages[0].root.children.extend([chat, genui]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("FullEmbed"), "{code}");
-        assert!(code.contains("FullChat(hintText: AppState().prompt, bubbleColor: AppState().tint, height: 420.0),"), "{code}");
+        assert!(code.contains("FullChat(hintText: prompt, bubbleColor: tint, height: 420.0),"), "{code}");
         assert!(code.contains("FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("import 'app_theme.dart';\n") && widgets.contains("class FullChat extends StatefulWidget"), "{widgets}");
@@ -464,7 +464,7 @@ mod tests {
         preview.props.bindings.insert("text".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name" })).unwrap());
         p.pages[0].root.children.push(preview);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name,"), "{code}");
+        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text((name).toString().characters.take(1).toString())), title: Text(name,"), "{code}");
     }
 
     /// Bug « ChatPreview » of PLAN_MIGRATION.md: the time isn't always 12:30. A stored time is written as it is, a
@@ -481,11 +481,11 @@ mod tests {
         text.props.bindings.insert("chat_time".into(), serde_json::from_value(json!({ "source": "AppState", "name": "label" })).unwrap());
         p.pages[0].root.children.extend([plain, stored, text]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("trailing: const Text('12:30'),") && code.contains("trailing: const Text('Mon'),") && code.contains("trailing: Text(AppState().label),"), "{code}");
+        assert!(code.contains("trailing: const Text('12:30'),") && code.contains("trailing: const Text('Mon'),") && code.contains("trailing: Text(label),"), "{code}");
         assert!(!crate::codegen::widgets_file(&p).text.contains("chatTime"));
         p.pages[0].root.children.push(dated);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("trailing: Text(chatTime(AppState().sentAt)),"), "{code}");
+        assert!(code.contains("trailing: Text(chatTime(sentAt)),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("import 'package:intl/intl.dart' show DateFormat;\n") && widgets.contains("String chatTime(DateTime? dateTime) {"), "{widgets}");
     }

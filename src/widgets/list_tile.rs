@@ -544,9 +544,9 @@ mod tests {
         bind(&mut no_icon.props, "trailing_icon", "glyph", "Json");
         p.pages[0].root.children = vec![tile, no_icon];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),", "dense: AppState().flag,",
-            "trailing: Icon(AppState().glyph, color: context.appColors.secondaryText, size: 24.0),",
-            "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
+        for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: tint, size: 24.0),", "dense: flag,",
+            "trailing: Icon(glyph, color: context.appColors.secondaryText, size: 24.0),",
+            "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         assert_eq!(code.matches("trailing: Icon(").count(), 2, "{code}");

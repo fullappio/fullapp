@@ -590,7 +590,7 @@ mod export_bug_tests {
         let n = bound(Kind::Column, &["main_axis_size", "main_axis", "cross_axis"]);
         let code = crate::codegen::widget_code(&Project::blank("Axis"), &n);
         for (ty, panel) in [("MainAxisSize", "MainAxisSize.max"), ("MainAxisAlignment", "MainAxisAlignment.start"), ("CrossAxisAlignment", "CrossAxisAlignment.start")] {
-            assert!(code.contains(&format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == (AppState().setting).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel}),")), "{ty}:\n{code}");
+            assert!(code.contains(&format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == (AppState.instance.setting).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel}),")), "{ty}:\n{code}");
         }
     }
 
@@ -609,7 +609,7 @@ mod export_bug_tests {
             row.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "gap", "ty": "Integer" })).unwrap());
         }
         let code = crate::codegen::widget_code(&Project::blank("Row"), &row);
-        assert!(code.contains(".addToStart(SizedBox(width: (AppState().gap).toDouble())).addToEnd(SizedBox(width: (AppState().gap).toDouble())),"), "{code}");
+        assert!(code.contains(".addToStart(SizedBox(width: (AppState.instance.gap).toDouble())).addToEnd(SizedBox(width: (AppState.instance.gap).toDouble())),"), "{code}");
     }
 
     /// Main Axis Size = min used to be written twice (`mainAxisSize: MainAxisSize.min,` by the widget, then again by

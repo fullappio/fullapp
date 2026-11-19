@@ -594,8 +594,8 @@ mod tests {
         p.pages[0].root.children.push(rich);
         let heading = p.theme.heading_font.clone();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let style = format!("style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (AppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
+        let style = format!("style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
         assert!(code.contains(&style), "{code}");
-        assert!(code.contains("maxLines: (AppState().lines).toInt(),"), "{code}");
+        assert!(code.contains("maxLines: (lines).toInt(),"), "{code}");
     }
 }

@@ -271,7 +271,7 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
     let labelled = p.spec.get("option_labels").is_some_and(|v| v == "true");
     if ws::on(p, k, "multi") || ["hint", "fill", "border_color", "initial_option", "hides_underline"].iter().any(|key| bound(key)) || (labelled && bound("options")) { return None; }
     let (head, body) = options::on_changed(g, n);
-    let initial = (!p.form().initial_option.trim().is_empty()).then(|| dart_str(g.names, p.form().initial_option.trim()));
+    let initial = (!p.form().initial_option.trim().is_empty()).then(|| dart_str(p.form().initial_option.trim()));
     let width = g.dimension(p, "width", p.width_mode, p.width);
     let max_height = if bound("max_height") { Some(g.number(p, "max_height", 0.0).to_string()) } else {
         ws::opt(p, k, "max_h").map(|v| if p.spec.get("max_h_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).height * {:.2}", v / 100.0) } else { format!("{v:.1}") })
@@ -384,7 +384,7 @@ pub fn full_code(g: &Gen, n: &Node) -> Call {
         .arg("borderColor", g.bound_color(p, "border_color", p.border_color()))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius())))
         .arg_if(!p.form().initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
-            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(g.names, p.form().initial_option.trim()))
+            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form().initial_option.trim()))
         })
         .arg_if(p.form().disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
@@ -496,7 +496,7 @@ mod tests {
         let mut drop = Node::new(Kind::DropDown);
         bind(&mut drop, "initial_option", "name", "String");
         let code = bug_project(vec![drop]);
-        assert!(code.contains("initialOption: AppState().name,"), "{code}");
+        assert!(code.contains("initialOption: name,"), "{code}");
     }
 
     /// With multi select, the On Selected actions run when the choice changes (bug: onMultiChanged only kept the
@@ -519,7 +519,7 @@ mod tests {
         let mut drop = Node::new(Kind::DropDown);
         bind(&mut drop, "text_color", "tint", "Color");
         let code = full_project(vec![drop]);
-        assert!(code.contains("textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint),"), "{code}");
+        assert!(code.contains("textStyle: context.appTextStyles.bodyMedium.override(color: AppState.instance.tint),"), "{code}");
     }
 
     /// The ⚙ of Max Height, Hides Underline, the menu offset and the icon are exported, and Max Height in % is a
@@ -534,7 +534,7 @@ mod tests {
         percent.props.spec.insert("max_h".into(), "50".into());
         percent.props.spec.insert("max_h_unit".into(), "%".into());
         let code = full_project(vec![drop, percent]);
-        for expected in ["maxHeight: (AppState().value).toDouble(),", "hidesUnderline: AppState().flag,", "menuOffset: Offset((AppState().value).toDouble(), (AppState().value).toDouble()),",
+        for expected in ["maxHeight: (AppState.instance.value).toDouble(),", "hidesUnderline: AppState.instance.flag,", "menuOffset: Offset((AppState.instance.value).toDouble(), (AppState.instance.value).toDouble()),",
             "maxHeight: MediaQuery.sizeOf(context).height * 0.50,"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }

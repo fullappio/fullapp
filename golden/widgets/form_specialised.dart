@@ -54,6 +54,12 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final count = context.select<AppState, int>((s) => s.count);
+    final tint = context.select<AppState, Color>((s) => s.tint);
+    final appValue = context.select<AppState, double>((s) => s.value);
+    final flag = context.select<AppState, bool>((s) => s.flag);
+    final name = context.select<AppState, String>((s) => s.name);
+
     return GestureDetector(
       onTap: () {
         FocusScope.of(context).unfocus();
@@ -172,26 +178,26 @@ ScaffoldMessenger.of(context).showSnackBar(
 },
               appContext: context,
               focusNode: _focus['9604'],
-              length: (AppState().count).toInt(),
-              textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble()),
+              length: (count).toInt(),
+              textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble()),
               keyboardType: TextInputType.number,
               animationType: AnimationType.slide,
-              animationDuration: Duration(milliseconds: (AppState().value).toInt()),
-              obscureText: AppState().flag,
+              animationDuration: Duration(milliseconds: (appValue).toInt()),
+              obscureText: flag,
               obscuringCharacter: '*',
-              blinkWhenObscuring: AppState().flag,
-              blinkDuration: Duration(milliseconds: (AppState().count).toInt()),
+              blinkWhenObscuring: flag,
+              blinkDuration: Duration(milliseconds: (count).toInt()),
               hintCharacter: '●',
-              autoFocus: AppState().flag,
+              autoFocus: flag,
               enablePinAutofill: false,
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              readOnly: AppState().flag,
-              useHapticFeedback: AppState().flag,
-              enableActiveFill: AppState().flag,
+              readOnly: flag,
+              useHapticFeedback: flag,
+              enableActiveFill: flag,
               showCursor: true,
-              cursorColor: AppState().tint,
-              errorTextSpace: (AppState().value).toDouble(),
-              pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: (AppState().value).toDouble(), fieldWidth: (AppState().value).toDouble(), borderRadius: BorderRadius.circular((AppState().value).toDouble()), borderWidth: (AppState().value).toDouble(), activeColor: AppState().tint, inactiveColor: AppState().tint, selectedColor: AppState().tint, errorBorderColor: AppState().tint, activeFillColor: AppState().tint, inactiveFillColor: AppState().tint, selectedFillColor: AppState().tint, errorBorderWidth: (AppState().value).toDouble()),
+              cursorColor: tint,
+              errorTextSpace: (appValue).toDouble(),
+              pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: (appValue).toDouble(), fieldWidth: (appValue).toDouble(), borderRadius: BorderRadius.circular((appValue).toDouble()), borderWidth: (appValue).toDouble(), activeColor: tint, inactiveColor: tint, selectedColor: tint, errorBorderColor: tint, activeFillColor: tint, inactiveFillColor: tint, selectedFillColor: tint, errorBorderWidth: (appValue).toDouble()),
               onChanged: (v) async {
 safeSetState(() { _values['9604'] = v; });
 },
@@ -244,7 +250,7 @@ beforeTextPaste: (text) => true,
 dynamicPressureSupported: true,
 ),),
             ClipRect(child: Signature(controller: _signatures['9613'] ??= SignatureController(penStrokeWidth: 2.0, penColor: Colors.transparent, exportBackgroundColor: Colors.transparent,), backgroundColor: context.appColors.secondaryBackground, height: 120.0,),),
-            ClipRect(child: Signature(controller: _signatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: AppState().tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: AppState().tint, height: (AppState().value).toDouble(), width: (AppState().value).toDouble(),),),
+            ClipRect(child: Signature(controller: _signatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: tint, height: (appValue).toDouble(), width: (appValue).toDouble(),),),
             SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
                 safeSetState(() { _signatures['9611']?.clear(); });
@@ -267,7 +273,7 @@ dynamicPressureSupported: true,
             )),
             FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
             FullCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: context.appTextStyles.titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, borderType: 'Underline', filled: false, borderColor: Color(0xFFE53935), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),
-            FullCreditCardForm(obscureNumber: AppState().flag, obscureCvv: AppState().flag, spacing: (AppState().value).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), borderType: AppState().name, filled: AppState().flag, borderColor: AppState().tint, fillColor: AppState().tint, borderWidth: (AppState().value).toDouble(), borderRadius: (AppState().value).toDouble(), contentPadding: EdgeInsets.all(12.0), dense: AppState().flag),
+            FullCreditCardForm(obscureNumber: flag, obscureCvv: flag, spacing: (appValue).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble(), letterSpacing: (appValue).toDouble(), lineHeight: (appValue).toDouble()), borderType: name, filled: flag, borderColor: tint, fillColor: tint, borderWidth: (appValue).toDouble(), borderRadius: (appValue).toDouble(), contentPadding: EdgeInsets.all(12.0), dense: flag),
             InkWell(
               onTap: () async {
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();

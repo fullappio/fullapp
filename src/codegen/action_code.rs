@@ -10,14 +10,20 @@ impl Gen<'_> {
             self.output_names = Some(crate::actions::numbered_outputs(actions));
         }
         let start = self.out.len();
-        self.flow_actions(ind, actions);
+        // The flow of a widget or an action block reads its BuildContext's app state once, at its start (lot 4b,
+        // crate::codegen::state_access): `final appState = context.read<AppState>();`, before any `await`.
+        let reads_context = top && (self.page.is_some() || self.component.is_some() || self.in_action_block);
+        let read = if reads_context {
+            super::state_access::with_access(super::state_access::Access::Flow, || self.flow_actions(ind, actions)).1
+        } else {
+            self.flow_actions(ind, actions);
+            false
+        };
         if top {
             self.output_names = None;
             let mut flow = unread_outputs_allowed(&self.out[start..]);
-            // The flow of a widget or an action block reads its BuildContext's app state once, at its start (lot 4b,
-            // standard_state).
-            if self.page.is_some() || self.component.is_some() || self.in_action_block {
-                flow = super::standard_state::flow_reads_state_once(self.names, &flow, ind);
+            if read {
+                flow = format!("{}final {} = context.read<{}>();\n{flow}", "  ".repeat(ind), super::state_access::STATE_LOCAL, self.names.app_state);
             }
             self.out.truncate(start);
             self.out.push_str(&flow);
@@ -58,13 +64,13 @@ impl Gen<'_> {
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
                     let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { state_value(self.project, ty, value) };
-                    let state = self.names.app_state;
+                    let (target, value) = (app_state_target(&v), app_state_value(&v));
                     let stmt = match op {
-                        StateOp::Set => format!("{state}().{v} = {lit};"),
-                        StateOp::Toggle => format!("{state}().{v} = !{state}().{v};"),
-                        StateOp::Increment => format!("{state}().{v} = {state}().{v} + {lit};"),
-                        StateOp::Decrement => format!("{state}().{v} = {state}().{v} - {lit};"),
-                        StateOp::Clear => format!("{state}().{v} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
+                        StateOp::Set => format!("{target} = {lit};"),
+                        StateOp::Toggle => format!("{target} = !{value};"),
+                        StateOp::Increment => format!("{target} = {value} + {lit};"),
+                        StateOp::Decrement => format!("{target} = {value} - {lit};"),
+                        StateOp::Clear => format!("{target} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
                         // The arm above.
                         _ => unreachable!("list operations are written by list_update_dart"),
                     };

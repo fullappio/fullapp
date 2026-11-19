@@ -69,7 +69,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         "Integer" => ("int", value.trim().parse::<i64>().unwrap_or(0).to_string()),
         "Double" => ("double", format!("{:.2}", value.trim().parse::<f64>().unwrap_or(0.0))),
         "Boolean" => ("bool", (value.trim() == "true").to_string()),
-        _ => ("String", dart_str(g.names, &value)),
+        _ => ("String", dart_str(&value)),
     };
     // Value from a variable (its ⚙), in the Draggable's type.
     let data = match crate::bindings::dart_value(g.project, p, "value") {
@@ -186,9 +186,9 @@ mod tests {
         };
         p.pages[0].root.children = vec![drag("Integer", "value", "Double"), drag("Double", "value", "Double"), drag("String", "name", "String"), drag("String", "value", "Double")];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Draggable<int>(data: (AppState().value).toInt(),\n"), "{code}");
-        assert!(code.contains("Draggable<double>(data: (AppState().value).toDouble(),\n"), "{code}");
-        assert!(code.contains("Draggable<String>(data: AppState().name,\n"), "{code}");
-        assert!(code.contains("Draggable<String>(data: (AppState().value).toString(),\n"), "{code}");
+        assert!(code.contains("Draggable<int>(data: (value).toInt(),\n"), "{code}");
+        assert!(code.contains("Draggable<double>(data: (value).toDouble(),\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: name,\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: (value).toString(),\n"), "{code}");
     }
 }

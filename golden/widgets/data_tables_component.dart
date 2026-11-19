@@ -41,6 +41,8 @@ class _TableCardState extends State<TableCard> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
+    final items = context.select<AppState, List<String>>((s) => s.items);
+
     return
     Column(
       mainAxisSize: MainAxisSize.max,
@@ -49,7 +51,7 @@ class _TableCardState extends State<TableCard> {
       children: <Widget>[
         FullDataTable<dynamic>(
           controller: _dataTableControllers['9942'] ??= FullDataTableController<dynamic>(),
-          data: ((AppState().items) as List? ?? const []),
+          data: ((items) as List? ?? const []),
           columnsBuilder: (onSortChanged) => [
             DataColumn2(
               label: DefaultTextStyle.merge(

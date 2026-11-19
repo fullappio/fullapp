@@ -536,7 +536,7 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
             .chain(&project.constants)
             .any(|v| v.name == key)
         {
-            return format!("{app_state}().{}", crate::codegen::camel(key), app_state = n.app_state);
+            return crate::codegen::app_state_value(&crate::codegen::camel(key));
         }
         return key
             .split('.')
@@ -1201,7 +1201,7 @@ mod tests {
             "final actionResult = await actions.uppercaseMessage(context, 'Test réussi');"
         ));
         assert!(page.contains("Text(actionResult.toString())"), "{page}");
-        assert!(!page.contains("AppState().actionResult"));
+        assert!(!page.contains("(s) => s.actionResult)"));
         let index = &files
             .iter()
             .find(|f| f.path == "lib/custom_code/actions/index.dart")
@@ -1283,7 +1283,7 @@ mod tests {
             .push(Variable::new("username", VarType::String, "Ada"));
         assert_eq!(
             value_dart("{{username}}", &Parameter::default(), &p),
-            "AppState().username"
+            "AppState.instance.username"
         );
         assert_eq!(
             value_dart("{{greetResult}}", &Parameter::default(), &p),
@@ -1313,7 +1313,7 @@ mod tests {
         );
         assert_eq!(
             value_dart("Hello {{username}}", &Parameter::default(), &p),
-            "'Hello ${AppState().username}'"
+            "'Hello ${AppState.instance.username}'"
         );
         assert_eq!(
             value_dart(

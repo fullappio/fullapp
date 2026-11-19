@@ -110,6 +110,6 @@ mod tests {
         mouse.props.bindings.insert("opaque".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(mouse);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("MouseRegion(cursor: MouseCursor.defer, opaque: AppState().flag,\n"), "{code}");
+        assert!(code.contains("MouseRegion(cursor: MouseCursor.defer, opaque: flag,\n"), "{code}");
     }
 }

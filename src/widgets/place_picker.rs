@@ -12,7 +12,7 @@
 //!
 //! Decided 17/11, as the original (its panel has no Styling row): italic, underline and strikethrough aren't props of the
 //! agent nor exported; a project that has them keeps them stored. An icon from a String variable keeps the icon set (it
-//! was written as it is, `Icon(AppState().name, …)`, which Dart refuses).
+//! was written as it is, `Icon(name, …)`, which Dart refuses).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE};
@@ -328,7 +328,7 @@ mod tests {
         *picker.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         p.pages[0].root.children.push(picker);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("buttonOptions: FullButtonOptions(width: 200.0, height: (AppState().value).toDouble(), color:"), "{code}");
+        assert!(code.contains("buttonOptions: FullButtonOptions(width: 200.0, height: (value).toDouble(), color:"), "{code}");
         assert!(code.contains("iconPadding: EdgeInsets.all(0.0), textAlign: TextAlign.center, textOverflow: TextOverflow.ellipsis)),"), "{code}");
     }
 

@@ -167,7 +167,7 @@ mod tests {
         p.pages[0].root.children = vec![card, button];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("width: 100.0,") && code.contains("height: 120.0,"), "{code}");
-        assert!(code.contains("FlipCard(flipOnTouch: AppState().flag, direction: FlipDirection.HORIZONTAL, speed: (AppState().value).toInt(), controller: _flipCardControllers['7741'] ??= FlipCardController(),"), "{code}");
+        assert!(code.contains("FlipCard(flipOnTouch: flag, direction: FlipDirection.HORIZONTAL, speed: (value).toInt(), controller: _flipCardControllers['7741'] ??= FlipCardController(),"), "{code}");
         assert!(code.contains("await _flipCardControllers['7741']?.toggleCard();") && code.contains("final Map<String, FlipCardController> _flipCardControllers = {};"), "{code}");
     }
 }

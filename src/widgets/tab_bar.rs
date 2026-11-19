@@ -1038,7 +1038,7 @@ mod tests {
         let tabs = crate::model::tab_bar_parts(&bar).0.len();
         p.pages[0].root.children.push(bar);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["letterSpacing: 0.25)".to_string(), "letterSpacing: 0.75)".to_string(), format!("initialIndex: (AppState().count).toInt().clamp(0, {}),", tabs - 1)] {
+        for line in ["letterSpacing: 0.25)".to_string(), "letterSpacing: 0.75)".to_string(), format!("initialIndex: (count).toInt().clamp(0, {}),", tabs - 1)] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
     }

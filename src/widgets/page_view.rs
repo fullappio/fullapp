@@ -482,9 +482,9 @@ mod tests {
         let id = view.id;
         p.pages[0].root.children.push(view);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (AppState().value).toDouble(), spacing: (AppState().value).toDouble(), radius: (AppState().value).toDouble(), dotWidth: (AppState().value).toDouble(), dotHeight: (AppState().count).toDouble(), dotColor: AppState().tint, activeDotColor: AppState().tint, paintStyle: PaintingStyle.fill)";
-        for line in [format!("controller: _pageControllers['{id}'] ??= PageController(initialPage: (AppState().count).toInt().clamp(0, 2)),"),
-            format!("effect: (AppState().value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
+        let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (value).toDouble(), spacing: (value).toDouble(), radius: (value).toDouble(), dotWidth: (value).toDouble(), dotHeight: (appCount).toDouble(), dotColor: tint, activeDotColor: tint, paintStyle: PaintingStyle.fill)";
+        for line in [format!("controller: _pageControllers['{id}'] ??= PageController(initialPage: (appCount).toInt().clamp(0, 2)),"),
+            format!("effect: (value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
             assert!(code.contains(&line), "{line}\n{code}");
         }
     }
@@ -531,6 +531,6 @@ mod tests {
         p.pages[0].root.children.push(view);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("final items{id} = ")) && code.contains(&format!("return List<Widget>.generate(items{id}.length, (itemIndex) {{")), "{code}");
-        assert!(code.contains("count: (((AppState().items) as List? ?? const [])).length,"), "{code}");
+        assert!(code.contains("count: (((items) as List? ?? const [])).length,"), "{code}");
     }
 }

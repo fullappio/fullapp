@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(p.pages[0].root.find(id).unwrap().props.spec.get("check_radii").map(String::as_str), Some("2,4,6,8"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(2.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(8.0))),"), "{code}");
-        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((AppState().value).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
+        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((appValue).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
     }
 
     /// The list tiles' Border Radius ⚙ in "All corners" mode (binding "radius") is exported (bug: only the corners'
@@ -368,6 +368,6 @@ mod tests {
             p.pages[0].root.children.push(tile);
         }
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),").count(), 2, "{code}");
+        assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((appValue).toDouble())),").count(), 2, "{code}");
     }
 }

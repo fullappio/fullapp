@@ -254,7 +254,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
         Some(v) => format!("[{v}]"),
         None if c.initial_option.trim().is_empty() => "null".to_string(),
-        None => format!("[{}]", dart_str(g.names, c.initial_option.trim())),
+        None => format!("[{}]", dart_str(c.initial_option.trim())),
     };
     // Options from a list variable become chips of its values.
     let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => {}(label)).toList()", g.names.chip_data)).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
@@ -325,7 +325,7 @@ mod tests {
         chips.props.bindings.insert("spacing".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
         p.pages[0].root.children.push(chips);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("chipSpacing: (AppState().value).toDouble(), rowSpacing: (AppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("chipSpacing: (value).toDouble(), rowSpacing: (value).toDouble(),"), "{code}");
     }
 }
 
