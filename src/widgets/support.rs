@@ -205,9 +205,23 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
 /// inside the Place Picker (`place_picker_button`).
 pub fn body(n: &Names) -> String {
     // ToggleIcon is the IconButton it builds (crate::widgets::toggle_icon).
-    let mut body = if n.is_standard() { n.apply(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), "")) } else { n.apply(WIDGETS_BODY) };
+    let mut body = if n.is_standard() { n.apply(&standard_radio(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), ""))) } else { n.apply(WIDGETS_BODY) };
     body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
+}
+
+/// The RadioButton of the standard style (lot 4i): its radios in a `RadioGroup` (Flutter 3.35), which keeps the
+/// choice and is told of a new one, instead of each `Radio`'s `groupValue` and `onChanged` (deprecated). The widget
+/// keeps its value as before: it starts at Initial Option and picks the selected text style.
+fn standard_radio(body: &str) -> String {
+    let replaced = body
+        .replacen("  Widget build(BuildContext context) => Padding(\n        padding: widget.margin,\n        child: Wrap(",
+            "  Widget build(BuildContext context) => RadioGroup<String>(\n        groupValue: value,\n        onChanged: (v) {\n          setState(() => value = v);\n          widget.onChanged?.call(v);\n        },\n        child: Padding(\n        padding: widget.margin,\n        child: Wrap(", 1)
+        .replacen("              value: o,\n              groupValue: value,\n", "              value: o,\n              enabled: !widget.isDisabled,\n", 1)
+        .replacen("              toggleable: widget.toggleable,\n              onChanged: widget.isDisabled ? null : (v) {\n                setState(() => value = v);\n                widget.onChanged?.call(v);\n              },\n            );", "              toggleable: widget.toggleable,\n            );", 1)
+        .replacen("            return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));\n          }).toList(),\n        ),\n      );", "            return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));\n          }).toList(),\n        ),\n        ),\n      );", 1);
+    assert!(!replaced.contains("groupValue: value,\n              activeColor"), "the RadioButton's code changed: standard_radio no longer applies");
+    replaced
 }
 
 /// The text of `WIDGETS_BODY` from the line starting with `from` to the line starting with `to` (to its end: "").

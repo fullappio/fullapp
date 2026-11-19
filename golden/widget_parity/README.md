@@ -10,3 +10,9 @@ différence.
 
 `lib/old_widgets.dart` : les widgets d'avant (copiés du `widgets.dart` exporté avant le lot 4e) ; `lib/new_widgets.dart` :
 le `FullButton` du style standard (`STANDARD_BUTTON`, src/widgets/support.rs).
+
+Lot 4i : le RadioButton du style standard met ses `Radio` dans un `RadioGroup` (Flutter 3.35) au lieu de donner à
+chacun `groupValue` et `onChanged` (dépréciés). `lib/radio_widgets.dart` : l'ancien (`OldRadioButton`) et le nouveau
+(`NewRadioButton`), copiés de `lib/core/widgets/full_radio_button.dart`. Comparés au repos, au survol, à l'appui, au
+focus, choix fait, changé, désélectionné et désactivé : identiques. Un écart voulu, non comparé : au clavier, le
+`RadioGroup` donne le focus au bouton choisi, l'ancien au premier bouton (navigation au clavier de Flutter).

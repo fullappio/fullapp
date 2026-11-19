@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parity/old_widgets.dart';
 import 'package:parity/new_widgets.dart';
+import 'package:parity/radio_widgets.dart';
 import 'package:flutter/services.dart';
 
 typedef Act = Future<void> Function(WidgetTester tester);
@@ -263,4 +264,36 @@ void main() {
             onSelected: (val) async {},
           ),
       dropStates);
+
+  // ------------------------------------------------------------------ RadioButton (lot 4i : RadioGroup)
+  Future<void> pick(WidgetTester t, int i) async { await t.tap(find.byType(Radio<String>).at(i)); await t.pumpAndSettle(); }
+  final radioStates = <String, Act>{
+    'repos': _rest,
+    'survol': (t) async {
+      final g = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await g.addPointer(location: Offset.zero);
+      await g.moveTo(t.getCenter(find.byType(Radio<String>).first));
+      await t.pumpAndSettle();
+      await g.removePointer();
+    },
+    'appui': (t) async { await t.press(find.byType(Radio<String>).first); await t.pump(const Duration(milliseconds: 120)); },
+    'focus': _focus,
+    'choix fait': (t) async => pick(t, 0),
+    'choix changé deux fois': (t) async { await pick(t, 0); await pick(t, 2); },
+  };
+  const radioText = TextStyle(fontSize: 14, color: Colors.black);
+  const chosen = TextStyle(fontSize: 14, color: Colors.red, fontWeight: FontWeight.bold);
+  _same('radio vertical, option de départ, style choisi',
+      () => OldRadioButton(options: const ['One', 'Two', 'Three'], initialValue: 'Two', radioButtonColor: Colors.blue, inactiveRadioButtonColor: Colors.grey, textStyle: radioText, selectedTextStyle: chosen, optionHeight: 32, onChanged: (v) {}),
+      () => NewRadioButton(options: const ['One', 'Two', 'Three'], initialValue: 'Two', radioButtonColor: Colors.blue, inactiveRadioButtonColor: Colors.grey, textStyle: radioText, selectedTextStyle: chosen, optionHeight: 32, onChanged: (v) {}),
+      // Écart voulu : au clavier, un RadioGroup donne le focus au bouton choisi (Two), l'ancien au premier (One).
+      {...radioStates}..remove('focus'));
+  _same('radio horizontal, bouton à droite, bordure de focus, désélectionnable',
+      () => OldRadioButton(options: const ['Yes', 'No', 'Maybe'], direction: Axis.horizontal, buttonOnRight: true, toggleable: true, spacing: 4, optionWidth: 120, focusBorder: Border.all(color: Colors.orange, width: 2), focusBorderRadius: BorderRadius.circular(4), textStyle: radioText, onChanged: (v) {}),
+      () => NewRadioButton(options: const ['Yes', 'No', 'Maybe'], direction: Axis.horizontal, buttonOnRight: true, toggleable: true, spacing: 4, optionWidth: 120, focusBorder: Border.all(color: Colors.orange, width: 2), focusBorderRadius: BorderRadius.circular(4), textStyle: radioText, onChanged: (v) {}),
+      {...radioStates, 'désélectionné': (t) async { await pick(t, 1); await pick(t, 1); }});
+  _same('radio désactivé',
+      () => OldRadioButton(options: const ['A', 'B', 'C'], initialValue: 'A', isDisabled: true, textStyle: radioText, onChanged: (v) {}),
+      () => NewRadioButton(options: const ['A', 'B', 'C'], initialValue: 'A', isDisabled: true, textStyle: radioText, onChanged: (v) {}),
+      {'repos': _rest, 'tapé': (t) async => pick(t, 1)});
 }
