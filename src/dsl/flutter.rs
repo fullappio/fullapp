@@ -1659,13 +1659,38 @@ impl<'a> Lower<'a> {
     /// `NetworkImage(url)`, `AssetImage(path)`, `Image.network(url)`: the image's path.
     fn image_provider(&mut self, e: &Expr) -> Option<String> {
         if let ExprKind::Call(c) = &e.kind {
-            if matches!(c.name.as_str(), "NetworkImage" | "AssetImage" | "CachedNetworkImageProvider") {
+            if matches!(c.name.as_str(), "NetworkImage" | "CachedNetworkImageProvider") {
                 if let Some(p) = c.positional.first().and_then(str_of) {
                     return Some(p.into());
                 }
             }
+            if c.name == "AssetImage" {
+                if let Some(p) = c.positional.first() {
+                    return self.asset(p);
+                }
+            }
         }
         self.error(e.pos, "an image here is NetworkImage('https://…') or AssetImage('assets/images/…')");
+        None
+    }
+
+    /// An image of the project named in `Image.asset(…)` / `AssetImage(…)`: its path as the project keeps it
+    /// (`app.media/logo_1a2b.png`), also when written as the exported app names it (`assets/images/logo_1a2b.png`).
+    fn asset(&mut self, e: &Expr) -> Option<String> {
+        let Some(path) = str_of(e) else {
+            self.error(e.pos, "the image's path is a text: Image.asset('…')");
+            return None;
+        };
+        let assets = &self.project.assets;
+        if assets.iter().any(|a| a == path) {
+            return Some(path.into());
+        }
+        let norm = |p: &str| p.rsplit('/').next().unwrap_or(p).chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+        if let Some(a) = assets.iter().find(|a| crate::media::export_path(a) == path || norm(a) == norm(path)) {
+            return Some(a.clone());
+        }
+        let names: Vec<String> = assets.iter().filter(|a| crate::media::asset_kind(a) == crate::media::AssetKind::Image).map(|a| format!("'{a}'")).collect();
+        self.error(e.pos, format!("the project has no image {path}: its images are {} (Image.asset with one of them), or an address Image.network('https://…'); a new picture is added to the project's media first", if names.is_empty() { "none".into() } else { names.join(", ") }));
         None
     }
 
@@ -1674,10 +1699,15 @@ impl<'a> Lower<'a> {
         let mut out = Call::new("Image", pos);
         let positional = std::mem::take(&mut c.positional);
         match (c.name.as_str(), positional.first()) {
-            ("Image.network" | "Image.asset", Some(p)) => match str_of(p) {
+            ("Image.network", Some(p)) => match str_of(p) {
                 Some(path) => out.args.push(arg("path", s(p.pos, path))),
                 None => self.error(p.pos, "the image's path is a text: Image.network('https://…')"),
             },
+            ("Image.asset", Some(p)) => {
+                if let Some(path) = self.asset(p) {
+                    out.args.push(arg("path", s(p.pos, &path)));
+                }
+            }
             ("Image", None) => {}
             _ => self.error(pos, "an image is Image.network('https://…') or Image.asset('assets/images/…')"),
         }

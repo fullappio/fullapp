@@ -712,3 +712,19 @@ fn flutter_forms_read_as_the_format() {
     assert!(errors("FilledButton(onPressed: () { if (true) context.pop(); }, child: Text('Go'))").contains("`if` in an action"));
     assert!(errors("FilledButton(onPressed: () => context.read<AppState>().cuont = 1, child: Text('Go'))").contains("did you mean count?"));
 }
+
+/// `Image.asset` names an image of the project as it keeps it, or as the exported app names it (T7 bench, phase 0,
+/// 16: the agent wrote the exported name, the image was missing).
+#[test]
+fn an_asset_image_is_the_projects() {
+    let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
+    let read = |path: &str| {
+        let text = format!("Page(name: 'Try', root: Column(children: [Image.asset('{path}', id: 9)]))");
+        page_from_dart(&text, &p, None).map(|(page, _)| page.root.children[0].props.image_path().clone()).map_err(|e| errors_text(&e))
+    };
+    let kept = "vocostar.media/logoVocostar_f3c93ff6012d42d2.png";
+    assert_eq!(read(kept).unwrap(), kept);
+    assert_eq!(read(&crate::media::export_path(kept)).unwrap(), kept);
+    assert_eq!(read("assets/images/logo_vocostar_f3c93ff6012d42d2.png").unwrap(), kept);
+    assert!(read("assets/images/nothing.png").unwrap_err().contains("the project has no image assets/images/nothing.png: its images are"));
+}

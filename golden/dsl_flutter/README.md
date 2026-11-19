@@ -19,6 +19,7 @@ appeler une custom action.
   `notificationsEnabled`, `favorites` ; lu par `context.watch<AppState>()`, écrit par `context.read<AppState>()` ou
   `AppState.instance`.
 - Custom actions : `actions.logout()`, `actions.trackEvent('…')`, avec ou sans `await`.
+- Images du projet : `logo.png` et `onboarding_shopping.png` (écrites `assets/images/…` comme dans l'app exportée).
 - Thème Material 3 (`Theme.of(context).colorScheme…`, `.textTheme…`).
 
 ## Formes non représentables (volontaires)

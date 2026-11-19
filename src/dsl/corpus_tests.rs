@@ -21,6 +21,8 @@ pub(crate) fn corpus_project() -> Project {
         page.route = route.to_string();
         p.pages.push(page);
     }
+    // its images, as the project keeps them (the files say them as the exported app does: assets/images/…)
+    p.assets = vec!["corpus.media/logo.png".into(), "corpus.media/onboarding_shopping.png".into()];
     use crate::model::{VarType, Variable};
     p.app_state = vec![
         Variable::new("userName", VarType::String, ""),
