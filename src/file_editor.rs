@@ -522,7 +522,11 @@ fn substitute(source: String, path: &str, settings: &FileSettings) -> String {
     output
 }
 pub fn decorate_main(project: &Project, source: String) -> String {
-    let settings = configuration(project).files.remove(MAIN).unwrap_or_default();
+    let mut settings = configuration(project).files.remove(MAIN).unwrap_or_default();
+    // The person's `main()` says the standard names (codegen::custom_rewrite): FlutterFlow's style says its own again.
+    if !crate::codegen::Names::of(project).is_standard() {
+        settings.source = settings.source.map(|s| crate::codegen::custom_rewrite::to_flutterflow(project, &s));
+    }
     main_with_settings(&source, &resolve_variables(project, &settings))
 }
 fn main_with_settings(source: &str, settings: &FileSettings) -> String {
@@ -560,8 +564,10 @@ fn main_section(source: &str) -> Option<std::ops::Range<usize>> {
 fn editable_source(project: &Project, path: &str, settings: &FileSettings) -> String {
     if let Some(source) = &settings.source { return source.clone(); }
     if path == MAIN {
+        // Kept with the standard names, as the custom code (codegen::custom_rewrite).
         let source = render(project, path, settings);
-        main_section(&source).map(|range|source[range].to_string()).unwrap_or(source)
+        let section = main_section(&source).map(|range|source[range].to_string()).unwrap_or(source);
+        crate::codegen::custom_rewrite::to_standard(project, &section).0
     } else { template(project, path) }
 }
 

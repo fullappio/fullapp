@@ -314,20 +314,54 @@ pub fn to_standard(project: &Project, source: &str) -> (String, Vec<String>) {
     Rewriter::new(project).to_standard(source)
 }
 
-/// Each custom code file of the project said with the standard names (`to_standard`); what changed, file by file.
+/// The category of a `Rewritten` that is lib/main.dart's `main()` unlocked in the File Explorer (crate::file_editor),
+/// the other Dart the person edits.
+pub const MAIN_FILE: &str = "File";
+
+/// lib/main.dart's `main()` as the person edits it (the File Explorer's unlocked section), if it is.
+fn main_source(project: &Project) -> Option<String> {
+    let settings = crate::file_editor::configuration(project).files.remove(crate::file_editor::MAIN)?;
+    settings.source.filter(|s| settings.unlocked && !s.trim().is_empty())
+}
+
+fn set_main_source(project: &mut Project, source: String) {
+    let mut config = crate::file_editor::configuration(project);
+    if let Some(settings) = config.files.get_mut(crate::file_editor::MAIN) { settings.source = Some(source); }
+    crate::file_editor::store(project, &config);
+}
+
+/// Each custom code file of the project (and lib/main.dart's `main()` when the person edits it) said with the standard
+/// names (`to_standard`); what changed, file by file.
 pub fn upgrade_project(project: &mut Project) -> Vec<Rewritten> {
-    let done: Vec<(usize, String, Vec<String>)> = {
+    let (done, main): (Vec<(usize, String, Vec<String>)>, Option<(String, Vec<String>)>) = {
         let r = Rewriter::new(project);
-        project.custom_code.iter().enumerate().filter(|(_, f)| is_dart(f)).filter_map(|(i, f)| {
+        let done = project.custom_code.iter().enumerate().filter(|(_, f)| is_dart(f)).filter_map(|(i, f)| {
             let (text, changes) = r.to_standard(&f.source);
             (text != f.source).then_some((i, text, changes))
-        }).collect()
+        }).collect();
+        let main = main_source(project).map(|source| r.to_standard(&source)).filter(|(_, changes)| !changes.is_empty());
+        (done, main)
     };
-    done.into_iter().map(|(i, text, changes)| {
+    let mut out: Vec<Rewritten> = done.into_iter().map(|(i, text, changes)| {
         let file = &mut project.custom_code[i];
         let before = std::mem::replace(&mut file.source, text);
         Rewritten { name: file.name.clone(), category: file.category.clone(), before, changes }
-    }).collect()
+    }).collect();
+    if let Some((text, changes)) = main {
+        let before = main_source(project).unwrap_or_default();
+        set_main_source(project, text);
+        out.push(Rewritten { name: "main.dart".into(), category: MAIN_FILE.into(), before, changes });
+    }
+    out
+}
+
+/// `project` with the code `r` changed put back as it was (Undo).
+pub fn put_back(project: &mut Project, r: &Rewritten) {
+    if r.category == MAIN_FILE {
+        set_main_source(project, r.before.clone());
+    } else if let Some(f) = project.custom_code.iter_mut().find(|f| f.name == r.name && f.category == r.category) {
+        f.source = r.before.clone();
+    }
 }
 
 /// The paths of the import and export directives (`import '/flutter_flow/flutter_flow_util.dart';`), by `paths`.
@@ -730,6 +764,7 @@ pub fn project_leftovers(project: &Project) -> Vec<(String, String, usize, Strin
     }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for f in &project.custom_code { (&f.name, &f.category, &f.source).hash(&mut h); }
+    project.settings.get("file_explorer.configuration").hash(&mut h);
     for p in &project.pages { p.name.hash(&mut h); }
     for c in &project.components { c.name.hash(&mut h); }
     for c in &project.theme.colors { c.name.hash(&mut h); }
@@ -742,6 +777,12 @@ pub fn project_leftovers(project: &Project) -> Vec<(String, String, usize, Strin
     for file in project.custom_code.iter().filter(|f| is_dart(f)) {
         for (line, message) in r.leftovers(&file.source) {
             out.push((file.name.clone(), crate::sources::source_path(file), line, message));
+        }
+    }
+    // lib/main.dart's `main()` unlocked in the File Explorer: its lines are those of the section.
+    if let Some(source) = main_source(project) {
+        for (line, message) in r.leftovers(&source) {
+            out.push(("main.dart".into(), crate::file_editor::MAIN.into(), line, format!("main(), its line {line}: {message}")));
         }
     }
     LAST.with(|l| *l.borrow_mut() = Some((key, out.clone())));
@@ -849,6 +890,15 @@ mod tests {
         let text = std::fs::read_to_string("golden/projects/vocostar.json").unwrap();
         let mut opened = crate::model::project_from_json(&text).unwrap();
         assert!(opened.code_rewrites.len() >= 30, "{}", opened.code_rewrites.len());
+        // The measure of PLAN_CODE_PROPRE.md (`cargo test an_older_project_opens -- --nocapture`).
+        let count = |c: &String| c.rsplit_once(" (").and_then(|(_, n)| n.trim_end_matches(')').parse::<usize>().ok()).unwrap_or(1);
+        let mut by_kind: BTreeMap<String, usize> = BTreeMap::new();
+        for c in opened.code_rewrites.iter().flat_map(|r| &r.changes) {
+            let from = c.split(" → ").next().unwrap_or("").trim_matches('`');
+            let kind = if from.starts_with('\'') { "imports".to_string() } else if from.starts_with("FlutterFlowTheme") { "FlutterFlowTheme.of(…)".into() } else { from.to_string() };
+            *by_kind.entry(kind).or_default() += count(c);
+        }
+        eprintln!("VocoStar: {} of {} custom code files rewritten, {} changes: {by_kind:?}", opened.code_rewrites.len(), opened.custom_code.len(), by_kind.values().sum::<usize>());
         let get_me = opened.custom_code.iter().find(|f| f.name == "userGetMe").unwrap();
         assert!(get_me.source.contains("AppState.instance") && get_me.source.contains("AppConstants.") && !get_me.source.contains("FFAppState") && !get_me.source.contains("FFAppConstants"));
         assert!(get_me.source.contains("import '/core/util.dart';") && !get_me.source.contains("/flutter_flow/"));
@@ -893,6 +943,27 @@ mod tests {
         assert!(demo.source.contains("FFAppState()"));
         let d = crate::diagnostics::of_project(&app.project);
         assert!(d.iter().any(|d| d.severity == crate::diagnostics::Severity::Warning && d.file.as_ref().is_some_and(|(p, _)| p == "lib/custom_code/widgets/demo_field.dart") && d.message.contains("`FFAppState` is FlutterFlow's name: write `AppState.instance`")), "{d:?}");
+    }
+
+    /// lib/main.dart's `main()` unlocked in the File Explorer is the person's Dart too.
+    #[test]
+    fn the_unlocked_main_says_the_standard_names_too() {
+        let mut p = project();
+        let main = "void main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await FFLocalizations.initialize();\n  await ffVariableServices.initialize();\n  final appState = FFAppState();\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}\n";
+        let mut config = crate::file_editor::configuration(&p);
+        config.files.insert(crate::file_editor::MAIN.into(), crate::file_editor::FileSettings { unlocked: true, source: Some(main.into()), ..Default::default() });
+        crate::file_editor::store(&mut p, &config);
+        let rewritten = upgrade_project(&mut p);
+        assert_eq!(rewritten.iter().map(|r| r.category.as_str()).collect::<Vec<_>>(), vec![MAIN_FILE]);
+        let now = main_source(&p).unwrap();
+        assert!(now.contains("  await AppLanguage.initialize();\n  await variableServices.initialize();\n  final appState = AppState.instance;\n"), "{now}");
+        assert!(project_leftovers(&p).is_empty());
+        // The export in FlutterFlow's style says it as it was.
+        assert!(crate::codegen::main_file(&p).text.contains(main), "{}", crate::codegen::main_file(&p).text);
+        let mut back = p.clone();
+        put_back(&mut back, &rewritten[0]);
+        assert_eq!(main_source(&back).as_deref(), Some(main));
+        assert!(project_leftovers(&back).iter().any(|(_, path, _, m)| path == "lib/main.dart" && m.starts_with("main(), its line 5: `FFAppState`")), "{:?}", project_leftovers(&back));
     }
 
     #[test]

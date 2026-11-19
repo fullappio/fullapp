@@ -826,9 +826,7 @@ impl FlowApp {
         self.code_rewrite_notice.clear();
         if !rewritten.is_empty() {
             let mut before = self.project.clone();
-            for r in &rewritten {
-                if let Some(f) = before.custom_code.iter_mut().find(|f| f.name == r.name && f.category == r.category) { f.source = r.before.clone(); }
-            }
+            for r in &rewritten { crate::codegen::custom_rewrite::put_back(&mut before, r); }
             self.undo.push(before);
             // Saved without the notice: shown once.
             self.dirty_at = Some(self.time);
