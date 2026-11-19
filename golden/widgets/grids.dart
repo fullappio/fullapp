@@ -262,12 +262,12 @@ primary: false,
                 borderRadius: BorderRadius.circular(8.0),
               ),
             ),
-            FFBackendQuery(requestKey: ffQueryRequestKey('9711:Collection:', <String, dynamic>{'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
-              stream: (limit) => ffBackendStream('9711', <String, dynamic>{'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
-              cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 25, maxItems: 0,
-              loading: Center(child: Padding(padding: EdgeInsets.all(0), child: const Center(child: CircularProgressIndicator()))),
-              builder: (context, query9711) =>
-              Expanded(flex: 1, child:
+            Expanded(flex: 1, child:
+              FFBackendQuery(requestKey: ffQueryRequestKey('9711:Collection:', <String, dynamic>{'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
+                stream: (limit) => ffBackendStream('9711', <String, dynamic>{'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
+                cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 25, maxItems: 0,
+                loading: Center(child: Padding(padding: EdgeInsets.all(0), child: const Center(child: CircularProgressIndicator()))),
+                builder: (context, query9711) =>
                 GridView(
                   padding: EdgeInsets.zero,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10.0, mainAxisSpacing: 10.0, childAspectRatio: 1.00),

@@ -715,8 +715,7 @@ fn the_exact_canvas_shows_what_the_app_shows() {
     let page = project.pages[0].clone();
     let rows = crate::layout::dump::page_on(&project, &page, &crate::screen::DEVICES[0]).unwrap();
     assert!(!rows.iter().any(|r| r.id == template), "an empty list built its template");
-    let rt = crate::render::Runtime::from_project(&project);
-    assert_eq!(rt.app_state.get("credits").map(String::as_str), Some("0"));
+    assert_eq!(crate::render::initial_value(project.app_state.iter().find(|v| v.name == "credits").unwrap()), "0");
     let image_box = rows.iter().find(|r| r.id == image_id && r.role == "outer").expect("the image").rect;
     assert!(image_box[3] < 60.0, "the image from an empty variable is the app's error, not a 90 × 90 photo: {image_box:?}");
     let _ = credits_id;

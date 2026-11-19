@@ -194,6 +194,19 @@ impl<'a> BuildCx<'a> {
         let mut props = n.props.clone();
         if self.preview() {
             props.spec.retain(|k, _| !k.starts_with("builder_"));
+            // App state never set: the app's initial value (0 for a number: `render::initial_value`).
+            let unset: Vec<&crate::model::Variable> = props.bindings.values()
+                .filter(|b| b.source == crate::bindings::Source::AppState)
+                .filter_map(|b| self.project.app_state.iter().find(|v| v.name == b.name))
+                .filter(|v| self.rt.app_state.get(&v.name).is_none_or(|x| x.trim().is_empty()) && crate::render::initial_value(v) != v.default)
+                .collect();
+            if !unset.is_empty() {
+                let mut rt = self.rt.clone();
+                for v in unset { rt.app_state.insert(v.name.clone(), crate::render::initial_value(v)); }
+                r.props = crate::bindings::resolve_in(&props, Some(self.project), &rt, self.viewport(), self.dark);
+                if n.props.bindings.contains_key("image_path") { r.props.spec.insert(IMAGE_FROM_VARIABLE.into(), "1".into()); }
+                return r;
+            }
         }
         r.props = crate::bindings::resolve_in(&props, Some(self.project), self.rt, self.viewport(), self.dark);
         // The resolved props lose their bindings: an image keeps that its path came from a variable (`widgets::image`).

@@ -182,10 +182,12 @@ fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     })
 }
 
-/// The file an animation reads from the app's assets (Animation Source « Asset », a path on this disk), if any.
+/// The project's file an animation reads (Animation Source « Asset », a media of the project: `vocostar.media/x.json`),
+/// if any; exported as an image is (copied, declared, read at `media::export_path`; missing, an error of the export).
+/// A path of the app's assets as FlutterFlow writes it (`assets/lottie/x.json`) is not one: it is written as it is.
 pub(crate) fn asset_path(p: &WidgetProps, kind: Kind) -> Option<String> {
     let file = path(p, kind).trim().to_string();
-    (constructor(p, kind) == "asset" && !file.is_empty() && !crate::media::is_remote(&file)).then_some(file)
+    (constructor(p, kind) == "asset" && !file.is_empty() && !crate::media::is_remote(&file) && !file.starts_with("assets/")).then_some(file)
 }
 
 /// `network` or `asset`, the constructor of the source.
