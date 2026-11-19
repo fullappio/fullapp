@@ -445,3 +445,48 @@ fn exported_code_uses_the_official_lints() {
     let spec = pubspec(&project).text;
     assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^5.0.0\n\n") && !spec.contains("^6.0.0"), "{spec}");
 }
+
+/// The final search of PLAN_CODE_PROPRE.md phase 6: the code exported for the 11 test projects (golden/projects and
+/// the three built-in ones: every file of `all_files`, paths included) names no `FF…`, `ff…`, `FlutterFlow…`,
+/// `flutter_flow…`, `FlowCraft` nor `flowcraft`, but in the justified exceptions below (written in the plan, « Ce qui
+/// garde le nom FlutterFlow, volontairement »).
+#[test]
+fn the_exported_code_has_no_earlier_name() {
+    // An earlier name: a class or helper of FlutterFlow's (`FFAppState`, `FlutterFlowTheme`), a helper, field or key
+    // with `ff` (`ffLatLngOf`, `_ffValues`, `'ff_counts'`), a file or folder (`flutter_flow/`), the earlier product.
+    let earlier = regex::Regex::new(r"\bFF[A-Z][a-z]|\b_?ff[A-Z_]|(?i)flutter_?flow|(?i)flow_?craft").unwrap();
+    // (what the line holds, why the name stays).
+    const EXCEPTIONS: &[(&str, &str)] = &[
+        (r"flutterflow_colorpicker|showFFColorPicker", "a package of pub.dev and its function (an outside package)"),
+        (r"github\.com/FlutterFlow/", "the git repositories of packages FlutterFlow forked (outside repositories)"),
+        (r"flutterflowcors\.cloudfunctions\.net", "the CORS proxies of the PDF viewer (an outside service)"),
+        (r"FlutterFlow \| Partner Integration", "the header OneSignal asks of FlutterFlow's integration (an outside service)"),
+        (r"modified by FlutterFlow, Inc\.", "a licence notice, which stays"),
+        (r"prefs\.get\('ff_|_secureStorage\.read\(key: 'ff_|getString\('ff_language'\)|older key \(?`ff_", "the keys an app installed from an earlier export saved its values under (the users' data)"),
+        (r"ff_push_notifications", "the Firestore collection of the push notifications (the backend's data)"),
+        (r"assets/\S*ff_", "a media file of the project, named after the person's file (the person's data)"),
+        (r"data: 'https://flutterflow\.io/'", "the value of an older project's Barcode (the person's data, format 7)"),
+    ];
+    let exceptions: Vec<regex::Regex> = EXCEPTIONS.iter().map(|(re, _)| regex::Regex::new(re).unwrap()).collect();
+    let mut projects: Vec<(String, Project)> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
+        .collect();
+    projects.push(("sample".into(), crate::model::project_from_template("Travel App", "My App")));
+    projects.push(("custom_sample".into(), crate::custom::sample_project()));
+    projects.push(("kitchen_sink".into(), kitchen_sink()));
+    assert_eq!(projects.len(), 11);
+    let mut found = vec![];
+    for (name, project) in &projects {
+        for file in all_files(project) {
+            if earlier.is_match(&file.path) && !exceptions.iter().any(|e| e.is_match(&file.path)) { found.push(format!("{name}/{}", file.path)); }
+            for (i, line) in file.text.lines().enumerate() {
+                if !earlier.is_match(line) || exceptions.iter().any(|e| e.is_match(line)) { continue; }
+                // A comment of the person's custom code is the person's text.
+                if file.path.starts_with("lib/custom_code/") && line.trim_start().starts_with("//") { continue; }
+                found.push(format!("{name}/{}:{}: {}", file.path, i + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "earlier names in the exported code:\n{}", found.join("\n"));
+}

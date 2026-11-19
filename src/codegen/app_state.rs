@@ -42,6 +42,9 @@ pub fn app_state_file(project: &Project) -> CodeFile {
         t.push_str("  final _secureStorage = const FlutterSecureStorage();\n  Future<void> _persistQueue = Future<void>.value();\n\n  void _persistSecure(String key, String value) {\n    _persistQueue = _persistQueue.then((_) => _secureStorage.write(key: key, value: value)).catchError((Object error, StackTrace stack) {\n      FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'app state persistence'));\n    });\n  }\n");
     }
     t.push_str("\n  Future initializePersistedState() async {\n    prefs = await SharedPreferences.getInstance();\n");
+    if project.app_state.iter().any(|v| v.persisted) {
+        t.push_str("    // A value saved by an earlier version of the app is read under its older key (`ff_<name>`) when the new\n    // one is absent: the app keeps what it saved on the device.\n");
+    }
     for v in project.app_state.iter().filter(|v| v.persisted) {
         let name = camel(&v.name);
         let structured = v.is_list || matches!(v.ty, VarType::Color | VarType::DateTime | VarType::DataType);
