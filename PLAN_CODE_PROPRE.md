@@ -126,14 +126,77 @@ Décisions prises pendant la phase (le plan ne les tranchait pas) :
   `spec: {'align_self': '0,0'}`) au lieu d'enveloppes : plus court, et le lecteur accepte les deux.
 - **Les couleurs du thème s'écrivent par leur nom** (`'Primary'`), plus court que `Theme.of(context)…`, qui reste lu.
 - **Les boutons gardent le kind du registre** (`Button(text: …)`) à l'écriture ; FilledButton & co. sont lus.
-- Non fait : l'« appel d'API » en forme d'appel (il reste dans `flows`, action `Do`), et les réglages de page
-  (`app_bar: {…}`) ne sont pas réécrits en `Scaffold(appBar: AppBar(…))` : lus, mais écrits sous leur nom de
-  project.json.
+- ~~Non fait : l'« appel d'API » en forme d'appel, et les réglages de page écrits en `Scaffold(appBar: AppBar(…))`~~ :
+  faits en phase 0 bis (plus bas).
+
+### Phase 0 bis (19/11, branche `code-propre/phase-0-bis`)
+
+Le critère de fin n'était pas atteint (réussite 24 → 23 / 24, refus 40 → 43). Ce qui a été fait :
+
+- ☑ **Les 43 refus classés** ([détail](golden/agent_bench/results/2026-11-19-phase0bis.md), § 1) : 24 venaient de
+  l'environnement (« Image unavailable » : les contrôles de l'agent cherchaient les médias `medica.media/…` depuis son
+  dossier), 14 de permissions du banc (`| head -40`, que l'AI Builder permet et que le banc refusait), 1 d'une forme
+  Flutter mal lue (`ListView(primary: …, inspector: …)` : l'`inspector` de l'agent était remplacé), 3 de noms devinés
+  (`Button(textColor:)`, `colorScheme.secondaryBackground`), 1 d'une limite réelle (Login sans authentification).
+  Au départ (40) : 28, 9, 0, 1, 2.
+- ☑ **Environnement et banc corrigés** : le dossier de l'agent note le fichier du projet du builder
+  (`flowcraft/.project-file`), d'où le contrôle trouve ses médias ; les avertissements déjà là avant le tour sont
+  dans `known-issues.txt` et ne sont plus listés (seulement comptés) ; fausse alerte « Visibility uses an unknown
+  variable "fn:{…}" » corrigée (`app.rs`, les variables lues par la fonction) ; `--prepare-agent` range les erreurs du
+  code personnalisé de la personne dans `known-issues.txt` comme le tour (`ai_builder::note_custom_code_errors`) ;
+  `run.py` permet les commandes de lecture de l'AI Builder et compte à part refus FlowCraft, refus MCP et refus de
+  permission. **Décision :** le départ est repassé dans le banc corrigé (binaire `fe3417d` reconstruit), sans quoi la
+  comparaison mesurerait l'environnement.
+- ☑ **Écrivain : les réglages de page en `Scaffold`** : `root: Scaffold(appBar: AppBar(title: Text('…'), …),
+  backgroundColor: …, floatingActionButton: FloatingActionButton(…), resizeToAvoidBottomInset: false, body: …)`, la
+  hauteur propre de la barre en `PreferredSize(preferredSize: Size.fromHeight(0), child: AppBar(…))`, la couleur des
+  boutons en `iconTheme: IconThemeData(color: …)` (les deux lus aussi). Chaque page n'est écrite ainsi que si elle se
+  relit exactement la même (vérifié à l'écriture, comme les callbacks) ; sinon `app_bar: {…}` reste. Sur les 11
+  projets, toutes les pages qui ont une barre l'écrivent en Scaffold (vocostar 23 / 23).
+- ☑ **L'appel d'API en forme d'appel** : `final users = await http.get(Uri.parse('https://…'))` (post, put, patch,
+  delete, avec `headers: {…}` et `body: '…'` ; la variable est la sortie de l'action), et un appel de l'onglet API
+  Calls `await GetUsersCall.call(userId: '42')`, comme le code exporté l'appelle. Lus et écrits ; le reste
+  (streaming…) reste dans `flows`. `final x = …` n'est accepté que pour le résultat d'un appel d'API.
+- ☑ **Formes et messages** : `Button(backgroundColor / foregroundColor / textColor)`, `IconButton(color)`,
+  `Container / Card(color)`, `Switch(value)` → les props du builder ; toute couleur du thème du projet en
+  `colorScheme.<nom en camelCase>` ; une couleur du thème `.withOpacity(…)` (sa valeur claire, avec un avertissement) ;
+  `DropdownMenuItem(value: 1)` ; `ClipRRect` autour d'une barre de progression (avertissement) ; `Calendar(onChanged:)` ;
+  le titre d'une AppBar lit `themeStyle` / `color` du Text et signale ce qu'il ne garde pas (taille, graisse : perdues
+  sans rien dire avant) ; un code expression dans un texte dit qu'il n'est qu'une valeur d'action.
+- ☑ **Instructions de l'IA** : AGENTS.md montre une page en Flutter (`Page(…, root: Scaffold(appBar: AppBar(…),
+  body: …))`) au lieu de `Kind(id:, props..., children:)`, et ne demande plus de lire FORMATS.md avant toute action :
+  les actions courantes sont des appels (dsl/README.md), FORMATS.md / get_formats seulement pour le reste, par sujet.
+  dsl/README.md : l'exemple en Scaffold, l'appel d'API, les noms Flutter acceptés (116 lignes, 8 041 caractères) ;
+  FORMATS.md (sujet `page`) décrit la page en Scaffold.
+- ☑ **Pages écrites par un agent réel** (`golden/dsl_flutter/agent_pages.py`, 33 à 42 du corpus) : 10 demandes en
+  français, une seule écriture sans contrôle. Premier coup : **3 / 10** avec le binaire et les instructions du départ,
+  **7 / 10** à `abc60f7` ; les trois formes refusées sont lues depuis. Corpus : **37 / 42** acceptées telles quelles.
+- ☑ **Mesure d'arrivée** (deux passages de chaque côté, notés à la main à l'aveugle par deux relecteurs) :
+
+  | | réussite (/48) | refus FlowCraft | refus de permission | durée | tokens entrée / sortie | coût |
+  |---|---|---|---|---|---|---|
+  | départ corrigé (`fe3417d`, A · A2) | 44 · 44 | 1 · 4 | 1 · 3 | 2 519 s · 1 474 s | 13,3 M / 121 k · 14,7 M / 111 k | 27,1 $ · 23,7 $ |
+  | arrivée (`4d32f25` · `4bd07ab`) | 45 · 47 | 2 · 2 | 3 · 3 | 1 473 s · 1 483 s | 13,5 M / 108 k · 13,6 M / 105 k | 22,6 $ · 21,9 $ |
+
+  Les anciens passages, notés de même : départ 44 / 48, phase 0 47 / 48.
+
+**Où en est le critère :** la réussite est meilleure (44 → 46 / 48 en moyenne, les deux passages d'arrivée au-dessus
+des deux de départ) ; les tokens baissent un peu (−3 % en entrée, −8 % en sortie, −12 % en coût) ; le temps est égal
+(1 474 s contre 1 478 s ; le −9 % du premier passage de la phase 0 venait surtout des retries sur les médias, présents
+des deux côtés). **Le nombre d'essais n'est pas démontré meilleur** : une fois l'environnement corrigé, il ne reste
+que 1 à 4 refus FlowCraft par passage des deux côtés (2,5 → 2 en moyenne), et 1 à 3 refus de permission du banc
+(commandes composées). Ce qui l'empêche : les 24 demandes de T7 modifient surtout des pages existantes, que l'agent
+lit dans la forme écrite par FlowCraft et réécrit dans la même forme ; elles ne font presque plus d'erreur à corriger,
+et l'écart restant est du niveau du bruit (un passage à l'autre : 1 contre 4 au départ). Le gain du Flutter ordinaire
+se mesure là où l'agent écrit de zéro : 3 → 7 / 10 pages acceptées du premier coup. Pour départager les essais sur
+T7, il faudrait des demandes qui écrivent des pages neuves (comme 1, 7, 16, 18) et plusieurs passages.
 
 Cette phase ne touche pas au code exporté : elle peut commencer tout de suite, en parallèle de la phase 1.
 
 **Terminé quand :** le banc T7 est meilleur qu'au départ sur la réussite, le nombre d'essais, le temps et les tokens,
-et l'IA écrit une page correcte sans avoir lu `FORMATS.md`.
+et l'IA écrit une page correcte sans avoir lu `FORMATS.md`. État au 19/11 (phase 0 bis) : réussite et tokens
+meilleurs, temps égal, essais non départagés (voir ci-dessus) ; une page correcte sans FORMATS.md : 7 / 10 du premier
+coup sans aucun contrôle.
 
 ## Phase 1 · Filet de sécurité
 
@@ -789,6 +852,13 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   (empreintes des panneaux, dans `cargo test`) vert. Reste de la phase : la note à la main (2/1/0) des passages T7, et
   la condition « T7 meilleur sur la réussite et les essais » n'est pas démontrée (un passage par version, refus
   stables).
+- **Phase 0 bis (19/11/2026, branche `code-propre/phase-0-bis`, mabzawork)** : les 43 refus classés (24 environnement,
+  14 permissions du banc, 5 réels), environnement et banc corrigés, pages écrites en `Scaffold(appBar: AppBar(…))`,
+  appel d'API en forme d'appel, instructions Flutter d'abord, 10 pages écrites par un agent ajoutées au corpus (premier
+  coup 3 → 7 / 10 ; corpus 37 / 42). T7 dans le banc corrigé, deux passages de chaque côté, noté à la main : réussite
+  44 · 44 → 45 · 47 / 48, refus FlowCraft 1 · 4 → 2 · 2, durée égale (1 474 → 1 473 / 1 483 s), tokens d'entrée
+  −3 %, coût −12 %. Le nombre d'essais n'est pas départagé (bruit du même ordre). Portes : `cargo test` 1276 réussis,
+  0 échec ; T5 identique à l'octet dans les deux styles, analyse sans erreur du générateur.
 - **Phase 1 · Filet de sécurité : terminée** (branche `code-propre/phase-1-analyse`). `golden/export.sh` lance
   `flutter analyze` sur les 11 projets (`golden/analyze.sh`) ; le code exporté a les règles `flutter_lints`. Départ :
   5 erreurs (toutes dans le code de l'utilisateur de `tasks`), 70 avertissements, 175 infos. Avec `flutter_lints` :
