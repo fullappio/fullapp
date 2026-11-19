@@ -1828,3 +1828,5 @@ fn unknown_kind(name: &str, kinds: &[String]) -> String {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod corpus_tests;
