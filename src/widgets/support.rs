@@ -193,63 +193,56 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
     }
 }
 
-/// The start of widgets.dart's body: the helpers every project gets (the Calendar's too). In the
-/// standard style (PLAN_CODE_PROPRE.md, lot 4e) the button is `FullButton` (`STANDARD_BUTTON`), the old one kept only
-/// inside the Place Picker (`place_picker_button`).
+/// The start of widgets.dart's body: the helpers every project gets (the Calendar's too). The button is
+/// `«button»` (the ElevatedButton with a spinner, PLAN_CODE_PROPRE.md lot 4e), the RadioButton keeps its radios in a
+/// `RadioGroup` (lot 4i); the Place Picker has its own button (`place_picker_button`).
 pub fn body(n: &Names) -> String {
-    // ToggleIcon is the IconButton it builds (crate::widgets::toggle_icon).
-    let mut body = n.apply(&standard_radio(&WIDGETS_BODY.replace(old_button(), STANDARD_BUTTON).replace(piece("class ToggleIcon ", ""), "")));
+    let mut body = n.apply(WIDGETS_BODY);
     body.push_str(&n.apply(super::dart_helpers::CALENDAR_HELPER));
     body
 }
 
-/// The RadioButton of the standard style (lot 4i): its radios in a `RadioGroup` (Flutter 3.35), which keeps the
-/// choice and is told of a new one, instead of each `Radio`'s `groupValue` and `onChanged` (deprecated). The widget
-/// keeps its value as before: it starts at Initial Option and picks the selected text style.
-fn standard_radio(body: &str) -> String {
-    let replaced = body
-        .replacen("  Widget build(BuildContext context) => Padding(\n        padding: widget.margin,\n        child: Wrap(",
-            "  Widget build(BuildContext context) => RadioGroup<String>(\n        groupValue: value,\n        onChanged: (v) {\n          setState(() => value = v);\n          widget.onChanged?.call(v);\n        },\n        child: Padding(\n        padding: widget.margin,\n        child: Wrap(", 1)
-        .replacen("              value: o,\n              groupValue: value,\n", "              value: o,\n              enabled: !widget.isDisabled,\n", 1)
-        .replacen("              toggleable: widget.toggleable,\n              onChanged: widget.isDisabled ? null : (v) {\n                setState(() => value = v);\n                widget.onChanged?.call(v);\n              },\n            );", "              toggleable: widget.toggleable,\n            );", 1)
-        .replacen("            return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));\n          }).toList(),\n        ),\n      );", "            return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));\n          }).toList(),\n        ),\n        ),\n      );", 1);
-    assert!(!replaced.contains("groupValue: value,\n              activeColor"), "the RadioButton's code changed: standard_radio no longer applies");
-    replaced
-}
-
-/// The text of `WIDGETS_BODY` from the line starting with `from` to the line starting with `to` (to its end: "").
-fn piece(from: &str, to: &str) -> &'static str {
-    let start = WIDGETS_BODY.find(from).unwrap_or_else(|| panic!("WIDGETS_BODY has no {from}"));
-    let end = if to.is_empty() { WIDGETS_BODY.len() } else { start + WIDGETS_BODY[start..].find(to).unwrap_or_else(|| panic!("WIDGETS_BODY has no {to}")) };
-    &WIDGETS_BODY[start..end]
-}
-
-/// FFButtonOptions and FFButtonWidget (FlutterFlow's style).
-fn old_button() -> &'static str {
-    piece("class «button_options» {", "class «icon_button» extends")
-}
-
-/// The Place Picker's button in the standard style: the old button with its options (`FullButtonOptions`, which the
-/// Place Picker's code passes), as a private widget of the Place Picker's file.
+/// The Place Picker's button (`PLACE_PICKER_BUTTON`) as a private widget of the Place Picker's file.
 pub(crate) fn place_picker_button(n: &Names) -> String {
     // A private widget: no key, and the spinner is always on (the Place Picker gives neither).
-    let text = old_button().replace("_«button»State", "_PlacePickerButtonState").replace("«button»", "_PlacePickerButton")
+    let text = PLACE_PICKER_BUTTON.replace("_«button»State", "_PlacePickerButtonState").replace("«button»", "_PlacePickerButton")
         .replace("{super.key, required this.text", "{required this.text").replace(", this.showLoadingIndicator = true});", "});")
         .replace("  final bool showLoadingIndicator;\n", "  final bool showLoadingIndicator = true;\n");
     n.apply(&text)
 }
 
-/// The button of the standard style: the ElevatedButton the page writes (crate::widgets::button), with a spinner
-/// instead of its child while its onPressed runs. Used only when that spinner can show (the actions wait).
-pub(crate) const STANDARD_BUTTON: &str = r#"/// An ElevatedButton that shows a spinner instead of its child while its onPressed runs (Show Loading Indicator).
+/// The Place Picker's button: a button with its options (`«button_options»`, which the Place Picker's code passes),
+/// written as a private widget of the Place Picker's file (`place_picker_button`).
+const PLACE_PICKER_BUTTON: &str = r#"class «button_options» {
+  const «button_options»({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
+  final BorderSide? hoverBorderSide;
+  final double? hoverElevation;
+  final Color? iconColor;
+  final EdgeInsetsGeometry? iconPadding;
+  final IconAlignment? iconAlignment;
+  final Color? disabledColor;
+  final Color? disabledTextColor;
+  final Color? hoverColor;
+  final Color? hoverTextColor;
+  final double? width;
+  final double? height;
+  final EdgeInsetsGeometry? padding;
+  final Color? color;
+  final TextStyle? textStyle;
+  final double? elevation;
+  final BorderSide? borderSide;
+  final BorderRadius? borderRadius;
+  final int? maxLines;
+  final TextAlign? textAlign;
+  final TextOverflow? textOverflow;
+}
+
 class «button» extends StatefulWidget {
-  const «button»({super.key, required this.onPressed, required this.style, required this.child, this.icon, this.iconAlignment = IconAlignment.start, this.loadingColor, this.showLoadingIndicator = true});
+  const «button»({super.key, required this.text, required this.onPressed, this.icon, required this.options, this.showLoadingIndicator = true});
+  final String text;
   final Future Function()? onPressed;
-  final ButtonStyle style;
-  final Widget child;
   final Widget? icon;
-  final IconAlignment iconAlignment;
-  final Color? loadingColor;
+  final «button_options» options;
   final bool showLoadingIndicator;
 
   @override
@@ -260,6 +253,7 @@ class _«button»State extends State<«button»> {
   bool loading = false;
 
   Future<void> _press() async {
+    if (widget.onPressed == null) return;
     if (widget.showLoadingIndicator) setState(() => loading = true);
     try {
       await widget.onPressed!();
@@ -270,18 +264,42 @@ class _«button»State extends State<«button»> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return ElevatedButton(onPressed: null, style: widget.style, child: SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: widget.loadingColor)));
-    }
-    final onPressed = widget.onPressed == null ? null : _press;
-    final icon = widget.icon;
-    return icon == null
-        ? ElevatedButton(onPressed: onPressed, style: widget.style, child: widget.child)
-        : ElevatedButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: widget.child, iconAlignment: widget.iconAlignment);
+    final options = widget.options;
+    final style = ElevatedButton.styleFrom(
+      backgroundColor: options.color,
+      foregroundColor: options.textStyle?.color,
+      disabledBackgroundColor: options.disabledColor,
+      disabledForegroundColor: options.disabledTextColor,
+      elevation: options.elevation,
+      padding: options.padding,
+      shape: RoundedRectangleBorder(borderRadius: options.borderRadius ?? BorderRadius.circular(8), side: options.borderSide ?? BorderSide.none),
+    ).copyWith(
+      overlayColor: options.hoverColor == null ? null : WidgetStatePropertyAll(options.hoverColor),
+      side: options.hoverBorderSide == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverBorderSide : options.borderSide),
+      elevation: options.hoverElevation == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverElevation : options.elevation),
+      foregroundColor: options.hoverTextColor == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverTextColor : options.textStyle?.color),
+    );
+    final Widget label = loading
+        ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
+        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, textAlign: options.textAlign, overflow: options.textOverflow);
+    Widget? icon = widget.icon;
+    if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
+    if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);
+    return SizedBox(
+      width: options.width,
+      height: options.height,
+      child: icon == null || loading
+          ? ElevatedButton(onPressed: loading ? null : _press, style: style, child: label)
+          : ElevatedButton.icon(onPressed: _press, style: style, icon: icon, label: label, iconAlignment: options.iconAlignment ?? IconAlignment.start),
+    );
   }
 }
 
 "#;
+
 
 
 pub(crate) const WIDGETS_BODY: &str = r#"
@@ -543,36 +561,15 @@ class «credit_card_form» extends StatelessWidget {
       ]);
 }
 
-class «button_options» {
-  const «button_options»({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
-  final BorderSide? hoverBorderSide;
-  final double? hoverElevation;
-  final Color? iconColor;
-  final EdgeInsetsGeometry? iconPadding;
-  final IconAlignment? iconAlignment;
-  final Color? disabledColor;
-  final Color? disabledTextColor;
-  final Color? hoverColor;
-  final Color? hoverTextColor;
-  final double? width;
-  final double? height;
-  final EdgeInsetsGeometry? padding;
-  final Color? color;
-  final TextStyle? textStyle;
-  final double? elevation;
-  final BorderSide? borderSide;
-  final BorderRadius? borderRadius;
-  final int? maxLines;
-  final TextAlign? textAlign;
-  final TextOverflow? textOverflow;
-}
-
+/// An ElevatedButton that shows a spinner instead of its child while its onPressed runs (Show Loading Indicator).
 class «button» extends StatefulWidget {
-  const «button»({super.key, required this.text, required this.onPressed, this.icon, required this.options, this.showLoadingIndicator = true});
-  final String text;
+  const «button»({super.key, required this.onPressed, required this.style, required this.child, this.icon, this.iconAlignment = IconAlignment.start, this.loadingColor, this.showLoadingIndicator = true});
   final Future Function()? onPressed;
+  final ButtonStyle style;
+  final Widget child;
   final Widget? icon;
-  final «button_options» options;
+  final IconAlignment iconAlignment;
+  final Color? loadingColor;
   final bool showLoadingIndicator;
 
   @override
@@ -583,7 +580,6 @@ class _«button»State extends State<«button»> {
   bool loading = false;
 
   Future<void> _press() async {
-    if (widget.onPressed == null) return;
     if (widget.showLoadingIndicator) setState(() => loading = true);
     try {
       await widget.onPressed!();
@@ -594,37 +590,14 @@ class _«button»State extends State<«button»> {
 
   @override
   Widget build(BuildContext context) {
-    final options = widget.options;
-    final style = ElevatedButton.styleFrom(
-      backgroundColor: options.color,
-      foregroundColor: options.textStyle?.color,
-      disabledBackgroundColor: options.disabledColor,
-      disabledForegroundColor: options.disabledTextColor,
-      elevation: options.elevation,
-      padding: options.padding,
-      shape: RoundedRectangleBorder(borderRadius: options.borderRadius ?? BorderRadius.circular(8), side: options.borderSide ?? BorderSide.none),
-    ).copyWith(
-      overlayColor: options.hoverColor == null ? null : WidgetStatePropertyAll(options.hoverColor),
-      side: options.hoverBorderSide == null ? null : WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.hovered) ? options.hoverBorderSide : options.borderSide),
-      elevation: options.hoverElevation == null ? null : WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.hovered) ? options.hoverElevation : options.elevation),
-      foregroundColor: options.hoverTextColor == null ? null : WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.hovered) ? options.hoverTextColor : options.textStyle?.color),
-    );
-    final Widget label = loading
-        ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
-        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, textAlign: options.textAlign, overflow: options.textOverflow);
-    Widget? icon = widget.icon;
-    if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
-    if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);
-    return SizedBox(
-      width: options.width,
-      height: options.height,
-      child: icon == null || loading
-          ? ElevatedButton(onPressed: loading ? null : _press, style: style, child: label)
-          : ElevatedButton.icon(onPressed: _press, style: style, icon: icon, label: label, iconAlignment: options.iconAlignment ?? IconAlignment.start),
-    );
+    if (loading) {
+      return ElevatedButton(onPressed: null, style: widget.style, child: SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: widget.loadingColor)));
+    }
+    final onPressed = widget.onPressed == null ? null : _press;
+    final icon = widget.icon;
+    return icon == null
+        ? ElevatedButton(onPressed: onPressed, style: widget.style, child: widget.child)
+        : ElevatedButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: widget.child, iconAlignment: widget.iconAlignment);
   }
 }
 
@@ -824,7 +797,13 @@ class _«radio_button»State extends State<«radio_button»> {
   late String? value = widget.initialValue;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => RadioGroup<String>(
+        groupValue: value,
+        onChanged: (v) {
+          setState(() => value = v);
+          widget.onChanged?.call(v);
+        },
+        child: Padding(
         padding: widget.margin,
         child: Wrap(
           direction: widget.direction,
@@ -834,14 +813,10 @@ class _«radio_button»State extends State<«radio_button»> {
           children: widget.options.map((o) {
             Widget radio = Radio<String>(
               value: o,
-              groupValue: value,
+              enabled: !widget.isDisabled,
               activeColor: widget.radioButtonColor,
               fillColor: widget.inactiveRadioButtonColor == null ? null : WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? widget.radioButtonColor : widget.inactiveRadioButtonColor),
               toggleable: widget.toggleable,
-              onChanged: widget.isDisabled ? null : (v) {
-                setState(() => value = v);
-                widget.onChanged?.call(v);
-              },
             );
             final label = Text(o, style: o == value && widget.selectedTextStyle != null ? widget.selectedTextStyle : widget.textStyle);
             Widget row(Widget r) => SizedBox(
@@ -853,6 +828,7 @@ class _«radio_button»State extends State<«radio_button»> {
             Widget outline(Widget child) => _RadioFocusOutline(border: widget.focusBorder!, borderRadius: widget.focusBorderRadius, padding: widget.focusBorderPadding, child: child);
             return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));
           }).toList(),
+        ),
         ),
       );
 }
@@ -1092,14 +1068,4 @@ class _«timer»State extends State<«timer»> {
       );
 }
 
-class ToggleIcon extends StatelessWidget {
-  const ToggleIcon({super.key, required this.value, required this.onPressed, required this.onIcon, required this.offIcon});
-  final bool value;
-  final Function() onPressed;
-  final Widget onIcon;
-  final Widget offIcon;
-
-  @override
-  Widget build(BuildContext context) => IconButton(onPressed: onPressed, icon: value ? onIcon : offIcon);
-}
 "#;
