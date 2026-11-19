@@ -101,7 +101,8 @@ fn replace_marks(src: &str, mut with: impl FnMut(&str) -> String) -> String {
     out
 }
 
-/// The identifiers `src`'s code says on their own (not after a `.`): the names a build's locals mustn't take.
+/// The identifiers `src`'s code says on their own (not after a `.`), interpolations included (`'$name'`): the names a
+/// build's locals mustn't take.
 fn bare_identifiers(src: &str) -> HashSet<String> {
     let mut out = HashSet::new();
     for (range, part) in parts(src) {
@@ -109,7 +110,9 @@ fn bare_identifiers(src: &str) -> HashSet<String> {
         let b = src.as_bytes();
         let mut i = range.start;
         while i < range.end {
-            if (b[i].is_ascii_alphabetic() || b[i] == b'_') && (i == 0 || !(ident_char(b[i - 1]) || b[i - 1] == b'.')) {
+            // The name of a `$name` interpolation starts its part, after the `$`.
+            let starts = i == 0 || (i == range.start && part == Part::Interpolation) || !(ident_char(b[i - 1]) || b[i - 1] == b'.');
+            if (b[i].is_ascii_alphabetic() || b[i] == b'_') && starts {
                 let mut j = i;
                 while j < range.end && ident_char(b[j]) { j += 1; }
                 out.insert(src[i..j].to_string());
@@ -156,7 +159,11 @@ fn build_body(src: &str, start: usize) -> Option<std::ops::Range<usize>> {
 /// `AppState.instance.x`.
 pub(crate) fn select_in_builds(names: &Names, types: &HashMap<String, String>, src: &str) -> String {
     if !src.contains(BUILD_MARK_START) { return src.to_string(); }
-    let taken = bare_identifiers(src);
+    let mut taken = bare_identifiers(src);
+    // The types the selections write (`context.select<AppState, int>`): a local `int` would hide the type.
+    for ty in types.values() {
+        taken.extend(ty.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).filter(|w| !w.is_empty()).map(String::from));
+    }
     let mut out = src.to_string();
     // From the last build to the first: the ranges before stay where they are.
     for body in build_bodies(src).into_iter().rev() {
@@ -168,16 +175,25 @@ pub(crate) fn select_in_builds(names: &Names, types: &HashMap<String, String>, s
 /// `select_in_builds` for the build whose body is `body`.
 fn select_in_body(names: &Names, types: &HashMap<String, String>, taken: &HashSet<String>, src: &str, body: std::ops::Range<usize>) -> String {
     if !src[body.clone()].contains(BUILD_MARK_START) { return src.to_string(); }
-    // The value each read names, in the order of their first read, and the local that holds it.
+    // The value each read names, in the order of their first read, and the local that holds it: its name, or when
+    // the file says it already `appName`, or `appName2`… while that one is taken too (by the file, or by the local of
+    // another value: `node` and `appNode` read by one build).
     let mut locals: BTreeMap<String, String> = BTreeMap::new();
     let mut order: Vec<String> = vec![];
+    let mut chosen: HashSet<String> = HashSet::new();
     let inner = replace_marks(&src[body.clone()], |name| {
         locals.entry(name.to_string()).or_insert_with(|| {
             order.push(name.to_string());
+            let free = |local: &str| !taken.contains(local) && !chosen.contains(local) && !DART_RESERVED.contains(&local) && local != "context" && local != STATE_LOCAL;
             let mut local = name.to_string();
-            if taken.contains(&local) || DART_RESERVED.contains(&local.as_str()) || local == "context" || local == STATE_LOCAL {
-                local = format!("app{}", pascal(name));
+            if !free(&local) { local = format!("app{}", pascal(name)); }
+            let base = local.clone();
+            let mut n = 2;
+            while !free(&local) {
+                local = format!("{base}{n}");
+                n += 1;
             }
+            chosen.insert(local.clone());
             local
         }).clone()
     });
@@ -229,6 +245,19 @@ mod tests {
         let src = "class _S extends State<S> {\n  int other = /*@state count*/;\n  @override\n  Widget build(BuildContext context) {\n    return Column(children: [\n      Text('${/*@state count*/} items'),\n      Text('${/*@state count*/}x'),\n      if (/*@state tags*/.isEmpty) Text(/*@state value*/),\n      TextField(onChanged: (value) { context.read<AppState>().count = 2; }),\n    ]);\n  }\n}\n";
         let out = select_in_builds(n, &types, src);
         assert_eq!(out, "class _S extends State<S> {\n  int other = AppState.instance.count;\n  @override\n  Widget build(BuildContext context) {\n    final count = context.select<AppState, int>((s) => s.count);\n    final tags = context.select<AppState, List<String>>((s) => s.tags);\n    final appValue = context.select<AppState, String>((s) => s.value);\n\n    return Column(children: [\n      Text('$count items'),\n      Text('${count}x'),\n      if (tags.isEmpty) Text(appValue),\n      TextField(onChanged: (value) { context.read<AppState>().count = 2; }),\n    ]);\n  }\n}\n");
+    }
+
+    /// A local never takes a name the file says (in an interpolation too), the type of a selection, or the name of
+    /// another value's local: state values `node` and `appNode` read by one build gave two `final appNode`, which
+    /// didn't compile. Here `appNode` is `node`'s, `appAppNode` the file's: the value `appNode` is `appAppNode2`.
+    #[test]
+    fn a_build_local_takes_a_free_name() {
+        let n = &Names::STANDARD;
+        let types: HashMap<String, String> = [("node", "String"), ("appNode", "String"), ("int", "int"), ("label", "String")].map(|(a, b)| (a.to_string(), b.to_string())).into();
+        let src = "class _S extends State<S> {\n  String get title => '$label $appAppNode';\n  @override\n  Widget build(BuildContext context) {\n    for (final node in _nodes) {}\n    return Text('${/*@state node*/}-${/*@state appNode*/}-${/*@state int*/}-${/*@state label*/}');\n  }\n}\n";
+        let out = select_in_builds(n, &types, src);
+        assert!(out.contains("    final appNode = context.select<AppState, String>((s) => s.node);\n    final appAppNode2 = context.select<AppState, String>((s) => s.appNode);\n    final appInt = context.select<AppState, int>((s) => s.int);\n    final appLabel = context.select<AppState, String>((s) => s.label);\n"), "{out}");
+        assert!(out.contains("return Text('$appNode-$appAppNode2-$appInt-$appLabel');"), "{out}");
     }
 
     #[test]

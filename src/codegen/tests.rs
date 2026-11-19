@@ -558,3 +558,31 @@ fn the_generator_writes_the_exported_forms() {
     found.dedup();
     assert!(found.is_empty(), "earlier forms written by the generator:\n{}", found.join("\n"));
 }
+
+/// A translated page whose texts read state values named like words of the code (`fallback`, `variables`: the
+/// arguments of the earlier `getText`) or like the local another one takes (`node` is the loop variable of the page's
+/// `initState`, so it is read as `appNode`; a value `appNode` is then `appAppNode`): each value one local, each local
+/// declared once (two `final appNode` didn't compile). The export of this project passes `flutter analyze` with no issue.
+#[test]
+fn a_translated_page_reads_its_state_values_under_free_names() {
+    let mut p = Project::blank("Names");
+    crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    for name in ["fallback", "variables", "node", "appNode"] {
+        p.app_state.push(Variable::new(name, VarType::String, "x"));
+    }
+    let mut text = Node::new(Kind::Text);
+    *text.props.text_mut() = "Hi {{fallback}} and {{variables}}".into();
+    let mut other = Node::new(Kind::Text);
+    *other.props.text_mut() = "{{node}} then {{appNode}}".into();
+    let field = Node::new(Kind::TextField);
+    p.pages[0].root.children = vec![text, other, field];
+    let page = page_file(&p, &p.pages[0]).text;
+    for line in [
+        "    final fallback = context.select<AppState, String>((s) => s.fallback);\n    final variables = context.select<AppState, String>((s) => s.variables);\n    final appNode = context.select<AppState, String>((s) => s.node);\n    final appAppNode = context.select<AppState, String>((s) => s.appNode);\n",
+        "Text(AppLocalizations.of(context)!.hiAnd(fallback.toString(), variables.toString()),",
+        "Text(AppLocalizations.of(context)!.then(appAppNode.toString(), appNode.toString()),",
+        "for (final node in _focus.values)",
+    ] {
+        assert!(page.contains(line), "{line}\n{page}");
+    }
+}
