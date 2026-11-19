@@ -125,6 +125,6 @@ pub(super) fn on_changed(g: &Gen, n: &Node) -> (String, Vec<String>) {
 
 /// A Checkbox's fill through WidgetStateProperty while Disable Options has its colour (round13/checkbox): the
 /// disabled colour, the active colour when checked.
-pub(super) fn disabled_fill(n: &crate::codegen::Names, disabled: &ColorRef, active: &str) -> String {
-    format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? {} : states.contains(WidgetState.selected) ? {active} : null)", crate::codegen::color(n, disabled))
+pub(super) fn disabled_fill(disabled: &ColorRef, active: &str) -> String {
+    format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? {} : states.contains(WidgetState.selected) ? {active} : null)", crate::codegen::color(disabled))
 }

@@ -174,7 +174,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "initialTime": 90500, "countUp": true, "format": "HH:mm:ss", "updateInterval": 250, "color": "Primary", "fontSize": 20 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains(&format!("FullTimer(initialTime: 90500, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250, \
+        assert!(code.contains(&format!("FullTimer(initialTime: 90500, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250, \
             controller: _timerControllers['{id}'] ??= FullTimerController()),\n")), "{code}");
         assert_eq!(p.pages[0].root.find(id).unwrap().props.value(), 90.5);
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());

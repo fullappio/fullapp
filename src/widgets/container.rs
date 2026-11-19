@@ -646,7 +646,7 @@ mod tests {
                 color: Color(0xFFFF5722),
                 boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, 3.0))],
                 borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),
-                border: FullStyledBorder(side: BorderSide(color: AppTheme.of(context).primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
+                border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
               ),
               alignment: AlignmentDirectional(0.0, 1.0),
               child:
@@ -656,7 +656,7 @@ mod tests {
         assert!(crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/core/widgets/full_styled_border.dart"));
         // Dotted has no dash length, Dash Dotted is the original's fourth style, Solid stays a plain Border (ff2, D2).
         for (style, border) in [("dotted", "style: FullDashStyle.dotted, dashGap: 4.0, showRight"), ("dashdotted", "style: FullDashStyle.dashDotted, dashLength: 6.0, dashGap: 4.0"),
-            ("solid", "border: Border(top: BorderSide(color: AppTheme.of(context).primary, width: 2.0), bottom:")] {
+            ("solid", "border: Border(top: BorderSide(color: context.appColors.primary, width: 2.0), bottom:")] {
             set(&mut p, json!({ "borderStyle": style })).unwrap();
             let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
             assert!(code.contains(border), "{style}: {code}");

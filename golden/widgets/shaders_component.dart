@@ -50,7 +50,7 @@ class _ShadedState extends State<Shaded> {
           animationMode: ShaderAnimationMode.continuous,
           child:
             Text('In a component',
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
         ),
         LayoutBuilder(

@@ -84,8 +84,8 @@ fn focus_border_follows_the_original() {
     project.pages[0].root.children = vec![dashed, solid];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("FullFocusIndicator(\n") && source.contains("onTap: () async {"), "{source}");
-    assert!(source.contains("border: FullStyledBorder(side: BorderSide(color: AppTheme.of(context).primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0, dashGap: 4.0),"));
-    assert!(source.contains("border: Border.all(color: AppTheme.of(context).primary, width: 1.5),") && source.contains("borderRadius: BorderRadius.circular(8.0),") && source.contains("padding: EdgeInsets.all(2.0),"));
+    assert!(source.contains("border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 4.0, dashGap: 4.0),"));
+    assert!(source.contains("border: Border.all(color: context.appColors.primary, width: 1.5),") && source.contains("borderRadius: BorderRadius.circular(8.0),") && source.contains("padding: EdgeInsets.all(2.0),"));
     assert!(source.contains("import '/core/widgets/full_focus_indicator.dart';"));
     assert!(balanced(&source));
     assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_styled_border.dart"));
@@ -497,14 +497,7 @@ fn the_exported_code_has_no_earlier_name() {
 #[ignore = "timing measurement (--nocapture)"]
 fn generation_timing() {
     use std::time::{Duration, Instant};
-    let mut projects: Vec<(String, Project)> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-        .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
-        .collect();
-    projects.sort_by(|a, b| a.0.cmp(&b.0));
-    projects.push(("sample".into(), crate::model::project_from_template("Travel App", "My App")));
-    projects.push(("custom_sample".into(), crate::custom::sample_project()));
-    projects.push(("kitchen_sink".into(), kitchen_sink()));
+    let projects = t5_projects();
     const RUNS: u32 = 5;
     let (mut all, mut finish) = (Duration::ZERO, Duration::ZERO);
     println!("| projet | all_files sans cache | dont standard::finish |\n|---|---:|---:|");
@@ -524,4 +517,39 @@ fn generation_timing() {
         println!("| {name} | {whole:.1?} | {step:.1?} |");
     }
     println!("| **11 projets** | **{all:.1?}** | **{finish:.1?}** |");
+}
+
+/// The 11 projects of T5 and kitchen_sink.
+fn t5_projects() -> Vec<(String, Project)> {
+    let mut projects: Vec<(String, Project)> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .map(|p| (p.file_stem().unwrap().to_string_lossy().to_string(), crate::model::project_from_json(&std::fs::read_to_string(&p).unwrap()).unwrap()))
+        .collect();
+    projects.sort_by(|a, b| a.0.cmp(&b.0));
+    projects.push(("sample".into(), crate::model::project_from_template("Travel App", "My App")));
+    projects.push(("custom_sample".into(), crate::custom::sample_project()));
+    projects.push(("kitchen_sink".into(), kitchen_sink()));
+    projects
+}
+
+/// The generator writes the code as it is exported (PLAN_CODE_PROPRE.md, phase 6c): before the passes over the whole
+/// export (`standard::finish`), no file it writes (the person's custom code aside) says FlutterFlow's forms that a
+/// pass used to turn into Flutter's: the theme by `AppTheme.of(context)`.
+#[test]
+fn the_generator_writes_the_exported_forms() {
+    let mut found = vec![];
+    for (name, project) in t5_projects() {
+        for file in crate::gen_cache::without(|| unfinished_files(&project)) {
+            if !file.path.ends_with(".dart") || file.path.starts_with("lib/custom_code/") { continue; }
+            for (range, part) in standard::parts(&file.text) {
+                if !matches!(part, standard::Part::Code | standard::Part::Interpolation) { continue; }
+                let code = &file.text[range];
+                for form in ["AppTheme.of("] {
+                    if code.contains(form) { found.push(format!("{name}/{}: {form}", file.path)); }
+                }
+            }
+        }
+    }
+    found.dedup();
+    assert!(found.is_empty(), "earlier forms written by the generator:\n{}", found.join("\n"));
 }

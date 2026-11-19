@@ -78,7 +78,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let controller = Call::new("SignatureController").one_line().trailing_comma()
         .arg("penStrokeWidth", format!("{:.1}", crate::model::signature_pen_width(p)))
         .arg("penColor", g.bound_color(p, "color", p.color()))
-        .arg("exportBackgroundColor", color(g.names, p.export_background()));
+        .arg("exportBackgroundColor", color(p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
         .arg("controller", format!("_signatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
@@ -117,7 +117,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.pen_stroke_width(), n.props.height), (3.5, 200.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            ClipRect(child: Signature(controller: _signatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: AppTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
+        let expected = format!("            ClipRect(child: Signature(controller: _signatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: context.appColors.primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["penColor"], &view["props"]["backgroundColor"], &view["props"]["exportBackgroundColor"]), (&json!("#FF5722"), &json!(null), &json!("Primary")));

@@ -45,15 +45,15 @@ class _SpecialCardState extends State<SpecialCard> {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
-        FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8603'] ??= FullTimerController()),
+        CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
+        FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8603'] ??= FullTimerController()),
         FullTooltipOnFocus(builder: (tooltipController) =>
         AlignedTooltip(
           controller: tooltipController,
-          content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
+          content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.bodyLarge)),
           triggerMode: TooltipTriggerMode.tap,
           preferredDirection: AxisDirection.down,
-          backgroundColor: AppTheme.of(context).secondaryBackground,
+          backgroundColor: context.appColors.secondaryBackground,
           elevation: 4.0,
           borderRadius: BorderRadius.circular(8.0),
           offset: 4.0,

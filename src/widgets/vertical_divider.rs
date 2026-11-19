@@ -94,6 +94,6 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form().line_width, n.props.form().indent, n.props.height, n.props.width), (Some(20.0), Some(4.0), 60.0, 2.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: AppTheme.of(context).primary)),"), "{code}");
+        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: context.appColors.primary)),"), "{code}");
     }
 }

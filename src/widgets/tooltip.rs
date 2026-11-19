@@ -198,7 +198,7 @@ mod tests {
         let expected = "            FullTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: AppTheme.of(context).bodyLarge.override(fontSize: 12.0))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: context.appTextStyles.bodyLarge.override(fontSize: 12.0))),
               triggerMode: TooltipTriggerMode.longPress,
               preferredDirection: AxisDirection.up,
               backgroundColor: Color(0xFF123456),

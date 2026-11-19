@@ -995,8 +995,8 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         Source::Sample => arg("value"),
         Source::CombineText => format!("[{}].join()", (0..b.args.len()).filter_map(|i| b.args.get(&format!("text{i}")).map(|v| literal(v, project))).collect::<Vec<_>>().join(", ")),
         Source::DesignToken => {
-            if let Some(name) = b.name.strip_prefix("color:") { format!("{theme}.of(context).{}", crate::codegen::camel(name), theme = names.theme) }
-            else if let Some(name) = b.name.strip_prefix("font:") { format!("({theme}.of(context).{}.fontSize ?? 14.0)", crate::codegen::camel(name), theme = names.theme) }
+            if let Some(name) = b.name.strip_prefix("color:") { crate::codegen::theme_color(name) }
+            else if let Some(name) = b.name.strip_prefix("font:") { format!("({}.fontSize ?? 14.0)", crate::codegen::style(name)) }
             else { project.design_tokens.iter().find(|v| v.name == b.name).map(|v| {
                 if v.is_list { crate::codegen::list_literal(v.ty, &v.default) }
                 else { crate::codegen::state_literal(v.ty, &v.default) }

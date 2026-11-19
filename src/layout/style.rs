@@ -66,7 +66,7 @@ pub fn span(cx: &BuildCx, p: &WidgetProps, text: String) -> Span {
     span_in(cx, p, p.style(), text, cx.text_inherit)
 }
 
-/// The resolved style of `FlutterFlowTheme.of(context).<style>.override(…)` written from `p` (the Text's override:
+/// The resolved style of `context.appTextStyles.<style>.override(…)` written from `p` (the Text's override:
 /// colour, size, weight, family, italic, decorations, letter spacing, line height, shadows), merged into `inherited`.
 pub fn span_in(cx: &BuildCx, p: &WidgetProps, style: &str, text: String, inherited: Inherited) -> Span {
     let theme = &cx.project.theme;
@@ -120,7 +120,7 @@ pub fn span_in(cx: &BuildCx, p: &WidgetProps, style: &str, text: String, inherit
     }
 }
 
-/// The overrides of `FlutterFlowTheme.of(context).<style>.override(…)` (0 / empty / `None` = the style's own).
+/// The overrides of `context.appTextStyles.<style>.override(…)` (0 / empty / `None` = the style's own).
 #[derive(Clone, Default, Debug)]
 pub struct Overrides {
     pub color: Option<u32>,
@@ -182,11 +182,11 @@ pub fn look_span(cx: &BuildCx, look: &crate::model::TextLook, text: String, inhe
     theme_span(cx, &look.style, text, &o, inherit)
 }
 
-/// A colour of the exported Dart: `<theme>.of(context).<name>` (crate::codegen::Names::theme), `Color(0xAARRGGBB)`, `Colors.transparent`,
+/// A colour of the exported Dart: `context.appColors.<name>` (crate::codegen::theme_color), `Color(0xAARRGGBB)`, `Colors.transparent`,
 /// `Colors.white`, `Colors.black`; `None` for anything else (a variable).
 pub fn dart_color(cx: &BuildCx, v: &str) -> Option<u32> {
     let v = v.trim();
-    if let Some(name) = v.strip_prefix(&format!("{}.of(context).", crate::codegen::Names::STANDARD.theme)) {
+    if let Some(name) = v.strip_prefix(&crate::codegen::theme_color("")) {
         let c = cx.project.theme.colors.iter().find(|c| crate::codegen::camel(&c.name) == name)?;
         return Some(super::build::argb(if cx.dark { c.dark } else { c.light }));
     }
@@ -228,13 +228,12 @@ pub fn dart_args(s: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The span of a text style as the export writes it (`FlutterFlowTheme.of(context).bodyMedium.override(color: …,
+/// The span of a text style as the export writes it (`context.appTextStyles.bodyMedium.override(color: …,
 /// fontSize: 16.0, …)`, from `Gen::text_style_code`, `Gen::spec_style`…), merged into `inherit`: the canvas reads
 /// the very style the widget's `code()` writes. An argument from a variable keeps the style's own value.
 pub fn dart_span(cx: &BuildCx, expr: &str, text: String, inherit: Inherited) -> Span {
     let expr = expr.trim();
-    let theme = format!("{}.of(context).", crate::codegen::Names::STANDARD.theme);
-    let rest = expr.strip_prefix(&theme).unwrap_or("bodyMedium");
+    let rest = expr.strip_prefix(&crate::codegen::style("")).unwrap_or("bodyMedium");
     let (name, args) = match rest.find(".override(") {
         Some(i) => (&rest[..i], rest[i + ".override(".len()..].strip_suffix(')').unwrap_or("")),
         None => (rest, ""),

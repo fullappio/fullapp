@@ -125,9 +125,9 @@ static TILE_PANEL: [Row; 9] = [
 /// A switch's thumb and track colours through WidgetStateProperty when a disabled colour is set (round13/switch,
 /// swlt): disabled states take the "Disabled …" colours, the others the usual ones (`active` is the thumb's, with its
 /// variable).
-fn state_colors(n: &Names, f: &FormExtras, active: &str) -> Option<(String, String)> {
+fn state_colors(f: &FormExtras, active: &str) -> Option<(String, String)> {
     if !f.disable_options || f.disabled_colors.iter().all(|c| *c == ColorRef::None) { return None; }
-    let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(n, c) };
+    let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
     let [d_thumb, d_track, d_itrack, d_ithumb] = &f.disabled_colors;
     Some((
         format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? {} : {}) : (states.contains(WidgetState.selected) ? {active} : {}))",
@@ -147,7 +147,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let c = Call::new(if f.platform_android { "Switch" } else { "Switch.adaptive" }).one_line()
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body);
-    match state_colors(g.names, f, &active) {
+    match state_colors(f, &active) {
         Some((thumb, track)) => c.arg("thumbColor", thumb).arg("trackColor", track),
         // `activeColor` (deprecated) was the thumb's colour while on, except on iOS and macOS, where Switch.adaptive
         // gave it to the track, which `activeTrackColor` sets anyway: the same switch on every platform.
@@ -165,7 +165,7 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
     let f = p.form();
     list_tile::code(g, n, if f.platform_android { "SwitchListTile" } else { "SwitchListTile.adaptive" }, |c| {
         let active = g.bound_color(p, "color", p.color());
-        match state_colors(g.names, f, &active) {
+        match state_colors(f, &active) {
             Some((thumb, track)) => c.arg_block(vec![(Some(0), format!("thumbColor: {thumb}, trackColor: {track},"))]),
             None => c.arg("activeThumbColor", active)
                 .arg("activeTrackColor", g.bound_color(p, "active_track", &f.active_track_color))
@@ -241,7 +241,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form().platform_android, n.props.form().disabled_colors[2].clone()), (true, crate::model::ColorRef::theme("Alternate")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("Switch(value: (_values['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : null) : (states.contains(WidgetState.selected) ? AppTheme.of(context).secondary : Color(0xFF112233))), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : AppTheme.of(context).alternate) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : AppTheme.of(context).alternate))),");
+        let expected = format!("Switch(value: (_values['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : null) : (states.contains(WidgetState.selected) ? context.appColors.secondary : Color(0xFF112233))), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : context.appColors.alternate) : (states.contains(WidgetState.selected) ? context.appColors.primary : context.appColors.alternate))),");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "platformType": "ios" }) }).is_err());
     }
@@ -258,7 +258,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile().radius, n.props.list_tile().content_padding), (Some([12.0; 4]), Some([16.0, 0.0, 16.0, 0.0])));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Material(color: Colors.transparent, child:\n            SwitchListTile(\n              value: (_values['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              title: Text('Wi-Fi', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),\n              subtitle: Text('Connected', style: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).secondaryText, fontStyle: FontStyle.italic)),\n              tileColor: AppTheme.of(context).secondaryBackground,\n              activeThumbColor: AppTheme.of(context).primary,\n              activeTrackColor: AppTheme.of(context).primary,\n              inactiveTrackColor: AppTheme.of(context).alternate,\n              dense: false,\n              controlAffinity: ListTileControlAffinity.trailing,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),\n            )),\n");
+        let expected = format!("            Material(color: Colors.transparent, child:\n            SwitchListTile(\n              value: (_values['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              title: Text('Wi-Fi', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),\n              subtitle: Text('Connected', style: context.appTextStyles.bodySmall.override(color: context.appColors.secondaryText, fontStyle: FontStyle.italic)),\n              tileColor: context.appColors.secondaryBackground,\n              activeThumbColor: context.appColors.primary,\n              activeTrackColor: context.appColors.primary,\n              inactiveTrackColor: context.appColors.alternate,\n              dense: false,\n              controlAffinity: ListTileControlAffinity.trailing,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(12.0), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!(12.0));

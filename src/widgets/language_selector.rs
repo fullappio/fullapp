@@ -303,9 +303,9 @@ mod tests {
             "flagSize": 28, "flagTextGap": 6, "hideFlags": false, "themeStyle": "Body Small", "fontSize": 13 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: Color(0xFF123456), \
-            borderRadius: BorderRadius.circular(12.0), border: Border.all(color: AppTheme.of(context).primary)), child: DropdownButtonHideUnderline(child: \
-            DropdownButton<String>(isExpanded: true, dropdownColor: AppTheme.of(context).secondaryBackground, iconEnabledColor: AppTheme.of(context).tertiary, \
-            style: AppTheme.of(context).bodySmall.override(fontSize: 13.0), value:"), "{code}");
+            borderRadius: BorderRadius.circular(12.0), border: Border.all(color: context.appColors.primary)), child: DropdownButtonHideUnderline(child: \
+            DropdownButton<String>(isExpanded: true, dropdownColor: context.appColors.secondaryBackground, iconEnabledColor: context.appColors.tertiary, \
+            style: context.appTextStyles.bodySmall.override(fontSize: 13.0), value:"), "{code}");
         assert!(code.contains("final flag = languageFlag(locale, 28.0);") && code.contains("[if (flag != null) ...[flag, const SizedBox(width: 6.0)], "), "{code}");
         // Every language has its flag as FlutterFlow's selector gives it ("fr" the French one, not only "fr_FR"), from
         // the table in the widgets file.
@@ -317,7 +317,7 @@ mod tests {
         set(&mut p, json!({ "backgroundColor": null, "borderRadius": null, "borderColor": null, "dropdownColor": null, "iconEnabledColor": null, "flagSize": null,
             "flagTextGap": null, "hideFlags": null })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("decoration: BoxDecoration(color: AppTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: \
+        assert!(code.contains("decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: \
             Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style:"), "{code}");
         assert!(code.contains("child: Text(languageName(locale)))).toList()))),"), "{code}");
         let e = set(&mut p, json!({ "hideFlags": "maybe" })).unwrap_err();

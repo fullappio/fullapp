@@ -124,10 +124,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let mut c = Call::new(g.names.icon_button)
         .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
         .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(g.names, &b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(g.names, &b.disabled_text_color))
-        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(g.names, &b.hover_color))
-        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(g.names, &b.hover_text_color));
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(&b.hover_text_color));
     match crate::bindings::dart_value(g.project, p, "show_loading") {
         Some(v) => c = c.arg("showLoadingIndicator", v),
         None if p.form().loading => c = c.arg("showLoadingIndicator", "true"),
@@ -165,7 +165,7 @@ fn standard_code(g: &mut Gen, n: &Node, ind: usize, acts: &[crate::model::Action
         g.line(at, "},");
     });
     if p.form().loading && on_tap.iter().any(|(_, line)| line.contains("await ")) { return None; }
-    let fill = if b.disable_options && b.disabled_color != ColorRef::None { color(g.names, &b.disabled_color) } else { g.bound_color(p, "fill", p.fill()) };
+    let fill = if b.disable_options && b.disabled_color != ColorRef::None { color(&b.disabled_color) } else { g.bound_color(p, "fill", p.fill()) };
     let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
     let shape = if *p.border_color() != ColorRef::None || p.bindings.contains_key("border_color") {
         let width = if p.border_width() > 0.0 || p.bindings.contains_key("border_width") { format!("{:.1}", g.number(p, "border_width", p.border_width())) } else { "1.0".into() };
@@ -231,7 +231,7 @@ mod tests {
         assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button().disable_options), (25.0, Some("%"), true));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         // Disabled: no onTap, the disabled colour; the spinner can't show (no action waits): Flutter's widgets.
-        let expected = "Material(\n              color: AppTheme.of(context).alternate,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0), side: BorderSide(color: Color(0xFF112233), width: 1.5)),\n              clipBehavior: Clip.antiAlias,\n              child: InkWell(\n                onTap: null,\n                child: SizedBox(width: MediaQuery.sizeOf(context).width * 0.25, height: MediaQuery.sizeOf(context).width * 0.25, child: Center(child: Icon(Icons.star, color: AppTheme.of(context).primaryText, size: 20.0))),\n              ),\n            ),";
+        let expected = "Material(\n              color: context.appColors.alternate,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0), side: BorderSide(color: Color(0xFF112233), width: 1.5)),\n              clipBehavior: Clip.antiAlias,\n              child: InkWell(\n                onTap: null,\n                child: SizedBox(width: MediaQuery.sizeOf(context).width * 0.25, height: MediaQuery.sizeOf(context).width * 0.25, child: Center(child: Icon(Icons.star, color: context.appColors.primaryText, size: 20.0))),\n              ),\n            ),";
         assert!(code.contains(expected), "{code}");
         // The agent reads the size back as it wrote it.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());

@@ -4,10 +4,10 @@
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 Text('A',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('B',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(width: 12.0)).addToStart(SizedBox(width: 8.0)).addToEnd(SizedBox(width: 4.5)),
             ),
@@ -23,7 +23,7 @@
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text('C',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ],
                   ),
@@ -40,7 +40,7 @@
                   final name = items8003[nameIndex];
                   return [
                     Text('D',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ].first;
                 });
@@ -54,7 +54,7 @@
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text('E',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ],
                 ),
@@ -66,7 +66,7 @@
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
                 Text('F',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(height: 3.0)),
             ),
@@ -81,7 +81,7 @@
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text('G',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ].addToStart(SizedBox(width: 6.0)),
                 ),
@@ -101,7 +101,7 @@
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
                           Text('H',
-                            style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                           ),
                         ],
                       ),
@@ -115,10 +115,10 @@
               crossAxisAlignment: CrossAxisAlignment.values.firstWhere((e) => e.name.toLowerCase() == (AppState().axis).toString().replaceAll(' ', '').toLowerCase(), orElse: () => CrossAxisAlignment.start),
               children: <Widget>[
                 Text('I',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('J',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(height: (AppState().value).toDouble())).addToStart(SizedBox(height: (AppState().value).toDouble())).addToEnd(SizedBox(height: (AppState().value).toDouble())),
             ),
@@ -128,7 +128,7 @@
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 Text('K',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(width: 5.0)).addToStart(SizedBox(width: 5.0)).addToEnd(SizedBox(width: 5.0)),
             ),

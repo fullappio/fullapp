@@ -340,7 +340,7 @@ fn span_style(g: &Gen, sp: &WidgetProps) -> String {
     if sp.underline() {
         extra.push("decoration: TextDecoration.underline".into());
     }
-    if extra.is_empty() { style(g.names, sp.style()) } else { format!("{}.override({})", style(g.names, sp.style()), extra.join(", ")) }
+    if extra.is_empty() { style(sp.style()) } else { format!("{}.override({})", style(sp.style()), extra.join(", ")) }
 }
 
 /// A span written at `ind` (textSpanCodeBuild 0x46e2b4): a TextSpan, tappable with On Tap actions (a
@@ -406,7 +406,7 @@ fn rich_style(g: &Gen, p: &WidgetProps) -> String {
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
         extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));
     }
-    let base = style(g.names, if p.style().is_empty() { "Body Medium" } else { p.style() });
+    let base = style(if p.style().is_empty() { "Body Medium" } else { p.style() });
     if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
 }
 
@@ -538,18 +538,18 @@ mod tests {
                 children: [
                   TextSpan(
                     text: 'Hi ',
-                    style: AppTheme.of(context).bodyLarge.override(color: Color(0xFFFF5722), fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),
+                    style: context.appTextStyles.bodyLarge.override(color: Color(0xFFFF5722), fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),
                   ),
                   TextSpan(
                     text: 'there',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondary),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.secondary),
                     mouseCursor: SystemMouseCursors.click,
                     recognizer: TapGestureRecognizer()..onTap = () async {
                       context.safePop();
                     },
                   ),
                 ],
-                style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primary, fontSize: 20.0, fontFamily: 'Inter'),
+                style: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontSize: 20.0, fontFamily: 'Inter'),
               ),
               textAlign: TextAlign.center,
               maxLines: 3,
@@ -594,7 +594,7 @@ mod tests {
         p.pages[0].root.children.push(rich);
         let heading = p.theme.heading_font.clone();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let style = format!("style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primary, fontSize: (AppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
+        let style = format!("style: context.appTextStyles.bodyMedium.override(color: context.appColors.primary, fontSize: (AppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
         assert!(code.contains(&style), "{code}");
         assert!(code.contains("maxLines: (AppState().lines).toInt(),"), "{code}");
     }

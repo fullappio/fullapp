@@ -409,7 +409,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
         // The Color Picker generator (pool 0x6b948…0x6b9b8): showFFColorPicker with the theme's colours.
         "color_picker" => {
             let initial = crate::custom::value_dart(c.get("initial"), &param("initial", "Color", false), p);
-            vec![format!("final {out} = await showFFColorPicker(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: {theme}.of(context).primaryText, secondaryTextColor: {theme}.of(context).secondaryText, backgroundColor: {theme}.of(context).secondaryBackground, primaryButtonBackgroundColor: {theme}.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);", theme = g.names.theme)]
+            vec![format!("final {out} = await showFFColorPicker(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: {primary_text}, secondaryTextColor: {secondary_text}, backgroundColor: {background}, primaryButtonBackgroundColor: {primary}, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);", primary_text = crate::codegen::theme_color("primaryText"), secondary_text = crate::codegen::theme_color("secondaryText"), background = crate::codegen::theme_color("secondaryBackground"), primary = crate::codegen::theme_color("primary"))]
         }
         // Start Walkthrough (pool 0x69ce8…0x69d18): createPageWalkthrough, then show; Next and Skip on its controller.
         "walkthrough" => {

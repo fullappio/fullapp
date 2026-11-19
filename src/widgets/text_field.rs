@@ -321,7 +321,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
     }
     // Custom Label / Hint / Error Style (right/textfield).
-    let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style(g.names, "Label Medium") };
+    let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style("Label Medium") };
     // Input Decoration Properties (right/textfield): border type, the enabled, focused and error borders, filled,
     // hover colour, content padding, dense.
     let width = g.number(p, "border_width", p.border_width());
@@ -331,7 +331,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
         _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
     };
-    let focus = if tf.focus_border_color == ColorRef::None { g.names.apply("«theme».of(context).primary") } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
+    let focus = if tf.focus_border_color == ColorRef::None { crate::codegen::theme_color("primary") } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
     call.arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", p.label()))
         .arg("labelStyle", label_style)
@@ -465,7 +465,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.text_field().border_type.as_str(), n.props.text_field().not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            TextFormField(\n              initialValue: (_values['{id}'] ?? 'Ada').toString(),\n              focusNode: _focus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              obscureText: !(_values['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _values['{id}_visibility'] = !(_values['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_values['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: AppTheme.of(context).labelMedium.override(fontSize: 12.0, color: AppTheme.of(context).primary),\n                hintStyle: AppTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
+        let expected = format!("            TextFormField(\n              initialValue: (_values['{id}'] ?? 'Ada').toString(),\n              focusNode: _focus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              obscureText: !(_values['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _values['{id}_visibility'] = !(_values['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_values['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: context.appTextStyles.labelMedium.override(fontSize: 12.0, color: context.appColors.primary),\n                hintStyle: context.appTextStyles.bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderType"], &view["props"]["contentPadding"], &view["props"]["labelFontSize"], &view["props"]["filled"]), (&json!("underline"), &json!([8.0, 4.0, 8.0, 4.0]), &json!(12), &json!(false)));
@@ -504,11 +504,11 @@ mod tests {
         }
         p.pages[0].root.children = vec![radio, group, field];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for expected in ["selectedTextStyle: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble(), color: AppTheme.of(context).primaryText)",
-            "uncheckedTextStyle: AppTheme.of(context).bodyMedium.override(fontSize: (AppState().value).toDouble())",
-            "labelStyle: AppTheme.of(context).labelMedium.override(fontSize: (AppState().value).toDouble())",
-            "hintStyle: AppTheme.of(context).labelMedium.override(fontSize: (AppState().value).toDouble())",
-            "errorStyle: AppTheme.of(context).bodySmall.override(fontSize: (AppState().value).toDouble(), color: AppTheme.of(context).error)"] {
+        for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble(), color: context.appColors.primaryText)",
+            "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (AppState().value).toDouble())",
+            "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble())",
+            "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (AppState().value).toDouble())",
+            "errorStyle: context.appTextStyles.bodySmall.override(fontSize: (AppState().value).toDouble(), color: context.appColors.error)"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }

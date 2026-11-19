@@ -440,7 +440,7 @@ mod tests {
             "onPageChanged: (_) => safeSetState(() {}),", "scrollDirection: Axis.vertical,", "physics: const NeverScrollableScrollPhysics(),", "KeepAliveWidgetWrapper(",
             "Align(alignment: AlignmentDirectional(-1.0, -1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), child:", "axisDirection: Axis.vertical,",
             "effect: smooth_page_indicator.ExpandingDotsEffect(", "expansionFactor: 3.0,", "spacing: 4.5,", "radius: 2.0,", "dotWidth: 12.0,", "dotHeight: 6.0,",
-            "dotColor: Color(0xFF123456),", "activeDotColor: AppTheme.of(context).secondary,", "paintStyle: PaintingStyle.stroke,"] {
+            "dotColor: Color(0xFF123456),", "activeDotColor: context.appColors.secondary,", "paintStyle: PaintingStyle.stroke,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         // The agent reads back what it wrote; the stored settings aren't shown again.

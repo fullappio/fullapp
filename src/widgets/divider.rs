@@ -281,8 +281,8 @@ mod tests {
         }
         assert_eq!(p.pages[0].root.find(vid).unwrap().props.spec.get("line_style").map(String::as_str), Some("Dash Dotted"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("StyledDivider(thickness: 2.0, color: AppTheme.of(context).alternate, lineStyle: DividerLineStyle.dashed),"), "{code}");
-        assert!(code.contains("child: StyledVerticalDivider(thickness: 2.0, color: AppTheme.of(context).alternate, lineStyle: DividerLineStyle.dashdotted)),"), "{code}");
+        assert!(code.contains("StyledDivider(thickness: 2.0, color: context.appColors.alternate, lineStyle: DividerLineStyle.dashed),"), "{code}");
+        assert!(code.contains("child: StyledVerticalDivider(thickness: 2.0, color: context.appColors.alternate, lineStyle: DividerLineStyle.dashdotted)),"), "{code}");
         assert!(code.contains("import 'package:styled_divider/styled_divider.dart';"), "{code}");
         assert!(crate::codegen::pubspec(&p).text.contains("  styled_divider: 1.0.6\n"));
         let mut stored = serde_json::Map::new();

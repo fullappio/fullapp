@@ -82,6 +82,10 @@ fn standard_theme(project: &Project, t: &mut String) {
 /// (`final theme = AppTheme.of(context); theme.primaryText`, `bodyMediumFamily`: VocoStar's custom widgets): the
 /// project's colours and styles by their names, read from the theme extensions. Added to the theme file by
 /// `standard::finish` only when some code uses it.
+/// The getters of `BuildContext` that read the project's colours and text styles (`context.appColors.primary`).
+pub(crate) const COLORS_GETTER: &str = "appColors";
+pub(crate) const STYLES_GETTER: &str = "appTextStyles";
+
 pub(crate) fn standard_theme_by_name(project: &Project) -> String {
     let th = &project.theme;
     let n = &Names::STANDARD;

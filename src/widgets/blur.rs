@@ -175,7 +175,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let expected = "            ClipRRect(borderRadius: BorderRadius.circular(6.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 2.0),
-              child: Container(color: AppTheme.of(context).primary,
+              child: Container(color: context.appColors.primary,
                 child:
                   [
                     Text('Behind',

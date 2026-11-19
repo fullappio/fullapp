@@ -60,11 +60,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -84,10 +84,10 @@ class _HomePageState extends State<HomePage> {
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -99,10 +99,10 @@ class _HomePageState extends State<HomePage> {
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -114,10 +114,10 @@ class _HomePageState extends State<HomePage> {
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -130,10 +130,10 @@ class _HomePageState extends State<HomePage> {
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -148,10 +148,10 @@ class _HomePageState extends State<HomePage> {
                 physics: const BouncingScrollPhysics(),
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -163,10 +163,10 @@ class _HomePageState extends State<HomePage> {
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               
@@ -183,10 +183,10 @@ primary: false,
                 primary: AppState().flag,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -198,10 +198,10 @@ primary: false,
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -218,7 +218,7 @@ primary: false,
                     final item = items9709[itemIndex];
                     return [
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ].first;
                   });
@@ -233,10 +233,10 @@ primary: false,
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               ),
@@ -250,14 +250,14 @@ primary: false,
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
               loadingColor: Color(0xFFFFFFFF),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             Expanded(flex: 1, child:
               BackendQuery(requestKey: queryRequestKey('9711:Collection:', <String, dynamic>{'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
@@ -276,7 +276,7 @@ primary: false,
                       final item = items9711[itemIndex];
                       return [
                         Text('Hello World',
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                         ),
                       ].first;
                     });
@@ -291,10 +291,10 @@ primary: false,
                 shrinkWrap: true,
                 children: <Widget>[
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                   Text('Hello World',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
               
@@ -306,10 +306,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
@@ -320,10 +320,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 6.0, crossAxisSpacing: 4.5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(0, 8.0, 0, 2.5), itemCount: children.length, itemBuilder: (context,index) => children[index]);
@@ -334,10 +334,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, 0.0, 0, 12.0), itemCount: children.length, itemBuilder: (context,index) => children[index]);
@@ -353,7 +353,7 @@ cacheExtent: 100.0,
                       final item = items9754[itemIndex];
                       return [
                         Text('Hello World',
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                         ),
                       ].first;
                     });
@@ -366,10 +366,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: (AppState().count).toInt(), mainAxisSpacing: (AppState().value).toDouble(), crossAxisSpacing: (AppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (AppState().value).toDouble(), 0, (AppState().value).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index]);
@@ -380,10 +380,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
@@ -394,10 +394,10 @@ cacheExtent: 100.0,
                 final children =
                   [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ];
                 return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index],

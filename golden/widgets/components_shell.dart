@@ -49,13 +49,13 @@ class _ShellState extends State<Shell> {
             onPressed: () async {
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.of(context).primary,
+              backgroundColor: context.appColors.primary,
               foregroundColor: Color(0xFFFFFFFF),
               elevation: 0.0,
               padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             ),
-            child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+            child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
           )), onBuy: null),
         Container(width: 220.0, height: 100.0, child:
           custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: 'Shell', stars: 0, ratio: 0.0, enabled: false, note: null, labels: [],

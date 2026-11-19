@@ -156,7 +156,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.max(), n.props.form().interactive, n.props.form().vertical), (7.0, false, true));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_values['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: AppTheme.of(context).alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
+        let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_values['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: context.appColors.alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "direction": "diagonal" }) }).is_err());
     }

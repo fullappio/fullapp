@@ -63,11 +63,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -85,7 +85,7 @@ class _HomePageState extends State<HomePage> {
               animationMode: (_shaderAnimRunning['9001'] ?? false) ? ShaderAnimationMode.continuous : ShaderAnimationMode.implicit,
               child:
                 Text('Shaded',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             RippleShaderWrap(
@@ -94,11 +94,11 @@ class _HomePageState extends State<HomePage> {
               child: Container(),
             ),
             BurnShaderWrap(
-              params: ShaderParams(values: {'angle': 2.75, 'scale': 0.0, 'offset': 0.0, 'noiseScale': 8.85, 'edgeWidth': 0.18, 'glowIntensity': 3.56, 'speed': 0.3}, colors: {'fireColor': AppTheme.of(context).primary}),
+              params: ShaderParams(values: {'angle': 2.75, 'scale': 0.0, 'offset': 0.0, 'noiseScale': 8.85, 'edgeWidth': 0.18, 'glowIntensity': 3.56, 'speed': 0.3}, colors: {'fireColor': context.appColors.primary}),
               animationMode: ShaderAnimationMode.continuous,
               child:
                 Text('Burnt',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             ClickableRippleShaderWrap(
@@ -156,7 +156,7 @@ class _HomePageState extends State<HomePage> {
               cache: true,
               child:
                 Text('Glowing',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             ShaderWrap(
@@ -298,26 +298,26 @@ class _HomePageState extends State<HomePage> {
                 safeSetState(() => _shaderAnimRunning['9001'] = true);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 safeSetState(() => _shaderAnimRunning['9021'] = false);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
@@ -327,13 +327,13 @@ class _HomePageState extends State<HomePage> {
                 });
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
           ],
         ),

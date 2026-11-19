@@ -191,7 +191,7 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
     };
     Call::new("ListTile").one_line()
         .arg_call("leading", Call::new("CircleAvatar").arg_call("child", initial))
-        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style(g.names, "Title Medium")))
+        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style("Title Medium")))
         .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", p.label())))
         .arg("trailing", time_code(g, p))
         .arg("tileColor", g.bound_color(p, "fill", p.fill()))
@@ -358,7 +358,7 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
     let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
     let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
-    let title = style::dart_span(cx, &style(&crate::codegen::Names::STANDARD, "Title Medium"), name, style::BODY_LARGE);
+    let title = style::dart_span(cx, &style("Title Medium"), name, style::BODY_LARGE);
     let title = reserved::span_text(cx, title, TextAlign::Start, None);
     let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
     let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);
@@ -418,7 +418,7 @@ mod tests {
         set(&mut p, preview_id, json!({ "title": "Ada", "subtitle": "It's late", "tileColor": "Primary", "time": "9:41" })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FullChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 420.0),") && code.contains("FullChat(ai: true, hintText: 'Ask', bubbleColor: Colors.transparent, height: 250.0),"), "{code}");
-        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: AppTheme.of(context).titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: AppTheme.of(context).primary),"), "{code}");
+        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: context.appTextStyles.titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: context.appColors.primary),"), "{code}");
         let root = &p.pages[0].root;
         let (chat, genui) = (root.find(chat_id).unwrap(), root.find(genui_id).unwrap());
         assert_eq!((chat.props.hint().as_str(), chat.props.fill()), ("Say hi", &crate::model::ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
@@ -447,7 +447,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("FullEmbed"), "{code}");
         assert!(code.contains("FullChat(hintText: AppState().prompt, bubbleColor: AppState().tint, height: 420.0),"), "{code}");
-        assert!(code.contains("FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: AppTheme.of(context).primary, height: 420.0),"), "{code}");
+        assert!(code.contains("FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("import 'app_theme.dart';\n") && widgets.contains("class FullChat extends StatefulWidget"), "{widgets}");
         assert!(widgets.contains("InputDecoration.collapsed(hintText: widget.hintText") && widgets.contains("color: mine ? bubble : theme.secondaryBackground"), "{widgets}");

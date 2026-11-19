@@ -14,7 +14,7 @@ pub fn focus_border_props(n: &Names, f: &crate::inspector::FocusBorder) -> Vec<S
 /// generateFocusBorderProps with its borderPropName / radiusPropName / paddingPropName.
 pub fn focus_border_props_named(n: &Names, f: &crate::inspector::FocusBorder, border: &str, radius: &str, padding: &str) -> Vec<String> {
     let mut side = Vec::new();
-    if f.color != ColorRef::None { side.push(format!("color: {}", color(n, &f.color))); }
+    if f.color != ColorRef::None { side.push(format!("color: {}", color(&f.color))); }
     if let Some(w) = f.width { side.push(format!("width: {}", crate::shaders::dart_double(w as f64))); }
     let mut out = Vec::new();
     if f.style.styled() {
@@ -130,7 +130,7 @@ impl<'a> Gen<'a> {
     }
 
     pub(crate) fn bound_color(&self, p: &WidgetProps, key: &str, value: &ColorRef) -> String {
-        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(self.names, value))
+        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(value))
     }
 
     pub(crate) fn number<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> crate::bindings::Number<T> {

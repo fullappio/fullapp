@@ -165,13 +165,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showNavigation", g.spec_on(p, k, "nav"))
         .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
         .arg("bookedDates", booked)
-        .arg("titleStyle", style(g.names, &ws::text(p, k, "title_style")))
-        .arg("dayOfWeekStyle", style(g.names, &ws::text(p, k, "dow_style")))
-        .arg("dateStyle", style(g.names, &ws::text(p, k, "date_style")))
-        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(g.names, &ws::text(p, k, "selected_style"))))
-        .arg("todayDateStyle", style(g.names, &ws::text(p, k, "today_style")))
-        .arg("bookedDateStyle", style(g.names, &ws::text(p, k, "booked_style")))
-        .arg("inactiveDateStyle", style(g.names, &ws::text(p, k, "inactive_style")));
+        .arg("titleStyle", style(&ws::text(p, k, "title_style")))
+        .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
+        .arg("dateStyle", style(&ws::text(p, k, "date_style")))
+        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))))
+        .arg("todayDateStyle", style(&ws::text(p, k, "today_style")))
+        .arg("bookedDateStyle", style(&ws::text(p, k, "booked_style")))
+        .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
     if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
     if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
     // Initial Date, or its variable (⚙): a date as it is, another value read as text.
@@ -342,7 +342,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let tint = color.unwrap_or(0xFF21_96F3);
     // `Icon(color: iconColor)`, else the IconButton's foreground (`_IconButtonDefaultsM3`: onSurfaceVariant).
     let icon_color = spec_color(cx, "icon_color").unwrap_or(crate::layout::forms::ON_SURFACE_VARIANT);
-    let text_style = |key: &str| style(&crate::codegen::Names::STANDARD, &ws::text(p, k, key));
+    let text_style = |key: &str| style(&ws::text(p, k, key));
     let selected_style = format!("{}.override(color: Colors.white)", text_style("selected_style"));
     let booked: Vec<i64> = ws::text(p, k, "booked").split(['\n', ',']).filter_map(parse_date).collect();
     // The focused day: the Initial Date (else today), then the last day picked (`_tap`: `focused = d`).
@@ -545,10 +545,10 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullCalendar(rangeSelection: true, weekView: true, startOnMonday: true, rowHeight: 48.0, showHeader: false, monthsShown: 2, \
             cellRadius: 4.5, showOutsideDays: false, fixedWeeks: true, showNavigation: false, showWeekNumbers: true, bookedDates: [DateTime.parse('2026-11-20'), \
-            DateTime.parse('2026-11-21')], titleStyle: AppTheme.of(context).headlineSmall, dayOfWeekStyle: AppTheme.of(context).labelMedium, \
-            dateStyle: AppTheme.of(context).bodyMedium, selectedDateStyle: AppTheme.of(context).titleLarge.override(color: Colors.white), \
-            todayDateStyle: AppTheme.of(context).bodyMedium, bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: \
-            AppTheme.of(context).bodyMedium, color: Color(0xFF123456), iconColor: AppTheme.of(context).tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
+            DateTime.parse('2026-11-21')], titleStyle: context.appTextStyles.headlineSmall, dayOfWeekStyle: context.appTextStyles.labelMedium, \
+            dateStyle: context.appTextStyles.bodyMedium, selectedDateStyle: context.appTextStyles.titleLarge.override(color: Colors.white), \
+            todayDateStyle: context.appTextStyles.bodyMedium, bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: \
+            context.appTextStyles.bodyMedium, color: Color(0xFF123456), iconColor: context.appColors.tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
             classic: true, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["rangeSelection"], &view["props"]["showHeader"], &view["props"]["calendarColor"]), (&json!(true), &json!(false), &json!("#123456")));
@@ -558,10 +558,10 @@ mod tests {
             "showNavigation": null, "bookedDates": null, "titleStyle": null, "selectedDateStyle": null })).unwrap();
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, \
             showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], \
-            titleStyle: AppTheme.of(context).titleMedium, dayOfWeekStyle: AppTheme.of(context).labelMedium, dateStyle: AppTheme.of(context).bodyMedium, \
-            selectedDateStyle: AppTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: AppTheme.of(context).bodyMedium, \
-            bookedDateStyle: AppTheme.of(context).bodyMedium, inactiveDateStyle: AppTheme.of(context).bodyMedium, color: AppTheme.of(context).primary, \
-            iconColor: AppTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")));
+            titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, \
+            selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, \
+            bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, \
+            iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")));
         set(&mut p, json!({ "rangeSelection": "Sometimes" })).unwrap();
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));

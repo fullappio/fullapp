@@ -334,7 +334,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile().title.style.as_str(), n.props.radius(), n.children[0].props.text().as_str()), ("Headline Small", 12.0, "Archive"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = "            Slidable(\n              endActionPane: ActionPane(\n                motion: const ScrollMotion(),\n                extentRatio: 0.25,\n                children: [\n                  SlidableAction(\n                    label: 'Archive',\n                    backgroundColor: AppTheme.of(context).primary,\n                    onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },\n                  ),\n                ],\n              ),\n              child: Material(\n                color: Colors.transparent,\n                child: ListTile(\n                  title: Text('Inbox', style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText)),\n                  leading: Icon(Icons.home),\n                  trailing: Icon(Icons.arrow_forward_ios, color: AppTheme.of(context).secondaryText, size: 24.0),\n                  tileColor: Color(0xFF123456),\n                  dense: true,\n                  contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n                ),\n              ),\n            ),\n";
+        let expected = "            Slidable(\n              endActionPane: ActionPane(\n                motion: const ScrollMotion(),\n                extentRatio: 0.25,\n                children: [\n                  SlidableAction(\n                    label: 'Archive',\n                    backgroundColor: context.appColors.primary,\n                    onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },\n                  ),\n                ],\n              ),\n              child: Material(\n                color: Colors.transparent,\n                child: ListTile(\n                  title: Text('Inbox', style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText)),\n                  leading: Icon(Icons.home),\n                  trailing: Icon(Icons.arrow_forward_ios, color: context.appColors.secondaryText, size: 24.0),\n                  tileColor: Color(0xFF123456),\n                  dense: true,\n                  contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n                ),\n              ),\n            ),\n";
         assert!(code.contains(expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((view["props"]["titleStyle"]["themeStyle"].clone(), view["props"]["tileColor"].clone()), (json!("Headline Small"), json!("#123456")));
@@ -454,10 +454,10 @@ mod tests {
         // The export shows what the old one did: the theme styles, no leading icon, the hidden settings left out.
         crate::extra::upgrade_slidable_tiles(&mut p);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["title: Text('Inbox', style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText)),",
-            "subtitle: Text('Two new', style: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).secondaryText)),",
-            "title: Text('Made slidable', style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText)),",
-            "trailing: Icon(Icons.arrow_forward_ios, color: AppTheme.of(context).secondaryText, size: 24.0),"] {
+        for line in ["title: Text('Inbox', style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText)),",
+            "subtitle: Text('Two new', style: context.appTextStyles.bodySmall.override(color: context.appColors.secondaryText)),",
+            "title: Text('Made slidable', style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText)),",
+            "trailing: Icon(Icons.arrow_forward_ios, color: context.appColors.secondaryText, size: 24.0),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         assert_eq!(code.matches("leading: ").count(), 1, "only the ListTile's\n{code}");

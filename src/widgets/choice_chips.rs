@@ -236,19 +236,19 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let [_, ki, ks, ke, kb, kw] = chip_keys(selected);
         let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
         let mut parts = vec![format!("backgroundColor: {bg}")];
-        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(g.names, &l.icon_color))) { parts.push(format!("iconColor: {v}")); }
+        if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(&l.icon_color))) { parts.push(format!("iconColor: {v}")); }
         if let Some(v) = bound(ks).or_else(|| l.icon_size.map(|s| format!("{s:.1}"))) { parts.push(format!("iconSize: {v}")); }
         parts.push(format!("elevation: {}", bound(ke).unwrap_or_else(|| format!("{:.1}", l.elevation))));
-        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(g.names, &l.border_color))) { parts.push(format!("borderColor: {v}")); }
+        if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
         if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
         parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
         parts.push(format!("labelPadding: {}", edge(&l.padding)));
         // The label's text look (Selected / Unselected Text Style).
-        parts.push(format!("textStyle: {}", text_look_style(g.names, &l.text)));
+        parts.push(format!("textStyle: {}", text_look_style(&l.text)));
         format!("{}({})", g.names.chip_style, parts.join(", "))
     };
     let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
-    let unselected_color = if c.unselected.color == ColorRef::None { g.names.apply("«theme».of(context).secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
+    let unselected_color = if c.unselected.color == ColorRef::None { crate::codegen::theme_color("secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
     let unselected = look(&c.unselected, unselected_color, false);
     let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
@@ -308,7 +308,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.chips().alignment.as_str(), n.props.chips().row_spacing, n.props.spec.get("option_icons").map(String::as_str)), ("Space Between", None, Some("today\n")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullChoiceChips(options: [FullChipData('Day', Icons.today), FullChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: FullChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: AppTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: AppTheme.of(context).alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).secondaryText))),\n");
+        let expected = format!("            FullChoiceChips(options: [FullChipData('Day', Icons.today), FullChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: FullChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["alignment"], &view["props"]["optionIcons"], &view["props"]["rowSpacing"]), (&json!("spaceBetween"), &json!(["today", ""]), &json!(null)));

@@ -135,7 +135,7 @@ mod tests {
         // One radius and a theme colour; no colour at all is transparent.
         set(&mut p, json!({ "fillColor": "Primary", "borderRadius": 12 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("color: AppTheme.of(context).primary,\n              elevation: 4.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n"), "{code}");
+        assert!(code.contains("color: context.appColors.primary,\n              elevation: 4.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n"), "{code}");
         set(&mut p, json!({ "fillColor": null })).unwrap();
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("color: Colors.transparent,\n"));
         let e = set(&mut p, json!({ "elevation": "high" })).unwrap_err();

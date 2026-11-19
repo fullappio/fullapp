@@ -43,7 +43,7 @@ class _EmptyBadgeState extends State<EmptyBadge> {
       width: 24.0,
       height: 100.0,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).secondaryBackground,
+        color: context.appColors.secondaryBackground,
       ),
     );
   }

@@ -124,7 +124,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let from_string = p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String));
     let glyph = crate::bindings::dart_value(g.project, p, "icon").filter(|_| !from_string).or_else(|| chosen.map(|c| g.bound_icon(p, "icon", &c)));
     let icon_arg = match glyph {
-        Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Info"))),
+        Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Info"))),
             g.number(p, "icon_size", ws::num(p, k, "icon_size"))),
         None => "null".into(),
     };
@@ -260,9 +260,9 @@ mod tests {
             "iconPadding": [4, 0, 8, 0] })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: '', androidGoogleMapsApiKey: '', webGoogleMapsApiKey: '', onSelect: (place) async {{ \
-            safeSetState(() => _values['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: AppTheme.of(context).primary, size: 20.0), \
-            buttonOptions: FullButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: AppTheme.of(context).secondary, \
-            textStyle: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
+            safeSetState(() => _values['{id}'] = place); }}, defaultText: 'Where?', icon: Icon(Icons.map, color: context.appColors.primary, size: 20.0), \
+            buttonOptions: FullButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: context.appColors.secondary, \
+            textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
             width: 2.0), borderRadius: BorderRadius.circular(12.0), iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 8.0, 0.0), maxLines: 1)),")), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["buttonWidth"], &view["props"]["buttonIcon"]), (&json!("50%"), &json!("map")));
@@ -271,9 +271,9 @@ mod tests {
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("defaultText: 'Where?', icon: null, buttonOptions:"));
         set(&mut p, json!({ "buttonWidth": null, "buttonHeight": null, "fillColor": null, "buttonElevation": null, "borderColor": null, "borderWidth": null, "borderRadius": null,
             "maxLines": null, "buttonIcon": null, "iconSize": null, "iconColor": null, "iconPadding": null })).unwrap();
-        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("icon: Icon(Icons.place, color: AppTheme.of(context).info, size: 16.0), buttonOptions: \
-            FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, textStyle: AppTheme.of(context).bodyMedium.override(color: \
-            AppTheme.of(context).info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), \
+        assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("icon: Icon(Icons.place, color: context.appColors.info, size: 16.0), buttonOptions: \
+            FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, textStyle: context.appTextStyles.bodyMedium.override(color: \
+            context.appColors.info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), \
             iconPadding: EdgeInsets.all(0.0))),"));
         let e = set(&mut p, json!({ "iconPadding": "wide" })).unwrap_err();
         assert!(e.contains("\"iconPadding\" can't be \"wide\""), "{e}");
@@ -300,7 +300,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FullPlacePicker(iOSGoogleMapsApiKey: 'ios-key', androidGoogleMapsApiKey: 'android-key', webGoogleMapsApiKey: 'web-\\'key', \
             onSelect: (place) async {{ safeSetState(() => _values['{id}'] = place); }}, defaultText: 'Select Location', icon: Icon(Icons.place, color: \
-            AppTheme.of(context).info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: AppTheme.of(context).primary, ")), "{code}");
+            context.appColors.info, size: 16.0), buttonOptions: FullButtonOptions(width: 200.0, height: 40.0, color: context.appColors.primary, ")), "{code}");
         assert!(!code.contains("onPressed: () async {}"), "{code}");
         // The place is the widget's value: a GooglePlace read from `_values`.
         assert_eq!(crate::variable_sources::value_type(Kind::PlacePicker), Some(crate::model::VarType::GooglePlace));
@@ -344,7 +344,7 @@ mod tests {
         picker.props.button_mut().strikethrough = true;
         p.pages[0].root.children.push(picker);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("textStyle: AppTheme.of(context).titleSmall.override(color: AppTheme.of(context).info), elevation:"), "{code}");
+        assert!(code.contains("textStyle: context.appTextStyles.titleSmall.override(color: context.appColors.info), elevation:"), "{code}");
         assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::PlacePicker).unwrap();
         let props = schema["props"].as_object().unwrap();

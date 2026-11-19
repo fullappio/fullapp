@@ -132,10 +132,10 @@ fn tab_bar_exports_like_the_original_generator() {
     // TabBarCodeGen.internalGenerateCode 0x47ab14 and TabCodeGen 0x47a544.
     assert!(source.contains("DefaultTabController(\n") && source.contains("length: 3,") && source.contains("initialIndex: 0,"));
     assert!(source.contains("alignment: Alignment(0.0, 0),") && source.contains("child: TabBar(\n"));
-    assert!(source.contains("labelColor: AppTheme.of(context).primaryText,"));
-    assert!(source.contains("unselectedLabelColor: AppTheme.of(context).secondaryText,"));
-    assert!(source.contains("labelStyle: AppTheme.of(context).titleMedium,") && source.contains("unselectedLabelStyle: AppTheme.of(context).titleMedium,"));
-    assert!(source.contains("indicatorColor: AppTheme.of(context).primary,") && !source.contains("indicatorWeight"));
+    assert!(source.contains("labelColor: context.appColors.primaryText,"));
+    assert!(source.contains("unselectedLabelColor: context.appColors.secondaryText,"));
+    assert!(source.contains("labelStyle: context.appTextStyles.titleMedium,") && source.contains("unselectedLabelStyle: context.appTextStyles.titleMedium,"));
+    assert!(source.contains("indicatorColor: context.appColors.primary,") && !source.contains("indicatorWeight"));
     assert!(source.contains("text: 'Tab 1',") && source.contains("icon: Icon(Icons.home, size: 24.0),"));
     assert!(source.contains("mainAxisAlignment: MainAxisAlignment.center,") && source.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 8.0, 0.0), child: Icon(Icons.star, size: 24.0)),") && source.contains("Tab(text: 'Tab 2',),"));
     assert!(source.contains("onTap: (i) async {") && source.contains("][i]();"));
@@ -150,7 +150,7 @@ fn tab_bar_exports_like_the_original_generator() {
     project.pages[0].root.children = vec![bar];
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("import '/core/widgets/full_button_tab_bar.dart';") && source.contains("child: FullButtonTabBar(") && source.contains("useToggleButtonStyle: true,"));
-    assert!(source.contains("backgroundColor: AppTheme.of(context).accent1,") && source.contains("unselectedBorderColor: AppTheme.of(context).alternate,"));
+    assert!(source.contains("backgroundColor: context.appColors.accent1,") && source.contains("unselectedBorderColor: context.appColors.alternate,"));
     assert!(source.contains("borderWidth: 2.0,") && source.contains("borderRadius: 8.0,") && source.contains("physics: const NeverScrollableScrollPhysics(),"));
     assert!(source.contains("initialIndex: 2,"));
     assert!(source.find("child: TabBarView(").unwrap() < source.find("child: FullButtonTabBar(").unwrap());
@@ -240,8 +240,8 @@ fn data_table_exports_its_headers_and_cells() {
     assert!(source.contains("onSort: onSortChanged,") && source.contains("fixedWidth: 120.0,"));
     assert!(source.contains("dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(") && source.contains("'Edit Column 3'") && source.contains("bodyMedium"));
     assert!(source.contains("].map((c) => DataCell(c)).toList(),"));
-    assert!(source.contains("color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),"));
-    assert!(source.contains("headingRowColor: AppTheme.of(context).primary,") && source.contains("selectable: true,"));
+    assert!(source.contains("color: WidgetStateProperty.all(index % 2 == 0 ? context.appColors.secondaryBackground : context.appColors.primaryBackground,),"));
+    assert!(source.contains("headingRowColor: context.appColors.primary,") && source.contains("selectable: true,"));
     assert!(source.contains("import '/core/widgets/full_data_table.dart';") && source.contains("FullDataTableController<dynamic>> _dataTableControllers = {};"));
     assert!(balanced(&source));
     assert!(all_files(&project).iter().any(|f| f.path == "lib/core/widgets/full_data_table.dart"));
@@ -390,7 +390,7 @@ fn gradient_and_auto_size_text_follow_the_original() {
     *radius.props.text_gradient_mut() = Some(crate::model::TextGradient { radial: true, radius: 1.25, ..Default::default() });
     project.pages[0].root.children = vec![gradient, radial, auto, radius];
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("GradientText('") && source.contains("colors: [AppTheme.of(context).primary,AppTheme.of(context).secondary],"), "{source}");
+    assert!(source.contains("GradientText('") && source.contains("colors: [context.appColors.primary,context.appColors.secondary],"), "{source}");
     assert!(source.contains("gradientDirection: GradientDirection.ltr,") && source.contains("gradientType: GradientType.linear,") && !source.contains("maxLines: 2,"));
     assert!(source.contains("gradientType: GradientType.radial,") && source.contains("radius: 0.5,") && source.contains("radius: 1.25,"));
     assert!(source.contains("AutoSizeText('") && source.contains("minFontSize: 10.0,") && !source.contains("AnimatedDefaultTextStyle("));
@@ -452,7 +452,7 @@ fn radio_focus_border_follows_the_original() {
     radio.inspector.focus_border = Some(focus);
     project.pages[0].root.children = vec![radio.clone()];
     let source = widgets_page_file(&project, &project.pages[0]).text;
-    assert!(source.contains("focusBorder: Border.all(color: AppTheme.of(context).primary, width: 2.0), focusBorderRadius: BorderRadius.circular(0.0), focusBorderPadding: EdgeInsets.all(4.0), showBorderAroundRadioButtonAndText: false,"), "{source}");
+    assert!(source.contains("focusBorder: Border.all(color: context.appColors.primary, width: 2.0), focusBorderRadius: BorderRadius.circular(0.0), focusBorderPadding: EdgeInsets.all(4.0), showBorderAroundRadioButtonAndText: false,"), "{source}");
     assert!(!source.contains("FullFocusIndicator("));
     radio.inspector.focus_border.as_mut().unwrap().border_text = true;
     project.pages[0].root.children = vec![radio];
@@ -586,12 +586,12 @@ fn slidable_list_tile_follows_the_original() {
     project.pages[0].root.children.push(tile.clone());
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Slidable(\n") && source.contains("motion: const ScrollMotion(),") && source.contains("extentRatio: 0.25,"));
-    assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: AppTheme.of(context).error,") && source.contains("icon: Icons.delete_outline_rounded,"));
+    assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: context.appColors.error,") && source.contains("icon: Icons.delete_outline_rounded,"));
     assert!(source.contains("onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },"));
-    assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),"));
-    assert!(source.contains("subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),") && balanced(&source));
+    assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),"));
+    assert!(source.contains("subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),") && balanced(&source));
     // The ListTile's own arguments (round19/code/ListTile.dart).
-    assert!(source.contains("tileColor: AppTheme.of(context).secondaryBackground,") && source.contains("dense: false,") && source.contains("contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),"));
+    assert!(source.contains("tileColor: context.appColors.secondaryBackground,") && source.contains("dense: false,") && source.contains("contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),"));
     let mut two = tile.clone();
     two.children.push(Node::new(Kind::SlidableActionWidget).on_tap(Action::NavigateBack));
     project.pages[0].root.children = vec![two];
@@ -699,7 +699,7 @@ fn page_view_exports_like_the_original_generator() {
     assert!(source.contains(&format!("controller: _pageControllers['{}'] ??= PageController(initialPage: 0),", view.id)));
     assert!(source.contains("scrollDirection: Axis.horizontal,") && source.contains("onPageChanged: (_) => safeSetState(() {}),"));
     assert!(source.contains("smooth_page_indicator.SmoothPageIndicator(") && source.contains("count: 3,") && source.contains("smooth_page_indicator.ExpandingDotsEffect("));
-    assert!(source.contains("dotColor: AppTheme.of(context).accent1,") && source.contains("activeDotColor: AppTheme.of(context).primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
+    assert!(source.contains("dotColor: context.appColors.accent1,") && source.contains("activeDotColor: context.appColors.primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
     assert!(balanced(&source));
     let mut swiping = view.clone();
     swiping.props.page_view_mut().allow_swipe = false;

@@ -372,18 +372,18 @@ fn button_style(g: &Gen, n: &Node, text_color: &str) -> Call {
     let style = Call::new("ElevatedButton.styleFrom")
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
         .arg("foregroundColor", text_color)
-        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledBackgroundColor", || color(g.names, &b.disabled_color))
-        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledForegroundColor", || color(g.names, &b.disabled_text_color))
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledBackgroundColor", || color(&b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledForegroundColor", || color(&b.disabled_text_color))
         .arg("elevation", elevation.clone())
         .arg("padding", edge(&p.padding))
         .arg("shape", shape);
     if !b.hover_style { return style; }
     let hovered = |on: String, off: String| format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? {on} : {off})");
     let hover = Call::new(&format!("{}.copyWith", style.flat()))
-        .arg_if(b.hover_color != ColorRef::None, "overlayColor", || format!("WidgetStatePropertyAll({})", color(g.names, &b.hover_color)))
-        .arg_if(b.hover_border_color != ColorRef::None, "side", || hovered(format!("BorderSide(color: {}, width: 1.0)", color(g.names, &b.hover_border_color)), side.clone().unwrap_or_else(|| "null".into())));
+        .arg_if(b.hover_color != ColorRef::None, "overlayColor", || format!("WidgetStatePropertyAll({})", color(&b.hover_color)))
+        .arg_if(b.hover_border_color != ColorRef::None, "side", || hovered(format!("BorderSide(color: {}, width: 1.0)", color(&b.hover_border_color)), side.clone().unwrap_or_else(|| "null".into())));
     let hover = match b.hover_elevation { Some(e) => hover.arg("elevation", hovered(format!("{e:.1}"), elevation)), None => hover };
-    let hover = hover.arg_if(b.hover_text_color != ColorRef::None, "foregroundColor", || hovered(color(g.names, &b.hover_text_color), text_color.to_string()));
+    let hover = hover.arg_if(b.hover_text_color != ColorRef::None, "foregroundColor", || hovered(color(&b.hover_text_color), text_color.to_string()));
     if hover.args.is_empty() { style } else { hover }
 }
 
@@ -410,7 +410,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
         let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
     }
-    format!("{}.override(color: {}{extra})", style(g.names, p.style()), g.bound_color(p, "color", p.color()))
+    format!("{}.override(color: {}{extra})", style(p.style()), g.bound_color(p, "color", p.color()))
 }
 
 /// FullButton's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
@@ -520,7 +520,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.padding, n.props.button().icon_trailing, n.props.button().hover_elevation), ([24.0, 8.0, 24.0, 8.0], true, Some(4.0)));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = "SizedBox(height: 40.0, child: ElevatedButton.icon(\n              onPressed: () async {\n                context.safePop();\n              },\n              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.of(context).secondary, foregroundColor: AppTheme.of(context).primaryText, disabledBackgroundColor: AppTheme.of(context).alternate, elevation: 2.0, padding: EdgeInsetsDirectional.fromSTEB(24.0, 8.0, 24.0, 8.0), shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(0.0)), side: BorderSide(color: AppTheme.of(context).primary, width: 1.5))).copyWith(\n                overlayColor: WidgetStatePropertyAll(Color(0xFF445566)),\n                side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? BorderSide(color: AppTheme.of(context).primary, width: 1.0) : BorderSide(color: AppTheme.of(context).primary, width: 1.5)),\n                elevation: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? 4.0 : 2.0),\n              ),\n              icon: Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0), child: Icon(Icons.star, color: Color(0xFF112233), size: 18.0)),\n              iconAlignment: IconAlignment.end,\n              label: Text('Pay', style: AppTheme.of(context).bodyLarge.override(color: AppTheme.of(context).primaryText, fontWeight: FontWeight.w700, fontSize: 16.0, fontStyle: FontStyle.italic)),\n            )),";
+        let expected = "SizedBox(height: 40.0, child: ElevatedButton.icon(\n              onPressed: () async {\n                context.safePop();\n              },\n              style: ElevatedButton.styleFrom(backgroundColor: context.appColors.secondary, foregroundColor: context.appColors.primaryText, disabledBackgroundColor: context.appColors.alternate, elevation: 2.0, padding: EdgeInsetsDirectional.fromSTEB(24.0, 8.0, 24.0, 8.0), shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(0.0)), side: BorderSide(color: context.appColors.primary, width: 1.5))).copyWith(\n                overlayColor: WidgetStatePropertyAll(Color(0xFF445566)),\n                side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? BorderSide(color: context.appColors.primary, width: 1.0) : BorderSide(color: context.appColors.primary, width: 1.5)),\n                elevation: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? 4.0 : 2.0),\n              ),\n              icon: Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0), child: Icon(Icons.star, color: Color(0xFF112233), size: 18.0)),\n              iconAlignment: IconAlignment.end,\n              label: Text('Pay', style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText, fontWeight: FontWeight.w700, fontSize: 16.0, fontStyle: FontStyle.italic)),\n            )),";
         assert!(code.contains(expected), "{code}");
         // The agent reads back what it wrote.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -541,8 +541,8 @@ mod tests {
         light.props.button_mut().font_weight = 300;
         p.pages[0].root.children.extend([bold, light]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600)),"), "{code}");
-        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300)),"), "{code}");
+        assert!(code.contains("child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600)),"), "{code}");
+        assert!(code.contains("child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300)),"), "{code}");
     }
 
     /// Text Overflow Replacement is the button text's overflow (the Text's `overflow`; FullButtonOptions' textOverflow
@@ -554,6 +554,6 @@ mod tests {
         *button.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         p.pages[0].root.children.push(button);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)), overflow: TextOverflow.ellipsis),"), "{code}");
+        assert!(code.contains("child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF)), overflow: TextOverflow.ellipsis),"), "{code}");
     }
 }

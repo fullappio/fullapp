@@ -95,7 +95,7 @@ pub fn main_file(project: &Project) -> CodeFile {
                 // CONTAINER STYLING: margin, padding, background and radius around the component.
                 let sides = |key: &str| crate::general_settings::nav_component_sides(project, key);
                 let background = crate::settings::get(project, "navbar.component_background", "");
-                let background = if background.trim().is_empty() { "null".to_string() } else { color(n, &ColorRef::Custom(crate::settings_visual::color(project, "navbar.component_background", "").to_srgba_unmultiplied())) };
+                let background = if background.trim().is_empty() { "null".to_string() } else { color(&ColorRef::Custom(crate::settings_visual::color(project, "navbar.component_background", "").to_srgba_unmultiplied())) };
                 let radius = crate::settings::get(project, "navbar.component_radius", "").trim().parse::<f32>().ok().filter(|r| r.is_finite() && *r > 0.0);
                 let radius = radius.map(|r| format!(", borderRadius: BorderRadius.circular({r:.1})")).unwrap_or_default();
                 format!("Container(margin: {}, padding: {}, decoration: BoxDecoration(color: {background}{radius}), child: {}(selectedIndex: tabs.keys.toList().indexOf(_currentPageName), onItemTapped: (i) async {{ if (i < 0 || i >= tabs.length) return; safeSetState(() {{ _currentPageName = tabs.keys.toList()[i]; }}); }}))",
@@ -111,8 +111,7 @@ pub fn main_file(project: &Project) -> CodeFile {
 
 pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
     use crate::settings_visual::{color as c, number};
-    let n = &Names::STANDARD;
-    let dart_color = |key, default| color(n, &ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
+    let dart_color = |key, default| color(&ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
     let style = crate::settings::get(project, "navbar.style", "Flutter Default Nav Bar");
     let labels = crate::settings::get(project, "navbar.labels", "false") == "true";
     let floating = matches!(style.as_str(), "Floating" | "Floating Nav Bar");

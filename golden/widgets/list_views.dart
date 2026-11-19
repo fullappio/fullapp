@@ -77,11 +77,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -101,10 +101,10 @@ class _HomePageState extends State<HomePage> {
               scrollDirection: Axis.vertical,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(height: 8.0)),
             ),
@@ -114,10 +114,10 @@ class _HomePageState extends State<HomePage> {
               scrollDirection: Axis.horizontal,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(width: 12.0)),
             
@@ -132,10 +132,10 @@ physics: const BouncingScrollPhysics(),
               scrollDirection: Axis.vertical,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ],
             ),
@@ -146,10 +146,10 @@ physics: const BouncingScrollPhysics(),
               scrollDirection: Axis.vertical,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(height: (AppState().value).toDouble())),
             ),
@@ -160,10 +160,10 @@ physics: const BouncingScrollPhysics(),
               scrollDirection: Axis.vertical,
               children: <Widget>[
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
                 Text('Hello World',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(width: null, height: 12.0, child: ItemDivider())),
             ),
@@ -182,7 +182,7 @@ physics: const BouncingScrollPhysics(),
                     key: ValueKey("98060" + '_' + itemIndex.toString()),
                     child:
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                   );
                 },
@@ -223,7 +223,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                             index: itemIndex,
                             child:
                               Text('Hello World',
-                                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                               ),
                           ),
                         );
@@ -254,7 +254,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                     key: ValueKey("98080" + '_' + itemIndex.toString()),
                     children: [
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                       Positioned.fill(
                         child: Align(
@@ -296,10 +296,10 @@ ScaffoldMessenger.of(context).showSnackBar(
                     scrollDirection: Axis.vertical,
                     children: <Widget>[
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ].divide(SizedBox(height: 8.0)),
                   );
@@ -348,10 +348,10 @@ ScaffoldMessenger.of(context).showSnackBar(
                   scrollDirection: Axis.vertical,
                   children: <Widget>[
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ].divide(SizedBox(height: 8.0)),
                 ),
@@ -371,7 +371,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                   final item = items9811[itemIndex];
                   return [
                     Text('Hello World',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ].first;
                 },
@@ -389,14 +389,14 @@ ScaffoldMessenger.of(context).showSnackBar(
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
               loadingColor: Color(0xFFFFFFFF),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             Builder(
               builder: (context) {
@@ -440,7 +440,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                         final item = items9813[itemIndex];
                         return [
                           Text('Hello World',
-                            style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                            style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                           ),
                         ].first;
                       },
@@ -449,7 +449,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               },
             ),
             Text((((_firstVisibleIndexes['9813'] ?? 0)).toString())?.toString() ?? '',
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
             Builder(builder: (context) {
               if ((((AppState().items) as List? ?? const [])).isEmpty) {
@@ -468,7 +468,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                     final item = items9814[itemIndex];
                     return [
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ].first;
                   });
@@ -492,7 +492,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                     final item = items9815[itemIndex];
                     return [
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ].first;
                   });
@@ -545,17 +545,17 @@ ScaffoldMessenger.of(context).showSnackBar(
                       scrollDirection: Axis.vertical,
                       children: <Widget>[
                         Text('Hello World',
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                         ),
                         Text('Hello World',
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                         ),
                       ].divide(SizedBox(height: 8.0)),
                     ),
                 ),
             ),
             Text((((_scrollOffsets['9816'] ?? 0.0)).toString())?.toString() ?? '',
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
             SizedBox(height: 40.0, child: FullButton(
               onPressed: () async {
@@ -566,14 +566,14 @@ ScaffoldMessenger.of(context).showSnackBar(
                 );
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
               loadingColor: Color(0xFFFFFFFF),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             Builder(builder: (context) {
               if ((((AppState().items) as List? ?? const [])).isEmpty) {
@@ -592,7 +592,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                     final item = items9817[itemIndex];
                     return [
                       Text('Hello World',
-                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                       ),
                     ].first;
                   });
@@ -600,7 +600,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               );
             }),
             Text((((_scrollDirections['9810'] ?? ListScrollDirection.idle).name).toString())?.toString() ?? '',
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             ),
           ],
         ),

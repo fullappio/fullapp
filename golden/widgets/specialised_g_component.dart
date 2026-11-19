@@ -46,9 +46,9 @@ class _SpecialGState extends State<SpecialG> {
       children: <Widget>[
         FullEmbed(kind: 'Live broadcast', url: '', height: 200.0),
         FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
-        FullChat(hintText: 'Type message here', bubbleColor: AppTheme.of(context).primary, height: 420.0),
-        FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: AppTheme.of(context).primary, height: 420.0),
-        ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name, style: AppTheme.of(context).titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: AppTheme.of(context).secondaryBackground),
+        FullChat(hintText: 'Type message here', bubbleColor: context.appColors.primary, height: 420.0),
+        FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),
+        ListTile(leading: CircleAvatar(child: Text((AppState().name).toString().characters.take(1).toString())), title: Text(AppState().name, style: context.appTextStyles.titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: context.appColors.secondaryBackground),
       ],
     );
   }

@@ -181,7 +181,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body)
         .arg("activeColor", active.clone())
-        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
+        .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
         .arg("checkColor", g.bound_color(p, "check_color", &f.check_color))
         .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
         .arg("shape", shape)
@@ -202,7 +202,7 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
             .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
             .arg_if(f.circular_check, "checkboxShape", || "const CircleBorder()".to_string())
             .arg("visualDensity", density(f))
-            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(g.names, &f.disabled_colors[0], &active))
+            .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
     })
 }
 
@@ -279,7 +279,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.checked(), n.props.form().density.as_str(), n.props.form().check_radius), (false, "Standard", 6.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("Checkbox(value: (_values['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? AppTheme.of(context).alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: AppTheme.of(context).primaryText, side: BorderSide(width: 2, color: AppTheme.of(context).secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),");
+        let expected = format!("Checkbox(value: (_values['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? context.appColors.alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: context.appColors.primaryText, side: BorderSide(width: 2, color: context.appColors.secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["visualDensity"], json!("standard"));
@@ -298,7 +298,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile().radius, n.props.list_tile().leading, n.props.list_tile().title.style.as_str()), (Some([4.0, 0.0, 0.0, 4.0]), true, "Title Large"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_values['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              title: Text('Accept', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: AppTheme.of(context).primary,\n              checkColor: AppTheme.of(context).info,\n              side: BorderSide(width: 2, color: AppTheme.of(context).alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
+        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_values['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              title: Text('Accept', style: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: context.appColors.primary,\n              checkColor: context.appColors.info,\n              side: BorderSide(width: 2, color: context.appColors.alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 4.0, "topRight": 0.0, "bottomLeft": 0.0, "bottomRight": 4.0 }));

@@ -111,15 +111,15 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
     if page.disable_resize_to_avoid_bottom_inset {
         t.push_str("        resizeToAvoidBottomInset: false,\n");
     }
-    let background = page.bindings.get("background").map(|b| b.dart(project)).unwrap_or_else(|| color(n, &page.background));
+    let background = page.bindings.get("background").map(|b| b.dart(project)).unwrap_or_else(|| color(&page.background));
     t.push_str(&format!("        backgroundColor: {background},\n"));
     if let Some(ab) = &page.app_bar {
         let back = crate::settings::get(project, "appbar.back", "Arrow");
         let leading = if ab.back_button && back != "Hidden" {
             format!("IconButton(icon: Icon(Icons.{}), onPressed: () => context.safePop())", if back == "Chevron" {"chevron_left"} else {"arrow_back"})
         } else { "null".into() };
-        let button_color = (ab.button_color != ColorRef::None).then(|| color(n, &ab.button_color));
-        let icon_color = project.settings.get("appbar.icon_color").map(|_| color(n, &ColorRef::Custom(crate::settings_visual::color(project,"appbar.icon_color","#FFFFFF").to_srgba_unmultiplied()))).unwrap_or_else(|| color(n, &ab.text_color));
+        let button_color = (ab.button_color != ColorRef::None).then(|| color(&ab.button_color));
+        let icon_color = project.settings.get("appbar.icon_color").map(|_| color(&ColorRef::Custom(crate::settings_visual::color(project,"appbar.icon_color","#FFFFFF").to_srgba_unmultiplied()))).unwrap_or_else(|| color(&ab.text_color));
         let icon_color = button_color.unwrap_or(icon_color);
         // round20/code/AppBar.dart: no leading, iconTheme or toolbarHeight on a new bar.
         let has_back = ab.back_button && back != "Hidden";
@@ -130,14 +130,14 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
         let height_line = height.map(|h| format!("          toolbarHeight: {h:.1},\n")).unwrap_or_default();
         t.push_str(&format!(
             "        appBar: AppBar(\n          backgroundColor: {},\n          automaticallyImplyLeading: {},\n{leading_lines}          title: Text({}, style: {}),\n          actions: [],\n          centerTitle: {},\n          elevation: {:.1},\n{height_line}        ),\n",
-            color(n, &ab.fill),
+            color(&ab.fill),
             has_back,
             crate::localization::expression(project, &ab.title),
             // The title's own theme style (imported bars), else Headline Medium at the App Bar size.
             if ab.title_style.is_empty() {
-                format!("{}.override(color: {}, fontSize: {:.1})", style(n, "headlineMedium"), color(n, &ab.text_color), crate::settings_visual::number(project, "appbar.title_size", 22.0, 10.0, 48.0))
+                format!("{}.override(color: {}, fontSize: {:.1})", style("headlineMedium"), color(&ab.text_color), crate::settings_visual::number(project, "appbar.title_size", 22.0, 10.0, 48.0))
             } else {
-                format!("{}.override(color: {})", style(n, &ab.title_style), color(n, &ab.text_color))
+                format!("{}.override(color: {})", style(&ab.title_style), color(&ab.text_color))
             },
             ab.center_title,
             ab.elevation,
@@ -164,7 +164,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page, rules: bool) -> Co
         }
     }
     if let Some(icon) = &page.fab {
-        t.push_str(&format!("        floatingActionButton: FloatingActionButton(onPressed: () {{}}, backgroundColor: {}, child: Icon(Icons.{icon})),\n", style(n, "primary")));
+        t.push_str(&format!("        floatingActionButton: FloatingActionButton(onPressed: () {{}}, backgroundColor: {}, child: Icon(Icons.{icon})),\n", theme_color("primary")));
     }
     // Original ScaffoldCodeGen.generateBodyCode 0x46facc: an independent mask
     // takes precedence over the uniform flag, including an all-false mask.

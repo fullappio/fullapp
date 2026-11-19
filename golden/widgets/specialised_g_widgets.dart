@@ -947,7 +947,7 @@ class _FullChatState extends State<FullChat> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AppTheme.of(context);
+    final theme = AppThemeNames.of(context);
     final bubble = widget.bubbleColor ?? Colors.transparent;
     return Container(
       height: widget.height,

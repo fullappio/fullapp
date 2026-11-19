@@ -317,9 +317,9 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
     } else {
         (format!("{border_width:.1}"), format!("{:.1}", border_width.clamp(1.0, 100.0)))
     };
-    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { color(g.names, p.fill()) };
+    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { color(p.fill()) };
     let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
-    let border = color(g.names, p.border_color());
+    let border = color(p.border_color());
     let focus = g.spec_color(p, k, "focus_border").unwrap_or_else(|| border.clone());
     let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
     let decoration = Call::new("InputDecoration")
@@ -335,7 +335,7 @@ fn standard_code(g: &Gen, n: &Node) -> Option<Call> {
         .arg("style", text_style)
         .arg("elevation", elevation)
         .arg_if(max_height.is_some(), "menuMaxHeight", || max_height.clone().unwrap_or_default())
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
         ;
     field = match items { Ok(items) => field.arg_list("items", items), Err(items) => field.arg("items", items) };
     field = if p.form().disabled { field.arg("onChanged", "null") } else { field.arg_callback("onChanged", head, body) };
@@ -404,7 +404,7 @@ pub fn full_code(g: &Gen, n: &Node) -> Call {
         .arg_if(g.spec_color(p, k, "focus_border").is_some(), "focusBorderColor", || g.spec_color(p, k, "focus_border").unwrap_or_default())
         .arg_if(offset || bound("offset_x") || bound("offset_y"), "menuOffset", || menu_offset.clone())
         // An icon from a String variable keeps the icon set (Gen::bound_icon).
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(g.names, &ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
         .arg_if(p.spec.get("option_labels").is_some_and(|v| v == "true"), "optionLabels", || {
             let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default();
             format!("[{}]", labels.join(", "))
@@ -455,7 +455,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("margin").map(String::as_str), n.props.spec.get("fill").map(String::as_str), n.props.spec.get("option_label_list").map(String::as_str)), (Some("8,0,8,0"), Some(""), Some("S\nL")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _values['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: AppTheme.of(context).primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: AppTheme.of(context).primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: AppTheme.of(context).bodySmall.override(color: AppTheme.of(context).primaryText, fontSize: 15.0),\n            ),\n");
+        let expected = format!("            FullDropDown<String>(\n              options: ['Small', 'Large'],\n              onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}},\n              width: 200.0,\n              hintText: 'Size',\n              fillColor: Colors.transparent,\n              borderColor: Color(0xFFFF5722),\n              borderRadius: 6.0,\n              initialOption: 'Large',\n              multiSelect: true,\n              onMultiChanged: (vals) => safeSetState(() {{ _values['{id}'] = vals; }}),\n              searchable: true, searchHintText: 'Find',\n              maxHeight: 300.0,\n              elevation: 4.5,\n              borderWidth: 1.0,\n              margin: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              isOverButton: false,\n              focusBorderColor: context.appColors.primary,\n              menuOffset: const Offset(0.0, 6.0),\n              icon: Icon(Icons.expand_more, color: context.appColors.primary, size: 24.0),\n              optionLabels: ['S', 'L'],\n              textStyle: context.appTextStyles.bodySmall.override(color: context.appColors.primaryText, fontSize: 15.0),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["margin"], &view["props"]["fillColor"], &view["props"]["optionLabels"]), (&json!([8, 0, 8, 0]), &json!(""), &json!(["S", "L"])));
@@ -519,7 +519,7 @@ mod tests {
         let mut drop = Node::new(Kind::DropDown);
         bind(&mut drop, "text_color", "tint", "Color");
         let code = full_project(vec![drop]);
-        assert!(code.contains("textStyle: AppTheme.of(context).bodyMedium.override(color: AppState().tint),"), "{code}");
+        assert!(code.contains("textStyle: context.appTextStyles.bodyMedium.override(color: AppState().tint),"), "{code}");
     }
 
     /// The ⚙ of Max Height, Hides Underline, the menu offset and the icon are exported, and Max Height in % is a

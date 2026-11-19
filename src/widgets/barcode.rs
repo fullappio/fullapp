@@ -287,7 +287,7 @@ mod tests {
             "foregroundColor": "#123456", "backgroundColor": "Primary", "drawText": false })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("BarcodeWidget(barcode: Barcode.ean13(), data: '4006381333931', width: MediaQuery.sizeOf(context).width * 0.50, height: 80.0, \
-            color: Color(0xFF123456), backgroundColor: AppTheme.of(context).primary, drawText: false),"), "{code}");
+            color: Color(0xFF123456), backgroundColor: context.appColors.primary, drawText: false),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("type1").map(String::as_str), stored.spec.get("w_unit").map(String::as_str)), (Some("EAN-13"), Some("%")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());

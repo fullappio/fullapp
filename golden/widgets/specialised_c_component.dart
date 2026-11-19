@@ -49,7 +49,7 @@ class _SpecialCState extends State<SpecialC> {
           MarkdownBody(data: AppState().name, selectable: true),
         ),
         HtmlWidget('<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>'),
-        BarcodeWidget(barcode: Barcode.qrCode(), data: 'component', width: 200.0, height: 200.0, color: AppTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
+        BarcodeWidget(barcode: Barcode.qrCode(), data: 'component', width: 200.0, height: 200.0, color: context.appColors.primaryText, backgroundColor: Color(0x00000000), drawText: true),
         Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, repeat: false),
         Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _riveControllers['9806'] ??= [OneShotAnimation('Idle', autoplay: true)])),
       ],

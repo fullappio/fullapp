@@ -60,11 +60,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -78,61 +78,61 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-              tileColor: AppTheme.of(context).secondaryBackground,
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+              tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText, decoration: TextDecoration.underline, letterSpacing: 0.5)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
+              title: Text('Title', style: context.appTextStyles.headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText, decoration: TextDecoration.underline, letterSpacing: 0.5)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
               tileColor: Color(0xFF123456),
               dense: true,
               contentPadding: EdgeInsetsDirectional.fromSTEB(16.0, 4.0, 8.0, 2.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0))),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-              tileColor: AppTheme.of(context).secondaryBackground,
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+              tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-              tileColor: AppTheme.of(context).secondaryBackground,
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+              tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsets.all(10.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(6.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(6.0))),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
               leading: Icon(Icons.home),
               trailing: Icon(Icons.star, color: Color(0x80112233), size: 30.0),
-              tileColor: AppTheme.of(context).secondaryBackground,
+              tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
               tileColor: Colors.transparent,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text(AppState().name, style: AppTheme.of(context).titleLarge.override(fontSize: AppState().value, color: AppTheme.of(context).primaryText)),
-              subtitle: Text((AppState().count).toString(), style: AppTheme.of(context).labelMedium.override(color: AppState().tint)),
+              title: Text(AppState().name, style: context.appTextStyles.titleLarge.override(fontSize: AppState().value, color: context.appColors.primaryText)),
+              subtitle: Text((AppState().count).toString(), style: context.appTextStyles.labelMedium.override(color: AppState().tint)),
               trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
               tileColor: AppState().tint,
               dense: AppState().flag,
@@ -140,10 +140,10 @@ class _HomePageState extends State<HomePage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),
-              tileColor: AppTheme.of(context).secondaryBackground,
+              tileColor: context.appColors.secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
@@ -155,7 +155,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: AppTheme.of(context).error,
+                    backgroundColor: context.appColors.error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                   ),
@@ -164,9 +164,9 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  tileColor: AppTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: context.appColors.secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -180,7 +180,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: AppTheme.of(context).error,
+                    backgroundColor: context.appColors.error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) async {
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -200,9 +200,9 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  tileColor: AppTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: context.appColors.secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -225,8 +225,8 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text(AppState().name, style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text((AppState().count).toString(), style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
+                  title: Text(AppState().name, style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text((AppState().count).toString(), style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
                   tileColor: AppState().tint,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
@@ -244,9 +244,9 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                  subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                  tileColor: AppTheme.of(context).secondaryBackground,
+                  title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                  subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                  tileColor: context.appColors.secondaryBackground,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
@@ -260,7 +260,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   SlidableAction(
                     label: 'Delete',
-                    backgroundColor: AppTheme.of(context).error,
+                    backgroundColor: context.appColors.error,
                     icon: Icons.delete_outline_rounded,
                     onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                   ),
@@ -269,8 +269,8 @@ class _HomePageState extends State<HomePage> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText)),
-                  trailing: Icon(Icons.arrow_forward_ios, color: AppTheme.of(context).secondaryText, size: 24.0),
+                  title: Text('Title', style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText)),
+                  trailing: Icon(Icons.arrow_forward_ios, color: context.appColors.secondaryText, size: 24.0),
                   tileColor: Colors.transparent,
                   dense: false,
                   contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
@@ -290,19 +290,19 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     SlidableAction(
                       label: 'Delete',
-                      backgroundColor: AppTheme.of(context).error,
+                      backgroundColor: context.appColors.error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                     ),
                     SlidableAction(
                       label: 'Don\'t',
-                      backgroundColor: AppTheme.of(context).error,
+                      backgroundColor: context.appColors.error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                     ),
                     SlidableAction(
                       label: 'Delete',
-                      backgroundColor: AppTheme.of(context).error,
+                      backgroundColor: context.appColors.error,
                       icon: Icons.delete_outline_rounded,
                       onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },
                     ),
@@ -311,10 +311,10 @@ class _HomePageState extends State<HomePage> {
                 child: Material(
                   color: Colors.transparent,
                   child: ListTile(
-                    title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-                    subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.of(context).secondaryText, size: 24.0),
-                    tileColor: AppTheme.of(context).secondaryBackground,
+                    title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+                    subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: context.appColors.secondaryText, size: 24.0),
+                    tileColor: context.appColors.secondaryBackground,
                     dense: false,
                     contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),

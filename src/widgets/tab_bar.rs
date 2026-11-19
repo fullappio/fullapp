@@ -649,10 +649,10 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c = c.arg("unselectedLabelStyle", unselected);
     if button {
         c = c
-            .arg("backgroundColor", color(g.names, &t.fill_color))
-            .arg("unselectedBackgroundColor", color(g.names, &t.idle_fill_color))
-            .arg("borderColor", color(g.names, &t.border_color))
-            .arg("unselectedBorderColor", color(g.names, &t.idle_border_color))
+            .arg("backgroundColor", color(&t.fill_color))
+            .arg("unselectedBackgroundColor", color(&t.idle_fill_color))
+            .arg("borderColor", color(&t.border_color))
+            .arg("unselectedBorderColor", color(&t.idle_border_color))
             .arg("borderWidth", format!("{:.1}", t.border_width))
             .arg("borderRadius", format!("{:.1}", t.border_radius))
             .arg("elevation", format!("{:.1}", t.elevation))
@@ -699,7 +699,7 @@ fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
         let shadows: Vec<String> = t.unselected_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
         extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
     }
-    if extra.is_empty() { style(g.names, &t.unselected_style) } else { format!("{}.override({})", style(g.names, &t.unselected_style), extra.trim_end_matches(", ")) }
+    if extra.is_empty() { style(&t.unselected_style) } else { format!("{}.override({})", style(&t.unselected_style), extra.trim_end_matches(", ")) }
 }
 
 /// TabCodeGen.internalGenerateCode (0x47a544): `Tab(text, icon, iconMargin)`, or with "Align Horizontally" a centred
@@ -708,7 +708,7 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
     let p = &tab.props;
     let text = g.bound_text(p, "text", p.text());
     let icon = (!p.icon().is_empty()).then(|| {
-        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(g.names, p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
+        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
     });
     let margin = (p.padding != [0.0; 4]).then(|| edge(&p.padding));
     match icon {
@@ -973,9 +973,9 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["initialIndex: 2,", "child: FullButtonTabBar(", "useToggleButtonStyle: true,", "isScrollable: true,", "labelColor: Color(0xFF123456),",
             "unselectedLabelColor: Colors.transparent,", "labelPadding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),",
-            "labelStyle: AppTheme.of(context).bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.50, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),",
-            "unselectedLabelStyle: AppTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 1.0, lineHeight: 1.25, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0)]),",
-            "backgroundColor: AppTheme.of(context).primary,", "unselectedBackgroundColor: Color(0xFFFF0000),", "unselectedBorderColor: AppTheme.of(context).tertiary,",
+            "labelStyle: context.appTextStyles.bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.50, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),",
+            "unselectedLabelStyle: context.appTextStyles.labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 1.0, lineHeight: 1.25, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0)]),",
+            "backgroundColor: context.appColors.primary,", "unselectedBackgroundColor: Color(0xFFFF0000),", "unselectedBorderColor: context.appColors.tertiary,",
             "borderWidth: 3.0,", "borderRadius: 12.0,", "elevation: 2.0,", "buttonMargin: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0),",
             "padding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 4.0),", "physics: const NeverScrollableScrollPhysics(),", "KeepAliveWidgetWrapper(", "alignment: Alignment(1.0, 0),"] {
             assert!(code.contains(line), "{line}\n{code}");
@@ -991,7 +991,7 @@ mod tests {
         // Null takes Label Padding out; the indicator style writes the indicator again.
         set(&mut p, id, json!({ "labelPadding": null, "tabBarStyle": "indicator", "indicatorWeight": 3, "indicatorColor": "Alternate", "isScrollable": true, "tabBarAlignment": -1 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for line in ["child: TabBar(", "tabAlignment: TabAlignment.start,", "indicatorColor: AppTheme.of(context).alternate,", "indicatorWeight: 3.0,"] {
+        for line in ["child: TabBar(", "tabAlignment: TabAlignment.start,", "indicatorColor: context.appColors.alternate,", "indicatorWeight: 3.0,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         assert!(!code.contains("labelPadding:"), "{code}");

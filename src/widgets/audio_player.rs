@@ -235,9 +235,9 @@ mod tests {
             "inactiveTrackColor": null, "playerElevation": 3, "themeStyle": "Body Large", "color": null, "durationThemeStyle": "Body Small", "durationFontSize": 12,
             "durationColor": "Primary", "playInBackground": "enabled" })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: AppTheme.of(context).bodyLarge, elevation: 3.0, \
-            durationTextStyle: AppTheme.of(context).bodySmall.override(fontSize: 12.0, color: AppTheme.of(context).primary), fillColor: Color(0xFF112233), \
-            playbackButtonColor: AppTheme.of(context).secondary, inactiveTrackColor: AppTheme.of(context).alternate, playInBackground: 'enabled'),"), "{code}");
+        assert!(code.contains("FullAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: context.appTextStyles.bodyLarge, elevation: 3.0, \
+            durationTextStyle: context.appTextStyles.bodySmall.override(fontSize: 12.0, color: context.appColors.primary), fillColor: Color(0xFF112233), \
+            playbackButtonColor: context.appColors.secondary, inactiveTrackColor: context.appColors.alternate, playInBackground: 'enabled'),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("background").map(String::as_str), stored.spec.get("duration.size").map(String::as_str)), (Some("Enabled"), Some("12")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());

@@ -955,7 +955,7 @@ class _«chat»State extends State<«chat»> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = «theme».of(context);
+    final theme = «theme»Names.of(context);
     final bubble = widget.bubbleColor ?? Colors.transparent;
     return Container(
       height: widget.height,

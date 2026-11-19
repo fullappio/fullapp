@@ -267,8 +267,8 @@ mod tests {
         assert_eq!((n.props.spec["view"].as_str(), n.props.spec["header_align"].as_str(), n.props.spec["icon_color"].as_str()), ("Expanded", "Start", "#e53935ff"));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let controller = format!("controller: _expandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");
-        for line in ["color: AppTheme.of(context).primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
-            "header: Text('More', style: AppTheme.of(context).titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
+        for line in ["color: context.appColors.primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
+            "header: Text('More', style: context.appTextStyles.titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
             "children: <Widget>[", "Text('Hello World',", "theme: ExpandableThemeData(", "tapHeaderToExpand: false,", "tapBodyToExpand: true,", "tapBodyToCollapse: true,",
             "headerAlignment: ExpandablePanelHeaderAlignment.top,", "hasIcon: false,", "expandIcon: Icons.add,", "collapseIcon: Icons.remove,", "iconSize: 20.0,", "iconColor: Color(0xFFE53935),"] {
             assert!(code.contains(line), "{line}\n{code}");
@@ -281,7 +281,7 @@ mod tests {
         // Null gives a row back its default.
         set(&mut p, id, json!({ "expandedAlignment": null, "backgroundColor": null })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center,") && !code.contains("color: AppTheme.of(context).primary,\n"), "{code}");
+        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center,") && !code.contains("color: context.appColors.primary,\n"), "{code}");
         for (prop, wrong, message) in [("expandedAlignment", json!("left"), "\"expandedAlignment\" is one of center, start, end"), ("activeView", json!("open"), "\"activeView\" is one of collapsed, expanded"),
             ("initiallyExpanded", json!(1), "\"initiallyExpanded\" can't be 1"), ("title", json!(3), "\"title\" can't be 3")] {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();

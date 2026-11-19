@@ -65,11 +65,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -82,34 +82,34 @@ class _HomePageState extends State<HomePage> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
-            LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: AppTheme.of(context).headlineSmall), progressColor: Color(0xFF123456), backgroundColor: AppTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
-            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: AppTheme.of(context).titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: AppTheme.of(context).accent4),
-            CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: AppTheme.of(context).headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
-            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: AppTheme.of(context).primary, backgroundColor: AppTheme.of(context).accent4),
-            CircularPercentIndicator(percent: (AppState().value).toDouble(), radius: (AppState().value) / 2, lineWidth: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, startAngle: AppState().value, center: Text(AppState().name, style: AppTheme.of(context).headlineSmall.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())), progressColor: AppState().tint, backgroundColor: AppState().tint),
-            LinearPercentIndicator(percent: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, center: Text((AppState().count).toString(), style: AppTheme.of(context).headlineSmall), progressColor: AppState().tint, backgroundColor: AppState().tint, barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),
-            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8101'] ??= FullTimerController()),
-            FullTimer(initialTime: 90500, style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _timerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-            FullTimer(initialTime: 60000, style: AppTheme.of(context).headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
+            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
+            LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: context.appTextStyles.headlineSmall), progressColor: Color(0xFF123456), backgroundColor: context.appColors.secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
+            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: context.appTextStyles.titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: context.appColors.accent4),
+            CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: context.appTextStyles.headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
+            CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: context.appColors.primary, backgroundColor: context.appColors.accent4),
+            CircularPercentIndicator(percent: (AppState().value).toDouble(), radius: (AppState().value) / 2, lineWidth: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, startAngle: AppState().value, center: Text(AppState().name, style: context.appTextStyles.headlineSmall.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble())), progressColor: AppState().tint, backgroundColor: AppState().tint),
+            LinearPercentIndicator(percent: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble(), animation: AppState().flag, animateFromLastPercent: true, center: Text((AppState().count).toString(), style: context.appTextStyles.headlineSmall), progressColor: AppState().tint, backgroundColor: AppState().tint, barRadius: Radius.circular((AppState().value).toDouble() / 2), padding: EdgeInsets.zero),
+            FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: context.appColors.primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _timerControllers['8101'] ??= FullTimerController()),
+            FullTimer(initialTime: 90500, style: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _timerControllers['8102'] ??= FullTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+            FullTimer(initialTime: 60000, style: context.appTextStyles.headlineSmall.override(color: AppState().tint, fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _timerControllers['8103'] ??= FullTimerController()),
             SizedBox(height: 40.0, child: ElevatedButton(
               onPressed: () async {
                 _timerControllers['8101']?.start();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.of(context).primary,
+                backgroundColor: context.appColors.primary,
                 foregroundColor: Color(0xFFFFFFFF),
                 elevation: 0.0,
                 padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
               ),
-              child: Text('Button', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+              child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: AppTheme.of(context).secondaryBackground,
+              backgroundColor: context.appColors.secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -119,14 +119,14 @@ class _HomePageState extends State<HomePage> {
               showDuration: const Duration(milliseconds: 1500),
               child:
                 Text('Hover me',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: AppTheme.of(context).secondaryBackground,
+              backgroundColor: context.appColors.secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -137,7 +137,7 @@ class _HomePageState extends State<HomePage> {
               child: const SizedBox(),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('It\'s here', style: AppTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('It\'s here', style: context.appTextStyles.bodyLarge)),
               triggerMode: TooltipTriggerMode.longPress,
               preferredDirection: AxisDirection.up,
               backgroundColor: Color(0xFF123456),
@@ -150,7 +150,7 @@ class _HomePageState extends State<HomePage> {
               showDuration: const Duration(milliseconds: 3000),
               child:
                 Text('Press',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             
 enableFeedback: true,
@@ -158,7 +158,7 @@ enableFeedback: true,
             FullTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),
               triggerMode: TooltipTriggerMode.manual,
               preferredDirection: AxisDirection.down,
               backgroundColor: Colors.black87,
@@ -179,18 +179,18 @@ safeSetState(() { _values['82041'] = v; });
                   obscureText: false,
                   decoration: InputDecoration(
                     labelText: 'Label here...',
-                    labelStyle: AppTheme.of(context).labelMedium,
-                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    labelStyle: context.appTextStyles.labelMedium,
+                    enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                    focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                     filled: true,
-                    fillColor: AppTheme.of(context).secondaryBackground,
+                    fillColor: context.appColors.secondaryBackground,
                   ),
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppState().name, style: AppTheme.of(context).bodyLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble()))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text(AppState().name, style: context.appTextStyles.bodyLarge.override(color: AppState().tint, fontSize: (AppState().value).toDouble()))),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
               backgroundColor: AppState().tint,
@@ -203,14 +203,14 @@ safeSetState(() { _values['82041'] = v; });
               showDuration: Duration(milliseconds: (AppState().value).toInt()),
               child:
                 Text('Bound',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
             ),
             AlignedTooltip(
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((AppState().count).toString(), style: AppTheme.of(context).bodyLarge)),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text((AppState().count).toString(), style: context.appTextStyles.bodyLarge)),
               triggerMode: TooltipTriggerMode.tap,
               preferredDirection: AxisDirection.down,
-              backgroundColor: AppTheme.of(context).secondaryBackground,
+              backgroundColor: context.appColors.secondaryBackground,
               elevation: 4.0,
               borderRadius: BorderRadius.circular(8.0),
               offset: 4.0,
@@ -224,14 +224,14 @@ safeSetState(() { _values['82041'] = v; });
               onTap: () async {
                 context.safePop();
               },
-              border: Border.all(color: AppTheme.of(context).primary, width: 2.0),
+              border: Border.all(color: context.appColors.primary, width: 2.0),
               borderRadius: BorderRadius.circular(8.0),
               child:
               AlignedTooltip(
-                content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: AppTheme.of(context).bodyLarge)),
+                content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: context.appTextStyles.bodyLarge)),
                 triggerMode: TooltipTriggerMode.tap,
                 preferredDirection: AxisDirection.down,
-                backgroundColor: AppTheme.of(context).secondaryBackground,
+                backgroundColor: context.appColors.secondaryBackground,
                 elevation: 4.0,
                 borderRadius: BorderRadius.circular(8.0),
                 offset: 4.0,
@@ -241,7 +241,7 @@ safeSetState(() { _values['82041'] = v; });
                 showDuration: const Duration(milliseconds: 1500),
                 child:
                   Text('Tap',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
               ),
             ),
@@ -252,7 +252,7 @@ safeSetState(() { _values['82041'] = v; });
                     width: 100.0,
                     height: 100.0,
                     decoration: BoxDecoration(
-                      color: AppTheme.of(context).secondaryBackground,
+                      color: context.appColors.secondaryBackground,
                     ),
                   ),
                 ][0],
@@ -265,7 +265,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Wide',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -277,13 +277,13 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Blurred',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
             [
               Text('Clear',
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
             ][0],
             ClipRRect(borderRadius: BorderRadius.circular(12.0), child: BackdropFilter(
@@ -292,14 +292,14 @@ safeSetState(() { _values['82041'] = v; });
                 child:
                   [
                     Text('Frosted',
-                      style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                     ),
                   ][0],
               ),
             )),
             ClipRRect(borderRadius: BorderRadius.circular(0.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-              child: Container(color: AppTheme.of(context).primary,
+              child: Container(color: context.appColors.primary,
                 child:
                   const SizedBox(),
               ),
@@ -319,7 +319,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -327,7 +327,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -335,7 +335,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -343,7 +343,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -351,7 +351,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -359,7 +359,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -367,7 +367,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -375,7 +375,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),
@@ -383,7 +383,7 @@ safeSetState(() { _values['82041'] = v; });
               child:
                 [
                   Text('Moved',
-                    style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ][0],
             ),

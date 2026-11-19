@@ -54,7 +54,7 @@ class _ProductCardState extends State<ProductCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text('Card',
-          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+          style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
         ),
         widget.content ?? const SizedBox.shrink(),
         const SizedBox.shrink(),

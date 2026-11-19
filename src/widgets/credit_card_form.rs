@@ -150,7 +150,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.spec.get("spacing").map(String::as_str), n.props.spec.get("border_type").map(String::as_str), n.props.spacing()), (Some("16"), Some("Underline"), Node::new(Kind::CreditCardForm).props.spacing()));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = "            FullCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: AppTheme.of(context).bodySmall.override(fontSize: 15.0), borderType: 'Underline', filled: false, borderColor: Color(0xFFFF5722), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),\n";
+        let expected = "            FullCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: context.appTextStyles.bodySmall.override(fontSize: 15.0), borderType: 'Underline', filled: false, borderColor: Color(0xFFFF5722), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),\n";
         assert!(code.contains(expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["lineSpacing"], &view["props"]["borderType"], &view["props"]["fillColor"], &view["props"]["contentPadding"]), (&json!(16), &json!("underline"), &json!(""), &json!([8, 4, 8, 4])));
@@ -167,7 +167,7 @@ mod tests {
         p.pages[0].root.children = vec![card, Node::new(Kind::CreditCardForm)];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("textAlign: ").count(), 1, "{code}");
-        assert!(code.contains("textStyle: AppTheme.of(context).bodyMedium, textAlign: TextAlign.center,"), "{code}");
+        assert!(code.contains("textStyle: context.appTextStyles.bodyMedium, textAlign: TextAlign.center,"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert_eq!(widgets.matches("textAlign: textAlign,").count(), 3, "{widgets}");
     }
@@ -182,7 +182,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let spacing = d.num("spacing").unwrap_or(12.0);
-    let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style(&crate::codegen::Names::STANDARD, "bodyMedium"));
+    let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style("bodyMedium"));
     let align = d.get("textAlign").unwrap_or("TextAlign.start").to_string();
     let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0xFF9E9E9E)"), d.get("borderWidth").unwrap_or("1.0"));
     let border = match d.get("borderType").and_then(f::dart_string).as_deref() {

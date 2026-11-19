@@ -356,7 +356,7 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
     let trailing_bound = p.bindings.get("trailing_icon").is_some_and(|b| b.ty != Some(VarType::String));
     if !p.icon().is_empty() || trailing_bound {
         let size = if p.icon_size() > 0.0 { p.icon_size() } else { 24.0 };
-        let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(g.names, &ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
+        let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
         tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", p.icon())));
     }
     let k = crate::right::RADIUS_KEYS;
@@ -502,7 +502,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.radius(), n.props.list_tile().radius, n.props.spec.get("leading_icon").map(String::as_str)), (6.0, None, Some("home")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = "            Material(color: Colors.transparent, child: ListTile(\n              title: Text('Inbox', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText, fontSize: 18.0)),\n              leading: Icon(Icons.home),\n              trailing: Icon(Icons.star, color: AppTheme.of(context).primary, size: 20.0),\n              tileColor: Colors.transparent,\n              dense: true,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),\n            )),\n";
+        let expected = "            Material(color: Colors.transparent, child: ListTile(\n              title: Text('Inbox', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText, fontSize: 18.0)),\n              leading: Icon(Icons.home),\n              trailing: Icon(Icons.star, color: context.appColors.primary, size: 20.0),\n              tileColor: Colors.transparent,\n              dense: true,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),\n            )),\n";
         assert!(code.contains(expected), "{code}");
         // Different corners write each one; null takes the leading icon out.
         let set = json!({ "cornerRadii": { "topLeft": 4, "bottomRight": 4 }, "leadingIcon": null });
@@ -545,7 +545,7 @@ mod tests {
         p.pages[0].root.children = vec![tile, no_icon];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: AppState().tint, size: 24.0),", "dense: AppState().flag,",
-            "trailing: Icon(AppState().glyph, color: AppTheme.of(context).secondaryText, size: 24.0),",
+            "trailing: Icon(AppState().glyph, color: context.appColors.secondaryText, size: 24.0),",
             "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }

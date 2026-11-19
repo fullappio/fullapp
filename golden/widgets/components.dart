@@ -65,11 +65,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -135,7 +135,7 @@ class _HomePageState extends State<HomePage> {
             ProductCard(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Padding(padding: EdgeInsets.all(4.0), child:
               ProductCard(title: 'Lamp', price: 24.9, count: AppState().count, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
-                  style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ), onBuy: null),
             ),
             const SizedBox.shrink() /* Missing component 9999 */,
@@ -190,8 +190,8 @@ class _HomePageState extends State<HomePage> {
                           radius: 8.0,
                           dotWidth: 8.0,
                           dotHeight: 8.0,
-                          dotColor: AppTheme.of(context).accent1,
-                          activeDotColor: AppTheme.of(context).primary,
+                          dotColor: context.appColors.accent1,
+                          activeDotColor: context.appColors.primary,
                           paintStyle: PaintingStyle.fill,
                         ),
                       ),
@@ -209,11 +209,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -310,7 +310,7 @@ class _HomePageState extends State<HomePage> {
             Container(),
             Padding(padding: EdgeInsets.all(2.0), child:
               Text('In a slot',
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
             ),
           ],

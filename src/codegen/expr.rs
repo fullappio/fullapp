@@ -3,9 +3,10 @@
 
 use super::*;
 
-pub(crate) fn color(n: &Names, c: &ColorRef) -> String {
+/// A colour: the theme's (`context.appColors.primary`, lot 4c), its value, or none.
+pub(crate) fn color(c: &ColorRef) -> String {
     match c {
-        ColorRef::Theme(name) => format!("{}.of(context).{}", n.theme, camel(name)),
+        ColorRef::Theme(name) => theme_color(name),
         ColorRef::Custom(v) => format!("Color(0x{:02X}{:02X}{:02X}{:02X})", v[3], v[0], v[1], v[2]),
         ColorRef::None => "Colors.transparent".into(),
     }
@@ -31,8 +32,14 @@ pub(crate) fn fit_dart(label: &str) -> &'static str {
     match label { "Contain" => "contain", "Fill" => "fill", "Fit Width" => "fitWidth", "Fit Height" => "fitHeight", "None" => "none", "Scale Down" => "scaleDown", _ => "cover" }
 }
 
-pub(crate) fn style(n: &Names, name: &str) -> String {
-    format!("{}.of(context).{}", n.theme, camel(name))
+/// A text style of the theme: `context.appTextStyles.bodyMedium` (lot 4c, codegen::theme).
+pub(crate) fn style(name: &str) -> String {
+    format!("context.{}.{}", super::theme::STYLES_GETTER, camel(name))
+}
+
+/// A colour of the theme: `context.appColors.primary` (lot 4c, codegen::theme).
+pub(crate) fn theme_color(name: &str) -> String {
+    format!("context.{}.{}", super::theme::COLORS_GETTER, camel(name))
 }
 
 pub fn dart_str(n: &Names, s: &str) -> String {

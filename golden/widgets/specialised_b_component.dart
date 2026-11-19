@@ -62,13 +62,13 @@ safeSetState(() { _values['98020'] = v; });
                 obscureText: false,
                 decoration: InputDecoration(
                   labelText: 'Name',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               TextFormField(
                 initialValue: (_values['98021'] ?? '').toString(),
@@ -79,25 +79,25 @@ safeSetState(() { _values['98021'] = v; });
                 obscureText: false,
                 decoration: InputDecoration(
                   labelText: 'Email',
-                  labelStyle: AppTheme.of(context).labelMedium,
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  labelStyle: context.appTextStyles.labelMedium,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                  focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
                   filled: true,
-                  fillColor: AppTheme.of(context).secondaryBackground,
+                  fillColor: context.appColors.secondaryBackground,
                 ),
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
               SizedBox(width: double.infinity, height: 40.0, child: ElevatedButton(
                 onPressed: () async {
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.of(context).primary,
+                  backgroundColor: context.appColors.primary,
                   foregroundColor: Color(0xFFFFFFFF),
                   elevation: 0.0,
                   padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                 ),
-                child: Text('Submit', style: AppTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))),
+                child: Text('Submit', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
               )),
             ].divide(SizedBox(height: 12.0)),
           ),
@@ -106,14 +106,14 @@ safeSetState(() { _values['98021'] = v; });
           child:
             [
               Text('Hover',
-                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
               ),
             ][0],
         ),
         Builder(builder: (context) {
           final draggableChild =
             Text('Card',
-              style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+              style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
             );
           return Draggable<double>(data: 1.00,
             feedback: Material(color: Colors.transparent, child: draggableChild),
@@ -127,14 +127,14 @@ safeSetState(() { _values['98021'] = v; });
         DragTarget<Object>(
           onAcceptWithDetails: (details) {},
           builder: (context, candidates, rejected) =>
-            Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: AppTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
+            Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: context.appColors.primary), borderRadius: BorderRadius.circular(12.0))),
         ),
         Expanded(flex: 1, child:
           FullSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _swipeableStackControllers['9807'] ??= FullSwipeableStackController(), children:
             [
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 4.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                 child:
@@ -146,7 +146,7 @@ safeSetState(() { _values['98021'] = v; });
               ),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 4.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                 child:
@@ -158,7 +158,7 @@ safeSetState(() { _values['98021'] = v; });
               ),
               Card(
                 clipBehavior: Clip.antiAliasWithSaveLayer,
-                color: AppTheme.of(context).secondaryBackground,
+                color: context.appColors.secondaryBackground,
                 elevation: 4.0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
                 child:
@@ -181,13 +181,13 @@ safeSetState(() { _values['98021'] = v; });
                   width: double.infinity,
                   height: double.infinity,
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).primary,
+                    color: context.appColors.primary,
                     borderRadius: BorderRadius.circular(8.0),
                   ),
                   alignment: AlignmentDirectional(0.0, 0.0),
                   child:
                     Text('Front',
-                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                     ),
                 ),
               ][0],
@@ -197,13 +197,13 @@ safeSetState(() { _values['98021'] = v; });
                   width: double.infinity,
                   height: double.infinity,
                   decoration: BoxDecoration(
-                    color: AppTheme.of(context).secondary,
+                    color: context.appColors.secondary,
                     borderRadius: BorderRadius.circular(8.0),
                   ),
                   alignment: AlignmentDirectional(0.0, 0.0),
                   child:
                     Text('Back',
-                      style: AppTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                      style: context.appTextStyles.bodyMedium.override(color: Color(0xFFFFFFFF)),
                     ),
                 ),
               ][0],

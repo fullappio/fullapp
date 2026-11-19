@@ -527,7 +527,7 @@ pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal>
 /// of node `part_of` (where the preview puts its live text box).
 pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Option<String>, part_of: Option<u64>) -> BoxId {
     use super::style::{dart_color, BODY_LARGE};
-    let style = field.get("style").map(str::to_string).unwrap_or_else(|| crate::codegen::style(&crate::codegen::Names::STANDARD, "bodyLarge"));
+    let style = field.get("style").map(str::to_string).unwrap_or_else(|| crate::codegen::style("bodyLarge"));
     let base = dart_span(cx, &style, String::new(), BODY_LARGE);
     let inherit = Inherited { size: base.font_size, letter_spacing: Some(base.letter_spacing.unwrap_or(0.5)), height: Some(base.height.unwrap_or(1.5)), ..BODY_LARGE };
     let obscure = field.flag("obscureText").unwrap_or(false);

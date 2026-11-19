@@ -465,9 +465,9 @@ fn custom_uniform_lines(s: &ShaderSettings, fill: bool) -> Vec<String> {
 
 /// generateShaderParamsCode (0x472a30): `ShaderParams(values: {…}, colors: {…})`, `'<name>': <value>` joined with ", ";
 /// None when both are empty.
-fn params(n: &Names, s: &ShaderSettings) -> Option<String> {
+fn params(s: &ShaderSettings) -> Option<String> {
     let values: Vec<String> = s.values.iter().map(|(k, v)| format!("'{k}': {}", dart_double(*v))).collect();
-    let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", color(n, c))).collect();
+    let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", color(c))).collect();
     let mut parts = Vec::new();
     if !values.is_empty() {
         parts.push(format!("values: {{{}}}", values.join(", ")));
@@ -480,8 +480,8 @@ fn params(n: &Names, s: &ShaderSettings) -> Option<String> {
 
 /// generateAllShaderPropertyCode (0x471ae0) as arguments of `c`: the parameters, animation mode, explicit config, time,
 /// cache, then the tap settings (for a tap preset). `running` is the shader's flag when a Shader Animation action drives it.
-fn properties(n: &crate::codegen::Names, mut c: Call, s: &ShaderSettings, preset: &Preset, running: Option<&str>) -> Call {
-    if let Some(params) = params(n, s) {
+fn properties(mut c: Call, s: &ShaderSettings, preset: &Preset, running: Option<&str>) -> Call {
+    if let Some(params) = params(s) {
         c = c.arg("params", params);
     }
     // generateShaderAnimModeProp (0x470f4c): with a Shader Animation action, the mode only runs while the shader's flag
@@ -538,9 +538,9 @@ fn properties(n: &crate::codegen::Names, mut c: Call, s: &ShaderSettings, preset
 }
 
 /// The properties of a custom shader (0x473f74 / 0x46ffd8): no preset parameters, no taps.
-fn custom_properties(n: &crate::codegen::Names, c: Call, s: &ShaderSettings, running: Option<&str>) -> Call {
+fn custom_properties(c: Call, s: &ShaderSettings, running: Option<&str>) -> Call {
     let plain = ShaderSettings { values: Vec::new(), colors: Vec::new(), ..s.clone() };
-    properties(n, c, &plain, &PRESETS[2], running)
+    properties(c, &plain, &PRESETS[2], running)
 }
 
 /// _shaderDimensionsCode (0x471434): a fixed size (a number, a share of the screen, or its variable: Gen::dimension), or
@@ -593,10 +593,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
                 }
             }
             callback.push((Some(0), "},".into()));
-            custom_properties(g.names, Call::new("ShaderWrap").arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
+            custom_properties(Call::new("ShaderWrap").arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
         } else {
             let preset = preset.unwrap_or(&PRESETS[0]);
-            properties(g.names, Call::new(preset.class), s, preset, running.as_deref())
+            properties(Call::new(preset.class), s, preset, running.as_deref())
         };
         return match g.child_block(n, ind) {
             Some(child) => c.children(child),
@@ -612,10 +612,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             (Some(1), "shader.setFloat(idx++, size.width);".into()), (Some(1), "shader.setFloat(idx++, size.height);".into()), (Some(1), "shader.setFloat(idx++, time);".into())];
         callback.extend(custom_uniform_lines(s, true).into_iter().map(|line| (Some(1), line)));
         callback.push((Some(0), "},".into()));
-        custom_properties(g.names, Call { name: "ShaderFill".into(), ..size }.arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
+        custom_properties(Call { name: "ShaderFill".into(), ..size }.arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
     } else {
         let preset = preset.unwrap_or(&PRESETS[2]);
-        properties(g.names, Call { name: preset.class.into(), ..size }, s, preset, running.as_deref())
+        properties(Call { name: preset.class.into(), ..size }, s, preset, running.as_deref())
     };
     let mut body = vec![(Some(0), "builder: (context, constraints) {".to_string())];
     let mut lines = vec![];
@@ -686,7 +686,7 @@ mod tests {
     /// The settings' arguments as the generator writes them, one a line.
     fn lines(s: &ShaderSettings, preset: &Preset, running: Option<&str>) -> Vec<String> {
         let mut out = vec![];
-        properties(&crate::codegen::Names::STANDARD, Call::new("X"), s, preset, running).lines(0, &mut out);
+        properties(Call::new("X"), s, preset, running).lines(0, &mut out);
         out[1..out.len() - 1].iter().map(|(_, l)| l.clone()).collect()
     }
 
@@ -753,7 +753,7 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         let shader = crate::media::export_path("/tmp/glow.frag");
         let expected = "            TappableBurnShaderWrap(
-              params: ShaderParams(values: {'noiseScale': 18.29, 'edgeWidth': 1.0, 'glowIntensity': 4.01, 'speed': 0.5, 'burnRadius': 0.16, 'burnLifetime': 1.55}, colors: {'fireColor': AppTheme.of(context).primary}),
+              params: ShaderParams(values: {'noiseScale': 18.29, 'edgeWidth': 1.0, 'glowIntensity': 4.01, 'speed': 0.5, 'burnRadius': 0.16, 'burnLifetime': 1.55}, colors: {'fireColor': context.appColors.primary}),
               animationMode: ShaderAnimationMode.explicit,
               animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1200.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (0.0).round()), loop: true, rangeEnd: 0.75),
               cache: false,

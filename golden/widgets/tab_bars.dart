@@ -62,11 +62,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -88,11 +88,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -168,11 +168,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -209,7 +209,7 @@ class _HomePageState extends State<HomePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text('Hello World',
-                                style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                                style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                               ),
                             ],
                           ),
@@ -272,12 +272,12 @@ class _HomePageState extends State<HomePage> {
                       child: FullButtonTabBar(
                         useToggleButtonStyle: false,
                         isScrollable: true,
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
                         backgroundColor: Color(0xFF403456),
-                        unselectedBackgroundColor: AppTheme.of(context).secondaryBackground,
+                        unselectedBackgroundColor: context.appColors.secondaryBackground,
                         borderColor: Color(0xFF503456),
                         unselectedBorderColor: Colors.transparent,
                         borderWidth: 1.5,
@@ -321,14 +321,14 @@ class _HomePageState extends State<HomePage> {
                       alignment: Alignment(0.0, 0),
                       child: FullButtonTabBar(
                         useToggleButtonStyle: true,
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        backgroundColor: AppTheme.of(context).accent1,
-                        unselectedBackgroundColor: AppTheme.of(context).alternate,
-                        borderColor: AppTheme.of(context).primary,
-                        unselectedBorderColor: AppTheme.of(context).alternate,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        backgroundColor: context.appColors.accent1,
+                        unselectedBackgroundColor: context.appColors.alternate,
+                        borderColor: context.appColors.primary,
+                        unselectedBorderColor: context.appColors.alternate,
                         borderWidth: 2.0,
                         borderRadius: 8.0,
                         elevation: 0.0,
@@ -411,8 +411,8 @@ class _HomePageState extends State<HomePage> {
                         labelColor: Color(0xFF603456),
                         unselectedLabelColor: Color(0xFF703456),
                         labelPadding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),
-                        labelStyle: AppTheme.of(context).bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),
-                        unselectedLabelStyle: AppTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 0.25, lineHeight: 1.20, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0), Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
+                        labelStyle: context.appTextStyles.bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),
+                        unselectedLabelStyle: context.appTextStyles.labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 0.25, lineHeight: 1.20, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0), Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
                         indicatorColor: Color(0xFF803456),
                         indicatorWeight: 3.0,
                         padding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 4.0),
@@ -479,11 +479,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium.override(fontSize: 15.0, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])),
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium.override(fontSize: 15.0, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])),
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium.override(fontSize: 15.0, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])),
+                        unselectedLabelStyle: context.appTextStyles.titleMedium.override(fontSize: 15.0, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])),
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -547,11 +547,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium.override(fontWeight: FontWeight.w600),
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium.override(fontWeight: FontWeight.w400),
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium.override(fontWeight: FontWeight.w600),
+                        unselectedLabelStyle: context.appTextStyles.titleMedium.override(fontWeight: FontWeight.w400),
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -617,8 +617,8 @@ class _HomePageState extends State<HomePage> {
                       child: TabBar(
                         labelColor: AppState().tint,
                         unselectedLabelColor: AppState().tint,
-                        labelStyle: AppTheme.of(context).titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
+                        labelStyle: context.appTextStyles.titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
+                        unselectedLabelStyle: context.appTextStyles.titleMedium.override(fontSize: (AppState().value).toDouble(), letterSpacing: (AppState().value).toDouble(), lineHeight: (AppState().value).toDouble()),
                         indicatorColor: AppState().tint,
                         indicatorWeight: (AppState().count).toDouble(),
                         tabs: [
@@ -685,11 +685,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: 'Tab 1',
@@ -747,11 +747,11 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                         ],
                         onTap: (i) async {
@@ -779,15 +779,15 @@ class _HomePageState extends State<HomePage> {
                     Align(
                       alignment: Alignment(0.0, 0),
                       child: TabBar(
-                        labelColor: AppTheme.of(context).primaryText,
-                        unselectedLabelColor: AppTheme.of(context).secondaryText,
-                        labelStyle: AppTheme.of(context).titleMedium,
-                        unselectedLabelStyle: AppTheme.of(context).titleMedium,
-                        indicatorColor: AppTheme.of(context).primary,
+                        labelColor: context.appColors.primaryText,
+                        unselectedLabelColor: context.appColors.secondaryText,
+                        labelStyle: context.appTextStyles.titleMedium,
+                        unselectedLabelStyle: context.appTextStyles.titleMedium,
+                        indicatorColor: context.appColors.primary,
                         tabs: [
                           Tab(
                             text: '',
-                            icon: Icon(Icons.star, color: AppTheme.of(context).secondaryText, size: 24.0),
+                            icon: Icon(Icons.star, color: context.appColors.secondaryText, size: 24.0),
                           ),
                           Tab(
                             text: 'Tab 2',

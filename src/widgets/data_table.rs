@@ -425,7 +425,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t: &DataTableSettings = p.data_table();
     let (headers, cells) = crate::model::data_table_parts(n);
     let rows = t.num_rows.unwrap_or(t.builder_rows).max(1);
-    let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(g.names, c) };
+    let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
     // Rows generated from a list: `data: <list>` and the item / index names (dynamicVariableName 0x18788c).
     let generated = g.dynamic_items(n);
     let (item, index) = match &generated {
@@ -456,7 +456,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             g.line(at, "],");
         }
     });
-    let alternate = if t.alternate_row_color == ColorRef::None { color(g.names, &t.row_color) } else { color(g.names, &t.alternate_row_color) };
+    let alternate = if t.alternate_row_color == ColorRef::None { color(&t.row_color) } else { color(&t.alternate_row_color) };
     let cells_block = g.block(ind + 2, |g, at| {
         if dynamic_columns {
             g.line(at, "cells: List.generate(");
@@ -479,7 +479,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     let data_row = Call::new(&format!("({item}, {index}, selected, onSelectChanged) => DataRow"))
-        .arg("color", format!("WidgetStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(g.names, &t.row_color)))
+        .arg("color", format!("WidgetStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(&t.row_color)))
         .arg("selected", "selected")
         .arg("onSelectChanged", if t.rebuild_on_select { "onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null" } else { "onSelectChanged" })
         .arg_block(cells_block);
@@ -1341,10 +1341,10 @@ mod tests {
         for line in ["data: List.generate(12, (index) => index),", "paginated: false,", "selectable: true,", "hidePaginator: true,", "showFirstLastButtons: true,",
             "width: MediaQuery.sizeOf(context).width * 0.5000,", "height: 300.0,", "minWidth: double.infinity,", "headingRowHeight: 64.0,", "dataRowHeight: 40.5,",
             "columnSpacing: 12.0,", "headingRowColor: Color(0xFF123456),", "borderRadius: BorderRadius.circular(0.0),", "addHorizontalDivider: false,",
-            "addTopAndBottomDivider: true,", "hideDefaultHorizontalDivider: false,", "verticalDividerColor: AppTheme.of(context).alternate,",
-            "verticalDividerThickness: 2.0,", "checkboxCheckColor: AppTheme.of(context).primary,", "checkboxUnselectedFillColor: null,",
+            "addTopAndBottomDivider: true,", "hideDefaultHorizontalDivider: false,", "verticalDividerColor: context.appColors.alternate,",
+            "verticalDividerThickness: 2.0,", "checkboxCheckColor: context.appColors.primary,", "checkboxUnselectedFillColor: null,",
             "onSelectChanged: onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null,",
-            "color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),"] {
+            "color: WidgetStateProperty.all(index % 2 == 0 ? context.appColors.primaryBackground : context.appColors.primaryBackground,),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         // The agent reads back what it wrote; the stored settings aren't shown again.
@@ -1393,7 +1393,7 @@ mod tests {
         let h = p.pages[0].root.find(header).unwrap();
         assert_eq!((h.props.width_mode, h.props.width, h.props.sortable()), (SizeMode::Fixed, 120.5, true));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("fixedWidth: 120.5,\n") && code.contains("onSort: onSortChanged,\n") && code.contains("sortIconColor: AppTheme.of(context).primary,"), "{code}");
+        assert!(code.contains("fixedWidth: 120.5,\n") && code.contains("onSort: onSortChanged,\n") && code.contains("sortIconColor: context.appColors.primary,"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(header).unwrap());
         assert_eq!((&view["props"]["widthMode"], &view["props"]["fixedWidth"], &view["props"]["sortable"]), (&json!("fixed"), &json!(120.5), &json!(true)));
         set(&mut p, header, json!({ "widthMode": "auto" })).unwrap();

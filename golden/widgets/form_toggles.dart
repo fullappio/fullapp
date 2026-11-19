@@ -63,11 +63,11 @@ class _HomePageState extends State<HomePage> {
       },
       child: Scaffold(
         key: scaffoldKey,
-        backgroundColor: AppTheme.of(context).primaryBackground,
+        backgroundColor: context.appColors.primaryBackground,
         appBar: AppBar(
-          backgroundColor: AppTheme.of(context).primary,
+          backgroundColor: context.appColors.primary,
           automaticallyImplyLeading: false,
-          title: Text('Page Title', style: AppTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('Page Title', style: context.appTextStyles.headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
@@ -91,17 +91,17 @@ if (v == true) {
 if (v == false) {
   context.safePop();
 }
-}, activeColor: AppTheme.of(context).primary, checkColor: AppTheme.of(context).info, side: BorderSide(width: 2, color: AppTheme.of(context).alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+}, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             Checkbox(value: (_values['9102'] as bool? ?? true), onChanged: (AppState().flag) ? null : (v) async {
 safeSetState(() { _values['9102'] = v; });
-}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? AppTheme.of(context).alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: Color(0x80112233), side: BorderSide(width: 2, color: AppTheme.of(context).secondary), shape: const CircleBorder(), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? context.appColors.alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: Color(0x80112233), side: BorderSide(width: 2, color: context.appColors.secondary), shape: const CircleBorder(), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             Checkbox(value: AppState().flag, onChanged: (v) async {
 safeSetState(() { _values['9103'] = v; });
-}, activeColor: AppState().tint, fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? AppTheme.of(context).secondaryText : states.contains(WidgetState.selected) ? AppState().tint : null), checkColor: AppState().tint, side: BorderSide(width: 2, color: AppState().tint), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+}, activeColor: AppState().tint, fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? context.appColors.secondaryText : states.contains(WidgetState.selected) ? AppState().tint : null), checkColor: AppState().tint, side: BorderSide(width: 2, color: AppState().tint), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((AppState().value).toDouble())), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             Checkbox(value: (_values['9104'] as bool? ?? false), onChanged: (v) async {
 safeSetState(() { _values['9104'] = v; });
 context.safePop();
-}, activeColor: AppTheme.of(context).primary, checkColor: AppTheme.of(context).info, side: BorderSide(width: 2, color: AppTheme.of(context).alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+}, activeColor: context.appColors.primary, checkColor: context.appColors.info, side: BorderSide(width: 2, color: context.appColors.alternate), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             Switch.adaptive(value: (_values['9105'] as bool? ?? true), onChanged: (v) async {
 safeSetState(() { _values['9105'] = v; });
 if (v == true) {
@@ -116,16 +116,16 @@ if (v == false) {
     SnackBar(content: Text('Off'), duration: Duration(milliseconds: 2000)),
   );
 }
-}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
             Switch(value: (_values['9106'] as bool? ?? true), onChanged: (AppState().flag) ? null : (v) async {
 safeSetState(() { _values['9106'] = v; });
-}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? AppTheme.of(context).alternate : Color(0xFF445566)) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : null)), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? AppTheme.of(context).secondaryText : null) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : AppTheme.of(context).alternate))),
+}, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? context.appColors.alternate : Color(0xFF445566)) : (states.contains(WidgetState.selected) ? context.appColors.primary : null)), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? context.appColors.secondaryText : null) : (states.contains(WidgetState.selected) ? context.appColors.primary : context.appColors.alternate))),
             Switch.adaptive(value: AppState().flag, onChanged: (v) async {
 safeSetState(() { _values['9107'] = v; });
 }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppState().tint, activeTrackColor: AppState().tint, inactiveTrackColor: AppState().tint, inactiveThumbColor: AppState().tint),
             Switch.adaptive(value: (_values['9108'] as bool? ?? false), onChanged: (v) async {
 safeSetState(() { _values['9108'] = v; });
-}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
             Material(color: Colors.transparent, child:
             CheckboxListTile(
               value: (_values['9109'] as bool? ?? true),
@@ -135,12 +135,12 @@ if (v == true) {
   context.safePop();
 }
 },
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              tileColor: AppTheme.of(context).secondaryBackground,
-              activeColor: AppTheme.of(context).primary,
-              checkColor: AppTheme.of(context).info,
-              side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              tileColor: context.appColors.secondaryBackground,
+              activeColor: context.appColors.primary,
+              checkColor: context.appColors.info,
+              side: BorderSide(width: 2, color: context.appColors.alternate),
               visualDensity: VisualDensity.compact,
               dense: false,
               controlAffinity: ListTileControlAffinity.trailing,
@@ -153,13 +153,13 @@ if (v == true) {
               onChanged: (AppState().flag) ? null : (v) async {
 safeSetState(() { _values['9110'] = v; });
 },
-              title: Text('It\'s done', style: AppTheme.of(context).headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
-              activeColor: AppTheme.of(context).primary,
-              checkColor: AppTheme.of(context).info,
-              side: BorderSide(width: 2, color: AppTheme.of(context).alternate),
+              title: Text('It\'s done', style: context.appTextStyles.headlineSmall.override(color: Color(0xFFFF5722), fontSize: 22.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+              activeColor: context.appColors.primary,
+              checkColor: context.appColors.info,
+              side: BorderSide(width: 2, color: context.appColors.alternate),
               checkboxShape: const CircleBorder(),
               visualDensity: VisualDensity.standard,
-              fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? AppTheme.of(context).alternate : states.contains(WidgetState.selected) ? AppTheme.of(context).primary : null),
+              fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? context.appColors.alternate : states.contains(WidgetState.selected) ? context.appColors.primary : null),
               dense: true,
               controlAffinity: ListTileControlAffinity.leading,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((AppState().value).toDouble()), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(0.0))),
@@ -170,8 +170,8 @@ safeSetState(() { _values['9110'] = v; });
               onChanged: (v) async {
 safeSetState(() { _values['9111'] = v; });
 },
-              title: Text(AppState().name, style: AppTheme.of(context).titleLarge.override(fontSize: AppState().value, color: AppState().tint)),
-              subtitle: Text(AppState().name, style: AppTheme.of(context).labelMedium.override(lineHeight: AppState().value, letterSpacing: AppState().value, color: AppTheme.of(context).secondaryText, fontSize: 12.0)),
+              title: Text(AppState().name, style: context.appTextStyles.titleLarge.override(fontSize: AppState().value, color: AppState().tint)),
+              subtitle: Text(AppState().name, style: context.appTextStyles.labelMedium.override(lineHeight: AppState().value, letterSpacing: AppState().value, color: context.appColors.secondaryText, fontSize: 12.0)),
               tileColor: AppState().tint,
               activeColor: AppState().tint,
               checkColor: AppState().tint,
@@ -191,11 +191,11 @@ if (v == false) {
   context.safePop();
 }
 },
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              tileColor: AppTheme.of(context).secondaryBackground,
-              activeThumbColor: AppTheme.of(context).alternate,
-              activeTrackColor: AppTheme.of(context).primary,
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              tileColor: context.appColors.secondaryBackground,
+              activeThumbColor: context.appColors.alternate,
+              activeTrackColor: context.appColors.primary,
               dense: false,
               controlAffinity: ListTileControlAffinity.trailing,
             )),
@@ -205,10 +205,10 @@ if (v == false) {
               onChanged: (AppState().flag) ? null : (v) async {
 safeSetState(() { _values['9113'] = v; });
 },
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),
-              subtitle: Text(AppState().name, style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),
-              tileColor: AppTheme.of(context).secondaryBackground,
-              thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? AppTheme.of(context).alternate : null) : (states.contains(WidgetState.selected) ? AppTheme.of(context).alternate : AppTheme.of(context).accent1)), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : Color(0xFF445566)) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : Color(0x80112233))),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(color: context.appColors.primaryText)),
+              subtitle: Text(AppState().name, style: context.appTextStyles.labelMedium.override(color: context.appColors.secondaryText)),
+              tileColor: context.appColors.secondaryBackground,
+              thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? context.appColors.alternate : null) : (states.contains(WidgetState.selected) ? context.appColors.alternate : context.appColors.accent1)), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? null : Color(0xFF445566)) : (states.contains(WidgetState.selected) ? context.appColors.primary : Color(0x80112233))),
               dense: false,
               controlAffinity: ListTileControlAffinity.leading,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0))),
@@ -219,10 +219,10 @@ safeSetState(() { _values['9113'] = v; });
               onChanged: (v) async {
 safeSetState(() { _values['9114'] = v; });
 },
-              title: Text('Title', style: AppTheme.of(context).titleLarge.override(lineHeight: AppState().value, letterSpacing: AppState().value, color: AppTheme.of(context).primaryText, fontSize: 18.0)),
-              subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(fontSize: AppState().value, color: AppState().tint)),
+              title: Text('Title', style: context.appTextStyles.titleLarge.override(lineHeight: AppState().value, letterSpacing: AppState().value, color: context.appColors.primaryText, fontSize: 18.0)),
+              subtitle: Text('Subtitle', style: context.appTextStyles.labelMedium.override(fontSize: AppState().value, color: AppState().tint)),
               tileColor: AppState().tint,
-              activeThumbColor: AppTheme.of(context).alternate,
+              activeThumbColor: context.appColors.alternate,
               activeTrackColor: AppState().tint,
               inactiveThumbColor: AppState().tint,
               inactiveTrackColor: AppState().tint,
