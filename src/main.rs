@@ -3,6 +3,7 @@
 
 mod status_rules;
 mod code_expr;
+mod code_check;
 mod project_yaml_read;
 mod light_editor;
 mod shader_canvas;
@@ -375,6 +376,33 @@ fn main() -> eframe::Result<()> {
         let (ok, report) = ai_builder::check_report(std::path::Path::new(f));
         println!("{report}");
         if !ok { std::process::exit(1); }
+        return Ok(());
+    }
+    // --check-custom-code <project.json | --custom-sample> <work folder>: the custom code checked by Dart's analyzer
+    // (crate::code_check) in that folder, kept from one run to the next; prints the errors and the time (measures of
+    // PLAN_CODE_PROPRE.md, phase 3). --force: even when nothing changed.
+    if let Some(i) = args.iter().position(|a| a == "--check-custom-code") {
+        let (Some(what), Some(dir)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("usage: --check-custom-code <project.json|--custom-sample> <work folder> [--force]"); std::process::exit(2) };
+        let p = if what == "--custom-sample" { custom::sample_project() } else {
+            match std::fs::read_to_string(what).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
+                Ok(p) => p,
+                Err(e) => { eprintln!("can't read {what}: {e}"); std::process::exit(1); }
+            }
+        };
+        let sdk = code_check::sdk(None, "");
+        let began = std::time::Instant::now();
+        let outcome = code_check::check(&p, sdk.as_deref(), std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), args.iter().any(|a| a == "--force"));
+        let seconds = began.elapsed().as_secs_f32();
+        match outcome {
+            code_check::Outcome::Checked { errors, skipped } => {
+                for e in &errors { println!("{}", e.describe()); }
+                println!("{} error(s) in {seconds:.1} s{}", errors.len(), if skipped { " (unchanged since the last check: not run again)" } else { "" });
+                if !errors.is_empty() { std::process::exit(1); }
+            }
+            code_check::Outcome::NoSdk => { println!("{}", code_check::NO_SDK_NOTE); std::process::exit(1); }
+            code_check::Outcome::Cancelled => std::process::exit(1),
+            code_check::Outcome::Failed(e) => { eprintln!("the check failed: {e}"); std::process::exit(1); }
+        }
         return Ok(());
     }
     // --check-dart <file or folder>: the agent's Dart pages (flowcraft/dsl/) read against the project.json next to

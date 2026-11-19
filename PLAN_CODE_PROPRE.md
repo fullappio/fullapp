@@ -308,14 +308,78 @@ du produit) ; après, les seules sont la table, les exceptions ci-dessus et le n
 **Pour l'utilisateur :** la faute s'affiche avec sa ligne, en quelques secondes, au lieu d'un échec après la
 compilation. L'IA la voit aussi et la corrige avant de rendre la main.
 
-- ☐ À l'enregistrement d'un code personnalisé : `dart analyze` est lancé sur ce code, puis se ferme (aucune mémoire
-  occupée en permanence).
-- ☐ Les erreurs rejoignent la liste commune (`diagnostics.rs`), avec le fichier et la ligne.
-- ☐ Local Run s'arrête tout de suite s'il reste une erreur ; il saute la vérification si le code n'a pas changé.
-- ☐ L'outil MCP `get_diagnostics` renvoie ces erreurs à l'IA.
-- ☐ Sans SDK Flutter installé : le contrôle actuel (`custom::syntax_error`) reste, avec un message qui le dit.
+- ☑ À l'enregistrement d'un code personnalisé : `dart analyze` est lancé sur ce code, puis se ferme (aucune mémoire
+  occupée en permanence). `src/code_check.rs` : le Dart du projet (`codegen::all_files` : `lib/`, `pubspec.yaml`,
+  `analysis_options.yaml`) est écrit dans un dossier de travail du projet, gardé d'une fois à l'autre (seuls les
+  fichiers changés sont réécrits, ceux que le générateur n'écrit plus sont retirés) ; `flutter pub get --offline`
+  seulement si `pubspec.yaml` a changé (pub.dev si un paquet manque au cache), puis `dart analyze --format=machine`.
+  Hors du fil de l'interface (`Checker`, un fil par vérification) ; une nouvelle sauvegarde annule la vérification en
+  cours (tout le groupe de processus est arrêté : l'analyseur lance son propre serveur). Rien n'est relancé si
+  l'empreinte n'a pas changé (voir plus bas).
+- ☑ Les erreurs rejoignent la liste commune (`diagnostics.rs`), avec le fichier et la ligne : nouveau champ
+  `Diagnostic::file` (chemin dans l'app, ligne du code dans l'éditeur), message
+  « lib/custom_code/actions/x.dart:12:5: Undefined name 'y'. (undefined_identifier) ». L'éditeur de code personnalisé
+  les montre à leur ligne : numéro en rouge (infobulle), code souligné, liste « Line 12: … » au-dessus du code ; l'erreur
+  de `syntax_error` du texte tapé s'y affiche de la même façon. L'indicateur d'analyseur de la barre du bas (états de
+  l'original, qui disait toujours « Analyzer ready ») suit la vérification, et son bouton la relance ; de même le
+  bouton « Restart Dart Code Analyzer » de l'éditeur.
+- ☑ Local Run s'arrête tout de suite s'il reste une erreur connue (avant toute commande Flutter, avec les erreurs et
+  « The custom code doesn't compile: fix it first… ») ; sinon il lance la vérification avant l'export, sautée si le
+  code n'a pas changé depuis la dernière (« Custom code unchanged since its last check »).
+- ☑ L'outil MCP `get_diagnostics` renvoie ces erreurs à l'IA : `ai_builder::check_report` (aussi `--check-project`, la
+  vérification de fin de tour) lance la vérification, bloquante (l'agent attend quelques secondes ; sautée si rien n'a
+  changé). Au début d'un tour, la vérification tourne dans le fil de l'agent avant qu'il démarre : les erreurs déjà là
+  vont dans `known-issues.txt` et ne comptent pas comme les siennes. Le code personnalisé que l'agent a écrit, une fois
+  appliqué dans l'éditeur, est vérifié comme s'il avait été enregistré.
+- ☑ Sans SDK Flutter installé : le contrôle actuel (`custom::syntax_error`) reste, avec un message qui le dit
+  (`code_check::NO_SDK_NOTE`, dans l'éditeur, l'infobulle de la barre du bas, et en note du rapport de l'agent).
+- ☑ Mesures (plus bas). Outil de mesure : `flowcraft-studio --check-custom-code <projet.json|--custom-sample> <dossier>
+  [--force]`.
 
 **Terminé quand :** une faute de type dans une custom action de `custom_sample` est affichée sans lancer Run.
+Fait : `code_check::tests::a_type_error_in_a_custom_action_is_found_without_run` (ignoré par défaut : il lance Flutter)
+met `int count = message;` et `mesage` dans `uppercaseMessage`, trouve `invalid_assignment` et `undefined_identifier` à
+leur ligne, dans les diagnostics, dans l'éditeur ouvert (« Line <n>: Undefined name 'mesage'. … ») et dans Local Run, qui
+s'arrête aussitôt sur une erreur connue, et sinon vérifie d'abord et s'arrête avant toute commande Flutter. Sans SDK : `without_flutter_only_the_syntax_is_checked_and_it_says_so` et
+`without_flutter_the_editor_says_so_and_shows_the_syntax_error`.
+
+### Comment la vérification décide (décisions)
+
+- **Dossier de travail** : hors du dossier de l'utilisateur, à côté des projets de l'éditeur
+  (`~/Library/Application Support/FlowCraft Studio/analysis/<paquet>-<empreinte du projet>` sur macOS,
+  `~/.flowcraft-studio/analysis/…` ailleurs), un par projet (le fichier du projet le désigne, comme le dossier de
+  Local Run), partagé par l'éditeur, Local Run et l'agent. Un dossier inutilisé depuis 30 jours est supprimé. Taille :
+  0,3 Mo (custom_sample) à 1,4 Mo (vocostar) ; les paquets restent dans le cache pub partagé. **Raison :** dans le
+  dossier de Local Run, une copie de `lib/` gênerait l'agent et l'IDE (recherches en double).
+- **`dart analyze` plutôt que `flutter analyze`** : même analyseur, sans démarrer l'outil Flutter.
+- **Seules les erreurs** sont gardées (pas les avertissements ni les infos) : celles de `lib/custom_code/`, et celles
+  d'un autre fichier sur une ligne qui nomme une action, une fonction ou un widget personnalisé (le code personnalisé
+  les provoque). Les autres erreurs du code généré sont celles du générateur, que T5 surveille.
+- **Empreinte** : le code généré sauf `lib/pages/` et `lib/components/` (ils utilisent le code personnalisé, pas
+  l'inverse), plus le SDK. Rien n'est relancé tant qu'elle ne change pas ; les erreurs de la dernière vérification
+  sont relues dans le dossier (`.flowcraft/check.json`). Conséquence voulue : changer une page ne relance pas la
+  vérification.
+- **Les erreurs suivent le code** : elles sont rangées par code personnalisé (son texte) ; un code modifié n'a plus
+  d'erreur connue jusqu'à sa prochaine vérification (quelques secondes après l'enregistrement).
+- **L'export n'est pas refusé** pour ces erreurs (`blocks_export: false`), comme décidé en phase 1 pour le code de
+  l'utilisateur : c'est Local Run qui s'arrête. `syntax_error` continue de bloquer l'export, comme avant.
+- **Tests** : `cargo test` ne lance jamais Flutter (`code_check::sdk` ne cherche pas de SDK sous `cfg(test)`) ; seul le
+  test ignoré le fait.
+
+### Mesures (mabzawork, Flutter 3.38.9, deux autres agents compilaient en même temps)
+
+`--check-custom-code`, mesuré avec `/usr/bin/time -v` (mémoire : le plus gros processus, l'analyseur).
+
+| Vérification | custom_sample | vocostar |
+|---|---|---|
+| À froid : aucun cache de l'analyseur (`~/.dartServer` vide), dossier neuf | 8,4 s, 613 Mo | 13,6 s, 733 Mo |
+| Dossier neuf (avec `pub get`), cache de l'analyseur présent | 1,9 s, 190 Mo | 4,3 s, 222 Mo |
+| À chaud : dossier gardé, code changé (`--force`) | 0,8 s, 194 Mo | 1,4 s, 222 Mo |
+| Rien n'a changé (empreinte) : pas relancée | 0,01 s | 0,3 s (le code est généré pour l'empreinte) |
+
+Le cache de l'analyseur (`~/.dartServer`, 62 Mo, partagé avec les IDE) n'est rempli qu'une fois ; ensuite une
+vérification prend une à quelques secondes. La mémoire est rendue à la fin de chaque vérification. `tasks` : les 5
+erreurs de sa ligne fautive (`è¨olpèok`), en 1,8 s, comme la porte T5 les compte.
 
 ## Phase 4 · La sortie propre, lot par lot
 
@@ -672,6 +736,11 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   T5 identique (11 projets + 3 intégrés), `cargo test` 1252 réussis / 0 échec / 24 ignorés (dont T4,
   `panel_fingerprint`, et les deux tests de la table). Reste pour la phase 4 : les champs privés `_ff…`, les clés
   `ff_…` persistées et le nom du produit dans les commentaires exportés (voir la phase 2).
+- **Phase 3 · Vérifier le code écrit à la main : terminée** (branche `code-propre/phase-3-code-perso`). Le code
+  personnalisé est vérifié par `dart analyze` à l'enregistrement, hors du fil de l'interface, dans un dossier gardé,
+  avec une empreinte ; les erreurs vont dans les diagnostics, l'éditeur (à leur ligne), Local Run (qui s'arrête) et le
+  rapport de l'agent (`get_diagnostics`, `--check-project`). Sans Flutter, `syntax_error` reste et le dit. À chaud :
+  0,8 s (custom_sample) et 1,4 s (vocostar), environ 200 Mo pendant la vérification seulement.
 - **Phase 4 · socle, 4a et 4h : faits** (19/11, branche `code-propre/phase-4-socle`, mabzawork) : réglage « Style du
   code », `Names::STANDARD` (137 champs), `codegen::standard` (imports, champs privés, code personnalisé), références
   `golden/code_standard/` et `golden/analyze_standard/`. En style standard : 0 erreur du générateur, 56

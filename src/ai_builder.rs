@@ -1116,7 +1116,14 @@ pub fn check_report(file: &Path) -> (bool, String) {
         Ok(loaded) => loaded,
         Err(e) => return (false, format!("ERROR: {e}")),
     };
-    project_report(&p, unknown, &file.with_file_name(KNOWN_ISSUES_FILE))
+    // The custom code checked by Dart's analyzer (crate::code_check): its errors join the diagnostics. Not run again
+    // when the custom code and what it uses didn't change since the last check.
+    let note = crate::code_check::check_for_agent(&p, file);
+    let (ok, mut report) = project_report(&p, unknown, &file.with_file_name(KNOWN_ISSUES_FILE));
+    if let Some(note) = note {
+        report.push_str(&format!("\n{note}"));
+    }
+    (ok, report)
 }
 
 /// The report of `check_report` for a project read (`unknown`: the fields it had that don't exist), the problems
@@ -1696,6 +1703,15 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         }
     }
     std::thread::spawn(move || {
+        // The custom code's errors from before the turn are the person's: Dart's analyzer checks it first (not again
+        // when nothing changed since the last check) and they join known-issues.txt, so the turn's check tells them
+        // apart from the agent's.
+        if crate::code_check::has_dart_code(&base_project) {
+            let file = dir.join(PROJECT_FILE);
+            if crate::code_check::check_for_agent(&base_project, &file).is_none() && !crate::code_check::known_errors(&base_project).is_empty() {
+                let _ = std::fs::write(file.with_file_name(KNOWN_ISSUES_FILE), check_problems(&base_project).0.join("\n"));
+            }
+        }
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
         cmd.args(&argv).current_dir(&dir).env("PATH", &path).env("NO_COLOR", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -2507,9 +2523,14 @@ pub fn apply_pending(app: &mut FlowApp) -> bool {
                 app.ai.agent_base = Some(incoming);
                 // Ids the agent's run gave new widgets are taken: the builder's next ones go above them.
                 crate::model::bump_ids(&p);
+                let code_changed = app.project.custom_code != p.custom_code;
                 app.project = p;
                 app.fix_editing();
                 let _ = crate::codegen::export_report(&app.project, &dir);
+                // Custom code the agent wrote is checked as if the person saved it (crate::code_check).
+                if code_changed {
+                    crate::code_check::request_for_app(app, false, None);
+                }
                 let kept = if merged { " Your own changes made meanwhile are kept." } else { "" };
                 Some(line(Role::Info, format!("✦ Applied to the builder: {what}.{kept} Undo (⌘Z) brings the previous version back.")))
             }

@@ -297,6 +297,8 @@ pub struct FlowApp {
     pub schema: crate::schema::SchemaUi,
     pub story: crate::storyboard::StoryUi,
     pub dart_preview: crate::dart_preview::DartPreview,
+    /// The custom code checked by Dart's analyzer when it is saved (crate::code_check).
+    pub code_check: crate::code_check::Checker,
     pub versions: crate::versions::VersionsUi,
     pub page_overview: crate::page_overview::PageOverview,
 }
@@ -483,6 +485,7 @@ impl FlowApp {
             dashboard: Default::default(),
             story: Default::default(),
             dart_preview: Default::default(),
+            code_check: Default::default(),
             versions: Default::default(),
             page_overview: Default::default(),
         };
@@ -2168,9 +2171,24 @@ impl FlowApp {
             };
             response.on_hover_text(sync.tooltip());
             ui.add_space(6.0);
-            // _analyzerLabel 0x270b320 / toStatusWidget 0x1cd3d20. The rebuild analyses
-            // locally, so it is ready unless its code export is running.
-            let analysis = if self.local.export_task.lock().unwrap().running { AnalysisStatus::ProjectGenerating } else { AnalysisStatus::Ready };
+            // _analyzerLabel 0x270b320 / toStatusWidget 0x1cd3d20: the state of the custom code's check by Dart's
+            // analyzer (crate::code_check), or the code export running.
+            let check = self.code_check.state();
+            let analysis = match &check {
+                _ if self.local.export_task.lock().unwrap().running => AnalysisStatus::ProjectGenerating,
+                crate::code_check::State::Running => AnalysisStatus::ProjectGenerating,
+                crate::code_check::State::NoSdk => AnalysisStatus::NotSupported,
+                crate::code_check::State::Failed(e) if e.starts_with("flutter pub get") => AnalysisStatus::PubGetFailed,
+                crate::code_check::State::Failed(_) => AnalysisStatus::AnalyzerInitializationFailed,
+                _ => AnalysisStatus::Ready,
+            };
+            let analysis_tip = match &check {
+                crate::code_check::State::NoSdk => crate::code_check::NO_SDK_NOTE.to_string(),
+                crate::code_check::State::Failed(e) => e.clone(),
+                crate::code_check::State::Done { errors, seconds, skipped } => format!("Custom code checked{}: {errors} error{}{}",
+                    if *skipped { " (unchanged since the last check)" } else { "" }, if *errors == 1 { "" } else { "s" }, if *skipped { String::new() } else { format!(", in {seconds:.1} s") }),
+                _ => "Dart's analyzer checks the custom code when it is saved".to_string(),
+            };
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::hover());
                 match analysis.icon() {
@@ -2185,9 +2203,11 @@ impl FlowApp {
                         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
                     }
                 }
-                ui.label(RichText::new(analysis.label()).size(12.5).color(MUTED));
+                ui.label(RichText::new(analysis.label()).size(12.5).color(MUTED)).on_hover_text(&analysis_tip);
             });
-            ui.label(lucide(LUCIDE_ROTATE_CW, 14.0).color(MUTED)).on_hover_text(crate::status_rules::REFRESH_ANALYZER);
+            if ui.add(egui::Label::new(lucide(LUCIDE_ROTATE_CW, 14.0).color(MUTED)).sense(egui::Sense::click())).on_hover_text(crate::status_rules::REFRESH_ANALYZER).clicked() {
+                crate::code_check::request_for_app(self, true, Some(ui.ctx().clone()));
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
