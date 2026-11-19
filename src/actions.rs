@@ -1659,7 +1659,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 }],
             }
         }
-        "semantics_announce" => vec![format!("SemanticsService.announce({}, TextDirection.ltr);", q(c.get("message")))],
+        "semantics_announce" => vec![format!("SemanticsService.sendAnnouncement(View.of(context), {}, TextDirection.ltr);", q(c.get("message")))],
         "custom_action" | "custom_function" => {
             let expression = crate::custom::action_dart(c, project);
             let file = crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name"));
@@ -1753,11 +1753,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let options = if c.get("biometric_only") == "true" { ", options: const AuthenticationOptions(biometricOnly: true)" } else { "" };
             vec![
                 format!("bool {out} = false;"),
-                "final _localAuth = LocalAuthentication();".into(),
-                "bool _isBiometricSupported = await _localAuth.isDeviceSupported();".into(),
-                "bool canCheckBiometrics = await _localAuth.canCheckBiometrics;".into(),
-                "if (_isBiometricSupported && canCheckBiometrics) {".into(),
-                format!("  try {{ {out} = await _localAuth.authenticate(localizedReason: {}{options}); }} on PlatformException {{ {out} = false; }}", q(c.get("reason"))),
+                "final localAuth = LocalAuthentication();".into(),
+                "bool isBiometricSupported = await localAuth.isDeviceSupported();".into(),
+                "bool canCheckBiometrics = await localAuth.canCheckBiometrics;".into(),
+                "if (isBiometricSupported && canCheckBiometrics) {".into(),
+                format!("  try {{ {out} = await localAuth.authenticate(localizedReason: {}{options}); }} on PlatformException {{ {out} = false; }}", q(c.get("reason"))),
                 "  safeSetState(() {});".into(),
                 "}".into(),
             ]

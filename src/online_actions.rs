@@ -435,18 +435,19 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             let Some(f) = edge_function(p, c.get("name")) else { return Some(vec![]) };
             let body = arguments_map(c, &f.parameters, p, "  ");
             let invoke = format!("Supabase.instance.client.functions.invoke(\n  '{}',\n  body: {body},\n);", f.name);
-            // The generator (0x115f100) names the response `_<output name>`, else `_<function in camelCase>`, else
-            // `_edgeFunction`.
+            // The response is `<output name>Response`, else `<function in camelCase>Response`, else
+            // `edgeFunctionResponse` (the original's `_<name>` is a local name starting with `_`, which Dart's lints
+            // keep for private members).
             let local = if has_out { out.to_string() } else { Some(crate::codegen::camel(&f.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "edgeFunction".into()) };
-            let mut lines: Vec<String> = format!("final _{local} = await {invoke}").lines().map(String::from).collect();
+            let mut lines: Vec<String> = format!("final {local}Response = await {invoke}").lines().map(String::from).collect();
             if !has_out {
                 return Some(lines);
             }
             lines.push(match data_type(f) {
-                None => format!("final {out} = _{out}.data;"),
-                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = (_{out}.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
-                Some(t) if t == "dynamic" => format!("final {out} = _{out}.data;"),
-                Some(t) => format!("final {out} = _{out}.data as {t};"),
+                None => format!("final {out} = {out}Response.data;"),
+                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = ({out}Response.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
+                Some(t) if t == "dynamic" => format!("final {out} = {out}Response.data;"),
+                Some(t) => format!("final {out} = {out}Response.data as {t};"),
             });
             lines
         }
@@ -551,9 +552,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             vec![
                 format!("final {out} = (() {{"),
                 "  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');".into(),
-                format!("  return {} + uri.path +", dart_str(g.names, &base)),
-                "      (uri.hasQuery ? '?${uri.query}' : '') +".into(),
-                "      (uri.hasFragment ? '#${uri.fragment}' : '');".into(),
+                format!("  return '{}${{uri.path}}${{uri.hasQuery ? '?${{uri.query}}' : ''}}${{uri.hasFragment ? '#${{uri.fragment}}' : ''}}';", dart_str(g.names, &base).trim_matches('\'')),
                 "})();".into(),
             ]
         }
@@ -690,7 +689,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
         v.push(("cloud_firestore", "6.10.2", "Group Chat Action"));
     }
     if n.supabase_client {
-        v.push(("supabase_flutter", "^2.0.0", "Supabase Edge Function / RPC / Delete Data"));
+        v.push(("supabase_flutter", "^2.16.0", "Supabase Edge Function / RPC / Delete Data"));
     }
     if has_streaming_api(p) {
         v.push(("fetch_client", "1.1.2", "Streaming API responses (web)"));
@@ -1052,7 +1051,7 @@ class ResponseStreamMessage {
       } else if (line.startsWith('event:')) {
         event = line.substring(6).trim();
       } else if (line.startsWith('data:')) {
-        data += line.substring(5).trim() + '\n';
+        data += '${line.substring(5).trim()}\n';
       } else if (line.startsWith('retry:')) {
         retry = int.tryParse(line.substring(6).trim());
       }
@@ -1673,16 +1672,16 @@ mod tests {
     fn supabase_edge_function_and_rpc_calls_are_the_originals() {
         let p = sample_project();
         let actions = actions_of(&p, 9301);
-        assert_eq!(lines(&actions[2], &p), "final _greeting = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = _greeting.data as String?;");
+        assert_eq!(lines(&actions[2], &p), "final greetingResponse = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = greetingResponse.data as String?;");
         assert_eq!(lines(&actions[3], &p), "final rpcResult = await SupaFlow.client.rpc(\n  'add_numbers',\n  params: {\n    'a': 3,\n  },\n);");
-        // Without an output name the response is named after the function (in camelCase), else "edgeFunction".
+        // Without an output name the response is named after the function (in camelCase), else "edgeFunctionResponse".
         let Action::Do(mut edge) = actions[2].clone() else { panic!() };
         edge.output.clear();
-        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&p)).join("\n").starts_with("final _greet = await Supabase.instance.client.functions.invoke("));
+        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&p)).join("\n").starts_with("final greetResponse = await Supabase.instance.client.functions.invoke("));
         let mut q = p.clone();
         for f in q.custom_code.iter_mut().filter(|f| f.name == "greet") { f.name = "--".into(); }
         edge.params.insert("name".into(), "--".into());
-        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&q)).join("\n").starts_with("final _edgeFunction = await Supabase.instance.client.functions.invoke("));
+        assert!(crate::actions::dart_lines(&edge, &crate::codegen::Gen::new(&q)).join("\n").starts_with("final edgeFunctionResponse = await Supabase.instance.client.functions.invoke("));
         assert_eq!(rpc_functions(&p), vec![RpcFunction { name: "add_numbers".into(), args: vec![
             (Parameter { name: "a".into(), ty: "int".into(), is_list: false, nullable: false }, false),
             (Parameter { name: "b".into(), ty: "int".into(), is_list: false, nullable: true }, true),
@@ -1810,7 +1809,7 @@ mod tests {
     fn the_current_page_link_is_the_apps_deep_link_and_short_links_need_flutterflow_dynamic_links() {
         let p = sample_project();
         let share = actions_of(&p, 9305);
-        assert_eq!(lines(&share[0], &p), "final currentPageLink = (() {\n  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');\n  return 'onlineactions://onlineactions.app' + uri.path +\n      (uri.hasQuery ? '?${uri.query}' : '') +\n      (uri.hasFragment ? '#${uri.fragment}' : '');\n})();");
+        assert_eq!(lines(&share[0], &p), "final currentPageLink = (() {\n  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');\n  return 'onlineactions://onlineactions.app${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';\n})();");
         let Action::Do(mut c) = share[0].clone() else { panic!() };
         c.params.insert("short".into(), "true".into());
         assert!(problems(&c, &p)[0].starts_with("Generate Current Page Link requires FlutterFlow Dynamic Links"));

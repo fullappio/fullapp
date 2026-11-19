@@ -44,6 +44,7 @@ mod shaders;
 mod settings_header;
 mod settings_ui;
 mod icon_picker;
+mod fa_renamed;
 mod widget_specs;
 mod rive_file;
 mod rive_paint;

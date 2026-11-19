@@ -1039,8 +1039,12 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         }
         Source::InlineFunction | Source::CustomExpression if b.name == CODE => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
-            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {key} = {};", literal(value, project))).collect::<Vec<_>>().join(" ");
+            // The expression's names in lowerCamelCase (`v_appBoard` → `vAppBoard`, the names the FlutterFlow import
+            // gives): Dart's convention for a local variable (`non_constant_identifier_names`).
+            let local = |key: &str| if key.contains('_') { crate::codegen::camel(key) } else { key.to_string() };
+            let declarations = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {} = {};", local(key), literal(value, project))).collect::<Vec<_>>().join(" ");
             let code = crate::code_expr::parse(source).map(|e| crate::code_expr::dart_dynamic(&e)).unwrap_or_else(|_| "null".into());
+            let code = crate::codegen::standard::rename_identifiers(&code, |word| b.args.contains_key(word).then(|| local(word)).filter(|n| n != word));
             format!("(() {{ {declarations} return ({code}); }})()")
         }
         Source::InlineFunction | Source::CustomExpression => {

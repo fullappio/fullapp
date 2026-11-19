@@ -128,7 +128,8 @@ impl Gen<'_> {
                 Action::TryCatch { body, catch } => {
                     self.line(ind, "try {");
                     self.actions(ind + 1, body);
-                    self.line(ind, "} catch (e) {");
+                    // Without actions on error, the error is skipped: `catch (_)` says so (`empty_catches`).
+                    self.line(ind, if catch.is_empty() { "} catch (_) {" } else { "} catch (e) {" });
                     self.actions(ind + 1, catch);
                     self.line(ind, "}");
                 }

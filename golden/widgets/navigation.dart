@@ -809,26 +809,24 @@ disableGesture: true,
               ),
             ),
             Expanded(flex: 1, child:
-              Container(
-                child: ExpandableNotifier(
-                  controller: _ffExpandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
-                  child: ExpandablePanel(
-                    header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
-                    collapsed: Container(),
-                    expanded: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                      ],
-                    ),
-                    theme: ExpandableThemeData(
-                      tapHeaderToExpand: true,
-                      tapBodyToExpand: false,
-                      tapBodyToCollapse: false,
-                      headerAlignment: ExpandablePanelHeaderAlignment.center,
-                      hasIcon: true,
-                      expandIcon: Icons.expand_more,
-                      collapseIcon: Icons.expand_less,
-                    ),
+              ExpandableNotifier(
+                controller: _ffExpandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
+                child: ExpandablePanel(
+                  header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
+                  collapsed: Container(),
+                  expanded: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                    ],
+                  ),
+                  theme: ExpandableThemeData(
+                    tapHeaderToExpand: true,
+                    tapBodyToExpand: false,
+                    tapBodyToCollapse: false,
+                    headerAlignment: ExpandablePanelHeaderAlignment.center,
+                    hasIcon: true,
+                    expandIcon: Icons.expand_more,
+                    collapseIcon: Icons.expand_less,
                   ),
                 ),
               ),
@@ -876,29 +874,27 @@ maintainState: true,
               ),
             ),
             Expanded(flex: 1, child:
-              Container(
-                child: ExpandableNotifier(
-                  controller: _ffExpandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
-                  child: ExpandablePanel(
-                    header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
-                    collapsed: Container(),
-                    expanded: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text('Body',
-                          style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
-                        ),
-                      ],
-                    ),
-                    theme: ExpandableThemeData(
-                      tapHeaderToExpand: true,
-                      tapBodyToExpand: false,
-                      tapBodyToCollapse: false,
-                      headerAlignment: ExpandablePanelHeaderAlignment.bottom,
-                      hasIcon: true,
-                      expandIcon: Icons.expand_more,
-                      collapseIcon: Icons.expand_less,
-                    ),
+              ExpandableNotifier(
+                controller: _ffExpandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
+                child: ExpandablePanel(
+                  header: Text('Expandable header', style: AppTheme.of(context).titleMedium),
+                  collapsed: Container(),
+                  expanded: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text('Body',
+                        style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(context).primaryText),
+                      ),
+                    ],
+                  ),
+                  theme: ExpandableThemeData(
+                    tapHeaderToExpand: true,
+                    tapBodyToExpand: false,
+                    tapBodyToCollapse: false,
+                    headerAlignment: ExpandablePanelHeaderAlignment.bottom,
+                    hasIcon: true,
+                    expandIcon: Icons.expand_more,
+                    collapseIcon: Icons.expand_less,
                   ),
                 ),
               ),

@@ -240,7 +240,7 @@ fn data_table_exports_its_headers_and_cells() {
     assert!(source.contains("onSort: onSortChanged,") && source.contains("fixedWidth: 120.0,"));
     assert!(source.contains("dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(") && source.contains("'Edit Column 3'") && source.contains("bodyMedium"));
     assert!(source.contains("].map((c) => DataCell(c)).toList(),"));
-    assert!(source.contains("color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),"));
+    assert!(source.contains("color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),"));
     assert!(source.contains("headingRowColor: AppTheme.of(context).primary,") && source.contains("selectable: true,"));
     assert!(source.contains("import '/core/widgets/full_data_table.dart';") && source.contains("FullDataTableController<dynamic>> _ffDataTableControllers = {};"));
     assert!(balanced(&source));
@@ -587,7 +587,7 @@ fn slidable_list_tile_follows_the_original() {
     let source = widgets_page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Slidable(\n") && source.contains("motion: const ScrollMotion(),") && source.contains("extentRatio: 0.25,"));
     assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: AppTheme.of(context).error,") && source.contains("icon: Icons.delete_outline_rounded,"));
-    assert!(source.contains("onPressed: (_) { print('SlidableActionWidget pressed ...'); },"));
+    assert!(source.contains("onPressed: (_) { debugPrint('SlidableActionWidget pressed ...'); },"));
     assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: AppTheme.of(context).titleLarge.override(color: AppTheme.of(context).primaryText)),"));
     assert!(source.contains("subtitle: Text('Subtitle', style: AppTheme.of(context).labelMedium.override(color: AppTheme.of(context).secondaryText)),") && balanced(&source));
     // The ListTile's own arguments (round19/code/ListTile.dart).
@@ -1123,7 +1123,7 @@ fn data_table_rows_can_be_generated_from_a_list() {
     // PaginatedDataTableCodeGen 0x464bc0: `data: <list>` and the item / index names.
     assert!(source.contains("data: ((AppState().people) as List? ?? const []),"));
     assert!(source.contains("dataRowBuilder: (person, personIndex, selected, onSelectChanged) => DataRow("));
-    assert!(source.contains("color: MaterialStateProperty.all(personIndex % 2 == 0 ?"));
+    assert!(source.contains("color: WidgetStateProperty.all(personIndex % 2 == 0 ?"));
     assert!(balanced(&source));
     // paginatedDataTableErrors 0x4e058c: rows generated, so no row error; the controller is disposed.
     let ctx = egui::Context::default();

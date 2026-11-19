@@ -21,6 +21,7 @@ mod samples;
 pub(crate) mod standard;
 mod standard_const;
 mod standard_mounted;
+mod standard_lints;
 mod standard_state;
 mod standard_theme;
 mod standard_l10n;

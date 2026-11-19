@@ -126,12 +126,17 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
         if f.is_list { return Some("const []"); }
         match f.ty { VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => Some("''"), VarType::Integer => Some("0"), VarType::Double => Some("0.0"), VarType::Boolean => Some("false"), _ => None }
     };
+    // A field without a default is public (`DateTime? date;`): a getter and a setter that only wrap it are what the
+    // lints call `unnecessary_getters_setters`.
+    let field_of = |f: &Variable| if default_of(f).is_some() { format!("_{}", camel(&f.name)) } else { camel(&f.name) };
     if dt.fields.is_empty() {
         t.push_str(&format!("  {class}();\n\n"));
     } else {
-        let params: Vec<String> = dt.fields.iter().map(|f| format!("{}? {}", ty_of(f), camel(&f.name))).collect();
-        let inits: Vec<String> = dt.fields.iter().map(|f| format!("_{n} = {n}", n = camel(&f.name))).collect();
-        t.push_str(&format!("  {class}({{\n    {},\n  }}) : {};\n\n", params.join(",\n    "), inits.join(",\n        ")));
+        // A public field is set by its parameter (`this.date`), a private one in the initializer list.
+        let params: Vec<String> = dt.fields.iter().map(|f| if default_of(f).is_some() { format!("{}? {}", ty_of(f), camel(&f.name)) } else { format!("this.{}", camel(&f.name)) }).collect();
+        let inits: Vec<String> = dt.fields.iter().filter(|f| default_of(f).is_some()).map(|f| format!("{} = {}", field_of(f), camel(&f.name))).collect();
+        let inits = if inits.is_empty() { String::new() } else { format!(" : {}", inits.join(",\n        ")) };
+        t.push_str(&format!("  {class}({{\n    {},\n  }}){inits};\n\n", params.join(",\n    ")));
     }
     for f in &dt.fields {
         let ty = ty_of(f);
@@ -139,12 +144,12 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
         // By character: a field name may be empty or start with a letter of several bytes (« été »).
         let mut chars = n.chars();
         let has = format!("has{}{}", chars.next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), chars.as_str());
-        t.push_str(&format!("  {ty}? _{n};\n"));
-        match default_of(f) {
-            Some(d) => t.push_str(&format!("  {ty} get {n} => _{n} ?? {d};\n")),
-            None => t.push_str(&format!("  {ty}? get {n} => _{n};\n")),
+        let field = field_of(f);
+        t.push_str(&format!("  {ty}? {field};\n"));
+        if let Some(d) = default_of(f) {
+            t.push_str(&format!("  {ty} get {n} => {field} ?? {d};\n  set {n}({ty}? val) => {field} = val;\n"));
         }
-        t.push_str(&format!("  set {n}({ty}? val) => _{n} = val;\n  bool {has}() => _{n} != null;\n\n"));
+        t.push_str(&format!("  bool {has}() => {field} != null;\n\n"));
     }
     t.push_str(&format!("\n  static {class} fromMap(Map<String, dynamic> data) => {class}(\n"));
     for f in &dt.fields {
@@ -157,10 +162,10 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     t.push_str("      );\n\n  Map<String, dynamic> toMap() => {\n");
     for f in &dt.fields {
         if f.ty == VarType::LatLng && !f.is_list {
-            t.push_str(&format!("        {key}: _{n} == null ? null : '${{_{n}!.latitude}},${{_{n}!.longitude}}',\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+            t.push_str(&format!("        {key}: {n} == null ? null : '${{{n}!.latitude}},${{{n}!.longitude}}',\n", n = field_of(f),key=crate::localization::dart_string(&f.name)));
             continue;
         }
-        t.push_str(&format!("        {key}: _{n},\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+        t.push_str(&format!("        {key}: {n},\n", n = field_of(f),key=crate::localization::dart_string(&f.name)));
     }
     // A field by its name, as from a JSON map: a generated list's item (`item['title']`) or a code expression reads the
     // items of an app state list so, whether a custom action filled it with maps or with structs (VocoStar's).

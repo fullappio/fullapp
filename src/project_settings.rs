@@ -761,7 +761,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if crate::widgets::google_map::uses_firestore(p) {
         add("firebase_core", "4.15.2", "Google Map Document markers".into()); add("cloud_firestore", "any", "Google Map Document markers".into());
     }
-    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.0.0", "Backend Query".into()); }
+    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.16.0", "Backend Query".into()); }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Algolia) { add("http", "^1.2.2", "Algolia Backend Query".into()); }
     if crate::inspector_export::uses_sqlite(p) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }
     if crate::variable_sources::uses_global(p, "Current Device Location") { add("geolocator", "^14.1.2", "Current Device Location".into()); }
@@ -786,7 +786,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     // @9ca78, the AdMob action's too).
     if crate::widgets::embed::uses_ad_banner(p) { add("google_mobile_ads", "8.0.0", "AdBanner".into()); }
     if get(p, "supabase.enabled", "false") == "true" {
-        add("supabase_flutter", "^2.0.0", "Supabase integration".into());
+        add("supabase_flutter", "^2.16.0", "Supabase integration".into());
     }
     for (name, version, reason) in crate::online_actions::packages(p) {
         add(name, version, reason.into());
@@ -2080,7 +2080,7 @@ class SupaFlow {
   static User? get currentUser => client.auth.currentUser;
   static Future<void> initialize() async {
     if (projectUrl.isEmpty || publicKey.isEmpty) { throw StateError('Set Supabase URL and public key for this environment.'); }
-    await Supabase.initialize(url: projectUrl, anonKey: publicKey, postgrestOptions: const PostgrestClientOptions(schema: schema));
+    await Supabase.initialize(url: projectUrl, publishableKey: publicKey, postgrestOptions: const PostgrestClientOptions(schema: schema));
   }
   static SupabaseQueryBuilder table(String name) => client.from(name);
   static Future<AuthResponse> signIn(String email, String password) => client.auth.signInWithPassword(email: email, password: password);

@@ -68,7 +68,9 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
 
 pub fn string_dart(value: &str, project: &Project) -> String {
     if let Some(binding) = decode(value) {
-        return format!("'${{{}}}'", function_dart(&binding, project));
+        // A function that returns a String is one already (`unnecessary_string_interpolations`).
+        let string = find(project, "Functions", &binding.name).is_some_and(|f| f.return_type == "String" && !f.return_list && !f.return_nullable);
+        return if string { function_dart(&binding, project) } else { format!("'${{{}}}'", function_dart(&binding, project)) };
     }
     let mut result = String::from("'");
     let mut rest = value;
@@ -1199,7 +1201,7 @@ mod tests {
         assert!(page.contains(
             "final actionResult = await actions.uppercaseMessage(context, 'Test réussi');"
         ));
-        assert!(page.contains("Text('${actionResult}')"));
+        assert!(page.contains("Text(actionResult.toString())"), "{page}");
         assert!(!page.contains("AppState().actionResult"));
         let index = &files
             .iter()

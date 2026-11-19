@@ -149,7 +149,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_callback("onChanged", head, body);
     match state_colors(g.names, f, &active) {
         Some((thumb, track)) => c.arg("thumbColor", thumb).arg("trackColor", track),
-        None => c.arg("activeColor", active)
+        // `activeColor` (deprecated) was the thumb's colour while on, except on iOS and macOS, where Switch.adaptive
+        // gave it to the track, which `activeTrackColor` sets anyway: the same switch on every platform.
+        None => c.arg("activeThumbColor", if f.platform_android { active } else { format!("Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : {active}") })
             .arg("activeTrackColor", g.bound_color(p, "active_track", &f.active_track_color))
             .arg("inactiveTrackColor", g.bound_color(p, "inactive_track", &f.inactive_track_color))
             .arg("inactiveThumbColor", g.bound_color(p, "inactive_thumb", &f.inactive_thumb_color)),

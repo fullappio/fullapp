@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn the_theme_is_read_from_its_extensions() {
-        let mut project = Project::blank("Theme");
+        let project = Project::blank("Theme");
         let src = "Text('AppTheme.of(context).primary', style: AppTheme.of(context).bodyMedium.override(color: AppTheme.of(ctx).primaryText));\nfinal theme = AppTheme.of(context);\nfinal f = AppTheme.of(context).bodyMediumFamily;\n";
         let (out, by_name) = rewrite(&project, src);
         assert!(by_name);

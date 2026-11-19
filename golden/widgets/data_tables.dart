@@ -114,7 +114,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -180,7 +180,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null,
                 cells: [
@@ -251,7 +251,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -315,7 +315,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -383,7 +383,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).secondaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).secondaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -455,7 +455,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -505,7 +505,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: List.generate(
@@ -567,7 +567,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -616,7 +616,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
@@ -675,7 +675,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
               dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-                color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+                color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [

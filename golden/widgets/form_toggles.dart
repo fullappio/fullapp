@@ -116,16 +116,16 @@ if (v == false) {
     SnackBar(content: Text('Off'), duration: Duration(milliseconds: 2000)),
   );
 }
-}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
             Switch(value: (_ffValues['9106'] as bool? ?? true), onChanged: (AppState().flag) ? null : (v) async {
 safeSetState(() { _ffValues['9106'] = v; });
 }, thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? AppTheme.of(context).alternate : Color(0xFF445566)) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : null)), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? AppTheme.of(context).secondaryText : null) : (states.contains(WidgetState.selected) ? AppTheme.of(context).primary : AppTheme.of(context).alternate))),
             Switch.adaptive(value: AppState().flag, onChanged: (v) async {
 safeSetState(() { _ffValues['9107'] = v; });
-}, activeColor: AppState().tint, activeTrackColor: AppState().tint, inactiveTrackColor: AppState().tint, inactiveThumbColor: AppState().tint),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppState().tint, activeTrackColor: AppState().tint, inactiveTrackColor: AppState().tint, inactiveThumbColor: AppState().tint),
             Switch.adaptive(value: (_ffValues['9108'] as bool? ?? false), onChanged: (v) async {
 safeSetState(() { _ffValues['9108'] = v; });
-}, activeColor: AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
+}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : AppTheme.of(context).primary, activeTrackColor: AppTheme.of(context).primary, inactiveTrackColor: AppTheme.of(context).alternate, inactiveThumbColor: AppTheme.of(context).secondaryBackground),
             Material(color: Colors.transparent, child:
             CheckboxListTile(
               value: (_ffValues['9109'] as bool? ?? true),

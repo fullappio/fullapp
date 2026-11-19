@@ -23,6 +23,7 @@ pub fn finish(project: &Project, files: &mut Vec<CodeFile>) {
     prune_imports(files);
     drop_unused(files, &written);
     super::standard_mounted::finish(files);
+    super::standard_lints::finish(files);
     super::standard_const::finish(files);
 }
 
@@ -989,7 +990,7 @@ mod tests {
     /// comments don't say FlutterFlow (but a licence's).
     #[test]
     fn the_standard_export_has_no_flutterflow_name() {
-        for mut project in [crate::model::project_from_template("Travel App", "My App"), crate::custom::sample_project(), kitchen_sink()] {
+        for project in [crate::model::project_from_template("Travel App", "My App"), crate::custom::sample_project(), kitchen_sink()] {
             let files = all_files(&project);
             let old = Names::FLUTTERFLOW;
             let old_names: Vec<&str> = Names::FIELDS.iter().filter(|f| !f.ends_with("_file") && !f.ends_with("_suffix") && !NOT_IDENTIFIERS.contains(f)).map(|f| old.get(f).unwrap()).collect();

@@ -464,7 +464,7 @@ class _«calendar»State extends State<«calendar»> {
                   margin: const EdgeInsets.all(2),
                   // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
                   decoration: BoxDecoration(
-                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withOpacity(0.25) : (widget.classic && today ? (widget.color ?? Colors.blue).withOpacity(0.45) : null)),
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (widget.classic && today ? (widget.color ?? Colors.blue).withAlpha(115) : null)),
                     border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
                     shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
@@ -1184,7 +1184,7 @@ class _«ad_banner»State extends State<«ad_banner»> {
             height: height.toInt(),
             width: width.toInt(),
           )
-        : await AdSize.getAnchoredAdaptiveBannerAdSize(
+        : await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
             Orientation.portrait,
             (width ?? MediaQuery.sizeOf(context).width).truncate(),
           );

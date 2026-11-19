@@ -49,7 +49,9 @@ class _«backend_query»State extends State<«backend_query»> {
   @override void didUpdateWidget(«backend_query» old) {
     super.didUpdateWidget(old);
     if (old.requestKey != widget.requestKey || old.pageSize != widget.pageSize ||
-        (!old.overrideCache && widget.overrideCache)) _reset();
+        (!old.overrideCache && widget.overrideCache)) {
+      _reset();
+    }
   }
   void _reset() { _limit = widget.pageSize; _hasMore = true; _subscribe(); }
   void _subscribe() {

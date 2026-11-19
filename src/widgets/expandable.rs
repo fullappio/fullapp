@@ -152,10 +152,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let notifier = Call::new("ExpandableNotifier")
         .arg("controller", format!("{} ??= ExpandableController(initialExpanded: {})", controller(n.id), g.spec_on(p, k, "initial")))
         .arg_call("child", panel);
+    let (w, h, color) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height), g.spec_color(p, k, "background"));
+    // A Container with nothing but its child builds only its child (`avoid_unnecessary_containers`).
+    if w.is_none() && h.is_none() && color.is_none() { return notifier; }
     let mut c = Call::new("Container");
-    if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { c = c.arg("width", w); }
-    if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
-    if let Some(color) = g.spec_color(p, k, "background") { c = c.arg("color", color); }
+    if let Some(w) = w { c = c.arg("width", w); }
+    if let Some(h) = h { c = c.arg("height", h); }
+    if let Some(color) = color { c = c.arg("color", color); }
     c.arg_call("child", notifier)
 }
 

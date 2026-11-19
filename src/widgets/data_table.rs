@@ -479,7 +479,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     let data_row = Call::new(&format!("({item}, {index}, selected, onSelectChanged) => DataRow"))
-        .arg("color", format!("MaterialStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(g.names, &t.row_color)))
+        .arg("color", format!("WidgetStateProperty.all({index} % 2 == 0 ? {} : {alternate},)", color(g.names, &t.row_color)))
         .arg("selected", "selected")
         .arg("onSelectChanged", if t.rebuild_on_select { "onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null" } else { "onSelectChanged" })
         .arg_block(cells_block);
@@ -1344,7 +1344,7 @@ mod tests {
             "addTopAndBottomDivider: true,", "hideDefaultHorizontalDivider: false,", "verticalDividerColor: AppTheme.of(context).alternate,",
             "verticalDividerThickness: 2.0,", "checkboxCheckColor: AppTheme.of(context).primary,", "checkboxUnselectedFillColor: null,",
             "onSelectChanged: onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null,",
-            "color: MaterialStateProperty.all(index % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),"] {
+            "color: WidgetStateProperty.all(index % 2 == 0 ? AppTheme.of(context).primaryBackground : AppTheme.of(context).primaryBackground,),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
         // The agent reads back what it wrote; the stored settings aren't shown again.

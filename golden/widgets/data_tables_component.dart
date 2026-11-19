@@ -80,7 +80,7 @@ class _TableCardState extends State<TableCard> {
             ),
           ],
           dataRowBuilder: (item, itemIndex, selected, onSelectChanged) => DataRow(
-            color: MaterialStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
+            color: WidgetStateProperty.all(itemIndex % 2 == 0 ? AppTheme.of(context).secondaryBackground : AppTheme.of(context).primaryBackground,),
             selected: selected,
             onSelectChanged: onSelectChanged,
             cells: [

@@ -1543,12 +1543,13 @@ pub fn enums_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         }
         t.push_str("}\n\n");
     }
-    t.push_str(&names.apply("extension «enum_extensions»<T extends Enum> on T {\n  String serialize() => name;\n}\n\nextension «enum_list_extensions»<T extends Enum> on Iterable<T> {\n  T? deserialize(String? value) =>\n      firstWhereOrNull((e) => e.serialize() == value);\n}\n\nT? deserializeEnum<T>(String? value) {\n  switch (T) {\n"));
+    t.push_str(&names.apply("extension «enum_extensions»<T extends Enum> on T {\n  String serialize() => name;\n}\n\nextension «enum_list_extensions»<T extends Enum> on Iterable<T> {\n  T? deserialize(String? value) =>\n      firstWhereOrNull((e) => e.serialize() == value);\n}\n\nT? deserializeEnum<T>(String? value) {\n"));
+    // `if (T == X)`: a type compared as a value (`case (X):` is a type literal in a pattern, which the lints flag).
     for e in &p.enums {
         let n = crate::codegen::pascal(&e.name);
-        t.push_str(&format!("    case ({n}):\n      return {n}.values.deserialize(value) as T?;\n"));
+        t.push_str(&format!("  if (T == {n}) {{\n    return {n}.values.deserialize(value) as T?;\n  }}\n"));
     }
-    t.push_str("    default:\n      return null;\n  }\n}\n");
+    t.push_str("  return null;\n}\n");
     Some(crate::codegen::CodeFile { path: "lib/backend/schema/enums/enums.dart".into(), text: t })
 }
 

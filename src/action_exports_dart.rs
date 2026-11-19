@@ -185,7 +185,7 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
             v.push(("firebase_auth", "6.7.1", "Authentication actions"));
             v.push(("cloud_firestore", "6.10.2", "Authentication actions"));
         } else {
-            v.push(("supabase_flutter", "^2.0.0", "Authentication actions"));
+            v.push(("supabase_flutter", "^2.16.0", "Authentication actions"));
         }
     }
     if uses_records(p) {
