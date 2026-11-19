@@ -6391,6 +6391,17 @@
               "required": true,
               "ty": "String"
             }
+          ],
+          "component_state": [
+            {
+              "data_type": "appVocals",
+              "default": "",
+              "is_list": true,
+              "name": "userVocalsReplay",
+              "persisted": false,
+              "required": true,
+              "ty": "DataType"
+            }
           ]
         },
         "kind": "Container",
@@ -9681,7 +9692,98 @@
       "route": "/userPlayerMedia",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "userMedias",
+          "default": "",
+          "is_list": true,
+          "name": "userListVocal",
+          "persisted": false,
+          "required": true,
+          "ty": "DataType"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "mediaindex",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "player",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "progressUpdate",
+          "persisted": false,
+          "required": true,
+          "ty": "Double"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "timePosition",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "timeTotal",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "currentMediaName",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "currentMediaImage",
+          "persisted": false,
+          "required": true,
+          "ty": "ImagePath"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "currentMedia",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "userMedias",
+          "default": "",
+          "is_list": false,
+          "name": "selectMedia",
+          "persisted": false,
+          "required": true,
+          "ty": "DataType"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -10027,14 +10129,14 @@
                                   "args": {
                                     "expression": {
                                       "ty": "String",
-                                      "value": "v_appCategory.where(e => e.app_page.contains(v_page)).sortBy(e => e.menu_index)",
+                                      "value": "v_appMenu.where(e => e.app_page.contains(v_page)).sortBy(e => e.menu_index)",
                                       "variable": null
                                     },
-                                    "v_appCategory": {
+                                    "v_appMenu": {
                                       "ty": "Json",
                                       "value": "",
                                       "variable": {
-                                        "name": "appCategory",
+                                        "name": "appMenu",
                                         "page": null,
                                         "source": "AppState"
                                       }
@@ -10317,7 +10419,44 @@
       "route": "/userVocals",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "selectMenu",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "selectLang",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "vocalType",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "page",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -10941,7 +11080,35 @@
       "route": "/onboard05",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "ready",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "load",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "view",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -11615,7 +11782,107 @@
       "route": "/userClone",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isRecordingAudio",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isDeleteAudio",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "audioCount",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "audioPath",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "userMedias",
+          "default": "",
+          "is_list": true,
+          "name": "userClones",
+          "persisted": false,
+          "required": true,
+          "ty": "DataType"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "userClonesCount",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isAudioReady",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "vocalType",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "hasVocal",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "audioUnlock",
+          "persisted": false,
+          "required": true,
+          "ty": "AudioPath"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "audioError",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -12098,7 +12365,89 @@
       "route": "/userRecordAudio",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isPlayVocal",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isSend",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "view",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "audioCount",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isRecordingAudio",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isDeleteAudio",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "audioPath",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "isAudioReady",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "audioError",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -12740,9 +13089,37 @@
                   "height": 20.0,
                   "height_mode": "Fixed",
                   "hint": "language...",
+                  "options": [
+                    "ar",
+                    "zh",
+                    "da",
+                    "nl",
+                    "en",
+                    "fi",
+                    "fr",
+                    "de",
+                    "el",
+                    "he",
+                    "hi",
+                    "it",
+                    "ja",
+                    "ko",
+                    "ms",
+                    "no",
+                    "pl",
+                    "pt",
+                    "ru",
+                    "es",
+                    "sw",
+                    "sv",
+                    "tr"
+                  ],
                   "radius": 10.0,
                   "spec": {
-                    "initial_label": "[If/Then/Else (7 Conditions) Label]"
+                    "initial_label": "[If/Then/Else (7 Conditions) Label]",
+                    "option_label_list": "Arabic\nChinese\nDanish\nDutch\nEnglish\nFinnish\nFrench\nGerman\nGreek\nHebrew\nHindi\nItalian\nJapanese\nKorean\nMalay\nNorwegian\nPolish\nPortuguese\nRussian\nSpanish\nSwahili\nSwedish\nTurkish",
+                    "option_labels": "true",
+                    "search_hint": "Search..."
                   },
                   "width_mode": "Auto"
                 }
@@ -12827,7 +13204,71 @@
       "route": "/userRecordText",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isPlayVocal",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isSend",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "view",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "text",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "textCredits",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "textCount",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "textLength",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -13343,7 +13784,71 @@
       "route": "/userRecordVideo",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "videoCount",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isRecordingVideo",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isSwitchCamera",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isDeleteVideo",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "videoPath",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "isVideoReady",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        },
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "videoError",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -13623,7 +14128,17 @@
       "route": "/index",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "false",
+          "is_list": false,
+          "name": "mainView",
+          "persisted": false,
+          "required": true,
+          "ty": "Boolean"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -14037,7 +14552,44 @@
       "route": "/onboard02",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": true,
+          "name": "selected",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "numselected",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "numtotal",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": true,
+          "name": "answer",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -14258,7 +14810,17 @@
       "route": "/settingsTicket",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "messageText",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -14368,14 +14930,14 @@
                       "args": {
                         "expression": {
                           "ty": "String",
-                          "value": "v_appCategory.where(e => e.app_page.contains(('userLibrary'))).sortBy(e => e.menu_index)",
+                          "value": "v_appMenu.where(e => e.app_page.contains(('userLibrary'))).sortBy(e => e.menu_index)",
                           "variable": null
                         },
-                        "v_appCategory": {
+                        "v_appMenu": {
                           "ty": "Json",
                           "value": "",
                           "variable": {
-                            "name": "appCategory",
+                            "name": "appMenu",
                             "page": null,
                             "source": "AppState"
                           }
@@ -14634,7 +15196,17 @@
       "route": "/userLibrary",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "selectMenu",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -15986,7 +16558,17 @@
       "route": "/userUpload",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "progress",
+          "persisted": false,
+          "required": true,
+          "ty": "Double"
+        }
+      ]
     },
     {
       "app_bar": {
@@ -16276,7 +16858,35 @@
       "route": "/onboard04",
       "safe_area": true,
       "safe_area_edges": null,
-      "state": []
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": true,
+          "name": "selected",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "numselected",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "numtotal",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        }
+      ]
     }
   ],
   "remote_config": [],

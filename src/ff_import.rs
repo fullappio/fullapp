@@ -349,6 +349,20 @@ fn parameters(meta: &Value) -> Vec<Variable> {
     }).collect()
 }
 
+/// A page's or component's state variables (`classModel.stateFields`: name, type, default). They weren't read: the
+/// lists and texts reading them (VocoStar's « selectMenu ») named variables the export didn't declare.
+fn state_fields(meta: &Value) -> Vec<Variable> {
+    let Some(Value::Array(fields)) = at(meta, "classModel.stateFields") else { return vec![] };
+    fields.iter().filter_map(|f| {
+        let name = text_of(f, "parameter.identifier.name")?;
+        let (ty, structure, list) = declared_type(at(f, "parameter.dataType").unwrap_or(&Value::Null));
+        let mut var = Variable::new(&name, ty, &text_of(f, "parameter.defaultValue.serializedValue").unwrap_or_default());
+        var.data_type = structure;
+        var.is_list = list;
+        Some(var)
+    }).collect()
+}
+
 // ---------------------------------------------------------------- widgets
 
 struct Reader<'a> {
@@ -446,6 +460,14 @@ fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, S
 }
 
 impl Reader<'_> {
+    /// The state variable (app, page or component state) a value reads, by its key: a reference keeps the name the
+    /// variable had when it was made (VocoStar's « menu » list reads « appCategory », renamed « appMenu »: the export
+    /// didn't compile).
+    fn local_name(&self, var: &Value) -> Option<String> {
+        text_of(var, "baseVariable.localState.fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned())
+            .or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
+    }
+
     /// The name a widget gives its generated children ("generatorVariable.identifier.name").
     fn generator_name(&self, key: &str) -> Option<String> {
         let suffix = format!("/id-{key}.yaml");
@@ -470,7 +492,7 @@ impl Reader<'_> {
         };
         let mut code = match text_of(v, "source")?.as_str() {
             "LOCAL_STATE" => {
-                let name = text_of(v, "baseVariable.localState.fieldIdentifier.name")?;
+                let name = self.local_name(v)?;
                 let b = match text_of(v, "baseVariable.localState.stateVariableType").as_deref() {
                     Some("APP_STATE") => Binding::new(Source::AppState, &name),
                     Some("WIDGET_CLASS_STATE") => match owner {
@@ -607,7 +629,7 @@ impl Reader<'_> {
             let shown = text_of(var, "uiBuilderValue.serializedValue").filter(|v| !v.trim().is_empty()).unwrap_or_default();
             return Some(Input { ty, value: shown, variable: Some(Box::new(b)) });
         }
-        let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
+        let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
         let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
         let binding = match source.as_str() {
@@ -713,7 +735,7 @@ impl Reader<'_> {
         }
         let declared = self.parameter_of(var, owner);
         let parameter = declared.as_ref().map(|(n, _)| n.clone());
-        let state = text_of(var, "baseVariable.localState.fieldIdentifier.name");
+        let state = self.local_name(var);
         // A value transformed on the way (a list filtered and counted, a field of a struct, code)
         // isn't the variable itself: it shows as "[name]" rather than bound to the wrong thing.
         let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty())) && v.get("codeExpression").is_none();
@@ -900,7 +922,7 @@ impl Reader<'_> {
             n.props.spec.insert("generator".into(), name.clone());
             let var = generator.get("variable").cloned().unwrap_or(Value::Null);
             let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
-            let state = text_of(&var, "baseVariable.localState.fieldIdentifier.name");
+            let state = self.local_name(&var);
             if let (Some(state), true, Some("APP_STATE")) = (state, plain, text_of(&var, "baseVariable.localState.stateVariableType").as_deref()) {
                 let mut b = Binding::new(Source::AppState, &state);
                 b.ty = Some(VarType::String);
@@ -1345,6 +1367,22 @@ impl Reader<'_> {
             Kind::DropDown => {
                 let d = v.get("dropDown").cloned().unwrap_or(Value::Null);
                 if let Some(Value::Array(options)) = at(&d, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "serializedValue"))).collect(); }
+                // Options with values and labels (« optionsHasKeyValues »: VocoStar's language menu, « fr » shown as
+                // « French », translated): the values, then the labels shown for them. Both were left out: the menu was
+                // empty.
+                if let Some(Value::Array(values)) = at(&d, "optionsValues.values") {
+                    *p.options_mut() = values.iter().filter_map(|o| text_of(o, "serializedValue").or_else(|| text_of(o, "inputValue"))).collect();
+                }
+                if let Some(Value::Array(labels)) = at(&d, "optionsLabels.values") {
+                    let labels: Vec<String> = labels.iter().map(|o| text_of(o, "translatableText.textValue.inputValue").or_else(|| text_of(o, "textValue.inputValue"))
+                        .or_else(|| text_of(o, "serializedValue")).unwrap_or_default().replace('\n', " ")).collect();
+                    if !labels.is_empty() {
+                        p.spec.insert("option_labels".into(), "true".into());
+                        p.spec.insert("option_label_list".into(), labels.join("\n"));
+                    }
+                }
+                if let Some(hint) = text_of(&d, "searchHintText.textValue.inputValue") { p.spec.insert("search_hint".into(), hint); }
+                if flag(&d, "isSearchable") == Some(true) { p.spec.insert("search".into(), "true".into()); }
                 if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { *p.hint_mut() = s; }
                 // An initial option chosen by conditions: the builder labels it by how many it
                 // weighs (VocoStar UserRecordText: "[If/Then/Else (7 Conditions) Label]", six
@@ -1548,6 +1586,15 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         }
     }
 
+    // The pages' and components' state variables by key (references name them by key: `Reader::local_name`).
+    for (path, text) in files.iter().filter(|(k, _)| (k.starts_with("page/id-") || k.starts_with("component/id-")) && k.ends_with(".yaml") && k.matches('/').count() == 1) {
+        let Ok(meta) = crate::yaml_edit::to_json(text) else { continue };
+        let _ = path;
+        for f in at(&meta, "classModel.stateFields").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) { reader.state_keys.entry(key).or_insert(name); }
+        }
+    }
+
     // The typography: the two font families, then each text style's size, weight and colour.
     if let Some(typography) = yaml(&files, "theme.yaml").and_then(|t| t.get("defaultTypography").cloned()) {
         if let Some(f) = text_of(&typography, "primaryFontFamily") { project.theme.heading_font = f; }
@@ -1602,6 +1649,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             if root.name.is_empty() { root.name = name; }
         }
         root.inspector.component_parameters = parameters(&meta);
+        root.inspector.component_state = state_fields(&meta);
         if let Some(d) = text_of(&meta, "description") { root.inspector.description = d; }
         components.push(Component { id, name: text_of(&meta, "name").unwrap_or_else(|| key.clone()), root });
     }
@@ -1621,6 +1669,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let mut page = Page::new(&page_name);
         page.description = text_of(&meta, "description").unwrap_or_default();
         page.params = parameters(&meta);
+        page.state = state_fields(&meta);
         let scaffold = outline.get("node").cloned().unwrap_or(Value::Null);
         let scaffold_props = yaml(&files, &format!("{dir}/id-{key}.yaml")).and_then(|f| f.get("props").cloned()).unwrap_or(Value::Null);
         if let Some(c) = colour(&scaffold_props, "scaffold.backgroundColorValue") { page.background = c; }
@@ -2113,6 +2162,31 @@ mod tests {
         for part in ["List<Widget>.generate(", "boardItem['title']", "FFLocalizations.of(context).getText(", "setAppLanguage(context, 'ko')", ".where((e) =>"] {
             assert!(code.contains(part), "{part}\n{code}");
         }
+    }
+
+    /// A menu with values and labels (VocoStar UserRecordText's languages: « fr » shown as « French », translated): both
+    /// come over, its labels translated with the project; it was empty.
+    #[test]
+    fn a_drop_down_keeps_its_values_and_translated_labels() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("languages.yaml", "languages:\n  - language: en\n  - language: fr\nprimaryLanguage:\n  language: en\n");
+        put("languages/translation/id-t1.yaml", "translations:\n  - language:\n      language: en\n    text: French\n  - language:\n      language: fr\n    text: Français\n");
+        put("page/id-Scaffold_p1.yaml", "name: Home\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: DropDown_d1\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n");
+        put(&format!("{dir}/id-DropDown_d1.yaml"), "key: DropDown_d1\ntype: DropDown\nprops:\n  dropDown:\n    optionsHasKeyValues: true\n    searchHintText:\n      textValue:\n        inputValue: Find...\n    optionsLabels:\n      values:\n        - translatableText:\n            textValue:\n              inputValue: English\n        - translatableText:\n            textValue:\n              inputValue: French\n    optionsValues:\n      values:\n        - serializedValue: en\n        - serializedValue: fr\n");
+        let (project, _) = project_from(&files).unwrap();
+        let menu = &project.pages[0].root;
+        assert_eq!(menu.kind, Kind::DropDown);
+        assert_eq!(menu.props.options(), &vec!["en".to_string(), "fr".into()]);
+        assert_eq!((menu.props.spec["option_labels"].as_str(), menu.props.spec["option_label_list"].as_str(), menu.props.spec["search_hint"].as_str()), ("true", "English\nFrench", "Find..."));
+        let code = crate::codegen::page_file(&project, &project.pages[0]).text;
+        assert!(code.contains("options: ['en', 'fr']") && code.contains("optionLabels: [FFLocalizations.of(context).getText("), "{code}");
+        let french = crate::localization::sources(&project).into_iter().find(|s| s.text == "French").unwrap();
+        assert_eq!(crate::localization::translation(&project, &french, "fr"), "Français");
     }
 
     /// « expandedType: FLEXIBLE » is Flexible(flex: 1): the flag alone left flex 0 (VocoStar onboard01's bottom Column).

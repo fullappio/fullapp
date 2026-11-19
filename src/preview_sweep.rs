@@ -168,3 +168,31 @@ fn a_text_passed_to_a_component_shows_in_the_display_language() {
     let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
     assert!(code.contains("CardWidget(title: FFLocalizations.of(context).getText("), "{code}");
 }
+
+/// Un projet traduit (VocoStar) : les widgets que le canevas lit dans leur code (DropDown, RadioButton…) recevaient
+/// `getText('txt_…', fallback: …)` et montraient la clé ou rien ; ils montrent le texte dans la langue d'affichage, et
+/// un menu à libellés montre le libellé de son choix, pas sa valeur.
+#[test]
+fn translated_options_hints_and_labels_show_in_the_display_language() {
+    let ctx = egui::Context::default();
+    let mut menu = Node::new(Kind::DropDown);
+    *menu.props.options_mut() = vec!["en".into(), "fr".into()];
+    *menu.props.hint_mut() = "Pick a language".into();
+    menu.props.spec.insert("option_labels".into(), "true".into());
+    menu.props.spec.insert("option_label_list".into(), "English\nFrench".into());
+    let mut picked = menu.clone();
+    picked.id = crate::model::new_id();
+    *picked.props.hint_mut() = String::new();
+    picked.props.form_mut().initial_option = "fr".into();
+    let mut radio = Node::new(Kind::RadioButton);
+    *radio.props.options_mut() = vec!["Yes".into(), "No".into()];
+    let mut app = app_with(&ctx, vec![menu, picked, radio]);
+    crate::settings::set_rows(&mut app.project, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    let row = |text: &str, fr: &str| vec![crate::localization::key(text), "fr".into(), fr.into()];
+    crate::settings::set_rows(&mut app.project, "lang.translations", &[row("Pick a language", "Choisir une langue"), row("French", "Français"), row("Yes", "Oui"), row("No", "Non")]);
+    app.project.settings.insert("lang.preview".into(), "fr".into());
+    for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
+    for text in ["Choisir une langue", "Français", "Oui", "Non"] { assert!(shown.iter().any(|t| t == text), "{text} : {shown:?}"); }
+    assert!(!shown.iter().any(|t| t.starts_with("txt_")), "{shown:?}");
+}

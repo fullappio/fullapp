@@ -91,8 +91,16 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
                 node.kind,
                 DropDown | ChoiceChips | RadioButton | CheckboxGroup
             ) {
-                for option in props.options() {
+                // Values shown through their labels are keys, never translated (VocoStar's « fr » for « French »).
+                let labelled = node.kind == DropDown && props.spec.get("option_labels").is_some_and(|v| v == "true");
+                for option in props.options().iter().filter(|_| !labelled) {
                     add(option, format!("{location} / option"));
+                }
+            }
+            // A DropDown's option labels (shown in place of its values: VocoStar's language menu).
+            if node.kind == DropDown && props.spec.get("option_labels").is_some_and(|v| v == "true") {
+                for label in props.spec.get("option_label_list").map(|s| s.split('\n').collect::<Vec<_>>()).unwrap_or_default() {
+                    add(label, format!("{location} / option label"));
                 }
             }
             for flow in &node.flows {

@@ -2122,10 +2122,14 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let query = pv.menu_search.to_lowercase();
                 // A LanguageSelector lists the app's languages by name (`localization::codes`, `ffLanguageName`: what its
                 // build shows).
-                let options = if k == Kind::LanguageSelector {
+                let options: Vec<String> = if k == Kind::LanguageSelector {
                     crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
                 } else {
-                    p.options().clone()
+                    // Each option as the app shows it: its label when it has one (Add Option Labels), in the language
+                    // shown (VocoStar's language menu listed « ar », « zh »…).
+                    let labels: Vec<String> = p.spec.get("option_labels").filter(|v| *v == "true").and_then(|_| p.spec.get("option_label_list"))
+                        .map(|l| l.split('\n').map(str::to_string).collect()).unwrap_or_default();
+                    p.options().iter().enumerate().map(|(i, o)| crate::localization::preview_text(&app.project, labels.get(i).filter(|l| !l.is_empty()).unwrap_or(o))).collect()
                 };
                 let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };

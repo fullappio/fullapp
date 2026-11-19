@@ -519,12 +519,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{StackFit, StackSpec};
     use crate::layout::tree::BorderSide;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
+    let project = cx.project;
+    let options = d.get("options").and_then(|v| f::dart_texts(project, v)).unwrap_or_else(|| n.props.options().clone());
+    // Add Option Labels: each option shows its label (VocoStar's languages: « French » for « fr »).
+    let labels = d.get("optionLabels").and_then(|v| f::dart_texts(project, v)).unwrap_or_default();
     let picked = f::rt_val(cx, n).and_then(|v| v.sel).or_else(|| {
-        let initial = d.get("initialOption").and_then(f::dart_string)?;
+        let initial = d.get("initialOption").and_then(|v| f::dart_shown(project, v))?;
         options.iter().position(|o| *o == initial)
     });
-    let hint = d.get("hintText").and_then(f::dart_string);
+    let hint = d.get("hintText").and_then(|v| f::dart_shown(project, v));
     let style = d.get("textStyle").unwrap_or("").to_string();
     // DefaultTextStyle(style: textStyle): the theme style alone, without Material's height and spacing.
     let mut span = crate::layout::style::dart_span(cx, &style, String::new(), crate::layout::style::BODY_MEDIUM);
@@ -535,7 +538,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let icon_size = icon.as_ref().and_then(|i| i.num("size")).unwrap_or(24.0);
     let button_h = line.max(icon_size).max(24.0);
     let shown = match (picked, &hint) {
-        (Some(i), _) => options.get(i).cloned(),
+        (Some(i), _) => labels.get(i).filter(|l| !l.is_empty()).or(options.get(i)).cloned(),
         (None, Some(h)) => {
             span.color = Some(0x9900_0000);
             Some(h.clone())
