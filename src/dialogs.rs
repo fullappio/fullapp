@@ -399,7 +399,7 @@ pub fn code_rewrites(app: &mut FlowApp, ctx: &egui::Context) {
         ui.add_space(12.0);
         ui.horizontal(|ui| {
             if ui.button("Keep the new names").clicked() { keep = true; }
-            if ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
+            if app.code_rewrite_undo && ui.button("Undo (restore the old code)").on_hover_text("Puts the custom code back as it was. Edit › Undo does the same.").clicked() { undo = true; }
         });
     });
     if undo { app.do_undo(); }

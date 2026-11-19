@@ -304,6 +304,8 @@ pub struct FlowApp {
     /// The custom code the project's opening rewrote with the standard names (codegen::custom_rewrite): shown once
     /// (dialogs::code_rewrites), Undo puts the old code back.
     pub code_rewrite_notice: Vec<crate::codegen::custom_rewrite::Rewritten>,
+    /// Whether the notice's Undo puts the old code back (not after restoring a version: Undo undoes the restore).
+    pub code_rewrite_undo: bool,
 }
 
 pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String> {
@@ -492,6 +494,7 @@ impl FlowApp {
             versions: Default::default(),
             page_overview: Default::default(),
             code_rewrite_notice: vec![],
+            code_rewrite_undo: false,
         };
         if app.screenshot.is_some() {
             // A fixed, offline scene: the sample project open in the builder.
@@ -830,6 +833,7 @@ impl FlowApp {
             // Saved without the notice: shown once.
             self.dirty_at = Some(self.time);
             self.code_rewrite_notice = rewritten;
+            self.code_rewrite_undo = true;
         }
     }
 

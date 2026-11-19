@@ -951,15 +951,78 @@ main.
 
 **Pour l'utilisateur :** rien à faire. Ses anciens projets s'exportent en style standard.
 
-- ☐ Réécriture automatique des anciens noms dans le code personnalisé, d'après la table de la phase 2
-  (`FFAppState()` → `AppState.instance`, `FlutterFlowTheme.of(context)` → son équivalent, chemins d'import).
-- ☐ Elle lit le Dart mot par mot : rien n'est changé dans une chaîne de texte ou un commentaire.
-- ☐ Elle s'applique à l'import d'un projet FlutterFlow et à l'ouverture d'un ancien projet (étape de format, comme
-  les autres conversions de `model::upgrade`).
-- ☐ Un nom que la table ne connaît pas est signalé par un diagnostic, pas modifié.
-- ☐ Les modèles de code proposés à la création d'une custom action utilisent les nouveaux noms.
+- ☑ Réécriture automatique des anciens noms dans le code personnalisé, d'après la table de la phase 2
+  (`FFAppState()` → `AppState.instance`, `FlutterFlowTheme.of(context)` → son équivalent, chemins d'import), et des
+  formes des lots 4b à 4e (`src/codegen/custom_rewrite.rs`, détail plus bas).
+- ☑ Elle lit le Dart mot par mot : rien n'est changé dans une chaîne de texte ou un commentaire.
+- ☑ Elle s'applique à l'import d'un projet FlutterFlow et à l'ouverture d'un ancien projet (étape de format 5 → 6,
+  `model::project_from_value`) ; ce qu'elle a changé est montré une fois, et Annuler remet l'ancien code.
+- ☑ Un appel qu'elle ne sait pas traduire avec certitude n'est pas modifié : c'est un diagnostic situé (fichier,
+  ligne, quoi écrire à la place), dans l'éditeur du code et pour l'IA (`get_diagnostics`, `--check-project`).
+- ☑ Les modèles de code proposés à la création d'une custom action, d'une fonction ou d'un widget, et les
+  instructions données à l'IA sur le code personnalisé, utilisent les noms standards.
+- ☑ Tant que le style FlutterFlow existe, son export redit le code personnalisé avec les noms de FlutterFlow
+  (réécriture inverse, exacte) : T5 FlutterFlow identique à l'octet.
 
 **Terminé quand :** VocoStar, avec ses custom actions, est exporté en style standard, compile et tourne.
+
+### Comment la réécriture décide (décisions, 19/11, branche `code-propre/phase-5-code-perso`)
+
+**Où.** `codegen::custom_rewrite` : `to_standard` (FlutterFlow → standard, avec la liste de ce qui change),
+`to_flutterflow` (l'inverse, pour l'export en style FlutterFlow), `leftovers` (les anciens noms restants et quoi
+écrire). Le code personnalisé du projet est donc toujours en noms standards, quel que soit le style d'export.
+
+- **Ouverture d'un ancien projet : format 6.** `PROJECT_FORMAT` passe à 6. L'étape a besoin du projet entier (couleurs
+  et styles du thème, textes et leurs noms, classes des pages et composants) : elle tourne dans
+  `model::project_from_value`, une fois le projet lu, au lieu de travailler sur le JSON comme les étapes 2 → 5. Elle
+  ne touche que le Dart (pas les Cloud Functions ni les Edge Functions).
+- **Import FlutterFlow** (`ff_import::project_from_at`, archive écrite par FlowCraft comprise) : la même réécriture à
+  la fin de l'import ; le compte rendu (`Report::code_rewrites`) le dit (message de l'import, `--read-flutterflow`,
+  `--flutterflow-to-project`).
+- **Montré une fois, annulable.** Ce qui a changé (fichier par fichier : « `FFAppState()` → `AppState.instance` (12) »)
+  et le code d'avant sont gardés dans le projet (`Project::code_rewrites`, écrit dans le fichier tant que l'éditeur ne
+  l'a pas montré). `FlowApp::open_project` le retire, met le projet avec l'ancien code dans Annuler et ouvre une
+  fenêtre (« Keep the new names » / « Undo ») ; le projet est enregistré sans. Une version enregistrée avant la
+  réécriture (Versions) est un fichier de format 5 : restaurée, elle est réécrite et le dit de la même façon (sans le
+  bouton Undo de la fenêtre : Edit › Undo annule la restauration, et l'ancien code reste dans la version).
+- **Les formes (lots 4b à 4e), avec certitude seulement :**
+  - `FFAppState()` → `AppState.instance` ; `FFAppState` seul (`context.watch<FFAppState>()`) → `AppState`.
+  - `FlutterFlowTheme.of(ctx).x` → `ctx.appColors.x` (une couleur du thème) ou `ctx.appTextStyles.x` (un style) ;
+    `.xFamily` et le thème gardé dans une variable (`final theme = FlutterFlowTheme.of(context);`) →
+    `AppThemeNames.of(ctx)`, ce que l'export standard écrivait déjà (l'étape du thème l'ajoute au fichier du thème
+    dès que du code le lit) ; un autre membre reste, avec un diagnostic.
+  - `FFLocalizations.of(ctx).getText('clé')` d'un texte du projet sans variable → `AppLocalizations.of(ctx)!.nom`
+    (le nom du lot 4d) ; `.languageCode` → `.localeName` ; `FFLocalizations.localeNotifier`… → `AppLanguage` ; le
+    reste (un texte absent, des variables, le délégué) reste, avec un diagnostic.
+  - `FFButtonWidget(…, options: FFButtonOptions(…))` → le `SizedBox` › `ElevatedButton` / `ElevatedButton.icon` du
+    générateur (lot 4e), avec `ElevatedButton.styleFrom(…)` et `.copyWith(…)` pour le survol, **quand la roue ne peut
+    pas se voir** (`showLoadingIndicator: false`, `onPressed` nul ou sans `await`). Sinon il reste, avec un
+    diagnostic : le `FullButton` du style standard n'existe pas dans le style FlutterFlow, qui ne compilerait plus.
+  - Les classes et aides de la table (`FFAppConstants` → `AppConstants`, `ffLatLngOf` → `latLngOf`,
+    `FlutterFlowIconButton` → `FullIconButton`…), les classes des pages et composants (`HomePageWidget` →
+    `HomePage`), les imports (`'/flutter_flow/flutter_flow_util.dart'` → `'/core/util.dart'`, `../../flutter_flow/`
+    aussi, jamais un chemin de paquet ni `/backend/core/…`).
+  - **Un nom que le code personnalisé déclare lui-même** (une fonction personnalisée `formatDate`) n'est jamais
+    renommé, ni le nom FlutterFlow qui deviendrait le sien.
+  - Le commentaire `// Automatic FlutterFlow imports` reste dans le projet (c'est un commentaire) ; l'export standard
+    le dit « FullApp » comme avant.
+- **Le code des deux styles : réécriture inverse à l'export FlutterFlow** (`sources::code_in_style`). Exacte pour
+  toutes les formes que `to_standard` écrit (sauf le bouton : `ElevatedButton` est du Flutter dans les deux styles),
+  vérifiée sur tout le code personnalisé des projets de test (`the_test_projects_go_there_and_back`) et par T5. Pas
+  de fichier-pont : `AppState.instance` et `context.appColors` n'ont pas d'équivalent par `typedef` (Dart n'a pas de
+  membre statique d'extension), et un fichier en plus aurait changé la référence FlutterFlow.
+- **Diagnostics.** `leftovers` relève, dans le code seulement, chaque nom de FlutterFlow restant et chaque import
+  `/flutter_flow/` : avertissement (n'empêche pas l'export) « lib/custom_code/widgets/demo_field.dart:12: `FFAppState`
+  is FlutterFlow's name: write `AppState.instance` … », dans la liste des diagnostics (cliquable, phase 3), au-dessus
+  du code dans l'éditeur (à la ligne, pendant la frappe) et pour l'IA. Relu seulement quand le code change (la barre
+  du bas demande les diagnostics à chaque image).
+- **Modèles et IA.** Les modèles d'une nouvelle action, fonction ou widget (`custom::new_original`, le code de
+  « View Boilerplate », les imports d'une fonction) prennent la table standard quel que soit le style. L'IA lit les
+  noms à écrire dans `get_project` (« Custom code … is standard Flutter whatever the style: … ») et dans
+  `flowcraft/README.md` (`custom_code[]`).
+- **Lignes des erreurs d'analyse** (phase 3) : en style standard, l'export retire les imports inutiles et en ajoute
+  (lots 4a, 4f-4g), et la ligne d'une erreur ne tombait plus sur la bonne ligne de l'éditeur. `sources::line_origins`
+  retrouve chaque ligne exportée dans le code du projet.
 
 ## Phase 6 · La bascule et le renommage
 
