@@ -102,7 +102,10 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         v.push(file(n.styled_border_file, include_str!("../flutter_flow_styled_border.dart")));
     }
     if roots(project).any(super::list_view::imports_scroll_direction) {
-        v.push(file(n.builtin_enums_file, include_str!("../ff_builtin_enums.dart")));
+        // Its first two lines say where FlutterFlow's names come from: not in the standard style.
+        let text = include_str!("../ff_builtin_enums.dart");
+        let text = if n.is_standard() { text.splitn(3, '\n').nth(2).unwrap_or(text) } else { text };
+        v.push(file(n.builtin_enums_file, text));
     }
     if roots(project).any(|root| uses_kind(root, Kind::PaginatedDataTable)) {
         v.push(file(n.data_table_file, include_str!("../flutter_flow_data_table.dart")));

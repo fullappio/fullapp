@@ -84,6 +84,13 @@ impl<'a> Gen<'a> {
         Gen { page: self.page, component: self.component, in_action_block: self.in_action_block, output_names: self.output_names.clone(), ..Gen::new(self.project) }
     }
 
+    /// Whether the code is written in the standard style (PLAN_CODE_PROPRE.md phase 4): the test of a code shape that
+    /// differs between the styles (src/codegen/names.rs says when to use it).
+    #[allow(dead_code)]
+    pub(crate) fn standard(&self) -> bool {
+        self.names.is_standard()
+    }
+
     /// The root of the page or component whose code is being written.
     pub(crate) fn root(&self) -> Option<&'a Node> {
         let project: &'a Project = self.project;

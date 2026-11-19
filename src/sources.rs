@@ -650,7 +650,8 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
         if exportable(file, &project.custom_code) {
             files.push(CodeFile {
                 path: source_path(file),
-                text: exported_source(crate::codegen::Names::of(project), &file.source),
+                // Written with FlutterFlow's names: in the standard style, said with its names first.
+                text: exported_source(crate::codegen::Names::of(project), &crate::codegen::standard::custom_code(project, &file.source)),
             });
         }
     }

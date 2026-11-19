@@ -4,10 +4,67 @@
 //! Every name the exported code gives its own classes, helpers, files and folders is written here and only here: the
 //! generator reads it from the table of the project's style (`Names::of`, carried by `Gen::names`). The Dart the
 //! generator holds as text (src/*.dart, the helpers written as raw strings) says those names as tokens, `«field»`,
-//! replaced by `Names::apply` when the file is written. Today there is one style, FlutterFlow's (`Names::FLUTTERFLOW`);
-//! PLAN_CODE_PROPRE.md phase 4 adds the standard one.
+//! replaced by `Names::apply` when the file is written.
+//!
+//! # Two code styles (PLAN_CODE_PROPRE.md phase 4)
+//!
+//! The project's setting « Style du code » (`CodeStyle::SETTING`, Settings › Environment and the code viewer) picks
+//! the table: `Names::FLUTTERFLOW` (the default: every project made before, the T5 reference `golden/code/`) or
+//! `Names::STANDARD` (`golden/code_standard/`). Phase 6 keeps only the standard one. Where the generator has to choose
+//! between the styles there is one way to do it, in this order:
+//!
+//! 1. **A name** (class, helper, file, folder, key, define): a field of the table, read as `n.field` / `«field»`. Both
+//!    styles write the same code; nothing to test.
+//! 2. **A different code shape** (lots 4b to 4i: `context.select`, `Theme.of`, `FilledButton`, `const`…): test
+//!    `names.is_standard()` where the code is written. In a widget or an action, `g.standard()` (`Gen`); elsewhere,
+//!    `Names::of(project).is_standard()`. The FlutterFlow branch stays exactly as it is (T5 identical to the byte).
+//! 3. **A change over whole files** that is the same everywhere (imports, private fields, the custom code's old
+//!    names): a step of `codegen::standard::finish`, which runs over every file in the standard style only.
+//!
+//! A comment of the exported code that cites the original says it as `«flutterflow:…»` (kept in FlutterFlow's style
+//! only, `«standard:…»` the other way round) or names the product `«product»`: the standard style has no
+//! « FlutterFlow » in its comments.
 
 use crate::model::Project;
+
+/// The code style of the export (« Style du code », PLAN_CODE_PROPRE.md phase 4): FlutterFlow's (the code exported
+/// until now, the T5 reference `golden/code/`) or the standard one (`golden/code_standard/`). Phase 6 keeps only the
+/// standard one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CodeStyle {
+    #[default]
+    FlutterFlow,
+    Standard,
+}
+
+impl CodeStyle {
+    /// The project setting that holds the style; a project without it (every project made before) is FlutterFlow's.
+    pub const SETTING: &'static str = "export.code_style";
+    /// The setting's values, as the editor shows them.
+    pub const LABELS: [&'static str; 2] = ["FlutterFlow", "Standard"];
+
+    pub fn of(project: &Project) -> CodeStyle {
+        match project.settings.get(Self::SETTING).map(String::as_str) {
+            Some("Standard") => CodeStyle::Standard,
+            _ => CodeStyle::FlutterFlow,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            CodeStyle::FlutterFlow => "FlutterFlow",
+            CodeStyle::Standard => "Standard",
+        }
+    }
+
+    /// Sets the project's style (FlutterFlow, the default, leaves no setting).
+    pub fn set(self, project: &mut Project) {
+        match self {
+            CodeStyle::FlutterFlow => { project.settings.remove(Self::SETTING); }
+            CodeStyle::Standard => { project.settings.insert(Self::SETTING.into(), "Standard".into()); }
+        }
+    }
+}
 
 /// Declares the table: its fields (each one a name of the exported code), `Names::get` and `Names::FIELDS`.
 macro_rules! names {
@@ -15,6 +72,8 @@ macro_rules! names {
         /// The names of the exported code in one code style.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub struct Names {
+            /// The style these names are of: the one way to choose between the styles (see the top of this file).
+            pub style: CodeStyle,
             $( $(#[$doc])* pub $field: &'static str, )*
         }
 
@@ -200,11 +259,24 @@ names! {
     /// The same for a component.
     component_suffix,
     component_file_suffix,
+
+    // ---------------------------------------------------------------- contracts and words
+
+    /// The start of a State class's private fields (`_ffValues`, `_ffFocus`…): the generator writes `_ff`, and
+    /// `standard::finish` turns `_ffValues` into this prefix + `values` (`_values`) in the standard style.
+    private_prefix,
+    /// The start of the keys under which the app state's persisted values are stored (`ff_<name>`).
+    persist_prefix,
+    /// The `--dart-define` Local Run passes for the light or dark mode (crate::localrun, util file).
+    brightness_define,
+    /// The product's name, in the comments of the exported code.
+    product,
 }
 
 impl Names {
     /// FlutterFlow's names: the code exported today.
     pub const FLUTTERFLOW: Names = Names {
+        style: CodeStyle::FlutterFlow,
         app_state: "FFAppState",
         theme: "FlutterFlowTheme",
         localizations: "FFLocalizations",
@@ -342,23 +414,194 @@ impl Names {
         page_file_suffix: "_widget",
         component_suffix: "Widget",
         component_file_suffix: "_widget",
+
+        private_prefix: "_ff",
+        persist_prefix: "ff_",
+        brightness_define: "FF_BRIGHTNESS",
+        product: "FlutterFlow",
     };
 
-    /// The names of the project's code style. There is one style today; the export setting that chooses it comes
-    /// with the standard style (PLAN_CODE_PROPRE.md phase 4).
-    pub fn of(_project: &Project) -> &'static Names {
-        &Self::FLUTTERFLOW
+    /// The standard names (PLAN_CODE_PROPRE.md phase 4): Flutter's name when there is one, `Full…` for what is
+    /// FullApp's own, no `FF` / `ff` / `FlutterFlow` / `flutter_flow`. The lots after 4a and 4h replace some of these
+    /// classes by Flutter's own (4b state, 4c theme, 4d translations, 4e widgets): their names here are the ones the
+    /// code has until then.
+    pub const STANDARD: Names = Names {
+        style: CodeStyle::Standard,
+        app_state: "AppState",
+        theme: "AppTheme",
+        localizations: "AppLocalizations",
+        localizations_delegate: "AppLocalizationsDelegate",
+        material_delegate: "FallbackMaterialLocalizationsDelegate",
+        cupertino_delegate: "FallbackCupertinoLocalizationsDelegate",
+        widgets_delegate: "FallbackWidgetsLocalizationsDelegate",
+        app_constants: "AppConstants",
+        dev_environment: "EnvironmentValues",
+        app_event: "AppEvent",
+        app_event_scope: "AppEventScope",
+        app_event_service: "AppEventService",
+        variable_services_class: "VariableServices",
+        variable_services: "variableServices",
+        variable_route_observer: "VariableRouteObserver",
+        route_observer: "routeObserver",
+        api: "ApiClient",
+        api_response: "ApiResponse",
+        uploaded_file: "UploadedFile",
+        place: "Place",
+        ai_agent: "AiAgent",
+        ai_agents: "aiAgents",
+        chat_manager: "ChatManager",
+        enum_extensions: "EnumExtensions",
+        enum_list_extensions: "EnumListExtensions",
+        map_without_nulls: "MapWithoutNulls",
+        scroll_direction: "ListScrollDirection",
+        scroll_direction_getter: "listScrollDirection",
+        scroll_direction_from_flutter: "ListScrollDirectionOf",
+        backend_query: "BackendQuery",
+        table_source: "FullDataTableSource",
+        flip_effect: "FullFlipEffect",
+
+        button: "FullButton",
+        button_options: "FullButtonOptions",
+        icon_button: "FullIconButton",
+        timer: "FullTimer",
+        timer_controller: "FullTimerController",
+        swipeable_stack: "FullSwipeableStack",
+        swipeable_stack_controller: "FullSwipeableStackController",
+        data_table: "FullDataTable",
+        data_table_controller: "FullDataTableController",
+        drop_down: "FullDropDown",
+        radio_button: "FullRadioButton",
+        choice_chips: "FullChoiceChips",
+        count_controller: "FullCountController",
+        button_tab_bar: "FullButtonTabBar",
+        ad_banner: "FullAdBanner",
+        expanded_image_view: "FullExpandedImageView",
+        styled_border: "FullStyledBorder",
+        dash_style: "FullDashStyle",
+        video_player: "FullVideoPlayer",
+        audio_player: "FullAudioPlayer",
+        youtube_player: "FullYoutubePlayer",
+        web_view: "FullWebView",
+        calendar: "FullCalendar",
+        google_map: "FullGoogleMap",
+        place_picker: "FullPlacePicker",
+        pdf_viewer: "FullPdfViewer",
+        chat: "FullChat",
+        embed: "FullEmbed",
+        lottie_animation: "FullLottieAnimation",
+        lottie_controller: "FullLottieController",
+        tooltip_on_focus: "FullTooltipOnFocus",
+        focus_indicator: "FullFocusIndicator",
+        animated_widget: "FullAnimatedWidget",
+        credit_card_form: "FullCreditCardForm",
+        checkbox_group: "FullCheckboxGroup",
+
+        lat_lng_of: "latLngOf",
+        format_date: "formatDate",
+        random_int: "randomInt",
+        random_double: "randomDouble",
+        random_string: "randomString",
+        random_color: "randomColor",
+        random_name: "randomName",
+        random_image: "randomImage",
+        random_date: "randomDate",
+        list_item: "listItem",
+        json_field: "jsonField",
+        chat_time: "chatTime",
+        language_name: "languageName",
+        language_flag: "languageFlag",
+        language_names: "languageNames",
+        language_flags: "languageFlags",
+        place_of: "placeOf",
+        places_error: "placesError",
+        move_google_map: "moveGoogleMap",
+        google_map_controllers: "googleMapControllers",
+        ad_mob_supported: "adMobSupported",
+        ad_mob_initialize: "adMobInitialize",
+        animate_tab: "animateTab",
+        tab_key: "tabKey",
+        tab_keys: "tabKeys",
+        walkthrough_key: "walkthroughKey",
+        walkthrough_keys: "walkthroughKeys",
+        walkthrough_controllers: "walkthroughControllers",
+        periodic_timers: "periodicTimers",
+        run_widget_animation: "runWidgetAnimation",
+        clear_query_cache: "clearQueryCache",
+        clear_query_cache_named: "clearQueryCacheNamed",
+        query_request_key: "queryRequestKey",
+        query_path: "queryPath",
+        query_limit: "queryLimit",
+        backend_stream: "backendStream",
+        backend_refreshes: "backendRefreshes",
+        backend_configurations: "backendConfigurations",
+        refresh_backend_request: "refreshBackendRequest",
+        firestore_query: "firestoreQuery",
+        supabase_query: "supabaseQuery",
+        algolia_query: "algoliaQuery",
+        algolia_search: "algoliaSearch",
+        sqlite_read: "sqliteRead",
+        listen_to_loaded_documents: "listenToLoadedDocuments",
+        document_references: "documentReferences",
+        upload_user_id: "uploadUserId",
+        uploaded_file_urls: "uploadedFileUrls",
+        audio_recorder: "appAudioRecorder",
+        recorded_audio: "lastRecordedAudio",
+        radians_per_degree: "radiansPerDegree",
+
+        support_dir: "core",
+        util_file: "util.dart",
+        theme_file: "app_theme.dart",
+        widgets_file: "widgets.dart",
+        button_tab_bar_file: "button_tab_bar.dart",
+        data_table_file: "data_table.dart",
+        styled_border_file: "styled_border.dart",
+        focusable_action_detector_file: "focusable_action_detector.dart",
+        expanded_image_view_file: "expanded_image_view.dart",
+        chat_manager_file: "chat_manager.dart",
+        builtin_enums_file: "list_scroll_direction.dart",
+
+        page_suffix: "",
+        page_file_suffix: "",
+        component_suffix: "",
+        component_file_suffix: "",
+
+        private_prefix: "_",
+        persist_prefix: "",
+        brightness_define: "APP_BRIGHTNESS",
+        product: "FullApp",
+    };
+
+    /// The names of the project's code style: its setting « Style du code » (`CodeStyle::of`).
+    pub fn of(project: &Project) -> &'static Names {
+        match CodeStyle::of(project) {
+            CodeStyle::FlutterFlow => &Self::FLUTTERFLOW,
+            CodeStyle::Standard => &Self::STANDARD,
+        }
+    }
+
+    /// Whether these are the standard style's names: the test the generator makes where the two styles write
+    /// different code (not only different names).
+    pub fn is_standard(&self) -> bool {
+        self.style == CodeStyle::Standard
     }
 
     /// `text` with its tokens (`«field»`) replaced by this table's names. A token that names no field stays as it is
-    /// (the test `codegen::names::tests::every_token_names_a_field` keeps there being none).
+    /// (the test `codegen::names::tests::every_token_names_a_field` keeps there being none). `«flutterflow:text»` is
+    /// `text` in FlutterFlow's style and nothing in the standard one, `«standard:text»` the other way round (a comment
+    /// that cites the original; `text` holds no `»`).
     pub fn apply(&self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut rest = text;
         while let Some(start) = rest.find('«') {
             out.push_str(&rest[..start]);
             let after = &rest[start + '«'.len_utf8()..];
-            match after.find('»').map(|end| (end, self.get(&after[..end]))) {
+            let style_only = [(FLUTTERFLOW_ONLY, CodeStyle::FlutterFlow), (STANDARD_ONLY, CodeStyle::Standard)].into_iter().find(|(start, _)| after.starts_with(start));
+            match after.find('»').map(|end| (end, style_only.map(|(start, _)| &after[start.len()..end]).or(self.get(&after[..end])))) {
+                // «flutterflow:text», «standard:text»: text only in that style (a comment that cites the original).
+                Some((end, Some(text))) if style_only.is_some() => {
+                    if style_only.is_some_and(|(_, style)| style == self.style) { out.push_str(text); }
+                    rest = &after[end + '»'.len_utf8()..];
+                }
                 Some((end, Some(name))) => {
                     out.push_str(name);
                     rest = &after[end + '»'.len_utf8()..];
@@ -388,26 +631,81 @@ impl Names {
         [self.theme_file, self.util_file, self.widgets_file].map(|f| format!("import '{}';\n", self.support_import(f))).concat()
     }
 
-    /// The class of the page or component named `name` (`HomePageWidget`).
+    /// The class of the page or component named `name` (`HomePageWidget`; `HomePage` in the standard style).
     pub fn page_class(&self, name: &str) -> String {
-        format!("{}{}", pascal(name), self.page_suffix)
+        format!("{}{}", pascal(name), self.suffix(name, self.page_suffix, false))
     }
 
     pub fn component_class(&self, name: &str) -> String {
-        format!("{}{}", pascal(name), self.component_suffix)
+        format!("{}{}", pascal(name), self.suffix(name, self.component_suffix, false))
     }
 
-    /// A page's file from lib/ (`pages/home_page/home_page_widget.dart`).
+    /// A page's file from lib/ (`pages/home_page/home_page_widget.dart`; `pages/home_page/home_page.dart`).
     pub fn page_path(&self, name: &str) -> String {
         let s = snake(name);
-        format!("pages/{s}/{s}{}.dart", self.page_file_suffix)
+        format!("pages/{s}/{s}{}.dart", self.suffix(name, self.page_file_suffix, true))
     }
 
-    /// A component's file from lib/ (`components/card_widget.dart`).
+    /// A component's file from lib/ (`components/card_widget.dart`; `components/price_tag.dart`).
     pub fn component_path(&self, name: &str) -> String {
-        format!("components/{}{}.dart", snake(name), self.component_file_suffix)
+        format!("components/{}{}.dart", snake(name), self.suffix(name, self.component_file_suffix, true))
+    }
+
+    /// The end of a page's or component's class or file name. Without one (the standard style), a page or component
+    /// named like a class of Flutter, Dart or the exported code (`Card`, `Header`, `Timer`, `AppState`) keeps the
+    /// FlutterFlow suffix (`CardWidget`, `card_widget.dart`): its class would hide the other one, or clash with it.
+    fn suffix(&self, name: &str, suffix: &'static str, file: bool) -> &'static str {
+        if !suffix.is_empty() || !self.is_standard() { return suffix; }
+        let class = pascal(name);
+        let taken = TAKEN_CLASS_NAMES.contains(&class.as_str()) || Self::FIELDS.iter().any(|f| self.get(f) == Some(class.as_str()));
+        match (taken, file) {
+            (false, _) => suffix,
+            (true, true) => Self::FLUTTERFLOW.page_file_suffix,
+            (true, false) => Self::FLUTTERFLOW.page_suffix,
+        }
     }
 }
+
+/// The start of a token whose text is only in FlutterFlow's style, or only in the standard one (`Names::apply`).
+const FLUTTERFLOW_ONLY: &str = "flutterflow:";
+const STANDARD_ONLY: &str = "standard:";
+
+/// Classes a page or component of the standard style can't be named after (`Names::suffix`): Flutter's widgets and
+/// classes the exported code uses or a person would name a page or component after, and Dart's.
+const TAKEN_CLASS_NAMES: &[&str] = &[
+    // Dart
+    "Object", "String", "Function", "Type", "Symbol", "List", "Map", "Set", "Iterable", "Future", "Stream", "Timer",
+    "Duration", "DateTime", "Uri", "Error", "Exception", "Record", "Enum", "Null", "Never", "Pattern", "Match",
+    "RegExp", "Completer", "Random", "Point", "Rectangle", "File", "Directory", "Platform", "Process", "Socket",
+    // Flutter's widgets
+    "Align", "AlertDialog", "AnimatedBuilder", "AnimatedContainer", "AnimatedOpacity", "AnimatedSwitcher", "App",
+    "AppBar", "AspectRatio", "Autocomplete", "Badge", "Banner", "Baseline", "BottomAppBar", "BottomNavigationBar",
+    "BottomSheet", "Builder", "Button", "ButtonBar", "Card", "Carousel", "CarouselView", "Center", "Checkbox", "Chip",
+    "CircleAvatar", "ClipOval", "ClipPath", "ClipRRect", "ClipRect", "CloseButton", "Column", "ConstrainedBox",
+    "Container", "CustomPaint", "DataTable", "DatePickerDialog", "DecoratedBox", "Dialog", "Directionality",
+    "Dismissible", "Divider", "Draggable", "DragTarget", "Drawer", "DrawerHeader", "DropdownButton", "DropdownMenu",
+    "ElevatedButton", "ExpansionPanel", "ExpansionTile", "Expanded", "FadeTransition", "FilledButton", "Flexible",
+    "Flex", "FloatingActionButton", "Flow", "FittedBox", "Focus", "Form", "FormField", "FractionallySizedBox",
+    "GestureDetector", "GridTile", "GridView", "Hero", "Icon", "IconButton", "Image", "Ink", "InkWell",
+    "InputChip", "IntrinsicHeight", "IntrinsicWidth", "LayoutBuilder", "LimitedBox", "LinearProgressIndicator",
+    "ListBody", "ListTile", "ListView", "Listener", "Material", "MaterialApp", "MaterialBanner", "Menu", "MenuBar",
+    "Navigator", "NavigationBar", "NavigationDrawer", "NavigationRail", "Offstage", "Opacity", "OutlinedButton",
+    "Overlay", "OverflowBar", "Padding", "Page", "PageView", "Placeholder", "PopScope", "PopupMenuButton",
+    "Positioned", "PreferredSize", "ProgressIndicator", "Radio", "RangeSlider", "RefreshIndicator", "RichText",
+    "Route", "Row", "SafeArea", "Scaffold", "Scrollbar", "SearchBar", "SearchAnchor", "SegmentedButton", "Semantics",
+    "SimpleDialog", "SingleChildScrollView", "SizedBox", "Slider", "SliverAppBar", "SliverList", "SnackBar", "Spacer",
+    "Stack", "Stepper", "Step", "Switch", "Tab", "TabBar", "TabBarView", "Table", "TableRow", "Text", "TextButton",
+    "TextField", "TextFormField", "Theme", "Title", "ToggleButtons", "Tooltip", "Transform", "View", "Visibility",
+    "Widget", "Wrap",
+    // Flutter's classes
+    "Action", "Actions", "Alignment", "Animation", "AnimationController", "Border", "BorderRadius", "BorderSide",
+    "BoxDecoration", "BoxShadow", "BuildContext", "Clipboard", "Color", "ColorScheme", "Colors", "Curve", "Curves",
+    "Decoration", "EdgeInsets", "Element", "Gradient", "Icons", "IconData", "Intent", "Key", "Locale", "Offset",
+    "Radius", "Rect", "Shadow", "Size", "State", "StatefulWidget", "StatelessWidget", "TextStyle", "TextTheme",
+    "ThemeData", "ThemeMode", "Velocity", "Provider", "Consumer", "Selector",
+    // Named in PLAN_CODE_PROPRE.md's decision: too close to Flutter's own (DrawerHeader…) to be a clear class name.
+    "Header", "Footer",
+];
 
 pub fn snake(name: &str) -> String {
     let mut out = String::new();

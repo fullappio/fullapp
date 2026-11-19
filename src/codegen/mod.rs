@@ -14,6 +14,7 @@ mod names;
 mod page;
 mod pubspec;
 mod samples;
+pub(crate) mod standard;
 mod support;
 mod theme;
 mod tree;

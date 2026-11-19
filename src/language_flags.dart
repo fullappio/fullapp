@@ -1,4 +1,4 @@
-/// The language names and flags of FlutterFlow's language selector (flutterflow_ui 0.3.1, lib/src/widgets/flutter_flow_language_selector.dart),
+/// The language names and flags of «flutterflow:FlutterFlow's»«standard:the» language selector«flutterflow: (flutterflow_ui 0.3.1, lib/src/widgets/flutter_flow_language_selector.dart)»,
 /// under its licence:
 /*
  * Copyright (c) 2019 gomgom. https://www.gomgom.net
@@ -187,7 +187,7 @@ const Map<String, Object> «language_flags» = {
   "to": "to",
 };
 
-/// The flag of a language, as FlutterFlow's language selector shows it (flutterflow_ui's languageToCountryInfo: a
+/// The flag of a language, as «flutterflow:FlutterFlow's»«standard:the» language selector shows it («flutterflow:flutterflow_ui's languageToCountryInfo: »a
 /// language's country, whose flag emoji emoji_flag_converter makes, or a picture for a language without one); the
 /// locale's own country when the table has none.
 Widget? «language_flag»(Locale locale, double size) {
@@ -381,6 +381,6 @@ const Map<String, String> «language_names» = {
   "zu": "Zulu",
 };
 
-/// A language's name as FlutterFlow's language selector shows it (flutterflow_ui's language list: « français »), its
+/// A language's name as «flutterflow:FlutterFlow's»«standard:the» language selector shows it («flutterflow:flutterflow_ui's language list: »« français »), its
 /// code when the list has none.
 String «language_name»(Locale locale) => «language_names»[locale.toString()] ?? «language_names»[locale.languageCode] ?? locale.toString();

@@ -161,6 +161,9 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             o.push_str(&format!("App state: {}\n", p.app_state.iter().map(|v| format!("{} ({:?}{})", v.name, v.ty, if v.is_list { " list" } else { "" })).collect::<Vec<_>>().join(", ")));
             o.push_str(&format!("Data types: {}\n", p.data_types.iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(", ")));
             o.push_str(&format!("Theme colours: {}\n", serde_json::to_value(&p.theme).ok().and_then(|t| t.as_object().map(|m| m.keys().cloned().collect::<Vec<_>>().join(", "))).unwrap_or_default()));
+            // The names the custom code calls (the app state, the theme) depend on the export's code style.
+            let names = crate::codegen::Names::of(&p);
+            o.push_str(&format!("Code style of the export: {} (app state {}, theme {}, support files in lib/{}/)\n", crate::codegen::CodeStyle::of(&p).label(), names.app_state, names.theme, names.support_dir));
             return Ok(o);
         }
         "get_page" => {

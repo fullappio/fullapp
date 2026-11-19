@@ -1295,7 +1295,11 @@ fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice) {
     let dir = lr.project_dir();
     let mut args = vec!["run".to_string(), "-d".into(), dev.id.clone(), format!("--{}", MODES[lr.mode].to_lowercase())];
     if lr.brightness > 0 {
-        args.push(format!("--dart-define=FF_BRIGHTNESS={}", BRIGHTNESS[lr.brightness].to_lowercase()));
+        // The define each code style's app reads (crate::codegen::Names::brightness_define): the project's style isn't
+        // known here, both are passed.
+        for names in [crate::codegen::Names::FLUTTERFLOW, crate::codegen::Names::STANDARD] {
+            args.push(format!("--dart-define={}={}", names.brightness_define, BRIGHTNESS[lr.brightness].to_lowercase()));
+        }
     }
     let log: Shared<Vec<String>> = Arc::new(Mutex::new(vec![format!("[CLI INFO] Code exported to {}", dir.display()), format!("$ flutter {}", args.join(" "))]));
     let status: Shared<String> = Arc::new(Mutex::new("Building".into()));

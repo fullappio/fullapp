@@ -43,11 +43,13 @@ pub fn app_state_file(project: &Project) -> CodeFile {
     for v in project.app_state.iter().filter(|v| v.persisted) {
         let name = camel(&v.name);
         let structured = v.is_list || matches!(v.ty, VarType::Color | VarType::DateTime | VarType::DataType);
-        let read = if secure {
-            format!("await _secureStorage.read(key: 'ff_{name}')")
-        } else {
-            format!("prefs.get('ff_{name}')")
-        };
+        // The key is `ff_<name>` in FlutterFlow's style and `<name>` in the standard one, which also reads the old key
+        // when the new one is absent: an app already installed keeps its state.
+        let read_key = |key: String| if secure { format!("await _secureStorage.read(key: '{key}')") } else { format!("prefs.get('{key}')") };
+        let mut read = read_key(format!("{}{name}", names.persist_prefix));
+        if names.persist_prefix != Names::FLUTTERFLOW.persist_prefix {
+            read = format!("{read} ?? {}", read_key(format!("{}{name}", Names::FLUTTERFLOW.persist_prefix)));
+        }
         let decoded = if v.is_list {
             format!("(value as List).map((item) => {}).toList()", state_decode(names, v.ty, "item"))
         } else { state_decode(names, v.ty, "value") };
@@ -77,7 +79,7 @@ pub fn app_state_file(project: &Project) -> CodeFile {
                 format!("value.map((item) => {}).toList()", state_encode(v.ty, "item"))
             } else { state_encode(v.ty, "value") };
             if secure {
-                t.push_str(&format!("    _persistSecure('ff_{n}', jsonEncode({encoded}));\n"));
+                t.push_str(&format!("    _persistSecure('{}{n}', jsonEncode({encoded}));\n", names.persist_prefix));
             } else {
                 let setter = match v.ty {
                     VarType::Integer => "setInt",
@@ -88,7 +90,7 @@ pub fn app_state_file(project: &Project) -> CodeFile {
                 let (setter, encoded) = if v.is_list || matches!(v.ty, VarType::Color | VarType::DateTime | VarType::DataType) {
                     ("setString", format!("jsonEncode({encoded})"))
                 } else { (setter, encoded) };
-                t.push_str(&format!("    prefs.{setter}('ff_{n}', {encoded});\n"));
+                t.push_str(&format!("    prefs.{setter}('{}{n}', {encoded});\n", names.persist_prefix));
             }
         }
         t.push_str("  }\n");

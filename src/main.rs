@@ -493,7 +493,15 @@ fn main() -> eframe::Result<()> {
             ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))).map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
         });
         let saved = saved.or(imported);
-        let p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
+        let mut p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
+        // --code-style standard|flutterflow: the project's « Style du code » for this export (golden/export.sh).
+        if let Some(style) = args.iter().position(|a| a == "--code-style").and_then(|i| args.get(i + 1)) {
+            match codegen::CodeStyle::LABELS.iter().position(|l| l.eq_ignore_ascii_case(style)) {
+                Some(0) => codegen::CodeStyle::FlutterFlow.set(&mut p),
+                Some(_) => codegen::CodeStyle::Standard.set(&mut p),
+                None => { eprintln!("unknown code style {style} (flutterflow, standard)"); std::process::exit(2); }
+            }
+        }
         if generate.is_some() {
             let files = codegen::all_files(&p);
             for f in &files {

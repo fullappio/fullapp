@@ -135,5 +135,6 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     // dev_dependencies. The original wrote `unused_import: ignore` instead (0x3d57ce0): the unused imports are now
     // reported, the list of what phase 4 cleans.
     v.push(CodeFile { path: "analysis_options.yaml".into(), text: "include: package:flutter_lints/flutter.yaml\n".into() });
+    standard::finish(names, &mut v);
     v
 }

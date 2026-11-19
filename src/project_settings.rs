@@ -984,6 +984,15 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
             &app.local.export_dir,
             false,
         );
+        // PLAN_CODE_PROPRE.md phase 4: the names and shape of the exported code (FlutterFlow's until phase 6).
+        choice(
+            p,
+            ui,
+            crate::codegen::CodeStyle::SETTING,
+            "Code style of the export",
+            &crate::codegen::CodeStyle::LABELS,
+            crate::codegen::CodeStyle::FlutterFlow.label(),
+        );
         choice(
             p,
             ui,
