@@ -9,6 +9,9 @@ pub(super) fn yaml_version(version:&str) -> String {
     // A range like ">=0.13.4 <2.0.0" must be quoted: YAML reads a leading '>' as a folded block.
     if version.is_empty() {"any".into()} else if version=="*" {"'any'".into()} else if version.starts_with(['>','<','=']) || version.contains(' ') {format!("'{version}'")} else if version.chars().all(|c|c.is_ascii_alphanumeric() || "^.+<>= -_*".contains(c)) {version.into()} else {serde_json::to_string(version).unwrap()}
 }
+/// The `flutter_lints` version `flutter create` puts in a new project (Flutter 3.38.9).
+pub const FLUTTER_LINTS: &str = "^6.0.0";
+
 pub fn pubspec(project: &Project) -> CodeFile {
     let mut deps = String::from("  flutter:\n    sdk: flutter\n  flutter_localizations:\n    sdk: flutter\n");
     for dependency in crate::project_settings::detected_dependencies(project) {
@@ -26,11 +29,13 @@ pub fn pubspec(project: &Project) -> CodeFile {
     let mut dev=String::new();
     if project.test_groups.iter().any(|g| !g.tests.is_empty()) {dev.push_str("  flutter_test:\n    sdk: flutter\n  integration_test:\n    sdk: flutter\n");}
     for row in crate::settings::rows(project,"deps.dev") {if row.len()>=2 && valid_package(&row[0]) && !dev.contains(&format!("  {}:",row[0])) {dev.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
+    // The official lints, as `flutter create` writes them (Flutter 3.38.9), for the `include:` of analysis_options.yaml.
+    if !dev.contains("  flutter_lints:") {dev.push_str(&format!("  flutter_lints: {FLUTTER_LINTS}\n"));}
     let mut overrides=String::new();for row in crate::settings::rows(project,"deps.overrides") {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // internet_file 1.2.0 needs http 0.13.x while the other pins need 1.x: override http.
     if deps.contains("\n  internet_file:") && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
     let mut text = format!("name: {}\ndescription: A new Flutter project.\npublish_to: 'none'\nversion: 1.0.0+1\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
-    if !dev.is_empty() {text.push_str(&format!("\ndev_dependencies:\n{dev}"));}
+    text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}
     text.push_str("\nflutter:\n  uses-material-design: true\n");
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));

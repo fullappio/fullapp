@@ -429,3 +429,19 @@ fn push_tokens_wait_for_a_firebase_app() {
     let body = util.text.split("void registerPushNotificationToken(String usersCollection) {").nth(1).unwrap_or_default();
     assert!(body.trim_start().starts_with("if (Firebase.apps.isEmpty) return;") && util.text.contains("import 'package:firebase_core/firebase_core.dart';"), "{}", util.text);
 }
+
+/// The exported code follows the official rules, as a new `flutter create` project does (PLAN_CODE_PROPRE.md,
+/// phase 1): flutter_lints in the dev dependencies and its `include:`, no more `unused_import: ignore`. A version
+/// the project sets itself (Settings › dev dependencies) wins.
+#[test]
+fn exported_code_uses_the_official_lints() {
+    let mut project = crate::model::project_from_template("Travel App", "Lints");
+    let files = all_files(&project);
+    let options = files.iter().find(|f| f.path == "analysis_options.yaml").unwrap();
+    assert_eq!(options.text, "include: package:flutter_lints/flutter.yaml\n");
+    let spec = pubspec(&project).text;
+    assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^6.0.0\n\nflutter:\n"), "{spec}");
+    crate::settings::set_rows(&mut project, "deps.dev", &[vec!["flutter_lints".into(), "^5.0.0".into()]]);
+    let spec = pubspec(&project).text;
+    assert!(spec.contains("\ndev_dependencies:\n  flutter_lints: ^5.0.0\n\n") && !spec.contains("^6.0.0"), "{spec}");
+}

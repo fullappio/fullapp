@@ -121,6 +121,19 @@ et l'IA écrit une page correcte sans avoir lu `FORMATS.md`.
 - Le code de `--generate` n'a pas les médias du projet : `asset_does_not_exist` (ai_small, medica, online_actions,
   vocostar) vient de là, pas d'un défaut de l'export.
 
+### Changement du code exporté : les règles officielles (`flutter_lints`)
+
+**Décision :** `pubspec.yaml` exporté reçoit toujours `dev_dependencies: flutter_lints: ^6.0.0` (la ligne que
+`flutter create` de Flutter 3.38.9 écrit ; une version donnée dans Settings › dev dependencies passe avant) et
+`analysis_options.yaml` devient `include: package:flutter_lints/flutter.yaml`, sans `unused_import: ignore`.
+**Raison :** le code exporté est repris par un développeur et son assistant IA ; les règles officielles sont celles
+qu'ils attendent, et ce qu'elles relèvent est la liste de travail de la phase 4. L'ancien fichier imitait l'original,
+qui cachait les imports inutiles (chaque page importe toutes les autres). Ce ne sont que des avertissements et des
+infos : aucune erreur nouvelle, l'app compile comme avant. Références T5 refaites (`golden/export.sh --update`) et
+celles des paquets des widgets (`golden/widgets/*_pubspec.yaml`) ; vérifié avec Local Run
+(`local_run_exports_and_builds_the_app` : export, `pub get`, `build web` et `build apk --debug`, 79 s) et l'aperçu Dart
+compilé (`--build-dart-preview` sur custom_sample, 36 s).
+
 ### État de départ (avant toute correction, `analysis_options.yaml` d'origine, Flutter 3.38.9)
 
 | Projet | Erreurs | Avertissements | Infos |

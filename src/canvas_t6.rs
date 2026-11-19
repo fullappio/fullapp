@@ -1223,8 +1223,8 @@ pub(crate) mod tests {
             write(&dir.join(&f.path), &f.text);
         }
         let mut pubspec = crate::codegen::pubspec(&project).text;
-        assert!(!pubspec.contains("dev_dependencies:"), "{pubspec}");
-        pubspec = pubspec.replace("\nflutter:\n", "\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n\nflutter:\n");
+        assert!(!pubspec.contains("  flutter_test:"), "{pubspec}");
+        pubspec = pubspec.replace("\ndev_dependencies:\n", "\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n");
         // The project's pictures (assets/images/…, declared by the export) and the fonts folder.
         let _ = std::fs::remove_dir_all(dir.join("assets"));
         for (path, bytes) in crate::media::export_files(&project).expect("the cases' pictures") {

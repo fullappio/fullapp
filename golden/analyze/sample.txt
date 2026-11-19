@@ -1,3 +1,14 @@
 # flutter analyze du code généré, par gravité et par règle (golden/analyze.sh). Flutter 3.38.9
+info annotate_overrides 32
+info curly_braces_in_flow_control_structures 1
 info deprecated_member_use 4
+info library_private_types_in_public_api 1
+info overridden_fields 32
+info prefer_const_constructors_in_immutables 1
+info prefer_final_fields 1
+info sized_box_for_whitespace 1
+info unnecessary_getters_setters 2
 info unnecessary_import 6
+info use_key_in_widget_constructors 1
+info use_super_parameters 1
+warning unused_import 51
