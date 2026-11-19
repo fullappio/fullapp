@@ -64,6 +64,8 @@ pub fn missing_media(p: &Project) -> Vec<String> {
 /// Every problem of the project: what blocks the export, then the editor's own checks (FlowApp::project_issues).
 /// A message both give is listed once.
 pub fn of_project(p: &Project) -> Vec<Diagnostic> {
+    // The status bar asks on every frame: the checks that cost a pass over the project are kept by its fingerprint.
+    let key = crate::gen_cache::project_fingerprint(p);
     let mut groups = blocking_groups(p);
     // The widgets' own problems are listed at their widget (the export's report says them with their page).
     groups.remove(INSPECTOR_GROUP);
@@ -74,7 +76,7 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true, file: None })
         .chain(crate::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true, file: None }))
         .collect();
-    v.extend(reference_errors(p));
+    v.extend(reference_errors_keyed(p, Some(key)));
     // What Dart's analyzer found in the custom code at its last check (crate::code_check): the app won't compile. The
     // export doesn't refuse it (the code is the person's, as in FlutterFlow); Local Run stops on it.
     for e in crate::code_check::known_errors(p) {
@@ -95,7 +97,7 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
     }
     // Flutter's constraint errors the app would meet laying a page out (an Expanded in a scrollable Column, a Fill
     // width in a Row…), found before the export (docs/phase5/conception_mise_en_page.md § 3.8).
-    for (page, node, message) in crate::layout::diagnose(p) {
+    for (page, node, message) in crate::layout::diagnose_keyed(p, key) {
         v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false, file: None });
     }
     v
@@ -105,9 +107,18 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
 /// expressions of the actions that can't be read (`code_expression_errors`), and the props set from a variable that
 /// doesn't exist any more (`missing_variable_errors`).
 pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
+    reference_errors_keyed(p, None)
+}
+
+/// `reference_errors`, the theme's names kept by the project's fingerprint when `key` gives it.
+fn reference_errors_keyed(p: &Project, key: Option<u128>) -> Vec<Diagnostic> {
     let mut v = code_expression_errors(p);
     v.extend(missing_variable_errors(p));
     v.extend(unknown_icon_errors(p));
+    v.extend(match key {
+        Some(key) => theme_reference_errors_keyed(p, key),
+        None => theme_reference_errors(p),
+    });
     v.extend(variable_name_errors(p));
     v.extend(generation_failures(p));
     let error = package_name_error(&p.package_name)
@@ -249,6 +260,309 @@ fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
         });
     }
     v
+}
+
+/// `theme_reference_errors` kept until the project changes (`key`: its fingerprint).
+fn theme_reference_errors_keyed(p: &Project, key: u128) -> Vec<Diagnostic> {
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(u128, Vec<Diagnostic>)>> = const { std::cell::RefCell::new(None) };
+    }
+    if let Some(found) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return found;
+    }
+    let found = theme_reference_errors(p);
+    LAST.with(|l| *l.borrow_mut() = Some((key, found.clone())));
+    found
+}
+
+/// A theme colour or text style a widget uses that the theme doesn't have (a colour deleted or renamed in the theme,
+/// a name the agent or an import gave): the export wrote `context.appColors.brand` or `context.appTextStyles.bodyHuge`,
+/// which don't compile, and nothing said so. Said at the widget whose own code writes it (more times than its
+/// children's do), or at the page for its background and app bar: a colour kept in a setting that's off (a gradient's
+/// end without the gradient) isn't written, so isn't said. The names each widget keeps are found first
+/// (`node_theme_names`, cheap: the status bar asks on every frame); its code is written only when one is unknown.
+fn theme_reference_errors(p: &Project) -> Vec<Diagnostic> {
+    let camels = |names: &mut dyn Iterator<Item = &String>| names.map(|n| crate::codegen::camel(n)).collect::<std::collections::HashSet<_>>();
+    let colors = camels(&mut p.theme.colors.iter().map(|c| &c.name));
+    let styles = camels(&mut p.theme.styles.iter().map(|s| &s.name));
+    // The names `found` keeps that the theme doesn't have, each as the code says it: (colour?, name, code).
+    let unknown = |found: (Vec<String>, Vec<String>)| -> Vec<(bool, String, String)> {
+        let mut out: Vec<(bool, String, String)> = vec![];
+        let (found_colors, found_styles) = found;
+        for (color, name) in found_colors.into_iter().map(|n| (true, n)).chain(found_styles.into_iter().map(|n| (false, n))) {
+            let dart = crate::codegen::camel(&name);
+            let known = if color { &colors } else { &styles };
+            if name.trim().is_empty() || known.contains(&dart) || out.iter().any(|(c, n, _)| *c == color && *n == name) { continue; }
+            let code = if color { crate::codegen::theme_color(&name) } else { crate::codegen::style(&name) };
+            out.push((color, name, code));
+        }
+        out
+    };
+    let message = |color: bool, name: &str| format!("the theme {} « {name} » doesn't exist: choose it again", if color { "color" } else { "text style" });
+    let mut v = vec![];
+    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    for (owner, root) in owners {
+        root.walk(&mut |n| {
+            let missing = unknown(node_theme_names(p, n));
+            if missing.is_empty() { return; }
+            // The widget's code writes its children's: what it writes itself is what it writes more than they do.
+            let code = crate::codegen::widget_code(p, n);
+            let children: Vec<String> = n.children.iter().map(|c| crate::codegen::widget_code(p, c)).collect();
+            for (color, name, dart) in missing {
+                if writes(&code, &dart) > children.iter().map(|c| writes(c, &dart)).sum::<usize>() {
+                    v.push(Diagnostic { severity: Severity::Error, message: message(color, &name), at: Some((owner, n.id)), blocks_export: true, file: None });
+                }
+            }
+        });
+    }
+    // The page's own: its background, its app bar, its On Page Load actions (what the page's file writes more than its
+    // widgets do).
+    for page in &p.pages {
+        let found = ThemeNames::of(&(&page.background, &page.app_bar, &page.on_load), None);
+        let missing = unknown(found);
+        if missing.is_empty() { continue; }
+        let code = crate::codegen::page_file(p, page).text;
+        let widgets = crate::codegen::widget_code(p, &page.root);
+        for (color, name, dart) in missing {
+            if writes(&code, &dart) > writes(&widgets, &dart) {
+                v.push(Diagnostic { severity: Severity::Error, message: message(color, &name), at: Some((page.id, 0)), blocks_export: true, file: None });
+            }
+        }
+    }
+    // The colours and styles of a new theme, which the generator also writes itself where a widget leaves one unset (a
+    // button's `primary`, a chip's `secondaryBackground`, a field's `bodyLarge`): the theme lacks one only when a file
+    // or the agent took it out (the editor keeps them). Found in the code of each page and component, from its root
+    // down to the widgets that write it; written only elsewhere (main.dart, an action block), said for the project.
+    let default = crate::model::Theme::default();
+    let builtin: Vec<(bool, String, String)> = default.colors.iter().map(|c| (true, c.name.clone())).chain(default.styles.iter().map(|s| (false, s.name.clone())))
+        .filter(|(color, name)| !if *color { &colors } else { &styles }.contains(&crate::codegen::camel(name)))
+        .map(|(color, name)| {
+            let code = if color { crate::codegen::theme_color(&name) } else { crate::codegen::style(&name) };
+            (color, name, code)
+        })
+        .collect();
+    if builtin.is_empty() { return v; }
+    // Said once at a place, with what to do: the widget doesn't name it.
+    let said = |v: &[Diagnostic], name: &str, at: Option<Option<(u64, u64)>>| v.iter().any(|d| at.is_none_or(|at| d.at == at) && d.message.contains(&format!("« {name} »")));
+    let add = |v: &mut Vec<Diagnostic>, color: bool, name: &str, at: Option<(u64, u64)>| {
+        if said(v, name, Some(at)) { return; }
+        let message = format!("the theme {} « {name} » doesn't exist and the code uses it: add it to the theme again", if color { "color" } else { "text style" });
+        v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: true, file: None });
+    };
+    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root, Some(pg))).chain(p.components.iter().map(|c| (c.id, &c.root, None)));
+    for (owner, root, page) in owners {
+        let widgets = crate::codegen::widget_code(p, root);
+        let file = page.map(|page| crate::codegen::page_file(p, page).text);
+        for (color, name, dart) in &builtin {
+            let count = writes(&widgets, dart);
+            let mut at = vec![];
+            if count > 0 { locate(p, root, count, dart, &mut at); }
+            for id in at { add(&mut v, *color, name, Some((owner, id))); }
+            if file.as_ref().is_some_and(|file| writes(file, dart) > count) { add(&mut v, *color, name, Some((owner, 0))); }
+        }
+    }
+    let unsaid: Vec<&(bool, String, String)> = builtin.iter().filter(|(_, name, _)| !said(&v, name, None)).collect();
+    if !unsaid.is_empty() {
+        let files = crate::codegen::all_files(p);
+        for (color, name, dart) in unsaid {
+            if files.iter().any(|f| f.path.ends_with(".dart") && writes(&f.text, dart) > 0) { add(&mut v, *color, name, None); }
+        }
+    }
+    v
+}
+
+/// The widgets under `n` (itself included) whose own code writes `dart`, which `n`'s code writes `count` times: from
+/// `n` down to the children whose code writes it.
+fn locate(p: &Project, n: &crate::model::Node, count: usize, dart: &str, out: &mut Vec<u64>) {
+    let counts: Vec<usize> = n.children.iter().map(|c| writes(&crate::codegen::widget_code(p, c), dart)).collect();
+    if count > counts.iter().sum::<usize>() { out.push(n.id); }
+    for (child, count) in n.children.iter().zip(counts) {
+        if count > 0 { locate(p, child, count, dart, out); }
+    }
+}
+
+/// How many times `code` writes the expression `dart` (`context.appColors.brand`, not `….brandDark`).
+fn writes(code: &str, dart: &str) -> usize {
+    code.match_indices(dart).filter(|(i, _)| !code[i + dart.len()..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$')).count()
+}
+
+/// The theme colours and text styles a widget keeps by name (colours, styles): in its props and actions, its spec rows
+/// (their defaults too), its bindings to a design token (`color:Primary`, `font:Body Medium`) and its widget style.
+fn node_theme_names(p: &Project, n: &crate::model::Node) -> (Vec<String>, Vec<String>) {
+    use crate::widget_specs::{self as ws, F};
+    let mut found = ThemeNames::of(&n.props, Some(n.kind));
+    let (colors, styles) = ThemeNames::of(&n.flows, None);
+    found.0.extend(colors);
+    found.1.extend(styles);
+    if let Some(t) = (n.props.widget_theme != 0).then(|| p.theme.widgets.iter().find(|t| t.id == n.props.widget_theme)).flatten() {
+        let (colors, styles) = ThemeNames::of(&t.props, Some(t.kind));
+        found.0.extend(colors);
+        found.1.extend(styles);
+    }
+    let rows = ws::rows(n.kind);
+    let mut row = |key: &str, value: String| match rows.iter().find(|r| r.key == key).map(|r| r.f) {
+        Some(F::Color(_)) => if let crate::model::ColorRef::Theme(name) = ws::decode_color(&value) { found.0.push(name) },
+        Some(F::Style(_)) => found.1.push(value),
+        _ => {}
+    };
+    for r in rows { row(r.key, ws::raw(&n.props, n.kind, r.key)); }
+    // A chart's other series ("values@1").
+    for (key, value) in &n.props.spec {
+        if let Some((base, _)) = key.split_once('@') { row(base, value.clone()); }
+    }
+    for b in n.props.bindings.values().filter(|b| b.source == crate::bindings::Source::DesignToken) {
+        if let Some(name) = b.name.strip_prefix("color:") { found.0.push(name.to_string()); }
+        if let Some(name) = b.name.strip_prefix("font:") { found.1.push(name.to_string()); }
+    }
+    found
+}
+
+/// The theme names a stored value keeps (colours, styles), found by serializing it (a serde serializer that writes
+/// nothing, as fast as crate::gen_cache's fingerprint). A colour is a `ColorRef::Theme`; a text style the `style` and
+/// `subtitle_style` of a widget's props (`Props`), the `style` of a look (`TextLook`), a tab bar's `unselected_style`,
+/// an app bar's `title_style`. A widget's props serialize every prop of every kind: only its kind's are read
+/// (crate::widgets::own_fields), the others are a new widget's, never written. The spec rows and the bindings to a
+/// design token are read by `node_theme_names`.
+struct ThemeNames {
+    found: (Vec<String>, Vec<String>),
+    /// The fields of the widget's kind, for its props.
+    own: Option<&'static crate::widgets::OwnFields>,
+    /// The struct each field being serialized is in, innermost last ("" for a struct variant).
+    structs: Vec<&'static str>,
+    /// What the next string is: a colour's name (true), a style's (false).
+    catch: Option<bool>,
+}
+
+impl ThemeNames {
+    /// The names `value` keeps; `kind`: the widget's whose props it is or holds.
+    fn of(value: &impl serde::Serialize, kind: Option<crate::model::Kind>) -> (Vec<String>, Vec<String>) {
+        let mut names = ThemeNames { found: (vec![], vec![]), own: kind.map(crate::widgets::own_fields), structs: vec![], catch: None };
+        let _ = value.serialize(&mut names);
+        names.found
+    }
+}
+
+#[derive(Debug)]
+struct Unused;
+impl std::fmt::Display for Unused {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str("unused") }
+}
+impl std::error::Error for Unused {}
+impl serde::ser::Error for Unused {
+    fn custom<T: std::fmt::Display>(_: T) -> Self { Unused }
+}
+
+macro_rules! theme_names_skip {
+    ($($f:ident: $t:ty),*) => { $(fn $f(self, _: $t) -> Result<(), Unused> { self.catch = None; Ok(()) })* };
+}
+
+impl serde::Serializer for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    type SerializeSeq = Self;
+    type SerializeTuple = Self;
+    type SerializeTupleStruct = Self;
+    type SerializeTupleVariant = Self;
+    type SerializeMap = Self;
+    type SerializeStruct = Self;
+    type SerializeStructVariant = Self;
+    theme_names_skip!(serialize_bool: bool, serialize_i8: i8, serialize_i16: i16, serialize_i32: i32, serialize_i64: i64, serialize_u8: u8,
+        serialize_u16: u16, serialize_u32: u32, serialize_u64: u64, serialize_f32: f32, serialize_f64: f64, serialize_char: char,
+        serialize_bytes: &[u8], serialize_unit_struct: &'static str);
+    fn serialize_str(self, v: &str) -> Result<(), Unused> {
+        match self.catch.take() {
+            Some(true) => self.found.0.push(v.to_string()),
+            Some(false) => self.found.1.push(v.to_string()),
+            None => {}
+        }
+        Ok(())
+    }
+    fn serialize_none(self) -> Result<(), Unused> { self.catch = None; Ok(()) }
+    fn serialize_some<T: ?Sized + serde::Serialize>(self, v: &T) -> Result<(), Unused> { v.serialize(self) }
+    fn serialize_unit(self) -> Result<(), Unused> { self.catch = None; Ok(()) }
+    fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<(), Unused> { self.catch = None; Ok(()) }
+    fn serialize_newtype_struct<T: ?Sized + serde::Serialize>(self, _: &'static str, v: &T) -> Result<(), Unused> { v.serialize(self) }
+    fn serialize_newtype_variant<T: ?Sized + serde::Serialize>(self, name: &'static str, _: u32, variant: &'static str, v: &T) -> Result<(), Unused> {
+        self.catch = (name == "ColorRef" && variant == "Theme").then_some(true);
+        v.serialize(&mut *self)?;
+        self.catch = None;
+        Ok(())
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Unused> { self.catch = None; Ok(self) }
+    fn serialize_tuple(self, _: usize) -> Result<Self, Unused> { self.catch = None; Ok(self) }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Unused> { self.catch = None; Ok(self) }
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Unused> { self.catch = None; Ok(self) }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self, Unused> { self.catch = None; Ok(self) }
+    fn serialize_struct(self, name: &'static str, _: usize) -> Result<Self, Unused> {
+        self.catch = None;
+        self.structs.push(name);
+        Ok(self)
+    }
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self, Unused> {
+        self.catch = None;
+        self.structs.push("");
+        Ok(self)
+    }
+}
+
+impl serde::ser::SerializeSeq for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_element<T: ?Sized + serde::Serialize>(&mut self, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> { Ok(()) }
+}
+impl serde::ser::SerializeTuple for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_element<T: ?Sized + serde::Serialize>(&mut self, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> { Ok(()) }
+}
+impl serde::ser::SerializeTupleStruct for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_field<T: ?Sized + serde::Serialize>(&mut self, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> { Ok(()) }
+}
+impl serde::ser::SerializeTupleVariant for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_field<T: ?Sized + serde::Serialize>(&mut self, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> { Ok(()) }
+}
+impl serde::ser::SerializeMap for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_key<T: ?Sized + serde::Serialize>(&mut self, _: &T) -> Result<(), Unused> { Ok(()) }
+    fn serialize_value<T: ?Sized + serde::Serialize>(&mut self, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> { Ok(()) }
+}
+impl serde::ser::SerializeStruct for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_field<T: ?Sized + serde::Serialize>(&mut self, key: &'static str, v: &T) -> Result<(), Unused> {
+        let inside = self.structs.last().copied().unwrap_or("");
+        let style = matches!((inside, key),
+            ("Props", "style" | "subtitle_style") | ("TextLook", "style") | ("TabBarSettings", "unselected_style") | ("AppBar", "title_style"));
+        // The spec rows and the bindings are read by `node_theme_names`; another kind's props aren't the widget's.
+        if matches!(key, "spec" | "bindings") || inside == "Props" && self.own.is_some_and(|own| !own.has(key)) { return Ok(()); }
+        self.catch = style.then_some(false);
+        v.serialize(&mut **self)?;
+        self.catch = None;
+        Ok(())
+    }
+    fn end(self) -> Result<(), Unused> {
+        self.structs.pop();
+        Ok(())
+    }
+}
+impl serde::ser::SerializeStructVariant for &mut ThemeNames {
+    type Ok = ();
+    type Error = Unused;
+    fn serialize_field<T: ?Sized + serde::Serialize>(&mut self, _: &'static str, v: &T) -> Result<(), Unused> { v.serialize(&mut **self) }
+    fn end(self) -> Result<(), Unused> {
+        self.structs.pop();
+        Ok(())
+    }
 }
 
 /// A prop set from a variable of the project (app state, a constant, a page's or component's parameter or state) that
@@ -441,6 +755,49 @@ mod tests {
         p.pages[0].root.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "gone".into(), ..Default::default() });
         let runtime = crate::inspector_export::files(&p).remove(0).text;
         assert!(!runtime.contains("api_calls.dart"), "{runtime}");
+    }
+
+    /// A theme colour deleted from the theme while a widget still uses it was written `context.appColors.brand`, which
+    /// doesn't compile, and nothing said so; a text style the theme doesn't have (a project file, the agent) the same.
+    /// Each is an error at its widget (the page for its background) that blocks the export; a colour kept by a setting
+    /// that's off (a gradient's end without the gradient) isn't written, so isn't one.
+    #[test]
+    fn a_theme_color_or_style_the_theme_lacks_is_an_error_at_its_widget() {
+        use crate::model::{ColorRef, Kind, Node, ThemeColor};
+        let mut p = crate::model::Project::blank("Theme");
+        p.theme.colors.push(ThemeColor { name: "Brand".into(), light: [1, 2, 3, 255], dark: [1, 2, 3, 255] });
+        let mut filled = Node::new(Kind::Container);
+        *filled.props.fill_mut() = ColorRef::theme("Brand");
+        let mut unused = Node::new(Kind::Container);
+        *unused.props.gradient_to_mut() = ColorRef::theme("Brand");
+        let mut title = Node::new(Kind::Text);
+        *title.props.style_mut() = "Title Large".into();
+        let (filled_id, title_id) = (filled.id, title.id);
+        p.pages[0].root.children = vec![filled, unused, title];
+        p.pages[0].background = ColorRef::theme("Brand");
+        assert!(of_project(&p).iter().all(|d| !d.message.contains("theme")), "{:?}", of_project(&p));
+        p.theme.colors.retain(|c| c.name != "Brand");
+        p.theme.styles.retain(|s| s.name != "Title Large");
+        let page = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(page.contains("context.appColors.brand") && page.contains("context.appTextStyles.titleLarge"), "{page}");
+        let expected = [
+            format!("HomePage › Container #{filled_id}: the theme color « Brand » doesn't exist: choose it again"),
+            format!("HomePage › Text #{title_id}: the theme text style « Title Large » doesn't exist: choose it again"),
+            "HomePage: the theme color « Brand » doesn't exist: choose it again".to_string(),
+        ];
+        let errors: Vec<String> = of_project(&p).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&p, d)).collect();
+        assert_eq!(errors, expected);
+        assert_eq!(export_groups(&p).into_iter().find(|g| !g.is_empty()).unwrap(), expected);
+        // A colour of every new theme, which the generator writes itself where a widget leaves it unset (a text
+        // field's focused border), taken out of the theme by a file or the agent: said at the widget that writes it.
+        let mut q = crate::model::Project::blank("Theme");
+        let field = Node::new(Kind::TextField);
+        let field_id = field.id;
+        q.pages[0].root.children = vec![field];
+        q.theme.colors.retain(|c| c.name != "Primary");
+        let errors: Vec<String> = of_project(&q).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&q, d)).collect();
+        assert!(errors.contains(&format!("HomePage › TextField #{field_id}: the theme color « Primary » doesn't exist and the code uses it: add it to the theme again")), "{errors:?}");
+        assert!(errors.iter().all(|e| !e.contains("Column")), "{errors:?}");
     }
 
     #[test]

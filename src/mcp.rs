@@ -409,6 +409,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The agent sees a theme colour or text style a widget uses that the theme doesn't have (get_diagnostics): an
+    /// error at the widget, which blocks the export.
+    #[test]
+    fn get_diagnostics_says_a_theme_name_the_theme_lacks() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp-theme-names");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut p = Project::blank("Theme");
+        p.theme.colors.push(crate::model::ThemeColor { name: "Brand".into(), light: [1, 2, 3, 255], dark: [1, 2, 3, 255] });
+        let mut text = Node::new(crate::model::Kind::Text);
+        *text.props.color_mut() = crate::model::ColorRef::theme("Brand");
+        *text.props.style_mut() = "Title Large".into();
+        let id = text.id;
+        p.pages[0].root.children.push(text);
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:"));
+        // The agent changes the theme in the file: the colour and the style go.
+        p.theme.colors.retain(|c| c.name != "Brand");
+        p.theme.styles.retain(|s| s.name != "Title Large");
+        std::fs::write(file(&dir), crate::model::project_to_json(&p)).unwrap();
+        let report = call(&dir, "get_diagnostics", &json!({})).unwrap();
+        for said in [format!("HomePage › Text #{id}: the theme color « Brand » doesn't exist: choose it again"), format!("HomePage › Text #{id}: the theme text style « Title Large » doesn't exist: choose it again")] {
+            assert!(report.starts_with("ERROR") && report.contains(&said), "{said}\n{report}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// The tools that write a widget as JSON refuse a binding under a key the widget doesn't have, with the key meant
     /// (as the Dart reader does): it would do nothing. One the widget already had stays.
     #[test]

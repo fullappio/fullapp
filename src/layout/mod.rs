@@ -85,6 +85,12 @@ pub fn fill_origins(t: &mut BoxTree, root: BoxId) {
 /// laid out in a context of this thread that never loads a picture (`media::set_offline`: a fresh context would
 /// download every remote picture of the project again, each time).
 pub fn diagnose(project: &crate::model::Project) -> Vec<(u64, u64, String)> {
+    diagnose_keyed(project, crate::gen_cache::project_fingerprint(project))
+}
+
+/// `diagnose` for a project whose fingerprint (`crate::gen_cache::project_fingerprint`) is `key`: the diagnostics
+/// compute it once for their checks kept by it.
+pub fn diagnose_keyed(project: &crate::model::Project, key: u128) -> Vec<(u64, u64, String)> {
     thread_local! {
         static CTX: egui::Context = {
             let ctx = egui::Context::default();
@@ -93,7 +99,6 @@ pub fn diagnose(project: &crate::model::Project) -> Vec<(u64, u64, String)> {
         };
         static LAST: std::cell::RefCell<Option<(u128, Vec<(u64, u64, String)>)>> = const { std::cell::RefCell::new(None) };
     }
-    let key = crate::gen_cache::project_fingerprint(project);
     if let Some(found) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
         return found;
     }
