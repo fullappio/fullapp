@@ -781,7 +781,7 @@ mod tests {
         // The custom code written with FlutterFlow's names is rewritten with the standard ones, and the names left
         // over are said (PLAN_CODE_PROPRE.md phase 5): it reads and names them.
         ("src/codegen/custom_rewrite.rs", "*", "rewrites FlutterFlow's names in the custom code"),
-        // flowcraft/README.md tells the agent which names never to write in the custom code.
+        // fullapp/README.md tells the agent which names never to write in the custom code.
         ("src/ai_builder.rs", "FFAppState", "the agent is told not to write it"),
         ("src/ai_builder.rs", "FlutterFlowTheme", "the agent is told not to write it"),
         ("src/ai_builder.rs", "FFButtonWidget", "the agent is told not to write it"),

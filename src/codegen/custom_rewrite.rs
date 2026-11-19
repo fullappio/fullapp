@@ -24,7 +24,7 @@ use super::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// How the custom code reads the app's state, theme and texts, for the AI (get_project, flowcraft/README.md).
+/// How the custom code reads the app's state, theme and texts, for the AI (get_project, fullapp/README.md).
 pub const NAMES_FOR_AI: &str = "app state `AppState.instance.value` (in a widget's build `context.watch<AppState>().value`), \
 theme `context.appColors.primary` and `context.appTextStyles.bodyMedium` (the theme's colour and style names in \
 lowerCamelCase), texts `AppLocalizations.of(context)!.name`, buttons `ElevatedButton`, helpers without `ff` \
