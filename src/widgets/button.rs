@@ -299,6 +299,7 @@ fn icon_binding(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// FFButtonWidget for a call written at `ind` (ButtonCodeGen): onPressed with the On Tap actions (none while Disable
 /// Options' condition holds), the text, the icon, the loading indicator, then FFButtonOptions.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    if g.standard() { return standard_code(g, n, ind); }
     let p = &n.props;
     let b = p.button();
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
@@ -322,6 +323,92 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         None => {}
     }
     c.arg_call("options", options(g, n))
+}
+
+/// The button in the standard style (PLAN_CODE_PROPRE.md, lot 4e): the `ElevatedButton` that FullButton/FFButtonWidget
+/// builds, written out — `SizedBox(width, height)` › `ElevatedButton` (`ElevatedButton.icon` with an icon), its
+/// `ButtonStyle` from `ElevatedButton.styleFrom` with the same values (`.copyWith` for the hover state), the text as
+/// its child. The same widgets with the same values: the same look in every state. While the On Tap actions run, the
+/// old widget showed a spinner (Show Loading Indicator, on by default): visible only when the actions wait for
+/// something (`await`); then the button is a `FullButton` (lib/core/widgets/full_button.dart), the same
+/// ElevatedButton with that spinner. A button disabled by its Disable Options has no onPressed, so it shows its
+/// disabled colours, as the canvas does (the old widget always passed one, and never showed them).
+fn standard_code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    let p = &n.props;
+    let b = p.button();
+    let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
+    let condition = if b.disable_options { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
+    let on_pressed = g.block(ind + 1, |g, at| {
+        match &condition {
+            Some(c) => g.line(at, &format!("onPressed: ({c}) ? null : () async {{")),
+            None => g.line(at, "onPressed: () async {"),
+        }
+        g.actions(at + 1, &acts);
+        g.line(at, "},");
+    });
+    let waits = on_pressed.iter().any(|(_, line)| line.contains("await "));
+    let loading = match crate::bindings::dart_value(g.project, p, "show_loading") {
+        Some(v) => Some(Some(v)),
+        None if b.show_loading && waits => Some(None),
+        None => None,
+    };
+    let text_color = g.bound_color(p, "color", p.color());
+    let mut label = Call::new("Text").one_line().inline(g.bound_text(p, "text", p.text())).arg("style", text_style(g, n));
+    if let Some(m) = p.text_overflow() { label = label.arg("overflow", m.dart()); }
+    let icon = (!p.icon().is_empty()).then(|| {
+        let mut icon = Call::new("Icon").one_line().inline(g.icon_code(p));
+        if b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color") { icon = icon.arg("color", g.bound_color(p, "icon_color", &b.icon_color)); }
+        let icon = icon.arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size()))).flat();
+        if b.icon_padding == [0.0; 4] { icon } else { format!("Padding(padding: {}, child: {icon})", edge(&b.icon_padding)) }
+    });
+    let name = match (&loading, &icon) {
+        (Some(_), _) => g.names.button,
+        (None, None) => "ElevatedButton",
+        (None, Some(_)) => "ElevatedButton.icon",
+    };
+    let mut button = Call::new(name).arg_block(on_pressed).arg_call("style", button_style(g, n, &text_color));
+    if let Some(icon) = icon { button = button.arg("icon", icon); }
+    if b.icon_trailing && !p.icon().is_empty() { button = button.arg("iconAlignment", "IconAlignment.end"); }
+    match loading {
+        Some(show) => {
+            if let Some(v) = show { button = button.arg("showLoadingIndicator", v); }
+            button = button.arg("loadingColor", text_color.clone()).arg("child", label.flat());
+        }
+        None => button = button.arg(if p.icon().is_empty() { "child" } else { "label" }, label.flat()),
+    }
+    let mut sized = Call::new("SizedBox");
+    if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { sized = sized.inline(format!("width: {w}")); }
+    sized.inline(format!("height: {:.1}", g.number(p, "height", p.height))).child_open(button)
+}
+
+/// The button's `ButtonStyle`: what FullButton/FFButtonWidget gave `ElevatedButton.styleFrom` (then `.copyWith` for the
+/// hover colours and elevation), with the button's values.
+fn button_style(g: &Gen, n: &Node, text_color: &str) -> Call {
+    let p = &n.props;
+    let b = p.button();
+    let elevation = format!("{:.1}", g.number(p, "elevation", p.elevation()));
+    let side = (p.border_width() > 0.0 || p.bindings.contains_key("border_width"))
+        .then(|| format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", p.border_color()), g.number(p, "border_width", p.border_width())));
+    let shape = match &side {
+        Some(side) => format!("RoundedRectangleBorder(borderRadius: {}, side: {side})", g.radius_code(p)),
+        None => format!("RoundedRectangleBorder(borderRadius: {})", g.radius_code(p)),
+    };
+    let style = Call::new("ElevatedButton.styleFrom")
+        .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
+        .arg("foregroundColor", text_color)
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledBackgroundColor", || color(g.names, &b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledForegroundColor", || color(g.names, &b.disabled_text_color))
+        .arg("elevation", elevation.clone())
+        .arg("padding", edge(&p.padding))
+        .arg("shape", shape);
+    if !b.hover_style { return style; }
+    let hovered = |on: String, off: String| format!("WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? {on} : {off})");
+    let hover = Call::new(&format!("{}.copyWith", style.flat()))
+        .arg_if(b.hover_color != ColorRef::None, "overlayColor", || format!("WidgetStatePropertyAll({})", color(g.names, &b.hover_color)))
+        .arg_if(b.hover_border_color != ColorRef::None, "side", || hovered(format!("BorderSide(color: {}, width: 1.0)", color(g.names, &b.hover_border_color)), side.clone().unwrap_or_else(|| "null".into())));
+    let hover = match b.hover_elevation { Some(e) => hover.arg("elevation", hovered(format!("{e:.1}"), elevation)), None => hover };
+    let hover = hover.arg_if(b.hover_text_color != ColorRef::None, "foregroundColor", || hovered(color(g.names, &b.hover_text_color), text_color.to_string()));
+    if hover.args.is_empty() { style } else { hover }
 }
 
 /// FFButtonOptions: the icon's colour, padding and side, the disabled and hover states, the size, the padding, the
@@ -450,7 +537,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree.node_mut(button).origin.flutter = if p.icon().is_empty() { "ElevatedButton" } else { "ElevatedButton.icon" };
     let width = cx.dimension(p, "width", p.width_mode, p.width);
     let sized = compose::sized_box(&mut cx.tree, width, Some(p.height as f64), Some(button));
-    cx.tree.node_mut(sized).origin.flutter = crate::codegen::Names::of(cx.project).button;
+    let names = crate::codegen::Names::of(cx.project);
+    cx.tree.node_mut(sized).origin.flutter = if names.is_standard() { "SizedBox" } else { names.button };
     sized
 }
 

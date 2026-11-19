@@ -118,6 +118,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let b = p.button();
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
+    if g.standard() {
+        if let Some(c) = standard_code(g, n, ind, &acts) { return c; }
+    }
     let mut c = Call::new(g.names.icon_button)
         .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
         .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
@@ -144,6 +147,39 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c.arg_block(on_pressed)
 }
 
+/// The icon button in the standard style (PLAN_CODE_PROPRE.md, lot 4e): what FullIconButton/FlutterFlowIconButton
+/// builds, written out with Flutter's widgets — `Material(color, shape, clipBehavior: Clip.antiAlias)` › `InkWell(onTap)`
+/// › `SizedBox(buttonSize)` › `Center` › the icon — when that build needs no state: no hover colour (the fill changes
+/// under the pointer), no spinner that can show (Show Loading Indicator with actions that wait), no fill from a variable
+/// (null was transparent). Flutter's `IconButton` draws otherwise (a 48 × 48 tap target, its own overlay, no pressed
+/// highlight). The hover and disabled icon colours never showed (the icon has its own colour): left out. Disabled: the
+/// disabled fill, no onTap. Else None: the FullIconButton.
+fn standard_code(g: &mut Gen, n: &Node, ind: usize, acts: &[crate::model::Action]) -> Option<Call> {
+    let p = &n.props;
+    let b = p.button();
+    if (b.hover_style && b.hover_color != ColorRef::None) || p.bindings.contains_key("fill") || p.bindings.contains_key("show_loading") { return None; }
+    // Material › InkWell › …: the actions two levels below the Material's arguments.
+    let on_tap = g.block(ind + 2, |g, at| {
+        g.line(at, "onTap: () async {");
+        g.actions(at + 1, acts);
+        g.line(at, "},");
+    });
+    if p.form().loading && on_tap.iter().any(|(_, line)| line.contains("await ")) { return None; }
+    let fill = if b.disable_options && b.disabled_color != ColorRef::None { color(g.names, &b.disabled_color) } else { g.bound_color(p, "fill", p.fill()) };
+    let radius = format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()));
+    let shape = if *p.border_color() != ColorRef::None || p.bindings.contains_key("border_color") {
+        let width = if p.border_width() > 0.0 || p.bindings.contains_key("border_width") { format!("{:.1}", g.number(p, "border_width", p.border_width())) } else { "1.0".into() };
+        format!("RoundedRectangleBorder(borderRadius: {radius}, side: BorderSide(color: {}, width: {width}))", g.bound_color(p, "border_color", p.border_color()))
+    } else {
+        format!("RoundedRectangleBorder(borderRadius: {radius})")
+    };
+    let size = g.dimension(p, "width", crate::model::SizeMode::Fixed, p.width).unwrap_or_default();
+    let mut ink = Call::new("InkWell");
+    ink = if b.disable_options { ink.arg("onTap", "null") } else { ink.arg_block(on_tap) };
+    let ink = ink.arg("child", format!("SizedBox(width: {size}, height: {size}, child: Center(child: {}))", icon_call(g, p).flat()));
+    Some(Call::new("Material").arg("color", fill).arg("shape", shape).arg("clipBehavior", "Clip.antiAlias").arg_call("child", ink))
+}
+
 /// FlutterFlowIconButton's `build` (widgets/support.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
 /// RoundedRectangleBorder(radius, side), clipBehavior: antiAlias)` › `InkWell` › `SizedBox(buttonSize, buttonSize)` ›
 /// `Center` › the icon.
@@ -161,7 +197,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let side = (*p.border_color() != ColorRef::None).then(|| BorderSide::solid(if p.border_width() > 0.0 { p.border_width() as f64 } else { 1.0 }, cx.color(p.border_color())));
     let fill = if *p.fill() == ColorRef::None { 0 } else { cx.color(p.fill()) };
     let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius() as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
-    cx.tree.node_mut(b).origin.flutter = crate::codegen::Names::of(cx.project).icon_button;
+    let names = crate::codegen::Names::of(cx.project);
+    let full = (p.button().hover_style && p.button().hover_color != ColorRef::None) || p.bindings.contains_key("fill") || p.bindings.contains_key("show_loading") || p.form().loading;
+    cx.tree.node_mut(b).origin.flutter = if names.is_standard() && !full { "Material" } else { names.icon_button };
     b
 }
 
