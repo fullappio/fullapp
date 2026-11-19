@@ -1,9 +1,8 @@
 # Pages in Dart
 
-Each page of the FlowCraft project is a Dart file you can read and edit (`flowcraft/dsl/pages/<page>.dart`), and each
-component too (`flowcraft/dsl/components/<component>.dart`). It is written like Flutter, but it is not compiled: FlowCraft reads it back into the builder exactly, then
-generates the real Flutter code from it. Edit the file, then check it; every problem comes back with its line and
-column.
+Each page of the FlowCraft project is a Dart file (`flowcraft/dsl/pages/<page>.dart`), each component too
+(`flowcraft/dsl/components/<component>.dart`). Write them in ordinary Flutter: FlowCraft reads the widget tree back
+into the builder, then generates the app from it. Only what differs from Flutter is below.
 
 ```dart
 // FlowCraft page "HomePage" — edit it, then check it (see dsl/README.md).
@@ -13,14 +12,11 @@ final homePage = Page(
   route: '/homePage',
   root: Column(
     id: 34,
-    mainAxisAlignment: 'spaceBetween',
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    padding: EdgeInsets.all(16.0),
     children: [
-      Text(id: 56, text: 'Hello', color: '#FF5722', fontSize: 24.0),
-      Button(
-        id: 57,
-        text: 'Book now',
-        flows: [{'actions': [{'NavigateTo': {'page': 5}}], 'trigger': 'OnTap'}],
-      ),
+      Text('Hello', id: 56, color: Color(0xFFFF5722), fontSize: 24.0, fontWeight: FontWeight.bold),
+      Button(id: 57, text: 'Book now', onPressed: () => context.pushNamed('DetailsPage')),
     ],
   ),
 );
@@ -28,112 +24,86 @@ final homePage = Page(
 
 ## The file
 
-- One page per file: `final <name> = Page(…);` (a component: `final <name> = Component(id: …, name: …, params: […], root: …);`).
-- `Page(…)` takes `id`, `name`, `route`, `root` (its widget tree) and the other page settings that differ from a
-  new page, under the names project.json uses (`app_bar`, `on_load`, `params`, `state`, `safe_area`, `background`…).
-- Only pages and components are written in Dart. App state, data types, the theme and the settings stay in
+- One expression: `final <name> = Page(name: …, route: …, root: <widget tree>);` (a component:
+  `Component(name: …, params: […], root: …)`). No imports, classes or functions.
+- `root: Scaffold(appBar: AppBar(…), body: …, backgroundColor: …)` is read into the page's settings, which the file
+  then shows under the names project.json uses (`app_bar: {…}`, `background`, `safe_area`…). The app bar has a
+  title and no buttons: its `actions` go in a Row at the top of the body; a floating button that does something
+  is a button over the body.
+- A new page is a new file in `pages/` (no `id`). App state, data types, the theme and the settings stay in
   project.json / the MCP tools.
-- A new page is a new file in `pages/` (no `id`); it takes its page's file name once applied. Deleting a file doesn't
-  delete its page (use delete_page).
-- Check your files, then apply them: `--check-dart flowcraft/dsl`, then `--apply-dart flowcraft/dsl` (the commands
-  are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Both check the same way: nothing is applied
-  while a problem remains, a mistake in a file or an error the change leaves in the project (those listed in
-  known-issues.txt as already there don't count).
-- On a big page, the MCP tools read and send one part: get_page_dart with `outline: true` lists the widgets and
-  their ids, with `widget: <id>` it gives that widget and its children (the same Dart as in the file), and
-  apply_page_dart / check_page_dart with the same `widget` put it back, the rest of the page unchanged.
-- To try a form you aren't sure of, check it without touching the project: `--check-dart` takes a file anywhere (a
-  scratch file is checked against this project), and the MCP tool check_page_dart checks a text as apply_page_dart
-  would, writing nothing. Never add test pages to the project.
+- Check, then apply: `--check-dart flowcraft/dsl`, `--apply-dart flowcraft/dsl` (commands in AGENTS.md), or the MCP
+  tools check_page_dart / apply_page_dart. Nothing is applied while a problem remains. To try a form, check a scratch
+  file (`--check-dart` takes any file; check_page_dart writes nothing); never add test pages to the project.
+- A big page can be read and sent one part at a time: get_page_dart with `outline: true` (the widgets and their
+  ids), or `widget: <id>`, then apply_page_dart with the same `widget`.
 
 ## Widgets
 
-- A widget is `Kind(…)` with **named arguments only**. The kinds are the builder's (Column, Row, Container, Stack,
-  Text, Button, Image, Icon, TextField, ListView…): `get_schema` lists them and describes each one's props.
-- Its props use Flutter's names (`fontSize`, `textAlign`, `mainAxisAlignment`…) as `get_schema` gives them. The
-  settings every widget has (`padding`, `align`, `width`, `width_mode`, `visible`…) keep the names you see in the
-  file: copy them from a widget that has them.
-- A widget lists **only what differs from a new widget of its kind**: leave an argument out and it takes its
-  default.
-- Its other fields, when set: `name`, `inspector`, `animations` (its effects), `flows` (its actions), then
-  `children: […]`. `child: Text(…)` is read as a list of one. A kind with a prop of the same name keeps the prop's
-  name for the prop, and the field gets `widget` in front: a RiveAnimation's `animations` are the Rive animations it
-  plays, its effects are `widgetAnimations`.
-- **Ids**: keep the `id` of every widget you keep or change. A new widget has no `id` (or `id: 0`): FlowCraft gives
-  it one. Never copy an id: a repeated id is replaced by a new one, with a warning.
+- The builder's widgets (`get_schema` lists them and their props) under their Flutter names: Column, Row, Stack,
+  Container, Card, Text, Icon, Image, TextField, ListView, GridView, Switch, Checkbox, Slider, Divider, IconButton,
+  ListTile… Flutter's others are read as the nearest: FilledButton / ElevatedButton / OutlinedButton / TextButton
+  → Button, Image.network / Image.asset → Image, CircleAvatar → CircleImage, DropdownButton → DropDown,
+  ExpansionTile → Expandable, LinearProgressIndicator → ProgressBar, SizedBox(height: 16) → an empty space.
+- Padding, Center, Align, Expanded, Flexible, SizedBox(child: …), Opacity, Visibility, SingleChildScrollView,
+  GestureDetector / InkWell and ClipRRect are settings of the widget they hold. The file shows them on it:
+  `padding: EdgeInsets.all(8.0)`, `flex: 1`, `scrollable: true`, `spec: {'align_self': '0,0'}` (x, y from -1 to 1),
+  its taps as `onTap:`.
+- Values are Flutter's: `Colors.teal.shade100`, `Color(0xFF…)`, `MainAxisAlignment.center`, `FontWeight.w600`,
+  `EdgeInsets…`, `BorderRadius.circular(12)`, `Icons.home`, `TextStyle(…)`, `BoxDecoration(…)`,
+  `InputDecoration(…)`, `FilledButton.styleFrom(…)`; they are read into the widget's props (fontSize, color, fillColor,
+  borderRadius, labelText…). The theme: `Theme.of(context).colorScheme.primary` and `.textTheme.titleLarge`, which
+  the file writes as the project theme's names (`'Primary'`, `'Primary Text'`, `themeStyle: 'Title Large'`).
+- Props the builder has beyond Flutter keep their get_schema names: `Button(text: 'OK', fillColor: 'Secondary')`,
+  `ListTile(title: 'Profile', leadingIcon: Icons.person)`. A width given is a fixed one; `width: double.infinity`
+  takes all the space (`width_mode: 'Fill'`).
+- A widget lists only what differs from a new one, and a new one is as Flutter makes it (a Container has no colour
+  and the size of its child).
+- **Ids**: keep the `id` of every widget you keep or change. A new widget has no `id`; never copy one.
 
-## Values
+## Actions and variables
 
-Values are written as Dart literals:
+- A callback (`onPressed`, `onTap`, `onLongPress`, `onChanged`, `onSubmitted`) is a function of these calls:
+  `context.pushNamed('Page')` (or `Navigator.pushNamed(context, '/route')`), `context.goNamed('Page')` (no way back),
+  `context.pop()`, `ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved!')))`,
+  `context.read<AppState>().count = 3` (also `+=`, `++`, `.add(x)`, `.remove(x)`, `.clear()`), `await
+  actions.myAction(…)` (a custom action), `launchUrl(Uri.parse('…'))`, `Clipboard.setData(ClipboardData(text: '…'))`,
+  `await Future.delayed(Duration(milliseconds: 800))`, `showDialog(… AlertDialog(title: Text('…'), content: …))`.
+- `onChanged: (value) => context.read<AppState>().email = value` stores what was typed or chosen. Elsewhere a
+  widget's value is `'{{widget:emailField}}'` with `name: 'emailField'` on it.
+- An app state variable in a text: `'Hi {{userName}}'` (or `'Hi ${context.watch<AppState>().userName}'`); a prop
+  from a variable is a binding: `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`.
+- Every other action, a condition, a loop: the widget's `flows: [{'trigger': 'OnTap', 'actions': […]}]`, where
+  the actions are maps: `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
+  `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`,
+  `{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}`; a page's `on_load: [ … ]`.
+  A computed value is a code expression `'{{= count * 2}}'`.
 
-- strings: `'Hello'` or `"Hello"`, escapes as in Dart (`\n`, `\'`, `\u{1F600}`); a dollar sign is `\$`
-  (string interpolation `$name` is refused);
-- numbers: `24`, `24.0`, `-1.5`, `0.5` (`24` is fine for a decimal prop);
-- `true`, `false`, `null`;
-- lists `[1, 2]` and maps with string keys `{'key': value}`.
+## Beyond Flutter
 
-**Colours**: in the props `get_schema` describes, a theme colour's name (`'Primary'`, `'Primary Text'`), `'#RRGGBB'`
-or `'#AARRGGBB'`, or `null` for none. In the other fields, the stored form: `{'Theme': 'Primary'}`,
-`{'Custom': [255, 87, 34, 255]}` (r, g, b, a), or `{'Hex': '#FF5722'}`.
+Their full formats: **FORMATS.md** next to this file, or get_formats (topics: actions, bindings, dynamic, animations,
+page, components, variables).
 
-**Choices** are strings: `mainAxisAlignment: 'spaceBetween'`, not `MainAxisAlignment.spaceBetween`.
-
-## Actions, bindings, generated children, animations, parameters
-
-These are maps, as project.json keeps them. Their full formats, with every action and its fields, every source of a
-binding, every effect and every type: **FORMATS.md** next to this file, or the MCP tool get_formats (topics: actions,
-bindings, dynamic, animations, page, components, variables). Read it before writing one; one example of each:
-
-- **Actions**: a widget's `flows: [{'trigger': 'OnTap', 'actions': [ … ]}]`, a page's `on_load: [ … ]`. An action is
-  `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
-  `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`, or any
-  action of the builder's catalogue: `{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}`.
-- **A code expression** computes a value: `'{{= count * 2}}'`, `'{{= tasks[reorderableOldIndex]}}'` (names, numbers,
-  `+ - * / %`, comparisons, `&& || !`, `? :`, `list[i]`, `.length`). A reorderable list moves its item in its
-  `OnReorder` with Update App State alone: Insert at Index `{{reorderableNewIndex}}` the value
-  `{{= tasks[reorderableOldIndex]}}`, then Remove from Index
-  `{{= reorderableOldIndex < reorderableNewIndex ? reorderableOldIndex : reorderableOldIndex + 1}}`.
-- **A widget's value in an action** (what was typed or chosen): `'{{widget:57}}'`, or `'{{widget:emailField}}'` with
-  the widget's `name:` (a new widget has no id yet; the file gets the id back); `'widget:57'` as a condition's left.
-- **Animations**: `animations: [{'trigger': 'OnPageLoad', 'effect': 'Fade', 'duration_ms': 800}]` (what is left out
-  is a new effect's), and how they play by trigger: `animationOptions: {'OnPageLoad': {'looping': true}}`.
-- **Bindings** (a prop set from a variable; the key is the prop's "bindable" in get_schema):
-  `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`.
 - **Generated children** (the first child repeated for each item of a list):
   `ListView(inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children:
   [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}})])`.
 - **A page's parameters and state**: `params: [{'name': 'productId', 'ty': 'String'}]`,
   `state: [{'name': 'count', 'ty': 'Integer', 'default': '0'}]`.
-- **Components**: their parameters and state are written the same way,
-  `Component(name: 'Card', params: [{'name': 'title', 'ty': 'String'}], root: …)`; an instance gives them values with
-  `ComponentRef(component: 'Card', arguments: {'title': 'Alpine lodge'})` (component: its id, or its name).
+- **Components**: `Component(name: 'Card', params: [{'name': 'title', 'ty': 'String'}], root: …)`; an instance:
+  `ComponentRef(component: 'Card', arguments: {'title': 'Alpine lodge'})`.
+- **Animations**: `animations: [{'trigger': 'OnPageLoad', 'effect': 'Fade', 'duration_ms': 800}]`, and how they play:
+  `animationOptions: {'OnPageLoad': {'looping': true}}`.
 
-## Accepted, as Flutter code often has it
+## Refused, with where and what to write instead
 
-`const` or `new` before a widget or a value, `<Widget>[…]`, comments (`//`, `/* */`), a trailing comma or not,
-double quotes, raw strings (`r'…'`), adjacent strings (`'a' 'b'`), `final Page homePage = …` or just `Page(…)`.
-
-## Refused (with a message saying where and what to write instead)
-
-- variables and Flutter constants: `Colors.red`, `MainAxisAlignment.center`, `double.infinity`, `myText`;
-- calls other than a widget: `EdgeInsets.all(8)` (write `padding: [8.0, 8.0, 8.0, 8.0]`, start, top, end, bottom),
-  `Theme.of(context)`, functions;
-- Flutter widgets that are settings here: `Padding`, `Center` / `Align`, `Expanded` / `Flexible`, `SizedBox`,
-  `GestureDetector` / `InkWell`, `SingleChildScrollView`, `Scaffold`: set `padding`, `align`, `flex`, `flows`,
-  `scrollable` on the widget itself;
-- positional arguments (`Text('Hello')`: write `Text(text: 'Hello')`);
-- string interpolation, operators (`'a' + b`, `x ?? y`, `a ? b : c`), `if` / `for` / `...` in lists;
-- imports, classes, functions, and more than one page in a file.
-
-## Errors
-
-Each problem says where it is, in which widget, and what to do:
+Computed values (operators, `a ? b : c`, `.map(…).toList()`, MediaQuery), controllers, `setState`, local variables,
+`if` / `for` in a function, your own classes and functions. They are bindings, generated children, a custom action, a
+custom function or a custom widget. Each problem comes with its line, column and widget:
 
 ```
 8:7: unknown widget Txt; did you mean Text?
 8:20: Text #56: unknown argument fontsize; did you mean fontSize?
-8:30: Text #56: fontSize can't be 'big': expected a number
-10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it
+12:9: shareStats = …: an action changes the app state (context.read<AppState>().name = value) …
 ```
 
-Fix them all, then check again.
+A warning says what was read otherwise (an AppBar's buttons put in the body…). Fix every problem, then check again.

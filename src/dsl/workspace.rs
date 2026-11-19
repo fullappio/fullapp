@@ -595,9 +595,9 @@ mod tests {
         let original = std::fs::read_to_string(&file).unwrap();
         let page = p.pages.iter().find(|pg| pg.name == "TasksPage").unwrap();
         let old = first_text(&page.root).expect("a Text on TasksPage");
-        let old_arg = format!("text: {}", super::super::string(old.props.text()));
+        let old_arg = format!("Text({}", super::super::string(old.props.text()));
         assert_eq!(original.matches(&old_arg).count(), 1, "{old_arg}");
-        let changed = original.replacen(&old_arg, "text: 'Changed by the agent'", 1);
+        let changed = original.replacen(&old_arg, "Text('Changed by the agent'", 1);
         // A widget added at the top of the page's children, misspelt.
         let open = changed.find("    children: [\n").unwrap() + "    children: [\n".len();
         let line = changed[..open].lines().count() + 1;
@@ -627,7 +627,7 @@ mod tests {
         assert!(incoming.pages.iter().filter(|pg| pg.id != page.id).eq(p.pages.iter().filter(|pg| pg.id != page.id)), "another page changed");
         // The file applied is now as FlowCraft writes it, with the new widget's id.
         assert_eq!(std::fs::read_to_string(&file).unwrap(), page_to_dart(&incoming, tasks));
-        assert!(std::fs::read_to_string(&file).unwrap().contains(&format!("Text(id: {}, text: 'Added by the agent')", added.id)));
+        assert!(std::fs::read_to_string(&file).unwrap().contains(&format!("Text('Added by the agent', id: {})", added.id)));
         let mut person = p.clone();
         person.pages.iter_mut().find(|pg| pg.name == "Page2").unwrap().name = "Renamed by the person".into();
         let (merged, was_merged) = crate::ai_builder::merge_agent(Some(&p), &person, &incoming).unwrap();
@@ -680,7 +680,7 @@ mod tests {
         std::fs::create_dir_all(&elsewhere).unwrap();
         std::fs::write(elsewhere.join("try.dart"), page.replace("'x'", "x")).unwrap();
         let (ok, report) = check_in(&elsewhere.join("try.dart"), false, &dir);
-        assert!(!ok && report.contains("try.dart:1:54: x is a Dart variable"), "{report}");
+        assert!(!ok && report.contains("try.dart:1:54: Text (new): x is a Dart variable"), "{report}");
         let (ok, report) = check_in(&elsewhere.join("try.dart"), false, &elsewhere);
         assert!(!ok && report.starts_with("ERROR: no project.json found"), "{report}");
         assert!(std::fs::read(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap() == saved, "a check wrote the project");

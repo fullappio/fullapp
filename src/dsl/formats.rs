@@ -237,6 +237,7 @@ fn catalogue_line(d: &ActionDef) -> String {
 
 pub fn actions() -> String {
     let mut out = String::from("## Actions\n\n");
+    out.push_str("The common actions are Flutter callbacks of these calls, which the files write the same way: `onTap: () => context.pushNamed('Details')`, `onPressed: () async {\n  context.read<AppState>().count++;\n  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved!')));\n}`, `onChanged: (value) => context.read<AppState>().email = value` (the calls: README.md, « Actions and variables »). The rest is below.\n\n");
     out.push_str("A widget's actions are its `flows`, a list of {'trigger': …, 'actions': [ … ]}; a page's `on_load` is a list of actions run when it opens.\n\n```dart\nButton(\n  text: 'Save',\n  flows: [{'trigger': 'OnTap', 'actions': [");
     out.push_str(&dart_of(&Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 }));
     out.push_str(", ");
@@ -415,7 +416,7 @@ pub fn page() -> String {
     o.remove("root");
     let fields: Vec<String> = o.keys().filter(|k| !["id", "name", "route"].contains(&k.as_str())).cloned().collect();
     let mut out = String::from("## A page's other fields\n\n");
-    out.push_str("`Page(id:, name:, route:, root:)` plus, when they differ from a new page, its fields under these names: ");
+    out.push_str("`Page(id:, name:, route:, root:)` plus, when they differ from a new page, its fields under these names (`root: Scaffold(appBar: AppBar(…), body: …, backgroundColor: …)` is read into app_bar, background and root): ");
     out.push_str(&fields.join(", "));
     out.push_str(".\n\n");
     out.push_str(&format!("- params: the page's parameters, a list of variables (see variables): `params: [{}]`. Read them with a binding {{'source': 'PageParameter', 'name': …, 'page': <page id>}}.\n", dart_of(&Variable::new("productId", VarType::String, ""))));

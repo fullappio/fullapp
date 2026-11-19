@@ -52,6 +52,8 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
 |---|---|---|---|---|---|---|
 | 17/11/2026 | 6 (Dart + MCP) · [détail](results/2026-11-17-phase6.md) | 34 / 40 (85 %) | 4,65 (médiane 0) | 46 min 27 s | 21,7 M / 161 k | ≈ 34,6 $ |
 | 17/11/2026 | 6, causes du premier passage corrigées · [détail](results/2026-11-17-phase6b.md) | 38 / 40 (95 %) | 0,6 (médiane 0) | 28 min 56 s | 18,2 M / 134 k | 34,7 $ |
+| 19/11/2026 | départ de la phase 0 de PLAN_CODE_PROPRE.md · [détail](results/2026-11-19-phase0.md) | 24 / 24 appliquées (non notées) | 1,7 | 69 min 26 s cumulées | 23,2 M / 182 k | ≈ 39,1 $ |
+| 19/11/2026 | phase 0 (Flutter ordinaire) · [détail](results/2026-11-19-phase0.md) | 23 / 24 appliquées (non notées ; n° 16 corrigée ensuite) | 1,8 | 63 min 24 s cumulées | 21,5 M / 192 k | ≈ 37,7 $ |
 
 ## Demandes
 

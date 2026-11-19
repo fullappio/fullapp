@@ -512,7 +512,7 @@ mod tests {
         let mut text = None;
         page.root.walk(&mut |n| if n.kind == crate::model::Kind::Text && text.is_none() { text = Some((n.id, n.props.text().clone())) });
         let (text_id, old) = text.unwrap();
-        let edited = dart.replacen(&format!("text: {}", crate::dsl::string(&old)), "text: 'Edited with MCP'", 1);
+        let edited = dart.replacen(&format!("Text({}", crate::dsl::string(&old)), "Text('Edited with MCP'", 1);
         let out = call(&dir, "apply_page_dart", &json!({ "page": "TasksPage", "dart": edited })).unwrap();
         assert!(out.starts_with(&format!("Replaced page TasksPage (id {}). ", page.id)) && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");
         let after = load(&dir).unwrap();

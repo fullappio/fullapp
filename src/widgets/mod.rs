@@ -669,8 +669,12 @@ pub fn field_covers(field: &str, path: &str) -> bool {
 /// A widget's props as the agent sees them: the registry's props under their names, then any other field of the
 /// stored props, each only when it differs from a new widget of the kind. `stored` is the compact stored props.
 pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
+    agent_props_with(n, &template(n.kind), stored)
+}
+
+/// `agent_props`, compared with `fresh` (the Dart view's new widget, `dsl::dart_template`).
+pub fn agent_props_with(n: &Node, fresh: &Node, stored: &mut Map<String, Value>) {
     let Some(spec) = spec(n.kind) else { return };
-    let fresh = template(n.kind);
     for prop in spec.props {
         for field in prop.fields {
             stored.remove(field.split('.').next().unwrap_or(field));

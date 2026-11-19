@@ -74,15 +74,61 @@ Aujourd'hui le format des pages ressemble à Flutter mais refuse la plupart de s
 | `FilledButton(onPressed: …, child: Text('OK'))` | N'existe pas : il faut `Button(text: 'OK')` | Accepté, lu comme un Button |
 | Une action : `onPressed: () => context.pushNamed('Home')` | Une carte : `flows: [{'actions': [{'NavigateTo': {'page': 5}}], 'trigger': 'OnTap'}]` | Forme d'appel standard pour les actions courantes (navigation, message, état, appel d'API) |
 
-- ☐ Mesure de départ : le banc IA (T7, `golden/agent_bench/`) sur l'état actuel — réussite, essais, temps, tokens.
-- ☐ Le lecteur (`src/dsl/parse.rs`) accepte les formes de la table et les range dans le modèle.
-- ☐ L'écrivain (`dsl::page_to_dart`) montre les pages à l'IA dans ces mêmes formes : ce qu'elle lit est ce qu'elle
-  peut écrire.
-- ☐ L'aller-retour reste exact (`every_page_and_component_reads_back_the_same`).
-- ☐ Ce que le modèle ne peut pas représenter (boucle, calcul, logique libre dans une page) est refusé avec un message
-  qui dit où le mettre : une custom action, une fonction ou un widget personnalisé.
-- ☐ Les instructions données à l'IA sont raccourcies : seules les différences avec Flutter y restent.
-- ☐ Les ids des widgets restent, mais l'IA n'a plus à les écrire pour un widget nouveau (déjà le cas).
+- ☑ Mesure de départ (19/11, commit `fe3417d`) :
+  - corpus `golden/dsl_flutter/` (32 pages écrites comme un modèle écrit spontanément du Flutter, test
+    `cargo test flutter_corpus -- --nocapture`) : **0 / 32 acceptées**, 163 problèmes relevés (au moins : la lecture
+    s'arrêtait à la première erreur bloquante) ;
+  - banc T7 (24 demandes, `claude-fable-5-1`) : 24 / 24 appliquées et contrôle OK (réussite relevée automatiquement,
+    pas notée à la main), 1 limite de temps, 40 refus FlowCraft, 4 166 s cumulées, 23,2 M / 182 k tokens, ≈ 39,1 $
+    ([détail](golden/agent_bench/results/2026-11-19-phase0.md)).
+- ☑ Le lecteur accepte les formes de la table et les range dans le modèle (`src/dsl/flutter.rs`, appelé entre
+  `parse.rs` et le lecteur habituel) : constantes d'énumération, `Colors.*` (palette Material entière), `Color(0x…)`,
+  `Color.fromARGB`, `.withOpacity`, `Theme.of(context).colorScheme.*` / `.textTheme.*`, `EdgeInsets.*`,
+  `BorderRadius.*`, `BoxDecoration`, `TextStyle`, `InputDecoration`, `X.styleFrom`, les enveloppes (Padding, Center,
+  Align, Expanded, Flexible, SizedBox, Opacity, Visibility, SafeArea, SingleChildScrollView, GestureDetector / InkWell,
+  ClipRRect) rangées dans les réglages de l'enfant, les arguments positionnels (`Text('…')`, `Icon(Icons.x)`), les
+  widgets Material (Filled/Elevated/Outlined/TextButton → Button, IconButton, CircleAvatar, Image.network/asset,
+  DropdownButton → DropDown, ExpansionTile → Expandable, ActionChip → petit Button, progress indicators,
+  `Scaffold` + `AppBar` → réglages de la page), et les callbacks dont le corps est une suite d'appels reconnus
+  (navigation go_router et Navigator, retour, SnackBar, état de l'app `=`, `+=`, `++`, `.add`…, custom action
+  `actions.x(…)`, `launchUrl`, `Clipboard`, `Future.delayed`, `showDialog(AlertDialog)`), traduits en actions du
+  modèle ; `onChanged: (value) => …x = value` lit la valeur du widget. Les anciennes formes restent lues.
+- ☑ L'écrivain montre les pages dans ces formes (`flutter::show_args`) : `Color(0xFF…)`, `MainAxisAlignment.x`,
+  `FontWeight.w600`, `EdgeInsets…`, `Icons.x`, `Text('…', …)`, les flows simples en callbacks — chaque callback n'est
+  écrit que s'il se relit en exactement le même flow (vérifié à l'écriture), sinon `flows: […]` reste.
+- ☑ L'aller-retour reste exact (`every_page_and_component_reads_back_the_same` sur kitchen_sink et golden/projects ;
+  `flutter_pages_go_back_and_forth` : chaque page du corpus, écrite par FlowCraft et relue, est la même).
+- ☑ Ce que le modèle ne peut pas représenter est refusé avec un message situé qui dit quoi écrire : calcul, condition,
+  `.map(…).toList()` (enfants générés), `MediaQuery` (pourcentage), `controller:` (nom du widget), `setState` et
+  variables locales (état de la page, Update Page State), `if` dans une action (Conditional ou custom action), page
+  ou variable inconnue (avec la plus proche).
+- ☑ Les instructions données à l'IA sont raccourcies (`src/dsl/README.md` : 139 → 109 lignes, 8 722 → 7 412
+  caractères), seules les différences avec Flutter y restent ; le sujet `actions` de get_formats commence par les
+  callbacks.
+- ☑ Les ids des widgets restent ; un widget nouveau n'en a pas (inchangé).
+- ☑ Mesure d'arrivée : corpus **27 / 32 acceptées telles quelles** (les 5 autres sont celles qui contiennent
+  volontairement une forme non représentable ; chacune est refusée en un message qui suffit à corriger) ; banc T7
+  (commit `4719fce`) : 23 / 24 appliquées et contrôle OK, aucune limite atteinte, 43 refus FlowCraft, 3 804 s
+  (−9 %), 21,5 M (−8 %) / 192 k tokens, ≈ 37,7 $ ; la demande ratée (16, `Image.asset` sous le nom de l'app
+  exportée) est corrigée (`eb9c80a`) et réussit repassée seule.
+
+Décisions prises pendant la phase (le plan ne les tranchait pas) :
+
+- **Un widget nouveau est celui de Flutter.** La vue Dart compare chaque widget à `dsl::dart_template` et le lecteur
+  le complète depuis le même gabarit : un Container sans couleur et à la taille de son enfant, une Image à coins
+  carrés, un IconButton sans fond, une ListTile / un TextField sans texte d'exemple. Le reste est le gabarit du
+  builder (son thème). La vue JSON (get_page) et les fichiers de projet ne changent pas.
+- **Ce que le builder n'a pas mais sait montrer autrement est lu avec un avertissement situé**, jamais en silence :
+  les `actions` d'une AppBar deviennent une Row en haut du corps, une ListTile avec image ou widget une Row, un
+  FloatingActionButton qui agit un bouton dans une Stack, une Card bordée un Container, une marge un Container sans
+  couleur autour, `SafeArea` intérieure la zone sûre de la page.
+- **Les réglages communs restent sur le widget** à l'écriture (`padding: EdgeInsets.all(8.0)`, `flex: 1`,
+  `spec: {'align_self': '0,0'}`) au lieu d'enveloppes : plus court, et le lecteur accepte les deux.
+- **Les couleurs du thème s'écrivent par leur nom** (`'Primary'`), plus court que `Theme.of(context)…`, qui reste lu.
+- **Les boutons gardent le kind du registre** (`Button(text: …)`) à l'écriture ; FilledButton & co. sont lus.
+- Non fait : l'« appel d'API » en forme d'appel (il reste dans `flows`, action `Do`), et les réglages de page
+  (`app_bar: {…}`) ne sont pas réécrits en `Scaffold(appBar: AppBar(…))` : lus, mais écrits sous leur nom de
+  project.json.
 
 Cette phase ne touche pas au code exporté : elle peut commencer tout de suite, en parallèle de la phase 1.
 
@@ -725,6 +771,12 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
 
 ## Avancement
 
+- **Phase 0 faite (19/11/2026, branche `code-propre/phase-0-dsl-flutter`)** : corpus Flutter 0 → 27 / 32 accepté
+  tel quel, les 5 autres refusés avec la forme à écrire ; T7 : temps −9 %, tokens d'entrée −8 %, plus de limite
+  atteinte, refus FlowCraft stables (40 → 43) ; `cargo test` 1253 réussis, 0 échec ; T5 identique à l'octet ; T4
+  (empreintes des panneaux, dans `cargo test`) vert. Reste de la phase : la note à la main (2/1/0) des passages T7, et
+  la condition « T7 meilleur sur la réussite et les essais » n'est pas démontrée (un passage par version, refus
+  stables).
 - **Phase 1 · Filet de sécurité : terminée** (branche `code-propre/phase-1-analyse`). `golden/export.sh` lance
   `flutter analyze` sur les 11 projets (`golden/analyze.sh`) ; le code exporté a les règles `flutter_lints`. Départ :
   5 erreurs (toutes dans le code de l'utilisateur de `tasks`), 70 avertissements, 175 infos. Avec `flutter_lints` :

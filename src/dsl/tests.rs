@@ -110,9 +110,9 @@ final homePage = Page(
   route: '/homePage',
   root: Column(
     id: 34,
-    mainAxisAlignment: 'spaceBetween',
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      Text(id: 56, text: 'Hello', color: '#FF5722', fontSize: 24.0),
+      Text('Hello', id: 56, color: Color(0xFFFF5722), fontSize: 24.0),
       Button(id: 57, text: 'Go'),
     ],
   ),
@@ -131,7 +131,8 @@ fn a_small_page_is_written_like_flutter() {
 #[test]
 fn the_readme_example_is_a_page_as_written() {
     let example = README.split("```dart\n").nth(1).and_then(|r| r.split("```").next()).unwrap();
-    let p = Project::blank("Readme");
+    let mut p = Project::blank("Readme");
+    p.pages.push(Page::new("DetailsPage"));
     let (page, warnings) = page_from_dart(example, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     assert!(warnings.is_empty(), "{warnings:?}");
     assert_eq!(page_to_dart(&p, &page), example);
@@ -201,15 +202,18 @@ fn mistakes_are_said_where_they_are() {
     assert_eq!(read_errors("      Text(id: 56, fontsize: 24.0),"), ["8:20: Text #56: unknown argument fontsize; did you mean fontSize?"]);
     assert_eq!(read_errors("      Text(id: 56, fontSize: 'big'),"), ["8:30: Text #56: fontSize can't be 'big': expected a number"]);
     assert_eq!(read_errors("      Text(id: 56, textAlign: 'middle'),"), ["8:31: Text #56: textAlign is one of start, center, end, justify"]);
-    assert_eq!(read_errors("      Text('Hello', id: 56),"), ["8:12: Text #56: positional argument: every argument is named (text: …)"]);
+    assert_eq!(read_errors("      Text('Hello', id: 56),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text('Hello', 'again', id: 56),"), ["8:21: Text takes one text: Text('Hello', style: …)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'Hello',\n      Text(id: 57),"), ["10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it"]);
-    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: name is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
-    assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: write the text itself, and \\$ for a dollar sign"]);
-    assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), ["8:27: Colors.red is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
-    assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:30: unexpected `+`: expressions aren't part of the format, only literal values"]);
-    assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding isn't a widget of the builder: padding is a prop of every widget: padding: [start, top, end, bottom] on the widget itself"]);
+    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: Text #56: name is a Dart variable or constant FlowCraft doesn't know here: write the value itself; a variable of the project is a binding (get_formats('bindings'))"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: a variable of the project (app state, page state, a constant) is written {{name}} in the text ('Hello {{name}}'), a computed text is a custom function's; \\$ is a dollar sign"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hi ${context.watch<AppState>().userName}'),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), Vec::<String>::new());
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.redd),"), ["8:27: Colors.redd isn't a colour FlowCraft knows: write Colors.<name> (Colors.red, Colors.grey.shade300), Color(0xFFRRGGBB), a theme colour (Theme.of(context).colorScheme.primary or its name 'Primary')"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:26: Text #56: a computation (+) isn't kept in a page: write the value itself; a value from a variable is a binding, a condition the binding's Conditional source (get_formats('bindings')), a computation a code expression '{{= a + b}}' in an action or a custom function"]);
+    assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding has no padding: add padding: EdgeInsets.all(8)"]);
     assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
-    assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), ["8:29: EdgeInsets.all(…) is a Dart call, not part of the format: widgets are written Kind(…) with named arguments, other values as literals"]);
+    assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), Vec::<String>::new());
     assert_eq!(read_errors("      Text(id: 56, maxLines: 2.5),"), ["8:30: Text #56: maxLines can't be 2.5: expected a whole number"]);
     // Past an f32 it was "Text (new): invalid type: null, expected f32", without the number nor where it is.
     assert_eq!(read_errors("      Text(id: 56, fontSize: 1e40),"), ["8:30: Text #56: 1e40 is too big: numbers go up to 3.4e38"]);
@@ -665,4 +669,62 @@ fn widget_values_and_animations_through_the_commands() {
     let (ok, report) = workspace::check_in(&file, true, &dir);
     assert!(ok && report.contains("Nothing to apply"), "{report}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Flutter's forms (PLAN_CODE_PROPRE.md, phase 0) read as the format's: the same page either way.
+#[test]
+fn flutter_forms_read_as_the_format() {
+    let mut p = small_project();
+    p.app_state = vec![crate::model::Variable::new("count", crate::model::VarType::Integer, "0"), crate::model::Variable::new("dark", crate::model::VarType::Boolean, "false")];
+    let mut target = Page::new("Details");
+    target.id = 77;
+    p.pages.push(target);
+    let page = |widgets: &str| {
+        let text = format!("Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [{widgets}]))");
+        let (page, _) = page_from_dart(&text, &p, Some(12)).unwrap_or_else(|e| panic!("{widgets}\n{}", errors_text(&e)));
+        page
+    };
+    let same = |flutter: &str, format: &str| {
+        let (a, b) = (page(flutter), page(format));
+        assert!(a == b, "{flutter}\n{}\n---\n{format}\n{}", page_to_dart(&p, &a), page_to_dart(&p, &b));
+    };
+    same("Text('Hi', id: 1, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.red))", "Text(id: 1, text: 'Hi', fontSize: 18, fontWeight: 700, color: '#F44336')");
+    same("Text('Hi', id: 1, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center)", "Text(id: 1, text: 'Hi', themeStyle: 'Title Large', textAlign: 'center')");
+    same("Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', padding: [16, 0, 16, 0])");
+    same("Center(child: Icon(Icons.home, id: 1, color: Theme.of(context).colorScheme.primary))", "Icon(id: 1, icon: 'home', color: 'Primary', spec: {'align_self': '0,0'})");
+    same("Expanded(flex: 2, child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', flex: 2)");
+    same("SizedBox(width: 120, child: Text('Hi', id: 1))", "Text(id: 1, text: 'Hi', width: 120, width_mode: 'Fixed')");
+    same("Container(id: 1, color: Color(0x80FF0000), padding: EdgeInsets.all(8), child: Text('Hi', id: 2))", "Container(id: 1, fillColor: '#80FF0000', padding: [8, 8, 8, 8], children: [Text(id: 2, text: 'Hi')])");
+    same("FilledButton(id: 5, onPressed: () => context.pushNamed('Details'), child: Text('Go'))", "Button(id: 5, text: 'Go', flows: [{'trigger': 'OnTap', 'actions': [{'NavigateTo': {'page': 77}}]}])");
+    same("TextButton(id: 5, onPressed: () { context.read<AppState>().count++; context.pop(); }, child: Text('Go'))",
+        "Button(id: 5, text: 'Go', fillColor: null, color: 'Primary', flows: [{'trigger': 'OnTap', 'actions': [{'UpdateAppState': {'variable': 'count', 'op': 'Increment', 'value': '1'}}, 'NavigateBack']}])");
+    same("Switch(id: 5, value: context.watch<AppState>().dark, onChanged: (v) => context.read<AppState>().dark = v)",
+        "Switch(id: 5, bindings: {'checked': {'source': 'AppState', 'name': 'dark'}}, flows: [{'trigger': 'OnToggledOn', 'actions': [{'UpdateAppState': {'variable': 'dark', 'op': 'Set', 'value': 'true'}}]}, {'trigger': 'OnToggledOff', 'actions': [{'UpdateAppState': {'variable': 'dark', 'op': 'Set', 'value': 'false'}}]}])");
+    same("GestureDetector(onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved!'))), child: Text('Hi', id: 1))",
+        "Text(id: 1, text: 'Hi', flows: [{'trigger': 'OnTap', 'actions': [{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}]}])");
+    // What the builder can't keep is said where it is, with what to write.
+    let errors = |widgets: &str| {
+        let text = format!("Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [{widgets}]))");
+        page_from_dart(&text, &p, Some(12)).err().map(|e| errors_text(&e)).unwrap_or_default()
+    };
+    assert!(errors("Text(count > 0 ? 'Some' : 'None')").contains("a condition (a ? b : c)"));
+    assert!(errors("FilledButton(onPressed: () => context.pushNamed('Nowhere'), child: Text('Go'))").contains("no page is named 'Nowhere'"));
+    assert!(errors("FilledButton(onPressed: () { if (true) context.pop(); }, child: Text('Go'))").contains("`if` in an action"));
+    assert!(errors("FilledButton(onPressed: () => context.read<AppState>().cuont = 1, child: Text('Go'))").contains("did you mean count?"));
+}
+
+/// `Image.asset` names an image of the project as it keeps it, or as the exported app names it (T7 bench, phase 0,
+/// 16: the agent wrote the exported name, the image was missing).
+#[test]
+fn an_asset_image_is_the_projects() {
+    let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
+    let read = |path: &str| {
+        let text = format!("Page(name: 'Try', root: Column(children: [Image.asset('{path}', id: 9)]))");
+        page_from_dart(&text, &p, None).map(|(page, _)| page.root.children[0].props.image_path().clone()).map_err(|e| errors_text(&e))
+    };
+    let kept = "vocostar.media/logoVocostar_f3c93ff6012d42d2.png";
+    assert_eq!(read(kept).unwrap(), kept);
+    assert_eq!(read(&crate::media::export_path(kept)).unwrap(), kept);
+    assert_eq!(read("assets/images/logo_vocostar_f3c93ff6012d42d2.png").unwrap(), kept);
+    assert!(read("assets/images/nothing.png").unwrap_err().contains("the project has no image assets/images/nothing.png: its images are"));
 }
