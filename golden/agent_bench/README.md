@@ -61,6 +61,7 @@ golden/agent_bench/run.py --bin <scratch>/bin/fullapp --out <scratch>/bench [--o
 | 19/11/2026 | phase 0 (Flutter ordinaire) · [détail](results/2026-11-19-phase0.md) | 23 / 24 appliquées (non notées ; n° 16 corrigée ensuite) | 1,8 | 63 min 24 s cumulées | 21,5 M / 192 k | ≈ 37,7 $ |
 | 19/11/2026 | banc corrigé (médias, permissions), départ `fe3417d` repassé deux fois · [détail](results/2026-11-19-phase0bis.md) | 44 et 44 / 48 (notées) | 0,04 et 0,17 (+ permission 0,04 et 0,13) | 42 min · 24 min 34 s | 13,3 M / 121 k · 14,7 M / 111 k | 27,1 $ · 23,7 $ |
 | 19/11/2026 | fin de la phase 0 (Scaffold, appel d'API, instructions), deux passages · [détail](results/2026-11-19-phase0bis.md) | 45 et 47 / 48 (notées) | 0,08 et 0,08 (+ permission 0,13 et 0,13) | 24 min 33 s · 24 min 43 s | 13,5 M / 108 k · 13,6 M / 105 k | 22,6 $ · 21,9 $ |
+| 19/11/2026 | phase 6, la bascule (sortie standard seule), 32 demandes dont 8 pages neuves, deux passages ; départ `cd13ce4` sur les 8 nouvelles · [détail](results/2026-11-19-phase6-bascule.md) | 1–24 : 47 et 47 / 48 ; 25–32 : 16 et 16 / 16 (départ 15 et 16) | 1–24 : 0,08 et 0 ; 25–32 : 0,5 et 0,13 (départ 0,5 et 0,5) | 35 min 51 s · 35 min 3 s | 19,8 M / 157 k · 20,1 M / 154 k | 31,9 $ · 31,8 $ |
 
 ## Demandes
 
