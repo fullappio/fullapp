@@ -28,6 +28,9 @@ pub struct Settings {
 }
 
 fn app_dir() -> PathBuf {
+    if let Some(directory) = fullapp_kit::storage::preferences_directory() {
+        return directory.join("Design");
+    }
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -37,6 +40,26 @@ fn app_dir() -> PathBuf {
             .join("Design")
     } else {
         home.join(".fullapp").join("Design")
+    }
+}
+
+pub(crate) fn legacy_directory() -> PathBuf {
+    if let Some(directory) = std::env::var_os("SCREEN_DESIGNER_DATA") {
+        return directory.into();
+    }
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/ScreenDesigner")
+    } else if cfg!(windows) {
+        std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or(home)
+            .join("ScreenDesigner")
+    } else {
+        home.join(".local/share/screen-designer")
     }
 }
 
@@ -170,14 +193,18 @@ pub fn load_settings() -> Result<Settings, String> {
     {
         return Ok(settings);
     }
-    let path = app_dir().join("settings.json");
-    match fs::read(&path) {
-        Ok(bytes) => {
-            serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))
+    for directory in [app_dir(), legacy_directory()] {
+        let path = directory.join("settings.json");
+        match fs::read(&path) {
+            Ok(bytes) => {
+                return serde_json::from_slice(&bytes)
+                    .map_err(|error| format!("{}: {error}", path.display()))
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         }
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Settings::default()),
-        Err(error) => Err(format!("{}: {error}", path.display())),
     }
+    Ok(Settings::default())
 }
 
 pub fn save_settings(settings: &Settings) -> Result<(), String> {

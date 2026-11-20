@@ -5,6 +5,12 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 pub fn data_dir() -> PathBuf {
+    fullapp_kit::storage::preferences_directory()
+        .map(|parent| parent.join("Screen"))
+        .unwrap_or_else(legacy_directory)
+}
+
+pub(crate) fn legacy_directory() -> PathBuf {
     std::env::var_os("APPSCREEN_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -24,7 +30,7 @@ pub(crate) fn load_settings() -> Result<Settings> {
     if let Some(settings) = fullapp_kit::storage::read_preferences("screen")? {
         return Ok(settings);
     }
-    let dir = data_dir();
+    let dir = legacy_directory();
     match std::fs::read(dir.join("settings.json")) {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {

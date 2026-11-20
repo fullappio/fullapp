@@ -272,6 +272,7 @@ mod interface_scale_tests {
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).is_some_and(|arg| arg == "screens") {
+        fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
         match args.as_slice() {
             [_, _, command, project, output, rest @ ..] if command == "export" && rest.len() <= 1 => {
                 let language = rest.first().map(String::as_str);

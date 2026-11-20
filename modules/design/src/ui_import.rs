@@ -14,6 +14,10 @@ pub struct LegacyImport {
 
 impl App {
     pub fn choose_legacy(&mut self) {
+        let original = storage::legacy_directory().join("designs.json");
+        if self.import_path.is_empty() && original.is_file() {
+            self.import_path = original.to_string_lossy().into_owned();
+        }
         self.show_import = true;
     }
 
@@ -27,6 +31,7 @@ impl App {
         std::thread::spawn(move || {
             let path = rfd::FileDialog::new()
                 .set_title("Open legacy designs.json")
+                .set_directory(storage::legacy_directory())
                 .add_filter("Designs", &["json"])
                 .pick_file();
             let _ = tx.send(path);

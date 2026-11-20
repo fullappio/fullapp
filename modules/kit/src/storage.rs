@@ -10,6 +10,10 @@ pub fn configure_preferences(path: PathBuf) {
     let _ = PREFERENCES_FILE.set(path);
 }
 
+pub fn preferences_directory() -> Option<&'static Path> {
+    PREFERENCES_FILE.get().and_then(|path| path.parent())
+}
+
 pub fn read_preferences<T: serde::de::DeserializeOwned>(studio: &str) -> io::Result<Option<T>> {
     let Some(path) = PREFERENCES_FILE.get() else {
         return Ok(None);

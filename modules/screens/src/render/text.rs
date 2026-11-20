@@ -43,9 +43,12 @@ impl Default for Typography {
         }
         fonts.db_mut().set_sans_serif_family("Liberation Sans");
         fonts.db_mut().set_serif_family("Liberation Serif");
-        fonts
-            .db_mut()
-            .load_fonts_dir(crate::storage::data_dir().join("fonts"));
+        let current = crate::storage::data_dir();
+        let legacy = crate::storage::legacy_directory();
+        fonts.db_mut().load_fonts_dir(current.join("fonts"));
+        if current != legacy {
+            fonts.db_mut().load_fonts_dir(legacy.join("fonts"));
+        }
         Self {
             fonts,
             cache: SwashCache::new(),

@@ -645,39 +645,18 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         let ctx = ctx.clone();
         // FULLAPP_SYNC_MEDIA: download before drawing, so a one-pass capture (the audit's) shows
         // the picture as a live editor does a moment later.
-        let sync = std::env::var_os("FULLAPP_SYNC_MEDIA").is_some();
+        let sync = std::env::var_os("FULLAPP_SYNC_MEDIA").is_some()
+            || ctx.data(|data| data.get_temp::<bool>(egui::Id::new("offscreen-page-capture"))).unwrap_or(false);
         let fetch = move || {
-            let result = std::process::Command::new("curl")
-                .args([
-                    "--fail",
-                    "--silent",
-                    "--show-error",
-                    "--location",
-                    "--proto",
-                    "=http,https",
-                    "--proto-redir",
-                    "=http,https",
-                    "--max-redirs",
-                    "5",
-                    "--max-time",
-                    "20",
-                    "--max-filesize",
-                    &MAX_BYTES.to_string(),
-                    "--",
-                    &source,
-                ])
-                .output()
-                .map_err(|e| format!("Image download unavailable: {e}"))
-                .and_then(|o| {
-                    // `--fail`: « The requested URL returned error: 401 ».
-                    let stderr = String::from_utf8_lossy(&o.stderr);
-                    let status = stderr.split_once("returned error: ").and_then(|(_, rest)| rest.trim().get(..3)).and_then(|c| c.parse::<u16>().ok());
-                    set_http_status(&source, status.filter(|_| !o.status.success()));
-                    if o.status.success() && o.stdout.len() as u64 <= MAX_BYTES {
-                        Ok(o.stdout)
-                    } else {
-                        Err("Could not download image. Check the URL and try again.".into())
+            let result = fullapp_kit::http::get(&source, std::time::Duration::from_secs(20))
+                .map_err(|error| format!("Image download unavailable: {error}"))
+                .and_then(|response| {
+                    let status = response.status();
+                    set_http_status(&source, (!status.is_success()).then_some(status.as_u16()));
+                    if !status.is_success() {
+                        return Err("Could not download image. Check the URL and try again.".into());
                     }
+                    fullapp_kit::http::read_limited(response, MAX_BYTES as usize).map_err(|error| error.to_string())
                 });
             let state = finish(result, &ctx, &source);
             cache
