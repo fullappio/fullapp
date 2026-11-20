@@ -58,8 +58,18 @@ impl Session {
             app.project.pages.push(crate::model::page_from_template("Sign In",
                 &format!("SamplePage{:02}", app.project.pages.len() + 1)));
         }
-        let original = app.project.clone();
-        app.open_project(original.clone(), Some(dir.join("project-a.json")));
+        let studio_fixture = dir.join("studio-project.json");
+        let original = if studio_fixture.is_file() {
+            let encoded = std::fs::read_to_string(&studio_fixture).expect("read studio project fixture");
+            let project = crate::model::project_from_json(&encoded).expect("decode studio project fixture");
+            app.no_save = false;
+            app.open_project(project.clone(), Some(studio_fixture));
+            project
+        } else {
+            let project = app.project.clone();
+            app.open_project(project.clone(), Some(dir.join("project-a.json")));
+            project
+        };
         let mut storage = PreferenceStorage::load(dir.join("preferences.json"));
         app.sync_palette_view(&mut storage);
         Self { ctx, app, original, textures: HashMap::new(), output: None,
@@ -1029,6 +1039,7 @@ impl Session {
             "overview_bezels":self.app.page_overview.bezels,"overview_cards":overview_cards,
             "overview_empty_message":overview_empty_message,
             "editing":self.app.editing_name(),"page_count":self.app.project.pages.len(),"matches":cards,
+            "studio":format!("{:?}", self.app.modules.active()),
             "project_unchanged":self.app.project==self.original,"preview_running":self.app.preview.is_some(),
             "command_open":self.app.command_open,"code_open":self.app.show_code,
             "width":self.size[0],"height":self.size[1],"frame":self.frame,
@@ -1069,6 +1080,8 @@ fn respond(mut stream: TcpStream, status: &str, content_type: &str, body: &[u8])
 
 pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
+    crate::brand::use_audit_data_dir(dir.join("fullapp-data"));
+    fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
     let mut session = Session::new(dir);
     session.capture(dir)?;
     let listener = TcpListener::bind(("127.0.0.1", 0))?;

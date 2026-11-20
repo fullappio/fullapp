@@ -35,6 +35,8 @@ mod dialogs;
 mod extra;
 mod left;
 mod page_overview;
+mod page_capture;
+mod design_import;
 mod palette_view;
 mod palette_search;
 mod localrun;
@@ -177,7 +179,11 @@ pub fn setup_style(ctx: &egui::Context) {
         .and_then(|i| args.get(i + 1)).map(String::as_str);
     // Reconstruction UI zoom. The original closure updates interfaceScale and
     // calls positionTrafficLights, so global egui zoom is a design choice.
-    ctx.set_zoom_factor(interface_scale(scale));
+    setup_style_at(ctx, interface_scale(scale), true);
+}
+
+pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool) {
+    ctx.set_zoom_factor(scale);
     let mut fonts = FontDefinitions::default();
     let try_font = |paths: &[&str]| paths.iter().find_map(|p| std::fs::read(p).ok());
     let symbols = try_font(&["/System/Library/Fonts/Supplemental/Arial Unicode.ttf"]);
@@ -217,6 +223,10 @@ pub fn setup_style(ctx: &egui::Context) {
     inter_bold_fallback.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
     fonts.families.insert(FontFamily::Name("storyboard-bold".into()), inter_bold_fallback);
     fonts.families.insert(FontFamily::Name("bold".into()), bold_list);
+    if studio_fonts {
+        fullapp_design::register_fonts(&mut fonts);
+        fullapp_screens::register_fonts(&mut fonts);
+    }
     ctx.set_fonts(fonts);
 
     let mut style = (*ctx.style()).clone();
@@ -261,6 +271,25 @@ mod interface_scale_tests {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|arg| arg == "screens") {
+        match args.as_slice() {
+            [_, _, command, project, output, rest @ ..] if command == "export" && rest.len() <= 1 => {
+                let language = rest.first().map(String::as_str);
+                if let Err(error) = fullapp_screens::export(std::path::Path::new(project), std::path::Path::new(output), language) {
+                    eprintln!("Screen export failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+            [_, _, help] if help == "--help" || help == "-h" => {
+                println!("Usage: fullapp screens export <project.json> <output.zip> [language|all]");
+            }
+            _ => {
+                eprintln!("Usage: fullapp screens export <project.json> <output.zip> [language|all]");
+                std::process::exit(2);
+            }
+        }
+        return Ok(());
+    }
     // The export has one code style since PLAN_CODE_PROPRE.md phase 6: an older script's `--code-style` is said wrong.
     if args.iter().any(|a| a == "--code-style") {
         eprintln!("--code-style is gone: the export has one code style (standard Flutter)");

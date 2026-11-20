@@ -221,9 +221,9 @@ impl Registry {
 /// One small search to see whether Pixabay accepts a key (None: no answer, e.g. offline).
 fn check_key(key: &str) -> Option<bool> {
     let url = format!("https://pixabay.com/api/?key={key}&q=flower&image_type=photo&per_page=3");
-    let mut resp = agent().get(&url).call().ok()?;
+    let resp = request(&url).ok()?;
     let status = resp.status().as_u16();
-    let body = resp.body_mut().read_to_string().unwrap_or_default();
+    let body = resp.text().unwrap_or_default();
     if status == 200 {
         Some(true)
     } else if status == 400 && body.to_lowercase().contains("key") {
@@ -302,9 +302,13 @@ fn slug(s: &str) -> String {
     format!("{h:016x}")
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(25))).http_status_as_error(false).build().into()
+
+fn request(url: &str) -> Result<fullapp_kit::http::Response, String> {
+    fullapp_kit::http::client().map_err(|error| error.to_string())?
+        .get(url).timeout(std::time::Duration::from_secs(25)).send()
+        .map_err(|error| error.without_url().to_string())
 }
+
 
 /// Search (or reuse a search under 24 h old), keep the chosen photo in the data folder, decode it.
 fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Result<ColorImage, String> {
@@ -324,9 +328,9 @@ fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Res
                 orient,
                 lang_of(q)
             );
-            let mut resp = agent().get(&url).call().map_err(|e| format!("Pixabay: {e}"))?;
+            let resp = request(&url).map_err(|e| format!("Pixabay: {e}"))?;
             let status = resp.status().as_u16();
-            let body = resp.body_mut().read_to_string().map_err(|e| format!("Pixabay: {e}"))?;
+            let body = resp.text().map_err(|e| format!("Pixabay: {}", e.without_url()))?;
             if status == 400 && body.to_lowercase().contains("key") {
                 return Err("Pixabay refused the key".into());
             }
@@ -345,8 +349,11 @@ fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Res
     };
     let first = hits.as_array().and_then(|a| a.first()).ok_or_else(|| format!("no photo for \"{q}\""))?;
     let url = first["webformatURL"].as_str().ok_or("no photo address")?;
-    let mut response = agent().get(url).call().map_err(|e| format!("Pixabay photo: {e}"))?;
-    let bytes = response.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec().map_err(|e| format!("Pixabay photo: {e}"))?;
+    let response = request(url).map_err(|e| format!("Pixabay photo: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Pixabay photo returned {}", response.status()));
+    }
+    let bytes = fullapp_kit::http::read_limited(response, 8 * 1024 * 1024).map_err(|e| format!("Pixabay photo: {e}"))?;
     let img = decode(&bytes)?;
     atomic_write(&project_image(project, key), &bytes).map_err(|e| format!("Could not save photo: {e}"))?;
     Ok(img)

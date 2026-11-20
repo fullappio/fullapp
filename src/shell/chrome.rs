@@ -1,24 +1,30 @@
 use super::Modules;
-use crate::app::{lucide, ACCENT_HI, BG, BORDER, MUTED, PANEL2, TEXT};
+use crate::app::{lucide, ACCENT_HI, BG, MUTED, PANEL2, TEXT};
 use egui::{
-    vec2, Align, Button, Color32, Context, Key, KeyboardShortcut, Modifiers, RichText, Sense,
-    Stroke, Ui,
+    vec2, Align, Button, Color32, Context, Key, KeyboardShortcut, Modifiers, RichText, Sense, Ui,
 };
 use fullapp_kit::{ModuleInfo, Request, Shell};
 
 pub(super) const OVERFLOW_ICON: &str = "\u{e5d4}";
 
-pub(crate) fn title_bar(ctx: &Context, show: impl FnOnce(&mut Ui)) {
+pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
         .exact_height(45.0)
         .show_separator_line(false)
-        .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin {
-            left: 0,
-            right: 0,
-            top: 2,
-            bottom: 0,
-        }))
+        .frame(
+            egui::Frame::new()
+                .fill(chrome_color(BG, light))
+                .inner_margin(egui::Margin {
+                    left: 0,
+                    right: 0,
+                    top: 2,
+                    bottom: 0,
+                }),
+        )
         .show(ctx, |ui| {
+            if light {
+                ui.style_mut().visuals = egui::Visuals::light();
+            }
             let title = ui.interact(
                 ui.max_rect(),
                 ui.id().with("title_bar_drag"),
@@ -31,6 +37,14 @@ pub(crate) fn title_bar(ctx: &Context, show: impl FnOnce(&mut Ui)) {
             }
             show(ui);
         });
+}
+
+fn chrome_color(color: Color32, light: bool) -> Color32 {
+    if light {
+        crate::light_editor::recolour(color)
+    } else {
+        color
+    }
 }
 
 impl Modules {
@@ -55,52 +69,66 @@ impl Modules {
 
         let width = ui.available_width();
         let with_labels = width >= 570.0;
-        let with_pills = width >= 260.0;
+        let with_pills = width >= 260.0 && self.slots.iter().any(|slot| slot.visible);
+        let light = shell.light() && self.active != fullapp_kit::ModuleId::Build;
         ui.spacing_mut().item_spacing.x = 4.0;
         ui.add_space(6.0);
-        for slot in &self.slots {
-            if !slot.visible || !with_pills {
-                continue;
-            }
-            let info = slot.registration.info;
-            let selected = self.active == info.id;
-            let icon = lucide(info.icon, 15.0).color(info.accent);
-            let button = if with_labels {
-                Button::new((
-                    icon,
-                    RichText::new(info.label)
-                        .color(if selected { TEXT } else { MUTED })
-                        .size(12.0),
-                ))
-            } else {
-                Button::new(icon)
-            };
-            let response = ui.add(
-                button
-                    .min_size(vec2(30.0, 28.0))
-                    .corner_radius(14)
-                    .fill(if selected { PANEL2 } else { BG })
-                    .stroke(Stroke::new(
-                        1.0,
-                        if selected {
-                            info.accent.gamma_multiply(0.65)
+        if with_pills {
+            egui::Frame::new()
+                .fill(chrome_color(PANEL2, light))
+                .corner_radius(16)
+                .inner_margin(egui::Margin::same(2))
+                .show(ui, |ui| {
+                    for slot in self.slots.iter().filter(|slot| slot.visible) {
+                        let info = slot.registration.info;
+                        let selected = self.active == info.id;
+                        let ink = Color32::from_rgb(21, 24, 32);
+                        let icon =
+                            lucide(info.icon, 15.0).color(if selected { ink } else { info.accent });
+                        let button = if with_labels {
+                            Button::new((
+                                icon,
+                                RichText::new(info.label)
+                                    .color(if selected {
+                                        ink
+                                    } else {
+                                        chrome_color(TEXT, light)
+                                    })
+                                    .size(12.0),
+                            ))
                         } else {
-                            BORDER
-                        },
-                    ))
-                    .selected(selected),
-            );
-            let tip = format!(
-                "{} ({})",
-                info.label,
-                ui.ctx().format_shortcut(&shortcut(info))
-            );
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, info.label)
-            });
-            if response.on_hover_text(tip).clicked() {
-                shell.request(Request::Activate(info.id));
-            }
+                            Button::new(icon)
+                        };
+                        let response = ui.add(
+                            button
+                                .min_size(vec2(30.0, 26.0))
+                                .corner_radius(13)
+                                .fill(if selected {
+                                    info.accent
+                                } else {
+                                    chrome_color(PANEL2, light)
+                                })
+                                .stroke(egui::Stroke::NONE)
+                                .selected(selected),
+                        );
+                        let tip = format!(
+                            "{} ({})",
+                            info.label,
+                            ui.ctx().format_shortcut(&shortcut(info))
+                        );
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Button,
+                                true,
+                                selected,
+                                info.label,
+                            )
+                        });
+                        if response.on_hover_text(tip).clicked() {
+                            shell.request(Request::Activate(info.id));
+                        }
+                    }
+                });
         }
 
         let active = self
@@ -109,7 +137,9 @@ impl Modules {
             .find(|slot| slot.registration.info.id == self.active);
         let overflow_color = active
             .filter(|slot| !with_pills || !slot.visible)
-            .map_or(TEXT, |slot| slot.registration.info.accent);
+            .map_or(chrome_color(TEXT, light), |slot| {
+                slot.registration.info.accent
+            });
         let overflow_icon = RichText::new(OVERFLOW_ICON)
             .font(egui::FontId::new(
                 19.0,
@@ -127,7 +157,11 @@ impl Modules {
                             ui.separator();
                         }
                         group = info.group;
-                        ui.label(RichText::new(group).size(11.0).color(MUTED));
+                        ui.label(
+                            RichText::new(group)
+                                .size(11.0)
+                                .color(chrome_color(MUTED, light)),
+                        );
                     }
                     let response = ui.add(
                         Button::new((lucide(info.icon, 14.0).color(info.accent), info.label))
@@ -140,9 +174,29 @@ impl Modules {
                     }
                 }
                 ui.separator();
-                ui.label(RichText::new("Show in title bar").size(11.0).color(MUTED));
+                ui.label(
+                    RichText::new("Show in title bar")
+                        .size(11.0)
+                        .color(chrome_color(MUTED, light)),
+                );
                 for slot in &mut self.slots {
                     ui.checkbox(&mut slot.visible, slot.registration.info.label);
+                }
+                ui.separator();
+                if ui.button("Agents and API keys…").clicked() {
+                    shell.request(Request::Preferences(self.active));
+                    ui.close();
+                }
+                if ui
+                    .button(if shell.light() {
+                        "Dark Mode"
+                    } else {
+                        "Light Mode"
+                    })
+                    .clicked()
+                {
+                    shell.request(Request::ToggleAppearance);
+                    ui.close();
                 }
             })
             .response;

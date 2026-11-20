@@ -151,72 +151,77 @@ pub(crate) fn share_theme_to_build(
 
 /// Applique les valeurs Build compatibles aux rôles Design. Conserve les données Design
 /// spécifiques du thème fourni, dont les hauteurs de ligne et les échelles.
-pub(crate) fn share_theme_to_design(
-    source: &Theme,
-    target: &design_theme::Theme,
-) -> (design_theme::Theme, Vec<String>) {
-    use design_theme::FontRole;
 
-    let mut theme = target.clone();
+pub(crate) fn theme_for_design(source: &Theme) -> (fullapp_kit::SharedTheme, Vec<String>) {
     let mut diagnostics = Vec::new();
-    theme.font_primary.clone_from(&source.body_font);
-    theme.font_secondary.clone_from(&source.heading_font);
     let mut tokens = BTreeSet::new();
-    for color in &source.colors {
-        let name = match color.name.as_str() {
-            "Primary Background" => "background".into(),
-            "Secondary Background" => "secondary_background".into(),
-            other => design_key(other),
-        };
-        if name.is_empty() || !tokens.insert(name.clone()) {
-            diagnostics.push(format!(
-                "Couleur Build « {} » sans nom Design distinct.",
-                color.name
-            ));
-            continue;
-        }
-        theme.set_color(
-            &name,
-            false,
-            crate::widget_specs::encode_color(&ColorRef::Custom(color.light)),
-        );
-        theme.set_color(
-            &name,
-            true,
-            crate::widget_specs::encode_color(&ColorRef::Custom(color.dark)),
-        );
-    }
-
+    let colors = source
+        .colors
+        .iter()
+        .filter_map(|color| {
+            let name = match color.name.as_str() {
+                "Primary Background" => "background".into(),
+                "Secondary Background" => "secondary_background".into(),
+                other => design_key(other),
+            };
+            if name.is_empty() || !tokens.insert(name.clone()) {
+                diagnostics.push(format!(
+                    "Couleur Build « {} » sans nom Design distinct.",
+                    color.name
+                ));
+                return None;
+            }
+            Some(fullapp_kit::SharedColor {
+                name,
+                light: color.light,
+                dark: color.dark,
+            })
+        })
+        .collect();
     tokens.clear();
-    for style in &source.styles {
-        let name = design_key(&style.name);
-        if name.is_empty() || !tokens.insert(name.clone()) {
-            diagnostics.push(format!(
-                "Style Build « {} » sans nom Design distinct.",
-                style.name
-            ));
-            continue;
-        }
-        let mut value = theme.text_style(&name);
-        value.size = style.size;
-        value.weight = if style.bold { 600 } else { 400 };
-        value.font = if style.heading_font {
-            FontRole::Secondary
-        } else {
-            FontRole::Primary
-        };
-        if let Some((_, current)) = theme.text_styles.iter_mut().find(|(key, _)| *key == name) {
-            *current = value;
-        } else {
-            theme.text_styles.push((name, value));
-        }
-    }
+    let text_styles = source
+        .styles
+        .iter()
+        .filter_map(|style| {
+            let name = design_key(&style.name);
+            if name.is_empty() || !tokens.insert(name.clone()) {
+                diagnostics.push(format!(
+                    "Style Build « {} » sans nom Design distinct.",
+                    style.name
+                ));
+                return None;
+            }
+            Some(fullapp_kit::SharedTextStyle {
+                name,
+                size: style.size,
+                bold: style.bold,
+                heading_font: style.heading_font,
+            })
+        })
+        .collect();
     if !source.widgets.is_empty() {
         diagnostics.push(
             "Les styles de widgets Build n'ont pas d'équivalent dans le thème Design.".into(),
         );
     }
-    (theme, diagnostics)
+    (
+        fullapp_kit::SharedTheme {
+            body_font: source.body_font.clone(),
+            heading_font: source.heading_font.clone(),
+            colors,
+            text_styles,
+        },
+        diagnostics,
+    )
+}
+
+#[cfg(test)]
+fn share_theme_to_design(
+    source: &Theme,
+    target: &design_theme::Theme,
+) -> (design_theme::Theme, Vec<String>) {
+    let (shared, diagnostics) = theme_for_design(source);
+    (design_theme::apply_build_theme(target, shared), diagnostics)
 }
 
 fn design_key(name: &str) -> String {
@@ -448,7 +453,7 @@ fn prefixed(label: &str, fallback: &str) -> String {
 }
 
 fn suffixed(base: &str) -> impl Iterator<Item = String> + '_ {
-    std::iter::once(base.to_owned()).chain((2..).map(|i| format!("{base} {i}")))
+    std::iter::once(base.to_owned()).chain((2..).map(move |i| format!("{base} {i}")))
 }
 
 fn describe(node: &design::Node) -> &str {

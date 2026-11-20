@@ -21,6 +21,9 @@ pub(crate) use sidecar::legacy_project;
 pub use sidecar::{Document, load_document, save_document};
 
 pub(crate) fn load_settings() -> Result<Settings> {
+    if let Some(settings) = fullapp_kit::storage::read_preferences("screen")? {
+        return Ok(settings);
+    }
     let dir = data_dir();
     match std::fs::read(dir.join("settings.json")) {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
@@ -33,10 +36,7 @@ pub(crate) fn load_settings() -> Result<Settings> {
 }
 
 pub(crate) fn save_settings(settings: &Settings) -> Result<()> {
-    atomic_write(
-        &data_dir().join("settings.json"),
-        &serde_json::to_vec(settings)?,
-    )?;
+    fullapp_kit::storage::write_preferences("screen", settings)?;
     Ok(())
 }
 

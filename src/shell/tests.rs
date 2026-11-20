@@ -54,15 +54,14 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
     assert!(app.modules.slot(ModuleId::Design).instance.is_some());
     assert!(app.modules.slot(ModuleId::Screen).instance.is_none());
 
-    let out = frame(
+    frame(
         &ctx,
         &mut app,
         WIDE,
         vec![key(Key::Num3, Modifiers::COMMAND, true)],
     );
     assert_eq!(app.modules.active(), ModuleId::Screen);
-    assert!(out.shapes.iter().any(|shape| matches!(&shape.shape,
-        egui::Shape::Text(text) if text.galley.text() == "No screens in this project yet.")));
+    assert!(app.modules.slot(ModuleId::Screen).instance.is_some());
 
     frame(
         &ctx,
@@ -90,6 +89,34 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
     );
     assert_eq!(app.modules.active(), ModuleId::Build);
     assert_eq!(app.left, LeftTab::Pages);
+}
+
+#[test]
+fn importing_a_design_frame_is_one_undoable_build_edit() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    let before = app.project.clone();
+    let document = include_str!("../../modules/design/data/mediconnect_design.json");
+    let design: fullapp_design::model::Design = serde_json::from_str(document).unwrap();
+    let frame = &design.frames[0];
+    send(
+        &mut app,
+        &ctx,
+        Request::Send {
+            to: ModuleId::Build,
+            message: ModuleMessage::ImportDesign {
+                document: document.to_owned(),
+                frame: frame.id,
+            },
+        },
+    );
+    assert_eq!(app.project.pages.len(), before.pages.len() + 1);
+    assert_eq!(app.custom_device, Some([frame.w, frame.h]));
+    let after = app.project.clone();
+    app.do_undo();
+    assert_eq!(app.project, before);
+    app.do_redo();
+    assert_eq!(app.project, after);
 }
 
 #[test]

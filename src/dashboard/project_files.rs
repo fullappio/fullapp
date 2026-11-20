@@ -6,7 +6,8 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 fn companions(file: &Path) -> [PathBuf; 4] {
-    ["media", "history", "design", "screens"].map(|extension| file.with_extension(extension))
+    let studios = fullapp_kit::ProjectDirs::new(file);
+    [file.with_extension("media"), file.with_extension("history"), studios.design, studios.screens]
 }
 
 pub(super) fn duplicate(entry: &ProjectEntry) -> io::Result<PathBuf> {

@@ -290,6 +290,16 @@ thread_local! {
 /// canvas shows its texts in it rather than in the Display Language.
 pub fn set_running_language(code: Option<String>) { RUNNING.with(|r| *r.borrow_mut() = code); }
 
+pub(crate) fn with_running_language<T>(code: String, action: impl FnOnce() -> T) -> T {
+    struct Restore(Option<String>);
+    impl Drop for Restore {
+        fn drop(&mut self) { set_running_language(self.0.take()); }
+    }
+
+    let _restore = Restore(RUNNING.with(|running| running.replace(Some(code))));
+    action()
+}
+
 /// The language the canvas shows: the running preview's, else the Display Language, else the primary one.
 pub fn shown_language(p: &Project) -> String {
     RUNNING.with(|r| r.borrow().clone()).unwrap_or_else(|| {

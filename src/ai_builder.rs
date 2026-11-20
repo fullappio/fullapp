@@ -2569,8 +2569,8 @@ fn dock_header(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
                     app.ai.left = !app.ai.left;
                 }
             }
-            if icon(ui, "settings", if app.ai.setup { "Back to the chat" } else { "Set up your AI agent" }) {
-                app.ai.setup = !app.ai.setup;
+            if icon(ui, "settings", "Set up your AI agent") {
+                app.agent_preferences = Some(fullapp_kit::ModuleId::Build);
             }
             if ui.add_enabled(!running, egui::Button::new(RichText::new(crate::left::material_icon("add").map(String::from).unwrap_or_default()).family(egui::FontFamily::Name("material".into())).size(17.0)).frame(false)).on_hover_text("New chat").clicked() {
                 app.ai.chat.lock().unwrap().clear();

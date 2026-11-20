@@ -1790,9 +1790,22 @@ impl Module for App {
         Ok(())
     }
 
-    fn toolbar(&mut self, ui: &mut egui::Ui, _shell: &mut Shell) {
+
+    fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
         if ui.button("Import Design…").clicked() {
             self.choose_legacy();
+        }
+        let frame = self.sel_frame.and_then(|id| self.design.frame(id)).filter(|frame| !frame.pending).map(|frame| frame.id);
+        if ui.add_enabled(frame.is_some(), egui::Button::new("Send frame to Build")).clicked() {
+            if let Some(frame) = frame {
+                match serde_json::to_string(&self.design) {
+                    Ok(document) => shell.request(Request::Send {
+                        to: ModuleId::Build,
+                        message: ModuleMessage::ImportDesign { document, frame },
+                    }),
+                    Err(error) => self.notify(ui.ctx(), format!("Could not send frame: {error}")),
+                }
+            }
         }
     }
 
@@ -1912,7 +1925,24 @@ impl Module for App {
     fn receive(&mut self, message: ModuleMessage, _shell: &mut Shell) -> ModuleResult {
         match message {
             ModuleMessage::OpenFile(path) => self.read_legacy(&path),
-            _ => Err("Design accepts legacy designs.json files.".into()),
+            ModuleMessage::ApplyTheme(theme) => {
+                let updated = crate::theme::apply_build_theme(&self.design.theme, theme);
+                if updated != self.design.theme {
+                    self.commit_pending();
+                    self.pending = Some(self.design.clone());
+                    if self.design.generated_theme.is_none() {
+                        self.design.generated_theme = Some(self.design.theme.clone());
+                    }
+                    self.design.theme = updated;
+                    self.commit_pending();
+                    self.dirty = true;
+                    if let Some(directory) = self.project_dir.clone() {
+                        self.save_to(&directory)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Err("Design cannot receive that item.".into()),
         }
     }
 

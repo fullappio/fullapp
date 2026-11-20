@@ -51,6 +51,21 @@ pub fn name(source: &str) -> String {
 /// `--project`): its media are found from it ([`local_path`]).
 static PROJECT_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+thread_local! {
+    static SCOPED_PROJECT_FILE: std::cell::RefCell<Option<Option<PathBuf>>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) fn with_project_file<T>(path: Option<PathBuf>, action: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Option<PathBuf>>);
+    impl Drop for Restore {
+        fn drop(&mut self) { SCOPED_PROJECT_FILE.with(|file| file.replace(self.0.take())); }
+    }
+
+    let previous = SCOPED_PROJECT_FILE.with(|file| file.replace(Some(path)));
+    let _restore = Restore(previous);
+    action()
+}
+
 /// Records where the open project lives (none: a new project not saved yet).
 pub fn set_project_file(file: Option<&Path>) {
     let mut current = PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner());
@@ -60,7 +75,8 @@ pub fn set_project_file(file: Option<&Path>) {
 }
 
 pub fn project_file() -> Option<PathBuf> {
-    PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    SCOPED_PROJECT_FILE.with(|file| file.borrow().clone())
+        .unwrap_or_else(|| PROJECT_FILE.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
 /// The file of a project's own media `source` on this computer. A project's media live with it: an imported file is

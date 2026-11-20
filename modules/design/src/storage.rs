@@ -165,25 +165,23 @@ pub fn prepare_design(design: &mut Design) {
 }
 
 pub fn load_settings() -> Result<Settings, String> {
+    if let Some(settings) =
+        fullapp_kit::storage::read_preferences("design").map_err(|error| error.to_string())?
+    {
+        return Ok(settings);
+    }
     let path = app_dir().join("settings.json");
     match fs::read(&path) {
-        Ok(bytes) => match serde_json::from_slice(&bytes) {
-            Ok(settings) => Ok(settings),
-            Err(err) => {
-                let backup = archive_unreadable(&path, &bytes)?;
-                Err(format!(
-                    "Design settings could not be read ({err}). A copy is at {}.",
-                    backup.display()
-                ))
-            }
-        },
-        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Settings::default()),
-        Err(err) => Err(format!("{}: {err}", path.display())),
+        Ok(bytes) => {
+            serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Settings::default()),
+        Err(error) => Err(format!("{}: {error}", path.display())),
     }
 }
 
 pub fn save_settings(settings: &Settings) -> Result<(), String> {
-    write_json(&app_dir().join("settings.json"), settings)
+    fullapp_kit::storage::write_preferences("design", settings).map_err(|error| error.to_string())
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {

@@ -244,16 +244,18 @@ fn fetch(family: &str) -> Result<Vec<(u16, Vec<u8>)>, String> {
     Ok(files)
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(20))).build().into()
+
+fn get(url: &str) -> Result<fullapp_kit::http::Response, String> {
+    fullapp_kit::http::client().map_err(|error| error.to_string())?
+        .get(url).timeout(std::time::Duration::from_secs(20)).send()
+        .and_then(|response| response.error_for_status())
+        .map_err(|error| error.without_url().to_string())
 }
 
 fn get_text(url: &str) -> Result<String, String> {
-    let mut resp = agent().get(url).call().map_err(|e| e.to_string())?;
-    resp.body_mut().read_to_string().map_err(|e| e.to_string())
+    get(url)?.text().map_err(|error| error.without_url().to_string())
 }
 
 fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
-    let mut resp = agent().get(url).call().map_err(|e| e.to_string())?;
-    resp.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())
+    fullapp_kit::http::read_limited(get(url)?, 8 * 1024 * 1024).map_err(|error| error.to_string())
 }

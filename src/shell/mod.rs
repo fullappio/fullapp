@@ -1,7 +1,6 @@
 //! Project module registry and lifecycle. Build borrows the existing editor.
 
 mod chrome;
-mod placeholder;
 
 pub(crate) use chrome::{title_bar, toolbar_row};
 use egui::{Color32, Key};
@@ -45,11 +44,11 @@ const REGISTRY: [Registration; 3] = [
     },
     Registration {
         info: &DESIGN,
-        factory: Some(|| Box::new(placeholder::Empty::new(&DESIGN))),
+        factory: Some(fullapp_design::module),
     },
     Registration {
         info: &SCREEN,
-        factory: Some(|| Box::new(placeholder::Empty::new(&SCREEN))),
+        factory: Some(fullapp_screens::module),
     },
 ];
 
@@ -94,7 +93,11 @@ impl Modules {
     }
 
     pub(crate) fn tick(&mut self, ctx: &egui::Context, shell: &mut Shell) {
-        for module in self.slots.iter_mut().filter_map(|slot| slot.instance.as_mut()) {
+        for module in self
+            .slots
+            .iter_mut()
+            .filter_map(|slot| slot.instance.as_mut())
+        {
             module.tick(ctx, shell);
         }
     }
@@ -132,6 +135,20 @@ impl Modules {
         instance
             .receive(message, shell)
             .map_err(|error| format!("{label}: {error}"))
+    }
+
+    pub(crate) fn preferences(
+        &mut self,
+        id: ModuleId,
+        path: Option<&Path>,
+        ui: &mut egui::Ui,
+        shell: &mut Shell,
+    ) -> ModuleResult {
+        let slot = self.load(id, path)?;
+        if let Some(module) = &mut slot.instance {
+            module.preferences(ui, shell);
+        }
+        Ok(())
     }
 
     pub(crate) fn dirty(&self) -> bool {

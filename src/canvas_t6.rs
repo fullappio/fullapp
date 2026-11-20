@@ -12,7 +12,6 @@
 #[cfg(test)]
 pub(crate) mod tests {
     use crate::model::{Align9, ColorRef, CrossAxis, Kind, MainAxis, Node, Project, SizeMode, TextAlignment, TextOverflowMode};
-    use egui::{pos2, vec2, Rect};
     use image::{Rgba, RgbaImage};
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
@@ -1296,52 +1295,9 @@ pub(crate) mod tests {
     /// the status bar, with the safe area when `safe_area`, rasterized at `dpr` (the page bench, golden/pages/, draws
     /// its pages on phones with their safe area).
     pub(crate) fn render_on(project: &Project, page: &crate::model::Page, device: &crate::screen::Device, size: [f32; 2], safe_area: bool, dpr: f32) -> RgbaImage {
-        use crate::screen::{ScreenArgs, ScreenChrome};
-        let ctx = egui::Context::default();
-        crate::setup_style(&ctx);
-        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(size[0], size[1]));
-        let mut rt = crate::canvas::editor_runtime(project);
-        rt.text_scale = Some(1.0);
-        let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
-        let mut last = None;
-        // Fonts set in one pass apply from the next.
-        for _ in 0..3 {
-            let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
-            input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(dpr);
-            let out = ctx.run(input, |ctx| {
-                let painter = ctx.layer_painter(egui::LayerId::background());
-                crate::screen::draw_screen(&painter, screen, &ScreenArgs {
-                    chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area }),
-                    project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
-                    s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device,
-                });
-            });
-            for (id, delta) in &out.textures_delta.set {
-                let egui::ImageData::Color(src) = &delta.image;
-                match delta.pos {
-                    Some([x, y]) => {
-                        let dst = textures.get_mut(id).expect("texture updated before it was set");
-                        for row in 0..src.size[1] {
-                            let start = (y + row) * dst.size[0] + x;
-                            dst.pixels[start..start + src.size[0]].copy_from_slice(&src.pixels[row * src.size[0]..(row + 1) * src.size[0]]);
-                        }
-                    }
-                    None => { textures.insert(*id, (**src).clone()); }
-                }
-            }
-            last = Some(out);
-        }
-        let out = last.unwrap();
-        assert_eq!(out.pixels_per_point, dpr);
-        let mut jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
-        // Meshes come in points; the rasterizer works in pixels.
-        for job in &mut jobs {
-            job.clip_rect = Rect::from_min_max(job.clip_rect.min * dpr, job.clip_rect.max * dpr);
-            if let egui::epaint::Primitive::Mesh(mesh) = &mut job.primitive {
-                for v in &mut mesh.vertices { v.pos = pos2(v.pos.x * dpr, v.pos.y * dpr); }
-            }
-        }
-        crate::audit::rasterize(&jobs, &textures, (size[0] * dpr).round() as u32, (size[1] * dpr).round() as u32).expect("rasterize")
+        crate::page_capture::render(project, page, &crate::page_capture::Capture {
+            device, size, scale: dpr, safe_area, dark: false,
+        }).expect("rasterize the reference page")
     }
 
     // ------------------------------------------------------------------ comparison

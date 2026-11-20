@@ -554,3 +554,27 @@ pub fn default_theme() -> Theme {
 pub fn spacing_token(v: f32) -> Option<&'static str> {
     SPACING.iter().find(|(_, x)| (*x - v).abs() < 0.01).map(|(k, _)| *k)
 }
+
+/// Apply Build's compatible colour tokens and type styles to this Design theme.
+pub fn apply_build_theme(theme: &Theme, source: fullapp_kit::SharedTheme) -> Theme {
+    let mut theme = theme.clone();
+    theme.font_primary = source.body_font;
+    theme.font_secondary = source.heading_font;
+    let hex = |[r, g, b, a]: [u8; 4]| format!("#{r:02X}{g:02X}{b:02X}{a:02X}");
+    for colour in source.colors {
+        theme.set_color(&colour.name, false, hex(colour.light));
+        theme.set_color(&colour.name, true, hex(colour.dark));
+    }
+    for style in source.text_styles {
+        let mut value = theme.text_style(&style.name);
+        value.size = style.size / theme.text_scale.max(0.5);
+        value.weight = if style.bold { 600 } else { 400 };
+        value.font = if style.heading_font { FontRole::Secondary } else { FontRole::Primary };
+        if let Some((_, existing)) = theme.text_styles.iter_mut().find(|(name, _)| *name == style.name) {
+            *existing = value;
+        } else {
+            theme.text_styles.push((style.name, value));
+        }
+    }
+    theme
+}

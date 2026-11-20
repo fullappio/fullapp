@@ -303,13 +303,16 @@ fn run(engine: &Engine, req: &Request, context: &str, comps: &[Component], slot:
                 "system": system,
                 "messages": [{"role": "user", "content": content}],
             });
-            let mut resp = ureq::post("https://api.anthropic.com/v1/messages")
+
+            let client = fullapp_kit::http::client().map_err(|error| error.to_string())?;
+            let response = client.post("https://api.anthropic.com/v1/messages")
                 .header("x-api-key", key.trim())
                 .header("anthropic-version", "2023-06-01")
-                .header("content-type", "application/json")
-                .send_json(&body)
-                .map_err(|e| format!("AI request failed: {e}"))?;
-            let v: serde_json::Value = resp.body_mut().read_json().map_err(|e| format!("AI reply unreadable: {e}"))?;
+                .json(&body)
+                .send()
+                .and_then(|response| response.error_for_status())
+                .map_err(|error| format!("AI request failed: {}", error.without_url()))?;
+            let v: serde_json::Value = response.json().map_err(|error| format!("AI reply unreadable: {}", error.without_url()))?;
             v["content"]
                 .as_array()
                 .and_then(|a| a.iter().find_map(|c| c["text"].as_str()))

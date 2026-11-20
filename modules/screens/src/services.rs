@@ -1,20 +1,8 @@
 use crate::{model::*, storage};
 use anyhow::{Context, Result, bail, ensure};
+use fullapp_kit::http::{Response, client};
 use serde_json::{Value, json};
-use std::{io::Cursor, sync::OnceLock, time::Duration};
-
-fn client() -> Result<reqwest::blocking::Client> {
-    static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
-    if let Some(client) = CLIENT.get() {
-        return Ok(client.clone());
-    }
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(120))
-        .connect_timeout(Duration::from_secs(15))
-        .user_agent(concat!("AppScreen/", env!("CARGO_PKG_VERSION")))
-        .build()?;
-    Ok(CLIENT.get_or_init(|| client).clone())
-}
+use std::io::Cursor;
 
 fn embedded_image(src: &str) -> Result<(&str, &str)> {
     let (prefix, data) = src.split_once(',').context("Invalid AI image")?;
@@ -26,7 +14,7 @@ fn embedded_image(src: &str) -> Result<(&str, &str)> {
     Ok((mime, data))
 }
 
-fn response_json(response: reqwest::blocking::Response) -> Result<Value> {
+fn response_json(response: Response) -> Result<Value> {
     let status = response.status();
     let body: Value = response
         .json()

@@ -16,14 +16,13 @@ fullapp-kit = { path = "../kit" }
 glam = "0.30"
 gltf = "1.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 resvg = "0.45"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
 uuid = { version = "1", features = ["v4", "serde"] }
-rfd = "0.16"
+rfd.workspace = true
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

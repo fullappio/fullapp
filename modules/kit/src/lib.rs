@@ -1,5 +1,6 @@
 //! The interface between a FullApp module and its host.
 
+pub mod http;
 pub mod render;
 pub mod storage;
 
@@ -54,6 +55,11 @@ pub enum ModuleMessage {
     /// Ask another module to open a document at the given path.
     OpenFile(PathBuf),
     Screenshot(Screenshot),
+    ImportDesign {
+        document: String,
+        frame: u64,
+    },
+    ApplyTheme(SharedTheme),
 }
 
 #[derive(Debug)]
@@ -65,8 +71,33 @@ pub struct Screenshot {
 }
 
 #[derive(Debug)]
+pub struct SharedTheme {
+    pub body_font: String,
+    pub heading_font: String,
+    pub colors: Vec<SharedColor>,
+    pub text_styles: Vec<SharedTextStyle>,
+}
+
+#[derive(Debug)]
+pub struct SharedColor {
+    pub name: String,
+    pub light: [u8; 4],
+    pub dark: [u8; 4],
+}
+
+#[derive(Debug)]
+pub struct SharedTextStyle {
+    pub name: String,
+    pub size: f32,
+    pub bold: bool,
+    pub heading_font: bool,
+}
+
+#[derive(Debug)]
 pub enum Request {
     Activate(ModuleId),
+    Preferences(ModuleId),
+    ToggleAppearance,
     Dashboard,
     Undo,
     Redo,
@@ -114,6 +145,8 @@ pub trait Module {
     }
 
     fn toolbar(&mut self, _ui: &mut egui::Ui, _shell: &mut Shell) {}
+
+    fn preferences(&mut self, _ui: &mut egui::Ui, _shell: &mut Shell) {}
 
     /// Handle background work even while a different studio is visible.
     fn tick(&mut self, _ctx: &egui::Context, _shell: &mut Shell) {}

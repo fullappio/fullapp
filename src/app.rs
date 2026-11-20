@@ -223,6 +223,7 @@ pub struct ProjectEntry {
 pub struct FlowApp {
     pub view: View,
     pub(crate) modules: crate::shell::Modules,
+    pub(crate) agent_preferences: Option<ModuleId>,
     pub projects: Vec<ProjectEntry>,
     /// Saved projects that couldn't be read, with why: shown on the dashboard instead of vanishing.
     pub unreadable_projects: Vec<(PathBuf, String)>,
@@ -250,6 +251,8 @@ pub struct FlowApp {
     pub canvas_settings: crate::canvas::CanvasSettings,
     pub canvas_keyboard: bool,
     pub canvas_capture: Option<(PathBuf, egui::Rect, f32)>,
+    page_capture: crate::page_capture::State,
+    design_import_warnings: Vec<String>,
     pub undo: Vec<Project>,
     pub redo: Vec<Project>,
     pending: Option<Project>,
@@ -395,6 +398,9 @@ impl FlowApp {
     }
 
     pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
+        if screenshot.is_none() {
+            fullapp_kit::storage::configure_preferences(crate::brand::data_dir().join("studio-preferences.json"));
+        }
         let mut app = Self::new_with_context(&cc.egui_ctx, screenshot, start_preview);
         if app.screenshot.is_none() {
             if let Some(storage) = cc.storage {
@@ -424,6 +430,7 @@ impl FlowApp {
         let mut app = FlowApp {
             view: View::Dashboard,
             modules: Default::default(),
+            agent_preferences: None,
             projects: vec![],
             unreadable_projects: vec![],
             project: Project::blank("My App"),
@@ -445,6 +452,8 @@ impl FlowApp {
             canvas_settings: Default::default(),
             canvas_keyboard: false,
             canvas_capture: None,
+            page_capture: Default::default(),
+            design_import_warnings: Vec::new(),
             undo: vec![],
             redo: vec![],
             pending: None,
@@ -1885,6 +1894,22 @@ impl FlowApp {
             if ui.button("⬇  Download code…").clicked() {
                 self.download_code();
             }
+            if ui.add_enabled(self.page().is_some() && !self.page_capture.busy(), egui::Button::new("Send page to Screen…")).clicked() {
+                self.page_capture.open(
+                    self.current_device(), self.landscape, self.canvas_safe_area, self.canvas_dark,
+                    crate::localization::shown_language(&self.project),
+                );
+                ui.close();
+            }
+            if ui.button("Send theme to Design").clicked() {
+                let (theme, warnings) = crate::design_import::theme_for_design(&self.project.theme);
+                shell.request(Request::Send {
+                    to: ModuleId::Design,
+                    message: fullapp_kit::ModuleMessage::ApplyTheme(theme),
+                });
+                self.design_import_warnings = warnings;
+                ui.close();
+            }
             // round13/home/project-menu.png: "Light Mode  ⌘⇧D" ("Dark Mode" while light).
             if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
                 self.dashboard.light = !self.dashboard.light;
@@ -2417,9 +2442,43 @@ impl Module for Build<'_> {
     fn dirty(&self) -> bool { self.0.dirty_at.is_some() }
     fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult { self.0.write_project() }
 
+    fn receive(&mut self, message: fullapp_kit::ModuleMessage, shell: &mut Shell) -> ModuleResult {
+        let fullapp_kit::ModuleMessage::ImportDesign { document, frame } = message else {
+            return Err("Build expects a Design frame.".into());
+        };
+        let design: fullapp_design::model::Design = serde_json::from_str(&document).map_err(|error| error.to_string())?;
+        let (page, theme, warnings) = crate::design_import::convert(&self.0.project, &design, frame)?;
+        let Some(source) = design.frames.iter().find(|source| source.id == frame) else {
+            return Err("The Design frame no longer exists.".into());
+        };
+        let app = &mut self.0;
+        if let Some(pending) = app.pending.take() { app.undo.push(pending); }
+        app.undo.push(app.project.clone());
+        if app.undo.len() > 200 { app.undo.drain(..app.undo.len() - 200); }
+        app.redo.clear();
+        app.frame_start = None;
+        app.editing = Editing::Page(page.id);
+        app.selected = None;
+        app.project.settings.insert(format!("design.reference_size.{}", page.id), format!("{},{}", source.w, source.h));
+        app.custom_device = Some([source.w, source.h]);
+        app.landscape = false;
+        app.zoom = None;
+        app.project.pages.push(page);
+        app.project.theme = theme;
+        app.revision += 1;
+        app.dirty_at = Some(app.time);
+        app.design_import_warnings = warnings;
+        app.toast("Design added as an editable Build page.");
+        shell.request(Request::Activate(ModuleId::Build));
+        Ok(())
+    }
+
     fn close(&mut self) {
         self.0.preview = None;
         self.0.dart_preview.stop();
+        self.0.page_capture = Default::default();
+        self.0.agent_preferences = None;
+        self.0.design_import_warnings.clear();
     }
 }
 
@@ -2475,6 +2534,16 @@ impl FlowApp {
                     }
                     result
                 }
+                Request::Preferences(id) => {
+                    self.agent_preferences = Some(id);
+                    ctx.request_repaint();
+                    Ok(())
+                }
+                Request::ToggleAppearance => {
+                    self.dashboard.light = !self.dashboard.light;
+                    ctx.request_repaint();
+                    Ok(())
+                }
                 Request::Dashboard => {
                     if self.close_project(true) {
                         if !self.no_save {
@@ -2502,7 +2571,18 @@ impl FlowApp {
                 }
                 Request::Save => self.flush_project(true),
                 Request::Send { to: ModuleId::Build, message } => Build(self).receive(message, shell),
-                Request::Send { to, message } => self.modules.receive(to, message, path, shell),
+                Request::Send { to, message } => {
+                    let notice = match &message {
+                        fullapp_kit::ModuleMessage::Screenshot(_) if to == ModuleId::Screen => Some("Screenshot added to Screen."),
+                        fullapp_kit::ModuleMessage::ApplyTheme(_) if to == ModuleId::Design => Some("Theme shared with Design."),
+                        _ => None,
+                    };
+                    let result = self.modules.receive(to, message, path, shell);
+                    if let (Ok(()), Some(notice)) = (&result, notice) {
+                        self.toast(notice);
+                    }
+                    result
+                }
             };
             if let Err(error) = result {
                 self.toast(error);
@@ -2542,7 +2622,8 @@ impl FlowApp {
         match self.view {
             View::Dashboard => crate::dialogs::dashboard(self, ctx),
             View::Editor => {
-                crate::shell::title_bar(ctx, |ui| {
+                let module_light = self.dashboard.light && self.modules.active() != ModuleId::Build;
+                crate::shell::title_bar(ctx, module_light, |ui| {
                     let mut bounds = ui.max_rect();
                     if self.modules.active() == ModuleId::Build {
                         let mut right = crate::shell::toolbar_row(ui, bounds, true, "build_tools");
@@ -2571,7 +2652,17 @@ impl FlowApp {
             crate::canvas::finish_capture(self, ctx);
         }
         crate::home_ai_progress::show(self, ctx);
+        self.draw_agent_preferences(ctx, &mut shell);
         self.track_changes(ctx);
+        if let Some(result) = self.page_capture.result() {
+            match result {
+                Ok(capture) => shell.request(Request::Send {
+                    to: ModuleId::Screen,
+                    message: fullapp_kit::ModuleMessage::Screenshot(capture),
+                }),
+                Err(error) => self.toast(error),
+            }
+        }
         self.dispatch_shell(ctx, &mut shell);
         self.toasts_ui(ctx);
         crate::localrun::tick(self, ctx);
@@ -2589,6 +2680,35 @@ impl FlowApp {
                 ctx.request_repaint();
             }
         }
+    }
+
+    fn draw_agent_preferences(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        let Some(mut studio) = self.agent_preferences else { return };
+        let response = egui::Modal::new(egui::Id::new("fullapp-agent-preferences")).show(ctx, |ui| {
+            ui.set_width(520.0);
+            ui.heading("Agents and API keys");
+            ui.horizontal(|ui| {
+                for (tab, label) in [(ModuleId::Build, "Build"), (ModuleId::Design, "Design"), (ModuleId::Screen, "Screen")] {
+                    ui.selectable_value(&mut studio, tab, label);
+                }
+            });
+            ui.separator();
+            egui::ScrollArea::vertical().id_salt(studio as u8)
+                .max_height((ctx.content_rect().height() - 190.0).max(250.0))
+                .show(ui, |ui| {
+                    if studio == ModuleId::Build {
+                        crate::ai_builder::agents_panel(self, ui);
+                    } else {
+                        let path = self.path.as_deref().filter(|_| !self.no_save);
+                        if let Err(error) = self.modules.preferences(studio, path, ui, shell) {
+                            ui.colored_label(RED, error);
+                        }
+                    }
+                });
+            ui.separator();
+            ui.button("Done").clicked()
+        });
+        self.agent_preferences = (!response.inner && !response.should_close()).then_some(studio);
     }
 
     fn draw_build(&mut self, ctx: &egui::Context) {
@@ -2644,6 +2764,22 @@ impl FlowApp {
         crate::versions::window(self, ctx);
         crate::actions::editor(self, ctx);
         crate::localrun::window(self, ctx);
+        if !self.design_import_warnings.is_empty() {
+            let response = egui::Modal::new(egui::Id::new("design-import-warnings")).show(ctx, |ui| {
+                ui.set_width(480.0);
+                ui.heading("Design transfer details");
+                egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                    for warning in &self.design_import_warnings { ui.label(warning); }
+                });
+                ui.button("Done").clicked()
+            });
+            if response.inner || response.should_close() { self.design_import_warnings.clear(); }
+        }
+        let source = match self.editing {
+            Editing::Page(id) => self.project.page(id).map(|page| (&self.project, page)),
+            Editing::Component(_) => None,
+        };
+        self.page_capture.ui(ctx, source, self.path.clone());
     }
 }
 
@@ -2661,7 +2797,7 @@ impl eframe::App for FlowApp {
         self.draw_ui(ctx);
         self.handle_window_close(ctx);
         // One theme preference for the dashboard and the builder ("Light Mode" / "Dark Mode").
-        if self.dashboard.light && self.view != View::Dashboard {
+        if self.dashboard.light && self.view != View::Dashboard && self.modules.active() == ModuleId::Build {
             let keep = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
             crate::light_editor::apply(ctx, keep);
         }

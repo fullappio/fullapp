@@ -25,6 +25,8 @@ path = "src/main.rs"
 eframe = { workspace = true, features = ["default_fonts", "glow", "persistence"] }
 egui.workspace = true
 fullapp-kit = { path = "modules/kit" }
+fullapp-design = { path = "modules/design" }
+fullapp-screens = { path = "modules/screens" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.10.6"

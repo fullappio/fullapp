@@ -88,6 +88,9 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
 
 /// A font downloaded in the background asks this context for a frame when it lands (`text_engine::fonts`).
 fn watch_fonts(ctx: &egui::Context) {
+    if ctx.data(|data| data.get_temp::<bool>(egui::Id::new("offscreen-page-capture"))).unwrap_or(false) {
+        return;
+    }
     static CTX: std::sync::Mutex<Option<egui::Context>> = std::sync::Mutex::new(None);
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| {

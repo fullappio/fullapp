@@ -19,12 +19,19 @@ const DOT_DIR: &str = ".fullapp";
 const CACHE_DIR: &str = "Library/Caches/fullapp";
 const CODE_DIR: &str = "FullApp Projects";
 
+static AUDIT_DATA_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub(crate) fn use_audit_data_dir(directory: PathBuf) {
+    let _ = AUDIT_DATA_DIR.set(directory);
+}
+
 fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
 }
 
 /// The data folder: projects, downloaded Flutter SDKs, the custom code checks.
 pub fn data_dir() -> PathBuf {
+    if let Some(directory) = AUDIT_DATA_DIR.get() { return directory.clone(); }
     if cfg!(target_os = "macos") { home().join(SUPPORT_DIR) } else { home().join(DOT_DIR) }
 }
 
