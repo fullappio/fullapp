@@ -251,7 +251,7 @@ const SUBJECT_FILES: &[(&str, &[&str])] = &[
     ("json.dart", &["list_item", "json_field"]),
     ("languages.dart", &["language_name", "language_flag", "language_names", "language_flags"]),
     ("api.dart", &["api", "api_response"]),
-    ("navigation.dart", &["TransitionInfo", "PageTransitionType"]),
+    ("navigation.dart", &["TransitionInfo", "PageTransitionType", "RouteArguments", "pageRoute"]),
     ("queries.dart", &["backend_query", "query_request_key", "query_path", "query_limit", "clear_query_cache", "clear_query_cache_named", "backend_configurations", "backend_stream", "firestore_query", "supabase_query", "algolia_query", "listen_to_loaded_documents"]),
 ];
 

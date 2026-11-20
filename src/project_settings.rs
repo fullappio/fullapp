@@ -349,6 +349,7 @@ pub fn required_permissions(p: &Project) -> Vec<&'static str> {
     };
     for page in &p.pages {
         visit(&page.on_load);
+        visit(&page.on_dispose);
         page.root.walk(&mut |node| { for flow in &node.flows { visit(&flow.actions); } });
     }
     for component in &p.components {
@@ -1644,6 +1645,9 @@ pub(crate) fn import_shared(p: &mut Project, mut incoming: Project) -> usize {
         let mut on_load = serde_json::to_value(&page.on_load).unwrap_or_default();
         remap_value(&mut on_load, &page_ids, &component_ids);
         if let Ok(actions) = serde_json::from_value(on_load) { page.on_load = actions; }
+        let mut on_dispose = serde_json::to_value(&page.on_dispose).unwrap_or_default();
+        remap_value(&mut on_dispose, &page_ids, &component_ids);
+        if let Ok(actions) = serde_json::from_value(on_dispose) { page.on_dispose = actions; }
         p.pages.push(page);
     }
     for mut component in std::mem::take(&mut incoming.components) {

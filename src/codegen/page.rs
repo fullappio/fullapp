@@ -56,7 +56,7 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str("\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     t.push_str(&crate::action_exports::page_imports(project));
     // requiredImports 0x112d8ec: the files declaring the custom classes the actions use.
-    let mut used: Vec<Action> = page.on_load.clone();
+    let mut used: Vec<Action> = page.on_load.iter().chain(&page.on_dispose).cloned().collect();
     page.root.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
     for import in crate::custom_classes::imports(project, &[&used]) {
         t.push_str(&format!("{import}\n"));
@@ -84,7 +84,18 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     }).collect::<String>();
     t.push_str(&format!("class {class} extends StatefulWidget {{\n  const {class}({{super.key{parameter_args}}});\n{parameter_fields}\n\n  static String routeName = '{}';\n  static String routePath = '{}';\n\n  @override\n  State<{class}> createState() => _{class}State();\n}}\n\n", pascal(&page.name), page.route));
     t.push_str(&format!("class _{class}State extends State<{class}> {{\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n"));
-    t.push_str(&crate::variable_sources::widget_fields(&page.root, project));
+    let mut fields = crate::variable_sources::widget_fields(&page.root, project);
+    // On Dispose (FlutterFlow's ON_DISPOSE): its actions start as the page closes, before its own things are let go,
+    // as FlutterFlow writes them (`() async { … }();`). The page's context is leaving the tree: the app state is the
+    // instance's (`AppState.instance`), not the context's.
+    if !page.on_dispose.is_empty() {
+        let mut dg = Gen { page: Some(page.id), ..Gen::new(project) };
+        dg.actions(3, &page.on_dispose);
+        let read = format!("final {} = context.read<{}>();", super::state_access::STATE_LOCAL, n.app_state);
+        let code = dg.out.replace(&read, &format!("final {} = {}.instance;", super::state_access::STATE_LOCAL, n.app_state));
+        fields = fields.replacen("    super.dispose();\n", &format!("    () async {{\n{code}    }}();\n    super.dispose();\n"), 1);
+    }
+    t.push_str(&fields);
     for v in &page.state {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
         let init = if v.is_list { list_literal(v.ty, &v.default) } else { literal(v.ty, &v.default) };
@@ -237,7 +248,19 @@ fn component_file_written(project: &Project, c: &Component, rules: bool) -> Code
     );
     // The imports the widgets need, around Material's (crate::widgets::support).
     let (before, after) = crate::widgets::support::component_imports(n, &c.root, &g.imports.borrow());
-    let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}import 'package:flutter/material.dart';\n{after}"), 1);
+    // The pages its actions open and the components they show (a bottom sheet, a dialog).
+    let (mut pages, mut shown) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    c.root.walk(&mut |node| for f in &node.flows {
+        crate::actions::walk(&f.actions, &mut |a| match a {
+            Action::Do(call) if call.kind == "navigate_to" => { pages.insert(call.get("page").parse::<u64>().unwrap_or(0)); }
+            Action::Do(call) if matches!(call.kind.as_str(), "bottom_sheet" | "custom_dialog") => { shown.insert(call.get("component").parse::<u64>().unwrap_or(0)); }
+            Action::NavigateTo { page } => { pages.insert(*page); }
+            _ => {}
+        });
+    });
+    let mut others: String = project.pages.iter().filter(|p| pages.contains(&p.id)).map(|p| format!("import '/{}';\n", n.page_path(&p.name))).collect();
+    others.extend(project.components.iter().filter(|o| o.id != c.id && shown.contains(&o.id)).map(|o| crate::widgets::component_ref::import(n, o)));
+    let text = text.replacen("import 'package:flutter/material.dart';\n", &format!("{before}{others}import 'package:flutter/material.dart';\n{after}"), 1);
     let marker = format!("class _{class}State extends State<{class}> {{\n");
     let replacement = format!("{marker}{}  @override\n  void initState() {{ super.initState(); {}.addListener(_variableChanged); for (final node in _focus.values) {{ node.addListener(_variableChanged); }} }}\n", crate::variable_sources::widget_fields(&c.root, project), n.variable_services);
     let mut text = text.replace(&marker, &replacement);

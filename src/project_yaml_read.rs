@@ -188,7 +188,7 @@ impl Reader<'_> {
         if !inspector.is_empty() { n.insert("inspector".into(), Value::Object(inspector)); }
         if let Some(a) = file.get("animations") { n.insert("animations".into(), a.clone()); }
         let flows: Vec<Value> = chains(self.files, &format!("{dir}/id-{full}")).into_iter().filter_map(|(trigger, actions, _)| {
-            let t = Trigger::ALL.into_iter().find(|t| crate::project_yaml::trigger_name(*t) == trigger)?;
+            let t = Trigger::ALL.into_iter().chain(Trigger::callbacks(16)).find(|t| crate::project_yaml::trigger_name(*t) == trigger)?;
             Some(serde_json::to_value(ActionFlow { trigger: t, actions }).unwrap_or_default())
         }).collect();
         if !flows.is_empty() { n.insert("flows".into(), Value::Array(flows)); }
@@ -289,8 +289,10 @@ pub fn read(files: &BTreeMap<String, String>) -> Result<Project, String> {
         page["params"] = serde_json::to_value(v.get("params").and_then(Value::as_array).map(|a| a.iter().map(variable).collect::<Vec<_>>()).unwrap_or_default()).unwrap_or_default();
         page["state"] = serde_json::to_value(v.get("stateFields").and_then(Value::as_array).map(|a| a.iter().map(variable).collect::<Vec<_>>()).unwrap_or_default()).unwrap_or_default();
         let base = format!("page/id-{scaffold}");
-        let on_load = chains(files, &format!("{base}/page-widget-tree-outline/node/id-{scaffold}")).into_iter().find(|c| c.0 == "ON_PAGE_LOAD").map(|c| c.1).unwrap_or_default();
-        page["on_load"] = serde_json::to_value(on_load).unwrap_or_default();
+        let page_chains = chains(files, &format!("{base}/page-widget-tree-outline/node/id-{scaffold}"));
+        let chain = |trigger: &str| page_chains.iter().find(|c| c.0 == trigger).map(|c| c.1.clone()).unwrap_or_default();
+        page["on_load"] = serde_json::to_value(chain("ON_PAGE_LOAD")).unwrap_or_default();
+        page["on_dispose"] = serde_json::to_value(chain("ON_DISPOSE")).unwrap_or_default();
         page["root"] = serde_json::to_value(reader.root(&base, "page-widget-tree-outline")?).unwrap_or_default();
         pages.push(page);
     }

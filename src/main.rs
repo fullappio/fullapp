@@ -57,6 +57,7 @@ mod gen_cache;
 mod widget_templates;
 mod marketplace;
 mod ff_import;
+mod ff_import_actions;
 mod panel_dump;
 mod custom_classes;
 mod document_names;
@@ -356,7 +357,8 @@ fn main() -> eframe::Result<()> {
         match ff_import::read_archive(archive).and_then(|f| ff_import::project_from_at(&f, Some(archive))) {
             Ok((project, r)) => {
                 if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
-                println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped);
+                println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out, {} values unread)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped, r.action_values_unread);
+                for note in &r.action_notes { println!("  actions: {note}"); }
                 if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
                 for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
             }
@@ -377,6 +379,8 @@ fn main() -> eframe::Result<()> {
                         println!("{}: {} — {} pages, {} components, {} widgets, {} values shown as [name], {} actions ({} left out){}", path.display(), r.app_name, r.pages, r.components, r.widgets, r.placeholders, r.actions, r.actions_skipped,
                             if save { format!(", {added} templates added") } else { String::new() });
                         if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                        if r.action_values_unread > 0 { println!("  {} action values unread", r.action_values_unread); }
+                        for note in &r.action_notes { println!("  actions: {note}"); }
                         for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
                     }
                     Err(e) => { eprintln!("{}: {e}", path.display()); std::process::exit(1); }

@@ -44,6 +44,9 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
         for (text, field) in action_texts(&page.on_load) {
             add(&text, format!("{} / On Load / {field}", page.name));
         }
+        for (text, field) in action_texts(&page.on_dispose) {
+            add(&text, format!("{} / On Dispose / {field}", page.name));
+        }
     }
     let mut visit = |root: &Node, name: &str| {
         root.walk(&mut |node| {
@@ -196,6 +199,7 @@ pub fn undefined_variables(p: &Project, source: &SourceText) -> Vec<String> {
         };
         let root = if let Some(page) = p.pages.iter().find(|pg| location.starts_with(&format!("{} /", pg.name))) {
             add_outputs(&page.on_load);
+            add_outputs(&page.on_dispose);
             Some((&page.root, Some(page)))
         } else {
             p.components.iter().find(|c| location.starts_with(&format!("Component {} /", c.name))).map(|c| (&c.root, None))

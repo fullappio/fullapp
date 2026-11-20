@@ -73,6 +73,30 @@ impl Binding {
 }
 pub type Bindings = BTreeMap<String, Binding>;
 
+/// A setting of an action set from a variable source, as the action keeps it: `{{var:<binding>}}`, the whole value (an
+/// app state field, a parameter, the authenticated user, a code expression over them…). Its Dart is the binding's
+/// (`variable_sources::dart`), written where a value `{{name}}` is (`custom::value_dart`). FlutterFlow's actions set
+/// their values so (an import: `ff_import_actions`).
+pub fn bound_value(b: &Binding) -> String {
+    format!("{{{{var:{}}}}}", serde_json::to_string(b).unwrap_or_default())
+}
+
+/// How an action shows a value: a value set from a variable source as `[App State › credits]` (a code expression as
+/// its code), anything else as it is.
+pub fn shown_value(value: &str) -> String {
+    let Some(b) = bound(value) else { return value.to_string() };
+    if matches!(b.source, Source::CustomExpression | Source::InlineFunction) {
+        if let Some(code) = b.args.get("expression") { return format!("[{}]", code.value); }
+    }
+    let field = b.args.get("field").map(|f| format!(" › {}", f.value)).unwrap_or_default();
+    format!("[{} › {}{field}]", b.source.label(), b.name)
+}
+
+/// The binding of a value set from a variable source (`bound_value`), None for a typed value or `{{name}}`.
+pub fn bound(value: &str) -> Option<Binding> {
+    serde_json::from_str(value.trim().strip_prefix("{{var:")?.strip_suffix("}}")?).ok()
+}
+
 // Original 7.2.41: fixed width at 0x20e3c04 / PP+0x164988,
 // vertical resize at 0x20e85d0. Earlier notes incorrectly called these width limits.
 /// The dialog's title on the original (orig/03-custom-code, orig/06-animations/18).

@@ -63,14 +63,23 @@ impl Gen<'_> {
                     self.uses_state.set(true);
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
-                    let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { state_value(self.project, ty, value) };
+                    let list = self.project.app_state.iter().any(|x| &x.name == variable && x.is_list);
+                    let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) }
+                        // A list set to a typed value: that list (an empty one for none), not a text.
+                        else if list && crate::bindings::bound(value).is_none() && !value.trim().starts_with("{{") { list_literal(ty, value) }
+                        else { state_value(self.project, ty, value) };
                     let (target, value) = (app_state_target(&v), app_state_value(&v));
                     let stmt = match op {
                         StateOp::Set => format!("{target} = {lit};"),
                         StateOp::Toggle => format!("{target} = !{value};"),
                         StateOp::Increment => format!("{target} = {value} + {lit};"),
                         StateOp::Decrement => format!("{target} = {value} - {lit};"),
-                        StateOp::Clear => format!("{target} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
+                        StateOp::Clear => {
+                            let var = self.project.app_state.iter().find(|x| &x.name == variable);
+                            let default = var.map(|x| x.default.clone()).unwrap_or_default();
+                            // A list goes back to its default list.
+                            format!("{target} = {};", if var.is_some_and(|x| x.is_list) { list_literal(ty, &default) } else { literal(ty, &default) })
+                        }
                         // The arm above.
                         _ => unreachable!("list operations are written by list_update_dart"),
                     };

@@ -630,7 +630,7 @@ fn chain_files(files: &mut Vec<(String, Value)>, node_dir: &str, seed_id: u64, t
     files.push((format!("{node_dir}/trigger_actions/id-{trigger}.yaml"), file));
 }
 
-fn tree_files(files: &mut Vec<(String, Value)>, base: &str, scaffold: &str, root: &Node, scaffold_props: Value, on_load: &[crate::model::Action], owner: u64) {
+fn tree_files(files: &mut Vec<(String, Value)>, base: &str, scaffold: &str, root: &Node, scaffold_props: Value, (on_load, on_dispose): (&[crate::model::Action], &[crate::model::Action]), owner: u64) {
     let mut tree = format!("node:\n  key: {scaffold}\n  body:\n    key: {}_{}\n", type_name(root), key(root.id));
     if !root.children.is_empty() {
         tree.push_str("    children:\n");
@@ -642,6 +642,7 @@ fn tree_files(files: &mut Vec<(String, Value)>, base: &str, scaffold: &str, root
     if scaffold_props.as_object().is_some_and(|o| !o.is_empty()) { scaffold_file["props"] = scaffold_props; }
     files.push((format!("{base}/{outline_name}/node/id-{scaffold}.yaml"), scaffold_file));
     if !on_load.is_empty() { chain_files(files, &format!("{base}/{outline_name}/node/id-{scaffold}"), owner, "ON_PAGE_LOAD", on_load, 0); }
+    if !on_dispose.is_empty() { chain_files(files, &format!("{base}/{outline_name}/node/id-{scaffold}"), owner, "ON_DISPOSE", on_dispose, 1); }
     let mut stack = vec![root];
     while let Some(n) = stack.pop() {
         let dir = format!("{base}/{outline_name}/node/id-{}_{}", type_name(n), key(n.id));
@@ -795,7 +796,7 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
     for (i, page) in project.pages.iter().enumerate() {
         let scaffold = format!("Scaffold_{}", key(page.id));
         files.push((format!("page/id-{scaffold}.yaml"), indexed(page_json(page), i)));
-        tree_files(&mut files, &format!("page/id-{scaffold}"), &scaffold, &page.root, scaffold_props(page), &page.on_load, page.id);
+        tree_files(&mut files, &format!("page/id-{scaffold}"), &scaffold, &page.root, scaffold_props(page), (&page.on_load, &page.on_dispose), page.id);
     }
     for (i, component) in project.components.iter().enumerate() {
         let Component { name, root, id } = component;
@@ -804,7 +805,7 @@ pub fn json_files(project: &Project) -> Vec<(String, Value)> {
         let mut v = json!({ "name": name, "node": { "key": container } });
         if !params.is_empty() { v["params"] = Value::Array(params); }
         files.push((format!("component/id-{container}.yaml"), indexed(v, i)));
-        tree_files(&mut files, &format!("component/id-{container}"), &container, root, json!({}), &[], *id);
+        tree_files(&mut files, &format!("component/id-{container}"), &container, root, json!({}), (&[], &[]), *id);
     }
     files
 }

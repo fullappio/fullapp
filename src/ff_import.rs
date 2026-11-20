@@ -30,6 +30,10 @@ pub struct Report {
     /// the rebuild doesn't model faithfully yet).
     pub actions: usize,
     pub actions_skipped: usize,
+    /// Values of actions the reader couldn't express (left empty), and what was left out or unread, where
+    /// (`ff_import_actions::Outcome`).
+    pub action_values_unread: usize,
+    pub action_notes: Vec<String>,
     /// The custom code files rewritten with the standard names (codegen::custom_rewrite), with their changes; the
     /// project keeps them too (`Project::code_rewrites`, shown when it is opened, with Undo).
     pub code_rewrites: Vec<(String, Vec<String>)>,
@@ -229,7 +233,7 @@ fn cross_axis(s: &str) -> CrossAxis {
     match s { "cross_axis_center" => CrossAxis::Center, "cross_axis_end" => CrossAxis::End, "cross_axis_stretch" => CrossAxis::Stretch, _ => CrossAxis::Start }
 }
 
-fn var_type(scalar: &str) -> VarType {
+pub(crate) fn var_type(scalar: &str) -> VarType {
     match scalar { "Integer" => VarType::Integer, "Double" => VarType::Double, "Boolean" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime, "ImagePath" => VarType::ImagePath, "VideoPath" => VarType::VideoPath, "AudioPath" => VarType::AudioPath, "LatLng" => VarType::LatLng, "JSON" => VarType::Json, "Action" => VarType::Action, "Widget" | "WidgetBuilder" => VarType::ChildWidget, _ => VarType::String }
 }
 
@@ -393,6 +397,8 @@ struct Reader<'a> {
     page_ids: HashMap<String, u64>,
     /// App state fields' names by key (localStateUpdate names them by key).
     state_keys: HashMap<String, String>,
+    /// Each widget's id by its key: its actions are read once the whole project is (`ff_import_actions`).
+    widget_keys: HashMap<String, u64>,
     report: Report,
     /// The project's uploaded files downloaded from FlutterFlow's storage, by their path.
     fetched: HashMap<String, String>,
@@ -802,7 +808,7 @@ impl Reader<'_> {
                     if let Some(value) = value { n.props.custom_args_mut().insert(param, value); }
                 }
             }
-            n.flows = self.flows(dir, &key);
+            self.widget_keys.insert(key.clone(), n.id);
             return Some(n);
         }
         // A component instance.
@@ -835,7 +841,7 @@ impl Reader<'_> {
             n.children = kids.into_iter().filter(|c| c.kind == Kind::PlaceholderWidget).collect();
             // Its own actions (VocoStar's language rows: Set App Language, then userUpdateMe): they were left out with
             // every instance's.
-            n.flows = self.flows(dir, &key);
+            self.widget_keys.insert(key.clone(), n.id);
             return Some(n);
         }
         // A placeholder (a builder's branch) or the app bar (read by the page): what it holds.
@@ -995,78 +1001,9 @@ impl Reader<'_> {
                 });
             }
         }
-        if let Some(key) = text_of(entry, "key") { n.flows = self.flows(dir, &key); }
+        if let Some(key) = text_of(entry, "key") { self.widget_keys.insert(key, n.id); }
         n.animations = animations(&file);
         Some(n)
-    }
-
-    /// A widget's actions (…/id-<key>/trigger_actions/id-<TRIGGER>.yaml, each action in
-    /// action/id-<key>.yaml): the chain of an On Tap, On Double Tap or On Long Press, one action
-    /// then its follow-up. Navigations, Navigate Back, Wait, alert dialogs and set app state
-    /// values come over; other kinds and conditional branches are counted as left out.
-    fn flows(&mut self, dir: &str, key: &str) -> Vec<ActionFlow> {
-        let base = format!("{dir}/id-{key}/trigger_actions/");
-        let chains: Vec<String> = self.files.keys().filter(|p| p.starts_with(&base) && p.ends_with(".yaml") && !p[base.len()..].contains('/')).cloned().collect();
-        let mut flows = vec![];
-        for path in chains {
-            let Some(chain) = yaml(self.files, &path) else { continue };
-            let trigger = match text_of(&chain, "trigger.triggerType").as_deref() {
-                Some("ON_TAP") => Trigger::OnTap,
-                Some("ON_DOUBLE_TAP") => Trigger::OnDoubleTap,
-                Some("ON_LONG_PRESS") => Trigger::OnLongPress,
-                _ => { self.report.actions_skipped += 1; continue; }
-            };
-            let folder = path.trim_end_matches(".yaml").to_string();
-            let mut actions = vec![];
-            let mut step = chain.get("rootAction").cloned();
-            while let Some(s) = step {
-                if s.get("conditionActions").is_some() { self.report.actions_skipped += 1; break; }
-                if let Some(a) = text_of(&s, "action.key") {
-                    match yaml(self.files, &format!("{folder}/action/id-{a}.yaml")).and_then(|v| self.action(&v)) {
-                        Some(action) => { actions.push(action); self.report.actions += 1; }
-                        None => self.report.actions_skipped += 1,
-                    }
-                }
-                step = s.get("followUpAction").cloned();
-            }
-            if !actions.is_empty() { flows.push(ActionFlow { trigger, actions }); }
-        }
-        flows
-    }
-
-    /// One action as the rebuild models it, when it does so faithfully.
-    fn action(&self, v: &Value) -> Option<Action> {
-        if let Some(nav) = v.get("navigate") {
-            if flag(nav, "isNavigateBack") == Some(true) { return Some(Action::NavigateBack); }
-            return text_of(nav, "pageNodeKeyRef.key").and_then(|k| self.page_ids.get(&k)).map(|page| Action::NavigateTo { page: *page });
-        }
-        // « Set App Language » (VocoStar's language page: one per language).
-        if let Some(code) = v.get("setAppLanguage").and_then(|l| text_of(l, "language.language")) {
-            let mut call = crate::actions::new_call(crate::actions::def("set_app_language")?);
-            call.params.insert("language".into(), code);
-            return Some(Action::Do(call));
-        }
-        if let Some(wait) = v.get("waitAction") {
-            return num(wait, "durationMillisValue.inputValue").map(|ms| Action::Wait { millis: ms as u32 });
-        }
-        if let Some(alert) = v.get("alertDialog") {
-            let dialog = alert.get("informDialog").or_else(|| alert.get("confirmDialog"))?;
-            // A translated text: its first language (the project's primary one).
-            let words = |field: &str| text_of(dialog, &format!("{field}.textValue.inputValue"))
-                .or_else(|| text_of(dialog, &format!("{field}.variable.functionCall.values.0.inputValue.serializedValue")))
-                .unwrap_or_default();
-            if alert.get("confirmDialog").is_some() { return None; }
-            return Some(Action::ShowAlertDialog { title: words("title"), message: words("message") });
-        }
-        if let Some(update) = v.get("localStateUpdate") {
-            if text_of(update, "stateVariableType").as_deref() != Some("APP_STATE") { return None; }
-            let Some(Value::Array(updates)) = update.get("updates") else { return None };
-            let [one] = updates.as_slice() else { return None };
-            let name = text_of(one, "fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned())?;
-            let value = text_of(one, "setValue.inputValue.serializedValue")?;
-            return Some(Action::UpdateAppState { variable: name, op: StateOp::Set, value, index: String::new() });
-        }
-        None
     }
 
     /// What every widget may have: padding, expansion, its own alignment (an Align around it)
@@ -1520,7 +1457,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() } };
+        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() } };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
     let referenced = referenced_assets(&files);
@@ -1811,6 +1748,14 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             if !project.constants.iter().any(|v| v.name == name) { project.constants.push(var); }
         }
     }
+    // The actions: every trigger's chain, with its conditions and values, once everything they point at is read
+    // (crate::ff_import_actions).
+    let keys = crate::ff_import_actions::Keys { pages: &reader.page_ids, components: &reader.components, widgets: &reader.widget_keys, state: &reader.state_keys };
+    let actions = crate::ff_import_actions::import(&mut project, &files, &keys);
+    reader.report.actions = actions.actions;
+    reader.report.actions_skipped = actions.left_out;
+    reader.report.action_values_unread = actions.values_unread;
+    reader.report.action_notes = actions.notes;
     icon_fonts(&mut project, &reader.assets);
     text_fonts(&mut project, &reader.assets);
     // FlutterFlow's names in the custom code: the standard ones (PLAN_CODE_PROPRE.md phase 5), said in the report and
@@ -2037,7 +1982,9 @@ mod tests {
         let home = project.pages.iter().find(|p| p.name == "Home").unwrap();
         let other = project.pages.iter().find(|p| p.name == "Other").unwrap();
         let button = &home.root.children[0];
-        assert_eq!(button.flows[0].actions, vec![Action::Wait { millis: 500 }, Action::NavigateTo { page: other.id }]);
+        // Wait, then Navigate To (crate::ff_import_actions).
+        let calls: Vec<(String, String)> = button.flows[0].actions.iter().filter_map(|a| if let Action::Do(c) = a { Some((c.kind.clone(), c.get(if c.kind == "wait" { "millis" } else { "page" }).to_string())) } else { None }).collect();
+        assert_eq!(calls, vec![("wait".to_string(), "500".to_string()), ("navigate_to".to_string(), other.id.to_string())]);
         assert_eq!(report.actions, 2);
         // "[appOnBoard item -> title]", in a list marked for the builder's template-and-copies view.
         let list = &home.root.children[1];
@@ -2216,7 +2163,7 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report::default() };
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), widget_keys: HashMap::new(), report: Report::default() };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));
     }

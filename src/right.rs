@@ -2723,10 +2723,10 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
             ui.label(RichText::new("Select a widget to give it actions.").color(MUTED));
             return;
         };
-        // The page's triggers (orig/04-actions/91): only On Page Load is part of this version.
+        // The page's triggers (orig/04-actions/91): On Page Load and On Dispose are part of this version.
         let pid = pg.id;
-        let triggers = [(Trigger::OnTap, "On Page Load", true), (Trigger::OnDoubleTap, "On Dispose", false), (Trigger::OnLongPress, "On Phone Shake", false), (Trigger::OnChanged, "On Shortcut Press", false)];
-        if crate::actions::define_action_panel(app, ui, FlowTarget::PageLoad(pid), &triggers).is_some() { app.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), Trigger::OnTap)); }
+        let triggers = [(Trigger::OnTap, "On Page Load", true), (crate::actions::PAGE_DISPOSE, "On Dispose", true), (Trigger::OnLongPress, "On Phone Shake", false), (Trigger::OnChanged, "On Shortcut Press", false)];
+        if let Some(t) = crate::actions::define_action_panel(app, ui, FlowTarget::PageLoad(pid), &triggers) { app.flow_editor = Some(FlowEditor::new(FlowTarget::PageLoad(pid), t)); }
         let _ = (&open_card, &project);
     } else {
         let Some(n) = app.selected_node().cloned() else { return };

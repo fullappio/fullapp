@@ -65,7 +65,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         let var_names: Vec<_> = ctx.vars.iter().map(|(n, _)| n.clone()).collect();
         crate::custom::arguments_ui(ui, file, p.custom_args_mut(), "", &var_names);
         for arg in file.parameters.iter().filter(|arg| arg.ty == "Action") {
-            if let Some(trigger) = p.custom_args().get(&arg.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)) {
+            if let Some(trigger) = p.custom_args().get(&arg.name).and_then(|v| Trigger::from_label(v)) {
                 if ui.button(format!("⚡ Edit {} flow", arg.name)).clicked() { ctx.open_flow = Some(trigger); }
             }
         }
@@ -103,12 +103,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         return Some(call.one_line());
     }
     for arg in callbacks {
-        let trigger = p.custom_args().get(&arg.name).and_then(|v| Trigger::ALL.iter().find(|t| t.label() == v));
+        let trigger = p.custom_args().get(&arg.name).and_then(|v| Trigger::from_label(v));
         call = match trigger {
             Some(trigger) => {
+                // The callback takes the arguments the widget's code declares for it (`Function(String position)?
+                // onPositionUpdate`): its flow reads them as action inputs (`{{position}}`).
+                let arguments = callback_arguments(&file.source, &arg.name).join(", ");
                 let lines = g.block(ind + 1, |g, at| {
-                    g.line(at, &format!("{}: () async {{", arg.name));
-                    if let Some(flow) = n.flows.iter().find(|f| f.trigger == *trigger) { g.actions(at + 1, &flow.actions); }
+                    g.line(at, &format!("{}: ({arguments}) async {{", arg.name));
+                    if let Some(flow) = n.flows.iter().find(|f| f.trigger == trigger) { g.actions(at + 1, &flow.actions); }
                     g.line(at, "},");
                 });
                 call.arg_block(lines)
@@ -117,6 +120,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         };
     }
     Some(call)
+}
+
+/// The names of the arguments a custom widget's code gives its callback `name` (`final Future Function(String position,
+/// int total)? onPositionUpdate;` → position, total); none for `Future Function()?` or a declaration it doesn't find.
+pub fn callback_arguments(source: &str, name: &str) -> Vec<String> {
+    let Ok(declaration) = regex::Regex::new(&format!(r"Function\s*\(([^()]*)\)\s*\??\s+{}\s*;", regex::escape(name))) else { return vec![] };
+    let Some(found) = declaration.captures(source) else { return vec![] };
+    found[1].split(',').filter_map(|a| a.trim().trim_start_matches(['{', '[']).trim_end_matches(['}', ']']).split_whitespace().last().map(str::to_string))
+        .filter(|a| !a.is_empty()).collect()
 }
 
 /// Enforce Width and Height (original custom-widget inspector help at 0x41afec0): the first line of the Container
@@ -139,7 +151,7 @@ pub fn callback_triggers(project: &Project, n: &Node) -> Vec<Trigger> {
     if n.kind != Kind::CustomWidget { return vec![]; }
     let Some(file) = crate::custom::find(project, "Widgets", n.props.custom_name()) else { return vec![] };
     file.parameters.iter().filter(|p| p.ty == "Action")
-        .filter_map(|p| n.props.custom_args().get(&p.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)))
+        .filter_map(|p| n.props.custom_args().get(&p.name).and_then(|v| Trigger::from_label(v)))
         .collect()
 }
 

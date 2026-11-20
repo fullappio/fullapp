@@ -1579,7 +1579,16 @@ pub enum Trigger {
     OnScrollDirectionChanged,
     /// A DragTarget's "On Accept": a Draggable dropped on it.
     OnAccept,
+    /// The flow given to an Action parameter of a custom widget or a component instance (FlutterFlow's CALLBACK
+    /// trigger, `trigger.parameterIdentifier`): the parameter is connected to it by its label (« Callback 2 »,
+    /// `custom_args` or `component_arguments`), its arguments are the flow's action inputs (`{{position}}`). Numbered
+    /// from 1, one per parameter of the widget; not a gesture, so not in `ALL`.
+    Callback(u8),
 }
+
+/// The labels of the callback triggers (`Trigger::Callback`), from « Callback 1 ».
+const CALLBACK_LABELS: [&str; 16] = ["Callback 1", "Callback 2", "Callback 3", "Callback 4", "Callback 5", "Callback 6", "Callback 7", "Callback 8",
+    "Callback 9", "Callback 10", "Callback 11", "Callback 12", "Callback 13", "Callback 14", "Callback 15", "Callback 16"];
 
 impl Trigger {
     pub const ALL: [Trigger; 17] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
@@ -1605,7 +1614,19 @@ impl Trigger {
             Trigger::OnScrolledToStart => "On Scrolled To Start",
             Trigger::OnScrollDirectionChanged => "On Scroll Direction Changed",
             Trigger::OnAccept => "On Accept",
+            Trigger::Callback(i) => CALLBACK_LABELS[(i.max(1) as usize - 1).min(CALLBACK_LABELS.len() - 1)],
         }
+    }
+
+    /// The trigger of a label: a gesture's (`ALL`) or a callback's (« Callback 2 »).
+    pub fn from_label(label: &str) -> Option<Trigger> {
+        Trigger::ALL.iter().copied().find(|t| t.label() == label)
+            .or_else(|| CALLBACK_LABELS.iter().position(|l| *l == label).map(|i| Trigger::Callback(i as u8 + 1)))
+    }
+
+    /// The callback triggers a widget with `count` Action parameters offers (« Callback 1 »…).
+    pub fn callbacks(count: usize) -> impl Iterator<Item = Trigger> {
+        (1..=count.min(CALLBACK_LABELS.len())).map(|i| Trigger::Callback(i as u8))
     }
 }
 
@@ -2456,6 +2477,9 @@ pub struct Page {
     pub root: Node,
     #[serde(default)]
     pub on_load: Vec<Action>,
+    /// The actions run when the page is closed (FlutterFlow's On Dispose, ON_DISPOSE): in its State's `dispose()`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub on_dispose: Vec<Action>,
     #[serde(default)]
     pub params: Vec<Variable>,
     /// Page state variables (Update Page State changes them).
@@ -2503,6 +2527,7 @@ impl Page {
             disable_resize_to_avoid_bottom_inset: false,
             root: Node::new(Kind::Column).with(new_page_root),
             on_load: vec![],
+            on_dispose: vec![],
             params: vec![],
             state: vec![],
             drawer: false,

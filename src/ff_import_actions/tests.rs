@@ -1,0 +1,224 @@
+//! Small archives in FlutterFlow's YAML (the shapes of VocoStar's, 2026-11-20): each trigger, chain, condition and
+//! kind of action, the values they read, and the Dart the export writes for them.
+
+use crate::bindings::{bound, Source};
+use crate::model::*;
+use std::collections::BTreeMap;
+
+/// An archive: a page Home (a button, a custom widget instance) and a page Next with a parameter, a component Card
+/// with a parameter, app state `credits`, custom actions and an action block. `extra` adds files.
+fn archive(extra: &[(&str, &str)]) -> BTreeMap<String, String> {
+    let mut files = BTreeMap::new();
+    let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+    put("app-details.yaml", "name: Sample\n");
+    put("languages.yaml", "languages:\n  - language: en\n  - language: fr\nprimaryLanguage:\n  language: en\n");
+    put("app-state.yaml", "fields:\n  - parameter:\n      identifier:\n        name: credits\n        key: st1\n      dataType:\n        scalarType: Integer\n  - parameter:\n      identifier:\n        name: tags\n        key: st2\n      dataType:\n        listType:\n          scalarType: String\n        scalarType: String\n");
+    // Home: a column with a button and a custom widget instance with two callbacks.
+    put("page/id-Scaffold_home.yaml", "name: Home\nclassModel:\n  stateFields:\n    - parameter:\n        identifier:\n          name: busy\n          key: ps1\n        dataType:\n          scalarType: Boolean\n");
+    put("page/id-Scaffold_home/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_home\n  body:\n    key: Column_c1\n    children:\n      - key: Button_b1\n      - key: Container_w1\n");
+    put("page/id-Scaffold_home/page-widget-tree-outline/node/id-Scaffold_home.yaml", "key: Scaffold_home\ntype: Scaffold\n");
+    put("page/id-Scaffold_home/page-widget-tree-outline/node/id-Button_b1.yaml", "key: Button_b1\ntype: Button\nprops:\n  button:\n    text:\n      textValue:\n        inputValue: Go\n");
+    put("page/id-Scaffold_home/page-widget-tree-outline/node/id-Container_w1.yaml", "key: Container_w1\ntype: Container\nparameterValues:\n  customWidgetIdentifier:\n    name: Player\n    key: cw1\ncustomWidgetIdentifier:\n  name: Player\n  key: cw1\n");
+    // Next: a parameter `vid` (key np1).
+    put("page/id-Scaffold_next.yaml", "name: Next\nparams:\n  np1:\n    identifier:\n      name: vid\n      key: np1\n    dataType:\n      scalarType: String\n");
+    put("page/id-Scaffold_next/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_next\n");
+    put("page/id-Scaffold_next/page-widget-tree-outline/node/id-Scaffold_next.yaml", "key: Scaffold_next\ntype: Scaffold\n");
+    // Card: a parameter `title` (key cp1, renamed from `label`).
+    put("component/id-Container_card.yaml", "name: Card\nparams:\n  cp1:\n    identifier:\n      name: title\n      key: cp1\n    dataType:\n      scalarType: String\n");
+    put("component/id-Container_card/component-widget-tree-outline.yaml", "node:\n  key: Container_card\n");
+    put("component/id-Container_card/component-widget-tree-outline/node/id-Container_card.yaml", "key: Container_card\ntype: Container\n");
+    // The custom widget Player: callbacks onPosition(position) and onEnd().
+    put("custom-widgets/id-cw1.yaml", "identifier:\n  name: Player\n  key: cw1\nparameters:\n  - identifier:\n      name: onPosition\n      key: cb1\n    dataType:\n      scalarType: Action\n      nestedParams:\n        - identifier:\n            name: position\n          dataType:\n            scalarType: String\n  - identifier:\n      name: onEnd\n      key: cb2\n    dataType:\n      scalarType: Action\n");
+    put("custom-widgets/id-cw1/widget-code.dart", "class Player extends StatefulWidget {\n  const Player({super.key, this.width, this.height, this.onPosition, this.onEnd});\n  final double? width;\n  final double? height;\n  final Future<dynamic> Function(String position)? onPosition;\n  final Future<dynamic> Function()? onEnd;\n  @override\n  State<Player> createState() => _PlayerState();\n}\n\nclass _PlayerState extends State<Player> {\n  @override\n  Widget build(BuildContext context) => const SizedBox();\n}\n");
+    // A custom action `save(amount)` (argument key ca1), and a custom function `double(n)`.
+    put("custom-actions/id-act1.yaml", "identifier:\n  name: save\n  key: act1\narguments:\n  - identifier:\n      name: amount\n      key: ca1\n    dataType:\n      scalarType: Integer\nreturnParameter:\n  dataType:\n    scalarType: Boolean\n");
+    put("custom-actions/id-act1/action-code.dart", "Future<bool> save(int? amount) async {\n  return true;\n}\n");
+    put("custom-functions/id-fn1.yaml", "identifier:\n  name: twice\n  key: fn1\narguments:\n  - identifier:\n      name: n\n      key: fa1\n    dataType:\n      scalarType: Integer\nreturnParameter:\n  dataType:\n    scalarType: Integer\n");
+    put("custom-functions/id-fn1/function-code.dart", "  return (n ?? 0) * 2;\n");
+    // An action block named `refresh` now (a call keeps its old name `reload`), and an app event it handles.
+    put("app-action-components/id-blk1.yaml", "identifier:\n  name: refresh\n  key: blk1\nactions:\n  rootAction:\n    key: q1\n    action:\n      localStateUpdate:\n        updates:\n          - fieldIdentifier:\n              key: st1\n            setValue:\n              inputValue:\n                serializedValue: \"0\"\n        stateVariableType: APP_STATE\n      key: x1\n");
+    put("app_event/id-ev1.yaml", "identifier:\n  name: dataChanged\n  key: ev1\nname: dataChanged\nglobalHandlerActionComponentIdentifier:\n  name: reload\n  key: blk1\n");
+    for (path, text) in extra { put(path, text); }
+    files
+}
+
+const HOME: &str = "page/id-Scaffold_home/page-widget-tree-outline/node";
+
+/// A trigger file of a widget and its actions (`key: yaml` each, the action's body).
+fn trigger(widget: &str, trigger: &str, chain: &str, actions: &[(&str, &str)]) -> Vec<(String, String)> {
+    let base = format!("{HOME}/id-{widget}/trigger_actions/id-{trigger}");
+    let mut out = vec![(format!("{base}.yaml"), chain.to_string())];
+    for (key, body) in actions { out.push((format!("{base}/action/id-{key}.yaml"), format!("{body}key: {key}\n"))); }
+    out
+}
+
+fn import(extra: &[(String, String)]) -> (Project, crate::ff_import::Report) {
+    let extra: Vec<(&str, &str)> = extra.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    crate::ff_import::project_from(&archive(&extra)).unwrap()
+}
+
+fn page<'a>(p: &'a Project, name: &str) -> &'a Page { p.pages.iter().find(|x| x.name == name).unwrap() }
+
+fn calls(list: &[Action]) -> Vec<&ActionCall> {
+    let mut out = vec![];
+    crate::actions::walk(list, &mut |a| if let Action::Do(c) = a { out.push(c) });
+    out
+}
+
+/// A chain of an action, a condition with two cases and an otherwise, then the step after it; ON_INIT_STATE and
+/// ON_DISPOSE are the page's own.
+#[test]
+fn chains_with_conditions_and_the_page_triggers_come_over_in_order() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    conditionActions:\n      trueActions:\n        - condition:\n            variable:\n              source: FUNCTION_CALL\n              functionCall:\n                values:\n                  - variable:\n                      source: LOCAL_STATE\n                      baseVariable:\n                        localState:\n                          fieldIdentifier:\n                            key: st1\n                          stateVariableType: APP_STATE\n                  - inputValue:\n                      serializedValue: \"10\"\n                condition:\n                  relation: GREATER_THAN\n          trueAction:\n            key: s3\n            action:\n              key: a2\n        - condition:\n            variable:\n              source: LOCAL_STATE\n              baseVariable:\n                localState:\n                  fieldIdentifier:\n                    key: ps1\n                  stateVariableType: WIDGET_CLASS_STATE\n          trueAction:\n            key: s4\n            action:\n              key: a3\n      falseAction:\n        key: s5\n        action:\n          key: a4\n    followUpAction:\n      key: s6\n      action:\n        key: a5\ntrigger:\n  triggerType: ON_TAP\n";
+    let mut extra = trigger("Button_b1", "ON_TAP", chain, &[
+        ("a1", "waitAction:\n  durationMillisValue:\n    inputValue: 300\n"),
+        ("a2", "navigate:\n  isNavigateBack: true\n"),
+        ("a3", "setDarkModeSetting:\n  setting: DARK\n"),
+        ("a4", "alertDialog:\n  informationalDialog:\n    title:\n      textValue:\n        inputValue: Low\n    message:\n      textValue:\n        inputValue: Not enough credits\n    dismissText:\n      inputValue:\n        serializedValue: Close\n"),
+        ("a5", "rebuild:\n  updateType: WIDGET\n"),
+    ]);
+    extra.extend(trigger("Scaffold_home", "ON_INIT_STATE", "rootAction:\n  key: s1\n  action:\n    key: b1\ntrigger:\n  triggerType: ON_INIT_STATE\n", &[("b1", "setAppLanguage:\n  language:\n    language: fr\n")]));
+    extra.extend(trigger("Scaffold_home", "ON_DISPOSE", "rootAction:\n  key: s1\n  action:\n    key: c1\ntrigger:\n  triggerType: ON_DISPOSE\n", &[("c1", "stopSound:\n  playSoundName: intro\n")]));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let home = page(&project, "Home");
+    let flow = &home.root.children[0].flows[0];
+    assert_eq!(flow.trigger, Trigger::OnTap);
+    let [Action::Do(wait), Action::Conditional { condition, then, else_ifs, otherwise }, Action::Do(rebuild)] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
+    assert_eq!((wait.kind.as_str(), wait.get("millis")), ("wait", "300"));
+    assert_eq!(rebuild.kind, "rebuild");
+    // The condition reads app state `credits` (a code expression over it), the second case the page's state.
+    let b = bound(&condition.left).unwrap();
+    assert_eq!(b.source, Source::CustomExpression);
+    assert!(b.args.values().any(|i| i.variable.as_ref().is_some_and(|v| v.source == Source::AppState && v.name == "credits")), "{b:?}");
+    assert!(b.args["expression"].value.contains("> (num.tryParse(('10').toString()) ?? 0)"), "{}", b.args["expression"].value);
+    assert_eq!(calls(then)[0].kind, "navigate_back");
+    assert_eq!(else_ifs.len(), 1);
+    let second = bound(&else_ifs[0].condition.left).unwrap();
+    assert_eq!((second.source, second.name.as_str(), second.page), (Source::PageState, "busy", Some(home.id)));
+    assert_eq!(calls(&else_ifs[0].actions)[0].get("mode"), "Dark");
+    let dialog = calls(otherwise)[0];
+    assert_eq!((dialog.kind.as_str(), dialog.get("title"), dialog.get("message"), dialog.get("button")), ("informational_dialog", "Low", "Not enough credits", "Close"));
+    // The page's own triggers.
+    assert_eq!(calls(&home.on_load)[0].get("language"), "fr");
+    assert_eq!((calls(&home.on_dispose)[0].kind.as_str(), calls(&home.on_dispose)[0].get("name")), ("stop_sound", "intro"));
+    // The export: the condition, its cases, and On Dispose in the page's dispose().
+    let code = crate::codegen::page_file(&project, home).text;
+    assert!(code.contains("} else if ((") && code.contains("} else {"), "{code}");
+    assert!(code.contains("    () async {\n") && code.contains("soundPlayers['intro']?.stop();"), "{code}");
+}
+
+/// Navigate To with the values given to the page's parameters (by key) and FlutterFlow's INSTANT transition; a
+/// bottom sheet with the component's parameter (renamed since: by key).
+#[test]
+fn navigations_pass_their_parameters_and_transition() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\ntrigger:\n  triggerType: ON_TAP\n";
+    let extra = trigger("Button_b1", "ON_TAP", chain, &[
+        ("a1", "navigate:\n  allowBack: true\n  isNavigateBack: false\n  passedParameters:\n    parameterPasses:\n      np1:\n        paramIdentifier:\n          name: vid\n          key: np1\n        variable:\n          source: LOCAL_STATE\n          baseVariable:\n            localState:\n              fieldIdentifier:\n                key: st1\n              stateVariableType: APP_STATE\n    widgetClassNodeKeyRef:\n      key: Scaffold_next\n  pageNodeKeyRef:\n    key: Scaffold_next\n  transition:\n    transitionType: INSTANT\n"),
+        ("a2", "bottomSheet:\n  passedParameters:\n    parameterPasses:\n      cp1:\n        paramIdentifier:\n          name: label\n          key: cp1\n        inputValue:\n          serializedValue: Hello\n    widgetClassNodeKeyRef:\n      key: Container_card\n  isDismiss: false\n  componentClassNodeKeyRef:\n    key: Container_card\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 0, "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    let [Action::Do(nav), Action::Do(sheet)] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
+    assert_eq!((nav.get("page"), nav.get("transition"), nav.get("duration")), (page(&project, "Next").id.to_string().as_str(), "Fade", "0"));
+    assert_eq!(bound(nav.get("arg:vid")).map(|b| (b.source, b.name)), Some((Source::AppState, "credits".into())));
+    assert_eq!((sheet.get("arg:title"), sheet.get("dismissible")), ("Hello", "false"));
+    // The export: the route's arguments, read by the page's route (main.dart), and the sheet's component with its value.
+    let files = crate::codegen::all_files(&project);
+    let home = &files.iter().find(|f| f.path.ends_with("pages/home/home.dart")).unwrap().text;
+    assert!(home.contains("duration: Duration(milliseconds: 0)), arguments: {'vid': appState.credits});"), "{home}");
+    assert!(home.contains("isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const CardWidget(title: 'Hello'))"), "{home}");
+    let main = &files.iter().find(|f| f.path == "lib/main.dart").unwrap().text;
+    assert!(main.contains("Next.routeName: (context) => Next(vid: RouteArguments.value(context, 'vid')),"), "{main}");
+}
+
+/// A custom widget's callbacks: each flow given to its Action parameter (`Callback n`), reading the callback's
+/// argument; the export passes the flow as the callback with its arguments.
+#[test]
+fn callbacks_of_a_custom_widget_get_their_flows_and_arguments() {
+    let mut extra = trigger("Container_w1", "CALLBACK-cb1", "rootAction:\n  key: s1\n  action:\n    key: a1\ntrigger:\n  triggerType: CALLBACK\n  parameterIdentifier:\n    name: onPosition\n    key: cb1\n",
+        &[("a1", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st2\n      addToList:\n        variable:\n          source: ACTION_INPUTS\n          baseVariable:\n            actionInput:\n              actionInput: ACTION_PARAMETER\n              parameterIdentifier:\n                name: position\n  stateVariableType: APP_STATE\n")]);
+    extra.extend(trigger("Container_w1", "CALLBACK-cb2", "rootAction:\n  key: s1\n  action:\n    key: a2\ntrigger:\n  triggerType: CALLBACK\n  parameterIdentifier:\n    name: onEnd\n    key: cb2\n",
+        &[("a2", "navigate:\n  isNavigateBack: true\n")]));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let player = &page(&project, "Home").root.children[1];
+    assert_eq!(player.kind, Kind::CustomWidget);
+    let connected: BTreeMap<_, _> = player.props.custom_args().iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    let position = Trigger::from_label(&connected["onPosition"]).unwrap();
+    let end = Trigger::from_label(&connected["onEnd"]).unwrap();
+    assert!(matches!(position, Trigger::Callback(_)) && matches!(end, Trigger::Callback(_)) && position != end);
+    let add = calls(&player.flows.iter().find(|f| f.trigger == position).unwrap().actions)[0];
+    assert_eq!((add.kind.as_str(), add.get("op")), ("update_app_state", "Add to List"));
+    let code = crate::codegen::page_file(&project, page(&project, "Home")).text;
+    assert!(code.contains("onPosition: (position) async {") && code.contains("onEnd: () async {"), "{code}");
+    assert!(code.contains("return (position); })") || code.contains("= position; return computed;"), "{code}");
+}
+
+/// Update State with several fields and the list operations, a custom action by key with its argument and output, a
+/// custom function in a value, an action block renamed since (by key), an app event, and the text in the app's
+/// languages.
+#[test]
+fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
+    let chain = "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\n    followUpAction:\n      key: s3\n      action:\n        key: a3\n      followUpAction:\n        key: s4\n        action:\n          key: a4\n        followUpAction:\n          key: s5\n          action:\n            key: a5\ntrigger:\n  triggerType: ON_LONG_PRESS\n";
+    let extra = trigger("Button_b1", "ON_LONG_PRESS", chain, &[
+        ("a1", "localStateUpdate:\n  updates:\n    - fieldIdentifier:\n        key: st1\n      increment:\n        inputValue:\n          serializedValue: \"5\"\n    - fieldIdentifier:\n        key: st2\n      clearValue: {}\n  stateVariableType: APP_STATE\n"),
+        ("a2", "customAction:\n  customActionIdentifier:\n    name: oldSave\n    key: act1\n  argumentValues:\n    arguments:\n      ca1:\n        value:\n          variable:\n            source: FUNCTION_CALL\n            functionCall:\n              customFunction:\n                name: twice\n                key: fn1\n              values:\n                - variable:\n                    source: LOCAL_STATE\n                    baseVariable:\n                      localState:\n                        fieldIdentifier:\n                          key: st1\n                        stateVariableType: APP_STATE\noutputVariableName: saved\n"),
+        ("a3", "executeActionComponent:\n  actionComponentIdentifier:\n    name: reload\n    key: blk1\n  argumentValues:\n    arguments: {}\n"),
+        ("a4", "triggerAppEventAction:\n  appEventIdentifier:\n    name: dataChanged\n    key: ev1\n  waitForCompletion:\n    inputValue:\n      serializedValue: \"true\"\n"),
+        ("a5", "alertDialog:\n  confirmDialog:\n    title:\n      variable:\n        source: INTERNATIONALIZATION\n        functionCall:\n          languageDependentText: {}\n          values:\n            - inputValue:\n                serializedValue: Remove?\n            - inputValue:\n                serializedValue: Supprimer ?\n    message:\n      textValue:\n        inputValue: Sure\n    dismissText:\n      textValue:\n        inputValue: No\n    confirmText:\n      textValue:\n        inputValue: Yes\n"),
+    ]);
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    let flow = &page(&project, "Home").root.children[0].flows[0];
+    assert_eq!(flow.trigger, Trigger::OnLongPress);
+    let c = calls(&flow.actions);
+    let kinds: Vec<(&str, &str)> = c.iter().map(|c| (c.kind.as_str(), c.get("op"))).collect();
+    assert_eq!(kinds, [("update_app_state", "Increment Value"), ("update_app_state", "Reset Value"), ("custom_action", ""), ("action_block", ""), ("trigger_app_event", ""), ("confirm_dialog", "")]);
+    assert_eq!((c[2].get("name"), c[2].output.as_str()), ("save", "saved"));
+    let arg = bound(c[2].get("arg:amount")).unwrap();
+    assert!(arg.args["expression"].value.starts_with("functions.twice(vCredits)"), "{arg:?}");
+    assert_eq!(c[3].get("name"), "refresh");
+    assert_eq!((c[4].get("event"), c[4].get("wait")), ("dataChanged", "true"));
+    // The block and the event exist (the event handled by the block, by its name now), the function too.
+    let block = project.action_blocks.iter().find(|b| b.name == "refresh").unwrap();
+    assert_eq!(calls(&block.actions)[0].get("variable"), "credits");
+    assert_eq!(project.app_events.iter().find(|e| e.name == "dataChanged").map(|e| (e.scope.as_str(), e.handler.as_str())), Some(("GLOBAL", "refresh")));
+    assert!(project.custom_code.iter().any(|f| f.category == "Functions" && f.name == "twice" && f.source.contains("return (n ?? 0) * 2;")));
+    // The title in the app's languages: French when the app is in French, else English.
+    let title = bound(c[5].get("title")).unwrap();
+    assert!(title.args["expression"].value.contains("== 'fr' ? 'Supprimer ?' : 'Remove?'"), "{title:?}");
+    let code = crate::codegen::page_file(&project, page(&project, "Home")).text;
+    assert!(code.contains("final saved = await actions.save(") && code.contains("await action_blocks.refresh(context"), "{code}");
+}
+
+/// A trigger this build doesn't have, or a widget the import didn't keep, leaves its actions out, counted and said.
+#[test]
+fn what_cant_be_placed_is_counted_and_said() {
+    let extra = trigger("Button_b1", "ON_SHAKE", "rootAction:\n  key: s1\n  action:\n    key: a1\ntrigger:\n  triggerType: ON_SHAKE\n", &[("a1", "navigate:\n  isNavigateBack: true\n")]);
+    let (_, report) = import(&extra);
+    assert_eq!(report.actions_skipped, 1);
+    assert!(report.action_notes.iter().any(|n| n.contains("ON_SHAKE")), "{:?}", report.action_notes);
+}
+
+/// The authenticated user (custom authentication) and its Log In: the session the export keeps and reads.
+#[test]
+fn custom_authentication_logs_in_and_its_values_are_read() {
+    let mut extra = vec![("authentication.yaml".to_string(), "active: true\ncustom:\n  persistAuthData: false\n".to_string())];
+    extra.extend(trigger("Button_b1", "ON_TAP", "rootAction:\n  key: s1\n  action:\n    key: a1\n  followUpAction:\n    key: s2\n    action:\n      key: a2\ntrigger:\n  triggerType: ON_TAP\n", &[
+        ("a1", "auth:\n  type: LOGIN\n  customAuthFields:\n    authToken:\n      source: LOCAL_STATE\n      baseVariable:\n        localState:\n          fieldIdentifier:\n            key: st1\n          stateVariableType: APP_STATE\n  disableAutoNavigate: true\n"),
+        ("a2", "customAction:\n  customActionIdentifier:\n    key: act1\n  argumentValues:\n    arguments:\n      ca1:\n        value:\n          variable:\n            source: CUSTOM_AUTH_USER\n            baseVariable:\n              auth:\n                property: AUTH_TOKEN\n"),
+    ]));
+    let (project, report) = import(&extra);
+    assert_eq!((report.actions_skipped, report.action_values_unread), (0, 0), "{:?}", report.action_notes);
+    assert!(crate::variable_sources::custom_auth(&project));
+    let c = calls(&page(&project, "Home").root.children[0].flows[0].actions).into_iter().cloned().collect::<Vec<_>>();
+    assert_eq!(c[0].kind, "custom_auth_login");
+    assert_eq!(bound(c[1].get("arg:amount")).map(|b| (b.source, b.name)), Some((Source::Global, "Auth Token".into())));
+    let files = crate::codegen::all_files(&project);
+    let home = &files.iter().find(|f| f.path.ends_with("pages/home/home.dart")).unwrap().text;
+    assert!(home.contains("variableServices.signIn(token: ") && home.contains("await actions.save(variableServices.authToken)"), "{home}");
+    let services = &files.iter().find(|f| f.path.ends_with("variable_sources.dart")).unwrap().text;
+    assert!(services.contains("String authToken = '';") && services.contains("void signIn("), "{services}");
+}

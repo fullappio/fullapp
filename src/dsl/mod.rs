@@ -699,7 +699,8 @@ impl<'a> Reader<'a> {
     fn page(&mut self, call: &Call) -> Option<Value> {
         let template = serde_json::to_value(Page::new("")).expect("a page is always JSON");
         let mut known: Vec<String> = template.as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
-        known.push("bindings".into());
+        // Left out of the JSON when empty, like the bindings.
+        known.extend(["bindings".into(), "on_dispose".into()]);
         known.sort_by_key(|k| ["id", "name", "route", "root"].iter().position(|x| x == k).unwrap_or(4));
         let args = self.own_args(call, "Page", &known);
         let mut item = Map::new();
@@ -719,7 +720,7 @@ impl<'a> Reader<'a> {
                     }
                     let mut v = v;
                     match a.name.as_str() {
-                        "on_load" => normalize_actions(&mut v),
+                        "on_load" | "on_dispose" => normalize_actions(&mut v),
                         "params" | "state" => complete_variables(&mut v),
                         _ => {}
                     }
@@ -753,7 +754,7 @@ impl<'a> Reader<'a> {
         let mut unknown = vec![];
         let result: Result<Page, _> = serde_ignored::deserialize(item, |p| unknown.push(p.to_string()));
         let shape = match a.name.as_str() {
-            "on_load" => Some(Shape::Actions),
+            "on_load" | "on_dispose" => Some(Shape::Actions),
             "params" | "state" => Some(Shape::Variables),
             "bindings" => Some(Shape::Bindings),
             _ => None,
@@ -761,7 +762,7 @@ impl<'a> Reader<'a> {
         if (result.is_err() || !unknown.is_empty()) && shape.is_some_and(|s| self.explain_value(s, &a.value, v, "Page", &a.name)) {
             return;
         }
-        if result.is_ok() && a.name == "on_load" && !self.check_calls(Shape::Actions, &a.value, "Page", &a.name) {
+        if result.is_ok() && matches!(a.name.as_str(), "on_load" | "on_dispose") && !self.check_calls(Shape::Actions, &a.value, "Page", &a.name) {
             return;
         }
         if let Err(e) = result {
@@ -1796,7 +1797,10 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
         let hint = crate::ai_builder::closest(kind, &kinds).map(|x| format!("; did you mean '{x}'?")).unwrap_or_default();
         return Some(format!("Do: unknown action kind '{kind}'{hint} (every kind and its params: get_formats('actions'))"));
     };
-    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state", "index") | ("scroll_to", "position"))
+    // The settings an action keeps besides its catalogue params: the index of the list operations, an event's parameters
+    // (`param:<key>`), the page of a FlutterFlow library an import's Navigate To named (crate::ff_import_actions).
+    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state" | "update_page_state" | "update_component_state", "index") | ("scroll_to", "position") | ("navigate_to", "library_page"))
+        || (kind == "firebase_analytics" && k.starts_with("param:"))
         || (kind == "api_call" && crate::online_actions::API_CALL_EXTRA.contains(&k));
     let names: Vec<String> = d.params.iter().map(|p| p.key.to_string()).collect();
     let wrong = call.get("params")?.as_object()?.keys().find(|k| !own(k))?;

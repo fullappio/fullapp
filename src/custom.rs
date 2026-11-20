@@ -67,6 +67,10 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
 }
 
 pub fn string_dart(value: &str, project: &Project) -> String {
+    // A value set from a variable source (crate::bindings::bound_value), as text.
+    if let Some(b) = crate::bindings::bound(value) {
+        return format!("({}).toString()", crate::variable_sources::dart(&b, project));
+    }
     if let Some(binding) = decode(value) {
         // A function that returns a String is one already (`unnecessary_string_interpolations`).
         let string = find(project, "Functions", &binding.name).is_some_and(|f| f.return_type == "String" && !f.return_list && !f.return_nullable);
@@ -455,6 +459,7 @@ pub fn project_errors(project: &Project) -> Vec<String> {
     };
     for p in &project.pages {
         actions(&p.on_load);
+        actions(&p.on_dispose);
     }
     for root in project
         .pages
@@ -508,11 +513,23 @@ fn quote(value: &str) -> String {
 }
 pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     let n = &crate::codegen::Names::STANDARD;
+    // A value set from a variable source (crate::bindings::bound_value).
+    if let Some(b) = crate::bindings::bound(value) {
+        return crate::variable_sources::dart(&b, project);
+    }
     if let Some(binding) = decode(value) {
         return function_dart(&binding, project);
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
+        // An action block given as a callback (a custom action's Action argument): a function running it with its
+        // arguments.
+        if let Some(name) = key.strip_prefix("block:") {
+            let Some(block) = project.action_blocks.iter().find(|b| b.name == name.trim()) else { return "null".into() };
+            let params: Vec<String> = block.params.iter().map(|v| crate::codegen::camel(&v.name)).collect();
+            let passed: String = params.iter().map(|p| format!(", {p}: {p}")).collect();
+            return format!("({}) async {{ await action_blocks.{}(context{passed}); }}", params.join(", "), crate::actions::ident(&block.name));
+        }
         // A code expression (crate::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
         // the project (crate::diagnostics), written null.
         if let Some(source) = crate::code_expr::of_key(key) {
@@ -672,10 +689,20 @@ pub fn arguments_ui(
                     .show_ui(ui, |ui| {
                         ui.selectable_value(value, String::new(), "Not connected");
                         // On Accept is a DragTarget's own (a drop), not a custom widget's callback.
-                        for trigger in Trigger::ALL.into_iter().filter(|t| *t != Trigger::OnAccept) {
+                        // The callback triggers (« Callback 1 »…) only once an import connected one: the menu is the original's.
+                        let imported = args.values().any(|v| matches!(Trigger::from_label(v), Some(Trigger::Callback(_))));
+                        let callbacks = if imported { file.parameters.iter().filter(|p| p.ty == "Action").count() } else { 0 };
+                        for trigger in Trigger::ALL.into_iter().filter(|t| *t != Trigger::OnAccept).chain(Trigger::callbacks(callbacks)) {
                             ui.selectable_value(value, trigger.label().into(), trigger.label());
                         }
                     });
+            } else if crate::bindings::bound(value).is_some() || value.starts_with("{{block:") {
+                // Set from a variable (an import's value), or an action block given as a callback: what it is, and ×.
+                ui.horizontal(|ui| {
+                    let shown = match value.strip_prefix("{{block:").and_then(|b| b.strip_suffix("}}")) { Some(block) => format!("Action block {block}"), None => crate::bindings::shown_value(value) };
+                    ui.label(RichText::new(shown).color(ACCENT).size(12.5).monospace());
+                    if ui.small_button("×").on_hover_text("Clear and type a value").clicked() { value.clear(); }
+                });
             } else {
                 ui.horizontal(|ui| {
                     ui.add(
@@ -973,6 +1000,7 @@ pub fn rename_references(project: &mut Project, category: &str, old: &str, new: 
     }
     for p in &mut project.pages {
         actions(&mut p.on_load, category, old, new);
+        actions(&mut p.on_dispose, category, old, new);
     }
     for root in project
         .pages

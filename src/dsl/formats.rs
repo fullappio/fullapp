@@ -468,7 +468,8 @@ mod tests {
         assert!(all.len() >= 16, "{all:?}");
         assert_eq!(described, all);
         // The enums listed come from the model: all their variants, in the files' spelling.
-        assert_eq!(Trigger::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<Trigger>());
+        // The gestures, then the callbacks (`Callback(n)`, not a gesture: not in ALL).
+        assert_eq!(Trigger::ALL.iter().map(|t| format!("{t:?}")).chain(["Callback".to_string()]).collect::<Vec<_>>(), variant_names::<Trigger>());
         assert_eq!(CondOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<CondOp>());
         assert_eq!(StateOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<StateOp>());
         let mut sources: Vec<String> = Source::ALL.iter().map(|s| format!("{s:?}")).collect();

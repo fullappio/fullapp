@@ -1,0 +1,1178 @@
+//! The actions of a FlutterFlow project, read from its « Download Project YAMLs » archive (`ff_import`): every trigger
+//! of every widget, page and component, every chain with its conditions, and each action with the values it reads.
+//!
+//! Where they are in the archive:
+//!
+//! - a widget's trigger: `…/node/id-<Widget>/trigger_actions/id-<TRIGGER>.yaml` (`trigger.triggerType`, then
+//!   `rootAction`), each action of the chain in `…/id-<TRIGGER>/action/id-<key>.yaml`; a step is an action
+//!   (`action.key`) or a condition (`conditionActions`: `trueActions` with their `condition`, then `falseAction`), and
+//!   `followUpAction` the next step. An app action block (`app-action-components/`) holds its actions inline.
+//! - a page's ON_INIT_STATE and ON_DISPOSE are its Scaffold's (`Page::on_load`, `Page::on_dispose`); ON_TAP,
+//!   ON_DOUBLE_TAP, ON_LONG_PRESS, ON_TOGGLE_ON / OFF, ON_WIDGET_SWIPE (a PageView's « On Page Swipe »)… a widget's
+//!   flows; CALLBACK (`trigger.parameterIdentifier`) the flow given to an Action parameter of a custom widget or a
+//!   component instance (`Trigger::Callback`), and a custom action's callback argument an action block of its own.
+//!
+//! A value an action reads (`inputValue`, or a `variable`: app, page or component state, a parameter, the
+//! authenticated user, an action's output or input, the item of a generated list, a function's result, a condition…)
+//! comes over as a typed value or as a value set from a variable source (`bindings::bound_value`): the variable itself
+//! when it is one, else a code expression over the variables it reads, in Dart with the export's names
+//! (PLAN_CODE_PROPRE.md). Whatever can't be read is counted (`Outcome`), never dropped silently.
+
+use crate::bindings::{bound_value, Binding, Input, Source};
+use crate::model::*;
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap};
+
+/// What reading the actions found.
+#[derive(Clone, Debug, Default)]
+pub struct Outcome {
+    /// The archive's actions read, and those left out (a kind or a trigger this build doesn't model), with why.
+    pub actions: usize,
+    pub left_out: usize,
+    /// Values (an action's setting, a condition) the reader couldn't express: the setting is left empty.
+    pub values_unread: usize,
+    pub notes: Vec<String>,
+}
+
+/// Where the archive's keys lead in the project being imported (`ff_import::Reader`).
+pub struct Keys<'a> {
+    /// A page's id by its Scaffold key, a component's by its root key, a widget's by its key.
+    pub pages: &'a HashMap<String, u64>,
+    pub components: &'a HashMap<String, u64>,
+    pub widgets: &'a HashMap<String, u64>,
+    /// A state field's name (app, page, component state) by its key.
+    pub state: &'a HashMap<String, String>,
+}
+
+fn yaml(files: &BTreeMap<String, String>, path: &str) -> Option<Value> {
+    files.get(path).and_then(|t| crate::yaml_edit::to_json(t).ok())
+}
+
+fn at<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
+    path.split('.').try_fold(v, |v, k| match k.parse::<usize>() { Ok(i) if v.is_array() => v.get(i), _ => v.get(k) })
+}
+
+fn text_of(v: &Value, path: &str) -> Option<String> {
+    at(v, path).and_then(|x| match x { Value::String(s) => Some(s.clone()), Value::Number(n) => Some(n.to_string()), Value::Bool(b) => Some(b.to_string()), _ => None })
+}
+
+fn flag(v: &Value, path: &str) -> Option<bool> {
+    at(v, path).and_then(|x| x.as_bool().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+}
+
+fn ident(name: &str) -> String { crate::actions::ident(name) }
+
+fn quote(s: &str) -> String { crate::codegen::state_literal(VarType::String, s) }
+
+/// Whose actions a chain is: a page's, a component's, or an action block's (its parameters are its inputs).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Owner {
+    Page(u64),
+    Component(u64),
+    Block,
+}
+
+/// A FlutterFlow trigger as the project keeps it.
+enum Slot {
+    PageLoad,
+    PageDispose,
+    Flow(Trigger),
+    Callback(String),
+}
+
+fn slot(chain: &Value) -> Option<Slot> {
+    Some(match text_of(chain, "trigger.triggerType")?.as_str() {
+        "ON_INIT_STATE" | "ON_PAGE_LOAD" => Slot::PageLoad,
+        "ON_DISPOSE" => Slot::PageDispose,
+        "ON_TAP" => Slot::Flow(Trigger::OnTap),
+        "ON_DOUBLE_TAP" => Slot::Flow(Trigger::OnDoubleTap),
+        "ON_LONG_PRESS" => Slot::Flow(Trigger::OnLongPress),
+        "ON_TOGGLE_ON" => Slot::Flow(Trigger::OnToggledOn),
+        "ON_TOGGLE_OFF" => Slot::Flow(Trigger::OnToggledOff),
+        "ON_WIDGET_SWIPE" | "ON_PAGE_SWIPE" => Slot::Flow(Trigger::OnPageSwipe),
+        "ON_TEXTFIELD_CHANGE" | "ON_CHANGE" | "ON_CHANGED" => Slot::Flow(Trigger::OnChanged),
+        "ON_TEXTFIELD_SUBMIT" | "ON_SUBMIT" => Slot::Flow(Trigger::OnSubmit),
+        "ON_FOCUS_CHANGE" => Slot::Flow(Trigger::OnFocusChange),
+        "ON_SELECTED" | "ON_SELECT" => Slot::Flow(Trigger::OnSelected),
+        "ON_TIMER_END" | "ON_COMPLETED" => Slot::Flow(Trigger::OnCompleted),
+        "ON_TOGGLE" => Slot::Flow(Trigger::OnToggle),
+        "ON_REORDER" => Slot::Flow(Trigger::OnReorder),
+        "ON_SCROLL_TO_END" | "ON_SCROLLED_TO_END" => Slot::Flow(Trigger::OnScrolledToEnd),
+        "ON_SCROLL_TO_START" | "ON_SCROLLED_TO_START" => Slot::Flow(Trigger::OnScrolledToStart),
+        "ON_ACCEPT" => Slot::Flow(Trigger::OnAccept),
+        "CALLBACK" => Slot::Callback(text_of(chain, "trigger.parameterIdentifier.key").or_else(|| text_of(chain, "trigger.parameterIdentifier.name"))?),
+        _ => return None,
+    })
+}
+
+/// Where a chain read goes in the project.
+enum Target {
+    PageLoad(u64),
+    PageDispose(u64),
+    Widget(u64, Slot),
+}
+
+/// The reader: the archive, its keys, and what the project holds that values point at.
+struct Reader<'a> {
+    files: &'a BTreeMap<String, String>,
+    keys: &'a Keys<'a>,
+    project: &'a Project,
+    /// Each definition's parameters' names by their key, by the definition's key (a page's Scaffold, a component's
+    /// root, an action block, a custom action or widget, an API call): an action passes values by key, and a key keeps
+    /// a parameter renamed since. A key is the definition's own (a copied component keeps its keys).
+    parameter_names: BTreeMap<String, BTreeMap<String, String>>,
+    /// The arguments of each Action parameter (its `nestedParams`) by the parameter's key, by the definition's key.
+    callback_inputs: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// The action inputs of the chain being read (a callback's arguments, an action block's parameters).
+    inputs: Vec<String>,
+    /// The custom widgets' keys by their name (an instance may keep the key of a widget made again since).
+    widget_scopes: BTreeMap<String, String>,
+    /// The project's languages, in the order FlutterFlow lists a text's translations (`languageDependentText`).
+    languages: Vec<String>,
+    /// A generated list's item: its name in the code, and the list it is an item of, by the list widget's key.
+    generators: HashMap<String, (String, Option<Binding>)>,
+    /// The action blocks made for custom actions' callbacks (`callback_block`).
+    blocks: Vec<ActionBlock>,
+    outcome: Outcome,
+    /// Where the action being read is (for the notes).
+    at: String,
+}
+
+/// The actions of the archive put in the project: the widgets' flows, the pages' On Page Load and On Dispose, the
+/// callbacks given to custom widgets and component instances, and the action blocks with the app events they handle
+/// (made when the project doesn't have them yet, filled when they have no actions).
+pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
+    custom_auth(project, files);
+    custom_functions(project, files);
+    let (targets, blocks, events, outcome) = {
+        let mut reader = Reader::new(files, keys, project);
+        let mut blocks = reader.action_blocks();
+        let events = reader.app_events();
+        let targets = reader.triggers();
+        // The blocks made for custom actions' callbacks while the triggers were read.
+        blocks.append(&mut reader.blocks);
+        (targets, blocks, events, std::mem::take(&mut reader.outcome))
+    };
+    // The app events and action blocks first: a call to one is exported only when it exists.
+    for event in events {
+        if !project.app_events.iter().any(|e| e.name == event.name) { project.app_events.push(event); }
+    }
+    for block in blocks {
+        match project.action_blocks.iter_mut().find(|b| b.name == block.name) {
+            Some(b) if b.actions.is_empty() => { b.actions = block.actions; if b.params.is_empty() { b.params = block.params; } }
+            Some(_) => {}
+            None => project.action_blocks.push(block),
+        }
+    }
+    for (target, actions) in targets {
+        match target {
+            Target::PageLoad(id) => if let Some(p) = project.pages.iter_mut().find(|p| p.id == id) { p.on_load.extend(actions) },
+            Target::PageDispose(id) => if let Some(p) = project.pages.iter_mut().find(|p| p.id == id) { p.on_dispose.extend(actions) },
+            Target::Widget(id, slot) => {
+                let Some(n) = node_mut(project, id) else { continue };
+                let trigger = match slot {
+                    Slot::Flow(t) => t,
+                    Slot::Callback(name) => {
+                        // Each Action parameter connected to a callback trigger of its own (« Callback 2 »).
+                        let used = n.flows.iter().filter(|f| matches!(f.trigger, Trigger::Callback(_))).count();
+                        let trigger = Trigger::Callback(used as u8 + 1);
+                        if n.kind == Kind::ComponentRef {
+                            n.inspector.component_arguments.insert(name, Input::literal(VarType::Action, trigger.label()));
+                        } else {
+                            n.props.custom_args_mut().insert(name, trigger.label().to_string());
+                        }
+                        trigger
+                    }
+                    Slot::PageLoad | Slot::PageDispose => continue,
+                };
+                match n.flows.iter_mut().find(|f| f.trigger == trigger) {
+                    Some(f) => f.actions.extend(actions),
+                    None => n.flows.push(ActionFlow { trigger, actions }),
+                }
+            }
+        }
+    }
+    outcome
+}
+
+/// A widget anywhere in the project, to change it.
+fn node_mut(project: &mut Project, id: u64) -> Option<&mut Node> {
+    let pages = project.pages.iter_mut().map(|p| &mut p.root);
+    let components = project.components.iter_mut().map(|c| &mut c.root);
+    pages.chain(components).find_map(|root| root.find_mut(id))
+}
+
+/// The project's custom functions (`custom-functions/id-<key>.yaml` with its function-code.dart, the function's body):
+/// values compute with them. One the project has already is kept.
+fn custom_functions(project: &mut Project, files: &BTreeMap<String, String>) {
+    let ty = |t: &Value| -> (String, bool, bool) {
+        let scalar = text_of(t, "dataType.scalarType").unwrap_or_default();
+        let dart = match scalar.as_str() { "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime",
+            "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", _ => "dynamic" };
+        (dart.to_string(), t.pointer("/dataType/listType").is_some(), flag(t, "dataType.nonNullable") != Some(true))
+    };
+    let paths: Vec<&String> = files.keys().filter(|k| k.starts_with("custom-functions/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).collect();
+    for path in paths {
+        let Some(def) = yaml(files, path) else { continue };
+        let Some(name) = text_of(&def, "identifier.name") else { continue };
+        if project.custom_code.iter().any(|f| f.category == "Functions" && f.name == name) { continue; }
+        let body = files.get(&format!("{}/function-code.dart", path.trim_end_matches(".yaml"))).cloned().unwrap_or_default();
+        let parameters = def.get("arguments").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|a| {
+            let (t, list, nullable) = ty(a);
+            Some(crate::custom::Parameter { name: text_of(a, "identifier.name")?, ty: t, is_list: list, nullable })
+        }).collect();
+        let (return_type, return_list, return_nullable) = def.get("returnParameter").map(ty).unwrap_or(("dynamic".into(), false, true));
+        let mut file = crate::sources::SourceFile { name, category: "Functions".into(), description: text_of(&def, "description").unwrap_or_default(), source: String::new(),
+            parameters, return_type, return_list, return_nullable, include_context: false, ..Default::default() };
+        crate::custom::managed_function(&crate::codegen::Names::FLUTTERFLOW, &mut file);
+        let below = "  /// MODIFY CODE ONLY BELOW THIS LINE\n";
+        let body = body.trim_matches('\n');
+        file.source = file.source.replacen(&format!("{below}\n"), &format!("{below}{body}\n"), 1);
+        // The data structs it uses, from the files the export writes (FlutterFlow imports them through its index).
+        let structs: String = project.data_types.iter().filter(|dt| body.contains(&format!("{}Struct", crate::codegen::pascal(&dt.name))))
+            .map(|dt| format!("import '/backend/schema/structs/{}_struct.dart';\n", crate::codegen::snake(&dt.name))).collect();
+        file.source = format!("{structs}{}", file.source);
+        // The function file's imports that its body doesn't use are left out (an unused import is a warning).
+        if !["DateFormat", "NumberFormat", "Intl."].iter().any(|w| body.contains(w)) { file.source = file.source.replace("import 'package:intl/intl.dart';\n", ""); }
+        project.custom_code.push(file);
+    }
+}
+
+/// Custom authentication (authentication.yaml `custom`, active): the project signs in with it, so its Log In action
+/// and the authenticated user's values have a session to keep and read (`variable_sources::custom_auth`).
+fn custom_auth(project: &mut Project, files: &BTreeMap<String, String>) {
+    let Some(auth) = yaml(files, "authentication.yaml") else { return };
+    if auth.get("custom").is_some() && flag(&auth, "active") != Some(false) {
+        project.settings.insert("auth.enabled".into(), "true".into());
+        project.settings.insert("auth.type".into(), "Custom".into());
+    }
+}
+
+impl<'a> Reader<'a> {
+    fn new(files: &'a BTreeMap<String, String>, keys: &'a Keys<'a>, project: &'a Project) -> Self {
+        let mut parameter_names: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        let mut callback_inputs: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+        let mut widget_scopes = BTreeMap::new();
+        for (path, text) in files {
+            // Only the definitions: pages and components, action blocks, custom code, API calls.
+            let definition = path.ends_with(".yaml") && (path.matches('/').count() == 1 || path.contains("/api-group-endpoint/"));
+            if !definition { continue; }
+            let Ok(v) = crate::yaml_edit::to_json(text) else { continue };
+            let scope = path.rsplit('/').next().unwrap_or_default().trim_start_matches("id-").trim_end_matches(".yaml").to_string();
+            if path.starts_with("custom-widgets/") { if let Some(name) = text_of(&v, "identifier.name") { widget_scopes.insert(name, scope.clone()); } }
+            let names = parameter_names.entry(scope.clone()).or_default();
+            let inputs = callback_inputs.entry(scope).or_default();
+            let mut add = |p: &Value, fallback: &str| {
+                if let Some(name) = text_of(p, "identifier.name") {
+                    let key = text_of(p, "identifier.key").unwrap_or_else(|| fallback.to_string());
+                    if let Some(Value::Array(nested)) = p.pointer("/dataType/nestedParams") {
+                        inputs.insert(key.clone(), nested.iter().filter_map(|n| text_of(n, "identifier.name")).collect());
+                    }
+                    names.insert(key, name);
+                }
+            };
+            match v.get("params") {
+                Some(Value::Object(params)) => for (k, p) in params { add(p, k) },
+                Some(Value::Array(params)) => for p in params { add(p, "") },
+                _ => {}
+            }
+            for list in ["parameters", "arguments", "variables"] {
+                if let Some(Value::Array(params)) = v.get(list) { for p in params { add(p, "") } }
+            }
+        }
+        let languages = yaml(files, "languages.yaml").and_then(|l| l.get("languages").and_then(Value::as_array).cloned()).unwrap_or_default()
+            .iter().filter_map(|l| text_of(l, "language")).collect();
+        let mut reader = Reader { files, keys, project, parameter_names, callback_inputs, inputs: vec![], widget_scopes, languages, generators: HashMap::new(), blocks: vec![], outcome: Outcome::default(), at: String::new() };
+        reader.generators = reader.generated_lists();
+        reader
+    }
+
+    fn note(&mut self, what: String) {
+        let at = self.at.clone();
+        self.outcome.notes.push(format!("{at}: {what}"));
+    }
+
+    /// The generated lists of the project, by their widget's key: the item's name in the code (the generator's name,
+    /// `final vocal = items[i]`) when the list is generated, and the list itself.
+    fn generated_lists(&self) -> HashMap<String, (String, Option<Binding>)> {
+        let mut out = HashMap::new();
+        for (key, id) in self.keys.widgets {
+            let Some(n) = crate::app::find_node(self.project, *id) else { continue };
+            // A list the export generates (codegen's dynamic_items): its item and index exist in the code.
+            let Some(d) = n.inspector.dynamic.as_ref().filter(|d| d.value.is_some() && crate::inspector::dynamic_supported(n.kind) && crate::inspector::dynamic_name_error(&d.variable).is_none() && !n.children.is_empty()) else { continue };
+            out.insert(key.clone(), (d.variable.clone(), d.value.clone()));
+        }
+        out
+    }
+
+    /// A parameter of a definition (a page, component, block, custom action, API call: `scope`, its key) by its key,
+    /// else a parameter of that key anywhere, else the name the reference kept.
+    fn parameter(&self, scope: Option<&str>, identifier: &Value) -> Option<String> {
+        let key = text_of(identifier, "key");
+        key.as_ref().and_then(|k| scope.and_then(|s| self.parameter_names.get(s)).and_then(|m| m.get(k)).cloned())
+            .or_else(|| key.as_ref().and_then(|k| self.parameter_names.values().find_map(|m| m.get(k).cloned())))
+            .or_else(|| text_of(identifier, "name"))
+    }
+
+    /// The parameter `key` of a definition (`scope`), else of that key anywhere.
+    fn parameter_by_key(&self, scope: Option<&str>, key: &str) -> Option<String> {
+        self.parameter(scope, &serde_json::json!({ "key": key }))
+    }
+
+    /// The key of a page or component, by its id.
+    fn owner_key(&self, owner: Owner) -> Option<String> {
+        let (map, id) = match owner { Owner::Page(id) => (self.keys.pages, id), Owner::Component(id) => (self.keys.components, id), Owner::Block => return None };
+        map.iter().find(|(_, v)| **v == id).map(|(k, _)| k.clone())
+    }
+
+    /// A definition's current name by its key (`<folder>/id-<key>.yaml`'s identifier), else the name the reference kept.
+    fn named(&self, folder: &str, identifier: &Value) -> Option<String> {
+        text_of(identifier, "key").and_then(|k| yaml(self.files, &format!("{folder}/id-{k}.yaml"))).and_then(|d| text_of(&d, "identifier.name").or_else(|| text_of(&d, "name")))
+            .or_else(|| text_of(identifier, "name"))
+    }
+
+    // ------------------------------------------------------------ the triggers
+
+    /// Every trigger file of the pages and components, read into where it goes.
+    fn triggers(&mut self) -> Vec<(Target, Vec<Action>)> {
+        let paths: Vec<String> = self.files.keys().filter(|p| {
+            (p.starts_with("page/") || p.starts_with("component/")) && p.ends_with(".yaml")
+                && p.rsplit_once("/trigger_actions/").is_some_and(|(_, file)| file.starts_with("id-") && !file.contains('/'))
+        }).cloned().collect();
+        let mut out = vec![];
+        for path in paths {
+            let Some(chain) = yaml(self.files, &path) else { continue };
+            let (before, _) = path.rsplit_once("/trigger_actions/").unwrap_or_default();
+            let widget = before.rsplit_once("/id-").map(|(_, k)| k.to_string()).unwrap_or_default();
+            let owner_key = path.split('/').nth(1).unwrap_or_default().trim_start_matches("id-").to_string();
+            let owner = if path.starts_with("page/") { self.keys.pages.get(&owner_key).map(|id| Owner::Page(*id)) } else { self.keys.components.get(&owner_key).map(|id| Owner::Component(*id)) };
+            self.at = format!("{} › {widget}", path.split("/node/").next().unwrap_or(&path));
+            let folder = path.trim_end_matches(".yaml").to_string();
+            let Some(owner) = owner else { self.left_out_chain(&chain, &folder, "its page or component isn't in the archive"); continue };
+            let Some(slot) = slot(&chain) else {
+                let trigger = text_of(&chain, "trigger.triggerType").unwrap_or_default();
+                self.left_out_chain(&chain, &folder, &format!("trigger {trigger} isn't one this build has"));
+                continue;
+            };
+            // A callback names its Action parameter by key: the parameter's name now.
+            let mut inputs = vec![];
+            let slot = match slot {
+                Slot::Callback(key) => {
+                    // The widget's definition (its component, or its custom widget) names the parameter and its arguments.
+                    let file = yaml(self.files, &format!("{before}.yaml")).unwrap_or(Value::Null);
+                    let widget = |path: &str| text_of(&file, &format!("{path}.key")).filter(|k| self.callback_inputs.contains_key(k))
+                        .or_else(|| text_of(&file, &format!("{path}.name")).and_then(|n| self.widget_scopes.get(&n).cloned()));
+                    let scope = text_of(&file, "componentClassKeyRef.key").or_else(|| widget("customWidgetIdentifier")).or_else(|| widget("parameterValues.customWidgetIdentifier"));
+                    inputs = scope.as_ref().and_then(|s| self.callback_inputs.get(s)).and_then(|m| m.get(&key)).cloned()
+                        .or_else(|| self.callback_inputs.values().find_map(|m| m.get(&key).cloned())).unwrap_or_default();
+                    Slot::Callback(self.parameter_by_key(scope.as_deref(), &key).or_else(|| text_of(&chain, "trigger.parameterIdentifier.name")).unwrap_or(key))
+                }
+                other => other,
+            };
+            let target = match (slot, owner) {
+                (Slot::PageLoad, Owner::Page(id)) if widget == owner_key => Target::PageLoad(id),
+                (Slot::PageDispose, Owner::Page(id)) if widget == owner_key => Target::PageDispose(id),
+                (slot @ (Slot::Flow(_) | Slot::Callback(_)), _) => match self.keys.widgets.get(&widget).filter(|id| crate::app::find_node(self.project, **id).is_some()) {
+                    Some(id) => Target::Widget(*id, slot),
+                    None => { self.left_out_chain(&chain, &folder, &format!("widget {widget} isn't in the imported tree")); continue }
+                },
+                _ => { self.left_out_chain(&chain, &folder, "a page trigger on a widget"); continue }
+            };
+            self.inputs = inputs;
+            let actions = self.chain(chain.get("rootAction"), Some(&folder), owner);
+            self.inputs.clear();
+            if !actions.is_empty() { out.push((target, actions)); }
+        }
+        out
+    }
+
+    /// A chain that can't go anywhere: its actions are counted as left out.
+    fn left_out_chain(&mut self, chain: &Value, folder: &str, why: &str) {
+        let n = self.count(chain.get("rootAction"), Some(folder));
+        self.outcome.left_out += n;
+        self.note(format!("{n} action(s) left out: {why}"));
+    }
+
+    /// The number of actions of a chain (conditions' branches included).
+    fn count(&self, step: Option<&Value>, folder: Option<&str>) -> usize {
+        let mut n = 0;
+        let mut step = step.cloned();
+        while let Some(s) = step {
+            if let Some(c) = s.get("conditionActions") {
+                for t in c.get("trueActions").and_then(Value::as_array).cloned().unwrap_or_default() { n += self.count(t.get("trueAction"), folder); }
+                n += self.count(c.get("falseAction"), folder);
+            } else if s.get("action").is_some() {
+                n += 1;
+            }
+            step = s.get("followUpAction").cloned();
+        }
+        n
+    }
+
+    /// The actions of a chain from one step: each action, a condition as Conditional (its branches read the same way),
+    /// then the next step.
+    fn chain(&mut self, step: Option<&Value>, folder: Option<&str>, owner: Owner) -> Vec<Action> {
+        let mut out = vec![];
+        let mut step = step.cloned();
+        while let Some(s) = step {
+            if let Some(c) = s.get("conditionActions") {
+                out.extend(self.conditional(c, folder, owner));
+            } else if let Some(a) = s.get("action") {
+                // The action's own file, or the action itself (an action block's, a callback's).
+                let body = match (text_of(a, "key"), folder) {
+                    (Some(k), Some(folder)) if a.as_object().is_some_and(|o| o.len() == 1) => yaml(self.files, &format!("{folder}/action/id-{k}.yaml")),
+                    _ => Some(a.clone()),
+                };
+                match body.as_ref().map(|b| self.action(b, owner)) {
+                    Some(Ok(actions)) => { self.outcome.actions += 1; out.extend(actions); }
+                    Some(Err(why)) => { self.outcome.left_out += 1; self.note(why); }
+                    None => { self.outcome.left_out += 1; self.note("an action's file is missing".into()); }
+                }
+            }
+            step = s.get("followUpAction").cloned();
+        }
+        out
+    }
+
+    /// `conditionActions`: If (the first true action's condition), Else If (the others), Else (`falseAction`).
+    fn conditional(&mut self, c: &Value, folder: Option<&str>, owner: Owner) -> Option<Action> {
+        let cases = c.get("trueActions").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut branches = vec![];
+        for case in &cases {
+            let condition = self.condition(case.get("condition"), owner);
+            let actions = self.chain(case.get("trueAction"), folder, owner);
+            branches.push(ElseIf { condition, actions });
+        }
+        let otherwise = self.chain(c.get("falseAction"), folder, owner);
+        if branches.is_empty() { return None; }
+        let first = branches.remove(0);
+        Some(Action::Conditional { condition: first.condition, then: first.actions, else_ifs: branches, otherwise })
+    }
+
+    /// A condition: the whole check as one Boolean value (`(…) == true`).
+    fn condition(&mut self, v: Option<&Value>, owner: Owner) -> Condition {
+        let Some(v) = v else { return Condition::default() };
+        // The answer of the confirm dialog just before (its output, `confirm_dialog`).
+        if v.get("confirmationDialogResponse").is_some() {
+            return Condition { left: "confirmDialogResponse".into(), op: CondOp::IsTrue, ..Default::default() };
+        }
+        let left = match self.bound(v, owner, Some(VarType::Boolean)) {
+            Some(b) => bound_value(&b),
+            None => { self.outcome.values_unread += 1; self.note("a condition couldn't be read: it is never true".into()); "false".into() }
+        };
+        Condition { left, op: CondOp::IsTrue, ..Default::default() }
+    }
+
+    // ------------------------------------------------------------ the actions
+
+    /// One action of the archive as the project's action(s) (a state update with several fields gives one per field).
+    fn action(&mut self, body: &Value, owner: Owner) -> Result<Vec<Action>, String> {
+        let kind = body.as_object().and_then(|o| o.keys().find(|k| !matches!(k.as_str(), "key" | "outputVariableName" | "disableAction" | "nonBlocking" | "actionName" | "shouldSetState")).cloned())
+            .ok_or("an action without a kind")?;
+        let v = &body[kind.as_str()];
+        let output = text_of(body, "outputVariableName").unwrap_or_default();
+        let call = |id: &str| crate::actions::def(id).map(crate::actions::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
+        let mut c = match kind.as_str() {
+            "navigate" => self.navigate(v, owner)?,
+            "localStateUpdate" => return self.state_update(v, owner, body),
+            "customAction" => {
+                let mut c = call("custom_action")?;
+                let name = self.named("custom-actions", v.get("customActionIdentifier").unwrap_or(&Value::Null)).ok_or("a custom action without a name")?;
+                c.params.insert("name".into(), name.clone());
+                let scope = text_of(v, "customActionIdentifier.key");
+                for (key, arg) in v.pointer("/argumentValues/arguments").and_then(Value::as_object).cloned().unwrap_or_default() {
+                    let param = self.parameter_by_key(scope.as_deref(), &key).unwrap_or(key.clone());
+                    let value = if let Some(chain) = arg.get("action") {
+                        // A callback: an action block of its own, given as `{{block:<name>}}` (custom::value_dart).
+                        let inputs = scope.as_ref().and_then(|s| self.callback_inputs.get(s)).and_then(|m| m.get(&key)).cloned().unwrap_or_default();
+                        let block = self.callback_block(&name, &param, chain, inputs);
+                        format!("{{{{block:{block}}}}}")
+                    } else { self.value(arg.get("value"), owner, None) };
+                    c.params.insert(format!("arg:{param}"), value);
+                }
+                if flag(body, "nonBlocking") == Some(true) { c.params.insert("non_blocking".into(), "true".into()); }
+                c.output = output.clone();
+                c
+            }
+            "waitAction" => {
+                let mut c = call("wait")?;
+                c.params.insert("millis".into(), self.value(v.get("durationMillisValue"), owner, Some(VarType::Integer)));
+                c
+            }
+            "executeActionComponent" => {
+                let mut c = call("action_block")?;
+                let name = self.named("app-action-components", v.get("actionComponentIdentifier").unwrap_or(&Value::Null)).ok_or("an action block without a name")?;
+                c.params.insert("name".into(), name);
+                let scope = text_of(v, "actionComponentIdentifier.key");
+                for (key, arg) in v.pointer("/argumentValues/arguments").and_then(Value::as_object).cloned().unwrap_or_default() {
+                    let param = self.parameter_by_key(scope.as_deref(), &key).unwrap_or(key.clone());
+                    let value = self.value(arg.get("value"), owner, None);
+                    c.params.insert(format!("arg:{param}"), value);
+                }
+                c.output = output.clone();
+                c
+            }
+            "triggerAppEventAction" => {
+                let mut c = call("trigger_app_event")?;
+                let event = self.named("app_event", v.get("appEventIdentifier").unwrap_or(&Value::Null)).ok_or("an app event without a name")?;
+                c.params.insert("event".into(), event);
+                let wait = text_of(v, "waitForCompletion.inputValue.serializedValue").or_else(|| text_of(v, "waitForCompletion.inputValue"));
+                c.params.insert("wait".into(), (wait.as_deref() == Some("true")).to_string());
+                if let Some(data) = v.get("eventData").or_else(|| v.get("data")) { c.params.insert("data".into(), self.value(Some(data), owner, None)); }
+                c
+            }
+            "alertDialog" => {
+                if let Some(d) = v.get("confirmDialog") {
+                    let mut c = call("confirm_dialog")?;
+                    for (key, field) in [("title", "title"), ("message", "message"), ("cancel", "dismissText"), ("confirm", "confirmText")] {
+                        c.params.insert(key.into(), self.text(d.get(field), owner));
+                    }
+                    c.output = if output.is_empty() { "confirmDialogResponse".into() } else { output.clone() };
+                    c
+                } else {
+                    let d = v.get("informationalDialog").or_else(|| v.get("informDialog")).ok_or("an alert dialog of another kind")?;
+                    let mut c = call("informational_dialog")?;
+                    for (key, field) in [("title", "title"), ("message", "message"), ("button", "dismissText")] {
+                        let text = self.text(d.get(field), owner);
+                        c.params.insert(key.into(), if key == "button" && text.is_empty() { "Ok".into() } else { text });
+                    }
+                    c
+                }
+            }
+            "firebaseAnalyticsAction" => {
+                let mut c = call("firebase_analytics")?;
+                c.params.insert("event".into(), self.value(v.get("eventName"), owner, None));
+                for p in v.get("eventParameters").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let key = self.value(p.get("paramKey"), owner, None);
+                    let value = self.value(p.get("paramValue"), owner, None);
+                    if !key.is_empty() { c.params.insert(format!("param:{key}"), value); }
+                }
+                c
+            }
+            "setAppLanguage" => {
+                let mut c = call("set_app_language")?;
+                c.params.insert("language".into(), text_of(v, "language.language").ok_or("Set App Language without a language")?);
+                c
+            }
+            "pageView" | "carousel" => {
+                let mut c = call(if kind == "pageView" { "page_view" } else { "carousel" })?;
+                let widget = text_of(v, "pageViewNodeKeyRef.key").or_else(|| text_of(v, "carouselNodeKeyRef.key")).and_then(|k| self.keys.widgets.get(&k)).ok_or("its page view isn't in the imported tree")?;
+                c.params.insert("widget".into(), widget.to_string());
+                let action = match text_of(v, "type").as_deref() { Some("PREVIOUS") => "Previous", Some("JUMP_TO") | Some("JUMP") => "Jump To", _ => "Next" };
+                c.params.insert("action".into(), action.into());
+                if v.get("jumpToIndex").is_some() { c.params.insert("index".into(), self.value(v.get("jumpToIndex"), owner, Some(VarType::Integer))); }
+                c
+            }
+            "playSound" => {
+                let mut c = call("play_sound")?;
+                let source = v.get("network").or_else(|| v.get("asset")).or_else(|| v.get("audio"));
+                c.params.insert("audio".into(), self.value(source, owner, Some(VarType::AudioPath)));
+                if let Some(volume) = text_of(v, "volume") { c.params.insert("volume".into(), volume); }
+                c.params.insert("name".into(), text_of(v, "name").unwrap_or_default());
+                c.params.insert("await".into(), (flag(v, "awaitPlayback") == Some(true)).to_string());
+                c
+            }
+            "stopSound" => {
+                let mut c = call("stop_sound")?;
+                c.params.insert("name".into(), text_of(v, "playSoundName").unwrap_or_default());
+                c
+            }
+            "downloadFile" => {
+                let mut c = call("download_file")?;
+                c.params.insert("url".into(), self.value(v.get("url"), owner, Some(VarType::String)));
+                c.params.insert("filename".into(), self.value(v.get("filename"), owner, Some(VarType::String)));
+                c
+            }
+            "database" => {
+                let api = v.get("apiCall").ok_or("a database action other than an API call")?;
+                let mut c = call("api_call")?;
+                let name = text_of(api, "endpointIdentifier.key").and_then(|k| self.endpoint_name(&k)).or_else(|| text_of(api, "endpointIdentifier.name")).ok_or("an API call without its endpoint")?;
+                if !self.project.api_calls.iter().any(|a| a.name == name) { return Err(format!("API call {name} isn't in the project")); }
+                c.params.insert("call".into(), name);
+                for var in api.get("variables").and_then(Value::as_array).cloned().unwrap_or_default() {
+                    let scope = text_of(api, "endpointIdentifier.key");
+                    let Some(param) = var.get("variableIdentifier").and_then(|i| self.parameter(scope.as_deref(), i)) else { continue };
+                    let value = self.value(Some(&var), owner, None);
+                    c.params.insert(format!("arg:{param}"), value);
+                }
+                c.output = if output.is_empty() { "apiResult".into() } else { output.clone() };
+                c
+            }
+            "auth" => match text_of(v, "type").as_deref() {
+                Some(kind @ ("LOGIN" | "UPDATE_AUTH_USER")) if v.get("customAuthFields").is_some() => {
+                    let mut c = call(if kind == "LOGIN" { "custom_auth_login" } else { "custom_auth_update" })?;
+                    for (key, field) in [("token", "authToken"), ("refresh_token", "refreshToken"), ("expiry", "tokenExpiryTimestamp"), ("user_id", "userUid"), ("user_data", "userData")] {
+                        if let Some(value) = v.pointer(&format!("/customAuthFields/{field}")) {
+                            let value = self.value(Some(&serde_json::json!({ "variable": value })), owner, None);
+                            c.params.insert(key.into(), value);
+                        }
+                    }
+                    if kind == "LOGIN" { c.params.insert("then".into(), String::new()); }
+                    c
+                }
+                Some("LOGOUT") => call("logout")?,
+                other => return Err(format!("authentication action {} isn't one this build has", other.unwrap_or("?"))),
+            },
+            "bottomSheet" => {
+                let mut c = call("bottom_sheet")?;
+                let component = text_of(v, "componentClassNodeKeyRef.key").and_then(|k| self.keys.components.get(&k)).ok_or("its component isn't in the archive")?;
+                c.params.insert("component".into(), component.to_string());
+                if let Some(d) = flag(v, "isDismiss") { c.params.insert("dismissible".into(), d.to_string()); }
+                for (key, field) in [("background", "backgroundColor"), ("barrier", "barrierColor")] {
+                    if v.get(field).is_some_and(|x| x.as_object().is_some_and(|o| !o.is_empty())) { c.params.insert(key.into(), self.value(v.get(field), owner, Some(VarType::Color))); }
+                }
+                self.passed(&mut c, v, owner);
+                c
+            }
+            "setDarkModeSetting" => {
+                let mut c = call("set_dark_mode")?;
+                let mode = match text_of(v, "setting").as_deref() { Some("LIGHT") => "Light", Some("DARK") => "Dark", Some("TOGGLE") => "Toggle", _ => "System" };
+                c.params.insert("mode".into(), mode.into());
+                c
+            }
+            "refreshDatabaseRequest" => {
+                let mut c = call("refresh_database_request")?;
+                let widget = text_of(v, "databaseRequestNodeKeyRef.key").and_then(|k| self.keys.widgets.get(&k)).ok_or("the widget of its request isn't in the imported tree")?;
+                c.params.insert("widget".into(), widget.to_string());
+                c
+            }
+            "rebuild" => {
+                let mut c = call("rebuild")?;
+                let scope = match text_of(v, "updateType").as_deref() { Some("APPLICATION") => "All Pages", Some("COMPONENT") => "Containing Component", _ => "Current Page" };
+                c.params.insert("scope".into(), scope.into());
+                c
+            }
+            "snackBar" => {
+                let mut c = call("show_snack_bar")?;
+                c.params.insert("message".into(), self.text(v.get("textMessage").or_else(|| v.get("message")), owner));
+                if let Some(ms) = text_of(v, "durationMillis") { c.params.insert("duration".into(), ms); }
+                c
+            }
+            "launchUrl" | "launchURL" => {
+                let mut c = call("launch_url")?;
+                c.params.insert("url".into(), self.value(v.get("url"), owner, Some(VarType::String)));
+                c
+            }
+            other => return Err(format!("{other} isn't an action this build has")),
+        };
+        if flag(body, "disableAction") == Some(true) { c.disabled = true; }
+        Ok(vec![Action::Do(c)])
+    }
+
+    /// Navigate To (with the values given to the page's parameters and its transition) or Navigate Back.
+    fn navigate(&mut self, v: &Value, owner: Owner) -> Result<ActionCall, String> {
+        let call = |id: &str| crate::actions::def(id).map(crate::actions::new_call).ok_or_else(|| format!("{id} isn't in the catalogue"));
+        if flag(v, "isNavigateBack") == Some(true) { return call("navigate_back"); }
+        let mut c = call("navigate_to")?;
+        match (text_of(v, "pageNodeKeyRef.key").and_then(|k| self.keys.pages.get(&k)), text_of(v, "pageNodeKeyRef.dependencyProjectId")) {
+            (Some(page), _) => { c.params.insert("page".into(), page.to_string()); }
+            // A page of a FlutterFlow library (a dependency project): it exists only inside FlutterFlow. The navigation
+            // stays in its place, naming that page, without a page to open.
+            (None, Some(library)) => {
+                let page = text_of(v, "pageNodeKeyRef.key").unwrap_or_default();
+                c.params.insert("page".into(), String::new());
+                c.params.insert("library_page".into(), format!("{library}/{page}"));
+                c.disabled = true;
+                self.note(format!("Navigate To page {page} of the FlutterFlow library {library}, which isn't available outside FlutterFlow: kept, disabled, without a page"));
+            }
+            (None, None) => return Err("its page isn't in the archive".into()),
+        }
+        c.params.insert("allow_back".into(), (flag(v, "allowBack") != Some(false)).to_string());
+        c.params.insert("replace".into(), (flag(v, "replaceRoute") == Some(true)).to_string());
+        // No transition: the platform's own (FlutterFlow's TransitionInfo.appDefault); INSTANT: a fade of 0 ms.
+        let (transition, ms) = match text_of(v, "transition.transitionType").as_deref() {
+            None => ("None", 300),
+            Some("INSTANT") => ("Fade", 0),
+            Some("SCALE") => ("Scale", 300),
+            Some("RIGHT_TO_LEFT") => ("Right to Left", 300),
+            Some("LEFT_TO_RIGHT") => ("Left to Right", 300),
+            Some("TOP_TO_BOTTOM") => ("Top to Bottom", 300),
+            Some("BOTTOM_TO_TOP") => ("Bottom to Top", 300),
+            Some(_) => ("Fade", 300),
+        };
+        let ms = text_of(v, "transition.durationMillis").or_else(|| text_of(v, "transition.duration")).and_then(|d| d.parse::<f64>().ok()).map(|d| d as i64).unwrap_or(ms);
+        c.params.insert("transition".into(), transition.into());
+        c.params.insert("duration".into(), ms.to_string());
+        self.passed(&mut c, v, owner);
+        Ok(c)
+    }
+
+    /// The values a navigation or a bottom sheet gives to its page's or component's parameters (`arg:<name>`).
+    fn passed(&mut self, c: &mut ActionCall, v: &Value, owner: Owner) {
+        let scope = text_of(v, "passedParameters.widgetClassNodeKeyRef.key").or_else(|| text_of(v, "pageNodeKeyRef.key")).or_else(|| text_of(v, "componentClassNodeKeyRef.key"));
+        for (key, pass) in v.pointer("/passedParameters/parameterPasses").and_then(Value::as_object).cloned().unwrap_or_default() {
+            let name = pass.get("paramIdentifier").and_then(|i| self.parameter(scope.as_deref(), i)).or_else(|| self.parameter_by_key(scope.as_deref(), &key)).unwrap_or(key);
+            let value = self.value(Some(&pass), owner, None);
+            c.params.insert(format!("arg:{name}"), value);
+        }
+    }
+
+    /// Update App State / Page State / Component State: one action per field it updates, in order.
+    fn state_update(&mut self, v: &Value, owner: Owner, body: &Value) -> Result<Vec<Action>, String> {
+        let kind = match (text_of(v, "stateVariableType").as_deref(), owner) {
+            (Some("APP_STATE"), _) => "update_app_state",
+            (_, Owner::Component(_)) => "update_component_state",
+            _ => "update_page_state",
+        };
+        let updates = v.get("updates").and_then(Value::as_array).cloned().unwrap_or_default();
+        // No field: only the rebuild it asks for (FlutterFlow's « Update … State » with nothing to set).
+        if updates.is_empty() {
+            let mut c = crate::actions::new_call(crate::actions::def("rebuild").ok_or("no rebuild in the catalogue")?);
+            let scope = match (text_of(v, "updateType").as_deref(), kind) { (Some("APPLICATION"), _) | (_, "update_app_state") => "All Pages", (_, "update_component_state") => "Containing Component", _ => "Current Page" };
+            c.params.insert("scope".into(), scope.into());
+            return Ok(vec![Action::Do(c)]);
+        }
+        let mut out = vec![];
+        for u in &updates {
+            let key = text_of(u, "fieldIdentifier.key").unwrap_or_default();
+            let name = self.keys.state.get(&key).cloned().or_else(|| text_of(u, "fieldIdentifier.name")).ok_or("a state update without its field")?;
+            let mut c = crate::actions::new_call(crate::actions::def(kind).ok_or("no state update in the catalogue")?);
+            c.params.insert("variable".into(), name);
+            let (op, value, index) = if let Some(x) = u.get("setValue") { (StateOp::Set, Some(x), None) }
+                else if u.get("clearValue").is_some() { (StateOp::Clear, None, None) }
+                else if let Some(x) = u.get("increment") { (StateOp::Increment, Some(x), None) }
+                else if let Some(x) = u.get("decrement") { (StateOp::Decrement, Some(x), None) }
+                else if u.get("toggle").is_some() { (StateOp::Toggle, None, None) }
+                else if let Some(x) = u.get("addToList") { (StateOp::AddToList, Some(x), None) }
+                else if let Some(x) = u.get("removeFromList") { (StateOp::RemoveFromList, Some(x), None) }
+                else if let Some(x) = u.get("removeFromIndex").or_else(|| u.get("removeAtIndex")) { (StateOp::RemoveAtIndex, None, Some(x.get("index").unwrap_or(x))) }
+                else if let Some(x) = u.get("insertAtIndex") { (StateOp::InsertAtIndex, x.get("value"), x.get("index")) }
+                else if let Some(x) = u.get("updateAtIndex").or_else(|| u.get("setAtIndex")) { (StateOp::SetAtIndex, x.get("value"), x.get("index")) }
+                else if u.get("clearList").is_some() { (StateOp::ClearList, None, None) }
+                else { return Err(format!("a state update of another kind ({})", u.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default())) };
+            c.params.insert("op".into(), op.label().into());
+            if let Some(x) = value { c.params.insert("value".into(), self.value(Some(x), owner, None)); }
+            if let Some(x) = index { c.params.insert("index".into(), self.value(Some(x), owner, Some(VarType::Integer))); }
+            if flag(body, "disableAction") == Some(true) { c.disabled = true; }
+            out.push(Action::Do(c));
+        }
+        if out.is_empty() { return Err("a state update without fields".into()); }
+        Ok(out)
+    }
+
+    /// An API endpoint's name by its key.
+    fn endpoint_name(&self, key: &str) -> Option<String> {
+        let suffix = format!("/id-{key}.yaml");
+        let path = self.files.keys().find(|p| p.ends_with(&suffix) && (p.contains("/api-group-endpoint/") || p.starts_with("api-endpoint/")))?;
+        text_of(&yaml(self.files, path)?, "identifier.name")
+    }
+
+    /// A custom action's callback argument: its chain as an action block of its own (« wsSubscribeCallbackAction »),
+    /// its arguments the block's parameters.
+    fn callback_block(&mut self, action: &str, param: &str, chain: &Value, inputs: Vec<String>) -> String {
+        let base = format!("{}{}", ident(action), crate::codegen::pascal(param));
+        let mut name = base.clone();
+        let mut i = 2;
+        while self.blocks.iter().any(|b| b.name == name) || self.project.action_blocks.iter().any(|b| b.name == name) { name = format!("{base}{i}"); i += 1; }
+        let saved = std::mem::replace(&mut self.inputs, inputs.clone());
+        let actions = self.chain(chain.get("rootAction"), None, Owner::Block);
+        self.inputs = saved;
+        let params = inputs.iter().map(|i| Variable::new(i, VarType::Json, "")).collect();
+        self.blocks.push(ActionBlock { id: new_id(), name: name.clone(), description: format!("The callback {param} given to the custom action {action}."), params, actions, page: None });
+        name
+    }
+
+    /// The app action blocks (`app-action-components/`): name, parameters and actions.
+    fn action_blocks(&mut self) -> Vec<ActionBlock> {
+        let paths: Vec<String> = self.files.keys().filter(|k| k.starts_with("app-action-components/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).cloned().collect();
+        let mut out = vec![];
+        for path in paths {
+            let Some(v) = yaml(self.files, &path) else { continue };
+            let Some(name) = text_of(&v, "identifier.name") else { continue };
+            self.at = format!("action block {name}");
+            let params: Vec<Variable> = v.get("parameters").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|p| {
+                let mut var = Variable::new(&text_of(p, "identifier.name")?, crate::ff_import::var_type(&text_of(p, "dataType.scalarType").unwrap_or_default()), "");
+                var.is_list = p.pointer("/dataType/listType").is_some();
+                Some(var)
+            }).collect();
+            self.inputs = params_names(&params);
+            let actions = self.chain(v.pointer("/actions/rootAction"), None, Owner::Block);
+            self.inputs.clear();
+            out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page: None });
+        }
+        out
+    }
+
+    /// The app events (`app_event/`): their name, scope and the action block that handles a global one.
+    fn app_events(&mut self) -> Vec<crate::schema::AppEvent> {
+        let paths: Vec<String> = self.files.keys().filter(|k| k.starts_with("app_event/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).cloned().collect();
+        paths.iter().filter_map(|path| {
+            let v = yaml(self.files, path)?;
+            let name = text_of(&v, "name").or_else(|| text_of(&v, "identifier.name"))?;
+            let handler = v.get("globalHandlerActionComponentIdentifier").and_then(|i| self.named("app-action-components", i)).unwrap_or_default();
+            let scope = text_of(&v, "scope").unwrap_or_else(|| if handler.is_empty() { "LOCAL".into() } else { "GLOBAL".into() });
+            Some(crate::schema::AppEvent { name, scope, description: text_of(&v, "description").unwrap_or_default(), handler, ..Default::default() })
+        }).collect()
+    }
+
+    // ------------------------------------------------------------ values
+
+    /// A value as an action keeps it: a typed one as text, a variable's as a value set from a variable source. Empty
+    /// for none; a value that can't be read is counted and left empty.
+    fn value(&mut self, v: Option<&Value>, owner: Owner, ty: Option<VarType>) -> String {
+        let Some(v) = v else { return String::new() };
+        if let Some(input) = v.get("inputValue") { return literal(input); }
+        if v.get("variable").is_none() && v.get("source").is_none() {
+            // A bare literal (`volume: 1`) or nothing.
+            return match v { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), Value::Bool(b) => b.to_string(), _ => String::new() };
+        }
+        match self.bound(v, owner, ty) {
+            Some(b) => bound_value(&b),
+            None => {
+                self.outcome.values_unread += 1;
+                let source = v.get("variable").and_then(|x| text_of(x, "source")).unwrap_or_default();
+                self.note(format!("a value from {source} couldn't be read"));
+                String::new()
+            }
+        }
+    }
+
+    /// A text: typed (or translated: its text in the primary language), else a variable's.
+    fn text(&mut self, v: Option<&Value>, owner: Owner) -> String {
+        let Some(v) = v else { return String::new() };
+        if let Some(t) = text_of(v, "textValue.inputValue").or_else(|| text_of(v, "translatableText.textValue.inputValue")) { return t; }
+        if let Some(var) = at(v, "textValue.variable") { return self.value(Some(&serde_json::json!({ "variable": var })), owner, Some(VarType::String)); }
+        self.value(Some(v), owner, Some(VarType::String))
+    }
+
+    /// The binding of a value read from a variable: the variable itself when it is one the project's sources have,
+    /// else a code expression over what it reads (`Source::CustomExpression`, Dart with the export's names).
+    fn bound(&mut self, v: &Value, owner: Owner, ty: Option<VarType>) -> Option<Binding> {
+        let var = v.get("variable").unwrap_or(v);
+        let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
+        if plain {
+            if let Some(mut b) = self.source(var, owner) {
+                if b.ty.is_none() { b.ty = ty; }
+                return Some(b);
+            }
+        }
+        let mut args = BTreeMap::new();
+        let code = self.dart(var, owner, &mut args, &mut vec![])?;
+        args.insert("expression".into(), Input::literal(VarType::String, code));
+        let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::DART);
+        b.args = args;
+        b.ty = ty.or(Some(VarType::Json));
+        Some(b)
+    }
+
+    /// A variable the project's sources have as it is (no operation on it).
+    fn source(&self, var: &Value, owner: Owner) -> Option<Binding> {
+        let mut b = match text_of(var, "source")?.as_str() {
+            "LOCAL_STATE" => {
+                let key = text_of(var, "baseVariable.localState.fieldIdentifier.key").unwrap_or_default();
+                let name = self.keys.state.get(&key).cloned().or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))?;
+                match (text_of(var, "baseVariable.localState.stateVariableType").as_deref(), owner) {
+                    (Some("APP_STATE"), _) => Binding::new(Source::AppState, name),
+                    (_, Owner::Page(id)) => { let mut b = Binding::new(Source::PageState, name); b.page = Some(id); b }
+                    (_, Owner::Component(id)) => { let mut b = Binding::new(Source::ComponentState, name); b.page = Some(id); b }
+                    (_, Owner::Block) => return None,
+                }
+            }
+            "WIDGET_CLASS_PARAMETER" => {
+                let scope = text_of(var, "nodeKeyRef.key").filter(|k| self.keys.pages.contains_key(k) || self.keys.components.contains_key(k)).or_else(|| self.owner_key(owner));
+                let name = var.pointer("/baseVariable/widgetClass/paramIdentifier").and_then(|i| self.parameter(scope.as_deref(), i))?;
+                match owner {
+                    Owner::Page(id) => { let mut b = Binding::new(Source::PageParameter, name); b.page = Some(id); b }
+                    Owner::Component(id) => { let mut b = Binding::new(Source::ComponentParameter, name); b.page = Some(id); b }
+                    Owner::Block => return None,
+                }
+            }
+            "CONSTANTS" => Binding::new(Source::Constant, text_of(var, "baseVariable.constants.identifier.name")?),
+            "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" => {
+                let (name, field) = match text_of(var, "baseVariable.auth.property")?.as_str() {
+                    "AUTH_TOKEN" => ("Auth Token", None),
+                    "REFRESH_TOKEN" => ("Auth Refresh Token", None),
+                    "USER_ID" | "UID" => ("Auth User ID", None),
+                    "USERS_DATA_FIELD" => ("Auth User Data", Some(text_of(var, "baseVariable.auth.usersDataField.name")?)),
+                    "USERS_DATA" | "USER_DATA" => ("Auth User Data", None),
+                    _ => return None,
+                };
+                let mut b = Binding::new(Source::Global, name);
+                if let Some(f) = field { b.args.insert("field".into(), Input::literal(VarType::String, f)); }
+                b
+            }
+            "INTERNATIONALIZATION" if text_of(var, "baseVariable.internationalization.variableType").as_deref() == Some("CURRENT_LANGUAGE") =>
+                Binding::new(Source::Internationalization, "Current Language Code"),
+            "GLOBAL_PROPERTIES" => Binding::new(Source::Global, global_property(&text_of(var, "baseVariable.globalProperties.property")?)?),
+            _ => return None,
+        };
+        if b.ty.is_none() && b.source == Source::Global && b.name == "Current Time" { b.ty = Some(VarType::DateTime); }
+        Some(b)
+    }
+
+    /// A variable bound once in a code expression: its argument's name there.
+    fn argument(&self, b: Binding, name: &str, args: &mut BTreeMap<String, Input>) -> String {
+        // `v` and the name (`vCredits`): never the name of what it reads (`final dynamic credits = credits` didn't compile).
+        let base: String = format!("v{}", crate::codegen::pascal(name)).chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        let mut key = base.clone();
+        let mut i = 2;
+        while let Some(existing) = args.get(&key) {
+            if existing.variable.as_deref() == Some(&b) { return key; }
+            key = format!("{base}{i}");
+            i += 1;
+        }
+        args.insert(key.clone(), Input { ty: VarType::Json, value: String::new(), variable: Some(Box::new(b)) });
+        key
+    }
+
+    /// A value in Dart (the export's names), the variables it reads put in `args`; `lambdas` names the items of the
+    /// lists being filtered or sorted around it (FlutterFlow's LIST_MAP).
+    fn dart(&mut self, v: &Value, owner: Owner, args: &mut BTreeMap<String, Input>, lambdas: &mut Vec<String>) -> Option<String> {
+        if let Some(input) = v.get("inputValue") { return Some(literal_dart(input)); }
+        let var = v.get("variable").unwrap_or(v);
+        let mut ops = var.get("operations").and_then(Value::as_array).cloned().unwrap_or_default();
+        let source = text_of(var, "source")?;
+        // A text in the app's languages comes as INTERNATIONALIZATION with its function call.
+        let source = if var.get("functionCall").is_some() { "FUNCTION_CALL".to_string() } else { source };
+        let mut code = match source.as_str() {
+            "LOCAL_STATE" | "WIDGET_CLASS_PARAMETER" | "CONSTANTS" | "CUSTOM_AUTH_USER" | "AUTHENTICATED_USER" | "INTERNATIONALIZATION" | "GLOBAL_PROPERTIES" => {
+                let b = self.source(var, owner)?;
+                let name = if b.source == Source::Global && b.name.starts_with("Auth ") { "auth".to_string() } else { b.name.clone() };
+                self.argument(b, &name, args)
+            }
+            // An earlier action's result (a local of the flow): an API call's response, a custom action's value…
+            "ACTION_OUTPUTS" => ident(&text_of(var, "baseVariable.actionOutput.outputVariableIdentifier.name")?),
+            // The trigger's or the action block's inputs (a callback's arguments, a block's parameters).
+            "ACTION_INPUTS" => {
+                // An input of this chain; one it doesn't have (a step copied from another widget's callback) is its
+                // only one when it has one.
+                let name = text_of(var, "baseVariable.actionInput.parameterIdentifier.name")
+                    .or_else(|| text_of(var, "baseVariable.actionInput.actionInput").map(|s| crate::codegen::camel(&s.to_lowercase())))?;
+                let name = if self.inputs.is_empty() || self.inputs.contains(&name) { name } else if self.inputs.len() == 1 {
+                    let only = self.inputs[0].clone();
+                    self.note(format!("the action input {name} isn't one of this callback's: its only one, {only}, is read"));
+                    only
+                } else { self.note(format!("the action input {name} isn't one of this callback's ({})", self.inputs.join(", "))); return None };
+                ident(&name)
+            }
+            "LIST_MAP" => lambdas.last()?.clone(),
+            "GENERATOR_VARIABLE" => {
+                let key = text_of(var, "nodeKeyRef.key")?;
+                let (item, list) = self.generators.get(&key).cloned()?;
+                // The whole list at an index (outside its items: a page view's current one), the item's index, else
+                // the item (codegen's dynamic_list: `final vocal = items[vocalIndex]`).
+                if ops.first().is_some_and(|o| o.get("listItemAtIndex").is_some()) {
+                    let list = list?;
+                    self.argument(list, &format!("{item}List"), args)
+                } else if ops.first().is_some_and(|o| o.get("indexInList").is_some()) {
+                    ops.remove(0);
+                    format!("{}Index", ident(&item))
+                } else {
+                    ident(&item)
+                }
+            }
+            "WIDGET_STATE" => {
+                let key = text_of(var, "nodeKeyRef.key")?;
+                let id = *self.keys.widgets.get(&key)?;
+                let n = crate::app::find_node(self.project, id)?;
+                match n.kind {
+                    // A page view's current page (its controller in the page's state).
+                    Kind::PageView => format!("((_pageControllers['{id}']?.hasClients ?? false) ? (_pageControllers['{id}']!.page ?? 0).round() : 0)"),
+                    _ => {
+                        let mut b = Binding::new(Source::WidgetState, id.to_string());
+                        b.ty = crate::variable_sources::value_type(n.kind);
+                        self.argument(b, &format!("{}Value", n.kind.label()), args)
+                    }
+                }
+            }
+            "FUNCTION_CALL" => self.function(var.get("functionCall")?, owner, args, lambdas)?,
+            "CREATE_JSON_MAP" => {
+                let entries = var.pointer("/baseVariable/createJsonMap/entries").and_then(Value::as_array).cloned().unwrap_or_default();
+                let mut parts = vec![];
+                for e in &entries {
+                    let k = self.dart(e.get("key")?, owner, args, lambdas)?;
+                    let x = self.dart(e.get("value")?, owner, args, lambdas)?;
+                    parts.push(format!("{k}: {x}"));
+                }
+                format!("<String, dynamic>{{{}}}", parts.join(", "))
+            }
+            _ => return None,
+        };
+        // The operations on it, in order.
+        let inner = format!("e{}", lambdas.len() + 1);
+        for op in ops.drain(..) {
+            let field = |base: &str, name: &str| format!("({base} as dynamic)?[{}]", quote(name));
+            code = if let Some(name) = text_of(&op, "accessDataStructField.fieldIdentifier.name") {
+                field(&code, &name)
+            } else if let Some(path) = text_of(&op, "jsonPathOperation.jsonPath") {
+                format!("{}({code}, {})", crate::codegen::Names::STANDARD.json_field, quote(&path))
+            } else if let Some(f) = op.get("apiResponseField") {
+                match text_of(f, "responseField").as_deref() {
+                    Some("STATUS_CODE") => format!("({code} as dynamic).statusCode"),
+                    Some("SUCCEEDED") => format!("({code} as dynamic).succeeded"),
+                    Some("HEADERS") => format!("({code} as dynamic).headers"),
+                    _ => format!("({code} as dynamic).jsonBody"),
+                }
+            } else if let Some(unit) = text_of(&op, "dateTimeToInteger.unitType") {
+                match unit.as_str() {
+                    "MICROSECOND" => format!("({code} as DateTime).microsecondsSinceEpoch"),
+                    "SECOND" => format!("(({code} as DateTime).millisecondsSinceEpoch ~/ 1000)"),
+                    _ => format!("({code} as DateTime).millisecondsSinceEpoch"),
+                }
+            } else if let Some(at) = op.get("listItemAtIndex") {
+                let list = format!("(({code}) as List? ?? const [])");
+                match text_of(at, "type").as_deref() {
+                    Some("FIRST") => format!("({list}.isEmpty ? null : {list}.first)"),
+                    Some("LAST") => format!("({list}.isEmpty ? null : {list}.last)"),
+                    _ => {
+                        let index = self.dart(at.get("index")?, owner, args, lambdas)?;
+                        format!("(() {{ final list = {list}; final i = (num.tryParse(({index}).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; }})()")
+                    }
+                }
+            } else if let Some(w) = op.get("listWhereOperation") {
+                lambdas.push(inner.clone());
+                let c = self.dart(w.get("conditionVariable")?, owner, args, lambdas);
+                lambdas.pop();
+                format!("(({code}) as List? ?? const []).where(({inner}) => {}).toList()", truthy(&c?))
+            } else if let Some(s) = op.get("listSortOperation") {
+                lambdas.push(inner.clone());
+                let key = self.dart(s.get("sortKey")?, owner, args, lambdas);
+                lambdas.pop();
+                let key = key?;
+                let desc = flag(s, "descending") == Some(true) || text_of(s, "sortOrder").as_deref() == Some("DESCENDING");
+                let (a, b) = if desc { ("b", "a") } else { ("a", "b") };
+                format!("(List.of(({code}) as List? ?? const [])..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))((({inner}) => {key})({a}), (({inner}) => {key})({b}))))")
+            } else if let Some(u) = op.get("listUniqueOperation") {
+                lambdas.push(inner.clone());
+                let key = self.dart(u.get("uniqueKey")?, owner, args, lambdas);
+                lambdas.pop();
+                format!("(() {{ final seen = <String>{{}}; return (({code}) as List? ?? const []).where(({inner}) => seen.add(({}).toString())).toList(); }})()", key?)
+            } else if let Some(contains) = op.get("listContains") {
+                let element = self.dart(contains.get("element")?, owner, args, lambdas)?;
+                format!("(({code}) as List? ?? const []).map((x) => x.toString()).contains(({element}).toString())")
+            } else if op.get("listNumItems").is_some() || op.get("listLength").is_some() || op.get("numberOfItems").is_some() {
+                format!("((({code}) as List? ?? const []).length)")
+            } else if op.get("toString").is_some() || op.get("convertToString").is_some() {
+                format!("({code}).toString()")
+            } else {
+                let what = op.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default();
+                self.note(format!("operation {what} isn't one this build reads"));
+                return None;
+            };
+        }
+        Some(code)
+    }
+
+    /// A function call value: text joined from parts, a translated text, a condition (and their combination), a
+    /// conditional value, a custom function.
+    fn function(&mut self, call: &Value, owner: Owner, args: &mut BTreeMap<String, Input>, lambdas: &mut Vec<String>) -> Option<String> {
+        let values = call.get("values").and_then(Value::as_array).cloned().unwrap_or_default();
+        // A value left empty (the second of a check that takes one) is null.
+        let mut each = |this: &mut Self, values: &[Value]| -> Option<Vec<String>> {
+            values.iter().map(|x| if x.as_object().is_some_and(|o| o.is_empty()) { Some("null".to_string()) } else { this.dart(x, owner, args, lambdas) }).collect()
+        };
+        if call.get("stringInterpolation").is_some() {
+            let parts = each(self, &values)?;
+            return Some(if parts.is_empty() { "''".into() } else { format!("[{}].join()", parts.join(", ")) });
+        }
+        if call.get("languageDependentText").is_some() {
+            // Its text in each of the app's languages, in their order (getVariableText): the current one's, else the first.
+            let texts: Vec<String> = values.iter().map(|x| text_of(x, "inputValue.serializedValue").unwrap_or_default()).collect();
+            let first = quote(texts.first().map(String::as_str).unwrap_or(""));
+            let mut b = Binding::new(Source::Internationalization, "Current Language Code");
+            b.ty = Some(VarType::String);
+            let language = self.argument(b, "language", args);
+            let mut code = first;
+            for (lang, text) in self.languages.iter().zip(&texts).skip(1).collect::<Vec<_>>().into_iter().rev() {
+                code = format!("({language}.toString().split('_').first == {} ? {} : {code})", quote(lang), quote(text));
+            }
+            return Some(code);
+        }
+        if let Some(cv) = call.get("conditionalValue") {
+            let mut code = self.dart(cv.get("elseValue")?, owner, args, lambdas)?;
+            for case in cv.get("ifConditionalValues")?.as_array()?.iter().rev() {
+                let c = self.dart(case.get("condition")?, owner, args, lambdas)?;
+                let value = self.dart(case.get("value")?, owner, args, lambdas)?;
+                code = format!("({} ? {value} : {code})", truthy(&c));
+            }
+            return Some(code);
+        }
+        if let Some(op) = text_of(call, "combineConditions.operator") {
+            let parts = each(self, &values)?;
+            return Some(format!("({})", parts.iter().map(|p| truthy(p)).collect::<Vec<_>>().join(if op == "OR_OP" || op == "OR" { " || " } else { " && " })));
+        }
+        if let Some(relation) = text_of(call, "condition.relation") {
+            let parts = each(self, &values)?;
+            let a = parts.first()?.clone();
+            let b = parts.get(1).cloned();
+            let numeric = values.get(1).and_then(|x| text_of(x, "inputValue.serializedValue")).is_some_and(|s| s.trim().parse::<f64>().is_ok());
+            let num = |x: &str| format!("(num.tryParse(({x}).toString()) ?? 0)");
+            return Some(match (relation.as_str(), b) {
+                ("EQUAL_TO", Some(b)) if numeric => format!("({} == {})", num(&a), num(&b)),
+                ("NOT_EQUAL_TO", Some(b)) if numeric => format!("({} != {})", num(&a), num(&b)),
+                ("EQUAL_TO", Some(b)) => format!("(({a}).toString() == ({b}).toString())"),
+                ("NOT_EQUAL_TO", Some(b)) => format!("(({a}).toString() != ({b}).toString())"),
+                ("LESS_THAN", Some(b)) => format!("({} < {})", num(&a), num(&b)),
+                ("LESS_THAN_OR_EQUAL_TO", Some(b)) => format!("({} <= {})", num(&a), num(&b)),
+                ("GREATER_THAN", Some(b)) => format!("({} > {})", num(&a), num(&b)),
+                ("GREATER_THAN_OR_EQUAL_TO", Some(b)) => format!("({} >= {})", num(&a), num(&b)),
+                ("EXISTS_AND_NON_EMPTY", _) => format!("!['', 'null', '[]', '{{}}'].contains(({a})?.toString() ?? '')"),
+                ("DOES_NOT_EXIST_OR_IS_EMPTY", _) => format!("['', 'null', '[]', '{{}}'].contains(({a})?.toString() ?? '')"),
+                ("IS_TRUE", _) => truthy(&a),
+                ("IS_FALSE", _) => format!("!{}", truthy(&a)),
+                (other, _) => { self.note(format!("condition {other} isn't one this build reads")); return None }
+            });
+        }
+        if let Some(code) = call.get("codeExpression") {
+            // A code expression of FlutterFlow (Dart over its arguments, given in order).
+            let parts = each(self, &values)?;
+            let expression = text_of(code, "expression")?;
+            let names: Vec<String> = code.get("arguments").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|a| text_of(a, "identifier.name")).collect();
+            let declarations: String = names.iter().zip(&parts).map(|(n, v)| format!("final dynamic {n} = {v}; ")).collect();
+            return Some(format!("(() {{ {declarations}return ({expression}); }})()"));
+        }
+        if let Some(name) = call.get("customFunction").and_then(|f| self.named("custom-functions", f)) {
+            let parts = each(self, &values)?;
+            if crate::custom::find(self.project, "Functions", &name).is_none() { self.note(format!("custom function {name} isn't in the project")); return None; }
+            return Some(format!("functions.{name}({})", parts.join(", ")));
+        }
+        self.note(format!("function {} isn't one this build reads", call.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(", ")).unwrap_or_default()));
+        None
+    }
+}
+
+fn params_names(params: &[Variable]) -> Vec<String> { params.iter().map(|p| p.name.clone()).collect() }
+
+/// A Boolean value in Dart from any value (`true`, a text « true »): a condition holds when it reads « true ».
+fn truthy(code: &str) -> String {
+    format!("(({code}).toString() == 'true')")
+}
+
+/// A typed value as text (`serializedValue`, a colour as #AARRGGBB, a number, a Boolean).
+fn literal(input: &Value) -> String {
+    if let Some(s) = text_of(input, "serializedValue") { return s; }
+    if let Some(c) = input.get("color").or(Some(input)) {
+        if let Some(theme) = text_of(c, "themeColor") { return theme; }
+        if let Some(v) = text_of(c, "value").and_then(|v| v.trim().parse::<u64>().ok()) { return format!("#{:08X}", v as u32); }
+    }
+    match input { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), Value::Bool(b) => b.to_string(), _ => String::new() }
+}
+
+/// A typed value in Dart, as text (comparisons go through text: `truthy`, `toString()`).
+fn literal_dart(input: &Value) -> String {
+    match input {
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => quote(&literal(input)),
+    }
+}
+
+/// A global property's name in the project's sources (FlutterFlow's globalProperties).
+fn global_property(property: &str) -> Option<&'static str> {
+    Some(match property {
+        "CURRENT_TIMESTAMP" | "CURRENT_TIME" => "Current Time",
+        "IS_ANDROID" => "Is Android",
+        "IS_IOS" => "Is iOS",
+        "IS_WEB" => "Is Web",
+        "IS_DARK_MODE" | "DARK_MODE" => "Is Dark Mode",
+        "SCREEN_WIDTH" => "Screen Width",
+        "SCREEN_HEIGHT" => "Screen Height",
+        "CURRENT_DEVICE_LOCATION" => "Current Device Location",
+        "IS_USER_LOGGED_IN" => "Is User Logged In",
+        "IS_KEYBOARD_VISIBLE" => "Is On-Screen Keyboard Visible",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests;

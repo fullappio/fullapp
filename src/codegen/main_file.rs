@@ -52,7 +52,8 @@ pub fn main_file(project: &Project) -> CodeFile {
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
     // The themes of lib/core/app_theme.dart (codegen::theme, lot 4c), with the project's colours and styles.
     t.push_str(&format!("      theme: {theme}.light,\n      darkTheme: {theme}.dark,\n", theme = n.theme));
-    t.push_str(&format!("      initialRoute: {initial}.routeName,\n      routes: {{\n"));
+    // Each page's route, with the transition and the parameters' values its navigation gives (RouteArguments).
+    t.push_str(&format!("      initialRoute: {initial}.routeName,\n      onGenerateRoute: (settings) => pageRoute(settings, {{\n"));
     let nav = crate::settings_visual::nav_pages(project);
     let uses_nav = project.show_nav_bar && nav.len() >= 2;
     let home_uses_nav = uses_nav && project.page(project.initial_page).map(|p| p.nav_item.is_some()).unwrap_or(false);
@@ -70,13 +71,17 @@ pub fn main_file(project: &Project) -> CodeFile {
         if uses_nav && p.nav_item.is_some() {
             let resize = if p.disable_resize_to_avoid_bottom_inset { ", disableResizeToAvoidBottomInset: true" } else { "" };
             t.push_str(&format!("        {c}.routeName: (context) => NavBarPage(initialPage: '{name}'{resize}),\n"));
-        } else if app_text_selection(project) {
-            t.push_str(&format!("        {c}.routeName: (context) => SelectionArea(child: {c}()),\n"));
         } else {
-            t.push_str(&format!("        {c}.routeName: (context) => {c}(),\n"));
+            // The page's parameters get the values its navigation gave.
+            let args = p.params.iter().map(|v| format!("{}: RouteArguments.value(context, {})", camel(&v.name), dart_str(&v.name))).collect::<Vec<_>>().join(", ");
+            if app_text_selection(project) {
+                t.push_str(&format!("        {c}.routeName: (context) => SelectionArea(child: {c}({args})),\n"));
+            } else {
+                t.push_str(&format!("        {c}.routeName: (context) => {c}({args}),\n"));
+            }
         }
     }
-    t.push_str("      },\n      ),\n      ),\n    );\n  }\n}\n");
+    t.push_str("      }),\n      ),\n      ),\n    );\n  }\n}\n");
     if uses_nav {
         t.push_str("\nclass NavBarPage extends StatefulWidget {\n  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});\n  final String? initialPage;\n  final bool disableResizeToAvoidBottomInset;\n\n  @override\n  State<NavBarPage> createState() => _NavBarPageState();\n}\n\n");
         t.push_str("class _NavBarPageState extends State<NavBarPage> {\n  late String _currentPageName = widget.initialPage ?? '");

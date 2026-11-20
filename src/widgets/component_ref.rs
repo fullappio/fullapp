@@ -106,11 +106,15 @@ fn action_parameter_ui(ui: &mut Ui, id: u64, variable: &crate::model::Variable, 
     use crate::model::Trigger;
     ui.label(RichText::new(crate::inspector::component_parameter_title(variable)).color(crate::app::MUTED).size(12.5));
     let current = arguments.get(&variable.name).map(|input| input.value.clone()).or_else(|| imported.map(str::to_string)).unwrap_or_default();
-    let shown = Trigger::ALL.iter().find(|t| t.label() == current).map(|t| t.label()).unwrap_or("Not connected");
+    let shown = Trigger::from_label(&current).map(|t| t.label()).unwrap_or("Not connected");
     let mut chosen = shown.to_string();
     egui::ComboBox::from_id_salt(("cr_action", id, variable.name.as_str())).selected_text(shown).show_ui(ui, |ui| {
         ui.selectable_value(&mut chosen, "Not connected".to_string(), "Not connected");
-        for trigger in Trigger::ALL { ui.selectable_value(&mut chosen, trigger.label().to_string(), trigger.label()); }
+        // The gestures, then one callback trigger per Action parameter (an import connects each to its own).
+        // Only once an import connected one (the menu is the original's otherwise).
+        let imported = arguments.values().any(|input| matches!(Trigger::from_label(&input.value), Some(Trigger::Callback(_))));
+        let callbacks = if imported { arguments.values().filter(|input| input.ty == VarType::Action).count() } else { 0 };
+        for trigger in Trigger::ALL.into_iter().chain(Trigger::callbacks(callbacks)) { ui.selectable_value(&mut chosen, trigger.label().to_string(), trigger.label()); }
     });
     if chosen != shown {
         let value = if chosen == "Not connected" { String::new() } else { chosen };
@@ -126,7 +130,7 @@ fn action_trigger(n: &Node, v: &crate::model::Variable) -> Option<crate::model::
         Some(input) => input.value.clone(),
         None => n.props.custom_args().get(&v.name).cloned()?,
     };
-    crate::model::Trigger::ALL.iter().copied().find(|t| t.label() == value)
+    crate::model::Trigger::from_label(&value)
 }
 
 /// The triggers the instance's Action parameters are connected to: their flows are the callbacks, not gestures around it

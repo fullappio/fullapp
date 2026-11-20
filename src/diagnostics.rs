@@ -92,6 +92,8 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
             d.at = at;
             continue;
         }
+        // Two actions of a flow with the same problem (two Log Firebase Event without Firebase) are one message there.
+        if v.iter().any(|d| !d.blocks_export && d.at == at && d.message == message) { continue; }
         let severity = match severity { 2 => Severity::Error, 1 => Severity::Warning, _ => Severity::Suggestion };
         v.push(Diagnostic { severity, message, at, blocks_export: false, file: None });
     }
@@ -173,6 +175,7 @@ fn generation_failures(p: &Project) -> Vec<Diagnostic> {
     };
     for pg in &p.pages {
         check(&pg.on_load, pg.id, 0, &pg.name);
+        check(&pg.on_dispose, pg.id, 0, &pg.name);
         pg.root.walk(&mut |n| for f in &n.flows { check(&f.actions, pg.id, n.id, &n.display_name()) });
     }
     for c in &p.components {

@@ -154,6 +154,7 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
     let mut visit = |list: &[Action]| crate::actions::walk(list, &mut |a| if let Action::Do(c) = a { if !c.disabled { v.push(c.clone()); } });
     for page in &p.pages {
         visit(&page.on_load);
+        visit(&page.on_dispose);
         page.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
     }
     for component in &p.components {

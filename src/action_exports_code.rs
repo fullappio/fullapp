@@ -443,7 +443,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
             if !firebase(p) || c.get("event").trim().is_empty() {
                 return Some(vec![]);
             }
-            vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))]
+            // Its parameters (`param:<key>`, FlutterFlow's eventParameters): text or a variable's value.
+            let parameters: Vec<String> = c.params.iter().filter_map(|(k, _)| k.strip_prefix("param:").map(|name| format!("{}: {}", dart_str(name), text(c, k, p)))).collect();
+            if parameters.is_empty() { vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))] }
+            else { vec![format!("logFirebaseEvent({}, parameters: {{{}}});", dart_str(c.get("event").trim()), parameters.join(", "))] }
         }
         // The Upload Data generator (pool 0x6a0b0…0x6a360): selectMedia(WithSourceBottomSheet), the upload of each file,
         // its messages; the uploaded URL kept for Clear Uploaded Data.

@@ -48,6 +48,13 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
         if label == "Current Device Location" { c.hint = "Requires location permission on the running device.".into(); }
         out.push(c);
     }
+    // Custom authentication's session (the values its Log In action keeps).
+    if custom_auth(project) {
+        for (label, ty) in [("Auth Token", String), ("Auth Refresh Token", String), ("Auth Token Expiry", DateTime), ("Auth User ID", String)] {
+            out.push(configured(Source::Global, label, ty, vec![]));
+        }
+        out.push(configured(Source::Global, "Auth User Data", DataType, vec![arg("field", "Field", String, "")]));
+    }
     if let Some(root) = root { widget_choices(root, out); }
     for f in project.custom_code.iter().filter(|f| f.category == "Functions") {
         let ty = VarType::ALL.into_iter().find(|ty| ty.dart() == f.return_type).unwrap_or(DataType);
@@ -771,6 +778,9 @@ fn input_value(input: &Input, p: Option<&Project>, rt: &Runtime, viewport: Vec2,
 /// The name of a Custom Code Expression binding written in `code_expr` (its `expression` argument), its other arguments
 /// the variables it reads: an import's generated list (FlutterFlow's filtered, sorted or conditional list values).
 pub const CODE: &str = "__code";
+/// A Dart expression in the export's names over its arguments (each a variable, `final dynamic <name> = …`), its value
+/// dynamic: an import's value (FlutterFlow's functions, operations, conditions: `ff_import_actions`).
+pub const DART: &str = "__dart";
 
 pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, dark: bool) -> Option<String> {
     let arg = |key: &str| b.args.get(key).and_then(|v| input_value(v, p, rt, viewport, dark));
@@ -855,6 +865,7 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
                 Some(format_time(now, b.args.get("format").map(|v| v.value.as_str()).unwrap_or("yyyy-MM-ddTHH:mm:ss")))
             }
             "Current Environment" => p.map(|p| crate::schema::env_name(&p.current_env).into()),
+            "Auth Token" | "Auth Refresh Token" | "Auth User ID" | "Auth Token Expiry" | "Auth User Data" => Some(rt.constants.get(&format!("global.{}", b.name)).cloned().unwrap_or_default()),
             "Current Route Path" => p.and_then(|p| p.pages.iter().find(|p| b.page == Some(p.id)).or_else(|| p.pages.first()).map(|p| p.route.clone())),
             _ => rt.constants.get(&format!("global.{}", b.name)).cloned(),
         },
@@ -866,6 +877,8 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
             if b.name == "__comparison" {
                 return expression(&format!("left {} right", arg("operator")?), &BTreeMap::from([("left".into(), arg("left")?), ("right".into(), arg("right")?)]));
             }
+            // Dart (an import's value): computed by the app only.
+            if b.name == DART { return None; }
             if b.name == CODE {
                 // A code expression over variables (an import's generated list: `code_expr`), each argument a variable.
                 let source = b.args.get("expression").map(|v| v.value.clone())?;
@@ -1016,6 +1029,15 @@ pub fn dart(b: &Binding, project: &Project) -> String {
             "Current Route Stack" => names.apply("«route_observer».routes"),
             "Is User Logged In" => names.apply("«variable_services».loggedIn"),
             "Current Device Location" => names.apply("«variable_services».location"),
+            // Custom authentication's session (Authentication › Custom: `custom_auth_dart`).
+            "Auth Token" => names.apply("«variable_services».authToken"),
+            "Auth Refresh Token" => names.apply("«variable_services».authRefreshToken"),
+            "Auth Token Expiry" => names.apply("«variable_services».authTokenExpiry"),
+            "Auth User ID" => names.apply("«variable_services».authUserId"),
+            "Auth User Data" => match b.args.get("field").map(|f| f.value.trim()).filter(|f| !f.is_empty()) {
+                Some(field) => format!("{}.authUserData?[{}]", names.variable_services, q(field)),
+                None => names.apply("«variable_services».authUserData"),
+            },
             _ => "null".into(),
         },
         Source::WidgetState if b.name.contains(':') => {
@@ -1036,6 +1058,11 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         Source::CustomFunction => {
             let args = project.custom_code.iter().find(|f| f.category == "Functions" && f.name == b.name).map(|f| f.parameters.iter().map(|p| arg(&p.name)).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             format!("functions.{}({args})", b.name)
+        }
+        Source::InlineFunction | Source::CustomExpression if b.name == DART => {
+            let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
+            let declarations: std::string::String = b.args.iter().filter(|(key, _)| key.as_str() != "expression").map(|(key, value)| format!("final dynamic {key} = {}; ", literal(value, project))).collect();
+            format!("(() {{ {declarations}final dynamic computed = {source}; return computed; }})()")
         }
         Source::InlineFunction | Source::CustomExpression if b.name == CODE => {
             let source = b.args.get("expression").map(|v| v.value.as_str()).unwrap_or("null");
@@ -1062,7 +1089,11 @@ pub fn dart(b: &Binding, project: &Project) -> String {
         "To String" => format!("({raw}).toString()"),
         "Number of Items" => format!("(({raw}) as List? ?? const []).length"), "Is Set and Not Empty" => format!("(({raw}) as List? ?? const []).isNotEmpty"),
         "Item at Index" => format!("{list_item}({raw}, {})", arg("index"), list_item = names.list_item), "First Item" => format!("{list_item}({raw}, 0)", list_item = names.list_item), "Last Item" => format!("{list_item}({raw}, -1)", list_item = names.list_item),
-        "Get JSON Field" => format!("{json_field}({raw}, {})", arg("path"), json_field = names.json_field), _ => raw,
+        "Get JSON Field" => format!("{json_field}({raw}, {})", arg("path"), json_field = names.json_field),
+        // A date as a number (FlutterFlow's dateTimeToInteger).
+        "Milliseconds Since Epoch" => format!("({raw}).millisecondsSinceEpoch"), "Microseconds Since Epoch" => format!("({raw}).microsecondsSinceEpoch"),
+        "Seconds Since Epoch" => format!("({raw}).millisecondsSinceEpoch ~/ 1000"),
+        _ => raw,
     };
     if matches!(b.operation.as_str(), "Item at Index" | "First Item" | "Last Item" | "Get JSON Field") || matches!(b.source, Source::RevenueCat | Source::WidgetState | Source::DynamicItem) {
         let ty = b.ty.unwrap_or(String);
@@ -1483,7 +1514,8 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let defaults = p.remote_config.iter().map(|v| format!("{}: {}", crate::codegen::state_literal(VarType::String, &v.name), crate::codegen::state_literal(v.ty, &v.default))).collect::<Vec<_>>().join(", ");
     text.push_str(&format!("\nfinal {variable_services} = {variable_services_class}();\nclass {variable_services_class} extends ChangeNotifier {{\n  final Map<String, dynamic> _remote = {{{defaults}}};\n  final Map<String, dynamic> revenue = {{}};\n  dynamic location;\n", variable_services = names.variable_services, variable_services_class = names.variable_services_class));
     text.push_str("  String remoteString(String key) => (_remote[key] ?? '').toString();\n  int remoteInt(String key) => (_remote[key] as num?)?.toInt() ?? 0;\n  double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;\n  bool remoteBool(String key) => _remote[key] == true;\n  dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }\n");
-    text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else { "  bool get loggedIn => false;\n" });
+    if custom_auth(p) { text.push_str(custom_auth_dart()); }
+    text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else if custom_auth(p) { "  bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;\n" } else { "  bool get loggedIn => false;\n" });
     text.push_str("  Future<void> initialize() async {\n");
     if remote || firebase_auth || firestore_query || firebase_actions {
         text.push_str("    try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }\n");
@@ -1549,6 +1581,18 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     }
     text.push_str("}\n");
     crate::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
+}
+
+/// Whether the project signs its users in with Custom authentication (Settings › Authentication › Custom): its Log In
+/// action keeps a session the app reads (`custom_auth_dart`).
+pub fn custom_auth(p: &Project) -> bool {
+    crate::settings::get(p, "auth.enabled", "false") == "true" && crate::settings::get(p, "auth.type", "Firebase Auth") == "Custom"
+}
+
+/// Custom authentication's session in the variable services: the token, refresh token, expiry, user id and user data
+/// its Log In action keeps (`custom_auth_login`), cleared by Log Out.
+fn custom_auth_dart() -> &'static str {
+    "  String authToken = '';\n  String authRefreshToken = '';\n  DateTime? authTokenExpiry;\n  String authUserId = '';\n  dynamic authUserData;\n  void signIn({String? token, String? refreshToken, DateTime? expiry, String? userId, dynamic userData}) {\n    authToken = token ?? '';\n    authRefreshToken = refreshToken ?? '';\n    authTokenExpiry = expiry;\n    authUserId = userId ?? '';\n    authUserData = userData;\n    notifyListeners();\n  }\n  void signOut() => signIn();\n"
 }
 
 pub fn uses_global(project: &Project, name: &str) -> bool {

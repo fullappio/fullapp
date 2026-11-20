@@ -59,7 +59,7 @@ const INDEX_PARAM: ParamDef = ParamDef { key: "index", label: "Index", kind: P::
 
 /// Whether an Update App State call's operation takes an index (its Index row is shown).
 fn wants_index(c: &ActionCall) -> bool {
-    c.kind == "update_app_state" && op_of(c.get("op")).needs_index()
+    matches!(c.kind.as_str(), "update_app_state" | "update_page_state" | "update_component_state") && op_of(c.get("op")).needs_index()
 }
 /// FFCurve values; Unset (CURVE_UNDEFINED) is written as `ease`.
 const SCROLL_CURVES: &[&str] = &["Unset", "Ease In", "Ease Out", "Ease In Out", "Ease In Out Quint", "Linear", "Bounce Out", "Elastic Out"];
@@ -179,7 +179,7 @@ pub fn index_scroll_host(project: &Project, list: u64) -> Option<String> {
         hit
     };
     for page in &project.pages {
-        if hits(&page.on_load) {
+        if hits(&page.on_load) || hits(&page.on_dispose) {
             return Some(page.name.clone());
         }
     }
@@ -269,6 +269,7 @@ fn action_targets(project: &Project, kind: &str) -> std::collections::HashSet<St
     };
     for p in &project.pages {
         visit(&p.on_load);
+        visit(&p.on_dispose);
         p.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
     }
     for c in &project.components {
@@ -335,7 +336,7 @@ pub const CATEGORIES: &[&str] = &[
 ];
 
 /// Action types in the picker (the original's FF*Action messages plus the sign-in and database variants).
-pub const ACTION_COUNT: usize = 125;
+pub const ACTION_COUNT: usize = 127;
 
 pub const CATALOG: &[ActionDef] = &[
     // Backend / database
@@ -366,6 +367,10 @@ pub const CATALOG: &[ActionDef] = &[
     // Authentication
     a("login", "Login", "Authentication", "🔑", &[p("provider", "Provider", P::Choice(PROVIDERS), "Email"), p("email", "Email", P::Text, ""), p("password", "Password", P::Text, ""), p("then", "Navigate to after", P::Page, "")], None),
     a("logout", "Log Out", "Authentication", "⎋", &[p("then", "Navigate to after", P::Page, "")], None),
+    // Custom authentication's Log In (FlutterFlow's auth LOGIN with customAuthFields): the session the app keeps
+    // (variable_sources::custom_auth), from values the flow has (an API call's response, app state…).
+    a("custom_auth_update", "Update Authenticated User (Custom Authentication)", "Authentication", "👤", &[p("token", "Authentication Token", P::Text, ""), p("refresh_token", "Refresh Token", P::Text, ""), p("expiry", "Token Expiry Time", P::Text, ""), p("user_id", "User ID", P::Text, ""), p("user_data", "User Data", P::Text, "")], None),
+    a("custom_auth_login", "Log In (Custom Authentication)", "Authentication", "🔑", &[p("token", "Authentication Token", P::Text, ""), p("refresh_token", "Refresh Token", P::Text, ""), p("expiry", "Token Expiry Time", P::Text, ""), p("user_id", "User ID", P::Text, ""), p("user_data", "User Data", P::Text, ""), p("then", "Navigate to after", P::Page, "")], None),
     a("create_account", "Create Account", "Authentication", "👤", &[p("email", "Email", P::Text, ""), p("password", "Password", P::Text, ""), p("confirm", "Confirm password", P::Text, ""), p("then", "Navigate to after", P::Page, "")], None),
     a("reset_password", "Reset Password", "Authentication", "🔑", &[p("email", "Email", P::Text, "")], None),
     a("phone_sign_in", "Phone Sign In", "Authentication", "📞", &[p("phone", "Phone number", P::Text, "+1"), p("verify_page", "Verification page", P::Page, "")], None),
@@ -374,12 +379,12 @@ pub const CATALOG: &[ActionDef] = &[
     a("update_password", "Update Password", "Authentication", "🔑", &[p("password", "New password", P::Text, "")], None),
     a("delete_user", "Delete User", "Authentication", "🗑", &[], None),
     // Navigation
-    a("navigate_to", "Navigate To", "Navigation", "➡", &[p("page", "Page", P::Page, ""), p("allow_back", "Allow navigation back", P::Bool, "true"), p("transition", "Transition", P::Choice(TRANSITIONS), "Fade"), p("duration", "Duration (ms)", P::Number, "300")], None),
+    a("navigate_to", "Navigate To", "Navigation", "➡", &[p("page", "Page", P::Page, ""), p("allow_back", "Allow navigation back", P::Bool, "true"), p("transition", "Transition", P::Choice(TRANSITIONS), "Fade"), p("duration", "Duration (ms)", P::Number, "300"), p("replace", "Replace route", P::Bool, "false")], None),
     a("navigate_back", "Navigate Back", "Navigation", "⬅", &[], None),
     a("launch_url", "Launch URL", "Navigation", "🔗", &[p("url", "URL", P::Text, "https://")], None),
     a("open_drawer", "Open Drawer", "Navigation", "☰", &[p("drawer", "Which drawer", P::Choice(&["Drawer", "End Drawer"]), "Drawer")], None),
     a("close_drawer", "Close Drawer", "Navigation", "☰", &[], None),
-    a("bottom_sheet", "Bottom Sheet", "Navigation", "▁", &[p("component", "Component", P::Component, ""), p("height", "Height (0 = fit)", P::Number, "0"), p("dismissible", "Close by tapping outside", P::Bool, "true")], None),
+    a("bottom_sheet", "Bottom Sheet", "Navigation", "▁", &[p("component", "Component", P::Component, ""), p("height", "Height (0 = fit)", P::Number, "0"), p("dismissible", "Close by tapping outside", P::Bool, "true"), p("background", "Background color", P::Text, ""), p("barrier", "Barrier color", P::Text, "")], None),
     a("expand_image", "Expand Image", "Navigation", "⤢", &[p("image", "Image URL", P::Text, "")], None),
     a("map_launcher", "Launch Map", "Navigation", "🗺", &[p("latitude", "Latitude", P::Number, "48.8566"), p("longitude", "Longitude", P::Number, "2.3522"), p("title", "Title", P::Text, "")], None),
     // Dialogs and alerts
@@ -387,7 +392,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("hide_snack_bar", "Hide Snack Bar", "Dialogs & Alerts", "▭", &[], None),
     a("alert_dialog", "Alert Dialog", "Dialogs & Alerts", "⚠", &[p("title", "Title", P::Text, "Heads up"), p("message", "Message", P::Multiline, ""), p("button", "Button text", P::Text, "Ok")], None),
     a("confirm_dialog", "Confirm Dialog", "Dialogs & Alerts", "❔", &[p("title", "Title", P::Text, "Are you sure?"), p("message", "Message", P::Multiline, ""), p("cancel", "Cancel text", P::Text, "Cancel"), p("confirm", "Confirm text", P::Text, "Confirm")], Some("confirmDialogResponse")),
-    a("informational_dialog", "Informational Dialog", "Dialogs & Alerts", "ℹ", &[p("title", "Title", P::Text, "Info"), p("message", "Message", P::Multiline, "")], None),
+    a("informational_dialog", "Informational Dialog", "Dialogs & Alerts", "ℹ", &[p("title", "Title", P::Text, "Info"), p("message", "Message", P::Multiline, ""), p("button", "Button text", P::Text, "Ok")], None),
     a("custom_dialog", "Custom Dialog", "Dialogs & Alerts", "▣", &[p("component", "Component", P::Component, ""), p("dismissible", "Close by tapping outside", P::Bool, "true")], None),
     a("dismiss_dialog", "Dismiss Dialog", "Dialogs & Alerts", "✕", &[], None),
     // Widgets
@@ -451,8 +456,8 @@ pub const CATALOG: &[ActionDef] = &[
     a("google_map", "Google Map", "Widgets", "🗺", &[p("widget", "Map", P::Widget(&[Kind::GoogleMap]), ""), p("latitude", "Latitude", P::Number, "48.8566"), p("longitude", "Longitude", P::Number, "2.3522"), p("zoom", "Zoom", P::Number, "12")], None),
     // State
     a("update_app_state", "Update App State", "State Management", "⧉", &[p("variable", "Field", P::AppVar, ""), p("op", "Update type", P::Choice(APP_OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
-    a("update_page_state", "Update Page State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
-    a("update_component_state", "Update Component State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
+    a("update_page_state", "Update Page State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(APP_OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
+    a("update_component_state", "Update Component State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(APP_OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
     a("rebuild", "Rebuild", "State Management", "⟳", &[p("scope", "Rebuild", P::Choice(&["Current Page", "All Pages", "Containing Component"]), "Current Page")], None),
     a("set_dark_mode", "Set Dark Mode", "State Management", "☾", &[p("mode", "Mode", P::Choice(&["Light", "Dark", "System"]), "Dark")], None),
     a("set_app_language", "Set App Language", "State Management", "🌐", &[p("language", "Language", P::Choice(&["en", "fr", "es", "de", "it", "pt", "ja", "zh", "ar"]), "en")], None),
@@ -487,8 +492,8 @@ pub const CATALOG: &[ActionDef] = &[
     // Media
     a("upload_save_media", "Upload/Save Media", "Media", "⬆", &[p("source", "Source", P::Choice(&["Camera", "Gallery", "Camera or Gallery"]), "Camera or Gallery"), p("media", "Media type", P::Choice(&["Image", "Video", "Image or Video"]), "Image"), p("max_width", "Max width (0 = original)", P::Number, "0")], Some("uploadedFileUrl")),
     a("clear_uploaded_data", "Clear Uploaded Data", "Media", "✕", &[], None),
-    a("play_sound", "Play Sound", "Media", "🔊", &[p("audio", "Audio URL or asset path", P::Text, ""), p("volume", "Volume", P::Number, "")], None),
-    a("stop_sound", "Stop Sound", "Media", "🔇", &[], None),
+    a("play_sound", "Play Sound", "Media", "🔊", &[p("audio", "Audio URL or asset path", P::Text, ""), p("volume", "Volume", P::Number, ""), p("name", "Player name", P::Text, ""), p("await", "Wait until it ends", P::Bool, "false")], None),
+    a("stop_sound", "Stop Sound", "Media", "🔇", &[p("name", "Player name (empty: the last one)", P::Text, "")], None),
     a("clear_signatures", "Clear Signatures", "Widgets", "✍", &[p("widget", "Signature", P::Widget(&[Kind::Signature]), "")], None),
     // UploadSignatureActionClass: "Signature to Upload", "Crop Exported Image". A new action leaves it off: its
     // initializeAction (0x11e2fc8, 0x50 bytes like the 52 others that only create the empty message) and
@@ -543,7 +548,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("text_to_speech", "Text to Speech", "AI", "🔊", &[p("text", "Text", P::Text, "")], None),
     a("speech_to_text", "Speech to Text", "AI", "🎙", &[p("audio", "Audio URL", P::Text, "")], Some("transcript")),
     // Custom code
-    a("custom_action", "Custom Action", "Custom Code", "</>", &[p("name", "Action name", P::Text, "myCustomAction"), p("arguments", "Arguments (name: value)", P::Multiline, "")], Some("")),
+    a("custom_action", "Custom Action", "Custom Code", "</>", &[p("name", "Action name", P::Text, "myCustomAction"), p("arguments", "Arguments (name: value)", P::Multiline, ""), p("non_blocking", "Non-blocking (don't wait for it)", P::Bool, "false")], Some("")),
     a("custom_function", "Custom Function", "Custom Code", "ƒ", &[p("name", "Function name", P::Text, "")], Some("")),
     a("action_block", "Action Block", "Custom Code", "▦", &[p("name", "Action block", P::Text, "myActionBlock")], None),
     a("execute_callback", "Execute Callback", "Custom Code", "↩", &[p("name", "Callback parameter", P::Text, "onSubmit")], None),
@@ -785,7 +790,8 @@ pub fn cond_text(c: &Condition) -> String {
 }
 
 fn cond_text_one(c: &Condition) -> String {
-    let left = if c.left.is_empty() { "(choose a value)" } else { &c.left };
+    let shown = crate::bindings::shown_value(&c.left);
+    let left = if c.left.is_empty() { "(choose a value)" } else { shown.as_str() };
     if c.op.unary() {
         format!("{left} {}", c.op.label().to_lowercase())
     } else {
@@ -845,6 +851,7 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 // FlutterFlow 7.2.41 (pp+0xdafa0, seen with a deleted page: shots/chasse-bugs/ff/C6-5): the same message
                 // whether the page was deleted or never chosen (it clears a deleted page's action).
                 "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push("Navigate action for {owner} set to page that doesn't exist.".into()),
+                "custom_auth_login" | "custom_auth_update" if !crate::variable_sources::custom_auth(project) => v.push(format!("{label} needs Custom authentication (Settings › Authentication)")),
                 "api_call" if !c.get("call").is_empty() => {}
                 "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
                 "bottom_sheet" | "custom_dialog" if project.component(c.get("component").parse().unwrap_or(0)).is_none() => v.push(format!("{label} needs a component")),
@@ -1306,6 +1313,7 @@ pub fn custom_code_names(project: &Project) -> (Vec<String>, Vec<String>) {
     };
     for p in &project.pages {
         visit(&p.on_load);
+        visit(&p.on_dispose);
         p.root.walk(&mut |n| {
             for f in &n.flows {
                 visit(&f.actions);
@@ -1377,7 +1385,10 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
         let holds = eval_one(c, &crate::render::Runtime::default());
         return format!("(null as bool?) {} true /* check with no value */", if holds { "!=" } else { "==" });
     }
-    let left = if let Some(id) = crate::variable_sources::widget_ref(&c.left) {
+    let left = if let Some(b) = crate::bindings::bound(&c.left) {
+        // A check of a value set from a variable source (an import's condition, a whole expression): `(…) == true`.
+        format!("({})", crate::variable_sources::dart(&b, project))
+    } else if let Some(id) = crate::variable_sources::widget_ref(&c.left) {
         crate::variable_sources::widget_value_dart(id, project)
     } else if let Some((base, field)) = c.left.split_once('.') {
         format!("{}.{}", ident(base), field)
@@ -1402,6 +1413,33 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
     }
 }
 
+/// A value given to a variable (a page's or component's parameter, a state field) in Dart, of its type: a value set
+/// from a variable source or `{{name}}` as it reads, a typed one as a literal.
+pub fn variable_value_dart(value: &str, v: &Variable, project: &Project) -> String {
+    let ty = if v.ty == VarType::Enum { "String" } else { v.ty.dart() };
+    crate::custom::value_dart(value.trim(), &crate::custom::Parameter { name: v.name.clone(), ty: ty.into(), is_list: v.is_list, nullable: true }, project)
+}
+
+/// The values an action passes to a page's or a component's parameters (its `arg:<name>` settings): `'name': value`
+/// for a page (its route's arguments), `name: value` for a component, only those it sets.
+pub fn passed_arguments(c: &ActionCall, params: &[Variable], project: &Project, map: bool) -> Vec<String> {
+    params.iter().filter(|v| !matches!(v.ty, VarType::Action | VarType::ChildWidget) || (!map && v.required)).filter_map(|v| {
+        let value = c.params.get(&format!("arg:{}", v.name)).filter(|s| !s.trim().is_empty());
+        // A component's required parameter it doesn't give: its default (`required` in the component's constructor).
+        let dart = match value {
+            Some(value) => variable_value_dart(value, v, project),
+            None if !map && v.required => match v.ty {
+                VarType::Action => "() async {}".into(),
+                VarType::ChildWidget => "const SizedBox.shrink()".into(),
+                _ if v.is_list => crate::codegen::list_literal(v.ty, &v.default),
+                _ => crate::codegen::state_literal(v.ty, &v.default),
+            },
+            None => return None,
+        };
+        Some(if map { format!("{}: {dart}", crate::codegen::dart_str(&v.name)) } else { format!("{}: {dart}", ident(&v.name)) })
+    }).collect()
+}
+
 /// Flutter lines for one catalogue action (the older ones go through codegen's own path).
 pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
     let project = g.project;
@@ -1419,7 +1457,15 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
     }
     match c.kind.as_str() {
         "navigate_to" => {
+            // A page of a FlutterFlow library (an import's): only inside FlutterFlow.
+            if page("page").is_none() && !c.get("library_page").is_empty() {
+                return vec![format!("// Navigate To: page {} of a library outside this project", c.get("library_page"))];
+            }
             let Some(p) = page("page") else { return vec!["// Navigate To: no page selected".into()] };
+            // The values given to the page's parameters, its route's arguments.
+            let params = project.page(c.get("page").parse().unwrap_or(0)).map(|t| t.params.clone()).unwrap_or_default();
+            let args = passed_arguments(c, &params, project, true);
+            let arguments = if args.is_empty() { String::new() } else { format!(", arguments: {{{}}}", args.join(", ")) };
             let ty = match c.get("transition") {
                 "Right to Left" => "rightToLeft",
                 "Left to Right" => "leftToRight",
@@ -1431,8 +1477,8 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let has = c.get("transition") != "None";
             let ms = c.get("duration").trim().parse::<f64>().unwrap_or(TRANSITION_DEFAULT_MS as f64) as i64;
             vec![format!(
-                "context.{}({p}.routeName, transition: TransitionInfo(hasTransition: {has}, transitionType: PageTransitionType.{ty}, duration: Duration(milliseconds: {ms})));",
-                if c.get("allow_back") == "false" { "goNamed" } else { "pushNamed" }
+                "context.{}({p}.routeName, transition: TransitionInfo(hasTransition: {has}, transitionType: PageTransitionType.{ty}, duration: Duration(milliseconds: {ms})){arguments});",
+                if c.get("replace") == "true" { "replaceNamed" } else if c.get("allow_back") == "false" { "goNamed" } else { "pushNamed" }
             )]
         }
         "confirm_dialog" => vec![
@@ -1451,11 +1497,20 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         "informational_dialog" => vec![
             "await showDialog(".into(),
             "  context: context,".into(),
-            format!("  builder: (alertDialogContext) => AlertDialog(title: Text({}), content: Text({}), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))]),", q(c.get("title")), q(c.get("message"))),
+            format!("  builder: (alertDialogContext) => AlertDialog(title: Text({}), content: Text({}), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text({}))]),", q(c.get("title")), q(c.get("message")),
+                q(if c.params.contains_key("button") { c.get("button") } else { "Ok" })),
             ");".into(),
         ],
         "bottom_sheet" => match comp("component") {
-            Some(n) => vec![format!("await showModalBottomSheet(isScrollControlled: true, isDismissible: {}, context: context, builder: (context) => {n}());", c.get("dismissible") != "false")],
+            Some(n) => {
+                // The values given to the component's parameters, its background and barrier colours.
+                let params = project.component(c.get("component").parse().unwrap_or(0)).map(|x| x.root.inspector.component_parameters.clone()).unwrap_or_default();
+                let args = passed_arguments(c, &params, project, false).join(", ");
+                let colour = |key: &str| (!c.get(key).trim().is_empty()).then(|| crate::custom::value_dart(c.get(key), &crate::custom::Parameter { name: key.into(), ty: "Color".into(), is_list: false, nullable: false }, project));
+                let colours: String = [("backgroundColor", colour("background")), ("barrierColor", colour("barrier"))].into_iter()
+                    .filter_map(|(k, v)| v.map(|v| format!("{k}: {v}, "))).collect();
+                vec![format!("await showModalBottomSheet(isScrollControlled: true, {colours}isDismissible: {}, enableDrag: {}, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: {n}({args})));", c.get("dismissible") != "false", c.get("dismissible") != "false")]
+            }
             None => vec!["// Bottom Sheet: no component selected".into()],
         },
         "custom_dialog" => match comp("component") {
@@ -1534,9 +1589,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             let counted = matches!(op_of(c.get("op")), StateOp::Increment | StateOp::Decrement);
             let ty = variable.map(|v| v.ty).unwrap_or(if counted { VarType::Double } else { VarType::String });
             // A number or a boolean given as a whole `{{name}}` is that variable (a widget's value, an action input…);
-            // a text interpolates it (q).
+            // a text interpolates it (q). A value set from a variable source is its value, whatever the type.
             let reference = |s: &str| s.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
             let lit = |s: &str| match ty {
+                _ if crate::bindings::bound(s).is_some() => crate::custom::value_dart(s.trim(), &Default::default(), project),
                 VarType::Integer | VarType::Double | VarType::Boolean if reference(s) => crate::custom::value_dart(s.trim(), &Default::default(), project),
                 VarType::Integer | VarType::Double => {
                     if s.trim().is_empty() {
@@ -1554,11 +1610,24 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 StateOp::Increment => format!("{var} = {var} + {};", lit(c.get("value"))),
                 StateOp::Decrement => format!("{var} = {var} - {};", lit(c.get("value"))),
                 StateOp::Clear => format!("{var} = {};",variable.map(|v|if v.is_list {crate::codegen::list_literal(v.ty,&v.default)} else {crate::codegen::state_literal(v.ty,&v.default)}).unwrap_or_else(||"null".into())),
-                // Not in the page and component state menus (OPS).
-                op => format!("// {label}: {} is an app state operation", op.label()),
+                // The list operations, on a list field.
+                op if !variable.is_some_and(|v| v.is_list) => format!("// {label}: {} needs a list field", op.label()),
+                op => {
+                    let index = || crate::custom::value_dart(c.get("index").trim(), &crate::custom::Parameter { name: "index".into(), ty: "int".into(), is_list: false, nullable: false }, project);
+                    match op {
+                        StateOp::AddToList => format!("{var}.add({});", lit(c.get("value"))),
+                        StateOp::RemoveFromList => format!("{var}.remove({});", lit(c.get("value"))),
+                        StateOp::RemoveAtIndex => format!("{var}.removeAt({});", index()),
+                        StateOp::InsertAtIndex => format!("{var}.insert({}, {});", index(), lit(c.get("value"))),
+                        StateOp::SetAtIndex => format!("{var}[{}] = {};", index(), lit(c.get("value"))),
+                        _ => format!("{var}.clear();"),
+                    }
+                }
             };
             vec![stmt, "safeSetState(() {});".into()]
         }
+        // Nothing to rebuild in an action block (no page of its own).
+        "rebuild" if g.in_action_block => vec![],
         "rebuild" => vec!["safeSetState(() {});".into()],
         // Control Page View / Control Carousel: the widget's controller in the page state (PageController,
         // CarouselSliderController) moves to the next or previous page, or to the page index (at least 0).
@@ -1569,7 +1638,10 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 return vec![format!("// {label}: no {} selected", if c.kind == "page_view" { "page view" } else { "carousel" })];
             }
             let controller = format!("{map}['{target}']");
-            let index = c.get("index").trim().parse::<f64>().unwrap_or(0.0).max(0.0) as i64;
+            // The index typed, or a variable's value (an import's Jump To).
+            let index = if crate::bindings::bound(c.get("index")).is_some() {
+                crate::custom::value_dart(c.get("index"), &crate::custom::Parameter { name: "index".into(), ty: "int".into(), is_list: false, nullable: false }, project)
+            } else { (c.get("index").trim().parse::<f64>().unwrap_or(0.0).max(0.0) as i64).to_string() };
             vec![match c.get("action") {
                 "Previous" => format!("await {controller}?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
                 "Jump To" => format!("await {controller}?.animateToPage({index}, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
@@ -1659,6 +1731,17 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
             }
         }
         "semantics_announce" => vec![format!("SemanticsService.sendAnnouncement(View.of(context), {}, TextDirection.ltr);", q(c.get("message")))],
+        // A custom action left out of compilation (a FlutterFlow library's): not called, its output empty.
+        "custom_action" if crate::custom::find(project, "Actions", c.get("name")).is_some_and(|f| f.exclude) => {
+            let mut lines = vec![format!("// Custom Action {}: excluded from compilation, not called", c.get("name"))];
+            if !c.output.is_empty() { lines.push(format!("dynamic {out};")); }
+            lines
+        }
+        "custom_action" if c.get("non_blocking") == "true" => {
+            // Not waited for (FlutterFlow's nonBlocking): started, the flow goes on.
+            let expression = crate::custom::action_dart(c, project);
+            vec![format!("{};", expression.strip_prefix("await ").unwrap_or(&expression))]
+        }
         "custom_action" | "custom_function" => {
             let expression = crate::custom::action_dart(c, project);
             let file = crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name"));
@@ -1761,18 +1844,36 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
                 "}".into(),
             ]
         }
-        // createPlaySoundActionCode 0x115587c (just_audio, player "soundPlayer").
+        // createPlaySoundActionCode 0x115587c (just_audio, player "soundPlayer"; a named one is its own player, which
+        // Stop Sound names).
         "play_sound" => {
             let audio = c.get("audio").trim();
-            let source = if audio.starts_with("http") || audio.is_empty() { format!("setUrl({})", q(audio)) }
+            let source = if crate::bindings::bound(audio).is_some() || audio.starts_with("{{") { format!("setUrl({})", crate::custom::string_dart(audio, project)) }
+                else if audio.starts_with("http") || audio.is_empty() { format!("setUrl({})", q(audio)) }
                 else { format!("setAsset('assets/audios/{}')", audio.rsplit('/').next().unwrap_or(audio)) };
-            let mut lines = vec!["soundPlayer ??= AudioPlayer();".to_string(), "if (soundPlayer!.playing) { await soundPlayer!.stop(); }".into()];
-            if let Ok(volume) = c.get("volume").trim().parse::<f64>() { lines.push(format!("soundPlayer!.setVolume({volume});")); }
-            lines.push(format!("soundPlayer!.{source}.then((_) => soundPlayer!.play());"));
+            let player = sound_player(c.get("name"));
+            let mut lines = vec![format!("{player} ??= AudioPlayer();"), format!("if ({player}!.playing) {{ await {player}!.stop(); }}")];
+            if let Ok(volume) = c.get("volume").trim().parse::<f64>() { lines.push(format!("{player}!.setVolume({volume});")); }
+            if c.get("await") == "true" {
+                lines.push(format!("await {player}!.{source};"));
+                lines.push(format!("await {player}!.play();"));
+            } else {
+                lines.push(format!("{player}!.{source}.then((_) => {player}!.play());"));
+            }
             lines
         }
         // StopSoundActionCodeGen::generateCode 0x115e2cc: <player>?.stop();
-        "stop_sound" => vec!["soundPlayer?.stop();".into()],
+        "stop_sound" => vec![format!("{}?.stop();", sound_player(c.get("name")))],
+        // Custom authentication's Log In: the session kept (variable_sources::custom_auth), then the page after.
+        // Without Custom authentication set up, there is no session to keep (as the other services' actions).
+        "custom_auth_login" | "custom_auth_update" if !crate::variable_sources::custom_auth(project) => vec![],
+        "custom_auth_login" | "custom_auth_update" => {
+            let value = |key: &str, ty: &str| crate::custom::value_dart(c.get(key), &crate::custom::Parameter { name: key.into(), ty: ty.into(), is_list: false, nullable: true }, project);
+            let mut lines = vec![format!("{}.signIn(token: {}, refreshToken: {}, expiry: {}, userId: {}, userData: {});", g.names.variable_services,
+                value("token", "String"), value("refresh_token", "String"), value("expiry", "DateTime"), value("user_id", "String"), value("user_data", "dynamic"))];
+            if let Some(p) = page("then") { lines.push(format!("context.goNamed({p}.routeName);")); }
+            lines
+        }
         // createClearSignatureCode 0x1141cc0: safeSetState(() { <signature>Controller?.clear(); });
         "clear_signatures" => vec![format!("safeSetState(() {{ _signatures['{}']?.clear(); }});", c.get("widget"))],
         // The widget actions on their widget's controller (controller_fields).
@@ -1797,6 +1898,11 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen) -> Vec<String> {
         // Every catalogue action has its Dart above (test every_catalogue_action_exports_code).
         _ => vec![],
     }
+}
+
+/// The player of a Play Sound or Stop Sound: its own when named (`soundPlayers['intro']`), else the app's one.
+fn sound_player(name: &str) -> String {
+    if name.trim().is_empty() { "soundPlayer".into() } else { format!("soundPlayers[{}]", crate::codegen::dart_str(name.trim())) }
 }
 
 /// The widget kinds whose actions reach a controller kept in the state by widget id: (kind, its actions, the map, its
@@ -1825,7 +1931,7 @@ pub fn controller_fields(project: &Project, root: &Node) -> String {
         }
     });
     root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
-    if let Some(page) = project.pages.iter().find(|p| p.root.id == root.id) { visit(&page.on_load); }
+    if let Some(page) = project.pages.iter().find(|p| p.root.id == root.id) { visit(&page.on_load); visit(&page.on_dispose); }
     let lottie_here = { let mut found = false; root.walk(&mut |n| found |= n.kind == Kind::LottieAnimation && lottie_targets.contains(&n.id.to_string())); found };
     CONTROLLED.iter()
         .filter(|(kind, _, _)| acted.contains(kind) || if *kind == Kind::LottieAnimation { lottie_here } else { kinds.contains(kind) })
@@ -1880,6 +1986,7 @@ fn widget_controller_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FlowTarget {
     Widget(u64),
+    /// A page's own triggers: On Page Load (`Trigger::OnTap`), On Dispose (`PAGE_DISPOSE`).
     PageLoad(u64),
     /// An app action block's actions.
     Block(u64),
@@ -1911,12 +2018,16 @@ impl FlowEditor {
     }
 }
 
+/// The trigger standing for a page's On Dispose in `FlowTarget::PageLoad` (On Page Load is `Trigger::OnTap`).
+pub const PAGE_DISPOSE: Trigger = Trigger::OnDoubleTap;
+
 fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
     match ed.target {
         FlowTarget::Widget(id) => {
             let n = app.root()?.find(id)?;
             Some(n.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default())
         }
+        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(app.project.page(pid)?.on_dispose.clone()),
         FlowTarget::PageLoad(pid) => Some(app.project.page(pid)?.on_load.clone()),
         FlowTarget::Block(id) => Some(app.project.action_blocks.iter().find(|b| b.id == id)?.actions.clone()),
     }
@@ -1939,7 +2050,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
         }
         FlowTarget::PageLoad(pid) => {
             if let Some(p) = app.project.pages.iter_mut().find(|p| p.id == pid) {
-                p.on_load = list;
+                if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else { p.on_load = list; }
             }
         }
         FlowTarget::Block(id) => {
@@ -2399,10 +2510,34 @@ fn cv_hint_pos(rect: egui::Rect) -> egui::Pos2 {
     pos2(rect.center().x, rect.bottom() - 60.0)
 }
 
+/// A value set from a variable source (`bindings::bound_value`, an import's): what it reads, and × to type a value
+/// instead. True when it was one.
+fn bound_value_ui(ui: &mut Ui, val: &mut String) -> bool {
+    if crate::bindings::bound(val).is_none() { return false; }
+    ui.horizontal(|ui| {
+        let shown = crate::bindings::shown_value(val);
+        ui.label(RichText::new(&shown).color(ACCENT).size(12.5).monospace()).on_hover_text("Set from a variable");
+        if ui.small_button("×").on_hover_text("Clear the variable and type a value").clicked() { val.clear(); }
+    });
+    true
+}
+
+/// The values an action gives to named things (a page's parameters, a component's, an event's): a row each, typed or
+/// set from a variable (`prefix` + name in the call's settings).
+fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(String, String)]) {
+    for (name, ty) in names {
+        ui.label(RichText::new(format!("{name} ({ty})")).color(MUTED).size(12.5));
+        let value = c.params.entry(format!("{prefix}{name}")).or_default();
+        if !bound_value_ui(ui, value) { ui.add(egui::TextEdit::singleline(value).desired_width(240.0)); }
+    }
+}
+
 fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (usize, &str)) -> Option<usize> {
     let mut open = None;
     ui.label(RichText::new(pd.label).color(MUTED).size(12.5));
     let id = ui.id().with(salt);
+    // A value set from a variable source (an import's): shown as what it reads.
+    if matches!(pd.kind, P::Text | P::Multiline | P::Number) && bound_value_ui(ui, val) { return None; }
     match pd.kind {
         P::Text | P::Multiline => {
             ui.horizontal(|ui| {
@@ -2609,7 +2744,8 @@ fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
             Do("Simple Search (On Device)", "simple_search"), Do("Google Analytics Event", "firebase_analytics"),
             Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows"), ("Supabase RPC", "supabase_rpc_call")]),
             Group("Authentication", &[("Login", "login"), ("Create Account", "create_account"), ("Log Out", "logout"), ("Reset Password", "reset_password"),
-                ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code")]),
+                ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code"),
+                ("Log In (Custom Authentication)", "custom_auth_login"), ("Update Authenticated User", "custom_auth_update")]),
             Do("Algolia Search", "algolia_search"), Do("Generate Current Page Link", "generate_current_page_link")]),
         ("State Management", '\u{e473}', vec![Do("Update App State", "update_app_state"), Do("Rebuild Page", "rebuild"), Do("Update Page State", "update_page_state"),
             Do("Clear Query Cache", "clear_query_cache"), Do("Set Form Field", "set_form_field"), Do("Reset Form Fields", "reset_form_fields"), Do("Toggle Expandable Widget", "toggle_expandable")]),
@@ -3059,7 +3195,12 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                             }
                         }
                         FlowTarget::PageLoad(_) => {
-                            ui.add(egui::Button::new(RichText::new("On Page Load").color(Color32::WHITE)).fill(ACCENT).min_size(vec2(180.0, 32.0)));
+                            for (t, label) in [(Trigger::OnTap, "On Page Load"), (PAGE_DISPOSE, "On Dispose")] {
+                                let on = ed.trigger == t;
+                                if ui.add(egui::Button::new(RichText::new(label).color(if on { Color32::WHITE } else { TEXT })).fill(if on { ACCENT } else { PANEL2 }).min_size(vec2(180.0, 32.0))).clicked() {
+                                    switch_trigger = Some(t);
+                                }
+                            }
                         }
                         FlowTarget::Block(_) => {
                             if let Some(block) = block_meta.as_mut() { block_settings(ui, block); }
@@ -3073,6 +3214,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                     ui.set_min_size(vec2(center_w, body_h));
                     let trig = match ed.target {
                         FlowTarget::Widget(_) => ed.trigger.label(),
+                        FlowTarget::PageLoad(_) if ed.trigger == PAGE_DISPOSE => "On Dispose",
                         FlowTarget::PageLoad(_) => "On Page Load",
                         FlowTarget::Block(_) => "Action Block",
                     };
@@ -3215,11 +3357,8 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                         if c.kind == "action_block" {
                                             match project.action_blocks.iter().find(|b| b.name == c.get("name")) {
                                                 Some(block) => {
-                                                    for v in &block.params {
-                                                        ui.label(RichText::new(format!("{} ({})", v.name, v.ty.label())).color(MUTED).size(12.5));
-                                                        let value = c.params.entry(format!("arg:{}", v.name)).or_default();
-                                                        ui.add(egui::TextEdit::singleline(value).desired_width(240.0));
-                                                    }
+                                                    let params: Vec<(String, String)> = block.params.iter().map(|v| (v.name.clone(), v.ty.label().to_string())).collect();
+                                                    named_values_ui(ui, c, "arg:", &params);
                                                     if ui.button("Open action block").clicked() { open_block = Some(block.id); }
                                                 }
                                                 None => {
@@ -3227,6 +3366,24 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                                     if ui.button("Create Action Block").clicked() { create_block = Some((c.get("name").to_string(), sel.clone())); }
                                                 }
                                             }
+                                        }
+                                        // The values given to the page's or the component's parameters (Navigate To, Bottom Sheet), and
+                                        // the event's parameters (Log Firebase Event).
+                                        if c.kind == "navigate_to" {
+                                            let params: Vec<(String, String)> = project.page(c.get("page").parse().unwrap_or(0)).map(|p| p.params.iter().map(|v| (v.name.clone(), v.ty.label().to_string())).collect()).unwrap_or_default();
+                                            if !params.is_empty() { ui.label(RichText::new("Parameters").strong()); }
+                                            named_values_ui(ui, c, "arg:", &params);
+                                        }
+                                        if c.kind == "bottom_sheet" {
+                                            let params: Vec<(String, String)> = project.component(c.get("component").parse().unwrap_or(0)).map(|x| x.root.inspector.component_parameters.iter()
+                                                .filter(|v| !matches!(v.ty, VarType::Action | VarType::ChildWidget)).map(|v| (v.name.clone(), v.ty.label().to_string())).collect()).unwrap_or_default();
+                                            if !params.is_empty() { ui.label(RichText::new("Parameters").strong()); }
+                                            named_values_ui(ui, c, "arg:", &params);
+                                        }
+                                        if c.kind == "firebase_analytics" {
+                                            let params: Vec<(String, String)> = c.params.keys().filter_map(|k| k.strip_prefix("param:")).map(|k| (k.to_string(), "String".to_string())).collect();
+                                            if !params.is_empty() { ui.label(RichText::new("Event Parameters").strong()); }
+                                            named_values_ui(ui, c, "param:", &params);
                                         }
                                         if c.kind == "execute_callback" {
                                             match callbacks.iter().find(|v| v.name == c.get("name")) {

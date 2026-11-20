@@ -117,6 +117,8 @@ pub(super) fn literal(ty: VarType, v: &str) -> String {
 /// literal of the variable's type.
 pub(super) fn state_value(project: &Project, ty: VarType, value: &str) -> String {
     let text = matches!(ty, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum);
+    // A value set from a variable source is its value, whatever the type.
+    if crate::bindings::bound(value).is_some() { return crate::custom::value_dart(value.trim(), &Default::default(), project); }
     let reference = value.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
     match (text, value.contains("{{")) {
         (true, true) => crate::custom::string_dart(value, project),
