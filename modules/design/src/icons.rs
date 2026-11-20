@@ -1,6 +1,6 @@
 //! Small line icons drawn with the painter for the app's own chrome (no icon font needed).
 
-use egui::{vec2, Color32, FontId, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use egui::{vec2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke};
 
 use crate::model::Kind;
 
@@ -280,20 +280,7 @@ pub fn paint(p: &Painter, r: Rect, ic: Ic, color: Color32) {
     }
 }
 
-/// A frameless icon button.
-pub fn button(ui: &mut Ui, ic: Ic, tip: &str, color: Color32, enabled: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), if enabled { Sense::click() } else { Sense::hover() });
-    if enabled && resp.hovered() {
-        ui.painter().rect_filled(rect, 5, ui.visuals().widgets.hovered.weak_bg_fill);
-    }
-    let col = if enabled { color } else { color.gamma_multiply(0.35) };
-    paint(ui.painter(), rect.shrink(5.0), ic, col);
-    if tip.is_empty() {
-        resp
-    } else {
-        resp.on_hover_text(tip)
-    }
-}
+
 
 /// Icon for a node kind (layers list, insert menu, panel header).
 pub fn paint_kind(p: &Painter, r: Rect, kind: Kind, color: Color32) {
@@ -522,18 +509,16 @@ pub fn lucide(p: &Painter, c: Pos2, size: f32, name: &str, color: Color32) {
     p.text(c, egui::Align2::CENTER_CENTER, lucide_char(name), FontId::new(size, egui::FontFamily::Name("design:lucide".into())), color);
 }
 
-/// The interface font (Geist) at a weight: 400, 500 or 600.
+/// The interface font (Build's Inter) at a weight: 400 regular, 500 semibold, 600 bold. Sizes
+/// are the kit's (`fullapp_kit::ui::BODY_SIZE`, `LABEL_SIZE`…).
 pub fn ui_font(size: f32, weight: u16) -> FontId {
-    let fam = match weight {
-        0..=449 => "design:ui-400",
-        450..=549 => "design:ui-500",
-        _ => "design:ui-600",
+    use fullapp_kit::ui;
+    let family = match weight {
+        0..=449 => ui::body_family(),
+        450..=549 => ui::semibold_family(),
+        _ => ui::bold_family(),
     };
-    FontId::new(size, egui::FontFamily::Name(fam.into()))
-}
-
-pub fn ui_mono(size: f32) -> FontId {
-    FontId::new(size, egui::FontFamily::Name("design:ui-mono".into()))
+    FontId::new(size, family)
 }
 
 /// The Lucide icon the layers list shows for a kind of layer.

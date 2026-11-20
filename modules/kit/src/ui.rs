@@ -660,6 +660,54 @@ pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgba_premultiplied(mix(ar, br), mix(ag, bg), mix(ab, bb), mix(aa, ba))
 }
 
+// --- ajouté pour Design
+
+/// The rows of a tree or a list (Build's widget tree and file explorer).
+pub const ROW_SIZE: f32 = 12.0;
+/// A field's fill in a panel (Build's properties panel).
+pub const FIELD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
+
+/// Inter, semibold.
+pub fn semibold(size: f32) -> FontId {
+    FontId::new(size, semibold_family())
+}
+
+/// A field's box painted over `rect`, as Build's panel fields: dark fill, thin edge, radius 8.
+pub fn field_frame(ui: &Ui, rect: Rect, hovered: bool) {
+    ui.painter().rect(
+        rect,
+        FIELD_RADIUS,
+        tone(ui, FIELD_FILL),
+        Stroke::new(1.0, tone(ui, if hovered { FIELD_EDGE_HOVER } else { FIELD_EDGE })),
+        StrokeKind::Inside,
+    );
+}
+
+/// The thin line between two groups of tools in a [`pill`] (Build's capsule divider), at `x`.
+pub fn pill_divider(ui: &Ui, pill: Rect, x: f32) {
+    ui.painter().line_segment(
+        [pos2(x, pill.top() + 10.0), pos2(x, pill.bottom() - 10.0)],
+        Stroke::new(1.0, tone(ui, BORDER)),
+    );
+}
+
+/// A tool inside a [`pill`] that is on or off (Build's device frame, safe area, keyboard): a
+/// chip while on, the glyph bright when on and muted otherwise.
+pub fn pill_toggle(ui: &mut Ui, rect: Rect, id: egui::Id, glyph: &str, font: FontId, on: bool, tip: &str) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    if on || response.hovered() {
+        ui.painter().rect_filled(rect, chrome::CONTROL_RADIUS, tone(ui, PANEL2));
+    }
+    let colour = tone(ui, if on { TEXT } else { MUTED });
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph, font, colour);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip));
+    if tip.is_empty() {
+        response
+    } else {
+        response.on_hover_text(tip)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

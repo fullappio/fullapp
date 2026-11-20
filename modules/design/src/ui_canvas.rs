@@ -7,6 +7,7 @@ use egui::{
 
 use crate::app::{pal, Action, App, CanvasDrag, DropSpot};
 use crate::icons::{self, Ic};
+use fullapp_kit::ui as kit;
 use crate::layout::{self, Cx};
 use crate::model::*;
 use crate::render::{frame_background, paint_nodes, Paint};
@@ -63,7 +64,7 @@ impl App {
         };
         // Pixabay asks for a mention wherever its photos appear
         if self.photos.take_shown() {
-            painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, "Photos: Pixabay", icons::ui_font(10.5, 400), p.faint);
+            painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
         }
 
         // hover
@@ -347,7 +348,7 @@ impl App {
                 let center = sp + vec2(0.0, -14.0);
                 painter.circle_filled(center, 12.0, p.accent);
                 painter.circle_stroke(center, 12.0, Stroke::new(2.0, Color32::WHITE));
-                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), crate::icons::ui_font(11.0, 400), Color32::WHITE);
+                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), kit::body(kit::SMALL_SIZE), Color32::WHITE);
             }
         }
         if self.comment_mode {
@@ -374,7 +375,7 @@ impl App {
                 rect.center(),
                 Align2::CENTER_CENTER,
                 "Describe a screen below, or add a blank frame from the Frames list.",
-                crate::icons::ui_font(14.0, 400),
+                kit::body(kit::BODY_SIZE),
                 p.weak,
             );
         }
@@ -460,7 +461,7 @@ impl App {
             let fr = Rect::from_min_size(origin, vec2(f.w, f.h) * z);
             // frame title: 13 px above the frame, blue when selected, with the export and
             // regenerate icons at the right of the selected frame (capture of the original)
-            let title_font = crate::icons::ui_font(13.0, 400);
+            let title_font = kit::body(kit::BODY_SIZE);
             let selected = self.sel_frame == Some(f.id);
             // selected, also selected (selection rectangle) or under the pointer: blue title
             // with the picture / regenerate icons (original's hover and selection look)
@@ -737,7 +738,12 @@ impl App {
     pub fn prompt_bar(&mut self, ctx: &Context, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let cr = self.canvas_rect;
-        let w = (cr.width() - 48.0).clamp(300.0, 578.0);
+        let mut w = (cr.width() - 48.0).clamp(300.0, 578.0);
+        // keep clear of the minimap at the bottom right (157 px wide, 13 px from the edge)
+        if self.studio.is_none() && !snap.frames.is_empty() {
+            let room = 2.0 * (cr.max.x - 13.0 - 157.0 - 10.0 - cr.center().x);
+            w = w.min(room).max(300.0);
+        }
         let pos = pos2(cr.center().x - w / 2.0, cr.max.y - 24.0 - 92.0);
         let frame_name = self.sel_frame.and_then(|f| snap.frame(f)).map(|f| f.name.clone());
         let node = self.sel_node.and_then(|n| self.current_root().and_then(|r| r.find(n))).cloned();
@@ -760,23 +766,23 @@ impl App {
             _ => "Describe a new screen to add or click a frame to edit...".to_string(),
         };
         let mut submit = false;
-        let dark = self.settings.dark_ui;
         let style = self.ui_style();
         egui::Area::new(Id::new("design_prompt_bar"))
             .fixed_pos(pos)
             .order(egui::Order::Middle)
             .show(ctx, |ui| {
                 ui.set_style(style);
+                // Build's floating card: the panel colour, its border, radius 12
                 egui::Frame::new()
-                    .fill(if dark { p.panel } else { Color32::from_rgba_unmultiplied(0xF4, 0xF4, 0xF4, 240) })
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(0xDB, 0xDC, 0xDC)))
-                    .corner_radius(16)
-                    .inner_margin(egui::Margin { left: 16, right: 10, top: 12, bottom: 8 })
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(fullapp_kit::chrome::PANEL_RADIUS)
+                    .inner_margin(egui::Margin { left: 14, right: 10, top: 12, bottom: 10 })
                     .show(ui, |ui| {
-                        ui.set_width(w - 26.0);
+                        ui.set_width(w - 24.0);
                         let te = egui::TextEdit::multiline(&mut self.prompt)
-                            .hint_text(RichText::new(hint).size(15.0).color(Color32::from_rgb(0x8E, 0x8E, 0x93)))
-                            .font(crate::icons::ui_font(15.0, 400))
+                            .hint_text(RichText::new(hint).font(kit::body(kit::BODY_SIZE)).color(p.weak))
+                            .font(kit::body(kit::BODY_SIZE))
                             .desired_rows(1)
                             .frame(false)
                             .desired_width(f32::INFINITY)
@@ -788,7 +794,7 @@ impl App {
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
-                            let plus = icons::button(ui, Ic::Plus, "Add", p.weak, true);
+                            let plus = crate::ui_left::icon_button(ui, "plus", "Add");
                             egui::Popup::menu(&plus).show(|ui| {
                                 if ui.button("New Blank Frame").clicked() {
                                     self.want.push(Action::NewBlankFrame);
@@ -803,26 +809,20 @@ impl App {
                                     ui.close();
                                 }
                             });
-                            // phone / desktop toggle (34 px track, white selected half)
-                            let (tr, _) = ui.allocate_exact_size(vec2(66.0, 32.0), Sense::hover());
-                            ui.painter().rect_filled(tr, 8, Color32::from_rgb(0xE8, 0xE8, 0xE8));
-                            for (i, glyph) in ["smartphone", "monitor"].iter().enumerate() {
-                                let cell = Rect::from_min_size(pos2(tr.min.x + 2.0 + i as f32 * 31.0, tr.min.y + 2.0), vec2(31.0, 28.0));
-                                let on = (i == 1) == self.generation_desktop;
-                                let resp = ui.interact(cell, Id::new(("devtoggle", i)), Sense::click());
-                                if on {
-                                    ui.painter().rect_filled(cell, 6, Color32::WHITE);
-                                }
-                                // the original's Lucide phone / monitor (a hand-drawn phone read as "0")
-                                icons::lucide(ui.painter(), cell.center(), 15.0, glyph, if on { p.text } else { p.faint });
-                                if resp.on_hover_text(if i == 0 { "Mobile" } else { "Desktop" }).clicked() {
-                                    self.generation_desktop = i == 1;
-                                }
+                            // phone / desktop: Build's segmented icons
+                            let font = crate::ui_left::glyph_font(15.0);
+                            let options = [(icons::lucide_char("smartphone"), font.clone(), "Mobile"), (icons::lucide_char("monitor"), font, "Desktop")];
+                            let picked = ui.allocate_ui(vec2(70.0, kit::FIELD_HEIGHT), |ui| {
+                                ui.set_width(70.0);
+                                kit::segmented_icons(ui, "devtoggle", &options, self.generation_desktop as usize)
+                            }).inner;
+                            if let Some(i) = picked {
+                                self.generation_desktop = i == 1;
                             }
                             let chip = |ui: &mut Ui, ic: Ic, t: &str| {
                                 egui::Frame::new()
-                                    .fill(Color32::from_rgb(0xE8, 0xE8, 0xE8))
-                                    .corner_radius(6)
+                                    .fill(p.band)
+                                    .corner_radius(fullapp_kit::chrome::CONTROL_RADIUS)
                                     .inner_margin(egui::Margin::symmetric(8, 6))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
@@ -834,7 +834,7 @@ impl App {
                                             }
                                             // long names are cut so the generation picker keeps its place
                                             let short: String = if t.chars().count() > 16 { t.chars().take(15).collect::<String>() + "…" } else { t.to_string() };
-                                            ui.label(RichText::new(short).monospace().size(12.5).color(p.weak)).on_hover_text(t);
+                                            ui.label(RichText::new(short).size(kit::LABEL_SIZE).color(p.weak)).on_hover_text(t);
                                         });
                                     });
                             };
@@ -849,15 +849,17 @@ impl App {
                                 chip(ui, ic, t);
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                // send: Build's accent button once there is a prompt
                                 let (sr, sresp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
                                 let has = !self.prompt.trim().is_empty();
-                                ui.painter().rect_filled(sr, 8, if has { p.dark_button } else { Color32::from_rgb(0xEB, 0xEB, 0xEB) });
-                                icons::paint(ui.painter(), sr.shrink(9.0), Ic::ArrowUp, if has { p.dark_button_text } else { Color32::from_rgb(0xAB, 0xAB, 0xAB) });
+                                let fill = if !has { p.band } else if sresp.hovered() { fullapp_kit::chrome::ACCENT_HI } else { p.dark_button };
+                                ui.painter().rect_filled(sr, kit::FIELD_RADIUS, fill);
+                                icons::lucide(ui.painter(), sr.center(), 16.0, "arrow-up", if has { p.dark_button_text } else { p.weak });
                                 if sresp.on_hover_text("Send").clicked() {
                                     submit = true;
                                 }
                                 let (mr, mresp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
-                                icons::paint(ui.painter(), mr.shrink(6.0), Ic::Mic, p.faint);
+                                icons::lucide(ui.painter(), mr.center(), 16.0, "mic", p.faint);
                                 mresp.on_hover_text("Voice input is not available in this version");
                                 // what generates (Claude Code / Codex and their model), at the bottom
                                 self.agent_chip(ui);
@@ -872,11 +874,15 @@ impl App {
             let gpos = pos2(cr.min.x + 14.0, cr.max.y - 44.0);
             egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
                 ui.set_style(self.ui_style());
-                let b = egui::Button::new(RichText::new("Studio Guide").color(p.text)).fill(p.border).corner_radius(6);
-                let r = ui.add(b);
+                // Build's floating pill
+                let font = kit::bold(kit::SECTION_SIZE);
+                let tw = ui.painter().layout_no_wrap("Studio Guide".into(), font.clone(), p.text).size().x;
+                let (pill, _) = ui.allocate_exact_size(vec2(tw + 32.0, crate::ui_toolbar::PILL_H), Sense::hover());
+                kit::pill(ui, pill);
+                let r = kit::pill_button(ui, pill.shrink(4.0), Id::new("design_studio_guide_button"), "Studio Guide", font);
                 egui::Popup::menu(&r).show(|ui| {
                     ui.set_max_width(300.0);
-                    ui.label(RichText::new("Variants & toggles").strong());
+                    ui.label(RichText::new("Variants & toggles").font(kit::bold(kit::SECTION_SIZE)));
                     ui.label("Each dashed group is one variant axis. Click a cell to edit that option: changes on a non-default option are stored as overrides, changes on the default option edit the base component.");
                     ui.label("Use “Add variant” for a choice between several options and “Add toggle” for an on/off state. Parameters in braces, like {name}, are filled from the preview values.");
                 });
@@ -1127,7 +1133,7 @@ pub fn paint_regenerating(painter: &Painter, area: Rect, frame: Rect, now: f64, 
         painter.rect_stroke(area, 0, Stroke::new(1.5, Color32::from_rgb(0x4F, 0x46, 0xE5)), StrokeKind::Outside);
     }
     let text = if running { "Regenerating..." } else { "Waiting..." };
-    let galley = painter.layout_no_wrap(text.to_string(), icons::ui_font(12.0, 500), Color32::WHITE);
+    let galley = painter.layout_no_wrap(text.to_string(), kit::semibold(kit::LABEL_SIZE), Color32::WHITE);
     let spin = if running { 18.0 } else { 0.0 };
     let size = vec2(galley.size().x + 24.0 + spin, 28.0);
     let visible = area.intersect(painter.clip_rect());

@@ -11,6 +11,7 @@ use egui::{pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, Rect, Se
 use crate::ai;
 use crate::app::{pal, AiTarget, App, View};
 use crate::icons;
+use fullapp_kit::ui as kit;
 use crate::layout::{self, Cx};
 use crate::model::*;
 use crate::render::{frame_background, paint_nodes, Paint};
@@ -165,31 +166,27 @@ impl App {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let w = ui.available_width();
             let panel = ui.max_rect();
-            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 16.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, Color32::from_rgb(0xE9, 0xE9, 0xEA)));
-            let (top, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
-            let br = Rect::from_center_size(pos2(top.min.x + 0.0, top.center().y), vec2(24.0, 24.0));
-            if ui.interact(br, Id::new("ex_back"), Sense::click()).on_hover_text("Back to Design").clicked() {
-                back = true;
-            }
-            icons::lucide(ui.painter(), br.center(), 14.0, "arrow-left", p.weak);
-            let sr = Rect::from_center_size(pos2(top.max.x - 0.0, top.center().y), vec2(24.0, 24.0));
-            if ui.interact(sr, Id::new("ex_dark"), Sense::click()).on_hover_text("Show the proposals light or dark").clicked() {
-                toggle_dark = true;
-            }
-            icons::lucide(ui.painter(), sr.center(), 14.0, "sun", p.weak);
-            ui.add_space(18.0);
-            for line in ["Style", "Explorer"] {
-                let (r, _) = ui.allocate_exact_size(vec2(w, 33.0), Sense::hover());
-                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, line, icons::ui_font(31.0, 500), p.text);
-            }
-            ui.add_space(10.0);
+            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 16.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, p.border));
+            ui.horizontal(|ui| {
+                if crate::ui_left::icon_button(ui, "arrow-left", "Back to Design").clicked() {
+                    back = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if crate::ui_left::icon_button(ui, "sun", "Show the proposals light or dark").clicked() {
+                        toggle_dark = true;
+                    }
+                });
+            });
+            ui.add_space(14.0);
+            ui.label(egui::RichText::new("Style Explorer").font(kit::bold(kit::HEADING_SIZE)).color(p.text));
+            ui.add_space(8.0);
             let desc = "Browse and refine style directions for your app. Once you find a direction you like, click \"Use This Style\" to start full generation.";
-            let g = ui.painter().layout(desc.to_string(), icons::ui_font(11.5, 400), p.weak, w);
+            let g = ui.painter().layout(desc.to_string(), kit::body(kit::LABEL_SIZE), p.weak, w);
             let (r, _) = ui.allocate_exact_size(vec2(w, g.size().y), Sense::hover());
             ui.painter().galley(r.min, g, p.weak);
             ui.add_space(10.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{n_ready} variants across {n_gen} generations"), crate::icons::ui_mono(10.0), p.faint);
+            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{n_ready} variants across {n_gen} generations"), kit::body(kit::SMALL_SIZE), p.faint);
             ui.add_space(14.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
             ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, p.border));
@@ -204,10 +201,10 @@ impl App {
             ];
             for (k, (pre, key, rest)) in tips.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 25.0), Sense::hover());
-                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), crate::icons::ui_mono(11.5), p.text);
+                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), kit::body(kit::LABEL_SIZE), p.text);
                 let mut job = egui::text::LayoutJob::default();
-                let plain = egui::TextFormat::simple(icons::ui_font(11.5, 400), p.weak);
-                let strong = egui::TextFormat::simple(icons::ui_font(11.5, 500), p.text);
+                let plain = egui::TextFormat::simple(kit::body(kit::LABEL_SIZE), p.weak);
+                let strong = egui::TextFormat::simple(kit::semibold(kit::LABEL_SIZE), p.text);
                 // the first tip's key words are plain in the original; the others stand out
                 let (kf, pf) = if k == 0 { (plain.clone(), plain.clone()) } else { (strong.clone(), plain.clone()) };
                 job.append(pre, 0.0, pf.clone());
@@ -224,12 +221,12 @@ impl App {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
                 let dot = if gi == 0 { Color32::from_rgb(0x43, 0xA0, 0x47) } else { p.accent };
                 ui.painter().circle_filled(pos2(r.min.x + 4.0, r.center().y), 4.0, dot);
-                let g = ui.painter().layout_no_wrap(title.clone(), icons::ui_font(11.5, 500), p.text);
+                let g = ui.painter().layout_no_wrap(title.clone(), kit::semibold(kit::LABEL_SIZE), p.text);
                 let tw = g.size().x;
                 ui.painter().galley(pos2(r.min.x + 16.0, r.center().y - g.size().y / 2.0), g, p.text);
                 let cr = Rect::from_min_size(pos2(r.min.x + 16.0 + tw + 6.0, r.center().y - 8.0), vec2(14.0 + 6.0 * (count.to_string().len() as f32 - 1.0), 16.0));
-                ui.painter().rect_filled(cr, 4, p.hover);
-                ui.painter().text(cr.center(), Align2::CENTER_CENTER, count.to_string(), icons::ui_font(10.0, 400), p.faint);
+                ui.painter().rect_filled(cr, 4, p.band);
+                ui.painter().text(cr.center(), Align2::CENTER_CENTER, count.to_string(), kit::body(kit::SMALL_SIZE), p.faint);
             }
         });
         if back {
@@ -280,14 +277,14 @@ impl App {
                             card_skeleton(&painter, r, i, now);
                             animating = true;
                             if let Some(e) = &v.error {
-                                let g = painter.layout(e.chars().take(140).collect::<String>(), icons::ui_font(11.0, 400), Color32::from_rgb(0xB0, 0x30, 0x30), r.width() - 40.0);
+                                let g = painter.layout(e.chars().take(140).collect::<String>(), kit::body(kit::SMALL_SIZE), Color32::from_rgb(0xB0, 0x30, 0x30), r.width() - 40.0);
                                 let pos = pos2(r.center().x - g.size().x / 2.0, r.center().y - g.size().y - 4.0);
                                 painter.rect_filled(Rect::from_min_size(pos - vec2(8.0, 6.0), g.size() + vec2(16.0, 12.0)), 6, Color32::from_rgba_unmultiplied(255, 255, 255, 230));
                                 painter.galley(pos, g, Color32::from_rgb(0xB0, 0x30, 0x30));
                             }
                         }
                     }
-                    ui.painter().rect_stroke(r, 10, Stroke::new(1.0, Color32::from_rgb(0xE4, 0xE4, 0xE5)), StrokeKind::Inside);
+                    ui.painter().rect_stroke(r, 10, Stroke::new(1.0, p.border), StrokeKind::Inside);
                     let over = resp.contains_pointer();
                     let show = (over || ex.change_for == Some(i)) && v.root.is_some() && !v.busy;
                     if v.error.is_some() && over {
@@ -308,7 +305,7 @@ impl App {
             // Pixabay asks for a mention wherever its photos appear
             if self.photos.take_shown() {
                 let r = ui.max_rect();
-                ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, "Photos: Pixabay", icons::ui_font(10.5, 400), p.faint);
+                ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, "Photos: Pixabay", kit::body(kit::SMALL_SIZE), p.faint);
             }
         });
         // the "Prompt for Changes" box
@@ -316,13 +313,13 @@ impl App {
             let mut submit = false;
             let mut close = false;
             egui::Area::new(Id::new("design_ex_change")).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -40.0)).order(egui::Order::Foreground).show(ctx, |ui| {
-                egui::Frame::new().fill(p.panel).stroke(Stroke::new(1.0, p.border)).corner_radius(14).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(30) }).show(ui, |ui| {
+                ui.set_style(self.ui_style());
+                egui::Frame::new().fill(p.panel).stroke(Stroke::new(1.0, p.border)).corner_radius(fullapp_kit::chrome::PANEL_RADIUS).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(30) }).show(ui, |ui| {
                     ui.set_width(560.0);
                     let name = self.explorer.as_ref().and_then(|e| e.variants.get(i)).map(|v| v.name.clone()).unwrap_or_default();
-                    ui.label(egui::RichText::new(format!("Changes to \"{name}\"")).size(11.5).color(p.weak));
-                    ui.add_space(6.0);
+                    kit::field_label(ui, &format!("Changes to \"{name}\""));
                     if let Some(ex) = self.explorer.as_mut() {
-                        let te = ui.add(egui::TextEdit::singleline(&mut ex.change_text).hint_text("Describe what to change…").desired_width(f32::INFINITY));
+                        let te = ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut ex.change_text).hint_text("Describe what to change…").vertical_align(egui::Align::Center));
                         te.request_focus();
                         if ui.input(|k| k.key_pressed(Key::Enter)) && !ex.change_text.trim().is_empty() {
                             submit = true;
@@ -432,7 +429,7 @@ fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> 
     let top = Rect::from_min_size(r.min + vec2(8.0, 6.0), vec2(r.width() - 16.0, 44.0));
     frosted(&painter, top, 10);
     // the style's name at the left of the strip (the original's "Otl Aicher Yoga Functionalism")
-    let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), icons::ui_font(12.0, 500), Color32::from_rgb(0x1A, 0x1A, 0x1C));
+    let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), kit::semibold(kit::BODY_SIZE), Color32::from_rgb(0x1A, 0x1A, 0x1C));
     job.wrap.max_width = top.width() - 54.0;
     job.wrap.max_rows = 1;
     job.wrap.overflow_character = Some('…');
@@ -456,15 +453,14 @@ fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> 
         if resp.hovered() || (prompting && *key == "prompt") {
             painter.rect_filled(row, 6, Color32::from_black_alpha(12));
         }
-        painter.text(row.center(), Align2::CENTER_CENTER, *label, icons::ui_font(11.5, 400), Color32::from_rgb(0x1A, 0x1A, 0x1C));
+        painter.text(row.center(), Align2::CENTER_CENTER, *label, kit::body(kit::BODY_SIZE), Color32::from_rgb(0x1A, 0x1A, 0x1C));
         if resp.clicked() {
             out = Some((i, *key));
         }
     }
     let ub = Rect::from_min_max(pos2(panel.min.x + 8.0, panel.max.y - 40.0), pos2(panel.max.x - 8.0, panel.max.y - 8.0));
     let uresp = ui.interact(ub, Id::new(("ex_use", i)), Sense::click());
-    painter.rect_filled(ub, 6, if uresp.hovered() { Color32::from_rgb(0x2A, 0x2A, 0x2E) } else { Color32::from_rgb(0x11, 0x11, 0x14) });
-    painter.text(ub.center(), Align2::CENTER_CENTER, "Use This Style", icons::ui_font(11.5, 500), Color32::WHITE);
+    kit::paint_accent_button(ui, ub, &uresp, None, "Use This Style");
     if uresp.clicked() {
         out = Some((i, "use"));
     }
@@ -474,7 +470,6 @@ fn card_overlay(ui: &mut Ui, r: Rect, i: usize, name: &str, prompting: bool) -> 
 fn retry_button(ui: &mut Ui, r: Rect, i: usize) -> Option<(usize, &'static str)> {
     let b = Rect::from_center_size(pos2(r.center().x, r.center().y + 34.0), vec2(110.0, 30.0));
     let resp = ui.interact(b, Id::new(("ex_retry", i)), Sense::click());
-    ui.painter().rect_filled(b, 6, Color32::from_rgb(0x11, 0x11, 0x14));
-    ui.painter().text(b.center(), Align2::CENTER_CENTER, "Try again", icons::ui_font(11.5, 500), Color32::WHITE);
+    kit::paint_accent_button(ui, b, &resp, None, "Try again");
     resp.clicked().then_some((i, "regen"))
 }

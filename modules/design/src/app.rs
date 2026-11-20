@@ -1792,11 +1792,13 @@ impl Module for App {
 
 
     fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
-        if ui.button("Import Design…").clicked() {
+        // frameless like Build's title bar buttons (its project name), a chip while hovered
+        let text = |label: &str| egui::Button::new(label).frame_when_inactive(false);
+        if ui.add(text("Import Design…")).clicked() {
             self.choose_legacy();
         }
         let frame = self.sel_frame.and_then(|id| self.design.frame(id)).filter(|frame| !frame.pending).map(|frame| frame.id);
-        if ui.add_enabled(frame.is_some(), egui::Button::new("Send frame to Build")).clicked() {
+        if ui.add_enabled(frame.is_some(), text("Send frame to Build")).clicked() {
             if let Some(frame) = frame {
                 match serde_json::to_string(&self.design) {
                     Ok(document) => shell.request(Request::Send {
@@ -2097,7 +2099,6 @@ pub struct Palette {
     pub pink: Color32,
     pub row_sel: Color32,
     pub band: Color32,
-    pub track: Color32,
     pub field: Color32,
     pub field_border: Color32,
     pub hover: Color32,
@@ -2121,7 +2122,6 @@ pub fn pal(dark: bool) -> Palette {
         pink: Color32::from_rgb(0xC2, 0x6C, 0xA7),
         row_sel: color(ui::ROW_SELECTED),
         band: color(ui::PANEL2),
-        track: color(ui::PANEL2),
         field: color(ui::PANEL2),
         field_border: color(ui::BORDER),
         hover: color(ui::HOVER),
@@ -2130,69 +2130,22 @@ pub fn pal(dark: bool) -> Palette {
     }
 }
 
+/// Build's style (`fullapp_kit::ui::style`): its visuals, spacing and Inter at its sizes.
 fn design_style(dark: bool) -> egui::Style {
-    let p = pal(dark);
-    let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-    v.panel_fill = p.panel;
-    v.window_fill = p.panel;
-    v.extreme_bg_color = p.field;
-    v.faint_bg_color = p.hover;
-    v.window_stroke = egui::Stroke::new(1.0, p.border);
-    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, p.border);
-    v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, p.text);
-    v.widgets.inactive.bg_fill = p.field;
-    v.widgets.inactive.weak_bg_fill = p.field;
-    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, p.field_border);
-    v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, p.text);
-    v.widgets.hovered.weak_bg_fill = p.hover;
-    v.widgets.hovered.bg_fill = p.hover;
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, p.field_border);
-    v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, p.text);
-    v.widgets.active.weak_bg_fill = p.hover;
-    v.widgets.active.fg_stroke = egui::Stroke::new(1.0, p.text);
-    v.selection.bg_fill = p.accent;
-    v.selection.stroke = egui::Stroke::new(1.0, Color32::WHITE);
-    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = fullapp_kit::chrome::CONTROL_RADIUS.into();
-    }
-    v.window_corner_radius = fullapp_kit::chrome::PANEL_RADIUS.into();
-    v.menu_corner_radius = egui::CornerRadius::same(8);
-    v.override_text_color = Some(p.text);
-    let mut style = egui::Style { visuals: v, ..Default::default() };
-    style.spacing.item_spacing = vec2(6.0, 6.0);
-    style.spacing.button_padding = vec2(8.0, 4.0);
-    style.spacing.interact_size.y = 26.0;
-    for (text_style, size, family) in [
-        (egui::TextStyle::Body, 13.0, "design:ui-400"),
-        (egui::TextStyle::Button, 13.0, "design:ui-400"),
-        (egui::TextStyle::Small, 11.0, "design:ui-400"),
-        (egui::TextStyle::Heading, 18.0, "design:ui-600"),
-        (egui::TextStyle::Monospace, 12.0, "design:ui-mono"),
-    ] {
-        style.text_styles.insert(text_style, egui::FontId::new(size, egui::FontFamily::Name(family.into())));
-    }
-    style
+    fullapp_kit::ui::style(!dark)
 }
 
 /// Add Design's named font families to the host's existing definitions.
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
-    // the interface font of the original: Geist (SIL OFL 1.1, assets/fonts), with the system
-    // UI font and egui's own fonts behind it for anything Geist lacks
-    let defaults = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
-    let mut behind: Vec<String> = Vec::new();
-    for c in ["/System/Library/Fonts/SFNS.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"] {
-        if let Ok(bytes) = std::fs::read(c) {
-            fonts.font_data.insert("design:system-ui".into(), Arc::new(egui::FontData::from_owned(bytes)));
-            behind.push("design:system-ui".into());
-            break;
-        }
-    }
-    behind.extend(defaults);
+    // the interface: Build's Inter, Lucide and Material families (already there inside FullApp;
+    // Design's own tests need them)
+    fullapp_kit::ui::register_fonts(fonts);
+    let behind = fonts.families.get(&fullapp_kit::ui::body_family()).cloned().unwrap_or_default();
+    // Geist (SIL OFL 1.1, assets/fonts) stays for designs that pick it as their font
     for (name, bytes) in [
-        ("design:ui-400", &include_bytes!("../assets/fonts/Geist-400.ttf")[..]),
-        ("design:ui-500", &include_bytes!("../assets/fonts/Geist-500.ttf")[..]),
-        ("design:ui-600", &include_bytes!("../assets/fonts/Geist-600.ttf")[..]),
-        ("design:ui-mono", &include_bytes!("../assets/fonts/GeistMono-400.ttf")[..]),
+        ("design:geist-400", &include_bytes!("../assets/fonts/Geist-400.ttf")[..]),
+        ("design:geist-500", &include_bytes!("../assets/fonts/Geist-500.ttf")[..]),
+        ("design:geist-600", &include_bytes!("../assets/fonts/Geist-600.ttf")[..]),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];
@@ -2203,8 +2156,7 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     fonts.font_data.insert("design:lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/lucide.ttf"))));
     fonts.families.insert(egui::FontFamily::Name("design:lucide".into()), vec!["design:lucide".into()]);
     // the designs' own font: Inter (SIL OFL 1.1, assets/fonts), one family per weight, each
-    // falling back to the UI font and the emoji fonts for symbols Inter lacks
-    let fallbacks = fonts.families.get(&egui::FontFamily::Name("design:ui-400".into())).cloned().unwrap_or_default();
+    // falling back to the interface's fonts for symbols Inter lacks
     for (name, bytes) in [
         ("design:design-400", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
         ("design:design-500", &include_bytes!("../assets/fonts/Inter-Medium.ttf")[..]),
@@ -2213,21 +2165,9 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];
-        fam.extend(fallbacks.iter().cloned());
+        fam.extend(behind.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
-
-    // When embedded, borrow the host editor's typography for chrome only.
-    for (design, host) in [
-        ("design:ui-400", "storyboard"),
-        ("design:ui-500", "storyboard-bold"),
-        ("design:ui-600", "bold"),
-    ] {
-        if let Some(family) = fonts.families.get(&egui::FontFamily::Name(host.into())).cloned() {
-            fonts.families.insert(egui::FontFamily::Name(design.into()), family);
-        }
-    }
-
 }
 
 /// Markdown handed to a coding agent: what each frame is, the theme and the layout tree

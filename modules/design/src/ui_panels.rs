@@ -4,6 +4,8 @@
 use egui::{pos2, vec2, Align2, Color32, Context, Id, Key, RichText, Sense, Stroke, Ui};
 
 use crate::app::{pal, Action, App, View};
+use fullapp_kit::chrome::{MUTED, TEXT};
+use fullapp_kit::ui as kit;
 use crate::icons::{self, Ic};
 use crate::model::*;
 use crate::render::ICONS;
@@ -18,7 +20,7 @@ pub enum Target {
 }
 
 fn small(ui: &mut Ui, t: &str, c: Color32) {
-    ui.label(RichText::new(t).size(11.5).color(c));
+    ui.label(RichText::new(t).size(kit::SMALL_SIZE).color(c));
 }
 
 impl App {
@@ -145,7 +147,7 @@ impl App {
     pub fn insert_popup(&mut self, button: &egui::Response, snap: &Design) {
         egui::Popup::menu(button).show(|ui| {
             ui.set_min_width(220.0);
-            ui.add(egui::TextEdit::singleline(&mut self.insert_query).hint_text("Search node or component..."));
+            kit::search_box(ui, &mut self.insert_query, "Search node or component...");
             let q = self.insert_query.to_lowercase();
             ui.label(RichText::new("Standard Components").small().weak());
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
@@ -198,14 +200,14 @@ impl App {
     pub fn studio_left(&mut self, ui: &mut Ui, snap: &Design, cid: u64) {
         let p = pal(self.settings.dark_ui);
         let Some(comp) = snap.component(cid) else { return };
-        ui.label(RichText::new(comp.name.clone()).strong().size(13.5));
-        ui.add_space(6.0);
-        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new("←  Back to Main Canvas")).clicked() {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        kit::heading(ui, &comp.name);
+        let back = (icons::lucide_char("arrow-left"), egui::FontFamily::Name("design:lucide".into()));
+        if kit::outline_button(ui, Some(back), "Back to Main Canvas").clicked() {
             self.want.push(Action::BackToCanvas);
         }
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(RichText::new("Currently Editing").strong().size(12.5));
+        kit::separator(ui);
+        kit::field_label(ui, "Currently Editing");
         let current = match self.editing {
             Some((ai, oi)) => comp
                 .axes
@@ -214,22 +216,19 @@ impl App {
                 .unwrap_or_else(|| "Base".into()),
             None => "Base".into(),
         };
-        egui::ComboBox::from_id_salt("editing_combo")
-            .width(ui.available_width() - 4.0)
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                if comp.axes.is_empty() {
-                    ui.label("No variants yet");
-                }
-                for (ai, a) in comp.axes.iter().enumerate() {
-                    for (oi, o) in a.options.iter().enumerate() {
-                        let label = format!("{}: {}{}", a.name, o, if oi == a.default { "  (default)" } else { "" });
-                        if ui.selectable_label(self.editing == Some((ai, oi)), label).clicked() {
-                            self.editing = Some((ai, oi));
-                        }
+        kit::dropdown(ui, &current, |ui| {
+            if comp.axes.is_empty() {
+                ui.label("No variants yet");
+            }
+            for (ai, a) in comp.axes.iter().enumerate() {
+                for (oi, o) in a.options.iter().enumerate() {
+                    let label = format!("{}: {}{}", a.name, o, if oi == a.default { "  (default)" } else { "" });
+                    if ui.selectable_label(self.editing == Some((ai, oi)), label).clicked() {
+                        self.editing = Some((ai, oi));
                     }
                 }
-            });
+            }
+        });
         small(ui, "Edits on a default option change the base component.", p.weak);
     }
 
@@ -274,12 +273,10 @@ impl App {
         let flex = matches!(kind, Kind::Row | Kind::Column | Kind::Wrap);
         let boxy = matches!(kind, Kind::Container | Kind::Stack);
 
-        // Create Component: 30 px outlined button, 10 px under the header and above the bands
-        ui.add_space(10.0);
+        // Create Component: Build's outlined button above the sections
         if ff_button(ui, "Create Component", w).clicked() && !is_root {
             self.want.push(Action::CreateComponent);
         }
-        ui.add_space(11.0);
         node_section(ui, "Positioning", |ui| {
             ff_label(ui, "Align", None);
             let parent_align = self.current_root().and_then(|r| r.parent_of(n.id)).and_then(|pid| self.current_root().and_then(|r| r.find(pid))).filter(|pn| matches!(pn.kind, Kind::Container | Kind::Stack)).map(|pn| (pn.id, pn.props.align_x, pn.props.align_y));
@@ -340,7 +337,6 @@ impl App {
                     }
                 }
             });
-            ui.add_space(12.0);
             if flex || boxy {
                 let half = (w - 8.0) / 2.0;
                 ui.horizontal(|ui| {
@@ -368,7 +364,6 @@ impl App {
                         });
                     }
                 });
-                ui.add_space(12.0);
             }
             let options = |ui: &mut Ui, n: &mut Node| {
                 ff_label(ui, "Options", None);
@@ -390,15 +385,12 @@ impl App {
             };
             if flex {
                 options(ui, &mut n);
-                ui.add_space(12.0);
             }
             ff_label(ui, "Padding", Some(LabelExtra::Icon("stretch-horizontal")));
             ff_slider_field(ui, "pad", &mut n.props.padding, 0.0, 100.0, w);
-            ui.add_space(18.0);
             ff_label(ui, "Margin", Some(LabelExtra::Icon("stretch-horizontal")));
             ff_slider_field(ui, "margin", &mut n.props.margin, 0.0, 100.0, w);
             if !flex {
-                ui.add_space(8.0);
                 options(ui, &mut n);
             }
         });
@@ -414,7 +406,6 @@ impl App {
                         }
                     }
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Font", None);
                 let resp = ff_dropdown(ui, "font", &title_case(&n.props.font), false, None, false, w);
                 egui::Popup::menu(&resp).show(|ui| {
@@ -425,10 +416,8 @@ impl App {
                         }
                     }
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Font Size", None);
                 ff_num_field(ui, "fsize", &mut n.props.font_size, None, "", w, 0.0, 400.0);
-                ui.add_space(8.0);
                 ff_label(ui, "Font Weight", None);
                 let wname = weight_name(n.props.weight);
                 let resp = ff_dropdown(ui, "fweight", wname.unwrap_or("Select..."), wname.is_none(), None, false, w);
@@ -440,16 +429,13 @@ impl App {
                         }
                     }
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Font Style", None);
                 let mut it = if n.props.italic { 1 } else { 0 };
                 if ff_seg_icons(ui, "fstyle", &mut it, &["type", "italic"], w) {
                     n.props.italic = it == 1;
                 }
-                ui.add_space(8.0);
                 ff_label(ui, "Line Height", None);
                 ff_num_field(ui, "lh", &mut n.props.line_height, None, "", w, 0.0, 4.0);
-                ui.add_space(8.0);
                 ff_label(ui, "Text Align", None);
                 let mut ta = match n.props.text_align {
                     TextAlign::Left => 0,
@@ -460,13 +446,11 @@ impl App {
                 if ff_seg_icons(ui, "talign", &mut ta, &["text-align-start", "text-align-center", "text-align-end", "text-align-justify"], w) {
                     n.props.text_align = [TextAlign::Left, TextAlign::Center, TextAlign::Right, TextAlign::Justify][ta];
                 }
-                ui.add_space(8.0);
                 ff_label(ui, "Max Lines", None);
                 let mut ml = n.props.max_lines as f32;
                 if ff_num_field(ui, "maxl", &mut ml, None, "", w, 0.0, 99.0) {
                     n.props.max_lines = ml.round() as u32;
                 }
-                ui.add_space(8.0);
                 ff_label(ui, "Overflow", None);
                 let ov = match n.props.overflow.as_str() {
                     "clip" => Some("Clip"),
@@ -483,10 +467,8 @@ impl App {
                         }
                     }
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Color", None);
                 ff_color(ui, "tcolor", &mut n.props.color, th, dark, w);
-                ui.add_space(8.0);
                 ff_label(ui, "Decoration", None);
                 let dec = if n.props.underline { Some("Underline") } else if n.props.strike { Some("Line Through") } else { None };
                 let resp = ff_dropdown(ui, "deco", dec.unwrap_or("Select..."), dec.is_none(), None, false, w);
@@ -499,7 +481,6 @@ impl App {
                         }
                     }
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Weight", None);
                 let resp = ff_dropdown(ui, "weight2", wname.unwrap_or("Select weight..."), wname.is_none(), None, false, w);
                 egui::Popup::menu(&resp).show(|ui| {
@@ -526,10 +507,8 @@ impl App {
                         }
                     });
                 });
-                ui.add_space(8.0);
                 ff_label(ui, "Size", None);
                 ff_num_field(ui, "isize", &mut n.props.font_size, None, "", w, 0.0, 400.0);
-                ui.add_space(8.0);
                 ff_label(ui, "Color", None);
                 ff_color(ui, "icolor", &mut n.props.color, th, dark, w);
             });
@@ -541,7 +520,6 @@ impl App {
                 if ff_text_area(ui, "values", &mut sv, w, 30.0) {
                     n.props.values = parse_values(&sv);
                 }
-                ui.add_space(8.0);
                 ff_label(ui, "Color", None);
                 ff_color(ui, "ccolor", &mut n.props.color, th, dark, w);
             });
@@ -549,8 +527,7 @@ impl App {
         if matches!(kind, Kind::Switch | Kind::Checkbox | Kind::Slider | Kind::Progress) {
             node_section(ui, "State", |ui| {
                 if matches!(kind, Kind::Switch | Kind::Checkbox) {
-                    ff_label(ui, "Checked", None);
-                    bool_seg(ui, &mut n.props.checked);
+                    bool_switch(ui, "Checked", &mut n.props.checked);
                 } else {
                     ff_label(ui, "Value", None);
                     let mut v = n.props.value * 100.0;
@@ -561,15 +538,12 @@ impl App {
             });
         }
         node_section(ui, "Appearance", |ui| {
-            ff_label(ui, "Visible", None);
-            bool_seg(ui, &mut n.props.visible);
-            ui.add_space(8.0);
+            bool_switch(ui, "Visible", &mut n.props.visible);
             ff_label(ui, "Opacity", None);
             let mut pct = (n.props.opacity * 100.0).round();
             if ff_slider_num(ui, "opacity", &mut pct, 0.0, 100.0, "%", w) {
                 n.props.opacity = pct / 100.0;
             }
-            ui.add_space(8.0);
             ff_label(ui, "Corner Radius", Some(LabelExtra::Icon("scan")));
             ff_slider_num(ui, "radius", &mut n.props.radius, 0.0, 100.0, "", w);
         });
@@ -594,7 +568,6 @@ impl App {
             ff_pad(ui, |ui| {
                 ff_label(ui, "Width", None);
                 ff_num_field(ui, "bw", &mut n.props.border_width, None, "", w, 0.0, 40.0);
-                ui.add_space(8.0);
                 ff_label(ui, "Color", None);
                 ff_color(ui, "bcolor", &mut n.props.border_color, th, dark, w);
             });
@@ -671,32 +644,27 @@ impl App {
                 });
             });
         });
-        section_with(ui, "Fill", Some("minus"), |ui| {
+        section(ui, "Fill", |ui| {
             field_label(ui, "Type");
             let resp = drop_box(ui, "fill_type", "Color", field_w);
             egui::Popup::menu(&resp).show(|ui| {
                 let _ = ui.selectable_label(true, "Color");
             });
-            ui.add_space(8.0);
             field_label(ui, "Background");
-            // swatch + token name + opacity + clear, as in the original: 30 px, #E1E2E2
-            // border, 18 px white swatch 6 px in, Geist Mono name, "100%" #AEAEAE, × at -16
+            // swatch + token name + opacity + clear in Build's field
             let (r, resp) = ui.allocate_exact_size(vec2(field_w, 30.0), Sense::click());
-            let border = if self.settings.dark_ui { p.field_border } else { Color32::from_rgb(0xE1, 0xE2, 0xE2) };
-            ui.painter().rect_filled(r, 8, p.panel);
-            ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+            kit::field_frame(ui, r, resp.hovered());
             let sw = egui::Rect::from_min_size(pos2(r.min.x + 6.0, r.center().y - 9.0), vec2(18.0, 18.0));
             let c = snap.theme.color(&f.root.props.fill, snap.dark).unwrap_or(Color32::TRANSPARENT);
             ui.painter().rect_filled(sw, 4, c);
-            ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, Color32::from_rgb(0xD6, 0xD6, 0xDF)), egui::StrokeKind::Inside);
+            ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, kit::tone(ui, kit::FIELD_EDGE_HOVER)), egui::StrokeKind::Inside);
             let name = if f.root.props.fill.is_empty() { "none".to_string() } else { f.root.props.fill.clone() };
-            let tc = if self.settings.dark_ui { p.text } else { crate::ui_left::C_TEXT };
-            ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, crate::icons::ui_mono(11.0), tc);
+            ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::BODY_SIZE), p.text);
             let pct = format!("{:.0}%", f.root.props.opacity.clamp(0.0, 1.0) * 100.0);
-            ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, icons::ui_font(10.5, 400), Color32::from_rgb(0xAE, 0xAE, 0xAE));
-            let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(16.0, 16.0));
+            ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, kit::body(kit::LABEL_SIZE), p.weak);
+            let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(18.0, 18.0));
             let xresp = ui.interact(xr, ui.id().with("clear_fill"), Sense::click());
-            icons::lucide(ui.painter(), xr.center(), 13.0, "x", Color32::from_rgb(0x5A, 0x5A, 0x5B));
+            icons::lucide(ui.painter(), xr.center(), 14.0, "x", if xresp.hovered() { p.text } else { p.weak });
             if xresp.clicked() {
                 f.root.props.fill.clear();
             } else {
@@ -781,16 +749,14 @@ impl App {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let gw = (field_w - 8.0) / 2.0;
                 for (g, base) in [(0, 0u8), (1, 3u8)] {
-                    let (r, _) = ui.allocate_exact_size(vec2(gw, 30.0), Sense::hover());
-                    ui.painter().rect_filled(r, 8, p.track);
-                    let cw = r.width() / 3.0;
+                    let (r, _) = ui.allocate_exact_size(vec2(gw, kit::FIELD_HEIGHT), Sense::hover());
+                    well(ui, r);
+                    let cw = (r.width() - 6.0) / 3.0;
                     for k in 0..3u8 {
-                        let cell = egui::Rect::from_min_size(pos2(r.min.x + cw * k as f32, r.min.y), vec2(cw, 30.0));
+                        let cell = egui::Rect::from_min_size(pos2(r.min.x + 3.0 + cw * k as f32, r.min.y + 3.0), vec2(cw, 26.0));
                         let resp = ui.interact(cell, ui.id().with(("align", g, k)), Sense::click());
-                        if resp.hovered() {
-                            ui.painter().rect_filled(cell.shrink(2.0), 6, p.field);
-                        }
-                        align_glyph(ui.painter(), cell.center(), base + k, p.text);
+                        well_cell(ui, cell, resp.hovered());
+                        align_glyph(ui.painter(), cell.center(), base + k, if resp.hovered() { p.text } else { p.weak });
                         let tips = ["Align left", "Align horizontal centers", "Align right", "Align top", "Align vertical centers", "Align bottom"];
                         if resp.on_hover_text(tips[(base + k) as usize]).clicked() {
                             op = Some(base + k);
@@ -803,16 +769,14 @@ impl App {
             });
         });
         section(ui, "Distribution", |ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(field_w, 30.0), Sense::hover());
-            ui.painter().rect_filled(r, 8, p.track);
-            let cw = r.width() / 3.0;
+            let (r, _) = ui.allocate_exact_size(vec2(field_w, kit::FIELD_HEIGHT), Sense::hover());
+            well(ui, r);
+            let cw = (r.width() - 6.0) / 3.0;
             for k in 0..3u8 {
-                let cell = egui::Rect::from_min_size(pos2(r.min.x + cw * k as f32, r.min.y), vec2(cw, 30.0));
+                let cell = egui::Rect::from_min_size(pos2(r.min.x + 3.0 + cw * k as f32, r.min.y + 3.0), vec2(cw, 26.0));
                 let resp = ui.interact(cell, ui.id().with(("dist", k)), Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_filled(cell.shrink(2.0), 6, p.field);
-                }
-                align_glyph(ui.painter(), cell.center(), 6 + k, p.text);
+                well_cell(ui, cell, resp.hovered());
+                align_glyph(ui.painter(), cell.center(), 6 + k, if resp.hovered() { p.text } else { p.weak });
                 let tips = ["Distribute horizontally", "Distribute vertically", "Tidy up in a row"];
                 if resp.on_hover_text(tips[k as usize]).clicked() {
                     op = Some(6 + k);
@@ -843,10 +807,9 @@ impl App {
         let Some(c0) = snap.component(cid) else { return };
         let mut c = c0.clone();
         let mut reset_editing = false;
-        ui.horizontal(|ui| {
-            small(ui, "Name", p.weak);
-            ui.add(egui::TextEdit::singleline(&mut c.name).desired_width(f32::INFINITY));
-        });
+        ui.spacing_mut().item_spacing.y = 6.0;
+        kit::field_label(ui, "Name");
+        kit::text_field(ui, &mut c.name);
         section(ui, &format!("Parameters ({})", c.params.len()), |ui| {
             small(ui, "Write {name} in a text to show a parameter.", p.weak);
             let mut remove = None;
@@ -854,29 +817,28 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("T").color(p.weak));
                     ui.add(egui::TextEdit::singleline(&mut prm.name).desired_width(120.0));
-                    if ui.small_button("✖").clicked() {
+                    if remove_button(ui, "Remove parameter").clicked() {
                         remove = Some(i);
                     }
                 });
-                small(ui, "Preview value", p.weak);
-                ui.add(egui::TextEdit::singleline(&mut prm.preview).desired_width(f32::INFINITY));
-                ui.add_space(4.0);
+                kit::field_label(ui, "Preview value");
+                kit::text_field(ui, &mut prm.preview);
             }
             if let Some(i) = remove {
                 c.params.remove(i);
             }
-            if ui.button("+  Add Parameter").clicked() {
+            if kit::outline_button(ui, Some(plus_glyph()), "Add Parameter").clicked() {
                 c.params.push(Param { name: format!("param{}", c.params.len() + 1), preview: "Value".into() });
             }
         });
         section(ui, &format!("Variants & Toggles ({})", c.axes.len()), |ui| {
             let mut remove_axis = None;
             for (ai, a) in c.axes.iter_mut().enumerate() {
-                egui::Frame::new().fill(p.hover).corner_radius(6).inner_margin(6).show(ui, |ui| {
+                egui::Frame::new().fill(p.band).corner_radius(kit::FIELD_RADIUS).inner_margin(8).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(if a.toggle { "◐" } else { "▤" });
                         ui.add(egui::TextEdit::singleline(&mut a.name).desired_width(130.0));
-                        if ui.small_button("✖").on_hover_text("Delete").clicked() {
+                        if remove_button(ui, "Delete").clicked() {
                             remove_axis = Some(ai);
                         }
                     });
@@ -891,7 +853,7 @@ impl App {
                                 ui.label(a.options[oi].as_str());
                             } else {
                                 ui.add(egui::TextEdit::singleline(&mut a.options[oi]).desired_width(110.0));
-                                if ui.small_button("✖").clicked() {
+                                if remove_button(ui, "Remove option").clicked() {
                                     remove_opt = Some(oi);
                                 }
                             }
@@ -903,11 +865,10 @@ impl App {
                             a.default = a.default.min(a.options.len() - 1);
                         }
                     }
-                    if !a.toggle && ui.small_button("+  Add option").clicked() {
+                    if !a.toggle && kit::outline_button(ui, Some(plus_glyph()), "Add option").clicked() {
                         a.options.push(format!("option {}", a.options.len() + 1));
                     }
                 });
-                ui.add_space(4.0);
             }
             if let Some(ai) = remove_axis {
                 c.axes.remove(ai);
@@ -920,10 +881,11 @@ impl App {
                 reset_editing = true;
             }
             ui.horizontal(|ui| {
-                if ui.button("+  Variant").clicked() {
+                let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                if ui.allocate_ui(vec2(half, 34.0), |ui| kit::outline_button(ui, Some(plus_glyph()), "Variant")).inner.clicked() {
                     c.axes.push(Axis { name: format!("Variant {}", c.axes.len() + 1), options: vec!["default".into(), "alt".into()], default: 0, toggle: false });
                 }
-                if ui.button("+  Toggle").clicked() {
+                if ui.allocate_ui(vec2(half, 34.0), |ui| kit::outline_button(ui, Some(plus_glyph()), "Toggle")).inner.clicked() {
                     c.axes.push(Axis { name: format!("Toggle {}", c.axes.len() + 1), options: vec!["false".into(), "true".into()], default: 1, toggle: true });
                 }
             });
@@ -942,8 +904,8 @@ impl App {
 
     pub fn settings_ui(&mut self, ui: &mut Ui) {
         let p = pal(self.settings.dark_ui);
-        ui.label(RichText::new("AI generation").strong());
-        ui.label(RichText::new("Use an Anthropic API key to generate screens, or use the built-in offline templates.").size(12.0).color(p.weak));
+        ui.label(RichText::new("AI generation").font(kit::bold(kit::SECTION_SIZE)));
+        ui.label(RichText::new("Use an Anthropic API key to generate screens, or use the built-in offline templates.").size(kit::LABEL_SIZE).color(p.weak));
         ui.horizontal(|ui| {
             ui.label("API key");
             ui.add(egui::TextEdit::singleline(&mut self.settings.ai_key).password(true).desired_width(240.0));
@@ -953,8 +915,8 @@ impl App {
             ui.add(egui::TextEdit::singleline(&mut self.settings.ai_model).hint_text(crate::ai::DEFAULT_MODEL).desired_width(240.0));
         });
         ui.separator();
-        ui.label(RichText::new("Free photos (Pixabay)").strong());
-        ui.label(RichText::new("Image layers can fetch stock photos based on their names. Photos are stored in the project folder.").size(12.0).color(p.weak));
+        ui.label(RichText::new("Free photos (Pixabay)").font(kit::bold(kit::SECTION_SIZE)));
+        ui.label(RichText::new("Image layers can fetch stock photos based on their names. Photos are stored in the project folder.").size(kit::LABEL_SIZE).color(p.weak));
         ui.horizontal(|ui| {
             ui.label("Pixabay key");
             ui.add(egui::TextEdit::singleline(&mut self.settings.pixabay_key).password(true).desired_width(240.0));
@@ -965,10 +927,10 @@ impl App {
         } else {
             p.weak
         };
-        ui.label(RichText::new(status).size(12.0).color(color));
+        ui.label(RichText::new(status).size(kit::LABEL_SIZE).color(color));
         ui.hyperlink_to("Get a free key", "https://pixabay.com/api/docs/");
         if let Some(dir) = &self.project_dir {
-            ui.label(RichText::new(format!("Design folder · {}", dir.display())).size(11.0).color(p.weak));
+            ui.label(RichText::new(format!("Design folder · {}", dir.display())).size(kit::SMALL_SIZE).color(p.weak));
         }
         if ui.button("Save Design preferences").clicked() {
             self.settings_status = Some(storage::save_settings(&self.settings));
@@ -1002,7 +964,7 @@ impl App {
                 }
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                     for pr in &prompts {
-                        if ui.add(egui::Button::new(RichText::new(pr.as_str()).size(12.0)).frame(false).wrap()).on_hover_text("Use this prompt again").clicked() {
+                        if ui.add(egui::Button::new(RichText::new(pr.as_str()).size(kit::BODY_SIZE)).frame(false).wrap()).on_hover_text("Use this prompt again").clicked() {
                             pick = Some(pr.clone());
                         }
                         ui.separator();
@@ -1096,7 +1058,7 @@ impl App {
                 egui::Area::new(Id::new("design_toast")).pivot(Align2::CENTER_BOTTOM).fixed_pos(pos).order(egui::Order::Tooltip).show(ctx, |ui| {
                     egui::Frame::new().fill(p.dark_button).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
                         ui.set_max_width(460.0);
-                        ui.label(RichText::new(msg).color(p.dark_button_text).size(12.5));
+                        ui.label(RichText::new(msg).color(p.dark_button_text).size(kit::LABEL_SIZE));
                     });
                 });
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
@@ -1150,7 +1112,7 @@ impl App {
                 .shadow(egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(40) })
                 .show(ui, |ui| {
                     ui.set_width(480.0);
-                    let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text("Search for actions, frames, components, settings...").desired_width(f32::INFINITY));
+                    let r = kit::search_box(ui, &mut q, "Search for actions, frames, components, settings...").inner;
                     r.request_focus();
                     if ui.input(|i| i.key_pressed(Key::Enter)) {
                         chosen = filtered.first().map(|x| x.1.clone());
@@ -1179,95 +1141,48 @@ impl App {
 #[allow(dead_code)]
 pub fn row_item(ui: &mut Ui, ic: Ic, label: &str, selected: bool, p: &crate::app::Palette) -> egui::Response {
     let w = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 26.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 27.0), Sense::click());
     if selected {
-        ui.painter().rect_filled(rect, 5, p.accent);
+        ui.painter().rect_filled(rect, fullapp_kit::chrome::CONTROL_RADIUS, p.row_sel);
     } else if resp.hovered() {
-        ui.painter().rect_filled(rect, 5, p.hover);
+        ui.painter().rect_filled(rect, fullapp_kit::chrome::CONTROL_RADIUS, p.band);
     }
-    let tc = if selected { Color32::WHITE } else { p.text };
     let ir = egui::Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(14.0, 14.0));
-    icons::paint(ui.painter(), ir, ic, tc.gamma_multiply(0.8));
-    ui.painter().text(pos2(rect.min.x + 30.0, rect.center().y), Align2::LEFT_CENTER, label, crate::icons::ui_font(12.5, 400), tc);
+    icons::paint(ui.painter(), ir, ic, p.weak);
+    ui.painter().text(pos2(rect.min.x + 30.0, rect.center().y), Align2::LEFT_CENTER, label, kit::body(kit::ROW_SIZE), p.text);
     resp
 }
 
-pub fn bool_seg(ui: &mut Ui, v: &mut bool) {
-    let mut i = if *v { 0 } else { 1 };
-    seg(ui, &mut i, &["True", "False"]);
-    *v = i == 0;
+/// A yes / no property: Build's switch with its caption on the left.
+pub fn bool_switch(ui: &mut Ui, label: &str, v: &mut bool) {
+    kit::switch_line(ui, label, false, v);
 }
 
-/// Segmented control as in the original: grey track, white selected segment, 30 px high.
+/// Text choices side by side: Build's segmented control.
 pub fn seg(ui: &mut Ui, sel: &mut usize, labels: &[&str]) -> bool {
-    let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-    let p = crate::app::pal(ui.visuals().dark_mode);
-    ui.painter().rect_filled(r, 8, p.track);
-    let n = labels.len().max(1) as f32;
-    let cw = (r.width() - 4.0) / n;
-    let mut changed = false;
-    for (i, l) in labels.iter().enumerate() {
-        let cell = egui::Rect::from_min_size(pos2(r.min.x + 2.0 + i as f32 * cw, r.min.y + 2.0), vec2(cw, 26.0));
-        let resp = ui.interact(cell, ui.id().with(("seg", r.min.x as i32, r.min.y as i32, i)), Sense::click());
-        if i == *sel {
-            ui.painter().rect_filled(cell, 6, p.field);
-            ui.painter().rect_stroke(cell, 6, Stroke::new(1.0, p.field_border), egui::StrokeKind::Inside);
-        }
-        let c = if i == *sel { p.text } else { p.weak };
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, *l, crate::icons::ui_font(13.0, 400), c);
-        if resp.clicked() && *sel != i {
-            *sel = i;
-            changed = true;
-        }
-    }
+    let options: Vec<(Option<(char, egui::FontFamily)>, &str)> = labels.iter().map(|l| (None, *l)).collect();
+    let id = ("design-seg", labels.join("|"), ui.next_auto_id());
+    let picked = kit::segmented(ui, id, &options, *sel);
+    let changed = picked != *sel;
+    *sel = picked;
     changed
 }
 
-/// A dropdown field as in the original: 30 px, 1 px #E7E8E8 border, radius 8, on the panel
-/// colour; text Geist 400 11.5 px 11 px in; Lucide chevron 14 px centred 16 px from the right.
-pub fn drop_box(ui: &mut Ui, id: &str, label: &str, w: f32) -> egui::Response {
-    let p = crate::app::pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-    let resp = ui.interact(r, ui.id().with(("drop", id)), Sense::click());
-    let border = if ui.visuals().dark_mode { p.field_border } else { Color32::from_rgb(0xE7, 0xE8, 0xE8) };
-    ui.painter().rect_filled(r, 8, if resp.hovered() { p.hover } else { p.panel });
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    let tc = if ui.visuals().dark_mode { p.text } else { crate::ui_left::C_TEXT };
-    ui.painter().text(pos2(r.min.x + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, label, icons::ui_font(11.5, 400), tc);
-    icons::lucide(ui.painter(), pos2(r.max.x - 16.0, r.center().y), 12.0, "chevron-down", Color32::from_rgb(0xAF, 0xAF, 0xAF));
-    resp
+/// Build's dropdown button, `w` wide; the caller opens its menu on the response.
+pub fn drop_box(ui: &mut Ui, _id: &str, label: &str, w: f32) -> egui::Response {
+    ui.allocate_ui(vec2(w, kit::FIELD_HEIGHT), |ui| kit::dropdown_button(ui, label).1).inner
 }
 
-/// Properties section using FullApp's compact headings and separators.
+/// A folding section of the properties panel, as Build's (bold title, chevron, separator).
 pub fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
-    section_with(ui, title, None, add);
+    kit::section(ui, title, true, add);
 }
 
-pub fn section_with(ui: &mut Ui, title: &str, right_icon: Option<&str>, add: impl FnOnce(&mut Ui)) {
-    let p = crate::app::pal(ui.visuals().dark_mode);
-    let (header, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
-    ui.painter().text(header.left_center(), Align2::LEFT_CENTER, title, icons::ui_font(13.5, 600), p.text);
-    if let Some(icon) = right_icon {
-        icons::lucide(ui.painter(), header.right_center() - vec2(8.0, 0.0), 12.0, icon, p.weak);
-    }
-    ui.add_space(4.0);
-    add(ui);
-    ui.add_space(8.0);
-    ui.painter().line_segment(
-        [pos2(header.left(), ui.cursor().min.y), pos2(header.right(), ui.cursor().min.y)],
-        Stroke::new(1.0, p.border),
-    );
-    ui.add_space(4.0);
-}
 
-/// A field label as in the original: Geist 400 11.5 px, #464646, 14 px high, 6 px above
-/// its control.
+
+/// The muted caption above a field (Build's).
 pub fn field_label(ui: &mut Ui, t: &str) {
-    let p = crate::app::pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
-    ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, t, icons::ui_font(11.5, 400), p.weak);
-    ui.add_space(6.0);
+    kit::field_label(ui, t);
 }
 
 #[allow(dead_code)]
@@ -1347,7 +1262,7 @@ fn color_field(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool
     ui.horizontal(|ui| {
         let cur = th.color(value, dark);
         let label = if value.is_empty() { "none".to_string() } else { value.clone() };
-        egui::ComboBox::from_id_salt(format!("color_{}", id)).width(150.0).selected_text(RichText::new(label).monospace().size(11.0)).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(format!("color_{}", id)).width(150.0).selected_text(label).show_ui(ui, |ui| {
             if allow_none && ui.selectable_label(value.is_empty(), "none").clicked() {
                 value.clear();
             }
@@ -1356,7 +1271,7 @@ fn color_field(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                     ui.painter().rect_filled(r, 3, c);
-                    if ui.selectable_label(value == tok, RichText::new(*tok).monospace().size(11.0)).clicked() {
+                    if ui.selectable_label(value == tok, *tok).clicked() {
                         *value = tok.to_string();
                     }
                 });
@@ -1419,6 +1334,28 @@ pub fn arrange_frames(fs: &mut [&mut Frame], op: u8) {
     }
 }
 
+/// The "+" of Build's outlined buttons ("Add Parameter").
+fn plus_glyph() -> (char, egui::FontFamily) {
+    (icons::lucide_char("plus"), egui::FontFamily::Name("design:lucide".into()))
+}
+
+/// A small × that removes a row: Build's icon button.
+fn remove_button(ui: &mut Ui, tip: &str) -> egui::Response {
+    kit::icon_button(ui, icons::lucide_char("x"), egui::FontId::new(14.0, egui::FontFamily::Name("design:lucide".into())), tip)
+}
+
+/// The well of Build's segmented controls, for a row of buttons.
+fn well(ui: &Ui, r: egui::Rect) {
+    ui.painter().rect(r, kit::FIELD_RADIUS, kit::tone(ui, kit::SEGMENT_WELL), Stroke::new(1.0, kit::tone(ui, kit::SEGMENT_EDGE)), egui::StrokeKind::Inside);
+}
+
+/// A button of a [`well`]: Build's chip while hovered.
+fn well_cell(ui: &Ui, cell: egui::Rect, hovered: bool) {
+    if hovered {
+        ui.painter().rect(cell, fullapp_kit::chrome::CONTROL_RADIUS, kit::tone(ui, kit::SEGMENT_CHIP), Stroke::new(1.0, kit::tone(ui, kit::SEGMENT_CHIP_EDGE)), egui::StrokeKind::Inside);
+    }
+}
+
 /// Little drawings for the alignment / distribution buttons.
 fn align_glyph(p: &egui::Painter, c: egui::Pos2, k: u8, col: Color32) {
     let s = Stroke::new(1.5, col);
@@ -1439,38 +1376,15 @@ fn align_glyph(p: &egui::Painter, c: egui::Pos2, k: u8, col: Color32) {
 }
 
 
-/// The Export section's buttons as in the original: 32 px, #EFEFEF, radius 6, 16 px under the
-/// band; icon + label (Geist 400 11.5, #464646) centred; a description under each (Geist 400
-/// 10.5 px, 15 px lines, 7 px in) 4 px below, and 12 px to the next button.
+/// The Export section's buttons: Build's outlined button with the icon, its description under it.
 fn export_buttons(ui: &mut Ui, w: f32, want: &mut Vec<Action>, items: &[(&str, &str, &str, Action)]) {
-    let p = pal(ui.visuals().dark_mode);
-    ui.add_space(6.0);
-    for (i, (ic, label, desc, action)) in items.iter().enumerate() {
-        if i > 0 {
-            ui.add_space(12.0);
-        }
-        let (r, resp) = ui.allocate_exact_size(vec2(w, 32.0), Sense::click());
-        ui.painter().rect_filled(r, 6, if resp.hovered() { p.border } else { p.track });
-        let g = ui.painter().layout_no_wrap(label.to_string(), icons::ui_font(11.5, 400), p.weak);
-        let total = 13.0 + 6.0 + g.size().x;
-        let x0 = r.center().x - total / 2.0;
-        icons::lucide(ui.painter(), pos2(x0 + 6.5, r.center().y), 13.0, ic, p.weak);
-        ui.painter().galley(pos2(x0 + 19.0, r.center().y - g.size().y / 2.0), g, p.weak);
+    for (ic, label, desc, action) in items.iter() {
+        let glyph = (icons::lucide_char(ic), egui::FontFamily::Name("design:lucide".into()));
+        let resp = ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, Some(glyph), label)).inner;
         if resp.clicked() {
             want.push(action.clone());
         }
-        ui.add_space(4.0);
-        let job = {
-            let mut j = egui::text::LayoutJob::single_section(
-                desc.to_string(),
-                egui::TextFormat { font_id: icons::ui_font(10.5, 400), color: p.weak, line_height: Some(15.0), ..Default::default() },
-            );
-            j.wrap.max_width = w - 12.0;
-            j
-        };
-        let gal = ui.painter().layout_job(job);
-        let (dr, _) = ui.allocate_exact_size(vec2(w, gal.size().y), Sense::hover());
-        ui.painter().galley(dr.min + vec2(6.0, 0.0), gal, p.weak);
+        ui.label(RichText::new(*desc).size(kit::SMALL_SIZE).color(kit::tone(ui, MUTED)));
     }
 }
 
@@ -1478,59 +1392,46 @@ fn export_buttons(ui: &mut Ui, w: f32, want: &mut Vec<Action>, items: &[(&str, &
 // ============================================================ the original's panel widgets
 // Sizes and colours measured on 1:1 captures of the original (shots/original/panels).
 
-const FF_BORDER: Color32 = Color32::from_rgb(0xE1, 0xE2, 0xE2);
-const FF_TEXT: Color32 = Color32::from_rgb(0x0B, 0x0B, 0x0E);
-const FF_HINT: Color32 = Color32::from_rgb(0xAB, 0xAB, 0xAB);
-const FF_PREFIX: Color32 = Color32::from_rgb(0x9D, 0x9D, 0x9D);
-const FF_ICON: Color32 = Color32::from_rgb(0x69, 0x69, 0x6A);
-
 fn ff_colors(ui: &Ui) -> (Color32, Color32, Color32) {
-    let p = pal(ui.visuals().dark_mode);
-    if ui.visuals().dark_mode {
-        (p.field_border, p.text, p.faint)
-    } else {
-        (FF_BORDER, FF_TEXT, FF_HINT)
-    }
+    (kit::tone(ui, kit::FIELD_EDGE), kit::tone(ui, TEXT), kit::tone(ui, MUTED))
 }
 
-/// A node-panel section: the same band as `section`, with 18 px under its content.
+/// A section of the layer's properties.
 pub fn node_section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
-    section_with(ui, title, None, |ui| {
-        add(ui);
-        ui.add_space(8.0);
-    });
+    section(ui, title, add);
 }
 
-/// Content under a band opened with "+": 10 px above and 18 px below.
+/// Content under a head opened with "+", closed by the section's separator.
 fn ff_pad(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    ui.add_space(10.0);
-    add(ui);
-    ui.add_space(18.0);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        add(ui);
+    });
+    ui.add_space(2.0);
+    kit::separator(ui);
 }
 
-/// A band without content: "Fill +", "Border +", "Shadow +"; returns true when its +/− is clicked.
+/// A section head without a chevron ("Fill", "Border", "Shadow") and its +/− at the right;
+/// returns true when the +/− is clicked. A closed one ends with the section's separator.
 fn band_toggle(ui: &mut Ui, title: &str, open: bool, tip: &str) -> bool {
-    let p = pal(ui.visuals().dark_mode);
-    let first = ui.min_rect().height() < 0.5;
-    let full = ui.max_rect();
-    let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
-    let band = egui::Rect::from_min_max(pos2(full.min.x - 10.0, band.min.y), pos2(full.max.x + 10.0, band.max.y));
-    let line = if ui.visuals().dark_mode { p.border } else { Color32::from_rgb(0xDB, 0xDB, 0xDC) };
-    ui.painter().rect_filled(band, 0, p.band);
-    if !first {
-        ui.painter().line_segment([pos2(band.min.x, band.min.y + 0.5), pos2(band.max.x, band.min.y + 0.5)], Stroke::new(1.0, line));
-    }
-    ui.painter().line_segment([pos2(band.min.x, band.max.y - 0.5), pos2(band.max.x, band.max.y - 0.5)], Stroke::new(1.0, line));
-    let (_, tc, _) = ff_colors(ui);
-    let cy = band.center().y - 0.5;
-    ui.painter().text(pos2(band.min.x + 10.0, cy), Align2::LEFT_CENTER, title, icons::ui_font(11.5, 500), tc);
-    let br = egui::Rect::from_center_size(pos2(band.max.x - 16.0, cy), vec2(22.0, 22.0));
+    ui.add_space(6.0);
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    ui.painter().text(head.left_center(), Align2::LEFT_CENTER, title, kit::bold(kit::SECTION_SIZE), kit::tone(ui, TEXT));
+    let br = egui::Rect::from_center_size(head.right_center() - vec2(8.0, 0.0), vec2(24.0, 24.0));
     let resp = ui.interact(br, ui.id().with(("band", title)), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(br, 5, p.hover);
+        ui.painter().rect_filled(br, fullapp_kit::chrome::CONTROL_RADIUS, kit::tone(ui, fullapp_kit::chrome::PANEL2));
     }
-    icons::lucide(ui.painter(), br.center(), 11.2, if open { "minus" } else { "plus" }, Color32::from_rgb(0x75, 0x75, 0x76));
-    resp.on_hover_text(if open { "Remove" } else { tip }).clicked()
+    let colour = kit::tone(ui, if resp.hovered() { TEXT } else { MUTED });
+    icons::lucide(ui.painter(), br.center(), 15.0, if open { "minus" } else { "plus" }, colour);
+    let clicked = resp.on_hover_text(if open { "Remove" } else { tip }).clicked();
+    if open {
+        ui.add_space(6.0);
+    } else {
+        ui.add_space(2.0);
+        kit::separator(ui);
+    }
+    clicked
 }
 
 pub enum LabelExtra {
@@ -1538,88 +1439,77 @@ pub enum LabelExtra {
     Icon(&'static str),
 }
 
-/// A field label (Geist 400 11.5 px, #464646, 14 px high, 6 px above its control), with an
-/// optional dot or icon at the right (the original's "Dimensions ●", "Padding ☰").
+/// A field caption (Build's), with an optional dot or icon at the right ("Dimensions ●",
+/// "Padding ☰").
 fn ff_label(ui: &mut Ui, t: &str, extra: Option<LabelExtra>) {
-    let p = pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
-    ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, t, icons::ui_font(11.5, 400), p.weak);
+    let r = kit::field_label(ui, t).rect;
+    let right = ui.max_rect().right();
+    let muted = kit::tone(ui, MUTED);
     match extra {
         Some(LabelExtra::Dot) => {
-            ui.painter().circle_filled(pos2(r.max.x - 4.0, r.center().y), 4.0, Color32::from_rgb(0x46, 0x46, 0x46));
+            ui.painter().circle_filled(pos2(right - 4.0, r.center().y), 3.5, muted);
         }
         Some(LabelExtra::Icon(name)) => {
-            icons::lucide(ui.painter(), pos2(r.max.x - 10.5, r.center().y + 1.0), 13.0, name, Color32::from_rgb(0xA5, 0xA5, 0xA5));
-            // a label with an icon stands 2 px further from its control
-            ui.add_space(2.0);
+            icons::lucide(ui.painter(), pos2(right - 10.5, r.center().y), 14.0, name, muted);
         }
         None => {}
     }
-    ui.add_space(6.0);
 }
 
 fn ff_label_w(ui: &mut Ui, t: &str, w: f32) {
-    let p = pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
-    ui.painter().text(pos2(r.min.x, r.min.y + 7.0), Align2::LEFT_CENTER, t, icons::ui_font(11.5, 400), p.weak);
+    ui.allocate_ui(vec2(w, 18.0), |ui| {
+        ui.set_width(w);
+        kit::field_label(ui, t);
+    });
 }
 
-/// The outlined 30 px button ("Create Component"): border #D7D8D8, radius 8, centred label.
+/// Build's outlined button, `w` wide ("Create Component").
 fn ff_button(ui: &mut Ui, label: &str, w: f32) -> egui::Response {
-    let p = pal(ui.visuals().dark_mode);
-    let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-    let r = r.shrink2(vec2(2.0, 0.0));
-    ui.painter().rect_filled(r, 8, if resp.hovered() { p.hover } else { p.panel });
-    let border = if ui.visuals().dark_mode { p.field_border } else { Color32::from_rgb(0xD7, 0xD8, 0xD8) };
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    let (_, tc, _) = ff_colors(ui);
-    ui.painter().text(r.center() - vec2(0.0, 1.0), Align2::CENTER_CENTER, label, icons::ui_font(11.5, 400), tc);
-    resp
+    ui.allocate_ui(vec2(w, 34.0), |ui| kit::outline_button(ui, None, label)).inner
 }
 
-/// A 30 px dropdown: #E1E2E2 border, radius 8, text 11 px in (placeholder #ABABAB), optional
-/// grey prefix ("W", "H") or a 3×3 dot grid before the text, chevron at the right.
+/// Build's dropdown, `w` wide: the text (muted while it is a placeholder), an optional muted
+/// prefix ("W", "H") or a 3×3 dot grid before it, the chevron at the right.
 fn ff_dropdown(ui: &mut Ui, id: &str, text: &str, placeholder: bool, prefix: Option<&str>, grid: bool, w: f32) -> egui::Response {
-    let p = pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(vec2(w, kit::FIELD_HEIGHT), Sense::hover());
     let resp = ui.interact(r, ui.id().with(("ffdrop", id)), Sense::click());
-    let (border, tc, hint) = ff_colors(ui);
-    ui.painter().rect_filled(r, 8, if resp.hovered() { p.hover } else { p.panel });
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    let mut x = r.min.x + 11.0;
+    let edge = if resp.hovered() { kit::FIELD_EDGE_HOVER } else { kit::FIELD_EDGE };
+    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, kit::tone(ui, edge)), egui::StrokeKind::Inside);
+    let (_, tc, hint) = ff_colors(ui);
+    let mut x = r.min.x + 10.0;
     if let Some(pre) = prefix {
-        ui.painter().text(pos2(x, r.center().y - 1.0), Align2::LEFT_CENTER, pre, icons::ui_font(10.5, 400), FF_PREFIX);
+        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, pre, kit::body(kit::LABEL_SIZE), hint);
         x += 17.0;
     }
     if grid {
         for gy in 0..3 {
             for gx in 0..3 {
-                ui.painter().circle_filled(pos2(r.min.x + 9.0 + gx as f32 * 6.0, r.center().y - 6.0 + gy as f32 * 6.0), 1.3, Color32::from_rgb(0xE0, 0xE0, 0xE0));
+                ui.painter().circle_filled(pos2(r.min.x + 11.0 + gx as f32 * 6.0, r.center().y - 6.0 + gy as f32 * 6.0), 1.3, hint);
             }
         }
-        x = r.min.x + 32.0;
+        x = r.min.x + 34.0;
     }
-    ui.painter().text(pos2(x, r.center().y - 1.0), Align2::LEFT_CENTER, text, icons::ui_font(11.5, 400), if placeholder { hint } else { tc });
-    icons::lucide(ui.painter(), pos2(r.max.x - 16.0, r.center().y), 12.0, "chevron-down", Color32::from_rgb(0x8E, 0x8E, 0x90));
+    let clip = egui::Rect::from_min_max(r.min, pos2(r.right() - 28.0, r.bottom()));
+    ui.painter().with_clip_rect(clip).text(pos2(x, r.center().y), Align2::LEFT_CENTER, text, egui::FontId::proportional(kit::SECTION_SIZE), if placeholder { hint } else { tc });
+    ui.painter().text(r.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), hint);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, text));
     resp
 }
 
-/// A bordered text box (Content: 80 px; a single line: 30 px). Returns true when edited.
+/// A text box in Build's field (Content: 80 px; a single line: 30 px). Returns true when edited.
 fn ff_text_area(ui: &mut Ui, id: &str, value: &mut String, w: f32, h: f32) -> bool {
-    let (border, tc, _) = ff_colors(ui);
-    let p = pal(ui.visuals().dark_mode);
+    let (_, tc, _) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-    ui.painter().rect_filled(r, 8, p.panel);
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    kit::field_frame(ui, r, false);
     let inner = r.shrink2(vec2(9.0, 7.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
     let edit = egui::TextEdit::multiline(value)
         .id(ui.id().with(("ffarea", id)))
         .frame(false)
-        .font(icons::ui_font(11.5, 400))
+        .font(kit::body(kit::BODY_SIZE))
         .text_color(tc)
         .desired_width(inner.width())
-        .desired_rows(((h - 14.0) / 15.0).max(1.0) as usize)
+        .desired_rows(((h - 14.0) / 16.0).max(1.0) as usize)
         .margin(vec2(0.0, 0.0));
     child.add(edit).changed()
 }
@@ -1628,11 +1518,9 @@ fn ff_text_area(ui: &mut Ui, id: &str, value: &mut String, w: f32, h: f32) -> bo
 /// right (#69696A). Returns true when changed.
 #[allow(clippy::too_many_arguments)]
 fn ff_num_field(ui: &mut Ui, id: &str, v: &mut f32, icon: Option<&str>, unit: &str, w: f32, min: f32, max: f32) -> bool {
-    let (border, tc, hint) = ff_colors(ui);
-    let p = pal(ui.visuals().dark_mode);
+    let (_, tc, hint) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-    ui.painter().rect_filled(r, 8, p.panel);
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    kit::field_frame(ui, r, false);
     let key = ui.id().with(("ffnum", id));
     // typography boxes show a grey "-" when unset; sliders' boxes show their value ("0")
     let dash = icon.is_none() && unit.is_empty();
@@ -1644,9 +1532,9 @@ fn ff_num_field(ui: &mut Ui, id: &str, v: &mut f32, icon: Option<&str>, unit: &s
         egui::TextEdit::singleline(&mut text)
             .id(key.with("edit"))
             .frame(false)
-            .font(icons::ui_font(11.5, 400))
+            .font(kit::body(kit::BODY_SIZE))
             .text_color(if *v == 0.0 || icon.is_some() { hint } else { tc })
-            .hint_text(RichText::new("-").color(hint).font(icons::ui_font(11.5, 400)))
+            .hint_text(RichText::new("-").color(hint).font(kit::body(kit::BODY_SIZE)))
             .desired_width(inner.width())
             .margin(vec2(0.0, 0.0)),
     );
@@ -1664,10 +1552,10 @@ fn ff_num_field(ui: &mut Ui, id: &str, v: &mut f32, icon: Option<&str>, unit: &s
         ui.data_mut(|d| d.remove::<String>(key));
     }
     if !unit.is_empty() {
-        ui.painter().text(pos2(r.max.x - 12.0, r.center().y - 1.0), Align2::RIGHT_CENTER, unit, icons::ui_font(10.5, 400), FF_PREFIX);
+        ui.painter().text(pos2(r.max.x - 12.0, r.center().y), Align2::RIGHT_CENTER, unit, kit::body(kit::LABEL_SIZE), hint);
     }
     if let Some(name) = icon {
-        icons::lucide(ui.painter(), pos2(r.max.x - 16.0, r.center().y), 13.0, name, FF_ICON);
+        icons::lucide(ui.painter(), pos2(r.max.x - 16.0, r.center().y), 14.0, name, hint);
     }
     changed
 }
@@ -1680,8 +1568,7 @@ fn trim_num(v: f32) -> String {
     }
 }
 
-/// The original's slider: 6 px #E1E2E2 track, the filled part #2E2E30, a 16 px knob (light
-/// #F4F4F4 with a 2 px #464646 ring).
+/// Build's slider, `w` wide; whole values from `min` to `max`.
 fn ff_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, w: f32) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click_and_drag());
     let x0 = r.min.x + 8.0;
@@ -1697,16 +1584,7 @@ fn ff_slider(ui: &mut Ui, v: &mut f32, min: f32, max: f32, w: f32) -> bool {
             }
         }
     }
-    let t = ((*v - min) / (max - min)).clamp(0.0, 1.0);
-    let kx = x0 + (x1 - x0) * t;
-    let y = r.center().y;
-    let track = egui::Rect::from_min_max(pos2(r.min.x + 1.0, y - 3.0), pos2(r.max.x, y + 3.0));
-    ui.painter().rect_filled(track, 3, FF_BORDER);
-    if t > 0.0 {
-        ui.painter().rect_filled(egui::Rect::from_min_max(track.min, pos2(kx, track.max.y)), 3, Color32::from_rgb(0x2E, 0x2E, 0x30));
-    }
-    ui.painter().circle_filled(pos2(kx, y), 7.0, Color32::from_rgb(0xF4, 0xF4, 0xF4));
-    ui.painter().circle_stroke(pos2(kx, y), 7.0, Stroke::new(2.0, Color32::from_rgb(0x46, 0x46, 0x46)));
+    kit::paint_slider(ui, r, (*v - min) / (max - min));
     changed
 }
 
@@ -1740,70 +1618,62 @@ fn ff_slider_num(ui: &mut Ui, id: &str, v: &mut f32, min: f32, max: f32, unit: &
     changed
 }
 
-/// A 30 px bordered box with a checkbox and a grey label ("Clip", "Scroll"...).
+/// A yes / no option, `w` wide: Build's caption and switch ("Clip", "Scroll"...).
 fn ff_check(ui: &mut Ui, label: &str, v: &mut bool, w: f32) -> bool {
-    let (border, tc, hint) = ff_colors(ui);
-    let p = pal(ui.visuals().dark_mode);
-    let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-    ui.painter().rect_filled(r, 8, if resp.hovered() { p.hover } else { p.panel });
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    let b = egui::Rect::from_center_size(pos2(r.min.x + 15.5, r.center().y), vec2(11.0, 11.0));
-    if *v {
-        ui.painter().rect_filled(b, 2, tc);
-        icons::lucide(ui.painter(), b.center(), 9.0, "check", Color32::WHITE);
-    } else {
-        ui.painter().rect_stroke(b, 2, Stroke::new(1.0, Color32::from_rgb(0xB7, 0xB7, 0xB7)), egui::StrokeKind::Inside);
-    }
-    ui.painter().text(pos2(r.min.x + 27.0, r.center().y - 1.0), Align2::LEFT_CENTER, label, icons::ui_font(11.5, 400), if *v { tc } else { hint });
-    if resp.clicked() {
-        *v = !*v;
-        return true;
-    }
-    false
+    ui.allocate_ui(vec2(w, 34.0), |ui| {
+        ui.set_width(w);
+        kit::switch_line(ui, label, false, v).changed()
+    })
+    .inner
 }
 
-/// Segmented control with Lucide icons (Font Style, Text Align, Gap mode).
+/// Icon choices in Build's segmented well (Font Style, Text Align, Gap mode).
 fn ff_seg_icons(ui: &mut Ui, id: &str, sel: &mut usize, names: &[&str], w: f32) -> bool {
-    let p = pal(ui.visuals().dark_mode);
-    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
-    ui.painter().rect_filled(r, 8, p.track);
-    let cw = (r.width() - 4.0) / names.len() as f32;
-    let (_, tc, _) = ff_colors(ui);
-    let mut changed = false;
-    for (i, name) in names.iter().enumerate() {
-        let cell = egui::Rect::from_min_size(pos2(r.min.x + 2.0 + cw * i as f32, r.min.y + 2.0), vec2(cw, 26.0));
-        let resp = ui.interact(cell, ui.id().with(("ffseg", id, i)), Sense::click());
-        if *sel == i && names.len() <= 2 && id != "fstyle" {
-            ui.painter().rect_filled(cell, 6, p.field);
-        }
-        icons::lucide(ui.painter(), cell.center(), 13.0, name, tc);
-        if resp.clicked() && *sel != i {
+    let tip = |name: &str| match name {
+        "shrink" => "Packed",
+        "expand" => "Space Between",
+        "type" => "Regular",
+        "italic" => "Italic",
+        "text-align-start" => "Left",
+        "text-align-center" => "Center",
+        "text-align-end" => "Right",
+        "text-align-justify" => "Justify",
+        _ => "",
+    };
+    let font = egui::FontId::new(14.0, egui::FontFamily::Name("design:lucide".into()));
+    let options: Vec<(char, egui::FontId, &str)> = names.iter().map(|n| (icons::lucide_char(n), font.clone(), tip(n))).collect();
+    let picked = ui
+        .allocate_ui(vec2(w, kit::FIELD_HEIGHT), |ui| {
+            ui.set_width(w);
+            kit::segmented_icons(ui, ("ffseg", id), &options, *sel)
+        })
+        .inner;
+    match picked {
+        Some(i) if i != *sel => {
             *sel = i;
-            changed = true;
+            true
         }
+        _ => false,
     }
-    changed
 }
 
-/// The colour field: 18 px swatch, Geist Mono token name, opacity %, × to clear; a click
-/// lists the theme's colour tokens.
+/// The colour field: swatch, token name, opacity %, × to clear; a click lists the theme's
+/// colour tokens.
 fn ff_color(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool, w: f32) {
-    let (border, tc, _) = ff_colors(ui);
-    let p = pal(ui.visuals().dark_mode);
+    let (_, tc, hint) = ff_colors(ui);
     let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-    ui.painter().rect_filled(r, 8, p.panel);
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    kit::field_frame(ui, r, resp.hovered());
     let sw = egui::Rect::from_min_size(pos2(r.min.x + 6.0, r.center().y - 9.0), vec2(18.0, 18.0));
     let c = th.color(value, dark).unwrap_or(Color32::TRANSPARENT);
     ui.painter().rect_filled(sw, 4, c);
-    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, Color32::from_rgb(0xD6, 0xD6, 0xDF)), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, kit::tone(ui, kit::FIELD_EDGE_HOVER)), egui::StrokeKind::Inside);
     let name = if value.is_empty() { "Select...".to_string() } else { value.split('/').next().unwrap_or("").to_string() };
-    ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, crate::icons::ui_mono(11.0), tc);
+    ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::BODY_SIZE), if value.is_empty() { hint } else { tc });
     let pct = value.split_once('/').map(|(_, p)| format!("{}%", p)).unwrap_or_else(|| "100%".into());
-    ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, icons::ui_font(10.5, 400), Color32::from_rgb(0xAE, 0xAE, 0xAE));
-    let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(16.0, 16.0));
+    ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, kit::body(kit::LABEL_SIZE), hint);
+    let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(18.0, 18.0));
     let xresp = ui.interact(xr, ui.id().with(("ffcolx", id)), Sense::click());
-    icons::lucide(ui.painter(), xr.center(), 13.0, "x", Color32::from_rgb(0x5A, 0x5A, 0x5B));
+    icons::lucide(ui.painter(), xr.center(), 14.0, "x", if xresp.hovered() { tc } else { hint });
     if xresp.clicked() {
         value.clear();
         return;
@@ -1816,7 +1686,7 @@ fn ff_color(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool, w
                 ui.horizontal(|ui| {
                     let (sr, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
                     ui.painter().rect_filled(sr, 3, col);
-                    if ui.selectable_label(value == tok, RichText::new(*tok).monospace().size(11.0)).clicked() {
+                    if ui.selectable_label(value == tok, *tok).clicked() {
                         *value = tok.to_string();
                         ui.close();
                     }
@@ -1841,11 +1711,9 @@ fn align_name(x: f32, y: f32) -> &'static str {
 /// The original's alignment box (66 px): 3×3 cells, dots where nothing sits and indigo bars
 /// for where the children go. Rows/columns set main/cross alignment; boxes set the child's.
 fn align_box(ui: &mut Ui, n: &mut Node, w: f32) {
-    let p = pal(ui.visuals().dark_mode);
-    let (border, _, _) = ff_colors(ui);
+    let (_, _, hint) = ff_colors(ui);
     let (r, _) = ui.allocate_exact_size(vec2(w, 66.0), Sense::hover());
-    ui.painter().rect_filled(r, 8, p.panel);
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    kit::field_frame(ui, r, false);
     let horiz = n.kind == Kind::Row || n.kind == Kind::Wrap;
     let flex = matches!(n.kind, Kind::Row | Kind::Column | Kind::Wrap);
     let idx = |v: f32| ((v + 1.0).round() as usize).min(2);
@@ -1867,7 +1735,7 @@ fn align_box(ui: &mut Ui, n: &mut Node, w: f32) {
     };
     let cw = r.width() / 3.0;
     let ch = r.height() / 3.0;
-    let accent = Color32::from_rgb(0x44, 0x49, 0xC5);
+    let accent = fullapp_kit::chrome::ACCENT_HI;
     for gy in 0..3 {
         for gx in 0..3 {
             let cell = egui::Rect::from_min_size(pos2(r.min.x + cw * gx as f32, r.min.y + ch * gy as f32), vec2(cw, ch));
@@ -1881,7 +1749,7 @@ fn align_box(ui: &mut Ui, n: &mut Node, w: f32) {
                     ui.painter().line_segment([c - vec2(0.0, 6.0), c + vec2(0.0, 6.0)], Stroke::new(1.5, accent));
                 }
             } else {
-                ui.painter().circle_filled(cell.center(), 1.5, Color32::from_rgb(0xA0, 0xA0, 0xA0));
+                ui.painter().circle_filled(cell.center(), 1.5, hint);
             }
             if resp.clicked() {
                 if flex {

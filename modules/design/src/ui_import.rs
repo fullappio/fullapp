@@ -4,6 +4,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use egui::Context;
 
 use crate::app::{Action, App};
+use fullapp_kit::ui as kit;
 use crate::{model::Design, storage};
 
 pub struct LegacyImport {
@@ -100,52 +101,60 @@ impl App {
         let mut confirm = false;
         let mut cancel = false;
         let style = self.ui_style();
-        let modal = egui::Modal::new(egui::Id::new("design_import")).show(ctx, |ui| {
+        let frame = egui::Frame::window(&style).inner_margin(20);
+        let modal = egui::Modal::new(egui::Id::new("design_import")).frame(frame).show(ctx, |ui| {
             ui.set_style(style);
-            ui.set_min_width(330.0);
-            ui.heading("Import Design");
-            ui.label("Choose a legacy designs.json file.");
+            ui.set_width(380.0);
+            ui.spacing_mut().item_spacing.y = 8.0;
+            kit::heading(ui, "Import Design");
+            kit::field_label(ui, "Choose a legacy designs.json file.");
             ui.horizontal(|ui| {
-                let edit = ui.add(
+                let field = ui.available_width() - 2.0 * (84.0 + ui.spacing().item_spacing.x);
+                let edit = ui.add_sized(
+                    [field, 30.0],
                     egui::TextEdit::singleline(&mut self.import_path)
                         .hint_text("File path")
-                        .desired_width(210.0),
+                        .vertical_align(egui::Align::Center),
                 );
                 if edit.changed() {
                     self.import = None;
                     self.import_error = None;
                 }
                 read = ui
-                    .add_enabled(
-                        !self.import_path.trim().is_empty(),
-                        egui::Button::new("Open"),
-                    )
+                    .add_enabled_ui(!self.import_path.trim().is_empty(), |ui| {
+                        ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, "Open")).inner
+                    })
+                    .inner
                     .clicked();
-                browse = ui.button("Browse…").clicked();
+                browse = ui.allocate_ui(egui::vec2(84.0, 34.0), |ui| kit::outline_button(ui, None, "Browse…")).inner.clicked();
             });
             if let Some(error) = &self.import_error {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
             if let Some(import) = &mut self.import {
-                ui.label(import.path.display().to_string());
-                egui::ComboBox::from_id_salt("legacy_design")
-                    .selected_text(&import.designs[import.selected].name)
-                    .show_ui(ui, |ui| {
-                        for (index, design) in import.designs.iter().enumerate() {
-                            ui.selectable_value(
-                                &mut import.selected,
-                                index,
-                                format!("{} · {} frames", design.name, design.frames.len()),
-                            );
-                        }
-                    });
-                ui.label("The selected design will replace this project's Design.");
+                ui.label(egui::RichText::new(import.path.display().to_string()).size(kit::SMALL_SIZE).color(kit::tone(ui, fullapp_kit::chrome::MUTED)));
+                let current = import.designs[import.selected].name.clone();
+                kit::dropdown(ui, &current, |ui| {
+                    for (index, design) in import.designs.iter().enumerate() {
+                        ui.selectable_value(
+                            &mut import.selected,
+                            index,
+                            format!("{} · {} frames", design.name, design.frames.len()),
+                        );
+                    }
+                });
+                kit::field_label(ui, "The selected design will replace this project's Design.");
             }
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
+                let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, "Cancel")).inner.clicked();
                 confirm = ui
-                    .add_enabled(self.import.is_some(), egui::Button::new("Import copy"))
+                    .add_enabled_ui(self.import.is_some(), |ui| {
+                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, "Import copy")).inner
+                    })
+                    .inner
                     .clicked();
-                cancel = ui.button("Cancel").clicked();
             });
         });
         if browse {
@@ -173,7 +182,7 @@ impl App {
         egui::TopBottomPanel::top("design_recovery").show(ctx, |ui| {
             ui.set_style(self.ui_style());
             ui.horizontal(|ui| {
-                dismissed = ui.button("Dismiss").clicked();
+                dismissed = ui.allocate_ui(egui::vec2(90.0, 34.0), |ui| kit::outline_button(ui, None, "Dismiss")).inner.clicked();
                 ui.label(message);
             });
         });

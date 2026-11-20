@@ -32,17 +32,17 @@ fn reg() -> &'static Mutex<Registry> {
     R.get_or_init(|| Mutex::new(Registry::default()))
 }
 
-/// Families the app carries itself: Inter is the bundled design font, Geist the interface's.
+/// Families the app carries itself: Inter and Geist are bundled.
 fn builtin(family: &str, weight: f32) -> Option<Option<String>> {
     match family.trim() {
         "" | "Inter" => Some(None),
         "Geist" => Some(Some(
             if weight >= 550.0 {
-                "design:ui-600"
+                "design:geist-600"
             } else if weight >= 450.0 {
-                "design:ui-500"
+                "design:geist-500"
             } else {
-                "design:ui-400"
+                "design:geist-400"
             }
             .to_string(),
         )),
@@ -71,7 +71,7 @@ pub fn family_for(ctx: &egui::Context, family: &str, weight: f32) -> Option<Stri
 pub fn family_for_preview(ctx: &egui::Context, family: &str) -> Option<String> {
     match family {
         "Inter" => Some("design:design-400".into()),
-        "Geist" => Some("design:ui-400".into()),
+        "Geist" => Some("design:geist-400".into()),
         _ => installed_family(ctx, family, 400.0),
     }
 }

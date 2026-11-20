@@ -682,3 +682,74 @@ fn settings_from_older_versions_have_not_added_the_sample_yet() {
     let back: crate::storage::Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
     assert!(back.sample_added);
 }
+
+#[test]
+fn panels_write_in_builds_inter_at_the_kit_sizes() {
+    use fullapp_kit::ui as kit;
+    use fullapp_kit::{Module, Shell};
+    let ctx = egui::Context::default();
+    let mut fonts = egui::FontDefinitions::default();
+    crate::register_fonts(&mut fonts);
+    ctx.set_fonts(fonts.clone());
+    // a frame with a text, a row and a button, so that both panels are full
+    let mut design = Design::new("Panels", theme::default_theme());
+    let mut title = Node::new(Kind::Text);
+    title.name = "Title".into();
+    title.props.text = "Welcome".into();
+    let title_id = title.id;
+    let mut row = Node::new(Kind::Row);
+    row.name = "Actions".into();
+    row.children.push(Node::new(Kind::Switch));
+    let row_id = row.id;
+    let mut body = Node::new(Kind::Column);
+    body.children.extend([title, row, Node::new(Kind::Button)]);
+    let frame = Frame::new("Login", "iphone-16", body);
+    let frame_id = frame.id;
+    design.frames.push(frame);
+    let mut app = crate::app::App::new();
+    app.import_design(design).unwrap();
+    app.sel_frame = Some(frame_id);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1440.0, 868.0));
+    let inter = ["ui", "storyboard", "storyboard-bold", "ui-bold"];
+    let sizes = [kit::BODY_SIZE, kit::LABEL_SIZE, kit::SECTION_SIZE, kit::HEADING_SIZE, kit::SMALL_SIZE, kit::ROW_SIZE];
+    for light in [false, true] {
+        // frame selected, a text selected, a row selected, then the Theme and Components tabs
+        for (node, tab) in [(None, 0), (Some(title_id), 0), (Some(row_id), 0), (None, 2), (None, 1)] {
+            app.sel_node = node;
+            app.left_tab = tab;
+            let mut output = None;
+            for _ in 0..3 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                output = Some(ctx.run(input, |ctx| app.ui(ctx, &mut Shell::new(light))));
+            }
+            let output = output.unwrap();
+            // the panels: the left one (260 wide) and the right one (285 wide)
+            let panels = [
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(260.0, 868.0)),
+                egui::Rect::from_min_max(egui::pos2(1440.0 - 285.0, 0.0), egui::pos2(1440.0, 868.0)),
+            ];
+            let mut words = 0;
+            for clipped in &output.shapes {
+                let egui::Shape::Text(text) = &clipped.shape else { continue };
+                let bounds = text.visual_bounding_rect();
+                if !panels.iter().any(|panel| panel.contains_rect(bounds)) {
+                    continue;
+                }
+                let job = &text.galley.job;
+                for section in &job.sections {
+                    let words_here = &job.text[section.byte_range.clone()];
+                    let font = &section.format.font_id;
+                    let first = fonts.families.get(&font.family).and_then(|faces| faces.first()).cloned().unwrap_or_default();
+                    // icon glyphs (Lucide, Material) are not text
+                    if !words_here.chars().any(|c| c.is_alphanumeric() && (c as u32) < 0xE000) {
+                        continue;
+                    }
+                    words += 1;
+                    assert!(inter.contains(&first.as_str()), "{words_here:?} in {:?} ({first})", font.family);
+                    assert!(sizes.contains(&font.size), "{words_here:?} at {} px", font.size);
+                }
+            }
+            assert!(words > 10, "{node:?}, tab {tab}: only {words} texts in the panels");
+        }
+    }
+}

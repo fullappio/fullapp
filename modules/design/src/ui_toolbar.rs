@@ -1,10 +1,29 @@
 //! Editor panels, canvas controls, prompt and minimap.
 
-use egui::{pos2, vec2, Align2, Color32, Context, Id, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder};
+use egui::{pos2, vec2, Color32, Context, Id, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
+use fullapp_kit::ui as kit;
 
 use crate::app::{pal, Action, App};
-use crate::icons::{self, Ic};
+use crate::icons;
 use crate::model::*;
+
+/// Where the canvas's floating pills start and how high they are (Build's zoom pill).
+pub const PILL_INSET: Vec2 = vec2(16.0, 4.0);
+pub const PILL_H: f32 = 36.0;
+
+/// A tool in a pill drawn with a Lucide glyph of Design's icon font: Build's 28 px button.
+fn pill_glyph(ui: &mut Ui, r: Rect, id: &str, glyph: &str, tip: &str, enabled: bool) -> egui::Response {
+    let font = crate::ui_left::glyph_font(17.0);
+    let resp = ui.interact(r, Id::new(("design_pill", id)), if enabled { Sense::click() } else { Sense::hover() });
+    if enabled && resp.hovered() {
+        ui.painter().rect_filled(r, fullapp_kit::chrome::CONTROL_RADIUS, kit::tone(ui, fullapp_kit::chrome::PANEL2));
+    }
+    let colour = kit::tone(ui, if enabled { fullapp_kit::chrome::TEXT } else { fullapp_kit::chrome::MUTED });
+    let colour = if enabled { colour } else { colour.gamma_multiply(0.6) };
+    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, icons::lucide_char(glyph), font, colour);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, tip));
+    resp.on_hover_text(tip)
+}
 
 impl App {
     pub fn editor_ui(&mut self, ctx: &Context) {
@@ -57,32 +76,26 @@ impl App {
 
     }
 
+    /// The canvas's floating tools in Build's pills, at the top right: undo / redo, the canvas
+    /// brightness, zoom and the generator, comments; then Share.
     fn top_bar(&mut self, ui: &mut Ui, snap: &Design) {
-        let p = pal(self.settings.dark_ui);
         let r = ui.max_rect();
-        let inner = Rect::from_min_max(pos2(r.min.x + 12.0, r.min.y + 10.0), pos2(r.max.x - 12.0, r.min.y + 42.0));
-        let mut ui = ui.new_child(UiBuilder::new().max_rect(inner).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        ui.spacing_mut().item_spacing.x = 8.0;
+        let y = r.min.y + PILL_INSET.y;
+        let mut right = r.max.x - PILL_INSET.x;
         if !self.show_right {
-            if icons::button(&mut ui, Ic::PanelRight, "Show right panel", p.weak, true).clicked() {
+            let b = Rect::from_min_size(pos2(right - PILL_H, y), vec2(PILL_H, PILL_H));
+            kit::pill(ui, b);
+            if pill_glyph(ui, Rect::from_center_size(b.center(), vec2(28.0, 28.0)), "show_right", "panel-right", "Show right panel", true).clicked() {
                 self.want.push(Action::ToggleRight);
             }
+            right = b.min.x - 10.0;
         }
-        let cc = if self.comment_mode { p.accent } else { p.faint };
-        if icons::button(&mut ui, Ic::Comment, "Comments", cc, true).clicked() {
-            self.want.push(Action::ToggleComments);
-        }
-        ui.add_space(4.0);
-        // Share: black, 74 × 32
-        let share = egui::Button::new(RichText::new("      Share").color(p.dark_button_text).strong().size(14.0))
-            .fill(p.dark_button)
-            .stroke(Stroke::NONE)
-            .corner_radius(8)
-            .min_size(vec2(74.0, 32.0));
-        let share_resp = ui.add(share);
-        let ir = Rect::from_center_size(share_resp.rect.left_center() + vec2(17.0, 0.0), vec2(14.0, 14.0));
-        icons::paint(ui.painter(), ir, Ic::Share, p.dark_button_text);
-        egui::Popup::menu(&share_resp).show(|ui| {
+        // Share: the accent button, its menu below
+        let sr = Rect::from_min_size(pos2(right - 92.0, y), vec2(92.0, PILL_H));
+        let share = ui.interact(sr, Id::new("design_share"), Sense::click());
+        let glyph = (icons::lucide_char("share"), egui::FontFamily::Name("design:lucide".into()));
+        kit::paint_accent_button(ui, sr, &share, Some(glyph), "Share");
+        egui::Popup::menu(&share).show(|ui| {
             ui.set_min_width(200.0);
             if ui.button("Export frame as PNG").clicked() {
                 self.want.push(Action::ExportPng(false));
@@ -106,32 +119,41 @@ impl App {
                 ui.close();
             }
         });
-        // model picker: 62 × 32, an icon then a chevron
-        let (mr, mresp) = ui.allocate_exact_size(vec2(62.0, 32.0), Sense::click());
-        ui.painter().rect_filled(mr, 8, p.field);
-        ui.painter().rect_stroke(mr, 8, Stroke::new(1.0, p.field_border), StrokeKind::Inside);
-        ui.painter().line_segment(
-            [pos2(mr.min.x + 34.0, mr.min.y + 1.0), pos2(mr.min.x + 34.0, mr.max.y - 1.0)],
-            Stroke::new(1.0, p.field_border),
-        );
-        let prov = self.active_provider();
-        let mc = if self.ai_enabled() { p.accent } else { p.weak };
-        icons::lucide(ui.painter(), pos2(mr.min.x + 17.0, mr.center().y), 15.0, crate::ui_agents::provider_icon(prov), mc);
-        icons::lucide(ui.painter(), pos2(mr.min.x + 48.0, mr.center().y), 11.0, "chevron-down", p.faint);
-        let mresp = mresp.on_hover_text(format!("Generation: {}", self.engine_label()));
-        egui::Popup::menu(&mresp).show(|ui| self.agent_menu(ui));
-        // zoom: 70 × 32
-        let (zr, zresp) = ui.allocate_exact_size(vec2(70.0, 32.0), Sense::click());
-        ui.painter().rect_filled(zr, 8, p.field);
-        ui.painter().rect_stroke(zr, 8, Stroke::new(1.0, p.field_border), StrokeKind::Inside);
-        ui.painter().text(
-            pos2(zr.min.x + 14.0, zr.center().y),
-            Align2::LEFT_CENTER,
-            format!("{:.0}%", self.zoom * 100.0),
-            crate::icons::ui_font(14.0, 400),
-            p.text,
-        );
-        icons::paint(ui.painter(), Rect::from_center_size(pos2(zr.max.x - 15.0, zr.center().y), vec2(11.0, 11.0)), Ic::ChevronDown, p.faint);
+        right = sr.min.x - 10.0;
+        // the tools' pill: [undo redo] | [brightness] | [zoom ⌄  generator ⌄] | [comments]
+        let zoom_text = format!("{:.0}%", self.zoom * 100.0);
+        let zoom_font = kit::bold(kit::SECTION_SIZE);
+        let zoom_w = ui.painter().layout_no_wrap(zoom_text.clone(), zoom_font.clone(), Color32::WHITE).size().x + 36.0;
+        let model_w = 48.0;
+        let width = 8.0 + (28.0 + 2.0) * 4.0 + zoom_w + 2.0 + model_w + 2.0 + 9.0 * 3.0 + 6.0;
+        let pill = Rect::from_min_size(pos2(right - width, y), vec2(width, PILL_H));
+        kit::pill(ui, pill);
+        let mut x = pill.min.x + 8.0;
+        let mut cell = |w: f32| {
+            let c = Rect::from_min_size(pos2(x, pill.min.y + 4.0), vec2(w, 28.0));
+            x += w + 2.0;
+            c
+        };
+        let can_undo = !self.undo.is_empty() || self.pending.is_some();
+        if pill_glyph(ui, cell(28.0), "undo", "undo-2", "Undo", can_undo).clicked() {
+            self.want.push(Action::Undo);
+        }
+        if pill_glyph(ui, cell(28.0), "redo", "redo-2", "Redo", !self.redo.is_empty()).clicked() {
+            self.want.push(Action::Redo);
+        }
+        let d1 = cell(5.0);
+        kit::pill_divider(ui, pill, d1.center().x);
+        let sun = if snap.dark { "moon" } else { "sun" };
+        if pill_glyph(ui, cell(28.0), "brightness", sun, "Toggle Canvas Theme Brightness", true).clicked() {
+            self.want.push(Action::ToggleCanvasDark);
+        }
+        let d2 = cell(5.0);
+        kit::pill_divider(ui, pill, d2.center().x);
+        // zoom: the value and a chevron, its menu below
+        let zr = cell(zoom_w);
+        let zresp = kit::pill_button(ui, zr, Id::new("design_zoom"), "", zoom_font.clone());
+        ui.painter().text(zr.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &zoom_text, zoom_font, kit::tone(ui, fullapp_kit::chrome::TEXT));
+        ui.painter().text(zr.right_center() - vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), kit::tone(ui, fullapp_kit::chrome::TEXT));
         egui::Popup::menu(&zresp).show(|ui| {
             ui.set_min_width(170.0);
             for (label, a) in [
@@ -149,24 +171,27 @@ impl App {
                 }
             }
         });
-        let sun = if snap.dark { Ic::Moon } else { Ic::Sun };
-        if icons::button(&mut ui, sun, "Toggle Canvas Theme Brightness", p.weak, true).clicked() {
-            self.want.push(Action::ToggleCanvasDark);
-        }
-        if icons::button(&mut ui, Ic::Redo, "Redo", p.weak, !self.redo.is_empty()).clicked() {
-            self.want.push(Action::Redo);
-        }
-        let can_undo = !self.undo.is_empty() || self.pending.is_some();
-        if icons::button(&mut ui, Ic::Undo, "Undo", p.weak, can_undo).clicked() {
-            self.want.push(Action::Undo);
+        // the generator: its icon (accent while one is connected) and a chevron
+        let mr = cell(model_w);
+        let mresp = kit::pill_button(ui, mr, Id::new("design_model"), "", kit::body(kit::BODY_SIZE));
+        let prov = self.active_provider();
+        let mc = if self.ai_enabled() { fullapp_kit::chrome::ACCENT_HI } else { kit::tone(ui, fullapp_kit::chrome::MUTED) };
+        icons::lucide(ui.painter(), pos2(mr.min.x + 15.0, mr.center().y), 16.0, crate::ui_agents::provider_icon(prov), mc);
+        ui.painter().text(mr.right_center() - vec2(12.0, 0.0), egui::Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), kit::tone(ui, fullapp_kit::chrome::TEXT));
+        let mresp = mresp.on_hover_text(format!("Generation: {}", self.engine_label()));
+        egui::Popup::menu(&mresp).show(|ui| self.agent_menu(ui));
+        let d3 = cell(5.0);
+        kit::pill_divider(ui, pill, d3.center().x);
+        let cr = cell(28.0);
+        if kit::pill_toggle(ui, cr, Id::new("design_comments"), &icons::lucide_char("message-square").to_string(), crate::ui_left::glyph_font(17.0), self.comment_mode, "Comments").clicked() {
+            self.want.push(Action::ToggleComments);
         }
         if !self.show_left {
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add_space(64.0);
-                if icons::button(ui, Ic::PanelLeft, "Show left panel", p.weak, true).clicked() {
-                    self.want.push(Action::ToggleLeft);
-                }
-            });
+            let b = Rect::from_min_size(r.min + vec2(64.0, PILL_INSET.y), vec2(PILL_H, PILL_H));
+            kit::pill(ui, b);
+            if pill_glyph(ui, Rect::from_center_size(b.center(), vec2(28.0, 28.0)), "show_left", "panel-left", "Show left panel", true).clicked() {
+                self.want.push(Action::ToggleLeft);
+            }
         }
     }
 
@@ -180,26 +205,26 @@ impl App {
         let size = vec2(157.0, 115.0);
         let pos = pos2(cr.max.x - 13.0 - size.x, cr.max.y - 15.0 - size.y);
         let Some(bounds) = self.content_bounds() else { return };
-        let dark = self.settings.dark_ui;
+        let style = self.ui_style();
         egui::Area::new(Id::new("design_minimap")).fixed_pos(pos).order(egui::Order::Middle).show(ctx, |ui| {
+            ui.set_style(style);
             let (r, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
-            ui.painter().rect_filled(r, 10, if dark { p.panel } else { Color32::from_rgb(0xFA, 0xFA, 0xFA) });
-            ui.painter().rect_stroke(r, 10, Stroke::new(1.0, p.border), StrokeKind::Inside);
+            kit::pill(ui, r);
             let inner = r.shrink(10.0);
             let s = (inner.width() / bounds.width()).min(inner.height() / bounds.height());
             let off = inner.center() - bounds.center().to_vec2() * s;
             let map = |x: f32, y: f32| off + vec2(x, y) * s;
             for f in &snap.frames {
                 let fr = Rect::from_min_max(map(f.x, f.y), map(f.x + f.w, f.y + f.h));
-                ui.painter().rect_filled(fr, 1, Color32::from_rgb(0xEA, 0xEA, 0xEA));
-                ui.painter().rect_stroke(fr, 1, Stroke::new(0.6, Color32::from_rgb(0xDB, 0xDB, 0xDB)), StrokeKind::Inside);
+                ui.painter().rect_filled(fr, 1, p.band);
+                ui.painter().rect_stroke(fr, 1, Stroke::new(0.6, p.border), StrokeKind::Inside);
             }
             let tl = (cr.min - cr.min - self.pan) / self.zoom;
             let br = (cr.max - cr.min - self.pan) / self.zoom;
             let vr = Rect::from_min_max(map(tl.x, tl.y), map(br.x, br.y)).intersect(r.shrink(2.0));
             if vr.is_positive() {
-                ui.painter().rect_filled(vr, 2, Color32::from_rgba_unmultiplied(0x58, 0x5C, 0xD6, 18));
-                ui.painter().rect_stroke(vr, 2, Stroke::new(1.0, Color32::from_rgb(0xC8, 0xCA, 0xEC)), StrokeKind::Inside);
+                ui.painter().rect_filled(vr, 2, fullapp_kit::chrome::ACCENT.gamma_multiply(0.12));
+                ui.painter().rect_stroke(vr, 2, Stroke::new(1.0, fullapp_kit::chrome::ACCENT_HI), StrokeKind::Inside);
             }
             if let Some(pp) = resp.interact_pointer_pos() {
                 if resp.clicked() || resp.dragged() {
@@ -211,3 +236,4 @@ impl App {
         });
     }
 }
+

@@ -8,23 +8,13 @@
 
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
-use crate::app::{pal, App};
+use fullapp_kit::chrome::{BORDER, MUTED, PANEL2, TEXT};
+use fullapp_kit::ui::{self as kit, tone};
+
+use crate::app::App;
 use crate::icons;
 use crate::model::Design;
 use crate::theme::{self, parse_hex, FontRole, Theme};
-
-// colours measured on the original's panel
-const LINE: Color32 = Color32::from_rgb(0xE1, 0xE2, 0xE2);
-const BORDER: Color32 = Color32::from_rgb(0xE7, 0xE8, 0xE8);
-const LABEL: Color32 = Color32::from_rgb(0x46, 0x46, 0x46);
-const COUNT: Color32 = Color32::from_rgb(0x9A, 0x9A, 0x9A);
-const CHEVRON: Color32 = Color32::from_rgb(0xA1, 0xA1, 0xA1);
-const FIELD_CHEVRON: Color32 = Color32::from_rgb(0xB3, 0xB3, 0xB3);
-const PCT: Color32 = Color32::from_rgb(0xAE, 0xAE, 0xAE);
-const RIGHT_GREY: Color32 = Color32::from_rgb(0x9D, 0x9D, 0x9D);
-const SWATCH_RING: Color32 = Color32::from_rgb(0xD6, 0xD6, 0xDF);
-const CHIP: Color32 = Color32::from_rgb(0xF4, 0xF4, 0xF4);
-const KNOB_RING: Color32 = Color32::from_rgb(0x46, 0x46, 0x46);
 /// where fields start, from the panel's content edge (label column)
 const FIELD_X: f32 = 85.0;
 
@@ -80,57 +70,44 @@ pub fn preset_label(d: &Design) -> String {
 struct Look {
     text: Color32,
     label: Color32,
-    panel: Color32,
     hover: Color32,
     border: Color32,
+    #[allow(dead_code)]
     line: Color32,
 }
 
 fn look(ui: &Ui) -> Look {
-    let p = pal(ui.visuals().dark_mode);
-    if ui.visuals().dark_mode {
-        Look { text: p.text, label: p.weak, panel: p.panel, hover: p.hover, border: p.field_border, line: p.border }
-    } else {
-        Look { text: crate::ui_left::C_TEXT, label: LABEL, panel: p.panel, hover: p.hover, border: BORDER, line: LINE }
+    Look {
+        text: tone(ui, TEXT),
+        label: tone(ui, MUTED),
+        hover: tone(ui, PANEL2),
+        border: tone(ui, kit::FIELD_EDGE),
+        line: tone(ui, BORDER),
     }
 }
 
-/// The whole-width line between sections.
-fn sep_line(ui: &Ui, y: f32) {
-    let full = ui.max_rect();
-    let lk = look(ui);
-    ui.painter().line_segment([pos2(full.min.x - 10.0, y + 0.5), pos2(full.max.x + 10.0, y + 0.5)], Stroke::new(1.0, lk.line));
-}
 
-/// A section header ("Fonts (3)" and its chevron), 25 px under the line above it. Returns
-/// whether it is open; a closed one ends 24 px under its title, at the next line.
+
+/// A section head as Build's ("Fonts (3)", bold, its chevron at the right) under the separator
+/// of the section above. Returns whether it is open.
 fn header(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, default_open: bool, first: bool) -> bool {
     let key = Id::new(("theme_section", id));
     let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(default_open);
-    let lk = look(ui);
-    let full = ui.max_rect();
-    let top = ui.cursor().min.y;
     if !first {
-        sep_line(ui, top);
+        ui.add_space(2.0);
+        kit::separator(ui);
     }
-    // the first title sits 14 px under the tabs' gap (y 150 in the original), the others 25 px
-    // under their line
-    let above = if first { 14.0 } else { 25.0 };
-    let (r, resp) = ui.allocate_exact_size(vec2(full.width(), above + 12.0), Sense::click());
-    let cy = r.min.y + above;
-    let g = ui.painter().layout_no_wrap(title.to_string(), icons::ui_font(11.5, 500), lk.text);
-    let tw = g.size().x;
-    ui.painter().galley(pos2(r.min.x, cy - g.size().y / 2.0), g, lk.text);
+    ui.add_space(6.0);
+    let (resp, r, title_w) = kit::section_head(ui, title, open);
     if let Some(n) = count {
-        ui.painter().text(pos2(r.min.x + tw + 4.0, cy), Align2::LEFT_CENTER, format!("({n})"), icons::ui_font(11.5, 400), COUNT);
+        ui.painter().text(pos2(r.min.x + title_w + 5.0, r.center().y), Align2::LEFT_CENTER, format!("({n})"), kit::body(kit::SECTION_SIZE), tone(ui, MUTED));
     }
-    icons::lucide(ui.painter(), pos2(full.min.x + 233.0, cy), 12.0, if open { "chevron-down" } else { "chevron-right" }, CHEVRON);
     if resp.clicked() {
         open = !open;
         ui.data_mut(|d| d.insert_temp(key, open));
     }
-    if !open {
-        ui.add_space(12.0);
+    if open {
+        ui.add_space(6.0);
     }
     open
 }
@@ -138,7 +115,7 @@ fn header(ui: &mut Ui, id: &str, title: &str, count: Option<usize>, default_open
 /// A label at the left of a 30 px row, cut with "…" to the label column.
 fn row_label(ui: &Ui, r: Rect, text: &str, x: f32, max_w: f32) {
     let lk = look(ui);
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), icons::ui_font(11.5, 400), lk.label);
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), kit::body(kit::LABEL_SIZE), lk.label);
     job.wrap.max_width = max_w;
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
@@ -147,20 +124,21 @@ fn row_label(ui: &Ui, r: Rect, text: &str, x: f32, max_w: f32) {
     ui.painter().galley(pos2(r.min.x + x, r.center().y - g.size().y / 2.0), g, lk.label);
 }
 
-/// A bordered 30 px field box.
+/// A field's box (Build's).
 fn field_box(ui: &Ui, r: Rect, hovered: bool) {
-    let lk = look(ui);
-    ui.painter().rect_filled(r, 8, if hovered { lk.hover } else { lk.panel });
-    ui.painter().rect_stroke(r, 8, Stroke::new(1.0, lk.border), StrokeKind::Inside);
+    kit::field_frame(ui, r, hovered);
 }
 
-/// A dropdown-looking field with its text; returns the click response.
+/// Build's dropdown over `r` with its text; returns the click response.
 fn drop_field(ui: &mut Ui, r: Rect, id: Id, text: &str) -> egui::Response {
     let resp = ui.interact(r, id, Sense::click());
-    field_box(ui, r, resp.hovered());
+    let edge = if resp.hovered() { kit::FIELD_EDGE_HOVER } else { kit::FIELD_EDGE };
+    ui.painter().rect(r, kit::FIELD_RADIUS, Color32::TRANSPARENT, Stroke::new(1.0, tone(ui, edge)), StrokeKind::Inside);
     let lk = look(ui);
-    ui.painter().text(pos2(r.min.x + 11.0, r.center().y - 0.5), Align2::LEFT_CENTER, text, icons::ui_font(11.5, 400), lk.text);
-    icons::lucide(ui.painter(), pos2(r.max.x - 16.0, r.center().y), 11.0, "chevron-down", FIELD_CHEVRON);
+    let clip = Rect::from_min_max(r.min, pos2(r.right() - 28.0, r.bottom()));
+    ui.painter().with_clip_rect(clip).text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, text, kit::body(kit::BODY_SIZE), lk.text);
+    ui.painter().text(r.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, kit::LUCIDE_CHEVRON_DOWN.to_string(), kit::lucide(14.0), lk.label);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, text));
     resp
 }
 
@@ -213,7 +191,7 @@ fn swatch(ui: &Ui, sw: Rect, c: [u8; 4]) {
     } else {
         ui.painter().rect_filled(sw, 4, solid);
     }
-    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, SWATCH_RING), StrokeKind::Inside);
+    ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, tone(ui, kit::FIELD_EDGE_HOVER)), StrokeKind::Inside);
 }
 
 /// The colour field: swatch, #RRGGBB, opacity %.
@@ -222,9 +200,9 @@ fn color_field(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response {
     field_box(ui, r, false);
     let lk = look(ui);
     swatch(ui, Rect::from_min_size(pos2(r.min.x + 7.0, r.center().y - 8.0), vec2(16.0, 16.0)), c);
-    ui.painter().text(pos2(r.min.x + 32.0, r.center().y + 0.5), Align2::LEFT_CENTER, format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]), icons::ui_font(11.5, 400), lk.text);
+    ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]), kit::body(kit::BODY_SIZE), lk.text);
     let pct = (c[3] as f32 / 255.0 * 100.0).round() as i32;
-    ui.painter().text(pos2(r.max.x - 7.0, r.center().y - 0.5), Align2::RIGHT_CENTER, format!("{pct}%"), icons::ui_font(9.5, 400), PCT);
+    ui.painter().text(pos2(r.max.x - 8.0, r.center().y), Align2::RIGHT_CENTER, format!("{pct}%"), kit::body(kit::LABEL_SIZE), lk.label);
     resp
 }
 
@@ -258,7 +236,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     shade.add_triangle(0, 1, 2);
     shade.add_triangle(0, 2, 3);
     ui.painter().add(egui::Shape::mesh(shade));
-    ui.painter().rect_stroke(sq, 6, Stroke::new(1.0, Color32::from_gray(0xE4)), StrokeKind::Inside);
+    ui.painter().rect_stroke(sq, 6, Stroke::new(1.0, tone(ui, BORDER)), StrokeKind::Inside);
     if let Some(pp) = resp.interact_pointer_pos() {
         if resp.dragged() || resp.clicked() {
             hsva.s = ((pp.x - sq.min.x) / sq.width()).clamp(0.0, 1.0);
@@ -332,7 +310,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     let mut text = ui.data(|d| d.get_temp::<String>(tkey)).unwrap_or_else(|| format!("#{:02X}{:02X}{:02X}", now[0], now[1], now[2]));
     let inner = Rect::from_min_max(pos2(hr.min.x + 32.0, hr.min.y + 1.0), pos2(hr.max.x - 40.0, hr.max.y - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let te = child.add(egui::TextEdit::singleline(&mut text).id(tkey.with("edit")).frame(false).font(icons::ui_font(11.5, 400)).desired_width(inner.width()).margin(vec2(0.0, 0.0)));
+    let te = child.add(egui::TextEdit::singleline(&mut text).id(tkey.with("edit")).frame(false).font(kit::body(kit::BODY_SIZE)).desired_width(inner.width()).margin(vec2(0.0, 0.0)));
     if te.changed() {
         let t = text.trim().trim_start_matches('#');
         if t.len() == 6 && t.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -348,7 +326,7 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     } else {
         ui.data_mut(|d| d.remove::<String>(tkey));
     }
-    ui.painter().text(pos2(hr.max.x - 7.0, hr.center().y - 0.5), Align2::RIGHT_CENTER, format!("{}%", (hsva.a * 100.0).round() as i32), icons::ui_font(9.5, 400), PCT);
+    ui.painter().text(pos2(hr.max.x - 8.0, hr.center().y), Align2::RIGHT_CENTER, format!("{}%", (hsva.a * 100.0).round() as i32), kit::body(kit::LABEL_SIZE), tone(ui, MUTED));
     ui.data_mut(|d| d.insert_temp(key, [hsva.h, hsva.s, hsva.v, hsva.a]));
     if changed {
         Some(hsva.to_srgba_unmultiplied())
@@ -357,40 +335,32 @@ fn color_picker(ui: &mut Ui, key: Id, c: [u8; 4]) -> Option<[u8; 4]> {
     }
 }
 
-/// The original's slider: 6 px #E1E2E2 track, filled #464646 up to a 16 px knob (#F4F4F4,
-/// 2 px #464646 ring). Value 0..1; returns it while dragged or clicked.
+/// Build's slider. Value 0..1; returns it while dragged or clicked.
 fn slider(ui: &mut Ui, id: Id, v: f32) -> Option<f32> {
     let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
     let resp = ui.interact(r, id, Sense::click_and_drag());
-    let x0 = r.min.x + 1.0;
-    let x1 = r.max.x - 1.0;
+    let x0 = r.min.x + 8.0;
+    let x1 = r.max.x - 8.0;
     let mut out = None;
     if let Some(pp) = resp.interact_pointer_pos() {
         if resp.dragged() || resp.clicked() {
             out = Some(((pp.x - x0) / (x1 - x0)).clamp(0.0, 1.0));
         }
     }
-    let t = out.unwrap_or(v).clamp(0.0, 1.0);
-    let kx = x0 + (x1 - x0) * t;
-    let y = r.center().y;
-    let track = Rect::from_min_max(pos2(x0, y - 3.0), pos2(x1, y + 3.0));
-    ui.painter().rect_filled(track, 3, LINE);
-    ui.painter().rect_filled(Rect::from_min_max(track.min, pos2(kx, track.max.y)), 3, KNOB_RING);
-    // knob 15 px across (measured x 63..77 around the centre 70)
-    ui.painter().circle_filled(pos2(kx, y), 6.5, CHIP);
-    ui.painter().circle_stroke(pos2(kx, y), 6.5, Stroke::new(1.5, KNOB_RING));
+    kit::paint_slider(ui, r, out.unwrap_or(v));
+    resp.widget_info(|| egui::WidgetInfo::slider(true, out.unwrap_or(v) as f64, ""));
     out
 }
 
-/// The grey chip at the right above a slider ("Tight", "1.0x"), Geist Mono.
+/// The chip at the right above a slider ("Tight", "1.0x").
 fn chip(ui: &mut Ui, text: &str) {
     let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(vec2(w, 19.0), Sense::hover());
-    let g = ui.painter().layout_no_wrap(text.to_string(), crate::icons::ui_mono(10.5), LABEL);
+    let (r, _) = ui.allocate_exact_size(vec2(w, 20.0), Sense::hover());
+    let g = ui.painter().layout_no_wrap(text.to_string(), kit::body(kit::SMALL_SIZE), tone(ui, MUTED));
     let cr = Rect::from_min_max(pos2(r.max.x - g.size().x - 14.0, r.min.y), r.max);
-    ui.painter().rect_filled(cr, 4, CHIP);
-    ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, LABEL);
+    ui.painter().rect_filled(cr, fullapp_kit::chrome::CONTROL_RADIUS, tone(ui, PANEL2));
+    ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, tone(ui, MUTED));
 }
 
 /// A label + number field row (the constants), 30 px, 8 px apart.
@@ -418,7 +388,7 @@ fn number_box(ui: &mut Ui, fr: Rect, id: Id, v: f32) -> Option<f32> {
     let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| trim(v));
     let inner = Rect::from_min_max(pos2(fr.min.x + 10.0, fr.min.y + 1.0), pos2(fr.max.x - 8.0, fr.max.y - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let te = child.add(egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(icons::ui_font(11.5, 400)).text_color(lk.text).desired_width(inner.width()).margin(vec2(0.0, 0.0)));
+    let te = child.add(egui::TextEdit::singleline(&mut text).id(id.with("edit")).frame(false).font(kit::body(kit::BODY_SIZE)).text_color(lk.text).desired_width(inner.width()).margin(vec2(0.0, 0.0)));
     let mut out = None;
     if te.changed() {
         if let Ok(n) = text.trim().replace(',', ".").parse::<f32>() {
@@ -436,13 +406,7 @@ fn number_box(ui: &mut Ui, fr: Rect, id: Id, v: f32) -> Option<f32> {
 }
 
 fn popup_frame(ui: &Ui) -> egui::Frame {
-    let lk = look(ui);
-    egui::Frame::new()
-        .fill(lk.panel)
-        .stroke(Stroke::new(1.0, lk.border))
-        .corner_radius(8)
-        .inner_margin(egui::Margin::same(4))
-        .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(22) })
+    egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(4))
 }
 
 impl App {
@@ -456,8 +420,8 @@ impl App {
 
         // ---------------------------------------------------------------- Preset Themes
         let presets = theme::presets();
+        ui.add_space(2.0);
         if header(ui, "presets", "Preset Themes", Some(presets.len()), true, true) {
-            ui.add_space(13.0);
             let label = preset_label(snap);
             let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
             let resp = drop_field(ui, r, Id::new("theme_preset_field"), &label);
@@ -473,10 +437,10 @@ impl App {
                     let (rr, rresp) = ui.allocate_exact_size(vec2(w - 8.0, 28.0), Sense::click());
                     let on = name == label;
                     if on || rresp.hovered() {
-                        ui.painter().rect_filled(rr, 6, lk.hover);
+                        ui.painter().rect_filled(rr, fullapp_kit::chrome::CONTROL_RADIUS, lk.hover);
                     }
                     if on {
-                        icons::lucide(ui.painter(), pos2(rr.min.x + 16.0, rr.center().y), 11.0, "check", lk.text);
+                        icons::lucide(ui.painter(), pos2(rr.min.x + 16.0, rr.center().y), 14.0, "check", lk.text);
                     }
                     if let Some(t) = &t {
                         for (k, tok) in ["primary", "secondary"].iter().enumerate() {
@@ -484,7 +448,7 @@ impl App {
                             ui.painter().circle_filled(pos2(rr.min.x + 39.0 + k as f32 * 12.0, rr.center().y), 5.5, c);
                         }
                     }
-                    ui.painter().text(pos2(rr.min.x + 68.0, rr.center().y - 0.5), Align2::LEFT_CENTER, &name, icons::ui_font(11.5, 400), lk.text);
+                    ui.painter().text(pos2(rr.min.x + 68.0, rr.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::BODY_SIZE), lk.text);
                     if rresp.clicked() {
                         if let Some(t) = t {
                             th = t;
@@ -494,20 +458,18 @@ impl App {
                     }
                 }
             });
-            ui.add_space(22.0);
+            ui.add_space(6.0);
         }
 
         // ---------------------------------------------------------------- Assets
         if header(ui, "assets", "Assets", Some(0), false, false) {
-            ui.add_space(4.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
-            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, "No assets yet.", icons::ui_font(11.5, 400), COUNT);
-            ui.add_space(14.0);
+            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, "No assets yet.", kit::body(kit::BODY_SIZE), lk.label);
+            ui.add_space(6.0);
         }
 
         // ---------------------------------------------------------------- Fonts
         if header(ui, "fonts", "Fonts", Some(3), true, false) {
-            ui.add_space(16.0);
             for role in [FontRole::Primary, FontRole::Secondary, FontRole::Mono] {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                 row_label(ui, r, role.label(), 0.0, FIELD_X - 6.0);
@@ -517,20 +479,19 @@ impl App {
                 if let Some(pick) = font_menu(ui, &resp, role.label(), &fam) {
                     *th.font_mut(role) = pick;
                 }
-                ui.add_space(8.0);
+                ui.add_space(6.0);
             }
-            ui.add_space(18.0);
         }
 
         // ---------------------------------------------------------------- Colors
         let title = if dark { "Colors (Dark)" } else { "Colors (Light)" };
         if header(ui, "colors", title, Some(theme::COLOR_TOKENS.len()), true, false) {
             for (gi, (gname, toks)) in COLOR_GROUPS.iter().enumerate() {
-                ui.add_space(if gi == 0 { 18.0 } else { 10.0 });
-                let (gr, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-                ui.painter().text(pos2(gr.min.x, gr.center().y), Align2::LEFT_CENTER, *gname, icons::ui_font(11.0, 500), lk.text);
-                ui.painter().text(pos2(gr.max.x, gr.center().y), Align2::RIGHT_CENTER, toks.len().to_string(), icons::ui_font(11.0, 400), RIGHT_GREY);
-                ui.add_space(13.0);
+                ui.add_space(if gi == 0 { 0.0 } else { 6.0 });
+                let (gr, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
+                ui.painter().text(pos2(gr.min.x, gr.center().y), Align2::LEFT_CENTER, *gname, kit::semibold(kit::LABEL_SIZE), lk.text);
+                ui.painter().text(pos2(gr.max.x, gr.center().y), Align2::RIGHT_CENTER, toks.len().to_string(), kit::body(kit::LABEL_SIZE), lk.label);
+                ui.add_space(6.0);
                 for tok in toks.iter() {
                     let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
                     row_label(ui, r, &token_title(tok), 0.0, FIELD_X - 6.0);
@@ -551,48 +512,42 @@ impl App {
                                 th.set_color(tok, dark, hex_of(nc));
                             }
                         });
-                    ui.add_space(8.0);
+                    ui.add_space(6.0);
                 }
-                ui.add_space(0.0);
             }
-            ui.add_space(19.0);
         }
 
         // ---------------------------------------------------------------- sliders
         if header(ui, "spacing", "Spacing", None, true, false) {
-            ui.add_space(11.0);
             let v = th.spacing_value();
             chip(ui, theme::step_label(v, false));
-            ui.add_space(5.0);
+            ui.add_space(4.0);
             if let Some(nv) = slider(ui, Id::new("theme_spacing_slider"), v) {
                 th.set_spacing_value(nv);
             }
-            ui.add_space(20.0);
+            ui.add_space(6.0);
         }
         if header(ui, "radius", "Corner Radius", None, true, false) {
-            ui.add_space(11.0);
             let v = th.radius_value;
             chip(ui, theme::step_label(v, true));
-            ui.add_space(5.0);
+            ui.add_space(4.0);
             if let Some(nv) = slider(ui, Id::new("theme_radius_slider"), v) {
                 th.set_radius_value(nv);
             }
-            ui.add_space(20.0);
+            ui.add_space(6.0);
         }
         if header(ui, "textsize", "Text Size", None, true, false) {
-            ui.add_space(11.0);
             chip(ui, &format!("{:.1}x", th.text_scale));
-            ui.add_space(5.0);
+            ui.add_space(4.0);
             if let Some(nv) = slider(ui, Id::new("theme_text_slider"), theme::text_slider_pos(th.text_scale)) {
                 th.set_text_scale(((0.5 + 1.5 * nv) * 100.0).round() / 100.0);
             }
-            ui.add_space(20.0);
+            ui.add_space(6.0);
         }
 
         // ---------------------------------------------------------------- constants
         let spacing = th.spacing_scale();
         if header(ui, "spacing_consts", "Spacing Constants", Some(spacing.len()), false, false) {
-            ui.add_space(16.0);
             let mut sp = spacing.clone();
             let mut ch = false;
             for (k, v) in sp.iter_mut() {
@@ -604,11 +559,9 @@ impl App {
             if ch {
                 th.spacing = sp;
             }
-            ui.add_space(19.0);
         }
         let radii = th.radius_scale();
         if header(ui, "radii_consts", "Radii Constants", Some(radii.len()), false, false) {
-            ui.add_space(16.0);
             let mut rd = radii.clone();
             let mut ch = false;
             for (k, v) in rd.iter_mut() {
@@ -620,19 +573,17 @@ impl App {
             if ch {
                 th.radii = rd;
             }
-            ui.add_space(19.0);
         }
         if header(ui, "typo_consts", "Typography Constants", Some(th.text_styles.len()), false, false) {
-            ui.add_space(12.0);
             let names: Vec<String> = th.text_styles.iter().map(|(k, _)| k.clone()).collect();
             for name in names {
                 let mut ts = th.text_style(&name);
                 let key = Id::new(("theme_typo_open", name.as_str()));
                 let open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
-                let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
-                icons::lucide(ui.painter(), pos2(r.min.x + 4.0, r.center().y), 10.0, if open { "chevron-down" } else { "chevron-right" }, lk.label);
-                ui.painter().text(pos2(r.min.x + 14.0, r.center().y - 0.5), Align2::LEFT_CENTER, &name, icons::ui_font(11.5, 400), lk.text);
-                ui.painter().text(pos2(r.max.x, r.center().y - 0.5), Align2::RIGHT_CENTER, format!("{}px", trim(ts.size)), icons::ui_font(11.5, 400), RIGHT_GREY);
+                let (r, resp) = ui.allocate_exact_size(vec2(w, 27.0), Sense::click());
+                icons::lucide(ui.painter(), pos2(r.min.x + 5.0, r.center().y), 12.0, if open { "chevron-down" } else { "chevron-right" }, lk.label);
+                ui.painter().text(pos2(r.min.x + 16.0, r.center().y), Align2::LEFT_CENTER, &name, kit::body(kit::ROW_SIZE), lk.text);
+                ui.painter().text(pos2(r.max.x, r.center().y), Align2::RIGHT_CENTER, format!("{}px", trim(ts.size)), kit::body(kit::ROW_SIZE), lk.label);
                 if resp.clicked() {
                     ui.data_mut(|d| d.insert_temp(key, !open));
                 }
@@ -689,16 +640,15 @@ impl App {
                     }
                 }
             }
-            ui.add_space(22.0);
+            ui.add_space(6.0);
         }
         if header(ui, "shadow_consts", "Shadows Constants", Some(theme::SHADOWS.len()), false, false) {
-            ui.add_space(14.0);
             for name in theme::SHADOWS {
                 let key = Id::new(("theme_shadow_open", *name));
                 let open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::click());
-                icons::lucide(ui.painter(), pos2(r.min.x + 4.0, r.center().y), 10.0, if open { "chevron-down" } else { "chevron-right" }, lk.label);
-                ui.painter().text(pos2(r.min.x + 16.0, r.center().y - 0.5), Align2::LEFT_CENTER, *name, icons::ui_font(11.5, 400), lk.text);
+                icons::lucide(ui.painter(), pos2(r.min.x + 5.0, r.center().y), 12.0, if open { "chevron-down" } else { "chevron-right" }, lk.label);
+                ui.painter().text(pos2(r.min.x + 16.0, r.center().y), Align2::LEFT_CENTER, *name, kit::body(kit::ROW_SIZE), lk.text);
                 if *name != "none" {
                     // a small white square wearing the shadow
                     let sq = Rect::from_min_size(pos2(r.max.x - 20.0, r.center().y - 10.0), vec2(20.0, 20.0));
@@ -755,10 +705,11 @@ impl App {
                     }
                 }
             }
-            ui.add_space(20.0);
+            ui.add_space(6.0);
         }
-        // the bottom line under the last section
-        sep_line(ui, ui.cursor().min.y);
+        // the separator under the last section
+        ui.add_space(2.0);
+        kit::separator(ui);
 
         if th != snap.theme || dark != snap.dark {
             // fonts of a newly chosen theme start loading at once
@@ -783,7 +734,7 @@ fn color_field_hex8(ui: &mut Ui, r: Rect, id: Id, c: [u8; 4]) -> egui::Response 
     let lk = look(ui);
     swatch(ui, Rect::from_min_size(pos2(r.min.x + 7.0, r.center().y - 8.0), vec2(16.0, 16.0)), c);
     let text = format!("#{:02X}{:02X}{:02X}{:02X}", c[0], c[1], c[2], c[3]);
-    ui.painter().text(pos2(r.min.x + 32.0, r.center().y - 0.5), Align2::LEFT_CENTER, text, icons::ui_font(11.5, 400), lk.text);
+    ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, text, kit::body(kit::BODY_SIZE), lk.text);
     resp
 }
 
@@ -797,15 +748,15 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
         let key = Id::new(("font_search", id));
         let mut q: String = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
         let (sr, _) = ui.allocate_exact_size(vec2(250.0, 40.0), Sense::hover());
-        icons::lucide(ui.painter(), pos2(sr.min.x + 22.0, sr.center().y), 12.0, "search", COUNT);
+        icons::lucide(ui.painter(), pos2(sr.min.x + 22.0, sr.center().y), 14.0, "search", lk.label);
         let inner = Rect::from_min_max(pos2(sr.min.x + 38.0, sr.min.y + 8.0), pos2(sr.max.x - 10.0, sr.max.y - 8.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let te = child.add(
             egui::TextEdit::singleline(&mut q)
                 .id(key.with("edit"))
                 .frame(false)
-                .hint_text(egui::RichText::new("Search fonts...").color(PCT).font(icons::ui_font(11.5, 400)))
-                .font(icons::ui_font(11.5, 400))
+                .hint_text(egui::RichText::new("Search fonts...").color(lk.label).font(kit::body(kit::BODY_SIZE)))
+                .font(kit::body(kit::BODY_SIZE))
                 .desired_width(inner.width())
                 .margin(vec2(0.0, 0.0)),
         );
@@ -821,18 +772,18 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
                 let f = fonts[i];
                 let (rr, rresp) = ui.allocate_exact_size(vec2(250.0, 28.0), Sense::click());
                 if rresp.hovered() {
-                    ui.painter().rect_filled(rr.shrink2(vec2(4.0, 1.0)), 6, lk.hover);
+                    ui.painter().rect_filled(rr.shrink2(vec2(4.0, 1.0)), fullapp_kit::chrome::CONTROL_RADIUS, lk.hover);
                 }
                 if i < TOP_FONTS.len() {
                     crate::gfonts::request(f);
                 }
                 let font = match crate::gfonts::family_for_preview(ui.ctx(), f) {
                     Some(name) => egui::FontId::new(13.0, egui::FontFamily::Name(name.into())),
-                    None => icons::ui_font(12.5, 400),
+                    None => kit::body(kit::BODY_SIZE),
                 };
                 ui.painter().text(pos2(rr.min.x + 14.0, rr.center().y), Align2::LEFT_CENTER, f, font, lk.text);
                 if f == current {
-                    icons::lucide(ui.painter(), pos2(rr.max.x - 22.0, rr.center().y), 11.0, "check", lk.text);
+                    icons::lucide(ui.painter(), pos2(rr.max.x - 22.0, rr.center().y), 14.0, "check", lk.text);
                 }
                 if rresp.clicked() {
                     pick = Some(f.to_string());
@@ -842,7 +793,7 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
         });
         if !ql.is_empty() && fonts.is_empty() {
             let (rr, _) = ui.allocate_exact_size(vec2(250.0, 28.0), Sense::hover());
-            ui.painter().text(pos2(rr.min.x + 14.0, rr.center().y), Align2::LEFT_CENTER, "No fonts found", icons::ui_font(11.5, 400), COUNT);
+            ui.painter().text(pos2(rr.min.x + 14.0, rr.center().y), Align2::LEFT_CENTER, "No fonts found", kit::body(kit::BODY_SIZE), lk.label);
         }
     });
     pick

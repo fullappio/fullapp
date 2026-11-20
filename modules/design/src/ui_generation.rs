@@ -7,6 +7,7 @@ use egui::{Context, TextureHandle};
 use fullapp_kit::storage::atomic_write;
 
 use crate::app::App;
+use fullapp_kit::ui as kit;
 
 impl App {
     pub fn generation_ui(&mut self, ctx: &Context) {
@@ -16,35 +17,37 @@ impl App {
         let style = self.ui_style();
         let mut generate = false;
         let mut cancel = false;
-        let modal = egui::Modal::new(egui::Id::new("design_generation")).show(ctx, |ui| {
+        let frame = egui::Frame::window(&style).inner_margin(20);
+        let modal = egui::Modal::new(egui::Id::new("design_generation")).frame(frame).show(ctx, |ui| {
             ui.set_style(style);
             ui.set_width(420.0);
-            ui.heading("Generate an app");
+            ui.spacing_mut().item_spacing.y = 8.0;
+            kit::heading(ui, "Generate an app");
             ui.add(
                 egui::TextEdit::multiline(&mut self.generation_prompt)
                     .desired_width(f32::INFINITY)
                     .desired_rows(3)
                     .hint_text("Describe the app and the screens you want to add…"),
             );
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.generation_desktop, false, "Mobile");
-                ui.selectable_value(&mut self.generation_desktop, true, "Desktop");
-                ui.separator();
-                let enabled = self.ai_enabled();
-                ui.add_enabled_ui(enabled, |ui| {
-                    ui.selectable_value(&mut self.generation_mode, 0, "Explore Styles");
-                    ui.selectable_value(&mut self.generation_mode, 1, "Instant Generation");
-                });
+            // Build's segmented controls: the device, then how to generate
+            let device = kit::segmented(ui, "design_generation_device", &[(None, "Mobile"), (None, "Desktop")], self.generation_desktop as usize);
+            self.generation_desktop = device == 1;
+            let enabled = self.ai_enabled();
+            ui.add_enabled_ui(enabled, |ui| {
+                let mode = self.generation_mode.min(1);
+                let picked = kit::segmented(ui, "design_generation_mode", &[(None, "Explore Styles"), (None, "Instant Generation")], mode);
+                if picked != mode {
+                    self.generation_mode = picked;
+                }
             });
             if self.design().is_some_and(|design| design.frames.is_empty()) {
                 let presets = crate::theme::presets();
-                egui::ComboBox::from_label("Starting theme")
-                    .selected_text(&presets[self.generation_theme].name)
-                    .show_ui(ui, |ui| {
-                        for (index, preset) in presets.iter().enumerate() {
-                            ui.selectable_value(&mut self.generation_theme, index, &preset.name);
-                        }
-                    });
+                kit::field_label(ui, "Starting theme");
+                kit::dropdown(ui, &presets[self.generation_theme].name, |ui| {
+                    for (index, preset) in presets.iter().enumerate() {
+                        ui.selectable_value(&mut self.generation_theme, index, &preset.name);
+                    }
+                });
             }
             ui.horizontal_wrapped(|ui| {
                 let paths = self.generation_attachments.clone();
@@ -56,31 +59,32 @@ impl App {
                         .file_name()
                         .and_then(|name| name.to_str())
                         .unwrap_or("image");
-                    if ui
-                        .small_button("×")
-                        .on_hover_text(format!("Remove {name}"))
-                        .clicked()
-                    {
+                    let x = crate::icons::lucide_char("x");
+                    if kit::icon_button(ui, x, crate::ui_left::glyph_font(14.0), &format!("Remove {name}")).clicked() {
                         self.generation_attachments.retain(|path| path != &relative);
                     }
                 }
             });
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(self.attach_rx.is_none(), egui::Button::new("Attach image…"))
-                    .clicked()
-                {
+                let attach = ui
+                    .add_enabled_ui(self.attach_rx.is_none(), |ui| {
+                        ui.allocate_ui(egui::vec2(140.0, 34.0), |ui| kit::outline_button(ui, None, "Attach image…")).inner
+                    })
+                    .inner;
+                if attach.clicked() {
                     self.choose_attachments();
                 }
                 self.agent_chip(ui);
             });
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
-                cancel = ui.button("Cancel").clicked();
+                let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+                cancel = ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::outline_button(ui, None, "Cancel")).inner.clicked();
                 generate = ui
-                    .add_enabled(
-                        !self.generation_prompt.trim().is_empty(),
-                        egui::Button::new("Generate"),
-                    )
+                    .add_enabled_ui(!self.generation_prompt.trim().is_empty(), |ui| {
+                        ui.allocate_ui(egui::vec2(half, 34.0), |ui| kit::accent_button(ui, None, "Generate")).inner
+                    })
+                    .inner
                     .clicked();
             });
         });
