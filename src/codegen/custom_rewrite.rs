@@ -364,7 +364,7 @@ fn header(src: &str, log: &mut Log) -> String {
     let mut out = String::with_capacity(src.len());
     for line in src.split_inclusive('\n') {
         if line.trim_end() == old {
-            log.add(&format!("`{old}`"), &format!("`{new}`"));
+            log.add(&old, &new);
             out.push_str(&line.replacen(&old, &new, 1));
         } else {
             out.push_str(line);
