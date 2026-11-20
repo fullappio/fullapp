@@ -3,7 +3,7 @@ use super::preview::spawn_renderer;
 use super::{AssetTarget, Event, RenderRequest, Studio};
 use crate::{model::*, render, services, storage};
 use anyhow::Result;
-use eframe::egui::{self, TextureOptions};
+use egui::TextureOptions;
 use std::{
     collections::HashSet,
     thread,
@@ -35,29 +35,18 @@ impl Studio {
                     self.font_catalog_requested = false;
                     self.message(format!("{e:#}"), true)
                 }
-                Ok(Event::Saved(rev, error)) => {
-                    self.save_running = false;
-                    if let Some(error) = error {
-                        self.last_edit = Instant::now();
-                        self.message(error, true);
-                        continue;
-                    }
-                    if rev == self.revision {
-                        self.dirty = false
-                    }
-                }
                 Ok(Event::Imported(assets, target)) => match target {
                     AssetTarget::Screenshots(project_id) => {
                         self.import_queue
-                            .extend(assets.into_iter().map(|a| (project_id.clone(), a)));
+                            .extend(assets.into_iter().map(|asset| (project_id.clone(), asset)));
                         self.process_imports()
                     }
                     AssetTarget::Background(id) => {
                         if let Some(s) = self
-                            .workspace
-                            .projects
+                            .document
+                            .project
+                            .screenshots
                             .iter_mut()
-                            .flat_map(|p| p.screenshots.iter_mut())
                             .find(|s| s.id == id)
                             && let Some(a) = assets.first()
                         {
@@ -68,10 +57,10 @@ impl Studio {
                     }
                     AssetTarget::Graphic(id) => {
                         if let Some(s) = self
-                            .workspace
-                            .projects
+                            .document
+                            .project
+                            .screenshots
                             .iter_mut()
-                            .flat_map(|p| p.screenshots.iter_mut())
                             .find(|s| s.id == id)
                         {
                             for a in assets {
@@ -90,10 +79,10 @@ impl Studio {
                     }
                     AssetTarget::Localized(id, lang) => {
                         if let Some(s) = self
-                            .workspace
-                            .projects
+                            .document
+                            .project
+                            .screenshots
                             .iter_mut()
-                            .flat_map(|p| p.screenshots.iter_mut())
                             .find(|s| s.id == id)
                             && let Some(a) = assets.into_iter().next()
                         {
@@ -102,13 +91,7 @@ impl Studio {
                         }
                     }
                 },
-                Ok(Event::Projects(projects)) => {
-                    self.workspace.projects.extend(projects);
-                    self.workspace.selected = self.workspace.projects.len() - 1;
-                    self.reset_history();
-                    self.changed(false);
-                    self.message("Projects imported", false)
-                }
+                Ok(Event::Projects(projects)) => self.offer_backup(projects),
                 Ok(Event::Done(message)) => self.message(message, false),
                 Ok(Event::Ai(project, rev, patches)) => {
                     self.ai_running = false;
@@ -121,10 +104,8 @@ impl Studio {
                     };
                     if rev != self.revision {
                         self.message("Project changed during generation. AI result was discarded to preserve your edits.",true)
-                    } else if let Some(p) =
-                        self.workspace.projects.iter_mut().find(|p| p.id == project)
-                    {
-                        services::apply_patches(p, patches);
+                    } else if self.project().id == project {
+                        services::apply_patches(&mut self.document.project, patches);
                         self.changed(true);
                         self.message("AI text applied — Undo is available", false)
                     }
@@ -150,10 +131,10 @@ impl Studio {
                 }
                 Ok(Event::Icon(screen, id, src)) => {
                     if let Some(s) = self
-                        .workspace
-                        .projects
+                        .document
+                        .project
+                        .screenshots
                         .iter_mut()
-                        .flat_map(|p| p.screenshots.iter_mut())
                         .find(|s| s.id == screen)
                         && let Some(e) = s.elements.iter_mut().find(|e| e.id == id)
                     {
@@ -170,7 +151,7 @@ impl Studio {
             }
             match preview_result.result {
                 Ok(preview) => {
-                    let project = self.workspace.project();
+                    let project = &self.document.project;
                     if preview.project_id == project.id
                         && preview.language == project.current_language
                         && project.current().map_or("", |s| s.id.as_str()) == preview.screenshot_id
@@ -210,56 +191,76 @@ impl Studio {
     }
     pub(super) fn restart_renderer(&mut self, ctx: &egui::Context) {
         let (tx, rx) = spawn_renderer(ctx.clone());
-        self.preview_tx = tx;
+        self.preview_tx = Some(tx);
         self.preview_rx = rx;
         self.preview_busy = false;
         self.rendered_revision = u64::MAX;
     }
-    pub(super) fn timers(&mut self, ctx: &egui::Context) {
-        if self.rendered_revision != self.revision
-            && !self.preview_busy
-            && self.last_render.elapsed() > Duration::from_millis(130)
-            && self
-                .preview_tx
-                .send(RenderRequest {
-                    revision: self.revision,
-                    project: self.workspace.project().clone(),
-                })
-                .is_ok()
+    pub(super) fn schedule_preview(&mut self, ctx: &egui::Context) {
+        if self.preview_is_ready() || self.preview_busy {
+            return;
+        }
+        let delay = Duration::from_millis(130);
+        if let Some(remaining) = delay.checked_sub(self.last_render.elapsed()) {
+            ctx.request_repaint_after(remaining);
+            return;
+        }
+        if self.preview_tx.is_none() {
+            self.restart_renderer(ctx);
+        }
+        let request = RenderRequest {
+            revision: self.revision,
+            project: self.document.project.clone(),
+        };
+        if let Some(tx) = &self.preview_tx
+            && tx.send(request).is_ok()
         {
             self.preview_busy = true;
             self.last_render = Instant::now();
         }
-        if self.dirty
-            && !self.save_running
-            && !self.save_blocked
-            && self.last_edit.elapsed() > Duration::from_millis(800)
-        {
-            if let Some(handle) = self.save_thread.take() {
-                let _ = handle.join();
+    }
+
+    pub(super) fn autosave(&mut self, ctx: &egui::Context) {
+        if let Some(worker) = &self.save_thread {
+            if !worker.is_finished() {
+                ctx.request_repaint_after(Duration::from_millis(80));
+                return;
             }
-            let w = self.workspace.clone();
-            let rev = self.revision;
-            let tx = self.tx.clone();
-            let ctx = ctx.clone();
-            self.save_running = true;
-            self.jobs += 1;
-            self.save_thread = Some(thread::spawn(move || {
-                let _ = tx.send(Ok(Event::Saved(
-                    rev,
-                    storage::save_workspace(&w)
-                        .err()
-                        .map(|e| format!("Autosave failed: {e:#}")),
-                )));
-                ctx.request_repaint();
-            }));
+            match self.save_thread.take().unwrap().join() {
+                Ok((revision, Ok(()))) => {
+                    if revision == self.revision {
+                        self.dirty = false;
+                    }
+                }
+                Ok((_, Err(error))) => {
+                    self.last_edit = Instant::now();
+                    self.message(format!("Autosave failed: {error:#}"), true);
+                }
+                Err(_) => {
+                    self.last_edit = Instant::now();
+                    self.message("Screens autosave stopped unexpectedly", true);
+                }
+            }
         }
-        if self.dirty
-            || self.preview_busy
-            || self.jobs > 0
-            || self.rendered_revision != self.revision
-        {
-            ctx.request_repaint_after(Duration::from_millis(80))
+        let Some(directory) = &self.directory else {
+            return;
+        };
+        if !self.dirty {
+            return;
         }
+        let delay = Duration::from_millis(800);
+        if let Some(remaining) = delay.checked_sub(self.last_edit.elapsed()) {
+            ctx.request_repaint_after(remaining);
+            return;
+        }
+        let directory = directory.clone();
+        let document = self.document.clone();
+        let revision = self.revision;
+        let ctx = ctx.clone();
+        self.save_thread = Some(thread::spawn(move || {
+            let result = storage::save_document(&directory, &document);
+            ctx.request_repaint();
+            (revision, result)
+        }));
     }
 }

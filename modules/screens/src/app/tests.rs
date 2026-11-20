@@ -1,17 +1,18 @@
 use super::*;
 fn studio() -> (egui::Context, Studio) {
     let ctx = egui::Context::default();
-    let cc = eframe::CreationContext::_new_kittest(ctx.clone());
-    let mut app = Studio::new(&cc);
-    app.workspace = Workspace::default();
+    let mut fonts = egui::FontDefinitions::default();
+    crate::register_fonts(&mut fonts);
+    ctx.set_fonts(fonts);
+    let mut app = Studio::new();
     app.reset_history();
     (ctx, app)
 }
 #[test]
 fn every_inspector_and_dialog_builds_in_a_headless_egui_frame() {
     let (ctx, mut app) = studio();
-    app.workspace.project_mut().add_blank();
-    let s = app.workspace.project_mut().current_mut().unwrap();
+    app.document.project.add_blank();
+    let s = app.document.project.current_mut().unwrap();
     s.elements.push(Element::default());
     s.popouts.push(Popout::default());
     let element = s.elements[0].id.clone();
@@ -20,8 +21,7 @@ fn every_inspector_and_dialog_builds_in_a_headless_egui_frame() {
     app.selected_element = Some(element);
     app.selected_popout = Some(popout);
     for tab in ["Background", "Device", "Text", "Elements", "Popouts"] {
-        app.workspace.settings.tab = tab.into();
-        app.settings_open = true;
+        app.document.tab = tab.into();
         app.languages_open = true;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -30,87 +30,85 @@ fn every_inspector_and_dialog_builds_in_a_headless_egui_frame() {
             )),
             ..Default::default()
         };
-        let output = ctx.run_ui(input, |ui| {
-            let mut commands = vec![];
-            app.left(ui, &mut commands);
-            app.right(ui, &mut commands);
-            app.center(ui, &mut commands);
-            app.dialogs(&ctx, &mut commands);
+        let output = ctx.run(input, |ctx| {
+            let mut shell = Shell::new(false);
+            egui::TopBottomPanel::top("test-host-toolbar").show(ctx, |ui| {
+                ui.horizontal(|ui| app.toolbar(ui, &mut shell));
+            });
+            app.ui(ctx, &mut shell);
+            egui::Modal::new(egui::Id::new("test-host-preferences")).show(ctx, |ui| {
+                ui.set_width(520.);
+                app.preferences(ui, &mut shell);
+            });
         });
         assert!(!output.shapes.is_empty());
-        output.drop_without_applying_deltas();
     }
 }
 #[test]
 fn screenshot_commands_undo_and_redo() {
     let (ctx, mut app) = studio();
     app.run_command(&ctx, Command::Blank);
-    assert_eq!(app.workspace.project().screenshots.len(), 1);
+    assert_eq!(app.project().screenshots.len(), 1);
     app.run_command(&ctx, Command::Undo);
-    assert!(app.workspace.project().screenshots.is_empty());
+    assert!(app.project().screenshots.is_empty());
     app.run_command(&ctx, Command::Redo);
-    assert_eq!(app.workspace.project().screenshots.len(), 1);
-    let source = app.workspace.project_mut().current_mut().unwrap();
+    assert_eq!(app.project().screenshots.len(), 1);
+    let source = app.document.project.current_mut().unwrap();
     source.elements.push(Element::default());
     source.popouts.push(Popout::default());
     let original = source.clone();
     app.run_command(&ctx, Command::DuplicateScreenshot(0));
-    assert_eq!(app.workspace.project().screenshots.len(), 2);
-    let copy = app.workspace.project().current().unwrap();
+    assert_eq!(app.project().screenshots.len(), 2);
+    let copy = app.project().current().unwrap();
     assert_ne!(original.elements[0].id, copy.elements[0].id);
     assert_ne!(original.popouts[0].id, copy.popouts[0].id);
     app.run_command(&ctx, Command::MoveScreenshot(1, 0));
     app.run_command(&ctx, Command::DeleteScreenshot(0));
-    assert_eq!(app.workspace.project().screenshots.len(), 1);
+    assert_eq!(app.project().screenshots.len(), 1);
 }
 #[test]
 fn duplicate_project_rekeys_entities() {
     let (ctx, mut app) = studio();
     app.run_command(&ctx, Command::Blank);
-    let screen = app.workspace.project_mut().current_mut().unwrap();
+    let screen = app.document.project.current_mut().unwrap();
     screen.elements.push(Element::default());
     screen.popouts.push(Popout::default());
-    let original = app.workspace.project().clone();
-    app.project_duplicate_from = Some(original.id.clone());
-    app.project_name = "Copied project".into();
-    app.create_project();
-    assert_eq!(app.workspace.project().name, "Copied project");
-    assert_ne!(original.id, app.workspace.project().id);
-    assert_ne!(
-        original.screenshots[0].id,
-        app.workspace.project().screenshots[0].id
-    );
-    let copy = app.workspace.project().current().unwrap();
+    let original = app.project().clone();
+    let copied = original.duplicate("Copied project");
+    assert_eq!(copied.name, "Copied project");
+    assert_ne!(original.id, copied.id);
+    let copy = copied.current().unwrap();
+    assert_ne!(original.screenshots[0].id, copy.id);
     assert_ne!(original.screenshots[0].elements[0].id, copy.elements[0].id);
     assert_ne!(original.screenshots[0].popouts[0].id, copy.popouts[0].id);
 }
 #[test]
-fn pending_import_returns_to_original_project() {
+fn pending_import_stays_with_its_original_project() {
     let (_, mut app) = studio();
-    let first = app.workspace.project().id.clone();
-    app.workspace.projects.push(Project::default());
-    app.workspace.selected = 1;
-    app.import_queue.push_back((
-        first.clone(),
-        Asset {
-            name: "screen_fr.png".into(),
-            src: "data:image/png;base64,AA==".into(),
-        },
-    ));
+    let original = app.document.project.clone();
+    let asset = Asset {
+        name: "screen_fr.png".into(),
+        src: "data:image/png;base64,AA==".into(),
+    };
+    app.import_backup(Project::default());
+    app.import_queue
+        .push_back((original.id.clone(), asset.clone()));
     app.process_imports();
-    assert!(app.workspace.project().screenshots.is_empty());
-    assert_eq!(app.workspace.projects[0].screenshots.len(), 1);
-    assert_eq!(
-        app.workspace.projects[0].project_languages,
-        vec!["en", "fr"]
-    );
+    assert!(app.project().screenshots.is_empty());
+
+    app.undo_edit();
+    app.import_queue.push_back((original.id, asset));
+    app.process_imports();
+    assert_eq!(app.project().screenshots.len(), 1);
+    assert_eq!(app.project().project_languages, vec!["en", "fr"]);
 }
+
 #[test]
 fn preview_results_ignore_stale_images_and_errors_and_release_deleted_textures() {
     let (ctx, mut app) = studio();
-    app.workspace.project_mut().add_blank();
+    app.document.project.add_blank();
     app.changed(false);
-    let project = app.workspace.project();
+    let project = app.project();
     let project_id = project.id.clone();
     let screenshot_id = project.current().unwrap().id.clone();
     let language = project.current_language.clone();
@@ -159,37 +157,45 @@ fn preview_results_ignore_stale_images_and_errors_and_release_deleted_textures()
 
 #[test]
 fn light_theme_keeps_the_original_palette_when_switching_and_reopening() {
-    let (ctx, mut app) = studio();
-    app.workspace.settings.theme = "light".into();
-    app.apply_theme(&ctx);
-    assert_eq!(ctx.theme(), egui::Theme::Light);
-    assert_eq!(ctx.global_style().visuals.panel_fill, egui::Color32::WHITE);
-    theme::setup(&ctx);
-    assert_eq!(ctx.theme(), egui::Theme::Light);
-    assert_eq!(ctx.global_style().visuals.panel_fill, egui::Color32::WHITE);
-    app.workspace.settings.theme = "dark".into();
-    app.apply_theme(&ctx);
-    assert_eq!(ctx.theme(), egui::Theme::Dark);
-    assert_eq!(
-        ctx.global_style().visuals.panel_fill,
-        egui::Color32::from_rgb(20, 20, 22)
-    );
+    let (ctx, _) = studio();
+    let host_visuals = ctx.style().visuals.clone();
+    for light in [true, true, false] {
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                theme::apply(ui, Shell::new(light).light());
+                assert_eq!(ui.visuals().dark_mode, !light);
+                assert_eq!(
+                    ui.visuals().panel_fill,
+                    if light {
+                        egui::Color32::WHITE
+                    } else {
+                        egui::Color32::from_rgb(20, 20, 22)
+                    }
+                );
+            });
+        });
+        assert_eq!(ctx.style().visuals, host_visuals);
+    }
 }
+
 #[test]
 fn icon_stroke_slider_accepts_quarter_steps() {
-    let ctx = egui::Context::default();
+    let (ctx, _) = studio();
     let mut value = 2.;
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(300., 100.));
-    ctx.run_ui(
+    let _ = ctx.run(
         egui::RawInput {
             screen_rect: Some(screen),
             ..Default::default()
         },
-        |ui| {
-            theme::slider_step(ui, "Stroke Width", &mut value, 0.5, 4., 2., "", 0.25);
+        |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    theme::slider_step(ui, "Stroke Width", &mut value, 0.5, 4., 2., "", 0.25);
+                });
         },
-    )
-    .drop_without_applying_deltas();
+    );
     for pressed in [true, false] {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
@@ -207,10 +213,62 @@ fn icon_stroke_slider_accepts_quarter_steps() {
             ],
             ..Default::default()
         };
-        ctx.run_ui(input, |ui| {
-            theme::slider_step(ui, "Stroke Width", &mut value, 0.5, 4., 2., "", 0.25);
-        })
-        .drop_without_applying_deltas();
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    theme::slider_step(ui, "Stroke Width", &mut value, 0.5, 4., 2., "", 0.25);
+                });
+        });
     }
     assert_eq!(value, 2.25);
+}
+
+#[test]
+fn received_captures_persist_as_distinct_localized_screens_when_not_drawn() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dirs = ProjectDirs::new(tmp.path().join("project.json"));
+    let (ctx, mut app) = studio();
+    app.open(&dirs).unwrap();
+    let image = image::RgbaImage::from_pixel(8, 12, image::Rgba([40, 80, 120, 255]));
+    let png = render::png_bytes(&image).unwrap();
+    let mut shell = Shell::new(false);
+    for language in ["fr", "de"] {
+        app.receive(
+            ModuleMessage::Screenshot(fullapp_kit::Screenshot {
+                name: "Homepage".into(),
+                image_png: png.clone(),
+                size: [8, 12],
+                language: Some(language.into()),
+            }),
+            &mut shell,
+        )
+        .unwrap();
+        assert!(matches!(
+            shell.pop(),
+            Some(Request::Activate(ModuleId::Screen))
+        ));
+    }
+    assert!(app.dirty());
+    app.last_edit = Instant::now() - Duration::from_secs(1);
+    app.tick(&ctx, &mut shell);
+    let (revision, result) = app.save_thread.take().unwrap().join().unwrap();
+    assert_eq!(revision, app.revision);
+    result.unwrap();
+    let mut reopened = Studio::new();
+    reopened.open(&dirs).unwrap();
+    let screens = &reopened.project().screenshots;
+    assert_eq!(screens.len(), 2);
+    assert_ne!(screens[0].id, screens[1].id);
+    assert_eq!(screens[0].name, "Homepage");
+    assert_eq!(screens[1].name, "Homepage 2");
+    assert_eq!(reopened.project().current_language, "de");
+    assert_eq!(reopened.project().current().unwrap().id, screens[1].id);
+    for (screen, language) in screens.iter().zip(["fr", "de"]) {
+        assert_eq!(screen.localized_images.len(), 1);
+        assert_eq!(
+            storage::decode_url(&screen.localized_images[language].src).unwrap(),
+            png
+        );
+    }
 }

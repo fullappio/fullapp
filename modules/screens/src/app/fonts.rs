@@ -7,7 +7,7 @@ use crate::{
     render::{self, text::TextSpec},
     services,
 };
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use std::sync::OnceLock;
 impl Studio {
     pub(super) fn font_dialog(&mut self, ctx: &egui::Context) {
@@ -18,7 +18,6 @@ impl Studio {
         let mut load_catalog = false;
         let mut category = self.font_category.clone();
         let current = self
-            .workspace
             .project()
             .current()
             .map(|s| match &self.font_target {
@@ -31,10 +30,11 @@ impl Studio {
                     .map_or(String::new(), |e| e.font.clone()),
             })
             .unwrap_or_default();
-        let area = egui::Area::new(egui::Id::unique("font-picker-dropdown"))
+        let area = egui::Area::new(egui::Id::new("fullapp-screens-font-picker"))
             .order(egui::Order::Foreground)
             .fixed_pos(Pos2::new(anchor.left(), anchor.bottom() + 4.))
             .show(ctx, |ui| {
+                theme::apply(ui, self.light);
                 let p = Palette::get(ui);
                 egui::Frame::NONE
                     .fill(p.panel)
@@ -72,19 +72,20 @@ impl Studio {
                             search_rect.min + Vec2::new(36., 10.),
                             search_rect.max - Vec2::new(12., 11.),
                         );
+                        ui.painter().rect(
+                            input,
+                            8.,
+                            p.panel,
+                            Stroke::new(1., p.border),
+                            egui::StrokeKind::Inside,
+                        );
                         let search_response = ui.put(
                             input,
                             egui::TextEdit::singleline(&mut self.font_search)
                                 .hint_text("Search fonts...")
-                                .font(FontId::proportional(14.))
+                                .font(theme::sans(14.))
                                 .margin(Vec2::new(12., 10.))
-                                .frame(
-                                    egui::Frame::NONE
-                                        .fill(p.panel)
-                                        .stroke(Stroke::new(1., p.border))
-                                        .inner_margin(egui::Margin::symmetric(11, 9))
-                                        .corner_radius(8),
-                                ),
+                                .frame(false),
                         );
                         if self.picker_focus {
                             search_response.request_focus();
@@ -340,7 +341,7 @@ impl Studio {
 
 impl Studio {
     pub(super) fn apply_font(&mut self, family: &str) {
-        if let Some(s) = self.workspace.project_mut().current_mut() {
+        if let Some(s) = self.document.project.current_mut() {
             match &self.font_target {
                 FontTarget::Headline => s.text.headline_font = family.into(),
                 FontTarget::Subheadline => s.text.subheadline_font = family.into(),

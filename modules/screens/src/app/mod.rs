@@ -11,9 +11,9 @@ mod preview;
 mod theme;
 use crate::{model::*, render, services, storage};
 use anyhow::Result;
-use commands::{Command, ProjectDialog};
-use eframe::egui::{self, ColorImage, TextureHandle};
-use preview::spawn_renderer;
+use commands::Command;
+use egui::{ColorImage, TextureHandle};
+use fullapp_kit::{Module, ModuleId, ModuleMessage, ModuleResult, ProjectDirs, Request, Shell};
 use std::{
     collections::{HashMap, VecDeque},
     path::PathBuf,
@@ -21,6 +21,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+pub(crate) use theme::register_fonts;
 
 #[derive(Clone)]
 enum FontTarget {
@@ -45,7 +46,6 @@ enum Event {
     Font(String),
     Icon(String, String, String),
     PickerIcons(Vec<(String, String)>),
-    Saved(u64, Option<String>),
 }
 struct RenderRequest {
     revision: u64,
@@ -66,7 +66,6 @@ struct PreviewResult {
 struct PendingImport {
     asset: Asset,
     target: String,
-    project_id: String,
     lang: String,
 }
 
@@ -76,11 +75,14 @@ enum CanvasDrag {
     Rotate,
     Move,
 }
-pub struct Studio {
-    workspace: Workspace,
+pub(super) struct Studio {
+    document: storage::Document,
+    settings: Settings,
+    directory: Option<PathBuf>,
+    light: bool,
     tx: Sender<Result<Event>>,
     rx: Receiver<Result<Event>>,
-    preview_tx: Sender<RenderRequest>,
+    preview_tx: Option<Sender<RenderRequest>>,
     preview_rx: Receiver<PreviewResult>,
     preview_busy: bool,
     rendered_revision: u64,
@@ -90,18 +92,14 @@ pub struct Studio {
     dirty: bool,
     last_edit: Instant,
     last_render: Instant,
-    save_running: bool,
-    save_thread: Option<thread::JoinHandle<()>>,
-    save_blocked: bool,
+    save_thread: Option<thread::JoinHandle<(u64, Result<()>)>>,
     status: String,
     error: bool,
     jobs: usize,
     export_progress: std::sync::Arc<std::sync::atomic::AtomicU32>,
-    settings_open: bool,
-    backdrop_pending: bool,
-    backdrop_ready: bool,
-    capture_backdrop: bool,
     settings_draft: Option<Settings>,
+    settings_frame: Option<u64>,
+    settings_error: Option<String>,
     show_api_key: bool,
     about_open: bool,
     languages_open: bool,
@@ -109,13 +107,10 @@ pub struct Studio {
     export_choice_open: bool,
     apply_style_open: bool,
     translation_draft: Option<modals::TranslationDraft>,
-    project_duplicate_from: Option<String>,
-    project_dialog: Option<ProjectDialog>,
-    delete_project: bool,
-    project_name: String,
     selected_element: Option<String>,
     selected_popout: Option<String>,
     import_queue: VecDeque<(String, Asset)>,
+    backup_projects: Vec<Project>,
     pending_import: Option<PendingImport>,
     transfer_target: Option<usize>,
     canvas_drag: Option<CanvasDrag>,
@@ -152,47 +147,24 @@ fn image_data(image: &image::RgbaImage) -> ColorImage {
     )
 }
 impl Studio {
-    pub fn visual_is_ready(&self) -> bool {
-        self.preview_is_ready() && self.jobs == 0 && (!self.backdrop_pending || self.backdrop_ready)
-    }
-    /// True once the current revision has reached the native preview.
     fn preview_is_ready(&self) -> bool {
         self.rendered_revision == self.revision && !self.preview_busy
     }
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let ctx = cc.egui_ctx.clone();
-        let loaded = storage::load_workspace();
-        let (workspace, status, error, save_blocked) = match loaded {
-            Ok(w) => (
-                w,
-                "Ready — import screenshots or create a blank screen".into(),
-                false,
-                false,
-            ),
-            Err(e) => (
-                Workspace::default(),
-                format!("{e:#}. Autosave is disabled to preserve the original workspace."),
-                true,
-                true,
-            ),
-        };
-        match workspace.settings.theme.as_str() {
-            "light" => ctx.set_theme(egui::Theme::Light),
-            "system" => ctx.set_theme(egui::ThemePreference::System),
-            _ => ctx.set_theme(egui::Theme::Dark),
-        }
-        theme::setup(&ctx);
+    pub(super) fn new() -> Self {
+        let document = storage::Document::default();
+        let checkpoint = document.project.clone();
         let (tx, rx) = mpsc::channel();
-        let (preview_tx, preview_rx) = spawn_renderer(ctx.clone());
         let local_fonts = render::text::Typography::default().families();
-        let checkpoint = workspace.project().clone();
         let now = Instant::now();
         Self {
-            workspace,
+            document,
+            settings: storage::load_settings().unwrap_or_default(),
+            directory: None,
+            light: false,
             tx,
             rx,
-            preview_tx,
-            preview_rx,
+            preview_tx: None,
+            preview_rx: mpsc::channel().1,
             preview_busy: false,
             rendered_revision: u64::MAX,
             textures: HashMap::new(),
@@ -201,18 +173,14 @@ impl Studio {
             dirty: false,
             last_edit: now,
             last_render: now - Duration::from_secs(2),
-            save_running: false,
             save_thread: None,
-            save_blocked,
-            status,
-            error,
+            status: String::new(),
+            error: false,
             jobs: 0,
             export_progress: Default::default(),
-            settings_open: false,
-            backdrop_pending: false,
-            backdrop_ready: false,
-            capture_backdrop: cc.gl.is_some(),
             settings_draft: None,
+            settings_frame: None,
+            settings_error: None,
             show_api_key: false,
             about_open: false,
             languages_open: false,
@@ -220,13 +188,10 @@ impl Studio {
             export_choice_open: false,
             apply_style_open: false,
             translation_draft: None,
-            project_duplicate_from: None,
-            project_dialog: None,
-            delete_project: false,
-            project_name: String::new(),
             selected_element: None,
             selected_popout: None,
             import_queue: VecDeque::new(),
+            backup_projects: Vec::new(),
             pending_import: None,
             transfer_target: None,
             canvas_drag: None,
@@ -257,6 +222,10 @@ impl Studio {
             ai_running: false,
         }
     }
+    fn project(&self) -> &Project {
+        &self.document.project
+    }
+
     fn message(&mut self, message: impl Into<String>, error: bool) {
         self.status = message.into();
         self.error = error
@@ -267,19 +236,51 @@ fn snap(v: &mut f32) {
         *v = 50.
     }
 }
-impl eframe::App for Studio {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        self.events(&ctx);
+impl Module for Studio {
+    fn open(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        if let Some(document) =
+            storage::load_document(&dirs.screens).map_err(|e| format!("{e:#}"))?
+        {
+            self.document = document;
+        }
+        self.directory = Some(dirs.screens.clone());
+        self.reset_history();
+        Ok(())
+    }
+
+    fn toolbar(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
+        self.light = shell.light();
+        let mut commands = vec![];
+        ui.scope(|ui| {
+            theme::apply(ui, self.light);
+            ui.spacing_mut().item_spacing.x = 4.;
+            self.tools(ui, shell, &mut commands);
+        });
+        for command in commands {
+            self.run_command(ui.ctx(), command);
+        }
+    }
+
+    fn preferences(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
+        ui.scope(|ui| {
+            theme::apply(ui, shell.light());
+            self.settings_form(ui);
+        });
+    }
+
+    fn tick(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
+        self.events(ctx);
+        self.autosave(ctx);
+    }
+
+    fn ui(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        self.light = shell.light();
         let mut commands = vec![];
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
-        let paths: Vec<PathBuf> = dropped
-            .into_iter()
-            .map(|f| f.path().to_path_buf())
-            .collect();
+        let paths: Vec<PathBuf> = dropped.into_iter().filter_map(|f| f.path).collect();
         if !paths.is_empty() {
-            let project_id = self.workspace.project().id.clone();
-            self.job(&ctx, "Importing dropped images…", move || {
+            let project_id = self.project().id.clone();
+            self.job(ctx, "Importing dropped images…", move || {
                 let assets = paths
                     .iter()
                     .map(|p| storage::read_asset(p))
@@ -290,7 +291,7 @@ impl eframe::App for Studio {
                 ))
             });
         }
-        if !ctx.egui_wants_keyboard_input() {
+        if !ctx.wants_keyboard_input() {
             ctx.input(|i| {
                 if i.modifiers.command && i.key_pressed(egui::Key::Z) {
                     commands.push(if i.modifiers.shift {
@@ -303,38 +304,70 @@ impl eframe::App for Studio {
                     commands.push(Command::Import)
                 }
                 if i.modifiers.command && i.key_pressed(egui::Key::S) {
-                    commands.push(Command::ExportBackup)
+                    shell.request(Request::Save);
                 }
                 if i.key_pressed(egui::Key::ArrowRight)
-                    && self.workspace.project().selected_index + 1
-                        < self.workspace.project().screenshots.len()
+                    && self.project().selected_index + 1 < self.project().screenshots.len()
                 {
-                    commands.push(Command::Select(self.workspace.project().selected_index + 1))
+                    commands.push(Command::Select(self.project().selected_index + 1))
                 }
-                if i.key_pressed(egui::Key::ArrowLeft)
-                    && self.workspace.project().selected_index > 0
-                {
-                    commands.push(Command::Select(self.workspace.project().selected_index - 1))
+                if i.key_pressed(egui::Key::ArrowLeft) && self.project().selected_index > 0 {
+                    commands.push(Command::Select(self.project().selected_index - 1))
                 }
             });
         }
-        self.left(ui, &mut commands);
-        self.right(ui, &mut commands);
-        self.center(ui, &mut commands);
-        self.dialogs(&ctx, &mut commands);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| {
+                theme::apply(ui, self.light);
+                self.left(ui, &mut commands);
+                self.right(ui, &mut commands);
+                self.center(ui, &mut commands);
+            });
+        self.dialogs(ctx, &mut commands);
         for c in commands {
-            self.run_command(&ctx, c)
+            self.run_command(ctx, c)
         }
-        self.timers(&ctx);
+        self.schedule_preview(ctx);
     }
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        if let Some(handle) = self.save_thread.take() {
-            let _ = handle.join();
+
+    fn undo(&mut self) {
+        self.undo_edit();
+    }
+
+    fn redo(&mut self) {
+        self.redo_edit();
+    }
+
+    fn dirty(&self) -> bool {
+        self.dirty
+    }
+
+    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        if let Some(worker) = self.save_thread.take() {
+            let _ = worker.join();
         }
-        if !self.save_blocked
-            && let Err(e) = storage::save_workspace(&self.workspace)
-        {
-            eprintln!("Could not save workspace: {e:#}")
+        storage::save_document(&dirs.screens, &self.document).map_err(|e| format!("{e:#}"))?;
+        self.directory = Some(dirs.screens.clone());
+        self.dirty = false;
+        Ok(())
+    }
+
+    fn receive(&mut self, message: ModuleMessage, shell: &mut Shell) -> ModuleResult {
+        match message {
+            ModuleMessage::Screenshot(capture) => {
+                self.add_capture(capture).map_err(|e| format!("{e:#}"))?;
+                shell.request(Request::Activate(ModuleId::Screen));
+                Ok(())
+            }
+            ModuleMessage::OpenFile(path) => {
+                let projects = storage::import_projects(&path).map_err(|e| format!("{e:#}"))?;
+                self.offer_backup(projects);
+                shell.request(Request::Activate(ModuleId::Screen));
+                Ok(())
+            }
+            #[allow(unreachable_patterns)]
+            _ => Err("Screens cannot receive that item.".into()),
         }
     }
 }

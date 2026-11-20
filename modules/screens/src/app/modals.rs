@@ -1,12 +1,11 @@
 //! Dialogs transcribed from upstream index.html and styles.css.
 use super::{
-    Command, Event, FontTarget, ProjectDialog, Studio, image_data,
+    Command, Event, FontTarget, Studio,
     theme::{self, Palette},
 };
-use crate::{model::*, services};
-use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use eframe::egui::{TextureHandle, TextureOptions};
-use std::{collections::BTreeMap, sync::OnceLock, time::Duration};
+use crate::{model::*, services, storage};
+use egui::{Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use std::{collections::BTreeMap, sync::OnceLock};
 
 pub(super) struct TranslationDraft {
     screen_id: String,
@@ -35,19 +34,14 @@ fn providers() -> &'static BTreeMap<String, Provider> {
 }
 fn modal<T>(
     ctx: &egui::Context,
+    light: bool,
     id: &str,
     width: f32,
     f: impl FnOnce(&mut Ui) -> T,
 ) -> egui::ModalResponse<T> {
-    let p = Palette::for_dark(ctx.theme() == egui::Theme::Dark);
-    let response = egui::Modal::new(egui::Id::unique(id))
-        .backdrop_color(Color32::from_black_alpha(
-            if ctx.theme() == egui::Theme::Dark {
-                179
-            } else {
-                102
-            },
-        ))
+    let p = Palette::for_dark(!light);
+    let response = egui::Modal::new(egui::Id::new(("fullapp-screens", id)))
+        .backdrop_color(Color32::from_black_alpha(if light { 102 } else { 179 }))
         .frame(
             egui::Frame::NONE
                 .fill(p.panel)
@@ -56,6 +50,7 @@ fn modal<T>(
                 .inner_margin(32),
         )
         .show(ctx, |ui| {
+            theme::apply(ui, light);
             ui.set_width(width - 66.);
             f(ui)
         });
@@ -63,12 +58,8 @@ fn modal<T>(
     response
 }
 fn paragraph(ui: &mut Ui, value: &str, size: f32, color: Color32, centered: bool) {
-    let mut job = egui::text::LayoutJob::simple(
-        value.into(),
-        FontId::proportional(size),
-        color,
-        ui.available_width(),
-    );
+    let mut job =
+        egui::text::LayoutJob::simple(value.into(), theme::sans(size), color, ui.available_width());
     job.halign = if centered {
         egui::Align::Center
     } else {
@@ -186,6 +177,7 @@ fn select_menu(ui: &mut Ui, id: &str, label: &str, height: f32, f: impl FnOnce(&
         ui.visuals_mut().widgets.inactive.bg_fill = p.canvas;
         ui.visuals_mut().widgets.inactive.weak_bg_fill = p.canvas;
         egui::ComboBox::from_id_salt(id)
+            .popup_style(theme::popup_style(ui))
             .width(width)
             .selected_text(egui::RichText::new(label).size(14.))
             .icon(|ui, rect, visuals, _| {
@@ -209,7 +201,7 @@ fn language_select(ui: &mut Ui, id: &str, value: &mut String, languages: &[Strin
 }
 impl Studio {
     pub(super) fn open_translation(&mut self, target: FontTarget) {
-        if let Some(s) = self.workspace.project().current() {
+        if let Some(s) = self.project().current() {
             let texts = match &target {
                 FontTarget::Headline => s.text.headlines.clone(),
                 FontTarget::Subheadline => s.text.subheadlines.clone(),
@@ -224,8 +216,8 @@ impl Studio {
                 screen_id: s.id.clone(),
                 target,
                 source: self
-                    .workspace
-                    .project()
+                    .document
+                    .project
                     .project_languages
                     .first()
                     .cloned()
@@ -234,17 +226,12 @@ impl Studio {
             });
         }
     }
-    pub(super) fn show_dialogs(&mut self, ctx: &egui::Context, commands: &mut Vec<Command>) {
-        if self.settings_open {
-            self.settings_modal(ctx);
-        } else {
-            self.settings_draft = None;
-        }
-        if self.project_dialog.is_some() {
-            self.project_modal(ctx);
+    pub(super) fn dialogs(&mut self, ctx: &egui::Context, commands: &mut Vec<Command>) {
+        if !self.backup_projects.is_empty() {
+            self.backup_dialog(ctx);
         }
         if self.about_open {
-            let response = modal(ctx, "about-modal", 400., |ui| {
+            let response = modal(ctx, self.light, "about-modal", 400., |ui| {
                 let p = Palette::get(ui);
                 title(
                     ui,
@@ -287,40 +274,8 @@ impl Studio {
                 self.about_open = false;
             }
         }
-        if self.delete_project {
-            let response = modal(ctx, "delete-project-modal", 400., |ui| {
-                let p = Palette::get(ui);
-                title(
-                    ui,
-                    "Delete Project?",
-                    "delete-project-modal-icon",
-                    Color32::from_rgb(255, 69, 58),
-                );
-                paragraph(
-                    ui,
-                    &format!(
-                        "Are you sure you want to delete “{}”? This cannot be undone.",
-                        self.workspace.project().name
-                    ),
-                    14.,
-                    p.muted,
-                    true,
-                );
-                ui.add_space(24.);
-                buttons(ui, "Delete", Color32::from_rgb(255, 69, 58))
-            });
-            if response.inner.1 {
-                self.workspace.projects.remove(self.workspace.selected);
-                self.workspace.normalize();
-                self.reset_history();
-                self.changed(false);
-            }
-            if response.inner.0 || response.inner.1 || response.should_close() {
-                self.delete_project = false;
-            }
-        }
         if self.apply_style_open {
-            let response = modal(ctx, "apply-style-modal", 400., |ui| {
+            let response = modal(ctx, self.light, "apply-style-modal", 400., |ui| {
                 let p = Palette::get(ui);
                 title(
                     ui,
@@ -352,7 +307,7 @@ impl Studio {
             self.screenshot_translations_modal(ctx, commands);
         }
         if self.export_choice_open {
-            let response = modal(ctx, "export-language-modal", 400., |ui| {
+            let response = modal(ctx, self.light, "export-language-modal", 400., |ui| {
                 let p = Palette::get(ui);
                 title(ui, "Export Screenshots", "export-project-btn", p.accent);
                 paragraph(
@@ -368,7 +323,7 @@ impl Studio {
                     (
                         false,
                         "Current Language Only",
-                        language_name(&self.workspace.project().current_language),
+                        language_name(&self.project().current_language),
                     ),
                     (true, "All Languages", "Separate folder per language"),
                 ] {
@@ -418,7 +373,7 @@ impl Studio {
             self.ai_modal(ctx, titles);
         }
         if let Some(pending) = self.pending_import.clone() {
-            let response = modal(ctx, "duplicate-screenshot-modal", 500., |ui| {
+            let response = modal(ctx, self.light, "duplicate-screenshot-modal", 500., |ui| {
                 let p = Palette::get(ui);
                 title(
                     ui,
@@ -453,17 +408,17 @@ impl Studio {
                 match choice {
                     0 => {
                         if let Some(s) = self
-                            .workspace
-                            .projects
+                            .document
+                            .project
+                            .screenshots
                             .iter_mut()
-                            .find(|p| p.id == pending.project_id)
-                            .and_then(|p| p.screenshots.iter_mut().find(|s| s.id == pending.target))
+                            .find(|s| s.id == pending.target)
                         {
                             s.localized_images.insert(pending.lang, pending.asset);
                             self.changed(true);
                         }
                     }
-                    1 => self.add_asset(&pending.project_id, pending.asset, pending.lang),
+                    1 => self.add_asset(pending.asset, pending.lang),
                     _ => {}
                 }
                 self.process_imports();
@@ -474,7 +429,7 @@ impl Studio {
         }
         if self.error {
             let message = self.status.clone();
-            let response = modal(ctx, "message-modal", 400., |ui| {
+            let response = modal(ctx, self.light, "message-modal", 400., |ui| {
                 let p = Palette::get(ui);
                 paragraph(ui, &message, 14., p.text, true);
                 ui.add_space(24.);
@@ -485,7 +440,7 @@ impl Studio {
             }
         }
         if self.jobs > 0 && (self.status.starts_with("Exporting") || self.ai_running) {
-            modal(ctx, "progress-modal", 400., |ui| {
+            modal(ctx, self.light, "progress-modal", 400., |ui| {
                 let p = Palette::get(ui);
                 paragraph(ui, &self.status, 16., p.text, true);
                 ui.add_space(20.);
@@ -501,275 +456,238 @@ impl Studio {
             });
         }
     }
-    fn settings_modal(&mut self, ctx: &egui::Context) {
+    pub(super) fn settings_form(&mut self, ui: &mut Ui) {
+        let frame = ui.ctx().cumulative_frame_nr();
+        if self
+            .settings_frame
+            .is_none_or(|last| frame.saturating_sub(last) > 1)
+        {
+            self.reset_settings_form();
+        }
+        self.settings_frame = Some(frame);
         let providers = providers();
         let s = self
             .settings_draft
-            .get_or_insert_with(|| self.workspace.settings.clone());
-        let response = modal(ctx, "settings-modal", 480., |ui| {
-            let p = Palette::get(ui);
-            let mut close = header(ui, "Settings");
-            section(ui, |ui| {
-                section_title(ui, "AI Translation Provider", "provider-icon");
-                paragraph(
-                    ui,
-                    "Choose which AI provider to use for translations. API keys are stored locally on your device.",
-                    13.,
-                    p.muted,
-                    false,
-                );
-                ui.add_space(16.);
-                let width = (ui.available_width() - 8.) / 2.;
-                let mut selected = None;
-                for (index, row) in [vec!["anthropic", "openai"], vec!["google"]]
-                    .into_iter()
-                    .enumerate()
-                {
-                    ui.horizontal(|ui| {
-                        for key in row {
-                            let (r, res) = ui.allocate_exact_size(
-                                Vec2::new(
-                                    if key == "google" {
-                                        width * 2. + 8.
-                                    } else {
-                                        width
-                                    },
-                                    38.,
-                                ),
-                                Sense::click(),
-                            );
-                            ui.painter().rect(
-                                r,
-                                8.,
-                                p.canvas,
-                                Stroke::new(1., if res.hovered() { p.accent } else { p.border }),
-                                StrokeKind::Inside,
-                            );
-                            let center = r.left_center() + Vec2::new(22., 0.);
-                            let active = s.provider == key;
-                            ui.painter().circle_filled(
-                                center,
-                                8.,
-                                if active { p.accent } else { p.text },
-                            );
-                            if active {
-                                ui.painter().circle_filled(center, 5., Color32::WHITE);
-                                ui.painter().circle_filled(center, 3., p.accent);
-                            }
-                            theme::text(
-                                ui,
-                                center + Vec2::new(16., 0.),
-                                Align2::LEFT_CENTER,
-                                &providers[key].name,
-                                13.,
-                                if active { p.accent } else { p.text },
-                            );
-                            if res.clicked() {
-                                selected = Some(key);
-                            }
-                        }
-                    });
-                    if index == 0 {
-                        ui.add_space(8.);
-                    }
-                }
-                if let Some(key) = selected {
-                    s.select_provider(key, &providers[key].default_model);
-                }
-            });
-            let (label, placeholder, site, url) = match s.provider.as_str() {
-                "openai" => (
-                    "OpenAI API Key",
-                    "sk-...",
-                    "OpenAI Platform",
-                    "https://platform.openai.com/api-keys",
-                ),
-                "google" => (
-                    "Google AI API Key",
-                    "AIza...",
-                    "Google AI Studio",
-                    "https://aistudio.google.com/app/apikey",
-                ),
-                _ => (
-                    "Claude API Key",
-                    "sk-ant-api03-...",
-                    "Anthropic Console",
-                    "https://console.anthropic.com/settings/keys",
-                ),
-            };
-            section(ui, |ui| {
-                section_title(ui, label, "api-key-icon");
-                ui.horizontal(|ui| {
-                    let width = ui.available_width() - 52.;
-                    ui.add_sized(
-                        Vec2::new(width, 44.),
-                        egui::TextEdit::singleline(&mut s.api_key)
-                            .password(!self.show_api_key)
-                            .hint_text(placeholder)
-                            .font(FontId::monospace(14.))
-                            .margin(Vec2::new(14., 12.))
-                            .background_color(p.canvas),
-                    );
-                    if theme::icon_button(
-                        ui,
-                        "class:settings-show-key",
-                        "Show/hide key",
-                        Vec2::splat(44.),
-                        true,
-                    )
-                    .clicked()
-                    {
-                        self.show_api_key = !self.show_api_key;
-                    }
-                });
-                ui.add_space(38.);
-                let (label, _) =
-                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 14.), Sense::hover());
-                theme::text(
-                    ui,
-                    label.left_top(),
-                    Align2::LEFT_TOP,
-                    "Model",
-                    12.,
-                    p.muted,
-                );
-                ui.add_space(6.);
-                let provider = &providers[&s.provider];
-                let selected = provider
-                    .models
-                    .iter()
-                    .find(|m| m.id == s.model)
-                    .map_or(s.model.as_str(), |m| m.name.as_str())
-                    .to_owned();
-                select_menu(ui, "settings-model", &selected, 38., |ui| {
-                    for model in &provider.models {
-                        if ui
-                            .selectable_value(&mut s.model, model.id.clone(), &model.name)
-                            .clicked()
-                        {
-                            ui.close();
-                        }
-                    }
-                });
-                ui.add_space(12.);
-                ui.add(
-                    egui::Hyperlink::from_label_and_url(
-                        egui::RichText::new(format!("↗  Get your API key from {site}"))
-                            .size(13.)
-                            .color(p.accent),
-                        url,
-                    )
-                    .open_in_new_tab(true),
-                );
-            });
-            let width = ui.available_width();
-            ui.horizontal(|ui| {
-                let (r, _) =
-                    ui.allocate_exact_size(Vec2::new(width - 200. - 12., 38.), Sense::hover());
-                theme::text(
-                    ui,
-                    r.left_center(),
-                    Align2::LEFT_CENTER,
-                    "Appearance",
-                    13.,
-                    p.muted,
-                );
-                ui.scope(|ui| {
-                    ui.set_width(200.);
-                    theme::segmented(
-                        ui,
-                        &mut s.theme,
-                        &[("system", "Auto"), ("light", "Light"), ("dark", "Dark")],
-                    );
-                });
-            });
-            ui.add_space(20.);
-            let (cancel, save) = buttons(ui, "Save Settings", Color32::from_rgb(255, 69, 58));
-            close |= cancel;
-            (close, save)
-        });
-        if response.inner.1 {
-            self.workspace.settings = self.settings_draft.take().unwrap();
-            self.apply_theme(ctx);
-            self.changed(false);
+            .get_or_insert_with(|| self.settings.clone());
+        if !providers.contains_key(&s.provider) {
+            s.select_provider("anthropic", &providers["anthropic"].default_model);
         }
-        if response.inner.0 || response.inner.1 || response.should_close() {
-            self.settings_open = false;
-            self.settings_draft = None;
-            self.show_api_key = false;
+        let p = Palette::get(ui);
+        section(ui, |ui| {
+            section_title(ui, "AI Translation Provider", "provider-icon");
+            paragraph(
+                ui,
+                "Choose which AI provider to use for translations. API keys are stored locally on your device.",
+                13.,
+                p.muted,
+                false,
+            );
+            ui.add_space(16.);
+            let width = (ui.available_width() - 8.) / 2.;
+            let mut selected = None;
+            for (index, row) in [vec!["anthropic", "openai"], vec!["google"]]
+                .into_iter()
+                .enumerate()
+            {
+                ui.horizontal(|ui| {
+                    for key in row {
+                        let (r, res) = ui.allocate_exact_size(
+                            Vec2::new(
+                                if key == "google" {
+                                    width * 2. + 8.
+                                } else {
+                                    width
+                                },
+                                38.,
+                            ),
+                            Sense::click(),
+                        );
+                        ui.painter().rect(
+                            r,
+                            8.,
+                            p.canvas,
+                            Stroke::new(1., if res.hovered() { p.accent } else { p.border }),
+                            StrokeKind::Inside,
+                        );
+                        let center = r.left_center() + Vec2::new(22., 0.);
+                        let active = s.provider == key;
+                        ui.painter().circle_filled(
+                            center,
+                            8.,
+                            if active { p.accent } else { p.text },
+                        );
+                        if active {
+                            ui.painter().circle_filled(center, 5., Color32::WHITE);
+                            ui.painter().circle_filled(center, 3., p.accent);
+                        }
+                        theme::text(
+                            ui,
+                            center + Vec2::new(16., 0.),
+                            Align2::LEFT_CENTER,
+                            &providers[key].name,
+                            13.,
+                            if active { p.accent } else { p.text },
+                        );
+                        if res.clicked() {
+                            selected = Some(key);
+                        }
+                    }
+                });
+                if index == 0 {
+                    ui.add_space(8.);
+                }
+            }
+            if let Some(key) = selected {
+                s.select_provider(key, &providers[key].default_model);
+            }
+        });
+        let (label, placeholder, site, url) = match s.provider.as_str() {
+            "openai" => (
+                "OpenAI API Key",
+                "sk-...",
+                "OpenAI Platform",
+                "https://platform.openai.com/api-keys",
+            ),
+            "google" => (
+                "Google AI API Key",
+                "AIza...",
+                "Google AI Studio",
+                "https://aistudio.google.com/app/apikey",
+            ),
+            _ => (
+                "Claude API Key",
+                "sk-ant-api03-...",
+                "Anthropic Console",
+                "https://console.anthropic.com/settings/keys",
+            ),
+        };
+        section(ui, |ui| {
+            section_title(ui, label, "api-key-icon");
+            ui.horizontal(|ui| {
+                let width = ui.available_width() - 52.;
+                ui.add_sized(
+                    Vec2::new(width, 44.),
+                    egui::TextEdit::singleline(&mut s.api_key)
+                        .password(!self.show_api_key)
+                        .hint_text(placeholder)
+                        .font(theme::mono(14.))
+                        .margin(Vec2::new(14., 12.))
+                        .background_color(p.canvas),
+                );
+                if theme::icon_button(
+                    ui,
+                    "class:settings-show-key",
+                    "Show/hide key",
+                    Vec2::splat(44.),
+                    true,
+                )
+                .clicked()
+                {
+                    self.show_api_key = !self.show_api_key;
+                }
+            });
+            ui.add_space(38.);
+            let (label, _) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 14.), Sense::hover());
+            theme::text(
+                ui,
+                label.left_top(),
+                Align2::LEFT_TOP,
+                "Model",
+                12.,
+                p.muted,
+            );
+            ui.add_space(6.);
+            let provider = &providers[&s.provider];
+            let selected = provider
+                .models
+                .iter()
+                .find(|m| m.id == s.model)
+                .map_or(s.model.as_str(), |m| m.name.as_str())
+                .to_owned();
+            select_menu(ui, "settings-model", &selected, 38., |ui| {
+                for model in &provider.models {
+                    if ui
+                        .selectable_value(&mut s.model, model.id.clone(), &model.name)
+                        .clicked()
+                    {
+                        ui.close();
+                    }
+                }
+            });
+            ui.add_space(12.);
+            ui.add(
+                egui::Hyperlink::from_label_and_url(
+                    egui::RichText::new(format!("↗  Get your API key from {site}"))
+                        .size(13.)
+                        .color(p.accent),
+                    url,
+                )
+                .open_in_new_tab(true),
+            );
+        });
+        ui.add_space(20.);
+        if let Some(message) = &self.settings_error {
+            ui.colored_label(ui.visuals().error_fg_color, message);
+        }
+        let (cancel, save) = buttons(ui, "Save Settings", p.accent);
+        if save {
+            match storage::save_settings(s) {
+                Ok(()) => {
+                    self.settings = s.clone();
+                    self.reset_settings_form();
+                }
+                Err(error) => {
+                    self.settings_error = Some(format!("Saving Screens settings: {error:#}"))
+                }
+            }
+        } else if cancel {
+            self.reset_settings_form();
         }
     }
-    fn project_modal(&mut self, ctx: &egui::Context) {
-        let Some(mode) = self.project_dialog else {
-            return;
-        };
-        let new = mode == ProjectDialog::New;
-        let projects: Vec<_> = self
-            .workspace
-            .projects
-            .iter()
-            .map(|p| (p.id.clone(), p.name.clone()))
-            .collect();
-        let response = modal(ctx, "project-modal", 400., |ui| {
-            let p = Palette::get(ui);
-            title(
-                ui,
-                if new { "New Project" } else { "Rename Project" },
-                "project-modal-icon",
-                p.accent,
-            );
-            ui.add_space(12.);
-            theme::label(ui, "Project Name");
-            ui.add_sized(
-                Vec2::new(ui.available_width(), 40.),
-                egui::TextEdit::singleline(&mut self.project_name)
-                    .hint_text("My App Screenshots")
-                    .margin(Vec2::new(12., 10.)),
-            );
-            ui.add_space(20.);
-            if new {
-                theme::label(ui, "Duplicate from");
-                let label = self
-                    .project_duplicate_from
-                    .as_ref()
-                    .and_then(|id| projects.iter().find(|p| &p.0 == id))
-                    .map_or("None (empty project)", |p| p.1.as_str());
-                select_menu(ui, "duplicate-from", label, 38., |ui| {
-                    ui.selectable_value(
-                        &mut self.project_duplicate_from,
-                        None,
-                        "None (empty project)",
-                    );
-                    for (id, name) in &projects {
-                        ui.selectable_value(
-                            &mut self.project_duplicate_from,
-                            Some(id.clone()),
-                            name,
-                        );
-                    }
-                });
-                ui.add_space(20.);
-            }
-            buttons(ui, if new { "Create" } else { "Save" }, p.accent)
+
+    fn reset_settings_form(&mut self) {
+        self.settings_draft = None;
+        self.show_api_key = false;
+        self.settings_error = None;
+    }
+
+    fn backup_dialog(&mut self, ctx: &egui::Context) {
+        let response = modal(ctx, self.light, "import-appscreen", 420., |ui| {
+            let close = header(ui, "Import AppScreen Project");
+            ui.label("Choose a project to use for this FullApp project's Screens.");
+            ui.add_space(8.);
+            let selected = egui::ScrollArea::vertical()
+                .max_height(300.)
+                .show(ui, |ui| {
+                    self.backup_projects
+                        .iter()
+                        .enumerate()
+                        .find_map(|(index, project)| {
+                            ui.button(format!(
+                                "{} ({} screenshots)",
+                                project.name,
+                                project.screenshots.len()
+                            ))
+                            .clicked()
+                            .then_some(index)
+                        })
+                })
+                .inner;
+            (close, selected)
         });
-        if response.inner.1 && !self.project_name.trim().is_empty() {
-            if new {
-                self.create_project();
-            } else {
-                self.workspace.project_mut().name = self.project_name.trim().into();
-                self.reset_history();
-                self.changed(false);
-            }
-            self.project_dialog = None;
-        }
-        if response.inner.0 || response.should_close() {
-            self.project_dialog = None;
+        if let Some(index) = response.inner.1 {
+            let project = self.backup_projects.remove(index);
+            self.backup_projects.clear();
+            self.import_backup(project);
+        } else if response.inner.0 || response.should_close() {
+            self.backup_projects.clear();
         }
     }
     fn languages_modal(&mut self, ctx: &egui::Context) {
         let mut changed = false;
         let mut remove = None;
-        let response = modal(ctx, "languages-modal", 400., |ui| {
+        let response = modal(ctx, self.light, "languages-modal", 400., |ui| {
             let p = Palette::get(ui);
             let close = header(ui, "Project Languages");
             paragraph(
@@ -783,7 +701,7 @@ impl Studio {
             egui::ScrollArea::vertical()
                 .max_height(300.)
                 .show(ui, |ui| {
-                    let project = self.workspace.project();
+                    let project = self.project();
                     for lang in &project.project_languages {
                         let (r, _) = ui.allocate_exact_size(
                             Vec2::new(ui.available_width(), 54.),
@@ -854,17 +772,14 @@ impl Studio {
             select_menu(ui, "add-language", "Add a language...", 38., |ui| {
                 for (code, name) in LANGUAGES {
                     if !self
-                        .workspace
-                        .project()
+                        .document
+                        .project
                         .project_languages
                         .iter()
                         .any(|l| l == code)
                         && ui.button(*name).clicked()
                     {
-                        self.workspace
-                            .project_mut()
-                            .project_languages
-                            .push((*code).into());
+                        self.document.project.project_languages.push((*code).into());
                         changed = true;
                         ui.close();
                     }
@@ -874,7 +789,7 @@ impl Studio {
             close || action(ui, "Done", ui.available_width(), p.accent)
         });
         if let Some(lang) = remove {
-            let project = self.workspace.project_mut();
+            let project = &mut self.document.project;
             project.project_languages.retain(|l| *l != lang);
             project.normalize();
             changed = true;
@@ -887,77 +802,87 @@ impl Studio {
         }
     }
     fn screenshot_translations_modal(&mut self, ctx: &egui::Context, commands: &mut Vec<Command>) {
-        let response = modal(ctx, "screenshot-translations-modal", 500., |ui| {
-            let p = Palette::get(ui);
-            let close = header(ui, "Screenshot Translations");
-            paragraph(
-                ui,
-                "Upload localized versions of this screenshot for each language.",
-                14.,
-                p.muted,
-                false,
-            );
-            ui.add_space(16.);
-            egui::ScrollArea::vertical()
-                .max_height(400.)
-                .show(ui, |ui| {
-                    let project = self.workspace.project();
-                    if let Some(s) = project.current() {
-                        for lang in &project.project_languages {
-                            egui::Frame::NONE
-                                .fill(p.field)
-                                .stroke(Stroke::new(1., p.border))
-                                .corner_radius(8)
-                                .inner_margin(12)
-                                .show(ui, |ui| {
-                                    ui.set_width(ui.available_width());
-                                    ui.horizontal(|ui| {
-                                        let (flag, _) = ui
-                                            .allocate_exact_size(Vec2::splat(24.), Sense::hover());
-                                        super::chrome::draw_flag(ui, flag, lang);
-                                        ui.label(language_name(lang));
-                                        ui.with_layout(
-                                            egui::Layout::right_to_left(egui::Align::Center),
-                                            |ui| {
-                                                if ui
-                                                    .button(
-                                                        if s.localized_images.contains_key(lang) {
-                                                            "Replace"
-                                                        } else {
-                                                            "Upload"
-                                                        },
-                                                    )
-                                                    .clicked()
-                                                {
-                                                    commands.push(Command::Replace(lang.clone()));
-                                                }
-                                                if s.localized_images.contains_key(lang)
-                                                    && ui.button("Remove").clicked()
-                                                {
-                                                    commands.push(Command::RemoveLocalized(
-                                                        lang.clone(),
-                                                    ));
-                                                }
-                                            },
-                                        );
+        let response = modal(
+            ctx,
+            self.light,
+            "screenshot-translations-modal",
+            500.,
+            |ui| {
+                let p = Palette::get(ui);
+                let close = header(ui, "Screenshot Translations");
+                paragraph(
+                    ui,
+                    "Upload localized versions of this screenshot for each language.",
+                    14.,
+                    p.muted,
+                    false,
+                );
+                ui.add_space(16.);
+                egui::ScrollArea::vertical()
+                    .max_height(400.)
+                    .show(ui, |ui| {
+                        let project = self.project();
+                        if let Some(s) = project.current() {
+                            for lang in &project.project_languages {
+                                egui::Frame::NONE
+                                    .fill(p.field)
+                                    .stroke(Stroke::new(1., p.border))
+                                    .corner_radius(8)
+                                    .inner_margin(12)
+                                    .show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        ui.horizontal(|ui| {
+                                            let (flag, _) = ui.allocate_exact_size(
+                                                Vec2::splat(24.),
+                                                Sense::hover(),
+                                            );
+                                            super::chrome::draw_flag(ui, flag, lang);
+                                            ui.label(language_name(lang));
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    if ui
+                                                        .button(
+                                                            if s.localized_images.contains_key(lang)
+                                                            {
+                                                                "Replace"
+                                                            } else {
+                                                                "Upload"
+                                                            },
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        commands
+                                                            .push(Command::Replace(lang.clone()));
+                                                    }
+                                                    if s.localized_images.contains_key(lang)
+                                                        && ui.button("Remove").clicked()
+                                                    {
+                                                        commands.push(Command::RemoveLocalized(
+                                                            lang.clone(),
+                                                        ));
+                                                    }
+                                                },
+                                            );
+                                        });
                                     });
-                                });
-                            ui.add_space(8.);
+                                ui.add_space(8.);
+                            }
                         }
-                    }
-                });
-            ui.add_space(16.);
-            close || action(ui, "Done", ui.available_width(), p.accent)
-        });
+                    });
+                ui.add_space(16.);
+                close || action(ui, "Done", ui.available_width(), p.accent)
+            },
+        );
         if response.inner || response.should_close() {
             self.translations_open = false;
         }
     }
     fn translation_modal(&mut self, ctx: &egui::Context) {
-        let languages = self.workspace.project().project_languages.clone();
+        let languages = self.project().project_languages.clone();
         let draft = self.translation_draft.as_mut().unwrap();
         let mut ai = false;
-        let response = modal(ctx, "translate-modal", 500., |ui| {
+        let response = modal(ctx, self.light, "translate-modal", 500., |ui| {
             let p = Palette::get(ui);
             let name = match &draft.target {
                 FontTarget::Headline => "Headline",
@@ -1026,9 +951,9 @@ impl Studio {
         });
         if ai {
             let draft = self.translation_draft.as_ref().unwrap();
-            let mut project = self.workspace.project().clone();
+            let mut project = self.project().clone();
             project.screenshots.retain(|s| s.id == draft.screen_id);
-            let mut settings = self.workspace.settings.clone();
+            let mut settings = self.settings.clone();
             settings.source_language = draft.source.clone();
             let target = draft.target.clone();
             let source_text = draft.texts.get(&draft.source).cloned().unwrap_or_default();
@@ -1056,8 +981,8 @@ impl Studio {
         if response.inner.1 {
             let draft = self.translation_draft.take().unwrap();
             if let Some(s) = self
-                .workspace
-                .project_mut()
+                .document
+                .project
                 .screenshots
                 .iter_mut()
                 .find(|s| s.id == draft.screen_id)
@@ -1100,6 +1025,7 @@ impl Studio {
     fn ai_modal(&mut self, ctx: &egui::Context, titles: bool) {
         let response = modal(
             ctx,
+            self.light,
             "ai-confirm-modal",
             if titles { 400. } else { 380. },
             |ui| {
@@ -1143,21 +1069,21 @@ impl Studio {
                         "Source Language"
                     },
                 );
-                let languages = self.workspace.project().project_languages.clone();
+                let languages = self.project().project_languages.clone();
                 language_select(
                     ui,
                     "ai-source-language",
-                    &mut self.workspace.settings.source_language,
+                    &mut self.settings.source_language,
                     &languages,
                 );
                 ui.add_space(16.);
                 let count = self
-                    .workspace
-                    .project()
+                    .document
+                    .project
                     .screenshots
                     .iter()
                     .map(|s| {
-                        let lang = &self.workspace.settings.source_language;
+                        let lang = &self.settings.source_language;
                         usize::from(!localized(&s.text.headlines, lang).trim().is_empty())
                             + usize::from(!localized(&s.text.subheadlines, lang).trim().is_empty())
                     })
@@ -1168,18 +1094,14 @@ impl Studio {
                         &if titles {
                             format!(
                                 "Screenshots: {} · Provider: {}",
-                                self.workspace.project().screenshots.len(),
-                                providers()[&self.workspace.settings.provider].name
+                                self.project().screenshots.len(),
+                                providers()[&self.settings.provider].name
                             )
                         } else {
                             format!(
                                 "Texts to translate: {count}\nTarget languages: {}\nProvider: {}",
-                                self.workspace
-                                    .project()
-                                    .project_languages
-                                    .len()
-                                    .saturating_sub(1),
-                                providers()[&self.workspace.settings.provider].name
+                                self.project().project_languages.len().saturating_sub(1),
+                                providers()[&self.settings.provider].name
                             )
                         },
                         13.,
@@ -1199,8 +1121,8 @@ impl Studio {
             },
         );
         if response.inner.1 {
-            let project = self.workspace.project().clone();
-            let settings = self.workspace.settings.clone();
+            let project = self.project().clone();
+            let settings = self.settings.clone();
             let rev = self.revision;
             self.ai_running = true;
             self.job(
@@ -1222,81 +1144,6 @@ impl Studio {
         }
         if response.inner.0 || response.inner.1 || response.should_close() {
             self.ai_confirm = None;
-        }
-    }
-}
-
-impl Studio {
-    pub(super) fn dialogs(&mut self, ctx: &egui::Context, commands: &mut Vec<Command>) {
-        let modal_open = self.settings_open
-            || self.about_open
-            || self.languages_open
-            || self.translations_open
-            || self.export_choice_open
-            || self.apply_style_open
-            || self.delete_project
-            || self.project_dialog.is_some()
-            || self.translation_draft.is_some()
-            || self.ai_confirm.is_some()
-            || self.pending_import.is_some()
-            || self.error;
-        let key = egui::Id::unique("modal-backdrop-image");
-        if modal_open && self.capture_backdrop {
-            let texture = ctx.data(|d| d.get_temp::<TextureHandle>(key));
-            if let Some(texture) = texture {
-                self.backdrop_ready = true;
-                egui::Area::new(egui::Id::unique("modal-blurred-backdrop"))
-                    .order(egui::Order::Foreground)
-                    .fixed_pos(ctx.content_rect().min)
-                    .interactable(false)
-                    .show(ctx, |ui| {
-                        let rect = ctx.content_rect();
-                        ui.painter().image(
-                            texture.id(),
-                            rect,
-                            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1., 1.)),
-                            egui::Color32::WHITE,
-                        );
-                    });
-            } else {
-                if !self.backdrop_pending && self.preview_is_ready() {
-                    self.backdrop_pending = true;
-                    let ctx = ctx.clone();
-                    let ppp = ctx.pixels_per_point();
-                    ctx.clone().request_screenshot(move |image| {
-                        let bytes: Vec<_> =
-                            image.pixels.iter().flat_map(|p| p.to_array()).collect();
-                        if let Some(image) = image::RgbaImage::from_raw(
-                            image.width() as u32,
-                            image.height() as u32,
-                            bytes,
-                        ) {
-                            let blurred = image::imageops::blur(&image, 4. * ppp);
-                            let texture = ctx.load_texture(
-                                "modal-backdrop",
-                                image_data(&blurred),
-                                TextureOptions::LINEAR,
-                            );
-                            ctx.data_mut(|d| d.insert_temp(key, texture));
-                            ctx.request_repaint();
-                        }
-                    });
-                }
-                ctx.request_repaint_after(Duration::from_millis(16));
-                return;
-            }
-        } else if !modal_open {
-            self.backdrop_pending = false;
-            self.backdrop_ready = false;
-            ctx.data_mut(|d| d.remove::<TextureHandle>(key));
-        }
-        self.show_dialogs(ctx, commands);
-    }
-    pub(super) fn apply_theme(&self, ctx: &egui::Context) {
-        match self.workspace.settings.theme.as_str() {
-            "light" => ctx.set_theme(egui::Theme::Light),
-            "system" => ctx.set_theme(egui::ThemePreference::System),
-            _ => ctx.set_theme(egui::Theme::Dark),
         }
     }
 }

@@ -664,8 +664,6 @@ pub fn filename_language(name: &str) -> (String, String) {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub theme: String,
-    pub tab: String,
     pub provider: String,
     pub model: String,
     pub api_key: String,
@@ -705,8 +703,6 @@ impl Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theme: "system".into(),
-            tab: "Background".into(),
             provider: "anthropic".into(),
             model: "claude-sonnet-4-5-20250929".into(),
             api_key: String::new(),
@@ -714,40 +710,5 @@ impl Default for Settings {
             title_context: String::new(),
             provider_credentials: BTreeMap::new(),
         }
-    }
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Workspace {
-    pub version: u32,
-    pub projects: Vec<Project>,
-    pub selected: usize,
-    pub settings: Settings,
-}
-impl Default for Workspace {
-    fn default() -> Self {
-        Self {
-            version: 3,
-            projects: vec![Project::default()],
-            selected: 0,
-            settings: Settings::default(),
-        }
-    }
-}
-impl Workspace {
-    pub fn normalize(&mut self) {
-        if self.projects.is_empty() {
-            self.projects.push(Project::default())
-        }
-        self.selected = self.selected.min(self.projects.len() - 1);
-        for p in &mut self.projects {
-            p.normalize()
-        }
-    }
-    pub fn project(&self) -> &Project {
-        &self.projects[self.selected]
-    }
-    pub fn project_mut(&mut self) -> &mut Project {
-        &mut self.projects[self.selected]
     }
 }

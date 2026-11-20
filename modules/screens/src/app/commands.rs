@@ -1,13 +1,6 @@
 //! Editor commands invoked by native controls and keyboard shortcuts.
 use super::{AssetTarget, Event, FontTarget, Studio};
 use crate::{model::*, render, storage};
-use eframe::egui;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum ProjectDialog {
-    New,
-    Rename,
-}
 
 pub(super) enum Command {
     Import,
@@ -17,9 +10,6 @@ pub(super) enum Command {
     Fonts(FontTarget, egui::Rect),
     IconPicker,
     EmojiPicker,
-    NewProject,
-    RenameProject,
-    DeleteProject,
     Blank,
     DuplicateScreenshot(usize),
     DeleteScreenshot(usize),
@@ -40,7 +30,7 @@ impl Studio {
     pub(super) fn run_command(&mut self, ctx: &egui::Context, c: Command) {
         match c {
             Command::TransferStyle(from, to) => {
-                let project = self.workspace.project_mut();
+                let project = &mut self.document.project;
                 if let Some(style) = project.screenshots.get(from).map(Screenshot::style)
                     && let Some(target) = project.screenshots.get_mut(to)
                 {
@@ -50,27 +40,26 @@ impl Studio {
                 self.transfer_target = None;
             }
             Command::Translate(target) => self.open_translation(target),
-            Command::Import => self.pick_images(
-                ctx,
-                AssetTarget::Screenshots(self.workspace.project().id.clone()),
-            ),
+            Command::Import => {
+                self.pick_images(ctx, AssetTarget::Screenshots(self.project().id.clone()))
+            }
             Command::ImportBackground => {
-                if let Some(s) = self.workspace.project().current() {
+                if let Some(s) = self.project().current() {
                     self.pick_images(ctx, AssetTarget::Background(s.id.clone()))
                 }
             }
             Command::ImportGraphic => {
-                if let Some(s) = self.workspace.project().current() {
+                if let Some(s) = self.project().current() {
                     self.pick_images(ctx, AssetTarget::Graphic(s.id.clone()))
                 }
             }
             Command::Replace(lang) => {
-                if let Some(s) = self.workspace.project().current() {
+                if let Some(s) = self.project().current() {
                     self.pick_images(ctx, AssetTarget::Localized(s.id.clone(), lang))
                 }
             }
             Command::RemoveLocalized(lang) => {
-                if let Some(s) = self.workspace.project_mut().current_mut() {
+                if let Some(s) = self.document.project.current_mut() {
                     s.localized_images.remove(&lang);
                     self.changed(true)
                 }
@@ -98,31 +87,21 @@ impl Studio {
                 self.picker_category = "popular".into();
                 self.picker_search.clear()
             }
-            Command::RenameProject => {
-                self.project_name = self.workspace.project().name.clone();
-                self.project_dialog = Some(ProjectDialog::Rename);
-            }
-            Command::NewProject => {
-                self.project_name.clear();
-                self.project_duplicate_from = None;
-                self.project_dialog = Some(ProjectDialog::New)
-            }
-            Command::DeleteProject => self.delete_project = true,
             Command::Blank => {
-                self.workspace.project_mut().add_blank();
+                self.document.project.add_blank();
                 self.changed(true)
             }
             Command::DuplicateScreenshot(i) => {
-                if let Some(mut s) = self.workspace.project().screenshots.get(i).cloned() {
+                if let Some(mut s) = self.project().screenshots.get(i).cloned() {
                     s = s.duplicate();
                     s.name = format!("{} copy", s.name);
-                    self.workspace.project_mut().screenshots.insert(i + 1, s);
-                    self.workspace.project_mut().selected_index = i + 1;
+                    self.document.project.screenshots.insert(i + 1, s);
+                    self.document.project.selected_index = i + 1;
                     self.changed(true)
                 }
             }
             Command::DeleteScreenshot(i) => {
-                let p = self.workspace.project_mut();
+                let p = &mut self.document.project;
                 if i < p.screenshots.len() {
                     p.screenshots.remove(i);
                     p.normalize();
@@ -132,7 +111,7 @@ impl Studio {
                 }
             }
             Command::MoveScreenshot(a, b) => {
-                let p = self.workspace.project_mut();
+                let p = &mut self.document.project;
                 if a < p.screenshots.len() && b < p.screenshots.len() {
                     let id = p.current().map(|s| s.id.clone());
                     let item = p.screenshots.remove(a);
@@ -144,19 +123,19 @@ impl Studio {
                 }
             }
             Command::Select(i) => {
-                if i < self.workspace.project().screenshots.len() {
-                    self.workspace.project_mut().selected_index = i;
+                if i < self.project().screenshots.len() {
+                    self.document.project.selected_index = i;
                     self.selected_element = None;
                     self.selected_popout = None;
-                    self.checkpoint = self.workspace.project().clone();
+                    self.checkpoint = self.project().clone();
                     self.changed(false)
                 }
             }
             Command::ApplyStyleAll => {
-                if let Some(source) = self.workspace.project().current() {
+                if let Some(source) = self.project().current() {
                     let style = source.style();
                     let source = source.id.clone();
-                    for s in &mut self.workspace.project_mut().screenshots {
+                    for s in &mut self.document.project.screenshots {
                         if s.id != source {
                             s.apply_style(&style)
                         }
@@ -180,7 +159,7 @@ impl Studio {
                     .add_filter("JSON", &["json"])
                     .save_file()
                 {
-                    let projects = self.workspace.projects.clone();
+                    let projects = vec![self.project().clone()];
                     self.job(ctx, "Saving project backup…", move || {
                         storage::export_projects(&path, &projects)?;
                         Ok(Event::Done(format!("Backup saved: {}", path.display())))
@@ -188,13 +167,13 @@ impl Studio {
                 }
             }
             Command::ExportPng => {
-                if let Some(s) = self.workspace.project().current()
+                if let Some(s) = self.project().current()
                     && let Some(path) = rfd::FileDialog::new()
                         .set_file_name(format!("{}.png", storage::safe_name(&s.name)))
                         .add_filter("PNG", &["png"])
                         .save_file()
                 {
-                    let p = self.workspace.project().clone();
+                    let p = self.project().clone();
                     self.job(ctx, "Exporting full-resolution PNG…", move || {
                         render::export_png(&p, &path)?;
                         Ok(Event::Done(format!("Exported {}", path.display())))
@@ -207,7 +186,7 @@ impl Studio {
                     .add_filter("ZIP", &["zip"])
                     .save_file()
                 {
-                    let p = self.workspace.project().clone();
+                    let p = self.project().clone();
                     let progress = self.export_progress.clone();
                     progress.store(0, std::sync::atomic::Ordering::Relaxed);
                     self.job(ctx, "Exporting screenshots…", move || {
@@ -223,39 +202,31 @@ impl Studio {
                     })
                 }
             }
-            Command::Undo => {
-                if let Some(p) = self.history.pop() {
-                    self.redo.push(self.workspace.project().clone());
-                    *self.workspace.project_mut() = p;
-                    self.checkpoint = self.workspace.project().clone();
-                    self.changed(false)
-                }
-            }
-            Command::Redo => {
-                if let Some(p) = self.redo.pop() {
-                    self.history.push(self.workspace.project().clone());
-                    *self.workspace.project_mut() = p;
-                    self.checkpoint = self.workspace.project().clone();
-                    self.changed(false)
-                }
-            }
+            Command::Undo => self.undo_edit(),
+            Command::Redo => self.redo_edit(),
         }
     }
 
-    pub(super) fn create_project(&mut self) {
-        let name = self.project_name.trim();
-        let project = self
-            .project_duplicate_from
-            .as_ref()
-            .and_then(|id| self.workspace.projects.iter().find(|p| &p.id == id))
-            .map(|p| p.duplicate(name))
-            .unwrap_or_else(|| Project {
-                name: name.into(),
-                ..Default::default()
-            });
-        self.workspace.projects.push(project);
-        self.workspace.selected = self.workspace.projects.len() - 1;
-        self.reset_history();
-        self.changed(false);
+    pub(super) fn offer_backup(&mut self, mut projects: Vec<Project>) {
+        if projects.len() == 1 && self.project().screenshots.is_empty() {
+            self.import_backup(projects.remove(0));
+        } else {
+            self.backup_projects = projects;
+        }
+    }
+
+    pub(super) fn import_backup(&mut self, project: Project) {
+        self.begin_edit();
+        self.document.project = project;
+        self.textures.clear();
+        self.source = None;
+        self.selected_element = None;
+        self.selected_popout = None;
+        self.transfer_target = None;
+        self.canvas_drag = None;
+        self.pending_import = None;
+        self.import_queue.clear();
+        self.changed(true);
+        self.message("AppScreen project imported", false);
     }
 }

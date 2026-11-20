@@ -2,10 +2,7 @@ use crate::model::*;
 use anyhow::{Context, Result, bail, ensure};
 use base64::Engine;
 use serde_json::Value;
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 pub fn data_dir() -> PathBuf {
     std::env::var_os("APPSCREEN_DATA_DIR")
@@ -17,41 +14,32 @@ pub fn data_dir() -> PathBuf {
                 .to_path_buf()
         })
 }
-pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
-    let dir = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    std::fs::create_dir_all(dir)?;
-    let mut f = tempfile::NamedTempFile::new_in(dir)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        f.as_file()
-            .set_permissions(std::fs::Permissions::from_mode(0o600))?;
+pub(crate) use fullapp_kit::storage::atomic_write;
+
+mod sidecar;
+pub(crate) use sidecar::legacy_project;
+pub use sidecar::{Document, load_document, save_document};
+
+pub(crate) fn load_settings() -> Result<Settings> {
+    let dir = data_dir();
+    match std::fs::read(dir.join("settings.json")) {
+        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let raw: Value = serde_json::from_slice(&std::fs::read(dir.join("workspace.json"))?)?;
+            Ok(serde_json::from_value(raw["settings"].clone())?)
+        }
+        Err(error) => Err(error.into()),
     }
-    f.write_all(bytes)?;
-    f.as_file().sync_all()?;
-    f.persist(path).map_err(|e| e.error)?;
+}
+
+pub(crate) fn save_settings(settings: &Settings) -> Result<()> {
+    atomic_write(
+        &data_dir().join("settings.json"),
+        &serde_json::to_vec(settings)?,
+    )?;
     Ok(())
 }
-pub fn load_workspace() -> Result<Workspace> {
-    let path = data_dir().join("workspace.json");
-    if !path.exists() {
-        return Ok(Workspace::default());
-    }
-    let mut w: Workspace = serde_json::from_slice(&std::fs::read(&path)?)
-        .context("Could not read workspace; the original file has been preserved")?;
-    ensure!(
-        w.version <= 3,
-        "Workspace comes from a newer AppScreen version"
-    );
-    w.normalize();
-    Ok(w)
-}
-pub fn save_workspace(w: &Workspace) -> Result<()> {
-    atomic_write(&data_dir().join("workspace.json"), &serde_json::to_vec(w)?)
-}
+
 pub fn data_url(bytes: &[u8], mime: &str) -> String {
     format!(
         "data:{mime};base64,{}",
@@ -125,7 +113,8 @@ pub fn export_projects(path: &Path, projects: &[Project]) -> Result<()> {
     atomic_write(
         path,
         &serde_json::to_vec_pretty(&serde_json::json!({"version":3,"projects":projects}))?,
-    )
+    )?;
+    Ok(())
 }
 pub fn import_projects(path: &Path) -> Result<Vec<Project>> {
     parse_projects(&std::fs::read(path)?)

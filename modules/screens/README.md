@@ -1,36 +1,6 @@
-# AppScreen
+# FullApp Screens
 
-Native App Store screenshot studio, written entirely in Rust with **eframe / egui**. The desktop application replaces the original JavaScript, HTML Canvas, Three.js and Tauri implementation. No Node.js, WebView, browser, web server or JavaScript runtime is needed.
-
-## Run
-
-Install Rust **1.95 or newer**, then:
-
-```sh
-cargo run --release --locked
-```
-
-On Debian/Ubuntu, install the native build prerequisites:
-
-```sh
-sudo apt-get install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libxcursor1 libwayland-dev libegl1-mesa-dev libgl1
-```
-
-The desktop editor needs an X11 or Wayland session and OpenGL. Headless export needs neither a display nor a running desktop. On Windows use the Rust MSVC toolchain and Visual Studio C++ build tools; on macOS install the Xcode command-line tools. The CI builds Linux, macOS and Windows executables.
-
-## Install on macOS / build a DMG
-
-On a Mac with Rust and the Xcode command-line tools:
-
-```sh
-cargo run --release --locked --example package_macos
-```
-
-This builds the native application and writes `dist/AppScreen-2.0.0-macos-arm64.dmg` on Apple Silicon, or the `x86_64` variant on Intel. Open the DMG and drag **AppScreen.app** into **Applications**. The bundle includes its icon, licenses and model credits. No Rust installation is needed to run the packaged app.
-
-Use `-- --universal` to build one DMG for both architectures, or `-- --target aarch64-apple-darwin` / `-- --target x86_64-apple-darwin` for a specific architecture. The macOS CI also packages a DMG and its SHA-256 checksum.
-
-Test builds use an ad-hoc signature and are not notarized by Apple. If macOS blocks the first launch, follow [Apple’s instructions](https://support.apple.com/102445) in **System Settings → Privacy & Security → Open Anyway**. Developer ID signing and notarization require your own Apple Developer credentials.
+Native App Store screenshot studio for the **Screen** tab in FullApp. The editor uses egui 0.33 and the CPU renderer can export without a display.
 
 ## Workflow
 
@@ -52,8 +22,8 @@ Test builds use an ad-hoc signature and are not notarized by Apple. If macOS blo
 - Text, imported raster/SVG graphics, searchable Lucide icons and emoji, with ordering and three composition layers.
 - Laurel, laurel-and-star, circle and ribbon text decorations; icon stroke/color/shadow controls.
 - Screenshot popouts with interactive source cropping, rotation, rounding, opacity, borders and shadows.
-- Multiple projects, naming, duplication, deletion, blank screens, screenshot duplication/reordering, style transfer and apply-to-all.
-- Dark/light/system theme, persistent inspector tab, neighboring screenshot previews, canvas snapping, undo/redo and native file dialogs/clipboard.
+- Blank screens, screenshot duplication/reordering, style transfer and apply-to-all within the active FullApp project.
+- FullApp light and dark themes, persistent inspector tab and preview zoom, neighboring screenshot previews, canvas snapping, undo/redo and native file dialogs.
 - Automatic local saving, portable JSON backups, import of the original browser IndexedDB JSON backups, and headless ZIP export.
 - Anchored font pickers with Popular/System/All categories, search, font previews and downloadable Google Fonts.
 - Anthropic, OpenAI and Gemini translation and vision-based title generation with the provider/model selectors from the original application.
@@ -62,17 +32,11 @@ PNG and ZIP export use the **same Rust composition engine as the preview**, at t
 
 ## Local storage and backups
 
-The workspace contains all projects and their embedded image assets. It is automatically written atomically to the OS application-data directory:
+FullApp stores the active Screens project in `<project>.screens/screens.json` next to `<project>.json`. Save and autosave write image bodies into `assets/` in the sidecar directory and use relative references in the manifest. Move or copy the full sidecar directory with the FullApp project to retain those images.
 
-- Linux: `~/.local/share/appscreen/workspace.json`
-- macOS: `~/Library/Application Support/com.yuzu.appscreen/workspace.json`
-- Windows: `%LOCALAPPDATA%\yuzu\appscreen\data\workspace.json`
+Use **Import AppScreen backup** in the Screen toolbar to open a native AppScreen export or browser IndexedDB JSON backup. If the backup contains several projects, choose the one to load. Import replaces the active Screen document and supports Undo. **Export AppScreen backup** writes a portable JSON backup with embedded assets. Legacy Lucide icons missing their embedded SVG are fetched at import.
 
-Set `APPSCREEN_DATA_DIR` to override the storage directory. Downloaded fonts and icons are cached alongside the workspace. A workspace that cannot be read is preserved and autosave is disabled; archive or repair that file before restarting.
-
-Use the project backup export button for a portable backup of all projects. Importing adds projects without replacing existing ones. API keys are excluded from these backups. Local font files are stored separately; install the same fonts on another machine before exporting there.
-
-To migrate browser data, export its JSON backup using the original application's project menu, then import that file into the native application. The native app cannot directly open a browser's IndexedDB profile. Browser background images that were never serialized by the original app need to be selected again. Old Lucide icon assets are downloaded during backup import when their SVG was not embedded.
+Set `APPSCREEN_DATA_DIR` to override the user-local cache and settings directory. Downloaded fonts live there. Install the same fonts on another machine to reproduce exported text.
 
 ## Fonts and languages
 
@@ -82,17 +46,17 @@ Click the font field in the Text or Elements inspector to open its searchable pi
 
 ## AI
 
-In Settings, choose the provider, model and key. Select the source language in the translation/title-generation dialog. Alternatively set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Keys saved in the workspace are plaintext local settings, protected by owner-only permissions on Unix, not an encrypted keychain. Each provider retains its own key and model. Settings changes are applied with Save Settings; Cancel discards them.
+In **Agents and API keys → Screen**, choose the provider, model and key. Select the source language in the translation/title-generation dialog. Alternatively set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Keys are stored in plaintext in the user-local Screens settings file, with owner-only permissions on Unix. Each provider retains its own key and model. Settings changes are applied with Save Settings; Cancel discards them.
 
 **Translate all** sends the source text and text-element content to the selected provider. **AI titles** sends the screenshot images and the optional app context. Both show a confirmation before a request; your provider may charge for usage. If the project changes while a request is running, the result is discarded rather than overwriting edits. No AI request is made on launch.
 
 ## Headless export
 
-The same binary can render a JSON project/backup without a display:
+FullApp can render a Screens sidecar or AppScreen JSON backup without a display.
 
 ```sh
-cargo run --release --locked -- export project.json screenshots.zip all
-cargo run --release --locked -- export project.json screenshots-fr.zip fr
+fullapp screens export project.json screenshots.zip all
+fullapp screens export project.json screenshots-fr.zip fr
 ```
 
 For backups containing several projects, the first project is exported. The ZIP contains one folder per selected language and numbered PNG files with sanitized names.
@@ -100,21 +64,19 @@ For backups containing several projects, the first project is exported. The ZIP 
 ## Development
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
-cargo build --release --locked
+cargo fmt -p fullapp-screens --check
+CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 cargo test -p fullapp-screens
 ```
 
 The default tests are offline and exercise real model loading, native egui panels, JSON compatibility, localized rendering, import handling, undo/redo, PNG dimensions and ZIP contents. Optional Google Fonts/Lucide compatibility tests use no paid AI APIs:
 
 ```sh
-APPSCREEN_DATA_DIR="$(mktemp -d)" cargo test --test network_services -- --ignored
+APPSCREEN_DATA_DIR="$(mktemp -d)" cargo test -p fullapp-screens --test network_services -- --ignored
 ```
 
-See [the migration map](docs/MIGRATION.md) for the implementation layout and verification scope.
+The upstream AppScreen implementation and its standalone tooling are archived at commit `eb383b5`. See [the migration map](docs/MIGRATION.md) for the original implementation layout and verification scope.
 
-The application, export tools, macOS packager and tests are Rust. Required non-code resources live in `assets/`: fonts, icons, decorations, model files and JSON catalogs. See [maintenance notes](docs/MAINTENANCE.md) for module responsibilities and cleanup validation.
+The module, export tools and tests are Rust. Required non-code resources live in `assets/`: fonts, icons, decorations, model files and JSON catalogs. See [maintenance notes](docs/MAINTENANCE.md) for module responsibilities and cleanup validation.
 
 ## Credits and licenses
 
@@ -129,4 +91,4 @@ Based on [YUZU-Hub/appscreen](https://github.com/YUZU-Hub/appscreen), by Stefan 
 
 ## Visual comparison
 
-The parity pass uses real framebuffer captures of the native app and browser captures of upstream `27c7667` at 1440 × 900. The comparison inputs, pixel regressions and reproduction commands are documented in [docs/PARITE_VISUELLE.md](docs/PARITE_VISUELLE.md).
+The historical parity pass used real framebuffer captures of standalone AppScreen and browser captures of upstream `27c7667` at 1440 × 900. The comparison inputs, pixel regressions and reproduction commands are documented in [docs/PARITE_VISUELLE.md](docs/PARITE_VISUELLE.md).

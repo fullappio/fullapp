@@ -1,18 +1,18 @@
 [package]
-name = "appscreen"
+name = "fullapp-screens"
 version = "2.0.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Native App Store screenshot studio built with Rust and egui"
 license = "MIT"
-include = ["src/**", "assets/**", "tests/**", "examples/**", "docs/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
 
 [dependencies]
 anyhow = "1"
 base64 = "0.22"
 cosmic-text = "0.14"
 directories = "6"
-eframe = { version = "0.37", default-features = false, features = ["default_fonts", "clipboard", "links", "system_fonts", "glow", "x11", "wayland", "persistence"] }
+egui = { workspace = true, features = ["default_fonts"] }
+fullapp-kit = { path = "../kit" }
 glam = "0.30"
 gltf = "1.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
@@ -23,17 +23,14 @@ serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
 uuid = { version = "1", features = ["v4", "serde"] }
-rfd = "0.18"
+rfd = "0.16"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
-# Tests inherit this profile. Keep local build artifacts small.
-[profile.dev]
-debug = 0
-incremental = false
+[dev-dependencies]
+eframe = { workspace = true, features = ["glow"] }
 
-[profile.release]
-lto = "thin"
-strip = true
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+eframe = { workspace = true, features = ["x11", "wayland"] }
 
 [lints.rust]
 unsafe_code = "forbid"

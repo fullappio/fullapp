@@ -1,5 +1,5 @@
 //! Reproducible inputs for browser/native visual comparison (no user data).
-use appscreen::{model::*, render, storage};
+use fullapp_screens::{model::*, render, storage};
 fn main() -> anyhow::Result<()> {
     let dir = std::env::args()
         .nth(1)
@@ -110,16 +110,10 @@ fn main() -> anyhow::Result<()> {
         ] {
             let folder = dir.join(format!("native-{scene}-{label}"));
             std::fs::create_dir_all(&folder)?;
-            let w = Workspace {
-                projects: vec![p.clone()],
-                settings: Settings {
-                    theme: "dark".into(),
-                    tab: tab.into(),
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            std::fs::write(folder.join("workspace.json"), serde_json::to_vec(&w)?)?;
+            let mut document = storage::Document::default();
+            document.project = p.clone();
+            document.tab = tab.into();
+            storage::save_document(&folder.join("project.screens"), &document)?;
         }
     }
     Ok(())

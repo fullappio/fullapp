@@ -1,4 +1,4 @@
-use appscreen::{
+use fullapp_screens::{
     model::*,
     render::{
         self,
@@ -74,7 +74,7 @@ fn crop_source_and_thumbnails_preserve_the_original_aspect_ratio() {
 }
 #[test]
 fn front_facing_phone_surfaces_receive_the_front_lights() {
-    use appscreen::render::raster::{self, Surface, Vertex};
+    use fullapp_screens::render::raster::{self, Surface, Vertex};
     use glam::{Vec2, Vec3};
     let mut out = RgbaImage::new(10, 10);
     let mut depth = vec![f32::INFINITY; 100];
@@ -144,8 +144,10 @@ fn native_exports_match_the_upstream_browser_compositions() {
             .localized_images
             .get_mut("en")
             .unwrap()
-            .src =
-            appscreen::storage::data_url(include_bytes!("fixtures/parity-image.png"), "image/png");
+            .src = fullapp_screens::storage::data_url(
+            include_bytes!("fixtures/parity-image.png"),
+            "image/png",
+        );
         let image = renderer.render(&project, 0, "en", Some(900)).unwrap();
         let reference = image::open(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

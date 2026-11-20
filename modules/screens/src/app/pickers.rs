@@ -1,13 +1,14 @@
 //! The original inline emoji/icon pickers, including their categories and search.
-use super::{Command, Event, Studio, inspector, theme::Palette};
+use super::{
+    Command, Event, Studio, inspector,
+    theme::{self, Palette},
+};
 use crate::{
     model::*,
     render::{self, text::TextSpec},
     services, storage,
 };
-use eframe::egui::{
-    self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureOptions, Ui, Vec2,
-};
+use egui::{Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureOptions, Ui, Vec2};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::OnceLock};
 #[derive(Deserialize, Clone)]
@@ -33,14 +34,14 @@ fn catalog() -> &'static Catalog {
 impl Studio {
     pub(super) fn elements_panel(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) -> bool {
         let mut changed = false;
-        let lang = self.workspace.project().current_language.clone();
-        if let Some(s) = self.workspace.project_mut().current_mut() {
+        let lang = self.project().current_language.clone();
+        if let Some(s) = self.document.project.current_mut() {
             changed |= inspector::element_buttons(ui, s, &mut self.selected_element, commands);
         }
         if self.icons_open || self.emoji_open {
             changed |= self.inline_picker(ui);
         }
-        if let Some(s) = self.workspace.project_mut().current_mut() {
+        if let Some(s) = self.document.project.current_mut() {
             changed |= inspector::elements(
                 ui,
                 s,
@@ -74,7 +75,7 @@ impl Studio {
                     search.min + Vec2::new(30., 7.), search.max - Vec2::new(8., 8.));
                 let response = ui.put(input,
                     egui::TextEdit::singleline(&mut self.picker_search)
-                        .font(egui::FontId::proportional(12.))
+                        .font(theme::sans(12.))
                         .hint_text(if icons { "Search icons..." } else { "Search emoji..." })
                         .margin(Vec2::new(12., 10.))
                         .background_color(p.panel));
@@ -97,7 +98,7 @@ impl Studio {
                 let (mut x, mut y) = (0., 0.);
                 for &(key, label) in categories {
                     let width = ui.painter()
-                        .layout_no_wrap(label.into(), egui::FontId::proportional(10.), p.text)
+                        .layout_no_wrap(label.into(), theme::sans(10.), p.text)
                         .size().x + 18.;
                     if x + width > available {
                         x = 0.;
@@ -314,7 +315,7 @@ impl Studio {
             None
         };
         let mut request = None;
-        if let Some(s) = self.workspace.project_mut().current_mut() {
+        if let Some(s) = self.document.project.current_mut() {
             let e = Element {
                 kind: if icons { "icon" } else { "emoji" }.into(),
                 name,

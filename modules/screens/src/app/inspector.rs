@@ -4,7 +4,7 @@ use super::{
     theme::{self, Palette},
 };
 use crate::model::*;
-use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 use std::sync::OnceLock;
 
 fn range(
@@ -244,7 +244,7 @@ pub(super) fn background(
     changed
 }
 fn gradient_swatch(ui: &Ui, rect: Rect, g: &Gradient) {
-    let key = egui::Id::unique(("gradient-preset", serde_json::to_string(g).unwrap()));
+    let key = egui::Id::new(("gradient-preset", serde_json::to_string(g).unwrap()));
     let cached = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(key));
     let texture = if let Some(t) = cached {
         t
@@ -550,6 +550,7 @@ fn style_bar(
                         - if underline.is_some() { 96. } else { 32. })
                     .max(70.);
                     egui::ComboBox::from_id_salt("weight")
+                        .popup_style(theme::popup_style(ui))
                         .width(remaining)
                         .selected_text(match weight.as_str() {
                             "300" => "Light",
@@ -606,7 +607,7 @@ fn translated_input(
             .hint_text(hint)
             .desired_rows(2)
             .margin(Vec2::new(12., 10.))
-            .font(egui::FontId::monospace(14.));
+            .font(theme::mono(14.));
         let response = ui.add_sized(Vec2::new(width, 55.), edit);
         changed |= response.changed();
         response.rect
@@ -1205,7 +1206,7 @@ fn layer_row(
         text.left_top(),
         Align2::LEFT_TOP,
         name.lines().next().unwrap_or("Text"),
-        egui::FontId::proportional(12.),
+        theme::sans(12.),
         p.text,
     );
     theme::text(

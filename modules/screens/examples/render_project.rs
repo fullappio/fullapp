@@ -5,8 +5,9 @@ fn main() -> anyhow::Result<()> {
         args.len() >= 3,
         "Usage: render_project project.json output.png [max-side]"
     );
-    let project: appscreen::model::Project = serde_json::from_slice(&std::fs::read(&args[1])?)?;
-    appscreen::render::Renderer::default()
+    let project: fullapp_screens::model::Project =
+        serde_json::from_slice(&std::fs::read(&args[1])?)?;
+    fullapp_screens::render::Renderer::default()
         .render(
             &project,
             0,

@@ -1,4 +1,4 @@
-use appscreen::{
+use fullapp_screens::{
     model::*,
     render::{self, Renderer},
     storage,
@@ -230,8 +230,8 @@ fn image_and_svg_import_and_atomic_replace() {
     let img = renderer.image(&asset.src).unwrap();
     assert_eq!(img.get_pixel(10, 10)[0], 255);
     let path = temp.path().join("atomic.json");
-    storage::atomic_write(&path, b"first").unwrap();
-    storage::atomic_write(&path, b"second").unwrap();
+    fullapp_kit::storage::atomic_write(&path, b"first").unwrap();
+    fullapp_kit::storage::atomic_write(&path, b"second").unwrap();
     assert_eq!(std::fs::read(path).unwrap(), b"second");
 }
 #[test]
@@ -252,7 +252,7 @@ fn rejects_bad_backups_and_unknown_export_languages() {
 }
 #[test]
 fn alpha_quad_has_no_diagonal_seam() {
-    use appscreen::render::raster;
+    use fullapp_screens::render::raster;
     let mut out = RgbaImage::new(16, 16);
     let src = RgbaImage::from_pixel(16, 16, Rgba([255, 0, 0, 128]));
     raster::layer(
@@ -270,26 +270,118 @@ fn alpha_quad_has_no_diagonal_seam() {
 }
 
 #[test]
-fn binary_exports_without_a_display() {
+fn headless_export_accepts_original_appscreen_backups() {
     let project = fixture();
     let tmp = tempfile::tempdir().unwrap();
     let source = tmp.path().join("project.json");
     let output = tmp.path().join("export.zip");
     storage::export_projects(&source, &[project]).unwrap();
-    let status = std::process::Command::new(env!("CARGO_BIN_EXE_appscreen"))
-        .arg("export")
-        .arg(&source)
-        .arg(&output)
-        .arg("all")
-        .env_remove("DISPLAY")
-        .env_remove("WAYLAND_DISPLAY")
-        .output()
-        .unwrap();
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stderr)
-    );
-    let archive = zip::ZipArchive::new(std::fs::File::open(output).unwrap()).unwrap();
+    fullapp_screens::export(&source, &output, Some("all")).unwrap();
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(output).unwrap()).unwrap();
     assert_eq!(archive.len(), 2);
+    for lang in ["en", "fr"] {
+        assert!(
+            archive
+                .by_name(&format!("{lang}/01_A___screenshot.png"))
+                .is_ok()
+        );
+    }
+}
+
+#[test]
+fn screens_sidecar_roundtrips_assets_and_exports_from_fullapp_project_path() {
+    let mut document = storage::Document::default();
+    document.project = fixture();
+    document.tab = "Elements".into();
+    document.zoom = 1.25;
+    let asset = document.project.current().unwrap().localized_images["en"].clone();
+    let vector = storage::data_url(
+        br#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20"/></svg>"#,
+        "image/svg+xml",
+    );
+    let graphic = Element {
+        kind: "graphic".into(),
+        src: Some(vector),
+        ..Default::default()
+    };
+    let screen = document.project.current_mut().unwrap();
+    screen.background.image_src = Some(asset.src.clone());
+    screen.elements.push(graphic.clone());
+    screen.localized_images.insert("fr".into(), asset.clone());
+    document.project.defaults.background.image_src = Some(asset.src);
+    document.project.defaults.elements.push(graphic);
+
+    let tmp = tempfile::tempdir().unwrap();
+    let project_json = tmp.path().join("app.id.json");
+    std::fs::write(&project_json, b"{}").unwrap();
+    let dirs = fullapp_kit::ProjectDirs::new(&project_json);
+    storage::save_document(&dirs.screens, &document).unwrap();
+
+    let manifest = std::fs::read_to_string(dirs.screens.join("screens.json")).unwrap();
+    assert!(!manifest.contains("data:image"));
+    let assets: Vec<_> = std::fs::read_dir(dirs.screens.join("assets"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(assets.len(), 2);
+    assert!(assets.iter().all(|asset| asset.is_file()));
+
+    let reopened = storage::load_document(&dirs.screens).unwrap().unwrap();
+    assert_eq!(reopened.tab, document.tab);
+    assert_eq!(reopened.zoom, document.zoom);
+    assert_eq!(
+        serde_json::to_value(reopened.project).unwrap(),
+        serde_json::to_value(&document.project).unwrap()
+    );
+    let output = tmp.path().join("french.zip");
+    fullapp_screens::export(&project_json, &output, Some("fr")).unwrap();
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(output).unwrap()).unwrap();
+    assert_eq!(archive.len(), 1);
+    assert!(archive.by_name("fr/01_A___screenshot.png").is_ok());
+
+    document.project.current_mut().unwrap().background.image_src = Some("invalid asset".into());
+    assert!(storage::save_document(&dirs.screens, &document).is_err());
+    assert_eq!(
+        manifest,
+        std::fs::read_to_string(dirs.screens.join("screens.json")).unwrap()
+    );
+}
+
+#[test]
+fn legacy_appscreen_sidecar_is_loaded_and_rewritten_with_relative_assets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let manifest = dir.join("screens.json");
+    let project = fixture();
+    let original_asset = project.current().unwrap().localized_images["en"]
+        .src
+        .clone();
+    let legacy = serde_json::json!({
+        "version": 3,
+        "projects": [Project::default(), project],
+        "selected": 1,
+        "settings": {"tab": "Device", "api_key": "legacy-private-key"}
+    });
+    std::fs::write(&manifest, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    let imported = storage::load_document(dir).unwrap().unwrap();
+    assert_eq!(imported.tab, "Device");
+    assert_eq!(
+        imported.project.current().unwrap().localized_images["en"].src,
+        original_asset
+    );
+    storage::save_document(dir, &imported).unwrap();
+    let bytes = std::fs::read_to_string(&manifest).unwrap();
+    assert!(bytes.contains("assets/"));
+    assert!(!bytes.contains("legacy-private-key"));
+    assert_eq!(
+        storage::load_document(dir)
+            .unwrap()
+            .unwrap()
+            .project
+            .current()
+            .unwrap()
+            .localized_images["en"]
+            .src,
+        original_asset
+    );
 }

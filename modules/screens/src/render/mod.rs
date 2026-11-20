@@ -701,7 +701,7 @@ pub fn export_png(project: &Project, path: &Path) -> Result<()> {
         &project.current_language,
         None,
     )?;
-    storage::atomic_write(path, &png_bytes(&image)?)
+    Ok(storage::atomic_write(path, &png_bytes(&image)?)?)
 }
 pub fn export_zip(
     project: &Project,

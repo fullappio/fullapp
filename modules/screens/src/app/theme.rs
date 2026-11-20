@@ -1,7 +1,6 @@
 //! Styles and SVG assets transcribed from upstream styles.css/index.html (27c7667).
-use eframe::egui::{
-    self, Align2, Color32, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui,
-    Vec2,
+use egui::{
+    Align2, Color32, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use std::{collections::BTreeMap, sync::OnceLock};
 #[derive(Clone, Copy)]
@@ -45,109 +44,103 @@ impl Palette {
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
-pub(super) fn setup(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        "upstream-sans".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../assets/fonts/LiberationSans-Regular.ttf"
-        ))
-        .into(),
-    );
-    fonts.font_data.insert(
-        "upstream-semibold".into(),
-        egui::FontData::from_static(include_bytes!("../../assets/fonts/LiberationSans-Bold.ttf"))
-            .into(),
-    );
-    fonts
-        .families
-        .get_mut(&FontFamily::Proportional)
-        .unwrap()
-        .insert(0, "upstream-sans".into());
-    fonts.font_data.insert(
-        "upstream-mono".into(),
-        egui::FontData::from_static(include_bytes!(
-            "../../assets/fonts/LiberationMono-Regular.ttf"
-        ))
-        .into(),
-    );
-    fonts
-        .families
-        .get_mut(&FontFamily::Monospace)
-        .unwrap()
-        .insert(0, "upstream-mono".into());
-    fonts.families.insert(
-        FontFamily::Name("semibold".into()),
-        vec!["upstream-semibold".into()],
-    );
-    // Follow the original CSS system-font stack on each desktop platform.
-    for (weight, key) in [(400, "upstream-sans"), (600, "upstream-semibold")] {
-        if let Some(font) = system_ui_font(weight) {
-            fonts.font_data.insert(key.into(), font.into());
-        }
-    }
-    ctx.set_fonts(fonts);
-    for dark in [true, false] {
-        let p = Palette::for_dark(dark);
-        let mut style = egui::Style {
-            visuals: if dark {
-                egui::Visuals::dark()
-            } else {
-                egui::Visuals::light()
-            },
-            ..Default::default()
-        };
-        style.visuals.panel_fill = p.panel;
-        style.visuals.window_fill = p.panel;
-        style.visuals.extreme_bg_color = p.field;
-        style.visuals.faint_bg_color = p.field;
-        style.visuals.override_text_color = Some(p.text);
-        style.visuals.selection.bg_fill = p.accent;
-        style.visuals.selection.stroke = Stroke::new(1., p.accent);
-        style.visuals.window_stroke = Stroke::new(1., p.border);
-        style.visuals.window_corner_radius = 12.into();
-        for w in [
-            &mut style.visuals.widgets.inactive,
-            &mut style.visuals.widgets.noninteractive,
-            &mut style.visuals.widgets.hovered,
-            &mut style.visuals.widgets.active,
-        ] {
-            w.bg_fill = p.field;
-            w.weak_bg_fill = p.field;
-            w.bg_stroke = Stroke::new(1., p.border);
-            w.fg_stroke = Stroke::new(1., p.text);
-            w.corner_radius = 8.into();
-        }
-        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1., p.muted);
-        style.visuals.widgets.active.bg_stroke = Stroke::new(1., p.accent);
-        style.spacing.item_spacing = Vec2::new(8., 0.);
-        style.spacing.button_padding = Vec2::new(12., 10.);
-        style.spacing.interact_size = Vec2::new(36., 38.);
-        style.spacing.slider_width = 220.;
-        style.spacing.scroll.bar_width = 5.;
-        style
-            .text_styles
-            .insert(egui::TextStyle::Body, FontId::proportional(14.));
-        style
-            .text_styles
-            .insert(egui::TextStyle::Button, FontId::proportional(13.));
-        style
-            .text_styles
-            .insert(egui::TextStyle::Small, FontId::proportional(11.));
-        style.text_styles.insert(
-            egui::TextStyle::Heading,
-            FontId::new(15., FontFamily::Name("semibold".into())),
-        );
-        ctx.set_style_of(
-            if dark {
-                egui::Theme::Dark
-            } else {
-                egui::Theme::Light
-            },
-            style,
-        );
+pub(in crate::app) fn sans(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("screens-sans".into()))
+}
+
+pub(in crate::app) fn mono(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("screens-mono".into()))
+}
+
+pub(crate) fn register_fonts(fonts: &mut egui::FontDefinitions) {
+    for (name, bytes, fallback, weight) in [
+        (
+            "screens-sans",
+            include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf").as_slice(),
+            FontFamily::Proportional,
+            Some(400),
+        ),
+        (
+            "screens-semibold",
+            include_bytes!("../../assets/fonts/LiberationSans-Bold.ttf").as_slice(),
+            FontFamily::Proportional,
+            Some(600),
+        ),
+        (
+            "screens-mono",
+            include_bytes!("../../assets/fonts/LiberationMono-Regular.ttf").as_slice(),
+            FontFamily::Monospace,
+            None,
+        ),
+    ] {
+        let data = weight
+            .and_then(system_ui_font)
+            .unwrap_or_else(|| egui::FontData::from_static(bytes));
+        fonts.font_data.insert(name.into(), data.into());
+        let mut names = vec![name.into()];
+        names.extend(fonts.families.get(&fallback).into_iter().flatten().cloned());
+        fonts.families.insert(FontFamily::Name(name.into()), names);
     }
 }
+
+pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
+    let mut style = ui.style().as_ref().clone();
+    egui::containers::menu::menu_style(&mut style);
+    style.into()
+}
+
+pub(super) fn apply(ui: &mut Ui, light: bool) {
+    let dark = !light;
+    let p = Palette::for_dark(dark);
+    let mut style = egui::Style {
+        visuals: if dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        },
+        ..Default::default()
+    };
+    style.visuals.panel_fill = p.panel;
+    style.visuals.window_fill = p.panel;
+    style.visuals.extreme_bg_color = p.field;
+    style.visuals.faint_bg_color = p.field;
+    style.visuals.override_text_color = Some(p.text);
+    style.visuals.selection.bg_fill = p.accent;
+    style.visuals.selection.stroke = Stroke::new(1., p.accent);
+    style.visuals.window_stroke = Stroke::new(1., p.border);
+    style.visuals.window_corner_radius = 12.into();
+    for w in [
+        &mut style.visuals.widgets.inactive,
+        &mut style.visuals.widgets.noninteractive,
+        &mut style.visuals.widgets.hovered,
+        &mut style.visuals.widgets.active,
+    ] {
+        w.bg_fill = p.field;
+        w.weak_bg_fill = p.field;
+        w.bg_stroke = Stroke::new(1., p.border);
+        w.fg_stroke = Stroke::new(1., p.text);
+        w.corner_radius = 8.into();
+    }
+    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1., p.muted);
+    style.visuals.widgets.active.bg_stroke = Stroke::new(1., p.accent);
+    style.spacing.item_spacing = Vec2::new(8., 0.);
+    style.spacing.button_padding = Vec2::new(12., 10.);
+    style.spacing.interact_size = Vec2::new(36., 38.);
+    style.spacing.slider_width = 220.;
+    style.spacing.scroll.bar_width = 5.;
+    style.text_styles.insert(egui::TextStyle::Body, sans(14.));
+    style.text_styles.insert(egui::TextStyle::Button, sans(13.));
+    style.text_styles.insert(egui::TextStyle::Small, sans(11.));
+    style.text_styles.insert(
+        egui::TextStyle::Heading,
+        FontId::new(15., FontFamily::Name("screens-semibold".into())),
+    );
+    style
+        .text_styles
+        .insert(egui::TextStyle::Monospace, mono(14.));
+    ui.set_style(style);
+}
+
 fn system_ui_font(weight: u16) -> Option<egui::FontData> {
     use cosmic_text::fontdb;
     let fonts = cosmic_text::FontSystem::new();
@@ -179,15 +172,14 @@ fn system_ui_font(weight: u16) -> Option<egui::FontData> {
     None
 }
 pub(super) fn text(ui: &Ui, pos: Pos2, align: Align2, label: &str, size: f32, color: Color32) {
-    ui.painter()
-        .text(pos, align, label, FontId::proportional(size), color);
+    ui.painter().text(pos, align, label, sans(size), color);
 }
 pub(super) fn bold(ui: &Ui, pos: Pos2, align: Align2, label: &str, size: f32, color: Color32) {
     ui.painter().text(
         pos,
         align,
         label,
-        FontId::new(size, FontFamily::Name("semibold".into())),
+        FontId::new(size, FontFamily::Name("screens-semibold".into())),
         color,
     );
 }
@@ -198,7 +190,7 @@ pub(super) fn icon(ui: &Ui, name: &str, rect: Rect, color: Color32) {
             .expect("upstream SVG catalog")
     });
     let Some(svg) = icons.get(name) else { return };
-    let key = egui::Id::unique(("upstream-svg", name, color.to_array()));
+    let key = egui::Id::new(("fullapp-screens-svg", name, color.to_array()));
     let cached = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(key));
     let texture = if let Some(t) = cached {
         t
@@ -258,7 +250,7 @@ pub(super) fn icon_button(
 ) -> Response {
     let p = Palette::get(ui);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
     if filled || response.hovered() {
         ui.painter().rect(
             rect,
@@ -297,7 +289,7 @@ pub(super) fn button(
 ) -> Response {
     let p = Palette::get(ui);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let bg = if primary {
         p.accent
     } else if !dashed || response.hovered() {
@@ -422,11 +414,7 @@ pub(super) fn button(
     }
     let text_width = ui
         .painter()
-        .layout_no_wrap(
-            label.into(),
-            FontId::proportional(if primary { 13. } else { 12. }),
-            col,
-        )
+        .layout_no_wrap(label.into(), sans(if primary { 13. } else { 12. }), col)
         .size()
         .x;
     if let Some(key) = key {
@@ -741,6 +729,7 @@ pub(super) fn color_field(ui: &mut Ui, name: &str, value: &mut String) -> bool {
 pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) -> bool {
     let mut changed = false;
     egui::ComboBox::from_id_salt(id)
+        .popup_style(popup_style(ui))
         .width(ui.available_width())
         .icon(|ui, rect, visuals, _| {
             chevron(ui, rect.center(), true, visuals.fg_stroke.color);
@@ -761,10 +750,10 @@ pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str,
 
 pub(super) fn emoji(ui: &Ui, value: &str, rect: Rect) {
     type Typography = std::sync::Arc<std::sync::Mutex<crate::render::text::Typography>>;
-    let id = egui::Id::unique(("color-emoji", value));
+    let id = egui::Id::new(("fullapp-screens-color-emoji", value));
     let existing = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(id));
     let texture = existing.unwrap_or_else(|| {
-        let renderer_id = egui::Id::unique("ui-emoji-renderer");
+        let renderer_id = egui::Id::new("fullapp-screens-ui-emoji-renderer");
         let renderer = ui.ctx().data_mut(|d| {
             d.get_temp_mut_or_insert_with::<Typography>(renderer_id, || {
                 std::sync::Arc::new(std::sync::Mutex::new(Default::default()))

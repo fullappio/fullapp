@@ -2,7 +2,6 @@
 use super::{Preview, PreviewResult, RenderRequest, image_data};
 use crate::render::{self, Renderer};
 use anyhow::Result;
-use eframe::egui;
 use std::{
     sync::mpsc::{self, Receiver, Sender},
     thread,
