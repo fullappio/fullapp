@@ -24,7 +24,7 @@ the spec rows' editors) and the per-kind drawing of `render.rs` (which keeps the
 
 The canvas lays pages out as Flutter does and draws them with Flutter's text engine, without running Flutter
 (`src/layout/`, `src/text_engine/`). It is the only engine: the « Exact Layout (beta) » switch of Canvas Settings,
-`FLOWCRAFT_EXACT_CANVAS`, the old measuring and drawing code (`Renderer::size` / `draw` of the old renderer, the bridge
+`FULLAPP_EXACT_CANVAS`, the old measuring and drawing code (`Renderer::size` / `draw` of the old renderer, the bridge
 between the two engines, 17–18 November) and the old drawing of package widgets (`src/layout/legacy/`, 18 November)
 were deleted.
 

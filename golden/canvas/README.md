@@ -238,7 +238,7 @@ plus grande des boîtes `outer` / `own` (elle contient les autres). Le comparate
 
 Depuis l'étape 8 (conception § 3.19), le canevas n'a plus qu'un moteur : ses boîtes sont le dump du moteur exact
 (`layout::dump`, appelé par `exact_dump` dans `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit
-par `--layout-dump`) le remplace s'il existe. (Jusqu'à l'étape 7, sans `FLOWCRAFT_EXACT_CANVAS=1`, c'étaient les
+par `--layout-dump`) le remplace s'il existe. (Jusqu'à l'étape 7, sans `FULLAPP_EXACT_CANVAS=1`, c'étaient les
 `Placed` de l'ancien canevas : les chiffres « interrupteur coupé » plus bas en viennent.)
 
 ```sh
@@ -357,7 +357,7 @@ l'export du banc les copie dans `assets/images/` (ignoré) et le test Flutter at
 Le test charge aussi `MaterialIcons-Regular.otf` du SDK (sans elle, flutter_test dessine un carré par glyphe ; aucune
 référence existante ne change). Les spans d'un RichText ne sont pas des widgets : pas de clé ni de boîte.
 
-Interrupteur coupé (canevas actuel, `Placed`) puis allumé (`FLOWCRAFT_EXACT_CANVAS=1`, dump du moteur exact) ; les
+Interrupteur coupé (canevas actuel, `Placed`) puis allumé (`FULLAPP_EXACT_CANVAS=1`, dump du moteur exact) ; les
 colonnes d'image sont celles de l'interrupteur allumé :
 
 | Widget | Cas | Boîtes (coupé → allumé) | Pixels | Contenu | Mise en page |
@@ -408,7 +408,7 @@ Flutter construit (pas les pages non montrées d'un PageView ou d'un TabBar, ni 
 vue). Les 95 références d'avant reviennent octet pour octet ; `pubspec.yaml` gagne carousel_slider,
 flutter_staggered_grid_view et smooth_page_indicator.
 
-Chiffres (17/11/2026), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FLOWCRAFT_EXACT_CANVAS=1`, dump) :
+Chiffres (17/11/2026), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FULLAPP_EXACT_CANVAS=1`, dump) :
 
 | Widget | Cas | Boîtes avant | Boîtes après | Pixels avant | Pixels après |
 |---|---:|---:|---:|---:|---:|
@@ -459,7 +459,7 @@ d'une instance (`PlaceholderWidget` enfants d'un `ComponentRef`) n'ont pas de cl
 | `language_selector` | default |
 | `data_table` | rows (DataTable de Material) |
 
-Chiffres (17/11/2026, Linux), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FLOWCRAFT_EXACT_CANVAS=1`,
+Chiffres (17/11/2026, Linux), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FULLAPP_EXACT_CANVAS=1`,
 dump). Les images de référence de ces cas sont faites sous Linux : elles seront refaites sur le Mac à la fusion (seule
 référence des pixels), les colonnes d'image changeront donc ; leurs boîtes valent pour les deux (les écarts de texte
 entre Linux et macOS sont de l'ordre du millième de dp).
@@ -560,7 +560,7 @@ VideoPlayer et vidéo d'un Media Display, YouTube, WebView, Google Map, PdfViewe
 tests unitaires de `src/layout/reserved.rs`.
 ## Étape 8 (bascule)
 
-L'interrupteur « Exact Layout (beta) » et `FLOWCRAFT_EXACT_CANVAS` n'existent plus : le moteur exact est le canevas
+L'interrupteur « Exact Layout (beta) » et `FULLAPP_EXACT_CANVAS` n'existent plus : le moteur exact est le canevas
 (éditeur, aperçu, captures, `--layout-dump`, ce banc). Chiffres (17/11/2026, Linux, `golden/canvas/run.sh --compare`) :
 **boîtes 100 % (857/857) sur 256 cas**, pixels 98,7, contenu 91,1, mise en page 92,4 — identiques à ceux de l'étape 7
 avec l'interrupteur allumé (aucune référence changée).

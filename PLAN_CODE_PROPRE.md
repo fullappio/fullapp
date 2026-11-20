@@ -79,7 +79,7 @@ Aujourd'hui le format des pages ressemble à Flutter mais refuse la plupart de s
     `cargo test flutter_corpus -- --nocapture`) : **0 / 32 acceptées**, 163 problèmes relevés (au moins : la lecture
     s'arrêtait à la première erreur bloquante) ;
   - banc T7 (24 demandes, `claude-fable-5-1`) : 24 / 24 appliquées et contrôle OK (réussite relevée automatiquement,
-    pas notée à la main), 1 limite de temps, 40 refus FlowCraft, 4 166 s cumulées, 23,2 M / 182 k tokens, ≈ 39,1 $
+    pas notée à la main), 1 limite de temps, 40 refus FullApp, 4 166 s cumulées, 23,2 M / 182 k tokens, ≈ 39,1 $
     ([détail](golden/agent_bench/results/2026-11-19-phase0.md)).
 - ☑ Le lecteur accepte les formes de la table et les range dans le modèle (`src/dsl/flutter.rs`, appelé entre
   `parse.rs` et le lecteur habituel) : constantes d'énumération, `Colors.*` (palette Material entière), `Color(0x…)`,
@@ -97,7 +97,7 @@ Aujourd'hui le format des pages ressemble à Flutter mais refuse la plupart de s
   `FontWeight.w600`, `EdgeInsets…`, `Icons.x`, `Text('…', …)`, les flows simples en callbacks — chaque callback n'est
   écrit que s'il se relit en exactement le même flow (vérifié à l'écriture), sinon `flows: […]` reste.
 - ☑ L'aller-retour reste exact (`every_page_and_component_reads_back_the_same` sur kitchen_sink et golden/projects ;
-  `flutter_pages_go_back_and_forth` : chaque page du corpus, écrite par FlowCraft et relue, est la même).
+  `flutter_pages_go_back_and_forth` : chaque page du corpus, écrite par FullApp et relue, est la même).
 - ☑ Ce que le modèle ne peut pas représenter est refusé avec un message situé qui dit quoi écrire : calcul, condition,
   `.map(…).toList()` (enfants générés), `MediaQuery` (pourcentage), `controller:` (nom du widget), `setState` et
   variables locales (état de la page, Update Page State), `if` dans une action (Conditional ou custom action), page
@@ -108,7 +108,7 @@ Aujourd'hui le format des pages ressemble à Flutter mais refuse la plupart de s
 - ☑ Les ids des widgets restent ; un widget nouveau n'en a pas (inchangé).
 - ☑ Mesure d'arrivée : corpus **27 / 32 acceptées telles quelles** (les 5 autres sont celles qui contiennent
   volontairement une forme non représentable ; chacune est refusée en un message qui suffit à corriger) ; banc T7
-  (commit `4719fce`) : 23 / 24 appliquées et contrôle OK, aucune limite atteinte, 43 refus FlowCraft, 3 804 s
+  (commit `4719fce`) : 23 / 24 appliquées et contrôle OK, aucune limite atteinte, 43 refus FullApp, 3 804 s
   (−9 %), 21,5 M (−8 %) / 192 k tokens, ≈ 37,7 $ ; la demande ratée (16, `Image.asset` sous le nom de l'app
   exportée) est corrigée (`eb9c80a`) et réussit repassée seule.
 
@@ -140,11 +140,11 @@ Le critère de fin n'était pas atteint (réussite 24 → 23 / 24, refus 40 → 
   (`Button(textColor:)`, `colorScheme.secondaryBackground`), 1 d'une limite réelle (Login sans authentification).
   Au départ (40) : 28, 9, 0, 1, 2.
 - ☑ **Environnement et banc corrigés** : le dossier de l'agent note le fichier du projet du builder
-  (`flowcraft/.project-file`), d'où le contrôle trouve ses médias ; les avertissements déjà là avant le tour sont
+  (`fullapp/.project-file`), d'où le contrôle trouve ses médias ; les avertissements déjà là avant le tour sont
   dans `known-issues.txt` et ne sont plus listés (seulement comptés) ; fausse alerte « Visibility uses an unknown
   variable "fn:{…}" » corrigée (`app.rs`, les variables lues par la fonction) ; `--prepare-agent` range les erreurs du
   code personnalisé de la personne dans `known-issues.txt` comme le tour (`ai_builder::note_custom_code_errors`) ;
-  `run.py` permet les commandes de lecture de l'AI Builder et compte à part refus FlowCraft, refus MCP et refus de
+  `run.py` permet les commandes de lecture de l'AI Builder et compte à part refus FullApp, refus MCP et refus de
   permission. **Décision :** le départ est repassé dans le banc corrigé (binaire `fe3417d` reconstruit), sans quoi la
   comparaison mesurerait l'environnement.
 - ☑ **Écrivain : les réglages de page en `Scaffold`** : `root: Scaffold(appBar: AppBar(title: Text('…'), …),
@@ -173,7 +173,7 @@ Le critère de fin n'était pas atteint (réussite 24 → 23 / 24, refus 40 → 
   **7 / 10** à `abc60f7` ; les trois formes refusées sont lues depuis. Corpus : **37 / 42** acceptées telles quelles.
 - ☑ **Mesure d'arrivée** (deux passages de chaque côté, notés à la main à l'aveugle par deux relecteurs) :
 
-  | | réussite (/48) | refus FlowCraft | refus de permission | durée | tokens entrée / sortie | coût |
+  | | réussite (/48) | refus FullApp | refus de permission | durée | tokens entrée / sortie | coût |
   |---|---|---|---|---|---|---|
   | départ corrigé (`fe3417d`, A · A2) | 44 · 44 | 1 · 4 | 1 · 3 | 2 519 s · 1 474 s | 13,3 M / 121 k · 14,7 M / 111 k | 27,1 $ · 23,7 $ |
   | arrivée (`4d32f25` · `4bd07ab`) | 45 · 47 | 2 · 2 | 3 · 3 | 1 473 s · 1 483 s | 13,5 M / 108 k · 13,6 M / 105 k | 22,6 $ · 21,9 $ |
@@ -184,9 +184,9 @@ Le critère de fin n'était pas atteint (réussite 24 → 23 / 24, refus 40 → 
 des deux de départ) ; les tokens baissent un peu (−3 % en entrée, −8 % en sortie, −12 % en coût) ; le temps est égal
 (1 474 s contre 1 478 s ; le −9 % du premier passage de la phase 0 venait surtout des retries sur les médias, présents
 des deux côtés). **Le nombre d'essais n'est pas démontré meilleur** : une fois l'environnement corrigé, il ne reste
-que 1 à 4 refus FlowCraft par passage des deux côtés (2,5 → 2 en moyenne), et 1 à 3 refus de permission du banc
+que 1 à 4 refus FullApp par passage des deux côtés (2,5 → 2 en moyenne), et 1 à 3 refus de permission du banc
 (commandes composées). Ce qui l'empêche : les 24 demandes de T7 modifient surtout des pages existantes, que l'agent
-lit dans la forme écrite par FlowCraft et réécrit dans la même forme ; elles ne font presque plus d'erreur à corriger,
+lit dans la forme écrite par FullApp et réécrit dans la même forme ; elles ne font presque plus d'erreur à corriger,
 et l'écart restant est du niveau du bruit (un passage à l'autre : 1 contre 4 au départ). Le gain du Flutter ordinaire
 se mesure là où l'agent écrit de zéro : 3 → 7 / 10 pages acceptées du premier coup. Pour départager les essais sur
 T7, il faudrait des demandes qui écrivent des pages neuves (comme 1, 7, 16, 18) et plusieurs passages.
@@ -465,11 +465,11 @@ compilation. L'IA la voit aussi et la corrige avant de rendre la main.
   celui de la liste, où le dossier personnalisé passe désormais en premier, avant la version attendue) sert à
   l'éditeur, à Local Run et à l'agent (`ai_builder::agent_flutter`). L'agent vérifie dans d'autres processus
   (`--check-project`, `get_diagnostics`) : au début de chaque tour, le choix est noté dans son dossier
-  (`.flowcraft/flutter-sdk`, retiré quand rien n'est choisi) et `check_for_agent` le relit. Test sans SDK réel :
+  (`.fullapp/flutter-sdk`, retiré quand rien n'est choisi) et `check_for_agent` le relit. Test sans SDK réel :
   `the_check_uses_the_sdk_chosen_for_local_run` (un faux SDK 3.0.0 dont `dart analyze` donne une erreur à lui).
 - ☑ Sans SDK Flutter installé : le contrôle actuel (`custom::syntax_error`) reste, avec un message qui le dit
   (`code_check::NO_SDK_NOTE`, dans l'éditeur, l'infobulle de la barre du bas, et en note du rapport de l'agent).
-- ☑ Mesures (plus bas). Outil de mesure : `flowcraft-studio --check-custom-code <projet.json|--custom-sample> <dossier>
+- ☑ Mesures (plus bas). Outil de mesure : `fullapp --check-custom-code <projet.json|--custom-sample> <dossier>
   [--force]`.
 
 **Terminé quand :** une faute de type dans une custom action de `custom_sample` est affichée sans lancer Run.
@@ -482,8 +482,8 @@ s'arrête aussitôt sur une erreur connue, et sinon vérifie d'abord et s'arrêt
 ### Comment la vérification décide (décisions)
 
 - **Dossier de travail** : hors du dossier de l'utilisateur, à côté des projets de l'éditeur
-  (`~/Library/Application Support/FlowCraft Studio/analysis/<paquet>-<empreinte du projet>` sur macOS,
-  `~/.flowcraft-studio/analysis/…` ailleurs), un par projet (le fichier du projet le désigne, comme le dossier de
+  (`~/Library/Application Support/FullApp/analysis/<paquet>-<empreinte du projet>` sur macOS,
+  `~/.fullapp/analysis/…` ailleurs), un par projet (le fichier du projet le désigne, comme le dossier de
   Local Run), partagé par l'éditeur, Local Run et l'agent. Un dossier inutilisé depuis 30 jours est supprimé. Taille :
   0,3 Mo (custom_sample) à 1,4 Mo (vocostar) ; les paquets restent dans le cache pub partagé. **Raison :** dans le
   dossier de Local Run, une copie de `lib/` gênerait l'agent et l'IDE (recherches en double).
@@ -493,7 +493,7 @@ s'arrête aussitôt sur une erreur connue, et sinon vérifie d'abord et s'arrêt
   les provoque). Les autres erreurs du code généré sont celles du générateur, que T5 surveille.
 - **Empreinte** : le code généré sauf `lib/pages/` et `lib/components/` (ils utilisent le code personnalisé, pas
   l'inverse), plus le SDK. Rien n'est relancé tant qu'elle ne change pas ; les erreurs de la dernière vérification
-  sont relues dans le dossier (`.flowcraft/check.json`). Conséquence voulue : changer une page ne relance pas la
+  sont relues dans le dossier (`.fullapp/check.json`). Conséquence voulue : changer une page ne relance pas la
   vérification.
 - **Les erreurs suivent le code** : elles sont rangées par code personnalisé (son texte) ; un code modifié n'a plus
   d'erreur connue jusqu'à sa prochaine vérification (quelques secondes après l'enregistrement).
@@ -1212,7 +1212,7 @@ main.
   et styles du thème, textes et leurs noms, classes des pages et composants) : elle tourne dans
   `model::project_from_value`, une fois le projet lu, au lieu de travailler sur le JSON comme les étapes 2 → 5. Elle
   ne touche que le Dart (pas les Cloud Functions ni les Edge Functions).
-- **Import FlutterFlow** (`ff_import::project_from_at`, archive écrite par FlowCraft comprise) : la même réécriture à
+- **Import FlutterFlow** (`ff_import::project_from_at`, archive écrite par FullApp comprise) : la même réécriture à
   la fin de l'import ; le compte rendu (`Report::code_rewrites`) le dit (message de l'import, `--read-flutterflow`,
   `--flutterflow-to-project`).
 - **Montré une fois, annulable.** Ce qui a changé (fichier par fichier : « `FFAppState()` → `AppState.instance` (12) »)
@@ -1255,7 +1255,7 @@ main.
 - **Modèles et IA.** Les modèles d'une nouvelle action, fonction ou widget (`custom::new_original`, le code de
   « View Boilerplate », les imports d'une fonction) prennent la table standard quel que soit le style. L'IA lit les
   noms à écrire dans `get_project` (« Custom code … is standard Flutter whatever the style: … ») et dans
-  `flowcraft/README.md` (`custom_code[]`).
+  `fullapp/README.md` (`custom_code[]`).
 - **L'autre Dart que l'utilisateur édite** : la section `main()` de `lib/main.dart` déverrouillée dans le File
   Explorer suit la même règle (réécrite à l'ouverture, redite en noms FlutterFlow par l'export FlutterFlow, ses
   restes dans les diagnostics, l'instantané pris au déverrouillage en noms standards). Les autres fichiers du File
@@ -1303,58 +1303,42 @@ Le logiciel s'appelle **FullApp** (fullapp.dev). Le nom, le site et les dossiers
   `app_id` `fullapp` de la fenêtre sous Linux et Windows. Le dépôt n'a pas de bundle macOS, de DMG ni d'installeur :
   le jour où il y en aura, ils prennent `fullapp.icns` / `fullapp.ico` et le nom `FullApp`.
 - **Le programme** : paquet et binaire `fullapp` (Cargo.toml, `default-run`) ; golden/*.sh, run.py, agent_pages.py,
-  README des bancs, AGENTS.md, MECHANICS.md, AUDIT.md (commandes) ; variables d'environnement `FLOWCRAFT_*` →
-  `FULLAPP_*` (bancs et tests).
-- **Les données, sans rien perdre** (`brand::migrate_user_data`, au lancement de l'interface, pas pour une capture) :
+  README des bancs, AGENTS.md, MECHANICS.md, AUDIT.md (commandes) ; variables d'environnement `FULLAPP_*` (bancs et
+  tests).
+- **Les données** (`src/brand.rs`) :
 
-  | Avant | Après |
+  | Quoi | Où |
   |---|---|
-  | `~/Library/Application Support/FlowCraft Studio/` (projets sur Mac, SDK Flutter téléchargés, vérifications) | `~/Library/Application Support/FullApp/` |
-  | `~/.flowcraft-studio/` (projets hors Mac) | `~/.fullapp/` |
-  | `~/Library/Caches/flowcraft-studio/` (polices, assets FlutterFlow) | `~/Library/Caches/fullapp/` |
-  | `~/FlowCraft Projects/<paquet>/` (code de Local Run et de l'agent) | `~/FullApp Projects/<paquet>/` |
-  | réglages eframe (`app.ron`) : `Application Support/FlowCraft-Studio`, `~/.local/share/flowcraftstudio`, `%APPDATA%\FlowCraft Studio` | `Application Support/FullApp`, `~/.local/share/fullapp`, `%APPDATA%\FullApp` |
-  | clé `flowcraft.agent_window_decorations` | `fullapp.agent_window_decorations` |
-  | dans un dossier de code : `flowcraft/` (projet de l'agent, `dsl/`, `skills/`) et `.flowcraft/` (`generated.json`, `owner`…) | `fullapp/`, `.fullapp/` |
-  | archive exportée : `flowcraftFormat` | `fullappFormat` (l'ancienne clé est lue) |
+  | projets sur Mac, SDK Flutter téléchargés, vérifications | `~/Library/Application Support/FullApp/` |
+  | projets hors Mac | `~/.fullapp/` |
+  | polices, assets FlutterFlow | `~/Library/Caches/fullapp/` |
+  | code de Local Run et de l'agent | `~/FullApp Projects/<paquet>/` |
+  | réglages eframe (`app.ron`) | `Application Support/FullApp`, `~/.local/share/fullapp`, `%APPDATA%\FullApp` |
+  | clé des réglages de la fenêtre de l'agent | `fullapp.agent_window_decorations` |
+  | dans un dossier de code | `fullapp/` (projet de l'agent, `dsl/`, `skills/`) et `.fullapp/` (`generated.json`, `owner`…) |
+  | archive exportée | clé `fullappFormat` |
 
-  Décisions : un dossier est **déplacé** (pas copié) quand le nouveau n'existe pas ; si les deux existent, ce qui
-  manque au nouveau y est déplacé et rien n'est écrasé (le reste demeure dans l'ancien). Un **lien** du nom ancien
-  vers le nouveau est laissé (Mac, Linux) : un chemin enregistré ailleurs (configuration d'agent, `package_config` de
-  Flutter, réglage de Local Run) marche encore. Les chemins enregistrés dans `app.ron` et `dashboard.json` (projets
-  épinglés) sont réécrits. Un dossier de code est renommé à son premier usage (`brand::migrate_folder` : dossier de
-  Local Run, tour de l'agent, export, serveur MCP) ; un dossier d'agent ancien est lu tel quel par `--check-dart` /
-  `--apply-dart`. FullApp ne range aucune clé dans le trousseau (il y lit seulement celle de Claude Code). Les
-  blocs écrits par une ancienne version dans les fichiers natifs (`FLOWCRAFT FILE SETTINGS`, `<!-- FlowCraft
-  permissions -->`, `# FlowCraft permission handlers`, `<!-- FlowCraft AdMob -->`) sont retirés et remplacés, pas
-  doublés ; un AGENTS.md / CLAUDE.md / GEMINI.md ancien a sa partie retrouvée par ses anciennes lignes, et
-  `.gemini/settings.json` est réécrit. Tests : `brand::tests`, `ai_builder::tests::agent_files_of_the_earlier_name_are_rewritten`,
-  `project_yaml::tests::an_archive_of_the_earlier_name_is_read_back`.
-- **L'IA** : serveur MCP `fullapp` (était `flutterflow_ai`, le nom de celui de FlutterFlow) ; règle par défaut
-  `mcp(fullapp/*)`. Les noms des outils ne portaient pas l'ancien nom (inchangés). **Alias jusqu'à la prochaine
-  version** : une règle enregistrée `mcp(flutterflow_ai/*)` (dans les projets existants, dont `rendez_vous`) autorise
-  `fullapp` ; un appel `mcp__flutterflow_ai__…` est lu comme `fullapp` (`mcp::OLD_SERVER`, `ai_builder::mcp_alias`) ;
-  le binaire `flowcraft-studio` (`src/bin_earlier_name.rs`) lance `fullapp` avec les mêmes arguments, pour une
-  configuration MCP écrite à la main avec l'ancien programme. À retirer à la version suivante.
-- **Le code exporté** : `Names::STANDARD.product` était déjà `FullApp` ; les marqueurs des fichiers natifs disent
-  `FULLAPP FILE SETTINGS` ; la base SQLite copiée sur l'appareil s'appelle `app.db` (était `flowcraft.db` ; copie en
-  lecture seule de `assets/database.db`, rien n'est perdu). Références T5 refaites pour ces deux raisons seulement.
-- **Ce qui garde l'ancien nom** (liste vérifiée par `brand::tests::the_earlier_name_is_only_where_it_must_stay`, qui
-  refuse aussi « FlutterFlow Studio » pour notre logiciel) : `src/brand.rs` (les anciens dossiers à reprendre),
-  `src/bin_earlier_name.rs` (alias), dans `ai_builder.rs` les instructions des anciennes versions (reconnues pour être
-  réécrites), dans `project_settings.rs` / `file_editor.rs` les anciens marqueurs retirés, dans `project_yaml*.rs` la clé
-  `flowcraftFormat` lue, dans `dsl/workspace.rs` l'ancien dossier d'agent lu ; le projet FlutterFlow réel « FlowCraft
-  chasse bugs » (nom de paquet, `model.rs`, `diagnostics.rs`) ; le texte des codes-barres des bancs T6 et des
-  panneaux (`FlowCraft-128`, `FLOWCRAFT-42`), dessiné dans les références faites sur le Mac ; l'historique (plans,
-  rapports, résultats du banc T7). `brand::tests::what_is_written_for_the_person_and_the_agent_has_no_earlier_name`
-  vérifie qu'un dossier de tour d'agent (code exporté dans les deux styles compris) et les références T5 n'ont aucun
-  « FlowCraft ».
+  La reprise des données de l'ancien nom au lancement, la lecture des fichiers écrits par les versions d'avant
+  (anciennes instructions de l'agent, anciens marqueurs des fichiers natifs, ancienne clé d'archive, ancien dossier
+  d'agent) et les alias (binaire, serveur MCP) ont été retirés le 20/11 : voir « Plus aucune trace de l'ancien nom ».
+  FullApp ne range aucune clé dans le trousseau (il y lit seulement celle de Claude Code). Une partie de AGENTS.md /
+  CLAUDE.md / GEMINI.md écrite par FullApp est retrouvée par ses lignes repères et réécrite, les notes de la personne
+  gardées. Tests : `brand::tests`, `ai_builder::tests::instructions_follow_fullapp_and_keep_the_persons_notes`.
+- **L'IA** : serveur MCP `fullapp` (celui de FlutterFlow s'appelle `flutterflow_ai`) ; règle par défaut
+  `mcp(fullapp/*)`. Les noms des outils sont ceux des opérations de l'original.
+- **Le code exporté** : `Names::STANDARD.product` est `FullApp` ; les marqueurs des fichiers natifs disent
+  `FULLAPP FILE SETTINGS` ; la base SQLite copiée sur l'appareil s'appelle `app.db` (copie en lecture seule de
+  `assets/database.db`, rien n'est perdu). Références T5 refaites pour ces deux raisons seulement.
+- **Aucun fichier du dépôt ne dit l'ancien nom** : `brand::tests::no_file_says_the_earlier_name` lit chaque fichier
+  suivi par git, sans exception, et refuse aussi « FlutterFlow Studio » pour notre logiciel dans `src/` ;
+  `brand::tests::what_is_written_for_the_person_and_the_agent_has_no_earlier_name` vérifie qu'un dossier de tour
+  d'agent (code exporté compris) et les références T5 ne le disent pas non plus.
 - **Ce que fait la personne sur le Mac** : refaire les captures qui montrent le nom ou la marque : l'audit
   (`./target/debug/fullapp --audit shots/audit` : marque en haut à gauche de l'éditeur, accueil, page Resources,
   icône par défaut des projets, titre de fenêtre), `--screenshot`, les captures du banc des panneaux qui montrent la
   barre du haut, et vérifier l'icône du Dock (clair, sombre). Les références T6 (`golden/canvas/`) et du banc des pages
-  (`golden/pages/`) ne montrent pas le nom du produit : rien à refaire. Au premier lancement de FullApp, ses données
-  sont reprises (message sur la sortie d'erreur) ; vérifier que les projets récents et épinglés s'ouvrent.
+  (`golden/pages/`) ne montrent pas le nom du produit (sauf le code-barres `barcode/code128_text` de T6, voir « Plus
+  aucune trace de l'ancien nom »).
 - **Décisions laissées simples** : les liens « Docs » des réglages restent vers docs.flutterflow.io (ils documentent
   les mêmes fonctions ; fullapp.dev n'a pas encore ces pages) ; la valeur par défaut d'un Barcode restait
   `https://flutterflow.io/` (celle de l'original ; un ancien projet sans valeur garde son rendu ; changée par la bascule :
@@ -1671,7 +1655,7 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
 
 - **Phase 0 faite (19/11/2026, branche `code-propre/phase-0-dsl-flutter`)** : corpus Flutter 0 → 27 / 32 accepté
   tel quel, les 5 autres refusés avec la forme à écrire ; T7 : temps −9 %, tokens d'entrée −8 %, plus de limite
-  atteinte, refus FlowCraft stables (40 → 43) ; `cargo test` 1253 réussis, 0 échec ; T5 identique à l'octet ; T4
+  atteinte, refus FullApp stables (40 → 43) ; `cargo test` 1253 réussis, 0 échec ; T5 identique à l'octet ; T4
   (empreintes des panneaux, dans `cargo test`) vert. Reste de la phase : la note à la main (2/1/0) des passages T7, et
   la condition « T7 meilleur sur la réussite et les essais » n'est pas démontrée (un passage par version, refus
   stables).
@@ -1679,7 +1663,7 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   14 permissions du banc, 5 réels), environnement et banc corrigés, pages écrites en `Scaffold(appBar: AppBar(…))`,
   appel d'API en forme d'appel, instructions Flutter d'abord, 10 pages écrites par un agent ajoutées au corpus (premier
   coup 3 → 7 / 10 ; corpus 37 / 42). T7 dans le banc corrigé, deux passages de chaque côté, noté à la main : réussite
-  44 · 44 → 45 · 47 / 48, refus FlowCraft 1 · 4 → 2 · 2, durée égale (1 474 → 1 473 / 1 483 s), tokens d'entrée
+  44 · 44 → 45 · 47 / 48, refus FullApp 1 · 4 → 2 · 2, durée égale (1 474 → 1 473 / 1 483 s), tokens d'entrée
   −3 %, coût −12 %. Le nombre d'essais n'est pas départagé (bruit du même ordre). Portes : `cargo test` 1278 réussis,
   0 échec ; T5 identique à l'octet dans les deux styles, analyse sans erreur du générateur.
 - **Phase 1 · Filet de sécurité : terminée** (branche `code-propre/phase-1-analyse`). `golden/export.sh` lance
@@ -1741,13 +1725,14 @@ s'arrête là, et ne changent pas le code exporté. Les phases 4 à 6 le changen
   vocostar et custom_sample (tasks : sa seule ligne fautive). Portes : `cargo test` 1289 réussis / 0 échec /
   25 ignorés ; T5 identique dans les deux styles sans refaire de référence ; vérification de la phase 3 sans erreur.
 - **Phase 6 · partie produit : faite** (19/11, branche `code-propre/phase-6-fullapp`, mabzawork) : le logiciel
-  s'appelle FullApp (fullapp.dev) partout où la personne et l'agent le lisent ; paquet et binaire `fullapp` (alias
-  `flowcraft-studio`) ; nouvelle icône ; données de l'ancien nom reprises au lancement (déplacées, lien laissé, rien
-  écrasé) ; serveur MCP `fullapp` (alias `flutterflow_ai` jusqu'à la prochaine version). Portes : `cargo test` 1292
+  s'appelle FullApp (fullapp.dev) partout où la personne et l'agent le lisent ; paquet et binaire `fullapp` (un
+  alias du binaire sous l'ancien nom, retiré le 20/11) ; nouvelle icône ; données de l'ancien nom reprises au lancement
+  (reprise retirée le 20/11 : la personne convertit elle-même ses données) ; serveur MCP `fullapp` (alias
+  `flutterflow_ai`, retiré le 20/11). Portes : `cargo test` 1292
   réussis / 0 échec / 27 ignorés (T4 compris) ; T5 dans les deux styles OK, analyse sans erreur du générateur ni compte
   en hausse ; références T5 refaites pour deux raisons seulement (marqueurs `FULLAPP FILE SETTINGS`, `app.db`).
-  Vérifié à la main : `flowcraft-studio --check-dart flowcraft/dsl` sur un ancien dossier d'agent, et
-  `flowcraft-studio --mcp-server` qui le renomme en `fullapp/`. À refaire sur le Mac : les captures qui montrent le
+  Vérifié à la main alors : l'alias du binaire sur un ancien dossier d'agent (`--check-dart`, `--mcp-server` qui le
+  renommait en `fullapp/`). À refaire sur le Mac : les captures qui montrent le
   nom ou la marque (voir « Phase 6, partie produit »). Restent de la phase 6 : la bascule de la sortie, la recherche
   finale dans le code exporté et le banc T7.
 - **Phase 6 · la bascule : faite** (19/11, branche `code-propre/phase-6-bascule`, mabzawork) : un seul style d'export

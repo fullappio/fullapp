@@ -5096,7 +5096,7 @@
   "schema_folders": [],
   "settings": {
     "ai.codex.model": "gpt-6.1-sol",
-    "ai.rules.allow": "mcp(flutterflow_ai/*)\ncommand(flutter)\ncommand(dart)\ncommand(ls)\ncommand(cat)\ncommand(grep)\ncommand(find)\ncommand(mkdir)\ncommand(head)\ncommand(tail)\ncommand(wc)\ncommand(pod)\ncommand(cd)\ncommand(pwd)\ncommand(echo)\ncommand(sed)\ncommand(which)\ncommand(sort)\ncommand(uniq)\ncommand(diff)\ncommand(test)\ncommand(true)\ncommand(xargs)\ncommand(rtk)\ncommand(git status)\ncommand(git diff)\ncommand(git log)\ncommand(tree)\ncommand(python3)\ncommand(flowcraft-studio\";)\ncommand(timeout)\ncommand(ditto)",
+    "ai.rules.allow": "mcp(flutterflow_ai/*)\ncommand(flutter)\ncommand(dart)\ncommand(ls)\ncommand(cat)\ncommand(grep)\ncommand(find)\ncommand(mkdir)\ncommand(head)\ncommand(tail)\ncommand(wc)\ncommand(pod)\ncommand(cd)\ncommand(pwd)\ncommand(echo)\ncommand(sed)\ncommand(which)\ncommand(sort)\ncommand(uniq)\ncommand(diff)\ncommand(test)\ncommand(true)\ncommand(xargs)\ncommand(rtk)\ncommand(git status)\ncommand(git diff)\ncommand(git log)\ncommand(tree)\ncommand(python3)\ncommand(fullapp\";)\ncommand(timeout)\ncommand(ditto)",
     "ai.rules.ask": "",
     "ai.rules.deny": "",
     "algolia.enabled": "false",

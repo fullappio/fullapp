@@ -316,7 +316,7 @@
     "assets/images/doctor-martin.jpg",
     "assets/images/doctor-sarah.jpg",
     "assets/images/wellness.jpg",
-    "/Users/appmonster/Library/Application Support/FlowCraft Studio/projects/my_ai_app-ai-1794330601620447000-5.media/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30.jpg"
+    "/Users/appmonster/Library/Application Support/FullApp/projects/my_ai_app-ai-1794330601620447000-5.media/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30.jpg"
   ],
   "collections": [
     {
@@ -54804,7 +54804,7 @@
     "app.platform_names": "false",
     "app.routing": "false",
     "assets.adaptive_icon": "",
-    "assets.launcher_icon": "/Users/appmonster/Library/Application Support/FlowCraft Studio/projects/my_ai_app-ai-1794330601620447000-5.media/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30.jpg",
+    "assets.launcher_icon": "/Users/appmonster/Library/Application Support/FullApp/projects/my_ai_app-ai-1794330601620447000-5.media/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30.jpg",
     "assets.loading_indicator": "Circular",
     "auth.enabled": "true",
     "auth.type": "Custom",

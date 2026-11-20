@@ -44,7 +44,7 @@ contenu de l'effet (icônes, images, dessin propre des widgets, graphiques : tou
 le widget Blur floute son enfant et, en mode Backdrop, ce qui est derrière lui ; les images décodées ne sont plus
 gardées en double.
 
-Reste (relevé le 19/11 sur VocoStar, import d'une archive FlutterFlow, `flowcraft-studio --import`) :
+Reste (relevé le 19/11 sur VocoStar, import d'une archive FlutterFlow, `fullapp --import`) :
 
 - **Actions que l'import ne lit pas encore** : 115 dans VocoStar, comptées dans le compte rendu de l'import
   (« N actions (M left out) ») : déclencheurs autres que On Tap, On Double Tap et On Long Press, branches

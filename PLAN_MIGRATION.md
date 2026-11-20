@@ -20,7 +20,7 @@ application qui marche, avec les mêmes tests que [PLAN_PARITE.md](PLAN_PARITE.m
 ```
 
 - **Source de vérité** : le modèle du projet (`project.json`), comme FlutterFlow.
-- **L'IA** lit et écrit les pages en Dart (`dsl/*.dart`). FlowCraft relit ce Dart, le valide et l'applique
+- **L'IA** lit et écrit les pages en Dart (`dsl/*.dart`). FullApp relit ce Dart, le valide et l'applique
   au modèle, comme le fait aujourd'hui `flutterflow ai` (fft check / fft push), mais en local.
 - **Le canevas** dessine exactement comme Flutter pour les widgets intégrés, à froid, sans moteur Flutter.
 
@@ -132,7 +132,7 @@ But : une IA plus fiable et une interface plus fluide tout de suite, sans change
   l'éditeur (`FlowApp::project_issues`, extrait de `issues()`), les noms refusés à l'export, les images absentes,
   chacune avec sa page et son widget (« HomePage › Text #12 : … »). Les réglages du fichier sont gardés (avant :
   un projet vide servait de base et faussait les sources de données).
-- ☑ **Erreurs d'avant l'agent** : au début de chaque tour, `flowcraft/known-issues.txt` liste les erreurs déjà
+- ☑ **Erreurs d'avant l'agent** : au début de chaque tour, `fullapp/known-issues.txt` liste les erreurs déjà
   présentes ; le contrôle les montre à part (« Already there before this change ») sans échouer, pour que
   l'agent ne « répare » pas ce qu'il n'a pas cassé (5 des 7 projets de test en ont).
 - ☑ **Champs inexistants** : détectés avec `serde_ignored` (nouvelle dépendance) ; `--check-project` échoue avec
@@ -157,7 +157,7 @@ But : une IA plus fiable et une interface plus fluide tout de suite, sans change
 - La génération elle-même n'a pas changé (medica : 139 ms), mais elle ne tourne plus qu'après un changement.
 - La copie et la comparaison du projet à chaque image (détection des changements) coûtent au plus 3,1 ms
   (medica) : à supprimer avec la couche de commandes (phase 2), pas urgent.
-- Reste lourd : `flowcraft/project.json`, que l'agent lit s'il n'a pas les outils MCP (medica ≈ 10 M tokens).
+- Reste lourd : `fullapp/project.json`, que l'agent lit s'il n'a pas les outils MCP (medica ≈ 10 M tokens).
   `compact_node` peut aussi l'alléger, à condition que tout ce qui lit ce fichier passe par
   `load_agent_project` : à faire en phase 2.
 
@@ -199,7 +199,7 @@ But : les trois briques que tout le reste utilise.
   disparaître ; `dashboard.json` n'est plus pris pour un projet.
 
 - Portes : T1 ✓ (378 tests), T5 ✓ (identique), T7 non lancé.
-- Reste noté : `flowcraft/project.json` encore complet pour l'agent sans MCP (≈ 10 M tokens sur medica) ; la
+- Reste noté : `fullapp/project.json` encore complet pour l'agent sans MCP (≈ 10 M tokens sur medica) ; la
   phase 6 le remplace par les fichiers Dart. Les instantanés de `versions.rs` se lisent sans
   `project_from_json` : à brancher avant le premier changement de format (phase 3).
 
@@ -283,7 +283,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 
 1. ☑ **Mise en page** (terminée le 16/11) : ☑ Container, ☑ Row, ☑ Column, ☑ Flex, ☑ Stack, ☑ Wrap, ☑ Spacer,
    ☑ Divider, ☑ VerticalDivider (registre, 16/11). Padding, Align, Expanded / Flexible et SizedBox ne sont pas des
-   types de widgets dans FlowCraft : ce sont des réglages communs à tous (enveloppes de `Gen::node_inner`), traités
+   types de widgets dans FullApp : ce sont des réglages communs à tous (enveloppes de `Gen::node_inner`), traités
    en phase 7.
    Enfants (16/11) : `dart::Call` porte le code de ses enfants (`Child::Lines`, lignes à niveau relatif) que
    `Gen::children_block` / `Gen::block` écrit là où l'appel sera imprimé (imports dans `Gen::imports`, corps
@@ -581,7 +581,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    entière, un composant, pubspec.yaml et le fichier de support, `golden/widgets/data_tables*`, 10 PaginatedDataTable
    et 3 DataTable) ; diagnostics : `data_table_issues_come_as_before`.
 5. ☑ **Navigation et pages** (terminée le 16/11) : ☑ TabBar et ses enfants Tab (registre, 16/11), ☑ PageView, ☑ Carousel,
-   ☑ Expandable, ☑ StickyHeader (registre, 16/11). AppBar et NavBar ne sont pas des types de widgets dans FlowCraft : ce sont des réglages de la page
+   ☑ Expandable, ☑ StickyHeader (registre, 16/11). AppBar et NavBar ne sont pas des types de widgets dans FullApp : ce sont des réglages de la page
    (Scaffold, barre de navigation de l'app), traités avec les enveloppes communes en phase 7.
    TabBar, Tab (16/11) : `widgets/tab_bar.rs`, deux SPEC (`SPEC`, `TAB`). TabBar, 44 props aux noms de TabBar /
    FlutterFlowButtonTabBar : `tabBarStyle` (indicator / button / toggleButton), `labelColor` (champ stocké `color`, ⚙
@@ -997,7 +997,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
   - **Code** : `src/storage.rs` (comparaison partagée avec la vue de l'agent : `compact_own`, `fill_missing`,
     `strip_defaults` ; `compact_project` / `expand_project`). Écriture : `model::project_to_json` (un seul chemin :
     enregistrement et nouveau projet par `save_project`, duplication, création par l'IA, instantanés de Versions et de
-    branches, partage d'un projet, `flowcraft/project.json` de l'agent et serveur MCP, `binding-project.json` de
+    branches, partage d'un projet, `fullapp/project.json` de l'agent et serveur MCP, `binding-project.json` de
     l'audit). Lecture : `model::upgrade` refuse un format plus récent, applique les étapes de format, puis remplit les
     arbres d'un fichier de format ≥ 2 ; `project_from_json` / `project_from_value` pour tout fichier,
     `project_from_full_value` pour un JSON tiré d'un `Project` en mémoire (fusion des branches et de l'agent, qui
@@ -1022,7 +1022,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
     | travel_app | 2 283 Ko | 120 Ko (5,3 %) |
     | vocostar | 13 975 Ko | 298 Ko (2,1 %) |
 
-    (`cargo test format_2_sizes -- --ignored --nocapture`.) `flowcraft/project.json` de l'agent sans MCP passe donc de
+    (`cargo test format_2_sizes -- --ignored --nocapture`.) `fullapp/project.json` de l'agent sans MCP passe donc de
     ≈ 10 M à ≈ 0,6 M tokens sur medica.
   - Bugs de l'agent corrigés au passage : la couleur stockée « None » relue comme une couleur du thème nommée None ; une
     racine de page enregistrée complétée avec la Column d'une page neuve.
@@ -1259,7 +1259,7 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 | CustomWidget | Une définition exclue de la compilation (« Exclude from compilation ») est exportée `const SizedBox.shrink()` sans aucun diagnostic (vu dans la référence T5 et `component_issues_come_as_before`) | **Corrigé le 17/11** (`67456f8`) : avertissement « Custom widget '<nom>' is excluded from compilation: the export leaves an empty space. ». |
 | CustomWidget | Dessiner le panneau écrit une valeur vide pour chaque paramètre sans valeur (`custom::arguments_ui`, `entry().or_default()`) : sélectionner le widget modifie le projet (lu dans le code) | **Corrigé le 17/11** (`67456f8`) : `arguments_ui` n'écrit une valeur qu'une fois modifiée (vaut aussi pour les panneaux d'actions et de classes qui l'utilisent). |
 | Types de données | Un champ nommé « été » ou vide faisait paniquer la génération | **Corrigé le 17/11** (`867aa66`) ; test `data_type_fields_of_any_name_generate` |
-| Export (VocoStar) | Le Dart exporté ne compilait pas (55 erreurs) sans que FlowCraft le dise : arguments de composant typés écrits en texte, date d'un Text, icônes Font Awesome sans préfixe, import `api_calls.dart` sans appel | **Corrigé le 17/11** (`b205302`) ; liaisons vers des variables inexistantes et icône inconnue désormais erreurs bloquantes ; test `what_wrote_dart_that_doesnt_compile_is_fixed_or_said` |
+| Export (VocoStar) | Le Dart exporté ne compilait pas (55 erreurs) sans que FullApp le dise : arguments de composant typés écrits en texte, date d'un Text, icônes Font Awesome sans préfixe, import `api_calls.dart` sans appel | **Corrigé le 17/11** (`b205302`) ; liaisons vers des variables inexistantes et icône inconnue désormais erreurs bloquantes ; test `what_wrote_dart_that_doesnt_compile_is_fixed_or_said` |
 | Code personnalisé | Du code qui n'est pas du Dart s'exportait « ok » (tasks) | **Corrigé le 17/11** (`752ec78`) : vérification lexicale avec la ligne, bloque l'export ; test `custom_code_that_isnt_dart_is_said` |
 | Tests | Trois tests instables sous charge (dart_preview, supabase_schema_button, home_ai) | **Corrigé le 17/11** (`b323263`) : port libéré repris par un autre test, délai démarré trop tôt, attentes trop courtes |
 | Actions | Les action blocks contenant des actions n'importaient rien ; le chat de groupe redéclarait `final groupChat` (export qui ne compilait pas) ; la catégorie « Firebase Cloud Function » créait une Custom Function | **Corrigé le 17/11** (`13133d4`, chantier D) |
@@ -1421,12 +1421,12 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   projets sur 8 (de 7 à 42 % ; tiny, 2 widgets, est 28 % plus long à cause des champs de sa page). Le gain attendu du
   Dart est dans la justesse (l'agent écrit du Flutter), à vérifier en T7.
 - ☑ **Espace de travail Dart** (17/11, étape 2) : au début de chaque tour, `write_project_file` écrit aussi
-  `flowcraft/dsl/pages/<page>.dart`, `flowcraft/dsl/components/<composant>.dart` et `flowcraft/dsl/README.md`
+  `fullapp/dsl/pages/<page>.dart`, `fullapp/dsl/components/<composant>.dart` et `fullapp/dsl/README.md`
   (`dsl::workspace::write_files`). Noms en snake_case ASCII (`TasksPage` → `tasks_page.dart`) ; un nom partagé ou sans
   lettre prend l'id (`home_page_12`). Écrit deux fois : les mêmes octets ; un fichier juste n'est pas réécrit ; les
   `.dart` de pages supprimées sont retirés. Pendant le tour, `dsl::workspace::refresh` tient à jour les fichiers que
   l'agent n'a pas touchés après un outil MCP ou un `--apply-dart` (celui qu'il modifie reste). Exemple (tasks) :
-  `flowcraft/dsl/README.md`, `pages/tasks_page.dart`, `pages/page2.dart`, `components/component1.dart`.
+  `fullapp/dsl/README.md`, `pages/tasks_page.dart`, `pages/page2.dart`, `components/component1.dart`.
 - ☑ **Commandes de l'agent** (17/11) : `--check-dart <fichier ou dossier>` (essai à blanc) et `--apply-dart` (dans
   `main.rs`, comme `--check-project` ; `dsl::workspace::check`). Les fichiers sont lus dans l'ordre contre le
   project.json le plus proche au-dessus, chacun comme une commande (`PutPage` / `PutComponent`, nouvelles dans
@@ -1435,20 +1435,20 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   `--apply-dart` écrit project.json (format 2) : le guetteur, `apply_pending` et `merge_agent` l'amènent dans
   l'éditeur, **sans nouveau chemin** (donc fusion avec les changements de la personne, version « Before AI » du tour,
   une annulation). Une erreur dans un fichier (`fichier:ligne:colonne: …`), une erreur nouvelle du projet ou deux
-  fichiers pour une page : code 1, rien d'écrit. Les fichiers appliqués sont réécrits comme FlowCraft les écrit
+  fichiers pour une page : code 1, rien d'écrit. Les fichiers appliqués sont réécrits comme FullApp les écrit
   (ids des nouveaux widgets) ; le fichier d'une nouvelle page prend le nom de la page. Sorties :
   ```
-  $ --check-dart flowcraft/dsl
+  $ --check-dart fullapp/dsl
   ERROR: 1 problem in the Dart files, nothing was checked further:
-  flowcraft/dsl/pages/tasks_page.dart:51:7: unknown widget Txt; did you mean Text?
-  $ --apply-dart flowcraft/dsl
-  flowcraft/dsl/pages/tasks_page.dart: page TasksPage (id 110), changed
+  fullapp/dsl/pages/tasks_page.dart:51:7: unknown widget Txt; did you mean Text?
+  $ --apply-dart fullapp/dsl
+  fullapp/dsl/pages/tasks_page.dart: page TasksPage (id 110), changed
   2 files unchanged
   OK: 2 pages, 19 widgets, 38 generated files
-  Applied to flowcraft/project.json: FlowCraft brings it into the builder (merged with the person's changes).
-  The files applied are rewritten as FlowCraft reads them: new widgets have their ids.
+  Applied to fullapp/project.json: FullApp brings it into the builder (merged with the person's changes).
+  The files applied are rewritten as FullApp reads them: new widgets have their ids.
   ```
-  Pas de commande « flowcraft » à part ni de contrôle de révision : la fusion à trois versions de la phase 2 suffit.
+  Pas de commande à part (seulement deux options du programme) ni de contrôle de révision : la fusion à trois versions de la phase 2 suffit.
   Corrigé au passage : un processus hors éditeur (CLI, serveur MCP) comptait les ids depuis 1, un widget neuf pouvait
   reprendre l'id d'un widget existant (`model::bump_ids` au chargement ; `apply_pending` aussi après la fusion).
 - ☑ **MCP** (17/11) : `get_page_dart(page)` (page ou composant, nom ou id → le texte du fichier) et
@@ -1458,9 +1458,9 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   restent (`get_schema`, `get_diagnostics`, `get_widget_code` existaient déjà) ; `validate` n'a pas été ajouté :
   `get_diagnostics` et `apply_page_dart` le font.
 - ☑ **Contexte de l'agent** (17/11) : `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` réécrits (`write_agent_files_for`) :
-  pages et composants = fichiers Dart de `flowcraft/dsl/`, props aux noms Flutter (`get_schema`), ids gardés,
+  pages et composants = fichiers Dart de `fullapp/dsl/`, props aux noms Flutter (`get_schema`), ids gardés,
   `--check-dart` puis `--apply-dart` (ou `get_page_dart` / `apply_page_dart`), état de l'app / types de données /
-  thème par MCP ou project.json, règles d'avant gardées. La partie de FlowCraft est entre deux lignes repères,
+  thème par MCP ou project.json, règles d'avant gardées. La partie de FullApp est entre deux lignes repères,
   réécrite à chaque message, les notes de la personne gardées (avant, un AGENTS.md à jour n'était jamais réécrit).
   `PROJECT_CONTEXT.md` et `generated_code/` **non faits** : `get_project` et lib/ (déjà dans le dossier) en tiennent
   lieu ; à décider après T7.
@@ -1492,7 +1492,7 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   0,22 s ; les autres moins de 0,1 s.
 - ☑ **Banc T7, premier passage** (17/11, Claude Code, `claude-fable-5-1`, détail :
   `golden/agent_bench/results/2026-11-17-phase6.md`) : **34 / 40 (85 %)**, 16 demandes justes, 2 en partie, 2 échecs
-  à la limite de 10 minutes ; 93 refus de FlowCraft dont 84 dans les deux échecs (médiane 0) ; 46 min, 21,7 M tokens
+  à la limite de 10 minutes ; 93 refus de FullApp dont 84 dans les deux échecs (médiane 0) ; 46 min, 21,7 M tokens
   en entrée, ≈ 34,6 $. Causes : formats des actions / liaisons / enfants dynamiques non décrits (l'agent les apprend
   par les erreurs de serde), pas d'essai à blanc par MCP (pages d'essai laissées dans le projet), pas d'opération de
   liste dans `UpdateAppState` ni de paramètres de composant en Dart. Outils : `--prepare-agent`, `--collect-agent`,
@@ -1503,7 +1503,7 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   - formats décrits à partir du code (`dsl::formats` : actions et déclencheurs, chaque variante d'`Action` et les
     118 actions du catalogue avec leurs paramètres, conditions, liaisons, enfants générés, champs de page,
     composants, variables ; un test par variante), servis par l'outil MCP `get_formats(topic)`, écrits dans
-    `flowcraft/dsl/FORMATS.md`, résumés dans `dsl/README.md`, signalés dans AGENTS.md ; erreurs du lecteur dites au
+    `fullapp/dsl/FORMATS.md`, résumés dans `dsl/README.md`, signalés dans AGENTS.md ; erreurs du lecteur dites au
     plus profond (`flows[0].actions[0]: ShowSnackBar: millis is missing (its fields: …); it is written …`), types et
     paramètres inconnus d'un appel du catalogue refusés ;
   - essai à blanc : `check_page_dart` (MCP) et `--check-dart` sur un fichier brouillon n'importe où ;
@@ -1513,7 +1513,7 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   - `project_diff` nomme les réglages du projet ; le tour dit à l'agent quand lib/ n'a pas pu être exporté.
 - ☑ **Banc T7, deuxième passage** (17/11, même agent et modèle, binaire de `53293fd`, détail :
   `golden/agent_bench/results/2026-11-17-phase6b.md`) : **38 / 40 (95 %)**, plus d'échec ni de dépassement (5 et 18
-  faits en 4 min, 10 juste), **12 refus de FlowCraft** (93 avant), 29 min (46 avant), 18,2 M tokens en entrée (21,7 M),
+  faits en 4 min, 10 juste), **12 refus de FullApp** (93 avant), 29 min (46 avant), 18,2 M tokens en entrée (21,7 M),
   coût égal (34,7 $ : plus d'écritures dans le cache, FORMATS.md lu dans 13 passages). Deux bugs trouvés et corrigés :
   arguments d'une action personnalisée perdus sans un mot (`56d429a`), message conseillant une liaison en texte JSON
   (`d356e00`). Restent : lire la valeur d'un widget dans une action, le format des animations, réordonner une liste
@@ -1538,7 +1538,7 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   FlutterFlow), qui donne l'erreur de l'original.
 - ☑ **Download Project YAMLs complet** (chantier C, 18/11) : tout le projet, relu à l'identique ; l'éditeur de YAML
   applique tout fichier modifié.
-- ✗ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
+- ✗ Les fichiers d'aide Dart passent dans une bibliothèque `fullapp_runtime` pour que les pages exportées
   restent courtes. **Décidé le 17/11 : non** ; l'export garde `lib/flutter_flow/` comme FlutterFlow (une bibliothèque
   à part changerait le Dart exporté et l'éloignerait de l'original).
 - ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur

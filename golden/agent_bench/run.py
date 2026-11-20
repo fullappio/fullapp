@@ -194,7 +194,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
     out = Path(a.out).resolve()
-    if str(out).startswith(str(ROOT)) or any(n in str(out) for n in ("FullApp", "FlowCraft Studio")):  # dossier des données, et son lien sous l'ancien nom
+    if str(out).startswith(str(ROOT)) or "FullApp" in str(out):  # dossier des données
         sys.exit("--out doit être hors du dépôt et du dossier des projets")
     only = {int(x) for x in a.only.split(",") if x}
     todo = [r for r in requests() if not only or r[0] in only]

@@ -544,7 +544,7 @@ pub trait TextLines {
 - **Ancien → nouveau** : dans `Renderer::size` / `draw`, un nœud dont le kind a un `build` et que l'interrupteur
   autorise passe par `layout::layout_node(node, Constraints::loose(max_w/s, max_h/s))`. Les fixtures T6 testant un
   widget dans des parents migrés, les deux sens n'ont pas besoin d'être exacts, seulement sans plantage.
-- **Interrupteur** `exact_canvas` (réglage du canevas, plus `FLOWCRAFT_EXACT_CANVAS=1` pour les tests), coupé par
+- **Interrupteur** `exact_canvas` (réglage du canevas, plus `FULLAPP_EXACT_CANVAS=1` pour les tests), coupé par
   défaut jusqu'à ce que les familles 1, 2 et le défilement soient à 100 % en T6-boîtes ; puis allumé par défaut,
   l'ancien chemin restant le secours d'un widget non migré.
 
@@ -655,7 +655,7 @@ box « Flex and padding », paragraph_intrinsics) et 33 cas propres (règles de 
 ### 3.13 Étape 3 réalisée (canevas, famille 1, Text) : ce qui diffère de cette conception
 
 Branché derrière l'interrupteur, coupé par défaut : Canvas Settings › **Exact Layout (beta)** (`CanvasSettings.
-exact_layout` → `Runtime.exact_canvas`) ou `FLOWCRAFT_EXACT_CANVAS=1`. Migrés (`WidgetSpec.build`, à côté de
+exact_layout` → `Runtime.exact_canvas`) ou `FULLAPP_EXACT_CANVAS=1`. Migrés (`WidgetSpec.build`, à côté de
 `code()`) : Container, Row, Column, Flex, Stack, Wrap, Spacer, Divider, VerticalDivider, Text ; les 81 autres passent
 par le pont. T6 (95 cas, boîtes à ±0,5 dp) : **100 % (371/371)**, famille 1 sans texte 348/348, avec texte 23/23 ;
 interrupteur coupé 79,9 % et 17,4 %.
@@ -1077,7 +1077,7 @@ unitaires de `layout/reserved.rs`.
 
 Le moteur exact est **le** canevas : éditeur (mode Builder), aperçu (mode Exact), captures (`--screenshot`), vignettes
 (storyboard, modèles, aperçu d'un composant, thèmes), `--layout-dump` et T6. Supprimés : Canvas Settings › Exact Layout
-(`CanvasSettings.exact_layout`), `Runtime.exact_canvas`, `FLOWCRAFT_EXACT_CANVAS`, `canvas::enabled` /
+(`CanvasSettings.exact_layout`), `Runtime.exact_canvas`, `FULLAPP_EXACT_CANVAS`, `canvas::enabled` /
 `enabled_anywhere` / `set_setting`. T6 lit toujours le dump : **boîtes 100 % (857/857) sur 256 cas**, références
 inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220 → 637, `extra.rs` 2 711 → 704.
 **Fusion avec le contenu réservé** (§ 3.18) : T6 **boîtes 100 % (964/964) sur 298 cas** (les 42 nouveaux compris),

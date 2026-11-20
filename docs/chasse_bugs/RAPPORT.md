@@ -3,7 +3,7 @@
 Branche `chasse-bugs` (commits « Chasse aux bugs, 1 » à « 7 »). Chaque bug : **où**, **cause**, **correctif**, **test**.
 Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : captures du Mac, FlutterFlow Studio
 7.2.41, dans `shots/chasse-bugs/ff/` (C1–C12) et `shots/chasse-bugs/ff2/` (D1–D4), hors git ; ou décompilation dans
-`evidence/`). Captures de FlowCraft : `shots/chasse-bugs/flowcraft/`.
+`evidence/`). Captures de FullApp : `shots/chasse-bugs/fullapp/`.
 
 ## 1. Bugs trouvés et corrigés
 
@@ -18,7 +18,7 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 | E5 | `src/codegen/action_code.rs` | Ancien Navigate To vers une page supprimée → `HomePageWidget` (ne compile pas sans HomePage). | Commentaire, puis erreur bloquante comme FF (E13). | T5 tiny |
 | E6 | `src/codegen/tree.rs`, `src/widgets/list_view.rs` | Élément d'enfant généré inutilisé → avertissement. | Commentaire ignore. | T5 |
 | E7 | `src/widgets/child_slot.rs` | ChildSlot hors composant → `widget. ?? …` (ne compilait pas). | `const SizedBox.shrink()` hors composant ; sur une page c'est une erreur (FF : impossible à construire, C7). | `set_props_takes_flutter_names` (child_slot), T4 child_slot |
-| E8 | `src/diagnostics.rs` `package_name_error`, `src/model.rs` `package_for` | Nom de paquet refusé par pub (vide, `My-App`, `class`, `provider`…) → `pub get` échoue. **FF** : le `name:` du pubspec vient du nom de projet en snake_case avec coupure CamelCase (C9 : « FlowCraft chasse bugs » → `flow_craft_chasse_bugs`). | Erreur bloquante située ; `package_for` suit FF. | test du nom de paquet (diagnostics) |
+| E8 | `src/diagnostics.rs` `package_name_error`, `src/model.rs` `package_for` | Nom de paquet refusé par pub (vide, `My-App`, `class`, `provider`…) → `pub get` échoue. **FF** : le `name:` du pubspec vient du nom de projet en snake_case avec coupure CamelCase (C9 : « FullApp chasse bugs » → `full_app_chasse_bugs`). | Erreur bloquante située ; `package_for` suit FF. | test du nom de paquet (diagnostics) |
 | E9 | `src/platform_scaffold.rs`, `assets/platform_scaffold/` | « Download Code » n'écrivait que quelques fichiers de plateforme : `flutter build apk` → « deleted Android v1 embedding », pas d'index.html web, pas de projet Xcode. FF livre les dossiers complets. | Échafaudage de `flutter create` (Flutter 3.38.9) posé là où il manque, aux noms du projet, plateformes activées seulement. | `the_scaffold_*`, `local_run_exports_and_builds_the_app` (APK + web construits) |
 | E10 | `src/file_editor.rs`, `platform_scaffold::android_string` | Un nom d'app contenant `${…}` cassait la fusion des manifestes Android. **FF** : `@string/app_name` + `escapeForAndroidStringResource` (pool). | Libellé en ressource `res/values/strings.xml`, échappé. | `an_app_name_is_escaped_as_an_android_string` ; APK construit, vérifié avec aapt2 |
 | E11 | `src/action_exports_files.rs` PUSH_UTIL | App avec notifications push sans Firebase configuré → page blanche (exception avant `runApp`). | `if (Firebase.apps.isEmpty) return;` | `push_tokens_wait_for_a_firebase_app` ; online_actions vérifié dans le navigateur |
