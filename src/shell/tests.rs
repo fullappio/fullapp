@@ -92,6 +92,39 @@ fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
 }
 
 #[test]
+fn active_capsule_slides_to_the_selected_studio() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    let capsule = |output: egui::FullOutput| {
+        output
+            .shapes
+            .into_iter()
+            .find_map(|shape| match shape.shape {
+                egui::Shape::Rect(rect)
+                    if rect.rect.top() < 45.0
+                        && rect.corner_radius == egui::CornerRadius::same(13)
+                        && rect.fill.b() >= DESIGN.accent.b()
+                        && rect.fill.r() >= DESIGN.accent.r()
+                        && rect.fill.r() <= BUILD.accent.r()
+                        && rect.fill.g() >= BUILD.accent.g()
+                        && rect.fill.g() <= DESIGN.accent.g() =>
+                {
+                    Some(rect.rect.center().x)
+                }
+                _ => None,
+            })
+            .expect("studio capsule")
+    };
+    let render = |app: &mut FlowApp| capsule(frame(&ctx, app, WIDE, vec![]));
+    let start = render(&mut app);
+    click(&ctx, &mut app, WIDE, "Design");
+    let intermediate: Vec<_> = (0..8).map(|_| render(&mut app)).collect();
+    let end = (0..16).map(|_| render(&mut app)).last().unwrap();
+    assert!(start < end);
+    assert!(intermediate.into_iter().any(|x| start < x && x < end));
+}
+
+#[test]
 fn importing_a_design_frame_is_one_undoable_build_edit() {
     let ctx = Context::default();
     let mut app = fixture(&ctx);
@@ -129,7 +162,7 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
         frame(&ctx, &mut app, NARROW, vec![]);
     }
 
-    let checkbox = ctx
+    let switch = ctx
         .viewport(|vp| {
             let widgets = &vp.prev_pass.widgets;
             widgets
@@ -137,18 +170,15 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
                 .flat_map(|(_, list)| list)
                 .find_map(|widget| {
                     let info = widgets.info(widget.id)?;
-                    (info.typ == WidgetType::Checkbox && info.label.as_deref() == Some("Design"))
-                        .then_some(widget.interact_rect.center())
+                    (info.typ == WidgetType::Checkbox
+                        && info.label.as_deref() == Some("Show Design in title bar"))
+                    .then_some(widget.interact_rect.center())
                 })
         })
-        .expect("Design visibility checkbox");
-    click_at(&ctx, &mut app, NARROW, checkbox);
+        .expect("Design visibility switch");
+    click_at(&ctx, &mut app, NARROW, switch);
     assert!(!app.modules.slot(ModuleId::Design).visible);
-
-    // Reopen the menu if the visibility toggle closed it.
-    if !egui::Popup::is_any_open(&ctx) {
-        click(&ctx, &mut app, NARROW, chrome::OVERFLOW_ICON);
-    }
+    assert!(egui::Popup::is_any_open(&ctx));
     click(&ctx, &mut app, NARROW, "Design");
     assert_eq!(app.modules.active(), ModuleId::Design);
     assert_top_height(&ctx);

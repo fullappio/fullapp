@@ -6,6 +6,7 @@ use egui::{
 use fullapp_kit::{ModuleInfo, Request, Shell};
 
 pub(super) const OVERFLOW_ICON: &str = "\u{e5d4}";
+const STUDIO_TRANSITION: f32 = 0.18;
 
 pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
@@ -79,21 +80,25 @@ impl Modules {
                 .corner_radius(16)
                 .inner_margin(egui::Margin::same(2))
                 .show(ui, |ui| {
+                    let visible = self.slots.each_ref().map(|slot| slot.visible);
+                    let indicator_id = ui.id().with(("studio_indicator", with_labels, visible));
+                    let indicator = ui.painter().add(egui::Shape::Noop);
                     for slot in self.slots.iter().filter(|slot| slot.visible) {
                         let info = slot.registration.info;
                         let selected = self.active == info.id;
                         let ink = Color32::from_rgb(21, 24, 32);
-                        let icon =
-                            lucide(info.icon, 15.0).color(if selected { ink } else { info.accent });
+                        let emphasis = ui.ctx().animate_bool_with_time(
+                            indicator_id.with(info.label),
+                            selected,
+                            STUDIO_TRANSITION,
+                        );
+                        let blend = |color| crate::render::lerp_color(color, ink, emphasis);
+                        let icon = lucide(info.icon, 15.0).color(blend(info.accent));
                         let button = if with_labels {
                             Button::new((
                                 icon,
                                 RichText::new(info.label)
-                                    .color(if selected {
-                                        ink
-                                    } else {
-                                        chrome_color(TEXT, light)
-                                    })
+                                    .color(blend(chrome_color(TEXT, light)))
                                     .size(12.0),
                             ))
                         } else {
@@ -103,14 +108,31 @@ impl Modules {
                             button
                                 .min_size(vec2(30.0, 26.0))
                                 .corner_radius(13)
-                                .fill(if selected {
-                                    info.accent
-                                } else {
-                                    chrome_color(PANEL2, light)
-                                })
-                                .stroke(egui::Stroke::NONE)
+                                .frame_when_inactive(false)
+                                .fill(Color32::TRANSPARENT)
                                 .selected(selected),
                         );
+                        if selected {
+                            let animate = |key, value| {
+                                ui.ctx().animate_value_with_time(
+                                    indicator_id.with(key),
+                                    value,
+                                    STUDIO_TRANSITION,
+                                )
+                            };
+                            let rect = egui::Rect::from_x_y_ranges(
+                                animate("left", response.rect.left())
+                                    ..=animate("right", response.rect.right()),
+                                response.rect.y_range(),
+                            );
+                            let accent = Color32::from_rgb(
+                                animate("red", f32::from(info.accent.r())).round() as u8,
+                                animate("green", f32::from(info.accent.g())).round() as u8,
+                                animate("blue", f32::from(info.accent.b())).round() as u8,
+                            );
+                            ui.painter()
+                                .set(indicator, egui::Shape::rect_filled(rect, 13, accent));
+                        }
                         let tip = format!(
                             "{} ({})",
                             info.label,
@@ -146,11 +168,15 @@ impl Modules {
                 egui::FontFamily::Name("material".into()),
             ))
             .color(overflow_color);
-        let menu = ui
-            .menu_button(overflow_icon, |ui| {
-                ui.set_min_width(180.0);
+        let (menu, _) = egui::containers::menu::MenuButton::new(overflow_icon)
+            .config(
+                egui::containers::menu::MenuConfig::new()
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+            )
+            .ui(ui, |ui| {
+                ui.set_min_width(235.0);
                 let mut group = "";
-                for slot in &self.slots {
+                for slot in &mut self.slots {
                     let info = slot.registration.info;
                     if info.group != group {
                         if !group.is_empty() {
@@ -163,24 +189,43 @@ impl Modules {
                                 .color(chrome_color(MUTED, light)),
                         );
                     }
-                    let response = ui.add(
-                        Button::new((lucide(info.icon, 14.0).color(info.accent), info.label))
-                            .selected(self.active == info.id)
-                            .shortcut_text(ui.ctx().format_shortcut(&shortcut(info))),
-                    );
+                    let response = ui
+                        .allocate_ui_with_layout(
+                            vec2(235.0, 26.0),
+                            egui::Layout::right_to_left(Align::Center),
+                            |ui| {
+                                let label = format!("Show {} in title bar", info.label);
+                                let switch = ui
+                                    .push_id(("studio_visibility", info.label), |ui| {
+                                        crate::right::toggle(ui, &mut slot.visible)
+                                    })
+                                    .inner;
+                                switch.widget_info(|| {
+                                    egui::WidgetInfo::selected(
+                                        egui::WidgetType::Checkbox,
+                                        true,
+                                        slot.visible,
+                                        &label,
+                                    )
+                                });
+                                switch.on_hover_text(label);
+
+                                ui.add_sized(
+                                    [ui.available_width(), 26.0],
+                                    Button::new((
+                                        lucide(info.icon, 14.0).color(info.accent),
+                                        info.label,
+                                    ))
+                                    .selected(self.active == info.id)
+                                    .shortcut_text(ui.ctx().format_shortcut(&shortcut(info))),
+                                )
+                            },
+                        )
+                        .inner;
                     if response.clicked() {
                         shell.request(Request::Activate(info.id));
                         ui.close();
                     }
-                }
-                ui.separator();
-                ui.label(
-                    RichText::new("Show in title bar")
-                        .size(11.0)
-                        .color(chrome_color(MUTED, light)),
-                );
-                for slot in &mut self.slots {
-                    ui.checkbox(&mut slot.visible, slot.registration.info.label);
                 }
                 ui.separator();
                 if ui.button("Agents and API keys…").clicked() {
@@ -198,8 +243,7 @@ impl Modules {
                     shell.request(Request::ToggleAppearance);
                     ui.close();
                 }
-            })
-            .response;
+            });
         menu.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Modules"));
         menu.on_hover_text("Modules");
         ui.add_space(8.0);
