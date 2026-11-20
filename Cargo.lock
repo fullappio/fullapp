@@ -1142,6 +1142,7 @@ dependencies = [
  "cc",
  "eframe",
  "egui",
+ "fullapp-kit",
  "image",
  "miniz_oxide 0.8.9",
  "objc2 0.6.5",
@@ -1160,6 +1161,13 @@ dependencies = [
  "sha2",
  "skia-safe",
  "yaml-rust2",
+]
+
+[[package]]
+name = "fullapp-kit"
+version = "0.1.0"
+dependencies = [
+ "egui",
 ]
 
 [[package]]

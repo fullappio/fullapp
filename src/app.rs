@@ -4,6 +4,7 @@ use crate::model::*;
 use crate::render::Runtime;
 use crate::screen::DEVICES;
 use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
+use fullapp_kit::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell};
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 
@@ -221,6 +222,7 @@ pub struct ProjectEntry {
 
 pub struct FlowApp {
     pub view: View,
+    pub(crate) modules: crate::shell::Modules,
     pub projects: Vec<ProjectEntry>,
     /// Saved projects that couldn't be read, with why: shown on the dashboard instead of vanishing.
     pub unreadable_projects: Vec<(PathBuf, String)>,
@@ -399,6 +401,7 @@ impl FlowApp {
                 app.ai.window_geometry = crate::agent_window::Geometry::load(storage);
                 app.dashboard.light = crate::desktop_theme::load_light(storage);
                 app.page_overview.load(storage);
+                app.modules.load_visibility(storage);
                 app.palette_list = app.palette_preferences.restore(storage, app.path.as_deref());
             }
         }
@@ -420,6 +423,7 @@ impl FlowApp {
         crate::setup_style(ctx);
         let mut app = FlowApp {
             view: View::Dashboard,
+            modules: Default::default(),
             projects: vec![],
             unreadable_projects: vec![],
             project: Project::blank("My App"),
@@ -787,6 +791,10 @@ impl FlowApp {
     }
 
     pub fn open_project(&mut self, p: Project, path: Option<PathBuf>) {
+        if self.view == View::Editor && !self.close_project(false) {
+            return;
+        }
+        self.dirty_at = None;
         self.file_editor = Default::default();
         self.schema.skills = Default::default();
         self.dart_preview.stop();
@@ -804,10 +812,13 @@ impl FlowApp {
         self.sync_status = crate::status_rules::SyncStatus::Synced;
         self.canvas_status_bar = crate::settings::get(&self.project, "display.status_bar", "true") == "true";
         self.canvas_capture = None;
-        self.path = path;
+        self.path = path.filter(|path| !path.as_os_str().is_empty());
         self.palette_list = self.palette_preferences.cached(self.path.as_deref());
         self.editing = Editing::Page(first);
         self.selected = None;
+        self.zoom = None;
+        self.canvas_scroll = 0.0;
+        self.canvas_view_scroll.clear();
         self.media_query.clear();
         self.undo.clear();
         self.redo.clear();
@@ -1324,9 +1335,20 @@ impl FlowApp {
     }
 
     pub fn save(&mut self) -> bool {
-        if self.no_save {
-            return true;
+        match self.write_project() {
+            Ok(()) => true,
+            Err(error) => {
+                self.toast(error);
+                false
+            }
         }
+    }
+
+    fn write_project(&mut self) -> ModuleResult {
+        if self.no_save {
+            return Ok(());
+        }
+        let updated = self.project.updated;
         self.project.updated = now_secs();
         let path = self.path.clone().unwrap_or_else(|| projects_dir().join(format!("{}.json", now_secs())));
         match save_project(&path, &self.project) {
@@ -1334,12 +1356,13 @@ impl FlowApp {
                 if self.path.is_none() { self.palette_preferences.bind_new_file(&path); }
                 self.path = Some(path);
                 self.sync_status = crate::status_rules::SyncStatus::Sent;
-                true
+                self.dirty_at = None;
+                Ok(())
             }
             Err(error) => {
+                self.project.updated = updated;
                 self.sync_status = crate::status_rules::SyncStatus::TimedOut;
-                self.toast(format!("Could not save project: {error}"));
-                false
+                Err(format!("Could not save project: {error}"))
             }
         }
     }
@@ -1837,83 +1860,66 @@ impl FlowApp {
         }
     }
 
-    fn top_bar(&mut self, ui: &mut Ui) {
-        ui.horizontal_centered(|ui| {
-            ui.add_space(8.0 + crate::native_window::title_bar_inset(ui.ctx()));
-            // FlutterFlowHomeButton (0x1cd1ad8): the mark leaves the project for the dashboard
-            // (closure 0x1cd20e8 → exitProject 0x18bb3d4); hovering swaps it for its filled
-            // form (setState closure 0x16a05b4), shown here brighter. The mark is FullApp's, in the
-            // original's 23-point square.
-            let (rect, home) = ui.allocate_exact_size(egui::vec2(23.0, 23.0), egui::Sense::click());
-            let (color, accent) = if home.hovered() { (Color32::WHITE, Color32::WHITE) } else { (ACCENT_HI, Color32::from_rgb(0x67, 0xe8, 0xf9)) };
-            crate::brand::paint_mark(ui.painter(), rect.shrink(2.0), color, accent);
-            if home.hovered() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    fn build_toolbar(&mut self, ui: &mut Ui, shell: &mut Shell) {
+        let width = ui.available_width();
+        let name = if width >= 180.0 { self.project.name.clone() } else { String::new() };
+        let r = ui.add(egui::Button::new((RichText::new(name).strong().size(14.0), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false).truncate())
+            .on_hover_text(&self.project.name);
+        egui::Popup::menu(&r).show(|ui| {
+            ui.set_min_width(200.0);
+            if ui.button("⌂  Back to Dashboard").clicked() {
+                shell.request(Request::Dashboard);
+                ui.close();
             }
-            if home.clicked() {
-                self.dart_preview.stop();
-                self.save();
-                self.reload_projects();
-                self.view = View::Dashboard;
+            if ui.button("✏  Rename project").clicked() {
+                self.rename_project = Some(self.project.name.clone());
             }
-            let name = self.project.name.clone();
-            let r = ui.add(egui::Button::new((RichText::new(name).strong().size(14.0), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false));
-            egui::Popup::menu(&r).show(|ui| {
-                ui.set_min_width(200.0);
-                if ui.button("⌂  Back to Dashboard").clicked() {
-                    self.dart_preview.stop();
-                    self.save();
-                    self.reload_projects();
-                    self.view = View::Dashboard;
-                }
-                if ui.button("✏  Rename project").clicked() {
-                    self.rename_project = Some(self.project.name.clone());
-                }
-                if ui.button("⚙  Project settings").clicked() {
-                    self.left = LeftTab::Settings;
-                }
-                if ui.button("Version history").clicked() {
-                    if self.path.is_none() { self.save(); }
-                    self.versions.open = true;
-                    ui.close();
-                }
-                if ui.button("⬇  Download code…").clicked() {
-                    self.download_code();
-                }
-                // round13/home/project-menu.png: "Light Mode  ⌘⇧D" ("Dark Mode" while light).
-                if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
-                    self.dashboard.light = !self.dashboard.light;
-                    ui.close();
-                }
-                crate::native_window::appearance_menu(ui);
-                ui.separator();
-                if ui.button("+  New page").clicked() {
-                    self.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
-                }
-            });
-            ui.add_space(6.0);
+            if ui.button("⚙  Project settings").clicked() {
+                self.left = LeftTab::Settings;
+            }
+            if ui.button("Version history").clicked() {
+                if self.path.is_none() { self.save(); }
+                self.versions.open = true;
+                ui.close();
+            }
+            if ui.button("⬇  Download code…").clicked() {
+                self.download_code();
+            }
+            // round13/home/project-menu.png: "Light Mode  ⌘⇧D" ("Dark Mode" while light).
+            if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
+                self.dashboard.light = !self.dashboard.light;
+                ui.close();
+            }
+            crate::native_window::appearance_menu(ui);
+            ui.separator();
+            if ui.button("+  New page").clicked() {
+                self.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+            }
+        });
+        if width >= 310.0 {
             let can_undo = !self.undo.is_empty() || self.pending.is_some();
             if ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false)).on_hover_text("Undo (⌘Z)").clicked() {
-                self.do_undo();
+                shell.request(Request::Undo);
             }
             if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text("Redo (⇧⌘Z)").clicked() {
-                self.do_redo();
+                shell.request(Request::Redo);
             }
-            ui.add_space(10.0);
+        }
+        if width >= 450.0 {
             let label = match self.editing {
                 Editing::Page(_) => self.editing_name(),
                 Editing::Component(_) => format!("◇ {}", self.editing_name()),
             };
-            ui.label(RichText::new(label).color(TEXT).size(14.0));
+            ui.add(egui::Label::new(RichText::new(label).color(TEXT).size(14.0)).truncate());
             if let Some(pg) = self.page() {
                 ui.label(chrome_icon("link_outlined", 16.0).color(MUTED)).on_hover_text(format!("Route: {}", pg.route));
             }
+        }
 
-            // centre search
-            // The command palette field is centred on the window (tour videos: 312 px wide at 1600).
-            let search_w = 312.0;
-            let centred = ui.max_rect().center().x - search_w / 2.0 - ui.cursor().min.x;
-            ui.add_space(centred.max(8.0));
+        let search_w = 312.0;
+        let search_clicked = if ui.available_width() >= search_w + 44.0 {
+            let centred = ui.ctx().content_rect().center().x - search_w / 2.0 - ui.cursor().min.x;
+            ui.add_space(centred.clamp(0.0, ui.available_width() - search_w - 44.0));
             let (rect, resp) = ui.allocate_exact_size(vec2(search_w, 32.0), egui::Sense::click());
             let p = ui.painter();
             p.rect(rect, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
@@ -1922,162 +1928,171 @@ impl FlowApp {
             p.text(rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER,
                 "Search or run a command…", FontId::proportional(13.0), MUTED);
             p.text(rect.right_center() - vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER, "⌘K", FontId::proportional(12.0), MUTED);
-            if resp.clicked() {
-                self.command_open = true;
-                self.command_query.clear();
-            }
-            // "Open it from the brain button beside the command palette"
-            // (changelog.d/20260711-061410-ai-agent-panel.md; tooltips 0x4183890 / 0x3e6a240).
-            ui.add_space(8.0);
-            let on = self.ai.open;
-            let brain = egui::Button::new(lucide(LUCIDE_BRAIN, 19.0).color(if on { Color32::WHITE } else { TEXT }))
-                .fill(if on { ACCENT } else { Color32::TRANSPARENT }).frame(on).corner_radius(8.0).min_size(vec2(30.0, 30.0));
-            if ui.add(brain).on_hover_text(if on { "Close AI Agent Panel" } else { "Open AI Agent Panel" }).clicked() {
-                self.ai.open = !on;
-            }
+            resp.clicked()
+        } else {
+            ui.add(egui::Button::new(chrome_icon("search_outlined", 17.0)).frame(false))
+                .on_hover_text("Search or run a command (⌘K)").clicked()
+        };
+        if search_clicked {
+            self.command_open = true;
+            self.command_query.clear();
+        }
+        // "Open it from the brain button beside the command palette"
+        // (changelog.d/20260711-061410-ai-agent-panel.md; tooltips 0x4183890 / 0x3e6a240).
+        ui.add_space(8.0);
+        let on = self.ai.open;
+        let brain = egui::Button::new(lucide(LUCIDE_BRAIN, 19.0).color(if on { Color32::WHITE } else { TEXT }))
+            .fill(if on { ACCENT } else { Color32::TRANSPARENT }).frame(on).corner_radius(8.0).min_size(vec2(30.0, 30.0));
+        if ui.add(brain).on_hover_text(if on { "Close AI Agent Panel" } else { "Open AI Agent Panel" }).clicked() {
+            self.ai.open = !on;
+        }
+    }
 
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_space(10.0);
-                // Purple split button: run icon and a separate menu chevron, as in the
-                // builder tour videos. Both open the run menu.
-                ui.spacing_mut().item_spacing.x = 0.0;
-                let running = self.local.running_count();
-                let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
-                    .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
-                let chevron = ui.add(chevron);
-                let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
-                ui.painter().rect_filled(sep, 0.0, ACCENT);
-                ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
-                let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(Color32::WHITE)).fill(ACCENT)
-                    .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
-                let zap = ui.add(zap).on_hover_text(if running > 0 { format!("Run your app ({running} running)") } else { "Run your app".into() });
-                let r = zap.union(chevron);
-                ui.spacing_mut().item_spacing.x = 8.0;
-                egui::Popup::menu(&r).show(|ui| {
-                    // RunModeMenuState.build (0x1d0d3a8): the title, one caption per mode, the
-                    // Test / Run / Publish buttons, the web platform notice and "Project Run
-                    // Versions". Test opens the preview, Run the Local Run panel and Publish
-                    // the Web Deployment page (the hosted builds are online-only).
-                    ui.set_min_width(340.0);
-                    ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
-                    ui.add_space(2.0);
-                    for caption in ["Use test mode for faster iteration.", "Use run mode to share stable version.", "Publish your app to the web."] {
-                        ui.label(RichText::new(caption).size(12.5).color(MUTED));
-                    }
-                    ui.add_space(8.0);
-                    let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
-                    ui.horizontal(|ui| {
-                        // _LargeRunModeMenuButtonState (0x1d11920): "Test".
-                        if ui.button("Test").clicked() {
-                            self.start_preview();
-                            ui.close();
-                        }
-                        if ui.button("Run").clicked() {
-                            self.local.panel = true;
-                            ui.close();
-                        }
-                        if ui.add_enabled(web, egui::Button::new("Publish")).clicked() {
-                            self.left = LeftTab::Settings;
-                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
-                            ui.close();
-                        }
-                    });
-                    if !web {
-                        ui.add_space(6.0);
-                        ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
-                        // Closure 0x1d100b4: App Settings › Platforms.
-                        if ui.button("Go to Settings").clicked() {
-                            self.left = LeftTab::Settings;
-                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
-                    ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
-                    ui.label(RichText::new("No builds yet. Use Run to create one.").size(12.0).color(MUTED));
-                    // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
-                    ui.separator();
-                    if ui.button("Dart Preview").clicked() {
-                        self.dart_preview.show(&self.local.custom_sdk);
-                        ui.close();
-                    }
-                    if self.local.running_count() > 0 && ui.button("■  Stop all local runs").clicked() {
-                        self.local.stop_all();
-                        ui.close();
-                    }
-                });
-                ui.add_space(8.0);
-                // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
-                // while it is open or running; the tour videos show none otherwise.
-                if self.local.panel || self.local.running_count() > 0 {
-                    crate::localrun::top_bar_controls(self, ui);
-                    ui.add_space(4.0);
-                }
-                // _PreviewProjectButtonState::build 0x14a0784: Lucide eye at size 19;
-                // without a valid project (blocking errors, 0x18e4808) it is disabled.
-                let blocking = self.issues().iter().any(|issue| issue.0 == 2);
-                let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(TEXT)).frame(false));
-                let preview = if blocking { preview.on_disabled_hover_text("Make sure your project is valid before previewing.") } else { preview.on_hover_text("Preview App") };
-                if preview.clicked() {
+    fn build_toolbar_right(&mut self, ui: &mut Ui) {
+        ui.add_space(10.0);
+        // Purple split button: run icon and a separate menu chevron, as in the
+        // builder tour videos. Both open the run menu.
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let running = self.local.running_count();
+        let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
+            .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
+        let chevron = ui.add(chevron);
+        let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
+        ui.painter().rect_filled(sep, 0.0, ACCENT);
+        ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
+        let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(Color32::WHITE)).fill(ACCENT)
+            .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
+        let zap = ui.add(zap).on_hover_text(if running > 0 { format!("Run your app ({running} running)") } else { "Run your app".into() });
+        let r = zap.union(chevron);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        egui::Popup::menu(&r).show(|ui| {
+            // RunModeMenuState.build (0x1d0d3a8): the title, one caption per mode, the
+            // Test / Run / Publish buttons, the web platform notice and "Project Run
+            // Versions". Test opens the preview, Run the Local Run panel and Publish
+            // the Web Deployment page (the hosted builds are online-only).
+            ui.set_min_width(340.0);
+            ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+            ui.add_space(2.0);
+            for caption in ["Use test mode for faster iteration.", "Use run mode to share stable version.", "Publish your app to the web."] {
+                ui.label(RichText::new(caption).size(12.5).color(MUTED));
+            }
+            ui.add_space(8.0);
+            let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+            ui.horizontal(|ui| {
+                // _LargeRunModeMenuButtonState (0x1d11920): "Test".
+                if ui.button("Test").clicked() {
                     self.start_preview();
+                    ui.close();
                 }
-                ui.add_space(4.0);
-                // Share Project (closure 0x1cb964c, NewFFIcons 0xe999) opens the sharing dialog
-                // (ShareProjectDialogState._buildV2 0x1d5362c).
-                let share = ui.add(egui::Button::new(RichText::new("\u{e999}").font(FontId::new(18.0, egui::FontFamily::Name("flutterflow-icons".into()))).color(TEXT)).frame(false)).on_hover_text("Share Project");
-                egui::Popup::menu(&share).show(|ui| {
-                    ui.set_min_width(280.0);
-                    ui.label(RichText::new("Share Project").strong().color(TEXT));
-                    ui.label(RichText::new("Let others view and clone this project.").size(12.5).color(MUTED));
-                    ui.add_space(6.0);
-                    // Public projects and their share URL live on FlutterFlow's servers.
-                    ui.add_enabled(false, egui::Button::new("Make public"));
-                });
-                ui.add_space(4.0);
-                // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
-                // (0x22f4208): "Developer Menu". Refactor Project commits, then opens the
-                // refactor view (crate::refactor).
-                let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
-                // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
-                // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
-                // FlutterFlow CLI command (account-bound items are shown disabled here).
-                egui::Popup::menu(&dev).show(|ui| {
-                    ui.set_min_width(240.0);
-                    if ui.button("View Code").clicked() {
-                        self.show_code = true;
-                        self.code_file = 0;
-                        ui.close();
-                    }
-                    ui.add_enabled(false, egui::Button::new("Connect GitHub Repo"));
-                    if ui.button("Download Code").clicked() {
-                        self.download_code();
-                        ui.close();
-                    }
-                    if ui.button("Open in VS Code").clicked() {
-                        self.open_in_vscode();
-                        ui.close();
-                    }
-                    if ui.button(RichText::new("Refactor Project  BETA")).clicked() {
-                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("create-commit"), String::new()));
-                        ui.close();
-                    }
-                    // "Project YAMLs": view, validate and edit the YAML files (yaml_edit.rs).
-                    if ui.button("Project YAMLs").clicked() {
-                        crate::yaml_edit::open(ui.ctx());
-                        ui.close();
-                    }
-                    if ui.button("Download Project YAMLs").clicked() {
-                        self.download_yamls();
-                        ui.close();
-                    }
-                    ui.add_enabled(false, egui::Button::new("Download APK"));
-                });
-                self.create_commit_dialog(ui.ctx());
-                crate::yaml_edit::window(self, ui.ctx());
-                crate::refactor::window(self, ui.ctx());
+                if ui.button("Run").clicked() {
+                    self.local.panel = true;
+                    ui.close();
+                }
+                if ui.add_enabled(web, egui::Button::new("Publish")).clicked() {
+                    self.left = LeftTab::Settings;
+                    self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
+                    ui.close();
+                }
             });
+            if !web {
+                ui.add_space(6.0);
+                ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
+                // Closure 0x1d100b4: App Settings › Platforms.
+                if ui.button("Go to Settings").clicked() {
+                    self.left = LeftTab::Settings;
+                    self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
+            ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
+            ui.label(RichText::new("No builds yet. Use Run to create one.").size(12.0).color(MUTED));
+            // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
+            ui.separator();
+            if ui.button("Dart Preview").clicked() {
+                self.dart_preview.show(&self.local.custom_sdk);
+                ui.close();
+            }
+            if self.local.running_count() > 0 && ui.button("■  Stop all local runs").clicked() {
+                self.local.stop_all();
+                ui.close();
+            }
         });
+        ui.add_space(8.0);
+        // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
+        // while it is open or running; the tour videos show none otherwise.
+        let local_controls = self.local.panel || running > 0;
+        let compact = ui.max_rect().width() < 940.0;
+        if local_controls && !compact {
+            crate::localrun::top_bar_controls(self, ui);
+            ui.add_space(4.0);
+        }
+        // _PreviewProjectButtonState::build 0x14a0784: Lucide eye at size 19;
+        // without a valid project (blocking errors, 0x18e4808) it is disabled.
+        let blocking = self.issues().iter().any(|issue| issue.0 == 2);
+        let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(TEXT)).frame(false));
+        let preview = if blocking { preview.on_disabled_hover_text("Make sure your project is valid before previewing.") } else { preview.on_hover_text("Preview App") };
+        if preview.clicked() {
+            self.start_preview();
+        }
+        ui.add_space(4.0);
+        // Share Project (closure 0x1cb964c, NewFFIcons 0xe999) opens the sharing dialog
+        // (ShareProjectDialogState._buildV2 0x1d5362c).
+        let share = ui.add(egui::Button::new(RichText::new("\u{e999}").font(FontId::new(18.0, egui::FontFamily::Name("flutterflow-icons".into()))).color(TEXT)).frame(false)).on_hover_text("Share Project");
+        egui::Popup::menu(&share).show(|ui| {
+            ui.set_min_width(280.0);
+            ui.label(RichText::new("Share Project").strong().color(TEXT));
+            ui.label(RichText::new("Let others view and clone this project.").size(12.5).color(MUTED));
+            ui.add_space(6.0);
+            // Public projects and their share URL live on FlutterFlow's servers.
+            ui.add_enabled(false, egui::Button::new("Make public"));
+        });
+        ui.add_space(4.0);
+        // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
+        // (0x22f4208): "Developer Menu". Refactor Project commits, then opens the
+        // refactor view (crate::refactor).
+        let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
+        // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
+        // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
+        // FlutterFlow CLI command (account-bound items are shown disabled here).
+        egui::Popup::menu(&dev).show(|ui| {
+            ui.set_min_width(240.0);
+            if ui.button("View Code").clicked() {
+                self.show_code = true;
+                self.code_file = 0;
+                ui.close();
+            }
+            ui.add_enabled(false, egui::Button::new("Connect GitHub Repo"));
+            if ui.button("Download Code").clicked() {
+                self.download_code();
+                ui.close();
+            }
+            if ui.button("Open in VS Code").clicked() {
+                self.open_in_vscode();
+                ui.close();
+            }
+            if ui.button(RichText::new("Refactor Project  BETA")).clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("create-commit"), String::new()));
+                ui.close();
+            }
+            // "Project YAMLs": view, validate and edit the YAML files (yaml_edit.rs).
+            if ui.button("Project YAMLs").clicked() {
+                crate::yaml_edit::open(ui.ctx());
+                ui.close();
+            }
+            if ui.button("Download Project YAMLs").clicked() {
+                self.download_yamls();
+                ui.close();
+            }
+            ui.add_enabled(false, egui::Button::new("Download APK"));
+        });
+        if local_controls && compact && ui.button("Local Run").clicked() {
+            self.local.panel = true;
+        }
+        self.create_commit_dialog(ui.ctx());
+        crate::yaml_edit::window(self, ui.ctx());
+        crate::refactor::window(self, ui.ctx());
     }
 
     /// Download Project YAMLs:  in Downloads (project_yaml.rs).
@@ -2385,15 +2400,134 @@ pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> 
     std::fs::rename(tmp, path)
 }
 
+/// Borrow the existing Build state for this frame. The shell owns the other module instances.
+struct Build<'a>(&'a mut FlowApp);
+
+impl Module for Build<'_> {
+    fn toolbar(&mut self, ui: &mut Ui, shell: &mut Shell) {
+        self.0.build_toolbar(ui, shell);
+    }
+
+    fn ui(&mut self, ctx: &egui::Context, _shell: &mut Shell) {
+        self.0.draw_build(ctx);
+    }
+
+    fn undo(&mut self) { self.0.do_undo(); }
+    fn redo(&mut self) { self.0.do_redo(); }
+    fn dirty(&self) -> bool { self.0.dirty_at.is_some() }
+    fn save(&mut self, _dirs: &ProjectDirs) -> ModuleResult { self.0.write_project() }
+
+    fn close(&mut self) {
+        self.0.preview = None;
+        self.0.dart_preview.stop();
+    }
+}
+
 impl FlowApp {
+    fn flush_project(&mut self, force_build_save: bool) -> ModuleResult {
+        if self.no_save {
+            return Ok(());
+        }
+        let dirs = ProjectDirs::from_path(self.path.as_deref());
+        let mut build = Build(self);
+        if force_build_save || build.dirty() || (dirs.is_none() && build.0.modules.dirty()) {
+            if let Some(dirs) = &dirs {
+                build.save(dirs)?;
+            } else {
+                build.0.write_project()?;
+            }
+        }
+        if let Some(dirs) = ProjectDirs::from_path(self.path.as_deref()) {
+            self.modules.save(&dirs)?;
+        }
+        Ok(())
+    }
+
+    fn close_project(&mut self, force_build_save: bool) -> bool {
+        if let Err(error) = self.flush_project(force_build_save) {
+            self.toast(error);
+            return false;
+        }
+        Build(self).close();
+        self.modules.close();
+        self.view = View::Dashboard;
+        true
+    }
+
+    pub(crate) fn dispatch_shell(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        while let Some(request) = shell.pop() {
+            if self.view != View::Editor {
+                continue;
+            }
+            let path = self.path.as_deref().filter(|_| !self.no_save);
+            let result = match request {
+                Request::Activate(id) => {
+                    let previous = self.modules.active();
+                    let result = self.modules.activate(id, path);
+                    if result.is_ok() && previous != id {
+                        egui::Popup::close_all(ctx);
+                        ctx.memory_mut(|memory| {
+                            if let Some(focused) = memory.focused() {
+                                memory.surrender_focus(focused);
+                            }
+                        });
+                        ctx.request_repaint();
+                    }
+                    result
+                }
+                Request::Dashboard => {
+                    if self.close_project(true) {
+                        if !self.no_save {
+                            self.reload_projects();
+                        }
+                    }
+                    ctx.request_repaint();
+                    Ok(())
+                }
+                Request::Undo => {
+                    if let Some(module) = self.modules.current() {
+                        module.undo();
+                    } else {
+                        Build(self).undo();
+                    }
+                    Ok(())
+                }
+                Request::Redo => {
+                    if let Some(module) = self.modules.current() {
+                        module.redo();
+                    } else {
+                        Build(self).redo();
+                    }
+                    Ok(())
+                }
+                Request::Save => self.flush_project(true),
+                Request::Send { to: ModuleId::Build, message } => Build(self).receive(message, shell),
+                Request::Send { to, message } => self.modules.receive(to, message, path, shell),
+            };
+            if let Err(error) = result {
+                self.toast(error);
+                ctx.request_repaint();
+            }
+        }
+    }
+
     pub fn draw_ui(&mut self, ctx: &egui::Context) {
         crate::icon_picker::register_project_fonts(ctx, &self.project);
         self.time = ctx.input(|i| i.time);
         self.frame_start = Some(self.project.clone());
+        let mut shell = Shell::default();
         if !self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible) {
-            self.shortcuts(ctx);
+            if self.view == View::Editor {
+                self.modules.shortcuts(ctx, &mut shell);
+                self.dispatch_shell(ctx, &mut shell);
+            }
+            if self.modules.active() == ModuleId::Build {
+                self.shortcuts(ctx);
+            }
         }
-        self.run_preview_actions(ctx);
+        if self.modules.active() == ModuleId::Build {
+            self.run_preview_actions(ctx);
+        }
         crate::localization::set_running_language(self.preview.as_ref().and_then(|pv| pv.language.clone()));
 
         // Import completed generations even when the person has returned to the home page.
@@ -2407,87 +2541,109 @@ impl FlowApp {
         match self.view {
             View::Dashboard => crate::dialogs::dashboard(self, ctx),
             View::Editor => {
-                // The original's panels start 45 px down with no rule under the bar (search box at
-                // y 8..39 either way; rubriques orig/06-animations, orig/09-finish captures).
-                egui::TopBottomPanel::top("top").exact_height(45.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 2, bottom: 0 })).show(ctx, |ui| {
-                    // The top bar is also the window's title bar: its background drags the
-                    // window and a double click zooms (or minimizes) it.
-                    let title = ui.interact(ui.max_rect(), ui.id().with("title_bar_drag"), egui::Sense::click_and_drag());
-                    if title.double_clicked() {
-                        crate::native_window::title_double_click(ui.ctx());
-                    } else if title.drag_started() {
-                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                crate::shell::title_bar(ctx, |ui| {
+                    let mut bounds = ui.max_rect();
+                    if self.modules.active() == ModuleId::Build {
+                        let mut right = crate::shell::toolbar_row(ui, bounds, true, "build_tools");
+                        self.build_toolbar_right(&mut right);
+                        bounds.max.x = right.min_rect().left();
                     }
-                    self.top_bar(ui)
+                    let mut row = crate::shell::toolbar_row(ui, bounds, false, "modules");
+                    self.modules.selector(&mut row, &mut shell);
+                    if let Some(module) = self.modules.current() {
+                        module.toolbar(&mut row, &mut shell);
+                    } else {
+                        Build(self).toolbar(&mut row, &mut shell);
+                    }
                 });
-                egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
-                if self.preview.is_some() {
-                    egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
+                if let Some(module) = self.modules.current() {
+                    module.ui(ctx, &mut shell);
                 } else {
-                    egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::left::rail(self, ui));
-                    // the AI Agent panel docks beside the editor, whatever page is open
-                    crate::ai_builder::dock(self, ctx);
-                    if !crate::workspace::is_builder_tab(self.left) {
-                        // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
-                        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::workspace::page(self, ui));
-                    } else {
-                    // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
-                    // edge at 373 instead of 421).
-                    let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
-                        .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
-                    egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { 380.0 }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
-                        let bounds = ui.available_rect_before_wrap();
-                        let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
-                        content.set_clip_rect(bounds);
-                        crate::left::panel(self, &mut content);
-                        ui.allocate_rect(bounds, egui::Sense::hover());
-                    });
-                    if crate::file_editor::active(self) {
-                        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
-                    } else {
-                    egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(370.0)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
-                        let bounds = ui.available_rect_before_wrap();
-                        let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
-                        content.set_clip_rect(bounds);
-                        crate::right::panel(self, &mut content);
-                        ui.allocate_rect(bounds, egui::Sense::hover());
-                    });
-                    egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
-                    }
-                    }
+                    Build(self).ui(ctx, &mut shell);
                 }
-                crate::dialogs::code_view(self, ctx);
-                crate::dialogs::download_warning(self, ctx);
-                crate::dialogs::command_palette(self, ctx);
-                crate::dialogs::new_page(self, ctx);
-                crate::left::folder_dialog(self, ctx);
-                crate::left::explorer_dialogs(self, ctx);
-                crate::left::widget_picker_dialog(self, ctx);
-                crate::left::request_widget_dialog(ctx);
-                crate::left::floating_palette(self, ctx);
-                crate::page_overview::show(self, ctx);
-                crate::dialogs::rename_project(self, ctx);
-                crate::dialogs::logs(self, ctx);
-                crate::theme::editor(self, ctx);
-                crate::versions::window(self, ctx);
-                crate::actions::editor(self, ctx);
-                crate::localrun::window(self, ctx);
             }
         }
         crate::dialogs::new_project(self, ctx);
-        crate::dialogs::code_rewrites(self, ctx);
-        crate::dart_preview::window(self, ctx);
-        self.toasts_ui(ctx);
+        if self.modules.active() == ModuleId::Build {
+            crate::dialogs::code_rewrites(self, ctx);
+            crate::dart_preview::window(self, ctx);
+            crate::canvas::finish_capture(self, ctx);
+        }
         crate::home_ai_progress::show(self, ctx);
-        crate::canvas::finish_capture(self, ctx);
         self.track_changes(ctx);
+        self.dispatch_shell(ctx, &mut shell);
+        self.toasts_ui(ctx);
         crate::localrun::tick(self, ctx);
         self.handle_screenshot(ctx);
-        if self.preview.is_some() || self.dirty_at.is_some() {
+        if (self.preview.is_some() && self.modules.active() == ModuleId::Build) || self.dirty_at.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }
     }
 
+    pub(crate) fn handle_window_close(&mut self, ctx: &egui::Context) {
+        if ctx.input(|input| input.viewport().close_requested()) {
+            let editing = self.view == View::Editor;
+            if (editing || self.dirty_at.is_some()) && !self.close_project(editing) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    fn draw_build(&mut self, ctx: &egui::Context) {
+        egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
+        if self.preview.is_some() {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
+        } else {
+            egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::left::rail(self, ui));
+            // the AI Agent panel docks beside the editor, whatever page is open
+            crate::ai_builder::dock(self, ctx);
+            if !crate::workspace::is_builder_tab(self.left) {
+                // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::workspace::page(self, ui));
+            } else {
+            // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
+            // edge at 373 instead of 421).
+            let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
+                .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
+            egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { 380.0 }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+                let bounds = ui.available_rect_before_wrap();
+                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                content.set_clip_rect(bounds);
+                crate::left::panel(self, &mut content);
+                ui.allocate_rect(bounds, egui::Sense::hover());
+            });
+            if crate::file_editor::active(self) {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
+            } else {
+            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(370.0)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
+                let bounds = ui.available_rect_before_wrap();
+                let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                content.set_clip_rect(bounds);
+                crate::right::panel(self, &mut content);
+                ui.allocate_rect(bounds, egui::Sense::hover());
+            });
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
+            }
+            }
+        }
+        crate::dialogs::code_view(self, ctx);
+        crate::dialogs::download_warning(self, ctx);
+        crate::dialogs::command_palette(self, ctx);
+        crate::dialogs::new_page(self, ctx);
+        crate::left::folder_dialog(self, ctx);
+        crate::left::explorer_dialogs(self, ctx);
+        crate::left::widget_picker_dialog(self, ctx);
+        crate::left::request_widget_dialog(ctx);
+        crate::left::floating_palette(self, ctx);
+        crate::page_overview::show(self, ctx);
+        crate::dialogs::rename_project(self, ctx);
+        crate::dialogs::logs(self, ctx);
+        crate::theme::editor(self, ctx);
+        crate::versions::window(self, ctx);
+        crate::actions::editor(self, ctx);
+        crate::localrun::window(self, ctx);
+    }
 }
 
 impl eframe::App for FlowApp {
@@ -2502,6 +2658,7 @@ impl eframe::App for FlowApp {
         crate::native_window::update(frame, ctx, matches!(self.view, View::Editor | View::Dashboard));
         ctx.data_mut(|d| d.remove::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
         self.draw_ui(ctx);
+        self.handle_window_close(ctx);
         // One theme preference for the dashboard and the builder ("Light Mode" / "Dark Mode").
         if self.dashboard.light && self.view != View::Dashboard {
             let keep = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
@@ -2521,16 +2678,23 @@ impl eframe::App for FlowApp {
             crate::desktop_theme::save_light(storage, self.dashboard.light);
             self.page_overview.save(storage);
             self.palette_preferences.flush(storage);
+            self.modules.save_visibility(storage);
         }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let editing = self.view == View::Editor;
+        if editing || self.dirty_at.is_some() {
+            // Backstop for shutdowns that did not deliver a cancellable window close.
+            if let Err(error) = self.flush_project(editing) {
+                eprintln!("{error}");
+            } else {
+                self.modules.close();
+            }
+        }
         self.local.stop_all();
         self.dart_preview.stop();
         self.ai.stop();
-        if self.view == View::Editor {
-            self.save();
-        }
     }
 }
 

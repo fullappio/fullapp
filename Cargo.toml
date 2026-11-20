@@ -1,3 +1,11 @@
+[workspace]
+members = ["modules/kit"]
+resolver = "2"
+
+[workspace.dependencies]
+egui = "0.33"
+eframe = { version = "0.33", default-features = false }
+
 [package]
 name = "fullapp"
 version = "0.1.0"
@@ -12,8 +20,9 @@ path = "src/main.rs"
 
 
 [dependencies]
-eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "persistence"] }
-egui = "0.33"
+eframe = { workspace = true, features = ["default_fonts", "glow", "persistence"] }
+egui.workspace = true
+fullapp-kit = { path = "modules/kit" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.10.6"
@@ -46,7 +55,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 
 # Linux (the build machine): winit needs a windowing backend, which the shared eframe line leaves out for macOS.
 [target.'cfg(target_os = "linux")'.dependencies]
-eframe = { version = "0.33", default-features = false, features = ["x11", "wayland"] }
+eframe = { workspace = true, features = ["x11", "wayland"] }
 
 [profile.dev]
 opt-level = 1

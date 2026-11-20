@@ -1,0 +1,263 @@
+use super::*;
+use crate::{
+    app::{FlowApp, LeftTab, ProjectEntry, View},
+    audit::ui_test::{click, click_at, frame},
+    model::Project,
+};
+use egui::{Context, Event, Modifiers, ViewportCommand, ViewportEvent, ViewportId, WidgetType};
+use fullapp_kit::Request;
+use std::{fs, path::PathBuf};
+
+const WIDE: [f32; 2] = [1440.0, 868.0];
+const NARROW: [f32; 2] = [660.0, 680.0];
+
+fn fixture(ctx: &Context) -> FlowApp {
+    let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
+    app.screenshot = None;
+    app.open_project(Project::blank("Shell fixture"), None);
+    app
+}
+
+fn key(key: Key, modifiers: Modifiers, pressed: bool) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers,
+    }
+}
+
+fn send(app: &mut FlowApp, ctx: &Context, request: Request) {
+    let mut shell = Shell::default();
+    shell.request(request);
+    app.dispatch_shell(ctx, &mut shell);
+}
+
+fn assert_top_height(ctx: &Context) {
+    let panel = egui::containers::panel::PanelState::load(ctx, egui::Id::new("top")).unwrap();
+    assert_eq!(panel.rect.bottom(), 45.0);
+}
+
+#[test]
+fn studio_switches_keep_build_state_and_the_build_tab_shortcut() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    let selected = app.project.pages[0].root.id;
+    app.selected = Some(selected);
+    app.zoom = Some(0.73);
+    app.left = LeftTab::Palette;
+
+    click(&ctx, &mut app, WIDE, "Design");
+    assert_eq!(app.modules.active(), ModuleId::Design);
+    assert_top_height(&ctx);
+    assert!(app.modules.slot(ModuleId::Design).instance.is_some());
+    assert!(app.modules.slot(ModuleId::Screen).instance.is_none());
+
+    let out = frame(
+        &ctx,
+        &mut app,
+        WIDE,
+        vec![key(Key::Num3, Modifiers::COMMAND, true)],
+    );
+    assert_eq!(app.modules.active(), ModuleId::Screen);
+    assert!(out.shapes.iter().any(|shape| matches!(&shape.shape,
+        egui::Shape::Text(text) if text.galley.text() == "No screens in this project yet.")));
+
+    frame(
+        &ctx,
+        &mut app,
+        WIDE,
+        vec![
+            key(Key::Num3, Modifiers::COMMAND, false),
+            key(Key::Num1, Modifiers::COMMAND, true),
+        ],
+    );
+    assert_eq!(app.modules.active(), ModuleId::Build);
+    assert_eq!(app.zoom, Some(0.73));
+    assert_eq!(app.selected, Some(selected));
+    assert_top_height(&ctx);
+
+    frame(
+        &ctx,
+        &mut app,
+        WIDE,
+        vec![
+            key(Key::Num1, Modifiers::COMMAND, false),
+            key(Key::Tab, Modifiers::NONE, true),
+            key(Key::Num2, Modifiers::NONE, true),
+        ],
+    );
+    assert_eq!(app.modules.active(), ModuleId::Build);
+    assert_eq!(app.left, LeftTab::Pages);
+}
+
+#[test]
+fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    click(&ctx, &mut app, NARROW, chrome::OVERFLOW_ICON);
+    for _ in 0..2 {
+        ctx.all_styles_mut(|style| style.debug.show_interactive_widgets = true);
+        frame(&ctx, &mut app, NARROW, vec![]);
+    }
+
+    let checkbox = ctx
+        .viewport(|vp| {
+            let widgets = &vp.prev_pass.widgets;
+            widgets
+                .layers()
+                .flat_map(|(_, list)| list)
+                .find_map(|widget| {
+                    let info = widgets.info(widget.id)?;
+                    (info.typ == WidgetType::Checkbox && info.label.as_deref() == Some("Design"))
+                        .then_some(widget.interact_rect.center())
+                })
+        })
+        .expect("Design visibility checkbox");
+    click_at(&ctx, &mut app, NARROW, checkbox);
+    assert!(!app.modules.slot(ModuleId::Design).visible);
+
+    // Reopen the menu if the visibility toggle closed it.
+    if !egui::Popup::is_any_open(&ctx) {
+        click(&ctx, &mut app, NARROW, chrome::OVERFLOW_ICON);
+    }
+    click(&ctx, &mut app, NARROW, "Design");
+    assert_eq!(app.modules.active(), ModuleId::Design);
+    assert_top_height(&ctx);
+
+    let home = egui::pos2(
+        8.0 + crate::native_window::title_bar_inset(&ctx) + 11.5,
+        23.0,
+    );
+    click_at(&ctx, &mut app, NARROW, home);
+    assert!(app.view == View::Dashboard);
+    assert!(app.modules.slot(ModuleId::Design).instance.is_none());
+
+    app.projects = vec![ProjectEntry {
+        path: PathBuf::new(),
+        project: Project::blank("Next shell fixture"),
+    }];
+    click(&ctx, &mut app, WIDE, "Next shell fixture");
+    assert!(app.view == View::Editor);
+    assert_eq!(app.project.name, "Next shell fixture");
+    assert_eq!(app.modules.active(), ModuleId::Build);
+    assert!(app.path.is_none());
+    assert!(!app.modules.slot(ModuleId::Design).visible);
+}
+
+#[derive(Default)]
+struct Document {
+    draft: Option<String>,
+}
+
+impl Module for Document {
+    fn open(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        fs::read_to_string(dirs.design.join("design.txt"))
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+
+    fn ui(&mut self, _ctx: &Context, _shell: &mut Shell) {}
+
+    fn receive(&mut self, message: ModuleMessage, _shell: &mut Shell) -> ModuleResult {
+        let ModuleMessage::OpenFile(file) = message;
+        self.draft = Some(fs::read_to_string(file).map_err(|e| e.to_string())?);
+        Ok(())
+    }
+
+    fn dirty(&self) -> bool {
+        self.draft.is_some()
+    }
+
+    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        fs::write(dirs.design.join("design.txt"), self.draft.as_ref().unwrap())
+            .map_err(|e| e.to_string())?;
+        self.draft = None;
+        Ok(())
+    }
+}
+
+#[test]
+fn lazy_open_and_failed_writes_keep_the_project_and_module_available_for_retry() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    app.no_save = false;
+    let root = std::env::temp_dir().join(format!(
+        "fullapp-shell-{}-{}",
+        std::process::id(),
+        crate::model::new_id()
+    ));
+    fs::create_dir(&root).unwrap();
+    let dirs = ProjectDirs::new(root.join("project.json"));
+    app.open_project(Project::blank("Saved project"), Some(dirs.project.clone()));
+    app.modules.slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
+
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(app.modules.active(), ModuleId::Build);
+    assert!(app.modules.slot(ModuleId::Design).instance.is_none());
+
+    fs::create_dir(&dirs.design).unwrap();
+    let document = dirs.design.join("design.txt");
+    fs::write(&document, "before").unwrap();
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(app.modules.active(), ModuleId::Design);
+    let edit = root.join("edit.txt");
+    fs::write(&edit, "pending edit").unwrap();
+    send(
+        &mut app,
+        &ctx,
+        Request::Send {
+            to: ModuleId::Design,
+            message: ModuleMessage::OpenFile(edit),
+        },
+    );
+
+    send(&mut app, &ctx, Request::Activate(ModuleId::Build));
+    fs::remove_file(&document).unwrap();
+    fs::remove_dir(&dirs.design).unwrap();
+    // Activating does not reopen a successfully loaded module, even if its sidecar vanished.
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(app.modules.active(), ModuleId::Design);
+    send(&mut app, &ctx, Request::Dashboard);
+    assert!(app.view == View::Editor);
+    assert!(app.modules.dirty());
+    assert_eq!(app.modules.active(), ModuleId::Design);
+    assert!(dirs.project.exists());
+    app.open_project(Project::blank("Cannot replace a dirty project"), None);
+    assert_eq!(app.project.name, "Saved project");
+
+    let close_window = |app: &mut FlowApp| {
+        let mut input = egui::RawInput::default();
+        input
+            .viewports
+            .get_mut(&ViewportId::ROOT)
+            .unwrap()
+            .events
+            .push(ViewportEvent::Close);
+        ctx.run(input, |ctx| app.handle_window_close(ctx))
+            .viewport_output
+            .get(&ViewportId::ROOT)
+            .unwrap()
+            .commands
+            .contains(&ViewportCommand::CancelClose)
+    };
+
+    assert!(close_window(&mut app));
+    assert!(app.modules.dirty());
+    fs::create_dir(&dirs.design).unwrap();
+    assert!(!close_window(&mut app));
+    assert!(app.view == View::Dashboard);
+    assert!(app.modules.slot(ModuleId::Design).instance.is_none());
+    assert_eq!(fs::read_to_string(document).unwrap(), "pending edit");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn demo_activation_does_not_open_sidecars() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    app.modules.slot(ModuleId::Design).registration.factory = Some(|| Box::<Document>::default());
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    assert_eq!(app.modules.active(), ModuleId::Design);
+}

@@ -1,0 +1,186 @@
+//! Project module registry and lifecycle. Build borrows the existing editor.
+
+mod chrome;
+mod placeholder;
+
+pub(crate) use chrome::{title_bar, toolbar_row};
+use egui::{Color32, Key};
+use fullapp_kit::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
+use std::path::Path;
+
+pub(crate) static BUILD: ModuleInfo = ModuleInfo {
+    id: ModuleId::Build,
+    label: "Build",
+    group: "Development",
+    icon: crate::app::LUCIDE_CODE,
+    accent: Color32::from_rgb(0xb3, 0xa2, 0xff),
+    shortcut: Key::Num1,
+};
+static DESIGN: ModuleInfo = ModuleInfo {
+    id: ModuleId::Design,
+    label: "Design",
+    group: "Creative",
+    icon: crate::app::LUCIDE_PENCIL,
+    accent: Color32::from_rgb(0x67, 0xe8, 0xf9),
+    shortcut: Key::Num2,
+};
+static SCREEN: ModuleInfo = ModuleInfo {
+    id: ModuleId::Screen,
+    label: "Screen",
+    group: "Creative",
+    icon: '',
+    accent: Color32::from_rgb(0xff, 0x9e, 0xc6),
+    shortcut: Key::Num3,
+};
+
+pub(crate) struct Registration {
+    info: &'static ModuleInfo,
+    factory: Option<fn() -> Box<dyn Module>>,
+}
+
+const REGISTRY: [Registration; 3] = [
+    Registration {
+        info: &BUILD,
+        factory: None,
+    },
+    Registration {
+        info: &DESIGN,
+        factory: Some(|| Box::new(placeholder::Empty::new(&DESIGN))),
+    },
+    Registration {
+        info: &SCREEN,
+        factory: Some(|| Box::new(placeholder::Empty::new(&SCREEN))),
+    },
+];
+
+struct Slot {
+    registration: Registration,
+    visible: bool,
+    instance: Option<Box<dyn Module>>,
+}
+
+pub(crate) struct Modules {
+    active: ModuleId,
+    slots: [Slot; REGISTRY.len()],
+}
+
+impl Default for Modules {
+    fn default() -> Self {
+        Self {
+            active: ModuleId::Build,
+            slots: REGISTRY.map(|registration| Slot {
+                registration,
+                visible: true,
+                instance: None,
+            }),
+        }
+    }
+}
+
+impl Modules {
+    pub(crate) fn active(&self) -> ModuleId {
+        self.active
+    }
+
+    fn slot(&mut self, id: ModuleId) -> &mut Slot {
+        self.slots
+            .iter_mut()
+            .find(|slot| slot.registration.info.id == id)
+            .expect("registered module")
+    }
+
+    pub(crate) fn current(&mut self) -> Option<&mut (dyn Module + 'static)> {
+        self.slot(self.active).instance.as_deref_mut()
+    }
+
+    fn load(&mut self, id: ModuleId, path: Option<&Path>) -> Result<&mut Slot, String> {
+        let slot = self.slot(id);
+        if let (None, Some(factory)) = (&slot.instance, slot.registration.factory) {
+            let mut instance = factory();
+            if let Some(dirs) = ProjectDirs::from_path(path) {
+                instance.open(&dirs).map_err(|error| {
+                    format!("Could not open {}: {error}", slot.registration.info.label)
+                })?;
+            }
+            slot.instance = Some(instance);
+        }
+        Ok(slot)
+    }
+
+    pub(crate) fn activate(&mut self, id: ModuleId, path: Option<&Path>) -> ModuleResult {
+        self.load(id, path)?;
+        self.active = id;
+        Ok(())
+    }
+
+    pub(crate) fn receive(
+        &mut self,
+        id: ModuleId,
+        message: ModuleMessage,
+        path: Option<&Path>,
+        shell: &mut Shell,
+    ) -> ModuleResult {
+        let slot = self.load(id, path)?;
+        let label = slot.registration.info.label;
+        let instance = slot.instance.as_mut().expect("module with a factory");
+        instance
+            .receive(message, shell)
+            .map_err(|error| format!("{label}: {error}"))
+    }
+
+    pub(crate) fn dirty(&self) -> bool {
+        self.slots
+            .iter()
+            .any(|slot| slot.instance.as_ref().is_some_and(|module| module.dirty()))
+    }
+
+    pub(crate) fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        let errors: Vec<_> = self
+            .slots
+            .iter_mut()
+            .filter_map(|slot| {
+                let module = slot.instance.as_mut().filter(|module| module.dirty())?;
+                module.save(dirs).err().map(|error| {
+                    format!("Could not save {}: {error}", slot.registration.info.label)
+                })
+            })
+            .collect();
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n"))
+        }
+    }
+
+    pub(crate) fn close(&mut self) {
+        for slot in &mut self.slots {
+            if let Some(mut module) = slot.instance.take() {
+                module.close();
+            }
+        }
+        self.active = ModuleId::Build;
+    }
+
+    pub(crate) fn load_visibility(&mut self, storage: &dyn eframe::Storage) {
+        for slot in &mut self.slots {
+            let key = visibility_key(slot.registration.info);
+            slot.visible = storage.get_string(&key).as_deref() != Some("false");
+        }
+    }
+
+    pub(crate) fn save_visibility(&self, storage: &mut dyn eframe::Storage) {
+        for slot in &self.slots {
+            storage.set_string(
+                &visibility_key(slot.registration.info),
+                slot.visible.to_string(),
+            );
+        }
+    }
+}
+
+fn visibility_key(info: &ModuleInfo) -> String {
+    format!("module-visible-{}", info.label.to_ascii_lowercase())
+}
+
+#[cfg(test)]
+mod tests;

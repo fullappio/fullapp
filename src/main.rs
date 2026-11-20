@@ -26,6 +26,7 @@ mod desktop_theme;
 mod agent_window;
 mod mcp;
 mod app;
+mod shell;
 mod canvas;
 mod bindings;
 mod variable_sources;
