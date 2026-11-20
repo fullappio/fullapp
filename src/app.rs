@@ -4,6 +4,7 @@ use crate::model::*;
 use crate::render::Runtime;
 use crate::screen::DEVICES;
 use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
+use fullapp_kit::chrome::TITLE_TEXT_SIZE;
 use fullapp_kit::{Module, ModuleId, ModuleResult, ProjectDirs, Request, Shell};
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
@@ -1865,7 +1866,7 @@ impl FlowApp {
     fn build_toolbar(&mut self, ui: &mut Ui, shell: &mut Shell) {
         let width = ui.available_width();
         let name = if width >= 180.0 { self.project.name.clone() } else { String::new() };
-        let r = ui.add(egui::Button::new((RichText::new(name).strong().size(14.0), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false).truncate())
+        let r = ui.add(egui::Button::new((RichText::new(name).strong().size(TITLE_TEXT_SIZE), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false).truncate())
             .on_hover_text(&self.project.name);
         egui::Popup::menu(&r).show(|ui| {
             ui.set_min_width(200.0);
@@ -1928,7 +1929,7 @@ impl FlowApp {
                 Editing::Page(_) => self.editing_name(),
                 Editing::Component(_) => format!("◇ {}", self.editing_name()),
             };
-            ui.add(egui::Label::new(RichText::new(label).color(TEXT).size(14.0)).truncate());
+            ui.add(egui::Label::new(RichText::new(label).color(TEXT).size(TITLE_TEXT_SIZE)).truncate());
             if let Some(pg) = self.page() {
                 ui.label(chrome_icon("link_outlined", 16.0).color(MUTED)).on_hover_text(format!("Route: {}", pg.route));
             }
@@ -1944,8 +1945,8 @@ impl FlowApp {
             p.text(rect.left_center() + vec2(12.0, 0.0), egui::Align2::LEFT_CENTER,
                 crate::nav_icons::glyph("search_outlined"), crate::nav_icons::font(15.0), MUTED);
             p.text(rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER,
-                "Search or run a command…", FontId::proportional(13.0), MUTED);
-            p.text(rect.right_center() - vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER, "⌘K", FontId::proportional(12.0), MUTED);
+                "Search or run a command…", FontId::proportional(TITLE_TEXT_SIZE), MUTED);
+            p.text(rect.right_center() - vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER, "⌘K", FontId::proportional(TITLE_TEXT_SIZE), MUTED);
             resp.clicked()
         } else {
             ui.add(egui::Button::new(chrome_icon("search_outlined", 17.0)).frame(false))

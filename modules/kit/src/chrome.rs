@@ -15,6 +15,8 @@ pub const ROW_SELECTED: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x40);
 pub const HOVER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x33);
 pub const CONTROL_RADIUS: u8 = 6;
 pub const PANEL_RADIUS: u8 = 12;
+/// One text size for every label and button in the title bar, whichever studio is active.
+pub const TITLE_TEXT_SIZE: f32 = 13.0;
 
 pub fn color(dark_color: Color32, light: bool) -> Color32 {
     if light {

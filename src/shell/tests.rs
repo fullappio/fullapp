@@ -362,3 +362,64 @@ fn demo_activation_does_not_open_sidecars() {
     send(&mut app, &ctx, Request::Activate(ModuleId::Design));
     assert_eq!(app.modules.active(), ModuleId::Design);
 }
+
+/// Font sizes of the words painted in `area`, icon glyphs left out.
+fn text_sizes(output: &egui::FullOutput, area: egui::Rect) -> Vec<(String, f32)> {
+    output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) => Some(text),
+            _ => None,
+        })
+        .filter(|text| area.contains_rect(text.visual_bounding_rect()))
+        .flat_map(|text| {
+            let job = &text.galley.job;
+            job.sections.iter().filter_map(|section| {
+                let words = &job.text[section.byte_range.clone()];
+                words
+                    .chars()
+                    .any(|c| c.is_ascii_alphabetic())
+                    .then(|| (words.to_owned(), section.format.font_id.size))
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn title_bar_text_shares_one_size_and_the_studio_menu_is_smaller() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    let bar = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(WIDE[0], 45.0));
+    for studio in [ModuleId::Build, ModuleId::Design, ModuleId::Screen] {
+        send(&mut app, &ctx, Request::Activate(studio));
+        frame(&ctx, &mut app, WIDE, vec![]);
+        let sizes = text_sizes(&frame(&ctx, &mut app, WIDE, vec![]), bar);
+        for label in ["Build", "Design", "Screen"] {
+            assert!(sizes.iter().any(|(text, _)| text == label), "{studio:?}: {sizes:?}");
+        }
+        assert!(
+            sizes
+                .iter()
+                .all(|(_, size)| *size == fullapp_kit::chrome::TITLE_TEXT_SIZE),
+            "{studio:?}: {sizes:?}"
+        );
+        if studio == ModuleId::Build {
+            assert!(sizes.iter().any(|(text, _)| text.starts_with("Search")));
+        }
+        if studio == ModuleId::Design {
+            assert!(sizes.iter().any(|(text, _)| text == "Import Design…"));
+        }
+    }
+
+    click(&ctx, &mut app, WIDE, chrome::OVERFLOW_ICON);
+    let below = egui::Rect::from_min_max(egui::pos2(0.0, 45.0), egui::pos2(WIDE[0], WIDE[1]));
+    let menu = text_sizes(&frame(&ctx, &mut app, WIDE, vec![]), below);
+    for label in ["Build", "Design", "Screen"] {
+        assert!(
+            menu.contains(&(label.to_owned(), chrome::MENU_TEXT_SIZE)),
+            "{menu:?}"
+        );
+    }
+    assert!(chrome::MENU_TEXT_SIZE < fullapp_kit::chrome::TITLE_TEXT_SIZE);
+}

@@ -4,13 +4,15 @@ use egui::{
     pos2, vec2, Align, Align2, Button, Color32, Context, CursorIcon, DragAndDrop, FontId, Key,
     KeyboardShortcut, Layout, Modifiers, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
 };
-use fullapp_kit::chrome::CONTROL_RADIUS;
+use fullapp_kit::chrome::{CONTROL_RADIUS, TITLE_TEXT_SIZE};
 use fullapp_kit::{ModuleId, ModuleInfo, Request, Shell};
 
 pub(super) const OVERFLOW_ICON: &str = "\u{f1ea}";
 const STUDIO_TRANSITION: f32 = 0.18;
 const MENU_WIDTH: f32 = 240.0;
 const MENU_ROW_HEIGHT: f32 = 38.0;
+pub(super) const MENU_TEXT_SIZE: f32 = 12.0;
+const MENU_ICON_SIZE: f32 = 15.0;
 
 pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
@@ -30,6 +32,11 @@ pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) 
             if light {
                 ui.style_mut().visuals = egui::Visuals::light();
                 ui.visuals_mut().selection.bg_fill = ACCENT;
+            }
+            for style in [egui::TextStyle::Body, egui::TextStyle::Button] {
+                ui.style_mut()
+                    .text_styles
+                    .insert(style, FontId::proportional(TITLE_TEXT_SIZE));
             }
             let title = ui.interact(
                 ui.max_rect(),
@@ -101,7 +108,7 @@ impl Modules {
                     );
                     let icon = studio_icon(info, 16.0, foreground);
                     let button = if with_labels {
-                        Button::new((icon, RichText::new(info.label).color(foreground).size(12.0)))
+                        Button::new((icon, RichText::new(info.label).color(foreground).size(TITLE_TEXT_SIZE)))
                     } else {
                         Button::new(icon)
                     };
@@ -210,14 +217,14 @@ impl Modules {
                         pos2(rect.left() + 21.0, rect.center().y),
                         Align2::CENTER_CENTER,
                         crate::nav_icons::glyph(info.icon),
-                        crate::nav_icons::font(18.0),
+                        crate::nav_icons::font(MENU_ICON_SIZE),
                         foreground,
                     );
                     ui.painter().text(
                         pos2(rect.left() + 40.0, rect.center().y),
                         Align2::LEFT_CENTER,
                         info.label,
-                        FontId::proportional(14.0),
+                        FontId::proportional(MENU_TEXT_SIZE),
                         foreground,
                     );
 
