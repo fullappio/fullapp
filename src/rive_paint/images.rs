@@ -162,12 +162,10 @@ fn cdn(url: &str) -> Option<Arc<Vec<u8>>> {
     std::thread::spawn(move || {
         let bytes = match served {
             Some(file) => std::fs::read(file).ok(),
-            None => std::process::Command::new("curl")
-                .args(["--fail", "--silent", "--location", "--proto", "=http,https", "--max-time", "20", "--max-filesize", "33554432", "--", &url])
-                .output()
+            None => fullapp_kit::http::get_asset(&url, std::time::Duration::from_secs(20))
                 .ok()
-                .filter(|o| o.status.success())
-                .map(|o| o.stdout),
+                .and_then(|response| response.error_for_status().ok())
+                .and_then(|response| fullapp_kit::http::read_limited(response, 32 * 1024 * 1024).ok()),
         };
         if let Ok(mut d) = downloads().lock() {
             d.insert(url, Download::Done(bytes.map(Arc::new)));

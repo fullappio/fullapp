@@ -457,13 +457,12 @@ fn fetch_assets(paths: &std::collections::BTreeSet<String>) -> HashMap<String, S
         if !file.metadata().is_ok_and(|m| m.len() > 0) {
             let Some(dir) = file.parent() else { continue };
             if std::fs::create_dir_all(dir).is_err() { continue; }
-            let partial = file.with_extension("part");
             let url = format!("{FF_ASSET_BUCKET}{}", path.split('/').map(|p| p.replace(' ', "%20")).collect::<Vec<_>>().join("/"));
-            let ok = std::process::Command::new("curl")
-                .args(["--fail", "--silent", "--location", "--proto", "=https", "--max-time", "60", "--max-filesize", "268435456", "-o"])
-                .arg(&partial).arg("--").arg(&url)
-                .status().is_ok_and(|s| s.success());
-            if !ok || std::fs::rename(&partial, &file).is_err() { let _ = std::fs::remove_file(&partial); continue; }
+            let Ok(response) = fullapp_kit::http::get_https_asset(&url, std::time::Duration::from_secs(60)) else { continue };
+            let Ok(response) = response.error_for_status() else { continue };
+            if fullapp_kit::http::write_limited(response, &file, 256 * 1024 * 1024).is_err() {
+                continue;
+            }
         }
         out.insert(path.clone(), file.to_string_lossy().to_string());
     }

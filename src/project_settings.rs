@@ -125,60 +125,48 @@ pub(crate) fn remote(
     None
 }
 
-/// No shell interpolation; credentials travel through curl's stdin config rather than process arguments.
+/// Call a project service without forwarding credentials through redirects.
 pub fn request(
     url: &str,
     headers: &[(String, String)],
     body: Option<Value>,
 ) -> Result<Value, String> {
-    use std::{
-        io::Write,
-        process::{Command, Stdio},
-    };
+    use fullapp_kit::http::{Url, client_without_redirects, read_limited};
+    use std::time::Duration;
+
+    const CONNECTION_ERROR: &str = "Could not reach the server (connection error or timeout).";
+    const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Enter an http:// or https:// URL.".into());
     }
-    let quote = |s: &str| serde_json::to_string(s).unwrap();
-    let mut config = format!("url = {}\nsilent\nshow-error\nmax-time = 30\nconnect-timeout = 10\nwrite-out = \"\\n%{{http_code}}\"\n",quote(url));
+    let url = Url::parse(url).map_err(|_| CONNECTION_ERROR.to_owned())?;
+    let client = client_without_redirects().map_err(|_| CONNECTION_ERROR.to_owned())?;
+    let mut request = match &body {
+        Some(body) => client.post(url.clone()).json(body),
+        None => client.get(url.clone()),
+    }
+    .timeout(Duration::from_secs(30));
     for (name, value) in headers {
-        config.push_str(&format!(
-            "header = {}\n",
-            quote(&format!("{name}: {value}"))
-        ));
+        request = request.header(name.as_str(), value.as_str());
     }
-    if let Some(body) = body {
-        config.push_str(&format!(
-            "header = \"Content-Type: application/json\"\ndata = {}\n",
-            quote(&body.to_string())
-        ));
-    }
-    let mut child = Command::new("curl")
-        .args(["--config", "-"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(config.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err("Could not reach the server (connection error or timeout).".into());
-    }
-    let output = String::from_utf8_lossy(&output.stdout);
-    let (body, status) = output.rsplit_once('\n').ok_or("Missing HTTP response")?;
-    let status = status.parse::<u16>().unwrap_or(0);
-    let value: Value = serde_json::from_str(body)
+    let response = request.send().map_err(|_| CONNECTION_ERROR.to_owned())?;
+    let status = response.status().as_u16();
+    let bytes = read_limited(response, MAX_RESPONSE_BYTES).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::InvalidData {
+            format!("HTTP {status}: the response exceeds the download limit.")
+        } else {
+            CONNECTION_ERROR.to_owned()
+        }
+    })?;
+    let value: Value = serde_json::from_str(&String::from_utf8_lossy(&bytes))
         .map_err(|_| format!("HTTP {status}: the server did not return JSON."))?;
     if !(200..300).contains(&status) {
         let detail = value
             .pointer("/error/message")
             .or_else(|| value.get("message"))
             .and_then(Value::as_str)
+            .filter(|detail| !mentions_credentials(detail, &url, headers, body.as_ref()))
             .unwrap_or("Request rejected");
         return Err(format!(
             "HTTP {status}: {}",
@@ -186,6 +174,31 @@ pub fn request(
         ));
     }
     Ok(value)
+}
+
+fn mentions_credentials(
+    detail: &str,
+    url: &fullapp_kit::http::Url,
+    headers: &[(String, String)],
+    body: Option<&Value>,
+) -> bool {
+    let contains = |value: &str| !value.is_empty() && detail.contains(value);
+    headers.iter().any(|(name, value)| {
+        contains(value)
+            || (name.eq_ignore_ascii_case("authorization")
+                && value.split_whitespace().nth(1).is_some_and(contains))
+    }) || contains(url.username())
+        || url.password().is_some_and(contains)
+        || url.query_pairs().any(|(_, value)| contains(&value))
+        || url.query().is_some_and(|query| {
+            query.split('&').any(|pair| {
+                pair.split_once('=').is_some_and(|(_, value)| contains(value))
+            })
+        })
+        || body
+            .and_then(|body| body.get("key"))
+            .and_then(Value::as_str)
+            .is_some_and(contains)
 }
 
 pub fn content(app: &mut FlowApp, ui: &mut Ui, section: &str, tab: usize) -> bool {
@@ -2385,7 +2398,7 @@ mod tests {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let worker = std::thread::spawn(move || {
-            for index in 0..2 {
+            for index in 0..4 {
                 let (mut connection, _) = listener.accept().unwrap();
                 let mut request = vec![];
                 let mut buffer = [0; 4096];
@@ -2410,15 +2423,16 @@ mod tests {
                 let request = String::from_utf8_lossy(&request);
                 assert!(request.contains("apikey: fixture-key"));
                 assert!(request.contains("hello"));
-                let (status, body) = if index == 0 {
-                    (
+                let (status, body) = match index {
+                    0 => (
                         "200 OK",
                         "{\"data\":{\"translations\":[{\"translatedText\":\"bonjour\"}]}} ",
-                    )
-                } else {
-                    ("401 Unauthorized", "{\"message\":\"Invalid key\"}")
+                    ),
+                    1 => ("401 Unauthorized", "{\"message\":\"Invalid key\"}"),
+                    2 => ("401 Unauthorized", "{\"error\":{\"message\":\"Invalid fixture-key\"}}"),
+                    _ => ("302 Found", "redirect"),
                 };
-                write!(connection,"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
+                write!(connection,"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nLocation: /redirect\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
             }
         });
         let headers = vec![("apikey".into(), "fixture-key".into())];
@@ -2428,9 +2442,13 @@ mod tests {
             response["data"]["translations"][0]["translatedText"],
             "bonjour"
         );
-        assert!(request(&url, &headers, Some(json!({"q":"hello"})))
-            .unwrap_err()
-            .contains("HTTP 401"));
+        for expected in [
+            "HTTP 401: Invalid key",
+            "HTTP 401: Request rejected",
+            "HTTP 302: the server did not return JSON.",
+        ] {
+            assert_eq!(request(&url, &headers, Some(json!({"q":"hello"}))).unwrap_err(), expected);
+        }
         worker.join().unwrap();
     }
 

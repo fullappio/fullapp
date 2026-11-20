@@ -23,7 +23,7 @@ pub enum State {
     Error(String),
 }
 
-const MAX_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_BYTES: usize = 32 * 1024 * 1024;
 const ARTBOARD: u64 = 1;
 const LINEAR_ANIMATION: u64 = 31;
 /// ComponentBase.name and AnimationBase.name.
@@ -211,17 +211,18 @@ pub fn bytes(source: &str) -> Option<Arc<Vec<u8>>> {
 }
 
 fn fetch(source: &str) -> Result<Vec<u8>, String> {
+    const DOWNLOAD_ERROR: &str = "Could not download the Rive file. Check the path.";
     // The T6 bench serves its own files (as for a Lottie: `media::test_network_file`).
     if let Some(file) = crate::media::test_network_file(source) {
-        return std::fs::read(file).map_err(|_| "Could not download the Rive file. Check the path.".to_string());
+        return std::fs::read(file).map_err(|_| DOWNLOAD_ERROR.to_owned());
     }
     if source.starts_with("http://") || source.starts_with("https://") {
-        let o = std::process::Command::new("curl")
-            .args(["--fail", "--silent", "--show-error", "--location", "--proto", "=http,https", "--proto-redir", "=http,https",
-                "--max-redirs", "5", "--max-time", "20", "--max-filesize", &MAX_BYTES.to_string(), "--", source])
-            .output()
-            .map_err(|e| format!("Download unavailable: {e}"))?;
-        if o.status.success() && o.stdout.len() as u64 <= MAX_BYTES { Ok(o.stdout) } else { Err("Could not download the Rive file. Check the path.".into()) }
+        let response = fullapp_kit::http::get(source, std::time::Duration::from_secs(20))
+            .map_err(|_| DOWNLOAD_ERROR.to_owned())?
+            .error_for_status()
+            .map_err(|_| DOWNLOAD_ERROR.to_owned())?;
+        fullapp_kit::http::read_limited(response, MAX_BYTES)
+            .map_err(|_| DOWNLOAD_ERROR.to_owned())
     } else {
         std::fs::read(crate::media::local_path(source)).map_err(|_| "Rive file not found.".to_string())
     }

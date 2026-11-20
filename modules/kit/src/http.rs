@@ -10,7 +10,9 @@ use std::time::Duration;
 /// The studios share one connection pool. Short requests can set their own timeout.
 pub fn client() -> Result<Client, reqwest::Error> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
-    pooled(&CLIENT, || builder().connect_timeout(Duration::from_secs(15)))
+    pooled(&CLIENT, || {
+        builder().connect_timeout(Duration::from_secs(15))
+    })
 }
 
 /// Project service requests carry credentials and return redirects to the caller.
@@ -99,8 +101,16 @@ pub fn write_limited(response: Response, path: &Path, limit: u64) -> io::Result<
 }
 
 fn copy_limited(mut response: Response, limit: u64, output: &mut impl Write) -> io::Result<()> {
-    let too_large = || io::Error::new(io::ErrorKind::InvalidData, "Response exceeds the download limit");
-    if response.content_length().is_some_and(|length| length > limit) {
+    let too_large = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Response exceeds the download limit",
+        )
+    };
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit)
+    {
         return Err(too_large());
     }
     if io::copy(&mut response.by_ref().take(limit), output)? == limit
@@ -109,4 +119,80 @@ fn copy_limited(mut response: Response, limit: u64, output: &mut impl Write) -> 
         return Err(too_large());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::net::TcpListener;
+    use std::thread::{self, JoinHandle};
+
+    const TIMEOUT: Duration = Duration::from_secs(5);
+
+    fn serve(responses: Vec<String>) -> (String, JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!(
+            "http://{}/start?key=fixture-secret",
+            listener.local_addr().unwrap()
+        );
+        let worker = thread::spawn(move || {
+            for response in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(TIMEOUT)).unwrap();
+                let mut request = BufReader::new(&mut stream);
+                let mut line = String::new();
+                while request.read_line(&mut line).unwrap() > 0 && line != "\r\n" {
+                    line.clear();
+                }
+                stream.write_all(response.as_bytes()).unwrap();
+            }
+        });
+        (url, worker)
+    }
+
+    #[test]
+    fn media_get_keeps_http_status_and_limits_redirects() {
+        let redirects = (1..=5).map(|n| {
+            format!("HTTP/1.1 302 Found\r\nLocation: /{n}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        });
+        let responses = redirects
+            .clone()
+            .chain([
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_owned(),
+            ])
+            .collect();
+        let (url, worker) = serve(responses);
+        assert_eq!(get(&url, TIMEOUT).unwrap().status().as_u16(), 404);
+        worker.join().unwrap();
+
+        let responses = redirects.chain([
+            "HTTP/1.1 302 Found\r\nLocation: /6?key=fixture-secret\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_owned(),
+        ]).collect();
+        let (url, worker) = serve(responses);
+        assert!(!get(&url, TIMEOUT).unwrap_err().contains("fixture-secret"));
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn size_limit_applies_to_streamed_bodies_and_protects_cached_files() {
+        let body = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n0\r\n\r\n";
+        let (url, worker) = serve(vec![body.into(), body.into(), body.into()]);
+        assert_eq!(
+            read_limited(get(&url, TIMEOUT).unwrap(), 3).unwrap(),
+            b"abc"
+        );
+
+        let cache = tempfile::tempdir().unwrap();
+        let path = cache.path().join("asset");
+        std::fs::write(&path, b"old").unwrap();
+        let error = write_limited(get(&url, TIMEOUT).unwrap(), &path, 2).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(cache.path()).unwrap().count(), 1);
+        write_limited(get(&url, TIMEOUT).unwrap(), &path, 3).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"abc");
+        worker.join().unwrap();
+    }
 }

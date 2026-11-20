@@ -23,9 +23,11 @@
 //! Characters missing from those fonts go to the platform's fallback (CoreText on macOS and iOS), like the app; see
 //! [`super::skia::EngineConfig::fallback`].
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -219,6 +221,9 @@ pub struct FontStore {
     pub allow_download: bool,
 }
 
+// Serialize eviction of a corrupt entry with publication of a verified replacement.
+static CACHE_WRITES: Mutex<()> = Mutex::new(());
+
 impl Default for FontStore {
     fn default() -> Self {
         Self { cache_dir: Self::default_cache_dir(), allow_download: true }
@@ -241,12 +246,26 @@ impl FontStore {
             return Some(b.to_vec());
         }
         let path = self.cache_path(file);
-        if let Ok(b) = std::fs::read(&path) {
-            if verify(file, &b) {
-                return Some(b);
-            }
-            let _ = std::fs::remove_file(&path);
+        let read = || {
+            let cached = std::fs::File::open(&path).ok()?;
+            let mut bytes = Vec::new();
+            cached
+                .take((file.len as u64).saturating_add(1))
+                .read_to_end(&mut bytes)
+                .ok()?;
+            Some(bytes)
+        };
+        let bytes = read()?;
+        if verify(file, &bytes) {
+            return Some(bytes);
         }
+        drop(bytes);
+        let _cache = CACHE_WRITES.lock().unwrap_or_else(|lock| lock.into_inner());
+        let bytes = read()?;
+        if verify(file, &bytes) {
+            return Some(bytes);
+        }
+        let _ = std::fs::remove_file(path);
         None
     }
 
@@ -259,24 +278,25 @@ impl FontStore {
         if !self.allow_download {
             return Err(format!("font {} not in {}", file.sha256, self.cache_dir.display()));
         }
-        std::fs::create_dir_all(&self.cache_dir).map_err(|e| format!("{}: {e}", self.cache_dir.display()))?;
-        let tmp = self.cache_dir.join(format!("{}.part", file.sha256));
-        let out = std::process::Command::new("curl")
-            .args(["-fsSL", "--max-time", "60", "-o"])
-            .arg(&tmp)
-            .arg(url(file))
-            .output()
-            .map_err(|e| format!("curl: {e}"))?;
-        if !out.status.success() {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(format!("{}: {}", url(file), String::from_utf8_lossy(&out.stderr).trim()));
-        }
-        let b = std::fs::read(&tmp).map_err(|e| e.to_string())?;
+        let invalid_font = || format!(
+            "Font {} did not match the expected length and checksum (google_fonts {GOOGLE_FONTS_VERSION}'s, or the pinned file's)",
+            file.sha256
+        );
+        let response = fullapp_kit::http::get_asset(&url(file), Duration::from_secs(60))?;
+        let status = response.status();
+        let response = response.error_for_status().map_err(|_| format!("Font download failed (HTTP {status})."))?;
+        let b = fullapp_kit::http::read_limited(response, file.len).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::InvalidData {
+                invalid_font()
+            } else {
+                "Could not read the font download.".to_owned()
+            }
+        })?;
         if !verify(file, &b) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(format!("{} did not match the expected length and checksum (google_fonts {GOOGLE_FONTS_VERSION}'s, or the pinned file's)", url(file)));
+            return Err(invalid_font());
         }
-        std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        let _cache = CACHE_WRITES.lock().unwrap_or_else(|lock| lock.into_inner());
+        fullapp_kit::storage::atomic_write(&path, &b).map_err(|e| e.to_string())?;
         Ok(b)
     }
 }

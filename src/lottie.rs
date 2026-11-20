@@ -58,11 +58,12 @@ fn read(source: &str) -> Option<Arc<Anim>> {
         return parse(&std::fs::read_to_string(file).ok()?);
     }
     if source.starts_with("http://") || source.starts_with("https://") {
-        let o = std::process::Command::new("curl")
-            .args(["--fail", "--silent", "--location", "--proto", "=http,https", "--proto-redir", "=http,https",
-                "--max-redirs", "5", "--max-time", "20", "--max-filesize", "33554432", "--", source])
-            .output().ok()?;
-        return o.status.success().then(|| parse(&String::from_utf8_lossy(&o.stdout))).flatten();
+        let response = fullapp_kit::http::get(source, std::time::Duration::from_secs(20))
+            .ok()?
+            .error_for_status()
+            .ok()?;
+        let bytes = fullapp_kit::http::read_limited(response, 32 * 1024 * 1024).ok()?;
+        return parse(&String::from_utf8_lossy(&bytes));
     }
     parse(&std::fs::read_to_string(crate::media::local_path(source)).ok()?)
 }
