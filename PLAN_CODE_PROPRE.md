@@ -1345,6 +1345,52 @@ Le logiciel s'appelle **FullApp** (fullapp.dev). Le nom, le site et les dossiers
   `https://fullapp.dev` pour un nouveau, format 7) ; le style d'export
   « FlutterFlow » garde son nom (il désigne la sortie de l'original, supprimée par la bascule de cette phase).
 
+### Plus aucune trace de l'ancien nom (20/11, mabzawork ; la branche porte l'ancien nom, elle n'est pas dans le dépôt)
+
+Le titre ne dit pas l'ancien nom : sinon cette section serait elle-même une trace. Aucun fichier suivi par git ne le
+dit plus, sous aucune forme (casse ignorée, mots collés ou séparés par une espace, `_` ou `-`) ;
+`brand::tests::no_file_says_the_earlier_name` le vérifie à chaque `cargo test`, sans liste d'exceptions (le motif y
+est assemblé de deux morceaux pour que le test ne se signale pas lui-même). FlutterFlow garde son nom là où il désigne
+l'original (import, comparaisons, nom `flutterflow_ai` de son serveur MCP).
+
+- **Code de compatibilité retiré en entier** (la personne convertit elle-même ses données sur ses deux machines avant
+  la fusion) : reprise des données au lancement (`brand::migrate_user_data`, dossiers, liens, chemins et clé de
+  `app.ron`), renommage des dossiers de code (`brand::migrate_folder`), binaire alias (`src/bin_earlier_name.rs` et son
+  `[[bin]]`), anciennes instructions de l'agent (texte d'avant les fichiers Dart, anciennes lignes repères, ancienne
+  aide `flutter analyze` après chaque modification), anciens marqueurs des fichiers natifs (permissions, gestionnaires
+  du Podfile, AdMob, `FILE SETTINGS`), ancienne clé d'archive, ancien dossier d'agent lu par `--check-dart`, alias
+  `flutterflow_ai` du serveur MCP (`mcp::OLD_SERVER`, `ai_builder::mcp_alias`). Le message de chaque tour disait encore
+  « the flutterflow_ai tools » : il dit « the fullapp MCP tools ». `brand.rs` n'a plus que les dossiers d'aujourd'hui ;
+  le cache des polices passe par `brand::cache_dir`.
+- **Données de test** : codes-barres `FullApp-128` (T6, cas `barcode/code128_text`) et `FULLAPP-42` (état
+  `R-edit-barcode` du banc des panneaux) ; projet FlutterFlow de test « FullApp chasse bugs » → `full_app_chasse_bugs` ;
+  règles d'IA de `rendez_vous` (`golden/projects/` et `golden/format3/`, changées pareil) : `mcp(fullapp/*)` et la
+  commande `fullapp`. Aucune référence T5 ni T4 ne change (les règles d'IA ne sont pas exportées).
+- **Documentation et historique** : l'ancien nom remplacé par FullApp partout, y compris dans les noms d'alors
+  (variable `FULLAPP_EXACT_CANVAS`, binaire `fullapp`, dossiers `fullapp/`, `.fullapp/`, chemins des projets
+  enregistrés par le banc T7) : ces noms d'alors n'existent plus.
+- **Test rendu indépendant de la machine** : `what_is_written_for_the_person_and_the_agent_has_no_earlier_name` ne
+  regarde plus le chemin du programme ni du dossier du tour (sur mabzawork le dossier du worktree portait
+  l'ancien nom, ce qui faisait échouer le test au départ, `b27b94d`, sans rapport avec FullApp).
+
+**Hors du dépôt, à faire par la personne** : renommer le sous-dossier de `shots/chasse-bugs/` qui porte l'ancien nom (les
+captures de FullApp) en `shots/chasse-bugs/fullapp/` (cité par `docs/chasse_bugs/RAPPORT.md`).
+
+**Images du Mac à refaire** (pas refaites sous Linux, le Mac est la seule référence des pixels) :
+
+- T6 : `golden/canvas/refs/barcode/code128_text.png` et `code128_text.boxes.json` (le texte du code-barres dessiné
+  sous les barres : `scripts/t6_nouveaux_cas.sh 'barcode/code128_text'` sur le Mac, puis `T6_ONLY=barcode
+  golden/canvas/run.sh --compare`). Jusque-là, ce cas de T6 diffère de sa référence.
+- Banc des panneaux : la capture de l'état `R-edit-barcode` (`--audit … --panel-parity-only`, dans `shots/`) qui
+  montre la valeur tapée `FULLAPP-42`.
+- Aucune image du banc des pages (`golden/pages/`) ni de `golden/widget_parity/` ne montre le nom.
+
+**Portes** (Linux, mabzawork) : `cargo test` 1325 réussis / 0 échec / 28 ignorés (T4 compris ; départ `b27b94d` : 2
+échecs dus au chemin du worktree, voir plus haut) ; T5 identique à l'octet, analyse sans erreur du générateur ni
+compte en hausse. Le banc des pages, T6 et `golden/widget_parity` n'ont pas été lancés (seuls des noms et des textes
+changent) ; voir les images à refaire. Recherche finale
+(`git ls-files -z | xargs -0 grep -il -E 'flow[ _-]?craft'`) : aucun fichier.
+
 ### Phase 6, la bascule (faite le 19/11, branche `code-propre/phase-6-bascule`, mabzawork)
 
 **Un seul style.** `CodeStyle` et le réglage « Style du code » n'existent plus : ni dans Réglages › Environnement, ni

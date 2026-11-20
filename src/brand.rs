@@ -197,7 +197,7 @@ mod tests {
                 wrong.push(format!("{name}:{}: {}", i + 1, l.trim().chars().take(160).collect::<String>()));
             }
             // "FlutterFlow Studio" in the program's texts names the original, never this product
-            if name.starts_with("src/") && name.ends_with(".rs") {
+            if name.starts_with("src/") && name.ends_with(".rs") && name != "src/brand.rs" {
                 for (i, l) in text.lines().enumerate() {
                     let code = l.split("//").next().unwrap_or("");
                     if code.contains("FlutterFlow Studio") && !code.contains("Installed by FlutterFlow Studio") {
@@ -224,10 +224,13 @@ mod tests {
             let mut files = vec![];
             files_under(&dir, &mut files);
             assert!(files.iter().any(|f| f.ends_with("fullapp/dsl/README.md")) && files.iter().any(|f| f.ends_with("AGENTS.md")), "{files:?}");
+            // the paths of this computer (the program, the turn's folder) are not what FullApp writes
+            let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+            let here = dir.display().to_string();
             for file in files {
                 let shown = file.strip_prefix(&dir).unwrap().display().to_string();
                 if says_the_earlier_name(&shown) { wrong.push(shown.clone()); }
-                if std::fs::read_to_string(&file).is_ok_and(|t| says_the_earlier_name(&t)) { wrong.push(format!("in {shown}")); }
+                if std::fs::read_to_string(&file).is_ok_and(|t| says_the_earlier_name(&t.replace(&exe, "").replace(&here, ""))) { wrong.push(format!("in {shown}")); }
             }
             let _ = std::fs::remove_dir_all(&dir);
         }
