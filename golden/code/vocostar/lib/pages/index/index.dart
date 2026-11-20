@@ -1,8 +1,14 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/app_state.dart';
 import '/components/header_widget.dart';
+import '/pages/user_vocals/user_vocals.dart';
+import '/pages/onboard00/onboard00.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/navigation.dart';
 
 /// Home
 class Index extends StatefulWidget {
@@ -17,7 +23,37 @@ class Index extends StatefulWidget {
 }
 
 class _IndexState extends State<Index> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
   bool mainView = false;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      if (((() { final dynamic vAuthAccessToken = appState.authAccessToken; final dynamic vAuthUserId = appState.authUserId; final dynamic computed = (((!['', 'null', '[]', '{}'].contains((vAuthUserId)?.toString() ?? '')).toString() == 'true') && ((!['', 'null', '[]', '{}'].contains((vAuthAccessToken)?.toString() ?? '')).toString() == 'true')); return computed; })()) == true) {
+        // Custom Action userAuthenticate: excluded from compilation, not called
+        // ignore: unused_local_variable
+        dynamic userAuthBack;
+        variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
+        if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+          AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+          context.goNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+        } else {
+          context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+        }
+      } else {
+        mainView = true;
+        safeSetState(() {});
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +149,18 @@ class _GetStartedColumn extends StatelessWidget {
           Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
             SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
               onPressed: () async {
+                final appState = context.read<AppState>();
+                // Custom Action userAuthenticate: excluded from compilation, not called
+                dynamic userAuth;
+                if (((() { final dynamic computed = ((userAuth).toString() == ('true').toString()); return computed; })()) == true) {
+                  variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
+                  if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+                    AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+                    context.pushNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+                  } else {
+                    context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+                  }
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: context.appColors.tertiary,

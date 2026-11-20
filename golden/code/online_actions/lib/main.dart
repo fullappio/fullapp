@@ -10,6 +10,7 @@ import 'pages/home_page/home_page.dart';
 import 'pages/chat_room/chat_room.dart';
 import 'pages/actions_page/actions_page.dart';
 import 'backend/supabase/supabase.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,12 +48,12 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const HomePage(),
         HomePage.routeName: (context) => const HomePage(),
         ChatRoom.routeName: (context) => const ChatRoom(),
         ActionsPage.routeName: (context) => const ActionsPage(),
-      },
+      }),
       ),
       ),
     );

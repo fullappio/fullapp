@@ -1,10 +1,16 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import '/actions/action_blocks.dart' as action_blocks;
 import '/components/card_clone_list.dart';
 import '/components/header_widget.dart';
+import '/pages/user_upload/user_upload.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import '/core/navigation.dart';
 import '/core/queries.dart';
 import '/core/widgets/full_button.dart';
 
@@ -20,6 +26,15 @@ class UserClone extends StatefulWidget {
 }
 
 class _UserCloneState extends State<UserClone> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    () async {
+      await actions.wsUnsubscribe('users_vocals');
+    }();
+    super.dispose();
+  }
   bool isRecordingAudio = false;
   bool isDeleteAudio = false;
   int audioCount = 0;
@@ -31,6 +46,16 @@ class _UserCloneState extends State<UserClone> {
   bool hasVocal = false;
   String audioUnlock = 'false';
   bool audioError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      // ignore: unused_local_variable
+      final audiovocal = await GetUserVocalsCall.call(bearerAuth: variableServices.authToken);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,9 +88,20 @@ class _UserCloneState extends State<UserClone> {
             ),
             const _CloneYourVoiceContainer(),
             _buildContainer2(context),
-            const _RecordConditionalBuilder(),
+            _buildRecordConditionalBuilder(context),
             Expanded(flex: 1, child:
-              _buildColumn2(context),
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(flex: 1, child:
+                      _buildUservocals(context),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -86,54 +122,210 @@ class _UserCloneState extends State<UserClone> {
       child:
         SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
           custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
-            onRecordComplete: null,
+            onRecordComplete: (audioPath, audioCount) async {
+              audioCount = (() { final dynamic computed = audioCount; return computed; })();
+              safeSetState(() {});
+              audioPath = (() { final dynamic computed = audioPath; return computed; })();
+              safeSetState(() {});
+            },
             onAudioAutoStop: null,
-            onAudioError: null,
+            onAudioError: (audioError) async {
+              audioError = true;
+              safeSetState(() {});
+              isAudioReady = false;
+              safeSetState(() {});
+              isDeleteAudio = true;
+              safeSetState(() {});
+              isRecordingAudio = false;
+              safeSetState(() {});
+              if (((() { final dynamic computed = ((audioError).toString() == ('true').toString()); return computed; })()) == true) {
+                await showDialog(
+                  context: context,
+                  builder: (alertDialogContext) => AlertDialog(title: Text(AppLocalizations.of(context)!.tyString9), content: Text(AppLocalizations.of(context)!.tyString13), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: const Text('OK'))]),
+                );
+                audioError = false;
+                safeSetState(() {});
+              }
+            },
           ),
         ),
     );
   }
 
-  Widget _buildColumn2(BuildContext context) {
+  Widget _buildRecordConditionalBuilder(BuildContext context) {
     return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-      Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Expanded(flex: 1, child:
-            BackendQuery(requestKey: queryRequestKey('425:Api:get User Vocals', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
-              stream: (limit) => backendStream('425', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
-              cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
-              loading: const Center(child: Padding(padding: EdgeInsets.all(0), child: Center(child: CircularProgressIndicator()))),
-              builder: (context, query425) =>
-              Container(
-                decoration: const BoxDecoration(
-                  color: Colors.transparent,
-                ),
-                alignment: const AlignmentDirectional(-1.0, -1.0),
-                child:
-                  Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                    ListView(
-                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 120.0),
-                      primary: false,
-                      shrinkWrap: true,
-                      scrollDirection: Axis.vertical,
-                      children: (() {
-                        final items424 = ((queryPath(query425, '\$')) as List? ?? const []);
-                        return List<Widget>.generate(items424.length, (userCloneIndex) {
-                          final userClone = items424[userCloneIndex];
-                          return [
-                            CardCloneList(vocalType: AppLocalizations.of(context)!.vocalType, name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
-                          ].first;
-                        });
-                      })().divide(const SizedBox(height: 10.0)),
-                    ),
+      [
+        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
+          onPressed: () async {
+            isAudioReady = true;
+            safeSetState(() {});
+            isRecordingAudio = true;
+            safeSetState(() {});
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.appColors.tertiary,
+            foregroundColor: context.appColors.alternate,
+            elevation: 0.0,
+            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+          ),
+          icon: Icon(Icons.fiber_manual_record_rounded, color: context.appColors.error, size: 24.0),
+          label: Text(AppLocalizations.of(context)!.record, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+        )),
+        [
+          Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(flex: 1, child:
+                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
+                  onPressed: () async {
+                    isRecordingAudio = false;
+                    safeSetState(() {});
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.appColors.primaryText,
+                    foregroundColor: context.appColors.primaryBackground,
+                    elevation: 0.0,
+                    padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
+                  icon: const Icon(Icons.stop_sharp, size: 24.0),
+                  label: Text(AppLocalizations.of(context)!.stop, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground)),
+                )),
               ),
+            ],
+          ),
+          _buildResetRow(context),
+        ][0],
+      ][0],
+    );
+  }
+
+  Widget _buildResetRow(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
+          onPressed: () async {
+            isDeleteAudio = false;
+            safeSetState(() {});
+            await Future.delayed(const Duration(milliseconds: 600));
+            isRecordingAudio = false;
+            safeSetState(() {});
+            isDeleteAudio = true;
+            safeSetState(() {});
+            isAudioReady = false;
+            safeSetState(() {});
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.appColors.secondaryBackground,
+            foregroundColor: context.appColors.primaryText,
+            elevation: 0.0,
+            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          ),
+          loadingColor: context.appColors.primaryText,
+          child: Text(AppLocalizations.of(context)!.reset, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText)),
+        )),
+        _buildCloneButton(context),
+      ],
+    );
+  }
+
+  Widget _buildCloneButton(BuildContext context) {
+    return SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
+      onPressed: () async {
+        if (((() { final dynamic vHasVocal = hasVocal; final dynamic computed = ((vHasVocal).toString() == ('true').toString()); return computed; })()) == true) {
+          isDeleteAudio = false;
+          safeSetState(() {});
+          await Future.delayed(const Duration(milliseconds: 600));
+          isRecordingAudio = false;
+          safeSetState(() {});
+          isDeleteAudio = true;
+          safeSetState(() {});
+          isAudioReady = false;
+          safeSetState(() {});
+          soundPlayers['Sound_d8y'] ??= AudioPlayer();
+          if (soundPlayers['Sound_d8y']!.playing) { await soundPlayers['Sound_d8y']!.stop(); }
+          soundPlayers['Sound_d8y']!.setVolume(1);
+          soundPlayers['Sound_d8y']!.setUrl((audioUnlock).toString()).then((_) => soundPlayers['Sound_d8y']!.play());
+          if (!context.mounted) return;
+          await action_blocks.paywallR1(context,);
+        } else {
+          await action_blocks.initUp(context,);
+          if (!context.mounted) return;
+          context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'vocalType': 'clone', 'mediaType': 'audio', 'vocalID': 'x', 'language': AppLocalizations.of(context)!.localeName, 'mediaCredit': 0});
+        }
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: context.appColors.primary,
+        foregroundColor: context.appColors.alternate,
+        elevation: 0.0,
+        padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+      ),
+      icon: const Icon(Icons.auto_awesome, size: 24.0),
+      loadingColor: context.appColors.alternate,
+      child: Text(AppLocalizations.of(context)!.clone, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+    ));
+  }
+
+  Widget _buildUservocals(BuildContext context) {
+    return BackendQuery(requestKey: '${queryRequestKey('425:Api:get User Vocals', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, false)}:${backendRefreshes['425'] ?? 0}',
+      stream: (limit) => backendStream('425', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
+      cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
+      loading: const Center(child: Padding(padding: EdgeInsets.all(0), child: Center(child: CircularProgressIndicator()))),
+      builder: (context, query425) =>
+      Container(
+        decoration: const BoxDecoration(
+          color: Colors.transparent,
+        ),
+        alignment: const AlignmentDirectional(-1.0, -1.0),
+        child:
+          Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
+            ListView(
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 120.0),
+              primary: false,
+              shrinkWrap: true,
+              scrollDirection: Axis.vertical,
+              children: (() {
+                final items424 = ((queryPath(query425, '\$')) as List? ?? const []);
+                return List<Widget>.generate(items424.length, (userCloneIndex) {
+                  final userClone = items424[userCloneIndex];
+                  return [
+                    InkWell(
+                      onLongPress: () async {
+                        if (((() { final dynamic computed = (((userClone as dynamic)?['job']).toString() == ('true').toString()); return computed; })()) == true) {
+                          var confirmDialogResponse = await showDialog<bool>(
+                            context: context,
+                            builder: (alertDialogContext) => AlertDialog(
+                              title: Text(AppLocalizations.of(context)!.tyString2),
+                              content: Text(AppLocalizations.of(context)!.tyString7),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
+                                TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
+                              ],
+                            ),
+                          ) ?? false;
+                          if (confirmDialogResponse == true) {
+                            await actions.userCleanManager(variableServices.authToken, 'vocals', (() { final dynamic computed = (userClone as dynamic)?['id']; return computed; })());
+                            await Future.delayed(const Duration(milliseconds: 500));
+                          }
+                          safeSetState(() { refreshBackendRequest('425'); });
+                        }
+                      },
+                      child:
+                      CardCloneList(vocalType: AppLocalizations.of(context)!.vocalType, name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
+                    ),
+                  ].first;
+                });
+              })().divide(const SizedBox(height: 10.0)),
             ),
           ),
-        ],
       ),
     );
   }
@@ -171,98 +363,6 @@ class _CloneYourVoiceContainer extends StatelessWidget {
             ],
           ),
         ),
-    );
-  }
-}
-
-class _RecordConditionalBuilder extends StatelessWidget {
-  const _RecordConditionalBuilder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-      [
-        SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
-          onPressed: () async {
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.appColors.tertiary,
-            foregroundColor: context.appColors.alternate,
-            elevation: 0.0,
-            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-          ),
-          icon: Icon(Icons.fiber_manual_record_rounded, color: context.appColors.error, size: 24.0),
-          label: Text(AppLocalizations.of(context)!.record, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
-        )),
-        [
-          Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Expanded(flex: 1, child:
-                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
-                  onPressed: () async {
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.appColors.primaryText,
-                    foregroundColor: context.appColors.primaryBackground,
-                    elevation: 0.0,
-                    padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-                  ),
-                  icon: const Icon(Icons.stop_sharp, size: 24.0),
-                  label: Text(AppLocalizations.of(context)!.stop, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryBackground)),
-                )),
-              ),
-            ],
-          ),
-          const _ResetRow(),
-        ][0],
-      ][0],
-    );
-  }
-}
-
-class _ResetRow extends StatelessWidget {
-  const _ResetRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
-          onPressed: () async {
-            await Future.delayed(const Duration(milliseconds: 600));
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.appColors.secondaryBackground,
-            foregroundColor: context.appColors.primaryText,
-            elevation: 0.0,
-            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-          ),
-          loadingColor: context.appColors.primaryText,
-          child: Text(AppLocalizations.of(context)!.reset, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText)),
-        )),
-        SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: ElevatedButton.icon(
-          onPressed: () async {
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: context.appColors.primary,
-            foregroundColor: context.appColors.alternate,
-            elevation: 0.0,
-            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-          ),
-          icon: const Icon(Icons.auto_awesome, size: 24.0),
-          label: Text(AppLocalizations.of(context)!.clone, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
-        )),
-      ],
     );
   }
 }

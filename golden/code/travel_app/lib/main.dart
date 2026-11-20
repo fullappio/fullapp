@@ -8,6 +8,7 @@ import 'pages/home_page/home_page.dart';
 import 'pages/saved_page/saved_page.dart';
 import 'pages/profile_page/profile_page.dart';
 import 'pages/destination_details/destination_details.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,13 +43,13 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const HomePage(),
         HomePage.routeName: (context) => const HomePage(),
         SavedPage.routeName: (context) => const SavedPage(),
         ProfilePage.routeName: (context) => const ProfilePage(),
         DestinationDetails.routeName: (context) => const DestinationDetails(),
-      },
+      }),
       ),
       ),
     );

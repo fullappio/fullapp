@@ -1,7 +1,9 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/pages/user_vocals/user_vocals.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '/core/navigation.dart';
 import '/core/widgets/full_animated_widget.dart';
 
 class InfoLibrary extends StatelessWidget {
@@ -42,6 +44,7 @@ class InfoLibrary extends StatelessWidget {
                 Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 0.0), child:
                   SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                     onPressed: () async {
+                      context.pushNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.appColors.tertiary,

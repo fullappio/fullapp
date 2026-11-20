@@ -1,17 +1,38 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_button.dart';
 
-class UserSignAccount extends StatelessWidget {
+class UserSignAccount extends StatefulWidget {
   const UserSignAccount({super.key});
 
 
   static String routeName = 'UserSignAccount';
   static String routePath = '/userSignAccount';
+
+  @override
+  State<UserSignAccount> createState() => _UserSignAccountState();
+}
+
+class _UserSignAccountState extends State<UserSignAccount> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +115,11 @@ class _ContinueWithAppleContainer extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                  SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
+                  SizedBox(width: double.infinity, height: 60.0, child: FullButton(
                     onPressed: () async {
-                      context.pushNamed(UserVocals.routeName);
+                      await actions.signlinkWithApple('signin', variableServices.authToken);
+                      if (!context.mounted) return;
+                      context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.appColors.primary,
@@ -106,12 +129,15 @@ class _ContinueWithAppleContainer extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
                     ),
                     icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
-                    label: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                    loadingColor: context.appColors.alternate,
+                    child: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
                   )),
                 ),
-                SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
+                SizedBox(width: double.infinity, height: 60.0, child: FullButton(
                   onPressed: () async {
-                    context.pushNamed(UserVocals.routeName);
+                    await actions.signlinkWithGoogle('signin', variableServices.authToken);
+                    if (!context.mounted) return;
+                    context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: context.appColors.primary,
@@ -121,7 +147,8 @@ class _ContinueWithAppleContainer extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: const BorderSide(color: Color(0xFF000000), width: 1.0)),
                   ),
                   icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                  label: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+                  loadingColor: context.appColors.alternate,
+                  child: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
                 )),
               ],
             ),

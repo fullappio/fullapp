@@ -1,10 +1,14 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard05/onboard05.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/navigation.dart';
 
 /// Notifications
 class Onboard04 extends StatefulWidget {
@@ -22,6 +26,15 @@ class _Onboard04State extends State<Onboard04> {
   List<String> selected = <String>[];
   int numselected = 0;
   int numtotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      appState.userBoardingProgress = appState.userBoardingProgress + 5;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +129,7 @@ class _MaybeLaterColumn extends StatelessWidget {
         children: <Widget>[
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 40.0, child: ElevatedButton(
             onPressed: () async {
-              context.pushNamed(Onboard05.routeName);
+              context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appColors.secondaryBackground,
@@ -129,7 +142,8 @@ class _MaybeLaterColumn extends StatelessWidget {
           )),
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
             onPressed: () async {
-              context.pushNamed(Onboard05.routeName);
+              // Custom Action userFCMToken: excluded from compilation, not called
+              context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appColors.primary,

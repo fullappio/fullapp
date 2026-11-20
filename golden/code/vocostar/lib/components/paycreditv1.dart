@@ -1,8 +1,11 @@
 import '/components/card_token.dart';
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/pages/privacy_policy/privacy_policy.dart';
+import '/pages/terms_of_use/terms_of_use.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '/core/navigation.dart';
 
 class Paycreditv1 extends StatelessWidget {
   const Paycreditv1({super.key});
@@ -194,11 +197,23 @@ class _ContinueContainer extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  Text(AppLocalizations.of(context)!.termsOfService,
-                    style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(TermsOfUse.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
+                    },
+                    child:
+                    Text(AppLocalizations.of(context)!.termsOfService,
+                      style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
+                    ),
                   ),
-                  Text(AppLocalizations.of(context)!.privacyPolicy,
-                    style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(PrivacyPolicy.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
+                    },
+                    child:
+                    Text(AppLocalizations.of(context)!.privacyPolicy,
+                      style: context.appTextStyles.labelSmall.override(color: context.appColors.secondaryText),
+                    ),
                   ),
                 ].divide(const SizedBox(width: 24.0)),
               ),

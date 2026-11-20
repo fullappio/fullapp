@@ -1,10 +1,14 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
+import '/actions/action_blocks.dart' as action_blocks;
 import '/components/info_library.dart';
 import '/components/card_media_list.dart';
 import '/components/header_widget.dart';
+import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 class UserLibrary extends StatefulWidget {
@@ -19,7 +23,34 @@ class UserLibrary extends StatefulWidget {
 }
 
 class _UserLibraryState extends State<UserLibrary> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    () async {
+      await actions.wsUnsubscribe('users_medias');
+    }();
+    super.dispose();
+  }
   String selectMenu = '';
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      final hasUser = await actions.userHasMedias(variableServices.authToken);
+      if (((() { final dynamic computed = ((hasUser).toString() == ('true').toString()); return computed; })()) == true) {
+        appState.userHasMedia = true;
+        final refresh = await actions.userRefreshAuth();
+        if (((() { final dynamic computed = ((refresh).toString() == ('true').toString()); return computed; })()) == true) {
+          variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
+        }
+        await actions.wsSubscribe(variableServices.authUserId, 'users_medias', appState.gatewayUrl, variableServices.authToken, () async { if (!mounted) return; await action_blocks.wsSubscribeCallbackAction(context); });
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,9 +79,18 @@ class _UserLibraryState extends State<UserLibrary> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             const HeaderWidget(clean: false, menuVIew: true),
-            const _MenuItemNameContainer(),
+            _buildMenuItemNameContainer(context),
             Expanded(flex: 1, child:
-              _buildColumn2(context),
+              Column(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  Expanded(flex: 1, child:
+                    _buildConditionalBuilder(context),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -59,53 +99,7 @@ class _UserLibraryState extends State<UserLibrary> {
     );
   }
 
-  Widget _buildColumn2(BuildContext context) {
-    final appUserMedias = context.select<AppState, List<dynamic>>((s) => s.appUserMedias);
-
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Expanded(flex: 1, child:
-          [
-            Container(
-              decoration: const BoxDecoration(
-                color: Colors.transparent,
-              ),
-              alignment: const AlignmentDirectional(-1.0, -1.0),
-              child:
-                Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                  ListView(
-                    padding: const EdgeInsets.fromLTRB(0, 0, 0, 150.0),
-                    primary: false,
-                    shrinkWrap: true,
-                    scrollDirection: Axis.vertical,
-                    children: (() {
-                      final items563 = (((() { final dynamic vAppUserMedias = appUserMedias; final dynamic vSelectMenu = selectMenu; return ((((((vSelectMenu).toString() == ('all').toString())).toString() == 'true') ? vAppUserMedias : ((vAppUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (vSelectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
-                      return List<Widget>.generate(items563.length, (getUserMediaIndex) {
-                        final getUserMedia = items563[getUserMediaIndex];
-                        return [
-                          CardMediaList(name: (getUserMedia['vocal_display'])?.toString() ?? '', mediaType: (getUserMedia['media_type'])?.toString() ?? '', job: ((getUserMedia['job']) as bool?) ?? false, vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: null, image: (getUserMedia['vocal_image'])?.toString() ?? '', vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), mediaID: (getUserMedia['id'])?.toString() ?? ''),
-                        ].first;
-                      });
-                    })().divide(const SizedBox(height: 10.0)),
-                  ),
-                ),
-            ),
-            const InfoLibrary(),
-          ][0],
-        ),
-      ],
-    );
-  }
-}
-
-class _MenuItemNameContainer extends StatelessWidget {
-  const _MenuItemNameContainer();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildMenuItemNameContainer(BuildContext context) {
     final appMenu = context.select<AppState, List<dynamic>>((s) => s.appMenu);
 
     return Container(
@@ -130,6 +124,8 @@ class _MenuItemNameContainer extends StatelessWidget {
                 Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
                   SizedBox(height: 40.0, child: ElevatedButton(
                     onPressed: () async {
+                      selectMenu = (() { final dynamic computed = (menu as dynamic)?['name']; return computed; })();
+                      safeSetState(() {});
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: context.appColors.secondaryBackground,
@@ -146,5 +142,59 @@ class _MenuItemNameContainer extends StatelessWidget {
           })().divide(const SizedBox(width: 7.0)),
         ),
     );
+  }
+
+  Widget _buildConditionalBuilder(BuildContext context) {
+    final appUserMedias = context.select<AppState, List<dynamic>>((s) => s.appUserMedias);
+
+    return [
+      Container(
+        decoration: const BoxDecoration(
+          color: Colors.transparent,
+        ),
+        alignment: const AlignmentDirectional(-1.0, -1.0),
+        child:
+          Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+            ListView(
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 150.0),
+              primary: false,
+              shrinkWrap: true,
+              scrollDirection: Axis.vertical,
+              children: (() {
+                final items563 = (((() { final dynamic vAppUserMedias = appUserMedias; final dynamic vSelectMenu = selectMenu; return ((((((vSelectMenu).toString() == ('all').toString())).toString() == 'true') ? vAppUserMedias : ((vAppUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (vSelectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                return List<Widget>.generate(items563.length, (getUserMediaIndex) {
+                  final getUserMedia = items563[getUserMediaIndex];
+                  return [
+                    InkWell(
+                      onLongPress: () async {
+                        var confirmDialogResponse = await showDialog<bool>(
+                          context: context,
+                          builder: (alertDialogContext) => AlertDialog(
+                            title: Text(AppLocalizations.of(context)!.tyString2),
+                            content: Text(AppLocalizations.of(context)!.tyString3),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
+                              TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
+                            ],
+                          ),
+                        ) ?? false;
+                        if (confirmDialogResponse == true) {
+                          await actions.userCleanManager(variableServices.authToken, 'medias', (() { final dynamic computed = (getUserMedia as dynamic)?['id']; return computed; })());
+                          await Future.delayed(const Duration(milliseconds: 500));
+                          if (!context.mounted) return;
+                          AppEventService.instance.triggerAppEvent(GetUserMedia(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+                        }
+                      },
+                      child:
+                      CardMediaList(name: (getUserMedia['vocal_display'])?.toString() ?? '', mediaType: (getUserMedia['media_type'])?.toString() ?? '', job: ((getUserMedia['job']) as bool?) ?? false, vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: null, image: (getUserMedia['vocal_image'])?.toString() ?? '', vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), mediaID: (getUserMedia['id'])?.toString() ?? ''),
+                    ),
+                  ].first;
+                });
+              })().divide(const SizedBox(height: 10.0)),
+            ),
+          ),
+      ),
+      const InfoLibrary(),
+    ][0];
   }
 }

@@ -1,5 +1,8 @@
 import '/core/app_theme.dart';
+import '/core/util.dart';
+import '/pages/user_record_video/user_record_video.dart';
 import 'package:flutter/material.dart';
+import '/core/navigation.dart';
 
 class CardVocalList extends StatelessWidget {
   const CardVocalList({super.key, required this.vocalAuVi, required this.vocalAuAu, required this.vocalType, required this.vocalAuTx, required this.vocalAuUn, required this.vocalID, required this.vocalImage, required this.vocalName});
@@ -31,11 +34,17 @@ class CardVocalList extends StatelessWidget {
                 ),
                 alignment: const AlignmentDirectional(-1.0, -1.0),
                 child:
-                  ClipRRect(borderRadius: BorderRadius.circular(10.0), child: Image(image: ((vocalImage ?? '')).startsWith('http') ? NetworkImage((vocalImage ?? '')) : AssetImage((vocalImage ?? '')) as ImageProvider,
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: MediaQuery.sizeOf(context).height * 1.00,
-                    fit: BoxFit.cover,
-                  )),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (vocalName ?? ''), 'vocalAuVi': (vocalAuVi ?? 'vocalAudio'), 'vocalImage': (vocalImage ?? ''), 'vocalType': (vocalType ?? ''), 'vocalID': (vocalID ?? ''), 'vocalAuUn': (vocalAuUn ?? ''), 'vocalAuAu': (vocalAuAu ?? ''), 'vocalAuTx': (vocalAuTx ?? '')});
+                    },
+                    child:
+                    ClipRRect(borderRadius: BorderRadius.circular(10.0), child: Image(image: ((vocalImage ?? '')).startsWith('http') ? NetworkImage((vocalImage ?? '')) : AssetImage((vocalImage ?? '')) as ImageProvider,
+                      width: MediaQuery.sizeOf(context).width * 1.00,
+                      height: MediaQuery.sizeOf(context).height * 1.00,
+                      fit: BoxFit.cover,
+                    )),
+                  ),
               ),
             ),
             Align(alignment: const AlignmentDirectional(-1.0, 1.0), child:

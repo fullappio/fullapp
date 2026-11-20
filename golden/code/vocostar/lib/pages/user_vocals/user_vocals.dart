@@ -3,9 +3,12 @@ import '/core/util.dart';
 import '/app_state.dart';
 import '/components/card_vocal_list.dart';
 import '/components/header_widget.dart';
+import '/pages/onboard00/onboard00.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/navigation.dart';
 
 class UserVocals extends StatefulWidget {
   const UserVocals({super.key});
@@ -23,6 +26,20 @@ class _UserVocalsState extends State<UserVocals> {
   String selectLang = '';
   String vocalType = '';
   String page = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+        context.goNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+        AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+      } else {
+        AppEventService.instance.triggerAppEvent(GetAppDatabase(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +149,10 @@ class _UserVocalsState extends State<UserVocals> {
                     return [
                       SizedBox(height: 35.0, child: ElevatedButton(
                         onPressed: () async {
+                          selectMenu = (() { final dynamic computed = (appCategory as dynamic)?['name']; return computed; })();
+                          safeSetState(() {});
+                          selectLang = (() { final dynamic computed = (appCategory as dynamic)?['extra']; return computed; })();
+                          safeSetState(() {});
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: context.appColors.secondaryBackground,

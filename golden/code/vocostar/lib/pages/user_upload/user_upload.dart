@@ -1,8 +1,16 @@
 import '/core/app_theme.dart';
+import '/core/util.dart';
 import '/core/widgets.dart';
+import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/components/header_widget.dart';
+import '/pages/user_clone/user_clone.dart';
+import '/pages/user_library/user_library.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/navigation.dart';
 
 class UserUpload extends StatefulWidget {
   const UserUpload({super.key, this.mediaPath, this.vocalType, this.mediaType, this.vocalID, this.language, this.mediaCredit});
@@ -22,7 +30,53 @@ class UserUpload extends StatefulWidget {
 }
 
 class _UserUploadState extends State<UserUpload> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
   double progress = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('text').toString()); return computed; })()) == true) {
+        await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), (widget.mediaType ?? ''), (widget.vocalType ?? ''), (() { final dynamic vLanguage = (widget.language ?? ''); final dynamic vMediaCredit = (widget.mediaCredit ?? 0); final dynamic vMediaPath = (widget.mediaPath ?? ''); final dynamic computed = <String, dynamic>{'text_src': vMediaPath, 'language': vLanguage, 'credits': vMediaCredit}; return computed; })(), (widget.mediaCredit ?? 0));
+        appState.uploadProgress = 1.0;
+      } else {
+        final uploadedUrl = await actions.userMediaUpload((widget.mediaPath ?? ''), variableServices.authUserId, variableServices.authToken);
+        if (((() { final dynamic computed = !['', 'null', '[]', '{}'].contains((uploadedUrl)?.toString() ?? ''); return computed; })()) == true) {
+          if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('video').toString()); return computed; })()) == true) {
+            await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), (widget.mediaType ?? ''), (widget.vocalType ?? ''), (() { final dynamic vMediaCredit = (widget.mediaCredit ?? 0); final dynamic computed = <String, dynamic>{'video_src': uploadedUrl, 'credits': vMediaCredit}; return computed; })(), (widget.mediaCredit ?? 0));
+          } else {
+            if (((() { final dynamic vVocalType = (widget.vocalType ?? ''); final dynamic computed = ((vVocalType).toString() == ('clone').toString()); return computed; })()) == true) {
+              // ignore: unused_local_variable
+              final apiResultj18 = await PostUserVocalsCall.call(bearerAuth: variableServices.authToken, language: (widget.language ?? ''), refs: (() { final dynamic computed = uploadedUrl; return computed; })());
+            } else {
+              await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), (widget.mediaType ?? ''), (widget.vocalType ?? ''), (() { final dynamic vMediaCredit = (widget.mediaCredit ?? 0); final dynamic computed = <String, dynamic>{'audio_src': uploadedUrl, 'credits': vMediaCredit}; return computed; })(), (widget.mediaCredit ?? 0));
+            }
+          }
+          actions.userMediaCleanLocal((widget.mediaPath ?? ''));
+        }
+      }
+      await actions.userCreditsUpdate(appState.userCredits, (widget.mediaCredit ?? 0));
+      await Future.delayed(const Duration(milliseconds: 2000));
+      if (((() { final dynamic vVocalType = (widget.vocalType ?? ''); final dynamic computed = ((vVocalType).toString() == ('clone').toString()); return computed; })()) == true) {
+        appState.userHasVocals = true;
+        if (!mounted) return;
+        context.goNamed(UserClone.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+      } else {
+        appState.userHasMedia = true;
+        if (!mounted) return;
+        AppEventService.instance.triggerAppEvent(GetUserMedia(timestamp: DateTime.now(), waitForCompletion: false,), context: context,);
+        context.goNamed(UserLibrary.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

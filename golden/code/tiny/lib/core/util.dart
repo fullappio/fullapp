@@ -81,6 +81,9 @@ class _KeepAliveWidgetWrapperState extends State<KeepAliveWidgetWrapper> with Au
 
 dynamic soundPlayer;
 
+/// The named players of Play Sound (Stop Sound stops one by its name).
+final Map<String, dynamic> soundPlayers = {};
+
 void showSnackbar(BuildContext context, String message, {int duration = 4}) {
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   ScaffoldMessenger.of(context).showSnackBar(
@@ -107,9 +110,11 @@ extension NavigationExtensions on BuildContext {
     }
   }
 
-  Future pushNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamed(name);
+  Future pushNamed(String name, {TransitionInfo? transition, Map<String, dynamic> arguments = const {}}) => Navigator.of(this).pushNamed(name, arguments: RouteArguments(arguments, transition));
 
-  Future goNamed(String name, {TransitionInfo? transition}) => Navigator.of(this).pushNamedAndRemoveUntil(name, (_) => false);
+  Future goNamed(String name, {TransitionInfo? transition, Map<String, dynamic> arguments = const {}}) => Navigator.of(this).pushNamedAndRemoveUntil(name, (_) => false, arguments: RouteArguments(arguments, transition));
+
+  Future replaceNamed(String name, {TransitionInfo? transition, Map<String, dynamic> arguments = const {}}) => Navigator.of(this).pushReplacementNamed(name, arguments: RouteArguments(arguments, transition));
 }
 
 extension ListDivideExt<T extends Widget> on Iterable<T> {

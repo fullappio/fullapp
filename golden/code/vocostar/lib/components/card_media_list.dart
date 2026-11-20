@@ -1,8 +1,12 @@
 import '/core/app_theme.dart';
+import '/core/util.dart';
 import '/core/widgets.dart';
+import '/custom_code/actions/index.dart' as actions;
+import '/pages/user_player_media/user_player_media.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '/core/navigation.dart';
 
 class CardMediaList extends StatefulWidget {
   const CardMediaList({super.key, required this.name, required this.mediaType, required this.job, required this.vocalID, required this.output, required this.image, required this.vocalType, required this.progress, required this.createdAt, required this.mediaID});
@@ -23,19 +27,38 @@ class CardMediaList extends StatefulWidget {
 }
 
 class _CardMediaListState extends State<CardMediaList> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
+
+  @override
+  void initState() { super.initState(); variableServices.addListener(_variableChanged); }
   @override
   Widget build(BuildContext context) {
     return
-    Container(
-      width: double.infinity,
-      height: 90.0,
-      decoration: BoxDecoration(
-        color: context.appColors.primaryBackground,
-        borderRadius: BorderRadius.circular(10.0),
-      ),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
+    InkWell(
+      onTap: () async {
+        if (((() { final dynamic vJob = (widget.job ?? false); final dynamic computed = ((vJob).toString() == ('true').toString()); return computed; })()) == true) {
+          final index = await actions.userMediaIndex((widget.mediaID ?? ''), variableServices.authToken);
+          if (!context.mounted) return;
+          context.pushNamed(UserPlayerMedia.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'nameV': (widget.name ?? ''), 'vocalID': (widget.vocalID ?? ''), 'imageV': (widget.image ?? ''), 'mediaID': (widget.mediaID ?? ''), 'imageUrl': 'img', 'mediaType': (widget.mediaType ?? ''), 'mediaIndex': (() { final dynamic computed = index; return computed; })()});
+        }
+      },
       child:
-        _buildNameRow(context),
+      Container(
+        width: double.infinity,
+        height: 90.0,
+        decoration: BoxDecoration(
+          color: context.appColors.primaryBackground,
+          borderRadius: BorderRadius.circular(10.0),
+        ),
+        alignment: const AlignmentDirectional(-1.0, -1.0),
+        child:
+          _buildNameRow(context),
+      ),
     );
   }
 

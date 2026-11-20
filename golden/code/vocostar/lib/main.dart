@@ -27,6 +27,7 @@ import 'pages/onboard03/onboard03.dart';
 import 'pages/user_sign_account/user_sign_account.dart';
 import 'pages/user_upload/user_upload.dart';
 import 'pages/onboard04/onboard04.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,20 +62,20 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: UserVocals.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const NavBarPage(initialPage: 'UserVocals'),
         SettingsLanguage.routeName: (context) => const SettingsLanguage(),
-        UserPlayerMedia.routeName: (context) => const UserPlayerMedia(),
+        UserPlayerMedia.routeName: (context) => UserPlayerMedia(nameV: RouteArguments.value(context, 'nameV'), vocalID: RouteArguments.value(context, 'vocalID'), imageV: RouteArguments.value(context, 'imageV'), mediaID: RouteArguments.value(context, 'mediaID'), imageUrl: RouteArguments.value(context, 'imageUrl'), mediaType: RouteArguments.value(context, 'mediaType'), mediaIndex: RouteArguments.value(context, 'mediaIndex')),
         Onboard01.routeName: (context) => const Onboard01(),
         UserVocals.routeName: (context) => const NavBarPage(initialPage: 'UserVocals'),
         UserLinkAccount.routeName: (context) => const UserLinkAccount(),
         Onboard05.routeName: (context) => const Onboard05(),
         PrivacyPolicy.routeName: (context) => const PrivacyPolicy(),
         UserClone.routeName: (context) => const NavBarPage(initialPage: 'UserClone'),
-        UserRecordAudio.routeName: (context) => const UserRecordAudio(),
+        UserRecordAudio.routeName: (context) => UserRecordAudio(vocalName: RouteArguments.value(context, 'vocalName'), vocalType: RouteArguments.value(context, 'vocalType'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi')),
         SettingsUser.routeName: (context) => const SettingsUser(),
-        UserRecordText.routeName: (context) => const UserRecordText(),
-        UserRecordVideo.routeName: (context) => const UserRecordVideo(),
+        UserRecordText.routeName: (context) => UserRecordText(vocalName: RouteArguments.value(context, 'vocalName'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalType: RouteArguments.value(context, 'vocalType'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn')),
+        UserRecordVideo.routeName: (context) => UserRecordVideo(vocalName: RouteArguments.value(context, 'vocalName'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalType: RouteArguments.value(context, 'vocalType'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx')),
         Index.routeName: (context) => const Index(),
         Onboard02.routeName: (context) => const Onboard02(),
         TermsOfUse.routeName: (context) => const TermsOfUse(),
@@ -84,9 +85,9 @@ class MyApp extends StatelessWidget {
         Onboard00.routeName: (context) => const Onboard00(),
         Onboard03.routeName: (context) => const Onboard03(),
         UserSignAccount.routeName: (context) => const UserSignAccount(),
-        UserUpload.routeName: (context) => const UserUpload(),
+        UserUpload.routeName: (context) => UserUpload(mediaPath: RouteArguments.value(context, 'mediaPath'), vocalType: RouteArguments.value(context, 'vocalType'), mediaType: RouteArguments.value(context, 'mediaType'), vocalID: RouteArguments.value(context, 'vocalID'), language: RouteArguments.value(context, 'language'), mediaCredit: RouteArguments.value(context, 'mediaCredit')),
         Onboard04.routeName: (context) => const Onboard04(),
-      },
+      }),
       ),
       ),
     );

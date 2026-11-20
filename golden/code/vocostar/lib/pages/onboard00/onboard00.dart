@@ -2,9 +2,13 @@ import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
+import '/pages/onboard01/onboard01.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_button.dart';
 
 /// OnBoard
 class Onboard00 extends StatefulWidget {
@@ -25,6 +29,16 @@ class _Onboard00State extends State<Onboard00> {
   void dispose() {
     for (final controller in _pageControllers.values) { controller.dispose(); }
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      appState.userBoardingProgress = 5;
+      await _pageControllers['613']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
+    });
   }
 
   @override
@@ -119,7 +133,37 @@ class _Onboard00State extends State<Onboard00> {
                             ],
                           ),
                         ),
-                        const _ContinueColumn(),
+                        Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                          Column(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: <Widget>[
+                              Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
+                                SizedBox(width: double.infinity, height: 60.0, child: FullButton(
+                                  onPressed: () async {
+                                    final appState = context.read<AppState>();
+                                    if (((() { final dynamic vAppBoard = appState.appBoard; final dynamic computed = ((appOnBoardIndex).toString() == ((() { final dynamic var1 = (((((vAppBoard) as List? ?? const []).where((e1) => (((((e1 as dynamic)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []).length); return (var1 - 1); })()).toString()); return computed; })()) == true) {
+                                      context.pushNamed(Onboard01.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+                                    } else {
+                                      appState.userBoardingProgress = appState.userBoardingProgress + 5;
+                                      await _pageControllers['613']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: context.appColors.tertiary,
+                                    foregroundColor: context.appColors.alternate,
+                                    elevation: 0.0,
+                                    padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
+                                  ),
+                                  loadingColor: context.appColors.alternate,
+                                  child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
+                                )),
+                              ),
+                            ].divide(const SizedBox(height: 10.0)),
+                          ),
+                        ),
                       ].divide(const SizedBox(height: 10.0)),
                     ),
                   ].first;
@@ -127,37 +171,6 @@ class _Onboard00State extends State<Onboard00> {
               })(),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ContinueColumn extends StatelessWidget {
-  const _ContinueColumn();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-      Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
-            SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton(
-              onPressed: () async {
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appColors.tertiary,
-                foregroundColor: context.appColors.alternate,
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
-              ),
-              child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
-            )),
-          ),
-        ].divide(const SizedBox(height: 10.0)),
       ),
     );
   }

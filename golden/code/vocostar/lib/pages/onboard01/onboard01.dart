@@ -1,17 +1,39 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard02/onboard02.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/navigation.dart';
 
 /// Ask Question
-class Onboard01 extends StatelessWidget {
+class Onboard01 extends StatefulWidget {
   const Onboard01({super.key});
 
 
   static String routeName = 'Onboard01';
   static String routePath = '/onboard01';
+
+  @override
+  State<Onboard01> createState() => _Onboard01State();
+}
+
+class _Onboard01State extends State<Onboard01> {
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      appState.userBoardingProgress = appState.userBoardingProgress + 5;
+      appState.userCategories = <String>[];
+      appState.userVocals = <String>[];
+      AppEventService.instance.triggerAppEvent(GetAppPaywall(timestamp: DateTime.now(), waitForCompletion: false,), context: context,);
+      AppEventService.instance.triggerAppEvent(GetAppDatabase(timestamp: DateTime.now(), waitForCompletion: false,), context: context,);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +128,7 @@ class _ContinueColumn extends StatelessWidget {
             Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
               SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                 onPressed: () async {
-                  context.pushNamed(Onboard02.routeName);
+                  context.pushNamed(Onboard02.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: context.appColors.tertiary,

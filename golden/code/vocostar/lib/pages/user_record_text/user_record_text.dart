@@ -1,9 +1,18 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
+import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
+import '/actions/action_blocks.dart' as action_blocks;
 import '/components/header_media.dart';
+import '/pages/user_upload/user_upload.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_button.dart';
 
 class UserRecordText extends StatefulWidget {
   const UserRecordText({super.key, this.vocalName, this.vocalAuVi, this.vocalImage, this.vocalType, this.vocalID, this.vocalAuAu, this.vocalAuTx, this.vocalAuUn});
@@ -26,6 +35,12 @@ class UserRecordText extends StatefulWidget {
 
 class _UserRecordTextState extends State<UserRecordText> {
   final Map<String, dynamic> _values = {'469': ''};
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
   bool isPlayVocal = false;
   bool isSend = false;
   bool view = false;
@@ -33,6 +48,22 @@ class _UserRecordTextState extends State<UserRecordText> {
   int textCredits = 0;
   int textCount = 0;
   int textLength = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      if (((() { final dynamic vUserPremium = appState.userPremium; final dynamic computed = ((vUserPremium).toString() == ('true').toString()); return computed; })()) == true) {
+        textLength = 2000;
+        safeSetState(() {});
+      } else {
+        textLength = 250;
+        safeSetState(() {});
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,15 +92,45 @@ class _UserRecordTextState extends State<UserRecordText> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.text5, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
-            const _Text2(),
+            _buildText2(context),
             Expanded(flex: 1, child:
               _buildDrop(context),
             ),
-            const _Button(),
+            _buildButton(context),
           ],
         ),
         ),
       ),
+    );
+  }
+
+  Widget _buildText2(BuildContext context) {
+    return Container(
+      width: MediaQuery.sizeOf(context).width * 0.95,
+      height: 120.0,
+      decoration: BoxDecoration(
+        color: context.appColors.primaryBackground,
+        borderRadius: BorderRadius.circular(10.0),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
+      alignment: const AlignmentDirectional(-1.0, -1.0),
+      child:
+        Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+          SizedBox(width: 100.0, height: 100.0, child:
+            custom_widgets.TextArea(width: 100.0, height: 100.0, minLines: 7, maxLines: 8, maxLength: null, initialValue: 'Enter the text to transform into speech', fontSize: 14.0, fontColor: null, fillColor: null, borderColor: null, borderWidth: 2.0, borderRadius: 10.0,
+              onChange: (value) async {
+                text = (() { final dynamic computed = value; return computed; })();
+                safeSetState(() {});
+              },
+              onCountChange: (count) async {
+                textCount = (() { final dynamic computed = count; return computed; })();
+                safeSetState(() {});
+                textCredits = (() { final dynamic computed = count; return computed; })();
+                safeSetState(() {});
+              },
+            ),
+          ),
+        ),
     );
   }
 
@@ -128,40 +189,8 @@ class _UserRecordTextState extends State<UserRecordText> {
                     ),
                   );
   }
-}
 
-class _Text2 extends StatelessWidget {
-  const _Text2();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: MediaQuery.sizeOf(context).width * 0.95,
-      height: 120.0,
-      decoration: BoxDecoration(
-        color: context.appColors.primaryBackground,
-        borderRadius: BorderRadius.circular(10.0),
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
-      child:
-        const Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-          SizedBox(width: 100.0, height: 100.0, child:
-            custom_widgets.TextArea(width: 100.0, height: 100.0, minLines: 7, maxLines: 8, maxLength: null, initialValue: 'Enter the text to transform into speech', fontSize: 14.0, fontColor: null, fillColor: null, borderColor: null, borderWidth: 2.0, borderRadius: 10.0,
-              onChange: null,
-              onCountChange: null,
-            ),
-          ),
-        ),
-    );
-  }
-}
-
-class _Button extends StatelessWidget {
-  const _Button();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildButton(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.transparent,
@@ -169,8 +198,29 @@ class _Button extends StatelessWidget {
       alignment: const AlignmentDirectional(-1.0, -1.0),
       child:
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 20.0), child:
-          SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
+          SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
             onPressed: () async {
+              if (((() { final dynamic vText = text; final dynamic vTextCount = textCount; final dynamic computed = (((['', 'null', '[]', '{}'].contains((vText)?.toString() ?? '')).toString() == 'true') || ((((num.tryParse((vTextCount).toString()) ?? 0) < (num.tryParse(('50').toString()) ?? 0))).toString() == 'true')); return computed; })()) == true) {
+                await showDialog(
+                  context: context,
+                  builder: (alertDialogContext) => AlertDialog(title: Text(AppLocalizations.of(context)!.tyString6), content: Text(AppLocalizations.of(context)!.tyString15), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text(((() { final dynamic vLanguage = AppLocalizations.of(context)!.localeName; final dynamic computed = (vLanguage.toString().split('_').first == 'fr' ? 'OK' : (vLanguage.toString().split('_').first == 'es' ? 'OK' : (vLanguage.toString().split('_').first == 'pt' ? 'OK' : (vLanguage.toString().split('_').first == 'de' ? 'OK' : (vLanguage.toString().split('_').first == 'ja' ? 'OK' : (vLanguage.toString().split('_').first == 'ko' ? 'OK' : 'OK')))))); return computed; })()).toString()))]),
+                );
+              } else {
+                final creditcheck = await actions.userCreditsCheck(variableServices.authToken, textCount);
+                if (((() { final dynamic computed = ((creditcheck).toString() == ('true').toString()); return computed; })()) == true) {
+                  if (!context.mounted) return;
+                  await action_blocks.initUp(context,);
+                  if (!context.mounted) return;
+                  context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': text, 'vocalType': (widget.vocalType ?? ''), 'mediaType': 'text', 'vocalID': (widget.vocalID ?? ''), 'language': (() { final dynamic vDropDownValue = ((_values['469'] ?? ''))?.toString() ?? ''; final dynamic computed = vDropDownValue; return computed; })(), 'mediaCredit': textCount});
+                } else {
+                  soundPlayers['playUnlockText'] ??= AudioPlayer();
+                  if (soundPlayers['playUnlockText']!.playing) { await soundPlayers['playUnlockText']!.stop(); }
+                  soundPlayers['playUnlockText']!.setVolume(1);
+                  soundPlayers['playUnlockText']!.setUrl(((widget.vocalAuUn ?? '')).toString()).then((_) => soundPlayers['playUnlockText']!.play());
+                  if (!context.mounted) return;
+                  await action_blocks.paywallR1(context,);
+                }
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: context.appColors.primary,
@@ -180,7 +230,8 @@ class _Button extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             ),
             icon: Icon(Icons.auto_awesome, color: context.appColors.alternate, size: 23.0),
-            label: Text(AppLocalizations.of(context)!.generate, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+            loadingColor: context.appColors.alternate,
+            child: Text(AppLocalizations.of(context)!.generate, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
           )),
         ),
     );

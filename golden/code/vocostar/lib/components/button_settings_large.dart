@@ -1,5 +1,7 @@
 import '/core/app_theme.dart';
+import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
+import '/core/widgets/full_button.dart';
 
 class ButtonSettingsLarge extends StatefulWidget {
   const ButtonSettingsLarge({super.key, required this.textButton, required this.showLeft, required this.textLeft, required this.icon, required this.textRight});
@@ -59,8 +61,9 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
             ),
           ),
           Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
+            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
               onPressed: () async {
+                await action_blocks.paywallR1(context,);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: context.appColors.primary,
@@ -70,7 +73,8 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
               ),
               icon: Icon((<String, IconData>{'custom:MyFlutterApp:e801:crownn': const IconData(0xe801, fontFamily: 'MyFlutterApp')}[(widget.icon ?? '')] ?? Icons.add), size: 24.0),
-              label: Text((widget.textButton ?? ''), style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+              loadingColor: context.appColors.alternate,
+              child: Text((widget.textButton ?? ''), style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
             )),
           ),
         ],

@@ -6,6 +6,7 @@ import 'core/app_theme.dart';
 import 'core/util.dart';
 import 'pages/tasks_page/tasks_page.dart';
 import 'pages/page2/page2.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,11 +41,11 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: TasksPage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const TasksPage(),
         TasksPage.routeName: (context) => const TasksPage(),
         Page2.routeName: (context) => const Page2(),
-      },
+      }),
       ),
       ),
     );

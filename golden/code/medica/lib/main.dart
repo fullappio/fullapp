@@ -13,6 +13,7 @@ import 'pages/appointments_page/appointments_page.dart';
 import 'pages/health_record_page/health_record_page.dart';
 import 'pages/messages_page/messages_page.dart';
 import 'pages/profile_page/profile_page.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,9 +48,9 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const HomePage(),
-        HomePage.routeName: (context) => const HomePage(),
+        HomePage.routeName: (context) => HomePage(param1: RouteArguments.value(context, 'param1')),
         DoctorsPage.routeName: (context) => const DoctorsPage(),
         DoctorDetailPage.routeName: (context) => const DoctorDetailPage(),
         BookingPage.routeName: (context) => const BookingPage(),
@@ -58,7 +59,7 @@ class MyApp extends StatelessWidget {
         HealthRecordPage.routeName: (context) => const HealthRecordPage(),
         MessagesPage.routeName: (context) => const MessagesPage(),
         ProfilePage.routeName: (context) => const ProfilePage(),
-      },
+      }),
       ),
       ),
     );

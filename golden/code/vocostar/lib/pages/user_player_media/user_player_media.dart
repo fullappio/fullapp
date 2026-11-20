@@ -1,10 +1,19 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
+import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_widget.dart';
+import '/components/menu_bottom.dart';
+import '/pages/user_library/user_library.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
+import '/core/json.dart';
+import '/core/navigation.dart';
 import '/core/widgets/full_animated_widget.dart';
 
 class UserPlayerMedia extends StatefulWidget {
@@ -26,10 +35,12 @@ class UserPlayerMedia extends StatefulWidget {
 }
 
 class _UserPlayerMediaState extends State<UserPlayerMedia> {
+  final Map<String, dynamic> _values = {};
   final Map<String, PageController> _pageControllers = {};
-
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
+    variableServices.removeListener(_variableChanged);
     for (final controller in _pageControllers.values) { controller.dispose(); }
     super.dispose();
   }
@@ -43,6 +54,26 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
   String currentMediaImage = 'false';
   String currentMedia = '';
   dynamic selectMedia;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      currentMediaName = (widget.nameV ?? '');
+      safeSetState(() {});
+      currentMediaImage = (widget.imageV ?? '');
+      safeSetState(() {});
+      player = true;
+      safeSetState(() {});
+      final index = await actions.userMediaIndex((widget.mediaID ?? 'vocalID'), variableServices.authToken);
+      await _pageControllers['304']?.animateToPage((() { final dynamic computed = index; return computed; })(), duration: const Duration(milliseconds: 500), curve: Curves.ease);
+      selectMedia = (() { final dynamic vAppUserMedias = appState.appUserMedias; final dynamic vMediaIndex = (widget.mediaIndex ?? 0); final dynamic computed = (() { final list = ((vAppUserMedias) as List? ?? const []); final i = (num.tryParse((vMediaIndex).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })(); return computed; })();
+      safeSetState(() {});
+      safeSetState(() {});
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,80 +104,99 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
           ),
           alignment: const AlignmentDirectional(-1.0, -1.0),
           child:
-            Stack(
-              alignment: const AlignmentDirectional(-1.0, -1.0),
-              children: <Widget>[
-                _buildMediaplayerswap(context),
-                Container(
-                  width: MediaQuery.sizeOf(context).width * 1.00,
-                  height: 60.0,
-                  decoration: const BoxDecoration(
-                    color: Colors.transparent,
-                  ),
-                  alignment: const AlignmentDirectional(-1.0, -1.0),
-                  child:
-                    const HeaderWidget(clean: false, menuVIew: false),
-                ),
-                const _NameColumn(),
-              ],
-            ),
+            _buildNameStack(context),
         ),
         ),
       ),
     );
   }
 
-  Widget _buildMediaplayerswap(BuildContext context) {
-    return SizedBox(
-      width: MediaQuery.sizeOf(context).width * 1.00,
-      height: MediaQuery.sizeOf(context).height * 1.00,
-      child: Stack(
-        children: [
-          PageView(
-            controller: _pageControllers['304'] ??= PageController(initialPage: 0),
-            scrollDirection: Axis.horizontal,
-            children:
-              (() {
-                final items304 = (((() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })()) as List? ?? const []);
-                return List<Widget>.generate(items304.length, (userVocalIndex) {
-                  // ignore: unused_local_variable
-                  final userVocal = items304[userVocalIndex];
-                  return [
+  Widget _buildNameStack(BuildContext context) {
+    return Stack(
+                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                  children: <Widget>[
                     SizedBox(
                       width: MediaQuery.sizeOf(context).width * 1.00,
                       height: MediaQuery.sizeOf(context).height * 1.00,
-                      child:
-                        Stack(
-                          alignment: const AlignmentDirectional(-1.0, -1.0),
-                          children: <Widget>[
-                            Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
-                              SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-                                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
-                                  onPlayStateChanged: null,
-                                  onProgressUpdate: null,
-                                  onPositionUpdate: null,
-                                  onTotalUpdate: null,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      child: Stack(
+                        children: [
+                          PageView(onPageChanged: (value) async {
+    safeSetState(() { _values['304'] = value; });
+    currentMediaImage = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = ((() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })() as dynamic)?['vocal_image']; return computed; })();
+    safeSetState(() {});
+    currentMediaName = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = ((() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })() as dynamic)?['vocal_display']; return computed; })();
+    safeSetState(() {});
+    selectMedia = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = (() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })(); return computed; })();
+    safeSetState(() {});
+    },
+                            controller: _pageControllers['304'] ??= PageController(initialPage: 0),
+                            scrollDirection: Axis.horizontal,
+                            children:
+                              (() {
+                                final items304 = (((() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })()) as List? ?? const []);
+                                return List<Widget>.generate(items304.length, (userVocalIndex) {
+                                  // ignore: unused_local_variable
+                                  final userVocal = items304[userVocalIndex];
+                                  return [
+                                    _buildStack2(context),
+                                  ].first;
+                                });
+                              })(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ].first;
-                });
-              })(),
-          ),
-        ],
-      ),
+                    Container(
+                      width: MediaQuery.sizeOf(context).width * 1.00,
+                      height: 60.0,
+                      decoration: const BoxDecoration(
+                        color: Colors.transparent,
+                      ),
+                      alignment: const AlignmentDirectional(-1.0, -1.0),
+                      child:
+                        const HeaderWidget(clean: false, menuVIew: false),
+                    ),
+                    _buildNameColumn(context),
+                  ],
+                );
+  }
+
+  Widget _buildStack2(BuildContext context) {
+    return SizedBox(
+      width: MediaQuery.sizeOf(context).width * 1.00,
+      height: MediaQuery.sizeOf(context).height * 1.00,
+      child:
+        Stack(
+          alignment: const AlignmentDirectional(-1.0, -1.0),
+          children: <Widget>[
+            Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
+              SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
+                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
+                  onPlayStateChanged: (isPlaying) async {
+                    player = (() { final dynamic computed = isPlaying; return computed; })();
+                    safeSetState(() {});
+                  },
+                  onProgressUpdate: (progress) async {
+                    progressUpdate = (() { final dynamic computed = progress; return computed; })();
+                    safeSetState(() {});
+                  },
+                  onPositionUpdate: (position) async {
+                    timePosition = (() { final dynamic computed = position; return computed; })();
+                    safeSetState(() {});
+                  },
+                  onTotalUpdate: (total) async {
+                    timeTotal = (() { final dynamic computed = total; return computed; })();
+                    safeSetState(() {});
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
     );
   }
-}
 
-class _NameColumn extends StatelessWidget {
-  const _NameColumn();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildNameColumn(BuildContext context) {
     return FullAnimatedWidget(id: '331', effects: const [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
       Padding(padding: const EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0), child:
         Column(
@@ -154,7 +204,7 @@ class _NameColumn extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const _NameRow(),
+            _buildNameRow(context),
             Row(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -190,19 +240,14 @@ class _NameColumn extends StatelessWidget {
                 ],
               ),
             ),
-            const _Playstop(),
+            _buildPlaystop(context),
           ].addToEnd(const SizedBox(height: 20.0)),
         ),
       ),
     );
   }
-}
 
-class _NameRow extends StatelessWidget {
-  const _NameRow();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildNameRow(BuildContext context) {
     return Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
       Row(
         mainAxisSize: MainAxisSize.max,
@@ -225,9 +270,17 @@ class _NameRow extends StatelessWidget {
               Stack(
                 alignment: const AlignmentDirectional(0.0, 1.0),
                 children: <Widget>[
-                  Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                    Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: const BoxDecoration(shape: BoxShape.circle),
-                      child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                  InkWell(
+                    onTap: () async {
+                      player = false;
+                      safeSetState(() {});
+                      await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(voicelang: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.language'); return computed; })(), videoHD: 'x', videoAds: 'x', type: 'media', vid: 'id', audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), voiceCredits: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.credits'); return computed; })(), voicetype: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), voiceText: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.text_src'); return computed; })(), audioHD: 'x', videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })(), videoSD: 'x')));
+                    },
+                    child:
+                    Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                      Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: const BoxDecoration(shape: BoxShape.circle),
+                        child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                      ),
                     ),
                   ),
                   Container(
@@ -248,45 +301,101 @@ class _NameRow extends StatelessWidget {
       ),
     );
   }
-}
 
-class _Playstop extends StatelessWidget {
-  const _Playstop();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPlaystop(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.max,
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        const Icon(Icons.delete, color: Color(0xFFFFFFFF), size: 26.0),
-        const Icon(Icons.skip_previous_rounded, color: Color(0xFFFFFFFF), size: 40.0),
-        [
-          Material(
-            color: const Color(0xFFFFFFFF),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () async {
-              },
-              child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.stop_sharp, color: context.appColors.alternate, size: 40.0))),
-            ),
-          ),
-          Material(
-            color: const Color(0xFFFFFFFF),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () async {
-              },
-              child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.play_arrow, color: context.appColors.alternate, size: 40.0))),
-            ),
-          ),
-        ][0],
-        const Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),
-        const Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),
+        _buildRemove(context),
+        InkWell(
+          onTap: () async {
+            progressUpdate = 0.0;
+            safeSetState(() {});
+            await _pageControllers['304']?.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
+          },
+          child:
+          const Icon(Icons.skip_previous_rounded, color: Color(0xFFFFFFFF), size: 40.0),
+        ),
+        _buildConditionalBuilder(context),
+        InkWell(
+          onTap: () async {
+            progressUpdate = 0.0;
+            safeSetState(() {});
+            await _pageControllers['304']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
+          },
+          child:
+          const Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),
+        ),
+        InkWell(
+          onTap: () async {
+            player = false;
+            safeSetState(() {});
+            await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(voicelang: 'x', videoHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_hd'); return computed; })(), videoAds: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_ads'); return computed; })(), type: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), vid: 'id', audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), voiceCredits: 300, voicetype: 'x', voiceText: 'x', audioHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_crv'); return computed; })(), videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })(), videoSD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_sd'); return computed; })())));
+          },
+          child:
+          const Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),
+        ),
       ].divide(const SizedBox(width: 40.0)),
     );
+  }
+
+  Widget _buildRemove(BuildContext context) {
+    return InkWell(
+      onTap: () async {
+        player = false;
+        safeSetState(() {});
+        var confirmDialogResponse = await showDialog<bool>(
+          context: context,
+          builder: (alertDialogContext) => AlertDialog(
+            title: Text(AppLocalizations.of(context)!.tyString2),
+            content: Text(AppLocalizations.of(context)!.tyString8),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
+              TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
+            ],
+          ),
+        ) ?? false;
+        if (confirmDialogResponse == true) {
+          player = false;
+          safeSetState(() {});
+          await actions.userCleanManager(variableServices.authToken, 'medias', (widget.mediaID ?? 'vocalID'));
+          if (!context.mounted) return;
+          context.goNamed(UserLibrary.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+        }
+      },
+      child:
+      const Icon(Icons.delete, color: Color(0xFFFFFFFF), size: 26.0),
+    );
+  }
+
+  Widget _buildConditionalBuilder(BuildContext context) {
+    return [
+      Material(
+        color: const Color(0xFFFFFFFF),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () async {
+            player = !player;
+            safeSetState(() {});
+          },
+          child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.stop_sharp, color: context.appColors.alternate, size: 40.0))),
+        ),
+      ),
+      Material(
+        color: const Color(0xFFFFFFFF),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50.0)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () async {
+            player = !player;
+            safeSetState(() {});
+          },
+          child: SizedBox(width: 60.0, height: 60.0, child: Center(child: Icon(Icons.play_arrow, color: context.appColors.alternate, size: 40.0))),
+        ),
+      ),
+    ][0];
   }
 }

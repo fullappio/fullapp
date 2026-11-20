@@ -5,6 +5,7 @@ import 'app_state.dart';
 import 'core/app_theme.dart';
 import 'core/util.dart';
 import 'pages/home_page/home_page.dart';
+import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,10 +40,10 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const HomePage(),
         HomePage.routeName: (context) => const HomePage(),
-      },
+      }),
       ),
       ),
     );

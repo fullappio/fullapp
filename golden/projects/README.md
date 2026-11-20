@@ -36,3 +36,15 @@ sur le Mac dans ~/Downloads) :
 puis les fichiers du projet téléchargés depuis le stockage de FlutterFlow (logo, police d'icônes MyFlutterApp, Lottie)
 copiés dans `vocostar.media/` sous un nom relatif. Son export passe maintenant (« ok »).
 
+## vocostar.json : refait avec ses actions (20/11)
+
+Refait avec l'importeur depuis l'archive `vocal-transform-z2j7dp_yamls.zip` (sur mabzawork dans ~/vocostar-source), une
+fois les actions lues (`ff_import_actions` : déclencheurs, chaînes, conditions, valeurs liées, transitions) :
+
+    fullapp --read-flutterflow vocal-transform-z2j7dp_yamls.zip      # 279 actions (0 left out)
+    fullapp --flutterflow-to-project vocal-transform-z2j7dp_yamls.zip vocostar.json
+
+L'importeur télécharge les fichiers du projet dans son cache (`…/flutterflow-assets/projects/<id>/assets/<clé>/<nom>`) :
+chacun est ensuite remplacé par le fichier du même nom déjà dans `vocostar.media/` (`logoIcon.png` →
+`vocostar.media/logoIcon_34b3e37a6047eb77.png`), pour qu'aucun chemin absolu ne reste. Les identifiants des pages et
+des widgets sont neufs à chaque import : le code de référence T5 (`golden/code/vocostar/`) change avec eux.

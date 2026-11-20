@@ -31,7 +31,21 @@ class VariableServices extends ChangeNotifier {
   double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;
   bool remoteBool(String key) => _remote[key] == true;
   dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }
-  bool get loggedIn => false;
+  String authToken = '';
+  String authRefreshToken = '';
+  DateTime? authTokenExpiry;
+  String authUserId = '';
+  dynamic authUserData;
+  void signIn({String? token, String? refreshToken, DateTime? expiry, String? userId, dynamic userData}) {
+    authToken = token ?? '';
+    authRefreshToken = refreshToken ?? '';
+    authTokenExpiry = expiry;
+    authUserId = userId ?? '';
+    authUserData = userData;
+    notifyListeners();
+  }
+  void signOut() => signIn();
+  bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;
   Future<void> initialize() async {
     notifyListeners();
   }

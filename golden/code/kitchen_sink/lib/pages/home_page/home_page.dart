@@ -889,7 +889,7 @@ class _HomePageState extends State<HomePage> {
           Navigator.pop(context);
         }
         if (!context.mounted) return;
-        await showModalBottomSheet(isScrollControlled: true, isDismissible: true, context: context, builder: (context) => const SheetBody());
+        await showModalBottomSheet(isScrollControlled: true, isDismissible: true, enableDrag: true, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const SheetBody()));
         await launchMap(location: const LatLng(48.8566, 2.3522), title: '',);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();

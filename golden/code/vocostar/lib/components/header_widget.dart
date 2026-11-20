@@ -1,5 +1,7 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/actions/action_blocks.dart' as action_blocks;
+import '/components/menu_bottom.dart';
 import 'package:flutter/material.dart';
 
 class HeaderWidget extends StatelessWidget {
@@ -57,15 +59,21 @@ class _Row2 extends StatelessWidget {
               ),
               alignment: const AlignmentDirectional(-1.0, -1.0),
               child:
-                Column(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
-                      Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: context.appColors.tertiary, size: 35.0),
-                    ),
-                  ],
+                InkWell(
+                  onTap: () async {
+                    await action_blocks.paywallR1(context,);
+                  },
+                  child:
+                  Column(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
+                        Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: context.appColors.tertiary, size: 35.0),
+                      ),
+                    ],
+                  ),
                 ),
             ),
           ],
@@ -100,7 +108,13 @@ class _Container2 extends StatelessWidget {
                 ),
                 alignment: const AlignmentDirectional(-1.0, -1.0),
                 child:
-                  const Icon(Icons.notes, color: Color(0xFFFFFFFF), size: 35.0),
+                  InkWell(
+                    onTap: () async {
+                      await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const MenuBottom(voicelang: 'x', videoHD: 'x', videoAds: 'x', type: 'home', vid: 'id', audioSrc: 'x', voiceCredits: 300, voicetype: 'x', voiceText: 'x', audioHD: 'x', videoSrc: 'x', videoSD: 'x')));
+                    },
+                    child:
+                    const Icon(Icons.notes, color: Color(0xFFFFFFFF), size: 35.0),
+                  ),
               ),
               Container(
                 width: 35.0,

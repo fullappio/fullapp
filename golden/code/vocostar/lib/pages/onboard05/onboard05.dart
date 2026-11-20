@@ -1,9 +1,13 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
+import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '/core/widgets/full_animated_widget.dart';
+import '/core/widgets/full_button.dart';
 
 /// Loading
 class Onboard05 extends StatefulWidget {
@@ -18,9 +22,21 @@ class Onboard05 extends StatefulWidget {
 }
 
 class _Onboard05State extends State<Onboard05> {
+  void _variableChanged() { if (mounted) setState(() {}); }
+  @override
+  void dispose() {
+    variableServices.removeListener(_variableChanged);
+    super.dispose();
+  }
   bool ready = false;
   int load = 0;
   bool view = false;
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -131,8 +147,11 @@ class _ContinueColumn extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
+            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
               onPressed: () async {
+                final appState = context.read<AppState>();
+                await actions.userUpdateMe(variableServices.authToken, variableServices.authUserData?['fcmToken'], AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], true, appState.userVocals, appState.userCategories);
+                // Navigate To (disabled)
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: context.appColors.primary,
@@ -141,6 +160,7 @@ class _ContinueColumn extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
               ),
+              loadingColor: context.appColors.alternate,
               child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
             )),
           ],

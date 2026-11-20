@@ -5,6 +5,7 @@ import '/components/header_widget.dart';
 import '/pages/settings_ticket/settings_ticket.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import '/core/navigation.dart';
 
 class SettingsSupport extends StatefulWidget {
   const SettingsSupport({super.key});
@@ -75,7 +76,7 @@ class _SettingsSupportState extends State<SettingsSupport> {
           _buildYouCanCancelContainer(context),
           InkWell(
             onTap: () async {
-              context.pushNamed(SettingsTicket.routeName);
+              context.pushNamed(SettingsTicket.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
             },
             child:
             Text(AppLocalizations.of(context)!.canTFindWhat,

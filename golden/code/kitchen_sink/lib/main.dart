@@ -6,6 +6,7 @@ import 'core/action_utils.dart';
 import 'core/app_theme.dart';
 import 'core/util.dart';
 import 'pages/home_page/home_page.dart';
+import '/core/navigation.dart';
 import '/core/widgets/full_ad_banner.dart';
 
 void main() async {
@@ -43,10 +44,10 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      routes: {
+      onGenerateRoute: (settings) => pageRoute(settings, {
         '/': (context) => const HomePage(),
         HomePage.routeName: (context) => const HomePage(),
-      },
+      }),
       ),
       ),
     );

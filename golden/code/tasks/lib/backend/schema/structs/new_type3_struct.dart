@@ -18,5 +18,8 @@ class NewType3Struct {
         'name': _name,
       };
 
+  static NewType3Struct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+  Map<String, dynamic> toSerializableMap() => toMap();
+
   dynamic operator [](String key) => toMap()[key];
 }

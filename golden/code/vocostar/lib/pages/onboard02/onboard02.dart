@@ -1,10 +1,16 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/components/header_on_boarding.dart';
+import '/pages/onboard03/onboard03.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import '/core/navigation.dart';
+import '/core/widgets/full_button.dart';
 
 /// Questions
 class Onboard02 extends StatefulWidget {
@@ -20,9 +26,10 @@ class Onboard02 extends StatefulWidget {
 
 class _Onboard02State extends State<Onboard02> {
   final Map<String, PageController> _pageControllers = {};
-
+  void _variableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
+    variableServices.removeListener(_variableChanged);
     for (final controller in _pageControllers.values) { controller.dispose(); }
     super.dispose();
   }
@@ -30,6 +37,18 @@ class _Onboard02State extends State<Onboard02> {
   int numselected = 0;
   int numtotal = 0;
   List<String> answer = <String>[];
+
+  @override
+  void initState() {
+    super.initState();
+    variableServices.addListener(_variableChanged);
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      final appState = context.read<AppState>();
+      appState.userBoardingProgress = appState.userBoardingProgress + 5;
+      // ignore: unused_local_variable
+      final getcategories = await GetAppCategoriesCall.call(bearerAuth: variableServices.authToken);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,42 +131,65 @@ class _Onboard02State extends State<Onboard02> {
                                 return List<Widget>.generate(items525.length, (reponseIndex) {
                                   final reponse = items525[reponseIndex];
                                   return [
-                                    Container(
-                                      width: MediaQuery.sizeOf(context).width * 1.00,
-                                      decoration: BoxDecoration(
-                                        color: context.appColors.secondaryBackground,
-                                        borderRadius: BorderRadius.circular(10.0),
-                                      ),
-                                      alignment: const AlignmentDirectional(-1.0, -1.0),
+                                    InkWell(
+                                      onTap: () async {
+                                        final appState = context.read<AppState>();
+                                        if (((() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = ((((vUserCategories) as List? ?? const []).map((x) => x.toString()).contains(((reponse as dynamic)?['name']).toString())).toString() == ('').toString()); return computed; })()) == true) {
+                                          appState.userCategories = appState.userCategories.toList()..add((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          selected.add((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          safeSetState(() {});
+                                          numselected = (() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = (((vUserCategories) as List? ?? const []).length); return computed; })();
+                                          safeSetState(() {});
+                                          answer.add((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          safeSetState(() {});
+                                        } else {
+                                          appState.userCategories = appState.userCategories.toList()..remove((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          selected.remove((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          safeSetState(() {});
+                                          numselected = (() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = (((vUserCategories) as List? ?? const []).length); return computed; })();
+                                          safeSetState(() {});
+                                          answer.remove((() { final dynamic computed = (reponse as dynamic)?['name']; return computed; })());
+                                          safeSetState(() {});
+                                        }
+                                      },
                                       child:
-                                        Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
-                                          Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment: MainAxisAlignment.start,
-                                            crossAxisAlignment: CrossAxisAlignment.center,
-                                            children: <Widget>[
-                                              Container(
-                                                width: 26.0,
-                                                height: 26.0,
-                                                decoration: const BoxDecoration(
-                                                  color: Colors.transparent,
-                                                ),
-                                                alignment: const AlignmentDirectional(-1.0, -1.0),
-                                                child:
-                                                  ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: ((reponse['img'])?.toString() ?? '').startsWith('http') ? NetworkImage((reponse['img'])?.toString() ?? '') : AssetImage((reponse['img'])?.toString() ?? '') as ImageProvider,
-                                                    width: 26.0,
-                                                    height: 26.0,
-                                                    fit: BoxFit.contain,
-                                                  )),
-                                              ),
-                                              Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
-                                                Text((reponse['name_language'])?.toString() ?? '',
-                                                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                      Container(
+                                        width: MediaQuery.sizeOf(context).width * 1.00,
+                                        decoration: BoxDecoration(
+                                          color: context.appColors.secondaryBackground,
+                                          borderRadius: BorderRadius.circular(10.0),
                                         ),
+                                        alignment: const AlignmentDirectional(-1.0, -1.0),
+                                        child:
+                                          Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
+                                            Row(
+                                              mainAxisSize: MainAxisSize.max,
+                                              mainAxisAlignment: MainAxisAlignment.start,
+                                              crossAxisAlignment: CrossAxisAlignment.center,
+                                              children: <Widget>[
+                                                Container(
+                                                  width: 26.0,
+                                                  height: 26.0,
+                                                  decoration: const BoxDecoration(
+                                                    color: Colors.transparent,
+                                                  ),
+                                                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                                                  child:
+                                                    ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: ((reponse['img'])?.toString() ?? '').startsWith('http') ? NetworkImage((reponse['img'])?.toString() ?? '') : AssetImage((reponse['img'])?.toString() ?? '') as ImageProvider,
+                                                      width: 26.0,
+                                                      height: 26.0,
+                                                      fit: BoxFit.contain,
+                                                    )),
+                                                ),
+                                                Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
+                                                  Text((reponse['name_language'])?.toString() ?? '',
+                                                    style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ),
                                     ),
                                   ].first;
                                 });
@@ -155,56 +197,61 @@ class _Onboard02State extends State<Onboard02> {
                             ),
                           ),
                         ),
-                        const _ContinueColumn(),
+                        Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                          Column(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: <Widget>[
+                              [
+                                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
+                                  onPressed: () async {
+                                    final appState = context.read<AppState>();
+                                    if (((() { final dynamic vAppQuestions = appState.appQuestions; final dynamic computed = ((appQuestionIndex).toString() == ((() { final dynamic var1 = (((vAppQuestions) as List? ?? const []).length); return (var1 - 1); })()).toString()); return computed; })()) == true) {
+                                      await actions.userCustomVocals(variableServices.authToken, appState.userCategories);
+                                      if (!context.mounted) return;
+                                      context.pushNamed(Onboard03.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+                                    } else {
+                                      appState.userBoardingProgress = appState.userBoardingProgress + 5;
+                                      numtotal = (() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = (((vUserCategories) as List? ?? const []).length); return computed; })();
+                                      safeSetState(() {});
+                                      answer = <String>[];
+                                      safeSetState(() {});
+                                      await _pageControllers['539']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: context.appColors.primary,
+                                    foregroundColor: context.appColors.alternate,
+                                    elevation: 0.0,
+                                    padding: const EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
+                                  ),
+                                  loadingColor: context.appColors.alternate,
+                                  child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
+                                )),
+                                SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
+                                  onPressed: () async {
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: context.appColors.secondaryBackground,
+                                    foregroundColor: context.appColors.primaryText,
+                                    elevation: 0.0,
+                                    padding: const EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
+                                  ),
+                                  child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText, fontSize: 18.0)),
+                                )),
+                              ][0],
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ].first;
                 });
               })(),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ContinueColumn extends StatelessWidget {
-  const _ContinueColumn();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-      Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          [
-            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
-              onPressed: () async {
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appColors.primary,
-                foregroundColor: context.appColors.alternate,
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
-              ),
-              child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate, fontSize: 18.0)),
-            )),
-            SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
-              onPressed: () async {
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appColors.secondaryBackground,
-                foregroundColor: context.appColors.primaryText,
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
-              ),
-              child: Text(AppLocalizations.of(context)!.continueText2, style: context.appTextStyles.titleSmall.override(color: context.appColors.primaryText, fontSize: 18.0)),
-            )),
-          ][0],
         ],
       ),
     );

@@ -1,7 +1,9 @@
 import '/core/app_theme.dart';
+import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/components/header_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 class SettingsTicket extends StatefulWidget {
   const SettingsTicket({super.key});
@@ -16,6 +18,15 @@ class SettingsTicket extends StatefulWidget {
 
 class _SettingsTicketState extends State<SettingsTicket> {
   String messageText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+      await actions.supportInit();
+      await actions.supportFetchMessages();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
