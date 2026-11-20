@@ -206,7 +206,7 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
         ui.spacing_mut().item_spacing.x = 16.0;
         // As FlutterFlow (7.2.41, shots/chasse-bugs/ff/C9): the name typed is checked as it is typed and kept only
         // while valid (an invalid one shows its message, and the field gets the last valid name back when left); the
-        // pubspec's name follows it (`model::package_for`: "FlowCraft chasse bugs" → flow_craft_chasse_bugs).
+        // pubspec's name follows it (`model::package_for`: "FullApp chasse bugs" → full_app_chasse_bugs).
         let draft_id = egui::Id::new("app-details-project-name");
         let mut name = ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| app.project.name.clone());
         let mut error = crate::model::project_name_error(&name);

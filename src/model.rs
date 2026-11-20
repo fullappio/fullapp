@@ -3128,8 +3128,8 @@ pub fn bundle_id(project: &Project) -> String {
 }
 
 pub fn package_for(name: &str) -> String {
-    // As FlutterFlow names the pubspec (7.2.41: "FlowCraft chasse bugs" → flow_craft_chasse_bugs, shots/chasse-bugs/ff
-    // C9): the project's name in snake_case, its words split at a capital too (FlowCraft → flow_craft).
+    // As FlutterFlow names the pubspec (7.2.41, shots/chasse-bugs/ff C9: "FullApp chasse bugs" → full_app_chasse_bugs):
+    // the project's name in snake_case, its words split at a capital too (FullApp → full_app).
     let mut words: Vec<String> = vec![];
     for part in name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|p| !p.is_empty()) {
         let chars: Vec<char> = part.chars().collect();
@@ -3137,7 +3137,7 @@ pub fn package_for(name: &str) -> String {
         for (i, c) in chars.iter().enumerate() {
             let next_lower = chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase());
             let prev = if i > 0 { Some(chars[i - 1]) } else { None };
-            // a capital after a small letter or a digit (flowCraft), or the last capital of a run before a small
+            // a capital after a small letter or a digit (fullApp), or the last capital of a run before a small
             // letter (HTMLParser → html_parser)
             let starts = c.is_ascii_uppercase() && prev.is_some_and(|p| p.is_ascii_lowercase() || p.is_ascii_digit() || (p.is_ascii_uppercase() && next_lower));
             if starts && !word.is_empty() { words.push(std::mem::take(&mut word)); }

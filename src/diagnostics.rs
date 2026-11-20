@@ -661,7 +661,7 @@ mod tests {
         assert_eq!(e("class").as_deref(), Some("Project name invalid as it is a reserved keyword in Dart."));
         assert_eq!(e("123abc").as_deref(), Some("Project name has to start with a letter."));
         assert_eq!(e("My-App"), None);
-        assert_eq!(e("FlowCraft chasse bugs"), None);
+        assert_eq!(e("FullApp chasse bugs"), None);
         assert_eq!(e("abc").as_deref(), Some("Project name must be at least 4 characters long."));
         assert_eq!(e("").as_deref(), Some("Project name cannot be empty."));
         assert_eq!(e("Mon été").as_deref(), Some("Name can only have letters, numbers or hyphens."));
@@ -669,7 +669,7 @@ mod tests {
         let mut p = crate::model::Project::blank("Package");
         p.package_name = "my_shop_2".into();
         assert!(export_groups(&p).iter().all(|g| g.is_empty()));
-        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t_2026"), ("My Shop", "my_shop"), ("FlowCraft chasse bugs", "flow_craft_chasse_bugs"), ("HTMLParser", "html_parser")] {
+        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t_2026"), ("My Shop", "my_shop"), ("FullApp chasse bugs", "full_app_chasse_bugs"), ("HTMLParser", "html_parser")] {
             assert_eq!(crate::model::package_for(project), package);
             assert!(package_name_error(package).is_none(), "{package}");
         }

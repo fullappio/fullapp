@@ -825,7 +825,7 @@ pub(crate) mod tests {
             c("chat", "preview_wraps", s, col(vec![w(Kind::ChatPreview, &|_| {})])),
             // barcode 2.2.9's codes, the bars where the package puts them (barcode_codes.rs); a 1D code's text in the
             // Material bodyMedium (Roboto: the test font).
-            c("barcode", "code128_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "Code 128"), ("value", "FlowCraft-128"), ("w", "220"), ("h", "100")]))])),
+            c("barcode", "code128_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "Code 128"), ("value", "FullApp-128"), ("w", "220"), ("h", "100")]))])),
             c("barcode", "ean13_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "EAN-13"), ("value", "590123412345"), ("w", "200"), ("h", "90"), ("fg", "Primary")]))])),
             c("barcode", "data_matrix", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Data Matrix"), ("w", "110"), ("h", "110")]))])),
             c("barcode", "pdf417", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "PDF417"), ("w", "230"), ("h", "100"), ("bg", "Secondary Background")]))])),

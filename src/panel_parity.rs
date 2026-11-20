@@ -316,7 +316,7 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
                     "dropdown" => { set("fill", "#fff3e0ff"); set("border_w", "2"); set("icon", "search"); set("icon_color", "#e53935ff"); set("icon_size", "30"); }
                     "checkboxgroup" => { set("border", "#e53935ff"); set("radius", "10"); set("unchecked.color", "#1e88e5ff"); set("unchecked.size", "18"); }
                     "switch" => { node.props.form_mut().inactive_track_color = crate::model::ColorRef::Custom([0xe5, 0x39, 0x35, 255]); node.props.form_mut().inactive_thumb_color = crate::model::ColorRef::Custom([0x1e, 0x88, 0xe5, 255]); }
-                    "barcode" => { set("dims", "1D Barcode"); set("fg", "#e53935ff"); set("bg", "#fff3e0ff"); set("w", "260"); set("h", "90"); set("value", "FLOWCRAFT-42"); }
+                    "barcode" => { set("dims", "1D Barcode"); set("fg", "#e53935ff"); set("bg", "#fff3e0ff"); set("w", "260"); set("h", "90"); set("value", "FULLAPP-42"); }
                     "calendar" => { set("color", "#e53935ff"); set("cell_radius", "4"); set("monday", "true"); set("row_h", "34"); set("icon_color", "#1e88e5ff"); }
                     "placepicker" => { set("fill", "#43a047ff"); set("radius", "20"); set("border_w", "2"); set("border", "#1e88e5ff"); set("icon", "search"); set("icon_size", "22"); set("h", "52"); }
                     "expandable" => { set("background", "#fff3e0ff"); set("header_align", "Start"); set("collapsed_icon", "add"); set("expanded_icon", "remove"); set("icon_color", "#e53935ff"); }
