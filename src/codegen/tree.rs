@@ -94,7 +94,8 @@ impl<'a> Gen<'a> {
     /// more, so that a page with no state of its own can be a StatelessWidget; unless the page shows a Custom Widget,
     /// whose code may read the state itself (`AppState.instance`) and only shows the change when the page is rebuilt.
     pub(crate) fn rebuilds_after_app_state(&self) -> bool {
-        self.root().is_none_or(|root| root.any(&|n| n.kind == Kind::CustomWidget))
+        // An action block has no widget to rebuild (its function takes only the context).
+        !self.in_action_block && self.root().is_none_or(|root| root.any(&|n| n.kind == Kind::CustomWidget))
     }
 
     /// The root of the page or component whose code is being written.

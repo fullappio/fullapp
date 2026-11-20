@@ -46,7 +46,9 @@ pub fn ty(name: &str, list: bool, nullable: bool) -> String {
     }
     // The media path types are strings (orig/08-custom-items type lists).
     let name = if matches!(name, "ImagePath" | "VideoPath" | "AudioPath") { "String" } else { name };
-    let base = if TYPES.contains(&name) || name == "void" {
+    // A data struct of the project (« AppBoardStruct », a FlutterFlow function's argument) keeps its class.
+    let structure = name.len() > 6 && name.ends_with("Struct") && name.starts_with(|c: char| c.is_ascii_uppercase()) && name.chars().all(|c| c.is_ascii_alphanumeric());
+    let base = if TYPES.contains(&name) || name == "void" || structure {
         name
     } else {
         "dynamic"

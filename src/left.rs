@@ -1167,18 +1167,39 @@ fn file_explorer(app: &mut FlowApp, ui: &mut Ui) {
         let custom: Vec<_> = app.project.custom_code.iter().enumerate().filter(|(_, file)| !crate::sources::is_server(file) && file.name.to_lowercase().contains(&query))
             .filter(|(_,file)|!query.is_empty()||!folder_config.folders.iter().any(|f|f.sources.contains(&crate::sources::source_path(file))))
             .map(|(index, file)| (index, file.name.clone(), file.category == "Widgets")).collect();
-        for folder in &folder_config.folders {
+        // Folders inside folders (a FlutterFlow project's « pages › OnBoard »): shown under their parent while it is open.
+        let tree = folder_config.folder_tree();
+        let mut closed_depth: Option<usize> = None;
+        let holds = |folder: &crate::file_editor::Folder| {
+            app.project.pages.iter().filter(|p| folder.pages.contains(&p.id) && (scope == 0 || scope == 1)).map(|p| p.name.to_lowercase())
+                .chain(app.project.components.iter().filter(|c| folder.components.contains(&c.id) && (scope == 0 || scope == 2)).map(|c| c.name.to_lowercase()))
+                .chain(app.project.custom_code.iter().filter(|f| folder.sources.contains(&crate::sources::source_path(f)) && (scope == 0 || scope == 3)).map(|f| f.name.to_lowercase()))
+                .any(|name| name.contains(&query))
+        };
+        let shown_inside: Vec<bool> = folder_config.folders.iter().map(|f| folder_config.descendants(&f.name).iter().any(|i| holds(&folder_config.folders[*i]))).collect();
+        for (index, depth) in tree {
+            let folder = &folder_config.folders[index];
+            if closed_depth.is_some_and(|d| depth > d) { continue; }
+            closed_depth = None;
+            let inner = shown_inside[index];
             let items:Vec<_>=app.project.pages.iter().filter(|p|folder.pages.contains(&p.id)&&(scope==0||scope==1)).map(|p|("page",p.id,p.name.clone(),String::new()))
                 .chain(app.project.components.iter().filter(|c|folder.components.contains(&c.id)&&(scope==0||scope==2)).map(|c|("component",c.id,c.name.clone(),String::new())))
                 .chain(app.project.custom_code.iter().filter(|f|folder.sources.contains(&crate::sources::source_path(f))&&(scope==0||scope==3)).map(|f|("source",0,f.name.clone(),crate::sources::source_path(f))))
                 .filter(|item|item.2.to_lowercase().contains(&query)).collect();
-            if !query.is_empty()&&items.is_empty()&&!folder.name.to_lowercase().contains(&query){continue;}
+            if !query.is_empty()&&items.is_empty()&&!inner&&!folder.name.to_lowercase().contains(&query){closed_depth=Some(depth);continue;}
             // Outside the All scope a folder shows only when it holds something of that scope (panels/02-explorer/17, 18).
-            if scope != 0 && items.is_empty() { continue; }
-            if rename_row(app, ui, &format!("folder:{}", folder.name), 0, '\u{f091}') { continue; }
-            let open=explorer_folder_menu(ui,&folder.name,items.len(),if folder.flow {'\u{e9b7}'}else{'\u{f091}'},true,!query.is_empty(), |ui| folder_menu(app, ui, Some(&folder.name)));
+            if scope != 0 && items.is_empty() && !inner { closed_depth = Some(depth); continue; }
+            let indent = 14.0 * depth as f32;
+            let row = |ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui) -> bool| -> bool {
+                if depth == 0 { return draw(ui); }
+                ui.horizontal(|ui| { ui.spacing_mut().item_spacing.x = 0.0; ui.add_space(indent); ui.vertical(|ui| draw(ui)).inner }).inner
+            };
+            if row(ui, &mut |ui| rename_row(app, ui, &format!("folder:{}", folder.name), 0, '\u{f091}')) { closed_depth = Some(depth); continue; }
+            let open=row(ui, &mut |ui| explorer_folder_menu(ui,&folder.name,items.len(),if folder.flow {'\u{e9b7}'}else{'\u{f091}'},true,!query.is_empty(), |ui| folder_menu(app, ui, Some(&folder.name))));
+            if !open { closed_depth = Some(depth); }
             if open {
-                for (kind,id,name,path) in items {
+                row(ui, &mut |ui| {
+                for (kind,id,name,path) in items.clone() {
                     if kind != "source" && rename_row(app, ui, kind, id, if kind == "page" { '\u{e914}' } else { '\u{e915}' }) { continue; }
                     let selected = match kind { "page" => !crate::file_editor::active(app) && app.editing == Editing::Page(id), "component" => !crate::file_editor::active(app) && app.editing == Editing::Component(id), _ => app.file_editor.path.as_deref() == Some(path.as_str()) };
                     let response=explorer_row(ui,if kind=="page"{'\u{e914}'}else if kind=="component"{'\u{e915}'}else{'\u{e91e}'},&name,selected);
@@ -1187,6 +1208,8 @@ fn file_explorer(app: &mut FlowApp, ui: &mut Ui) {
                     }
                     response.context_menu(|ui| document_menu(app, ui, kind, id, &path));
                 }
+                false
+                });
             }
         }
         // Pages and components outside folders sit at the root, by name, after the folders
@@ -1331,7 +1354,7 @@ fn folder_menu(app: &mut FlowApp, ui: &mut Ui, folder: Option<&str>) {
     if menu_row(ui, '\u{efa9}', "Delete Folder", RED, false, folder.is_some()).clicked() {
         if let Some(name) = folder {
             let mut c = crate::file_editor::configuration(&app.project);
-            c.folders.retain(|f| f.name != name);
+            c.remove_folder(name);
             crate::file_editor::store(&mut app.project, &c);
         }
         ui.close();
@@ -1405,7 +1428,7 @@ fn rename_row(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, glyph: char) 
             if let Some(old) = kind.strip_prefix("folder:") {
                 let mut c = crate::file_editor::configuration(&app.project);
                 if !c.folders.iter().any(|f| f.name.eq_ignore_ascii_case(&name)) {
-                    if let Some(folder) = c.folders.iter_mut().find(|f| f.name == old) { folder.name = name.clone(); }
+                    c.rename_folder(old, &name);
                     crate::file_editor::store(&mut app.project, &c);
                 }
             } else if kind == "page" {

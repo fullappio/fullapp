@@ -33,6 +33,9 @@ pub struct Report {
     /// The custom code files rewritten with the standard names (codegen::custom_rewrite), with their changes; the
     /// project keeps them too (`Project::code_rewrites`, shown when it is opened, with Undo).
     pub code_rewrites: Vec<(String, Vec<String>)>,
+    /// What the rest of the archive gave (ff_import_data): action blocks, app events, backend queries, folders, media,
+    /// and what was left out.
+    pub data: Vec<String>,
 }
 
 impl Report {
@@ -98,21 +101,21 @@ pub fn unzip(b: &[u8]) -> Result<BTreeMap<String, String>, String> {
 
 // ---------------------------------------------------------------- reading values
 
-fn yaml(files: &BTreeMap<String, String>, path: &str) -> Option<Value> {
+pub(crate) fn yaml(files: &BTreeMap<String, String>, path: &str) -> Option<Value> {
     files.get(path).and_then(|t| crate::yaml_edit::to_json(t).ok())
 }
 
-fn at<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
+pub(crate) fn at<'a>(v: &'a Value, path: &str) -> Option<&'a Value> {
     // A number picks an element of a list ("operations.0").
     path.split('.').try_fold(v, |v, k| match (v, k.parse::<usize>()) { (Value::Array(a), Ok(i)) => a.get(i), _ => v.get(k) })
 }
 
-fn text_of(v: &Value, path: &str) -> Option<String> {
+pub(crate) fn text_of(v: &Value, path: &str) -> Option<String> {
     at(v, path).and_then(|v| match v { Value::String(s) => Some(s.clone()), Value::Number(n) => Some(n.to_string()), Value::Bool(b) => Some(b.to_string()), _ => None })
 }
 
 /// A number, "Infinity" included.
-fn num(v: &Value, path: &str) -> Option<f32> {
+pub(crate) fn num(v: &Value, path: &str) -> Option<f32> {
     at(v, path).and_then(|v| match v {
         Value::Number(n) => n.as_f64().map(|f| f as f32),
         Value::String(s) if s.eq_ignore_ascii_case("infinity") || s == ".inf" => Some(f32::INFINITY),
@@ -121,10 +124,10 @@ fn num(v: &Value, path: &str) -> Option<f32> {
     })
 }
 
-fn flag(v: &Value, path: &str) -> Option<bool> { at(v, path).and_then(Value::as_bool) }
+pub(crate) fn flag(v: &Value, path: &str) -> Option<bool> { at(v, path).and_then(Value::as_bool) }
 
 /// PRIMARY_TEXT → "Primary Text", ACCENT_1 → "Accent 1", HEADLINE_MEDIUM → "Headline Medium".
-fn words(constant: &str) -> String {
+pub(crate) fn words(constant: &str) -> String {
     constant.split('_').filter(|w| !w.is_empty()).map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + &c.as_str().to_lowercase()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
 }
 
@@ -139,14 +142,14 @@ fn camel_words(key: &str) -> String {
     out
 }
 
-fn argb(value: &str) -> Option<[u8; 4]> {
+pub(crate) fn argb(value: &str) -> Option<[u8; 4]> {
     let v: u64 = value.trim().parse().ok()?;
     Some([(v >> 16) as u8, (v >> 8) as u8, v as u8, (v >> 24) as u8])
 }
 
 /// A colour value `{inputValue: {themeColor: PRIMARY}}` or `{inputValue: {value: "4294967295"}}`;
 /// None when it's bound to something.
-fn colour(v: &Value, path: &str) -> Option<ColorRef> {
+pub(crate) fn colour(v: &Value, path: &str) -> Option<ColorRef> {
     let value = at(v, path)?;
     // A colour chosen by conditions: the builder evaluates none and paints the "else" value
     // (VocoStar UserVocals chips: Secondary Background, 2026-11-15).
@@ -229,12 +232,12 @@ fn cross_axis(s: &str) -> CrossAxis {
     match s { "cross_axis_center" => CrossAxis::Center, "cross_axis_end" => CrossAxis::End, "cross_axis_stretch" => CrossAxis::Stretch, _ => CrossAxis::Start }
 }
 
-fn var_type(scalar: &str) -> VarType {
+pub(crate) fn var_type(scalar: &str) -> VarType {
     match scalar { "Integer" => VarType::Integer, "Double" => VarType::Double, "Boolean" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime, "ImagePath" => VarType::ImagePath, "VideoPath" => VarType::VideoPath, "AudioPath" => VarType::AudioPath, "LatLng" => VarType::LatLng, "JSON" => VarType::Json, "Action" => VarType::Action, "Widget" | "WidgetBuilder" => VarType::ChildWidget, _ => VarType::String }
 }
 
 /// A declared type (`dataType`): its scalar type, the data struct it names, and whether it's a list.
-fn declared_type(t: &Value) -> (VarType, String, bool) {
+pub(crate) fn declared_type(t: &Value) -> (VarType, String, bool) {
     let list = t.get("listType").is_some();
     let scalar = text_of(t, "scalarType").or_else(|| text_of(t, "listType.scalarType")).unwrap_or_default();
     let structure = text_of(t, "subType.dataStructIdentifier.name").or_else(|| text_of(t, "listType.subType.dataStructIdentifier.name")).unwrap_or_default();
@@ -396,6 +399,10 @@ struct Reader<'a> {
     report: Report,
     /// The project's uploaded files downloaded from FlutterFlow's storage, by their path.
     fetched: HashMap<String, String>,
+    /// The action blocks', app events', query caches' and data structs' names by key (ff_import_data).
+    data_keys: crate::ff_import_data::Keys,
+    /// Backend queries read.
+    queries: usize,
 }
 
 /// The project's files (images, animations) beside the archive: the archive doesn't carry them,
@@ -606,6 +613,13 @@ impl Reader<'_> {
         if let Some(file) = self.fetched.get(path) { return file.clone(); }
         let name = path.rsplit('/').next().unwrap_or(path);
         self.assets.get(name).cloned().unwrap_or_else(|| if path.starts_with("projects/") { format!("{FF_ASSET_BUCKET}{path}") } else { path.to_string() })
+    }
+
+    /// A value given to a query (a filter's, a cache key): its `variable` or its `inputValue`.
+    fn passed_value(&mut self, v: &Value, owner: Option<u64>) -> Option<Input> {
+        let v = v.get("value").filter(|x| x.get("variable").is_some() || x.get("inputValue").is_some()).unwrap_or(v);
+        if let Some(var) = v.get("variable") { return self.passed_variable(var, owner, VarType::String); }
+        text_of(v, "inputValue.serializedValue").or_else(|| text_of(v, "serializedValue")).map(|s| Input::literal(VarType::String, s))
     }
 
     /// A value bound to one of the component's parameters stays bound to it (`key` is the
@@ -913,7 +927,9 @@ impl Reader<'_> {
                     if let Some(input) = x.get("variable").and_then(|var| self.passed_variable(var, owner, declared)) { arguments.insert(name, input); }
                     else if let Some(value) = text_of(&x, "inputValue.serializedValue") { arguments.insert(name, Input::literal(declared, value)); }
                 }
-                n.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source, arguments, ..Default::default() });
+                let request = file.get("databaseRequest").cloned().unwrap_or(Value::Null);
+                let cache = crate::ff_import_data::query_cache(&request, &self.data_keys.clone(), &mut |v| self.passed_value(v, owner));
+                n.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source, arguments, cache, ..Default::default() });
                 let (id, placeholder) = (n.id, format!("query@{key}"));
                 for child in n.children.iter_mut() {
                     child.walk_mut(&mut |c| {
@@ -924,6 +940,12 @@ impl Reader<'_> {
                 }
             }
         }
+        // Another backend query (Firestore, Supabase, SQLite, Algolia, a document): ff_import_data.
+        if let Some(request) = file.get("databaseRequest").filter(|d| d.get("apiCall").is_none()) {
+            let keys = self.data_keys.clone();
+            if let Some(query) = crate::ff_import_data::backend_query(request, &keys, &mut |v| self.passed_value(v, owner)) { n.inspector.backend = Some(query); }
+        }
+        if n.inspector.backend.is_some() { self.queries += 1; }
         // Generated children ("generatorVariable"): from an app state list, kept as the list's
         // source; the fields its template shows point at this list.
         if let Some(generator) = file.get("generatorVariable") {
@@ -1520,7 +1542,8 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() } };
+        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
+        data_keys: crate::ff_import_data::keys(&files), queries: 0 };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
     let referenced = referenced_assets(&files);
@@ -1556,6 +1579,12 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 if !project.assets.iter().any(|a| a.rsplit('/').next() == Some(name.as_str())) { project.assets.push(source); }
             }
         }
+    }
+    // The media of the project's code export beside the archive (assets/images, videos…): the ones no widget names too.
+    for file in crate::ff_import_data::code_export_media(archive, project_id.as_deref()) {
+        let (source, name) = (file.to_string_lossy().to_string(), file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+        reader.assets.entry(name.clone()).or_insert_with(|| source.clone());
+        if !project.assets.iter().any(|a| a.rsplit('/').next() == Some(name.as_str())) { project.assets.push(source); }
     }
 
     // The theme's colours, light and dark.
@@ -1751,6 +1780,29 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         if let Some(size) = nav_icon_size.filter(|_| project.show_nav_bar) { project.settings.insert("navbar.icon_size".into(), size.to_string()); }
     }
     project.components = components;
+    // The rest of the archive (ff_import_data): enums, environment values, settings of the root files, action blocks,
+    // app events, folders, storyboard.
+    {
+        let keys = reader.data_keys.clone();
+        let component_ids = reader.components.clone();
+        crate::ff_import_data::enums(&files, &mut project);
+        crate::ff_import_data::environment(&files, &mut project);
+        let asset = |p: &str| reader.asset(p);
+        let mut notes = vec![];
+        crate::ff_import_data::settings(&files, &mut project, &keys, &page_ids, &asset, &mut notes);
+        let (read, left) = crate::ff_import_data::action_blocks(&files, &mut project, &keys, &component_ids, &page_ids,
+            &mut |chain| crate::ff_import_data::inline_chain(chain, &mut |body| reader.action(body)));
+        crate::ff_import_data::app_events(&files, &mut project, &keys);
+        let folders = crate::ff_import_data::folders(&files, &mut project, &page_ids, &component_ids);
+        crate::ff_import_data::storyboard(&files, &mut project, &page_ids, &component_ids);
+        let functions = crate::ff_import_data::custom_functions(&files, &mut project, &keys);
+        let r = &mut reader.report;
+        r.actions += read;
+        r.actions_skipped += left;
+        r.data.push(format!("{} action blocks ({read} actions, {left} left out), {} app events, {} backend queries, {folders} folders, {} media files, {functions} custom functions",
+            project.action_blocks.len(), project.app_events.len(), reader.queries, project.assets.len()));
+        r.data.extend(notes);
+    }
     custom_widgets(&mut project, &files);
     // The project's own pub dependencies, with their versions (custom-code-dependencies.yaml):
     // its custom code was written against them (VocoStar: record ^4.4.4).
@@ -2216,7 +2268,8 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report::default() };
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report::default(),
+            data_keys: Default::default(), queries: 0 };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));
     }

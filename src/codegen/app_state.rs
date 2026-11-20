@@ -172,6 +172,8 @@ pub fn struct_file(names: &Names, dt: &DataType) -> CodeFile {
     }
     // A field by its name, as from a JSON map: a generated list's item (`item['title']`) or a code expression reads the
     // items of an app state list so, whether a custom action filled it with maps or with structs (VocoStar's).
-    t.push_str("      };\n\n  dynamic operator [](String key) => toMap()[key];\n}\n");
+    // FlutterFlow's names for the same (its custom code, VocoStar's functions, reads and writes structs with them).
+    t.push_str(&format!("      }};\n\n  static {class} fromSerializableMap(Map<String, dynamic> data) => fromMap(data);\n\n  Map<String, dynamic> toSerializableMap() => toMap();\n"));
+    t.push_str("\n  dynamic operator [](String key) => toMap()[key];\n}\n");
     CodeFile { path: format!("lib/backend/schema/structs/{}_struct.dart", snake(&dt.name)), text: t }
 }
