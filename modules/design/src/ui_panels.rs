@@ -1,7 +1,7 @@
 //! Left panel (frames, components, layers), right panel (properties, theme, component
 //! parameters and variants) and floating windows (settings, palette, history, comments).
 
-use egui::{pos2, vec2, Align2, Color32, Context, FontId, Id, Key, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, Context, Id, Key, RichText, Sense, Stroke, Ui};
 
 use crate::app::{pal, Action, App, View};
 use crate::icons::{self, Ic};
@@ -691,7 +691,7 @@ impl App {
             ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, Color32::from_rgb(0xD6, 0xD6, 0xDF)), egui::StrokeKind::Inside);
             let name = if f.root.props.fill.is_empty() { "none".to_string() } else { f.root.props.fill.clone() };
             let tc = if self.settings.dark_ui { p.text } else { crate::ui_left::C_TEXT };
-            ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::monospace(11.0), tc);
+            ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, crate::icons::ui_mono(11.0), tc);
             let pct = format!("{:.0}%", f.root.props.opacity.clamp(0.0, 1.0) * 100.0);
             ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, icons::ui_font(10.5, 400), Color32::from_rgb(0xAE, 0xAE, 0xAE));
             let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(16.0, 16.0));
@@ -940,65 +940,50 @@ impl App {
         }
     }
 
+    pub fn settings_ui(&mut self, ui: &mut Ui) {
+        let p = pal(self.settings.dark_ui);
+        ui.label(RichText::new("AI generation").strong());
+        ui.label(RichText::new("Use an Anthropic API key to generate screens, or use the built-in offline templates.").size(12.0).color(p.weak));
+        ui.horizontal(|ui| {
+            ui.label("API key");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.ai_key).password(true).desired_width(240.0));
+        });
+        ui.horizontal(|ui| {
+            ui.label("Model");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.ai_model).hint_text(crate::ai::DEFAULT_MODEL).desired_width(240.0));
+        });
+        ui.separator();
+        ui.label(RichText::new("Free photos (Pixabay)").strong());
+        ui.label(RichText::new("Image layers can fetch stock photos based on their names. Photos are stored in the project folder.").size(12.0).color(p.weak));
+        ui.horizontal(|ui| {
+            ui.label("Pixabay key");
+            ui.add(egui::TextEdit::singleline(&mut self.settings.pixabay_key).password(true).desired_width(240.0));
+        });
+        let status = self.photos.status();
+        let color = if status.starts_with("Refused") {
+            ui.visuals().error_fg_color
+        } else {
+            p.weak
+        };
+        ui.label(RichText::new(status).size(12.0).color(color));
+        ui.hyperlink_to("Get a free key", "https://pixabay.com/api/docs/");
+        if let Some(dir) = &self.project_dir {
+            ui.label(RichText::new(format!("Design folder · {}", dir.display())).size(11.0).color(p.weak));
+        }
+        if ui.button("Save Design preferences").clicked() {
+            self.settings_status = Some(storage::save_settings(&self.settings));
+        }
+        match &self.settings_status {
+            Some(Ok(())) => { ui.label("Design preferences saved."); }
+            Some(Err(error)) => { ui.colored_label(ui.visuals().error_fg_color, error); }
+            None => {}
+        }
+    }
+
     // ============================================================ floating windows
 
     pub fn overlays(&mut self, ctx: &Context) {
         let p = pal(self.settings.dark_ui);
-        // settings
-        if self.show_settings {
-            let mut open = true;
-            let mut save = false;
-            egui::Window::new("Settings").open(&mut open).collapsible(false).resizable(false).default_width(380.0).show(ctx, |ui| {
-                ui.label(RichText::new("AI generation (optional)").strong());
-                ui.label(RichText::new("Without a key, prompts use the built-in offline templates. With an Anthropic API key, prompts are sent to that service to design screens.").size(12.0).color(p.weak));
-                ui.horizontal(|ui| {
-                    ui.label("API key");
-                    ui.add(egui::TextEdit::singleline(&mut self.settings.ai_key).password(true).desired_width(240.0));
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Model");
-                    ui.add(egui::TextEdit::singleline(&mut self.settings.ai_model).hint_text(crate::ai::DEFAULT_MODEL).desired_width(240.0));
-                });
-                ui.separator();
-                ui.label(RichText::new("Free photos (Pixabay)").strong());
-                ui.label(
-                    RichText::new("Image layers get a free photo of what they show. Only those few words are sent to Pixabay; photos are kept on this computer. A free key comes from pixabay.com/api/docs once signed in.")
-                        .size(12.0)
-                        .color(p.weak),
-                );
-                ui.horizontal(|ui| {
-                    ui.label("Pixabay key");
-                    ui.add(egui::TextEdit::singleline(&mut self.settings.pixabay_key).password(true).desired_width(240.0));
-                });
-                // where the key stands, so a refused or missing key is seen at once
-                let st = crate::images::status();
-                let col = if st.starts_with("Refused") { egui::Color32::from_rgb(0xC0, 0x3A, 0x2B) } else if st.starts_with("Working") { egui::Color32::from_rgb(0x1E, 0x8E, 0x3E) } else { p.weak };
-                ui.label(RichText::new(st).size(12.0).color(col));
-                ui.hyperlink_to(RichText::new("Get a free key (pixabay.com/api/docs)").size(12.0), "https://pixabay.com/api/docs/");
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("Interface");
-                    let mut d = self.settings.dark_ui;
-                    ui.selectable_value(&mut d, false, "Light");
-                    ui.selectable_value(&mut d, true, "Dark");
-                    if d != self.settings.dark_ui {
-                        self.want.push(Action::ToggleAppDark);
-                    }
-                });
-                ui.label(RichText::new(format!("Designs are saved in {}", storage::data_dir().display())).size(11.0).color(p.weak));
-                ui.add_space(6.0);
-                if ui.button("Save").clicked() {
-                    save = true;
-                }
-            });
-            if save || !open {
-                if self.screenshot.is_none() {
-                    storage::save_settings(&self.settings);
-                }
-                self.show_settings = false;
-            }
-        }
-
         // command palette
         if self.palette.is_some() {
             self.palette_ui(ctx);
@@ -1010,7 +995,8 @@ impl App {
             let pos = pos2(self.canvas_rect.max.x - 330.0, self.canvas_rect.min.y + 6.0);
             let mut open = true;
             let mut pick: Option<String> = None;
-            egui::Window::new("Prompt history").open(&mut open).fixed_pos(pos).collapsible(false).resizable(false).default_width(300.0).show(ctx, |ui| {
+            egui::Window::new("Prompt history").id(Id::new("design_prompt_history")).frame(egui::Frame::window(&self.ui_style())).open(&mut open).fixed_pos(pos).collapsible(false).resizable(false).default_width(300.0).show(ctx, |ui| {
+                ui.set_style(self.ui_style());
                 if prompts.is_empty() {
                     ui.label(RichText::new("No prompts yet.").color(p.weak));
                 }
@@ -1042,7 +1028,8 @@ impl App {
                     let mut open = true;
                     let mut delete = false;
                     let mut done = false;
-                    egui::Window::new("Comment").id(Id::new(("comment", cid))).open(&mut open).fixed_pos(sp).collapsible(false).resizable(false).default_width(240.0).show(ctx, |ui| {
+                    egui::Window::new("Comment").id(Id::new(("design_comment", cid))).frame(egui::Frame::window(&self.ui_style())).open(&mut open).fixed_pos(sp).collapsible(false).resizable(false).default_width(240.0).show(ctx, |ui| {
+                        ui.set_style(self.ui_style());
                         ui.add(egui::TextEdit::multiline(&mut c.text).hint_text("Add a comment").desired_rows(3).desired_width(220.0));
                         ui.horizontal(|ui| {
                             if ui.button("Done").clicked() {
@@ -1072,7 +1059,7 @@ impl App {
         // inline text edit on the canvas
         if let Some((nid, mut text, r)) = self.inline_edit.clone() {
             let mut done = false;
-            egui::Area::new(Id::new("inline_edit")).fixed_pos(r.min).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Area::new(Id::new("design_inline_edit")).fixed_pos(r.min).order(egui::Order::Foreground).show(ctx, |ui| {
                 let te = egui::TextEdit::multiline(&mut text).desired_width(r.width().max(120.0)).desired_rows(1);
                 let resp = ui.add(te);
                 resp.request_focus();
@@ -1098,9 +1085,7 @@ impl App {
         // toast
         let now = ctx.input(|i| i.time);
         if let Some((msg, until)) = self.toast.clone() {
-            if self.export.is_some() {
-                // hidden while a picture is being taken
-            } else if now > until {
+            if now > until {
                 self.toast = None;
             } else {
                 let pos = if self.view == View::Editor {
@@ -1108,7 +1093,7 @@ impl App {
                 } else {
                     pos2(ctx.content_rect().center().x, ctx.content_rect().max.y - 60.0)
                 };
-                egui::Area::new(Id::new("toast")).pivot(Align2::CENTER_BOTTOM).fixed_pos(pos).order(egui::Order::Tooltip).show(ctx, |ui| {
+                egui::Area::new(Id::new("design_toast")).pivot(Align2::CENTER_BOTTOM).fixed_pos(pos).order(egui::Order::Tooltip).show(ctx, |ui| {
                     egui::Frame::new().fill(p.dark_button).corner_radius(8).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
                         ui.set_max_width(460.0);
                         ui.label(RichText::new(msg).color(p.dark_button_text).size(12.5));
@@ -1129,7 +1114,6 @@ impl App {
             ("Fit All Frames".into(), Action::FitAll),
             ("Fit to Screen".into(), Action::FitSelection),
             ("Toggle Canvas Theme Brightness".into(), Action::ToggleCanvasDark),
-            ("Toggle Theme Brightness (interface)".into(), Action::ToggleAppDark),
             ("Toggle Left Panel".into(), Action::ToggleLeft),
             ("Toggle Right Panel".into(), Action::ToggleRight),
             ("Toggle Comments".into(), Action::ToggleComments),
@@ -1140,7 +1124,8 @@ impl App {
             ("Undo".into(), Action::Undo),
             ("Redo".into(), Action::Redo),
             ("Settings".into(), Action::OpenSettings),
-            ("Go to Home".into(), Action::GoHome),
+            ("Import Design".into(), Action::ImportLegacy),
+            ("Send to Screen".into(), Action::SendToScreen),
         ];
         if let Some(d) = self.design() {
             for f in &d.frames {
@@ -1155,7 +1140,8 @@ impl App {
         let mut chosen: Option<Action> = None;
         let mut close = false;
         let screen = ctx.content_rect();
-        egui::Area::new(Id::new("palette")).pivot(Align2::CENTER_TOP).fixed_pos(pos2(screen.center().x, screen.min.y + 90.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+        egui::Area::new(Id::new("design_palette")).pivot(Align2::CENTER_TOP).fixed_pos(pos2(screen.center().x, screen.min.y + 90.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+            ui.set_style(self.ui_style());
             egui::Frame::new()
                 .fill(p.panel)
                 .stroke(Stroke::new(1.0, p.border))
@@ -1164,7 +1150,7 @@ impl App {
                 .shadow(egui::epaint::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(40) })
                 .show(ui, |ui| {
                     ui.set_width(480.0);
-                    let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text("Search for actions, frames, projects, settings...").desired_width(f32::INFINITY));
+                    let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text("Search for actions, frames, components, settings...").desired_width(f32::INFINITY));
                     r.request_focus();
                     if ui.input(|i| i.key_pressed(Key::Enter)) {
                         chosen = filtered.first().map(|x| x.1.clone());
@@ -1202,7 +1188,7 @@ pub fn row_item(ui: &mut Ui, ic: Ic, label: &str, selected: bool, p: &crate::app
     let tc = if selected { Color32::WHITE } else { p.text };
     let ir = egui::Rect::from_center_size(pos2(rect.min.x + 16.0, rect.center().y), vec2(14.0, 14.0));
     icons::paint(ui.painter(), ir, ic, tc.gamma_multiply(0.8));
-    ui.painter().text(pos2(rect.min.x + 30.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.5), tc);
+    ui.painter().text(pos2(rect.min.x + 30.0, rect.center().y), Align2::LEFT_CENTER, label, crate::icons::ui_font(12.5, 400), tc);
     resp
 }
 
@@ -1229,7 +1215,7 @@ pub fn seg(ui: &mut Ui, sel: &mut usize, labels: &[&str]) -> bool {
             ui.painter().rect_stroke(cell, 6, Stroke::new(1.0, p.field_border), egui::StrokeKind::Inside);
         }
         let c = if i == *sel { p.text } else { p.weak };
-        ui.painter().text(cell.center(), Align2::CENTER_CENTER, *l, FontId::proportional(13.0), c);
+        ui.painter().text(cell.center(), Align2::CENTER_CENTER, *l, crate::icons::ui_font(13.0, 400), c);
         if resp.clicked() && *sel != i {
             *sel = i;
             changed = true;
@@ -1822,7 +1808,7 @@ fn ff_color(ui: &mut Ui, id: &str, value: &mut String, th: &Theme, dark: bool, w
     ui.painter().rect_filled(sw, 4, c);
     ui.painter().rect_stroke(sw, 4, Stroke::new(1.0, Color32::from_rgb(0xD6, 0xD6, 0xDF)), egui::StrokeKind::Inside);
     let name = if value.is_empty() { "Select...".to_string() } else { value.split('/').next().unwrap_or("").to_string() };
-    ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, FontId::monospace(11.0), tc);
+    ui.painter().text(pos2(sw.max.x + 8.0, r.center().y), Align2::LEFT_CENTER, &name, crate::icons::ui_mono(11.0), tc);
     let pct = value.split_once('/').map(|(_, p)| format!("{}%", p)).unwrap_or_else(|| "100%".into());
     ui.painter().text(pos2(r.max.x - 32.0, r.center().y), Align2::RIGHT_CENTER, pct, icons::ui_font(10.5, 400), Color32::from_rgb(0xAE, 0xAE, 0xAE));
     let xr = egui::Rect::from_center_size(pos2(r.max.x - 16.0, r.center().y), vec2(16.0, 16.0));

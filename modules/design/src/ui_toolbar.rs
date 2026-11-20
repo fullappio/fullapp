@@ -3,7 +3,7 @@
 //! toolbar floating top-right over the canvas, the prompt box centred at the bottom and the
 //! minimap in the bottom-right corner.
 
-use egui::{pos2, vec2, Align2, Color32, Context, FontId, Id, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder};
+use egui::{pos2, vec2, Align2, Color32, Context, Id, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder};
 
 use crate::app::{pal, Action, App};
 use crate::icons::{self, Ic};
@@ -16,12 +16,13 @@ impl App {
         // left panel x 0..259 with its border at x 259; right panel border at x 1170 and its
         // background from x 1171 in a 1440 px window (captures shots/original/panels)
         if self.show_left {
-            egui::SidePanel::left("left_panel")
+            egui::SidePanel::left("design_left_panel")
                 .exact_width(260.0)
                 .resizable(false)
                 .show_separator_line(false)
                 .frame(egui::Frame::new().fill(p.panel))
                 .show(ctx, |ui| {
+                    ui.set_style(self.ui_style());
                     let r = ui.max_rect();
                     ui.painter().line_segment([pos2(r.max.x - 0.5, r.min.y), pos2(r.max.x - 0.5, r.max.y)], Stroke::new(1.0, p.border));
                     let mut inner = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(r.min, pos2(r.max.x - 1.0, r.max.y))));
@@ -29,12 +30,13 @@ impl App {
                 });
         }
         if self.show_right {
-            egui::SidePanel::right("right_panel")
+            egui::SidePanel::right("design_right_panel")
                 .exact_width(270.0)
                 .resizable(false)
                 .show_separator_line(false)
                 .frame(egui::Frame::new().fill(p.panel))
                 .show(ctx, |ui| {
+                    ui.set_style(self.ui_style());
                     let r = ui.max_rect();
                     ui.painter().line_segment([pos2(r.min.x + 0.5, r.min.y), pos2(r.min.x + 0.5, r.max.y)], Stroke::new(1.0, p.border));
                     let mut inner = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y), r.max)));
@@ -44,6 +46,7 @@ impl App {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.canvas))
             .show(ctx, |ui| {
+                ui.set_style(self.ui_style());
                 let canvas = ui.max_rect();
                 self.canvas_rect = canvas;
                 let mut cui = ui.new_child(UiBuilder::new().max_rect(canvas));
@@ -56,20 +59,7 @@ impl App {
         self.prompt_bar(ctx, &snap);
         self.minimap(ctx, &snap);
         self.agent_pill(ctx);
-        // developer aid: SD_LUCIDE=1 shows the Lucide icons the interface uses, to compare
-        // them with the original's
-        if self.screenshot.is_some() && std::env::var("SD_LUCIDE").is_ok() {
-            egui::Area::new(egui::Id::new("lucide_sheet")).fixed_pos(pos2(270.0, 60.0)).show(ctx, |ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(880.0, 700.0), Sense::hover());
-                ui.painter().rect_filled(r, 0, Color32::WHITE);
-                for (i, (name, _)) in icons::LUCIDE.iter().enumerate() {
-                    let c = pos2(r.min.x + 30.0 + (i % 8) as f32 * 108.0, r.min.y + 24.0 + (i / 8) as f32 * 56.0);
-                    icons::lucide(ui.painter(), c, 16.0, name, Color32::from_gray(40));
-                    icons::lucide(ui.painter(), c + vec2(30.0, 0.0), 32.0, name, Color32::from_gray(40));
-                    ui.painter().text(c + vec2(-20.0, 22.0), Align2::LEFT_CENTER, *name, icons::ui_font(10.0, 400), Color32::GRAY);
-                }
-            });
-        }
+
     }
 
     fn top_bar(&mut self, ui: &mut Ui, snap: &Design) {
@@ -107,6 +97,10 @@ impl App {
                 self.want.push(Action::ExportPng(true));
                 ui.close();
             }
+            if ui.add_enabled(!self.selected_frames().is_empty(), egui::Button::new("Send to Screen")).clicked() {
+                self.want.push(Action::SendToScreen);
+                ui.close();
+            }
             ui.separator();
             if ui.button("Copy DSL").clicked() {
                 self.want.push(Action::CopyDsl);
@@ -139,7 +133,7 @@ impl App {
             pos2(zr.min.x + 14.0, zr.center().y),
             Align2::LEFT_CENTER,
             format!("{:.0}%", self.zoom * 100.0),
-            FontId::proportional(14.0),
+            crate::icons::ui_font(14.0, 400),
             p.text,
         );
         icons::paint(ui.painter(), Rect::from_center_size(pos2(zr.max.x - 15.0, zr.center().y), vec2(11.0, 11.0)), Ic::ChevronDown, p.faint);
@@ -183,7 +177,7 @@ impl App {
 
     /// Bottom-right overview of every frame with the visible area, as in the original.
     fn minimap(&mut self, ctx: &Context, snap: &Design) {
-        if self.studio.is_some() || snap.frames.is_empty() || self.export.is_some() {
+        if self.studio.is_some() || snap.frames.is_empty() {
             return;
         }
         let p = pal(self.settings.dark_ui);
@@ -192,7 +186,7 @@ impl App {
         let pos = pos2(cr.max.x - 13.0 - size.x, cr.max.y - 15.0 - size.y);
         let Some(bounds) = self.content_bounds() else { return };
         let dark = self.settings.dark_ui;
-        egui::Area::new(Id::new("minimap")).fixed_pos(pos).order(egui::Order::Middle).show(ctx, |ui| {
+        egui::Area::new(Id::new("design_minimap")).fixed_pos(pos).order(egui::Order::Middle).show(ctx, |ui| {
             let (r, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
             ui.painter().rect_filled(r, 10, if dark { p.panel } else { Color32::from_rgb(0xFA, 0xFA, 0xFA) });
             ui.painter().rect_stroke(r, 10, Stroke::new(1.0, p.border), StrokeKind::Inside);

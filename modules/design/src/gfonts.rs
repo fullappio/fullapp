@@ -7,6 +7,7 @@
 //! Until it is there, and when there is no network, text falls back to the bundled Inter.
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use egui::{FontData, FontDefinitions, FontFamily};
@@ -17,17 +18,10 @@ const MAX_PARALLEL: usize = 4;
 
 #[derive(Default)]
 struct Registry {
-    /// families drawn with: family → weights registered with egui
-    ready: HashMap<String, Vec<u16>>,
-    /// registered this frame; usable from the next one (egui switches fonts between frames)
-    activating: HashMap<String, Vec<u16>>,
     pending: HashSet<String>,
     failed: HashSet<String>,
     arrived: Vec<(String, Result<Vec<(u16, Vec<u8>)>, String>)>,
-    /// every font file registered so far, to rebuild the definitions
-    loaded: Vec<(String, u16, Arc<FontData>)>,
-    /// the interface's definitions (setup_fonts), the base every rebuild starts from
-    base: Option<FontDefinitions>,
+    loaded: HashMap<String, Vec<(u16, Arc<FontData>)>>,
     /// families waiting for a free fetch slot
     queue: Vec<String>,
     running: usize,
@@ -38,24 +32,17 @@ fn reg() -> &'static Mutex<Registry> {
     R.get_or_init(|| Mutex::new(Registry::default()))
 }
 
-/// Remember the interface's font definitions (called once by setup_fonts).
-pub fn set_base(defs: &FontDefinitions) {
-    if let Ok(mut r) = reg().lock() {
-        r.base = Some(defs.clone());
-    }
-}
-
 /// Families the app carries itself: Inter is the bundled design font, Geist the interface's.
 fn builtin(family: &str, weight: f32) -> Option<Option<String>> {
     match family.trim() {
         "" | "Inter" => Some(None),
         "Geist" => Some(Some(
             if weight >= 550.0 {
-                "ui-600"
+                "design:ui-600"
             } else if weight >= 450.0 {
-                "ui-500"
+                "design:ui-500"
             } else {
-                "ui-400"
+                "design:ui-400"
             }
             .to_string(),
         )),
@@ -64,36 +51,38 @@ fn builtin(family: &str, weight: f32) -> Option<Option<String>> {
 }
 
 fn key(family: &str, w: u16) -> String {
-    format!("gf:{family}:{w}")
+    format!("design:gf:{family}:{w}")
 }
 
 /// The egui family to draw `family` at `weight` with, when it is ready; otherwise asks for it
 /// (once) and returns None so the caller uses Inter meanwhile.
-pub fn family_for(family: &str, weight: f32) -> Option<String> {
-    if let Some(b) = builtin(family, weight) {
-        return b;
+pub fn family_for(ctx: &egui::Context, family: &str, weight: f32) -> Option<String> {
+    if let Some(builtin) = builtin(family, weight) {
+        return builtin;
     }
-    let Ok(mut r) = reg().lock() else { return None };
-    if let Some(ws) = r.ready.get(family) {
-        let w = ws.iter().copied().min_by_key(|w| ((*w as f32 - weight).abs() * 10.0) as i32)?;
-        return Some(key(family, w));
+    let installed = installed_family(ctx, family, weight);
+    if installed.is_none() {
+        request(family);
     }
-    request_locked(&mut r, family);
-    None
+    installed
 }
 
-/// The egui family to preview `family` with in the font menu (regular weight), when it is on
-/// this computer already; never starts a download.
-pub fn family_for_preview(family: &str) -> Option<String> {
+/// Preview a font present in this context without starting a download.
+pub fn family_for_preview(ctx: &egui::Context, family: &str) -> Option<String> {
     match family {
-        "Inter" => return Some("design-400".into()),
-        "Geist" => return Some("ui-400".into()),
-        _ => {}
+        "Inter" => Some("design:design-400".into()),
+        "Geist" => Some("design:ui-400".into()),
+        _ => installed_family(ctx, family, 400.0),
     }
-    let r = reg().lock().ok()?;
-    let ws = r.ready.get(family)?;
-    let w = ws.iter().copied().min_by_key(|w| (*w as i32 - 400).abs())?;
-    Some(key(family, w))
+}
+
+fn installed_family(ctx: &egui::Context, family: &str, weight: f32) -> Option<String> {
+    ctx.fonts(|fonts| {
+        WEIGHTS.into_iter()
+            .filter(|w| fonts.definitions().families.contains_key(&FontFamily::Name(key(family, *w).into())))
+            .min_by_key(|w| ((*w as f32 - weight).abs() * 10.0) as u32)
+            .map(|w| key(family, w))
+    })
 }
 
 /// Ask for a family without drawing it yet (the theme's fonts when a design opens, the
@@ -111,7 +100,7 @@ fn request_locked(r: &mut Registry, family: &str) {
     if cfg!(test) || family.trim().is_empty() {
         return;
     }
-    if r.ready.contains_key(family) || r.activating.contains_key(family) || r.pending.contains(family) || r.failed.contains(family) {
+    if r.loaded.contains_key(family) || r.pending.contains(family) || r.failed.contains(family) {
         return;
     }
     r.pending.insert(family.to_string());
@@ -134,69 +123,92 @@ fn start_more(r: &mut Registry) {
     }
 }
 
-/// Register what arrived since the last frame (call at the start of each frame).
+/// Extend the live host definitions, preserving the host's families and fallbacks.
 pub fn poll(ctx: &egui::Context) {
     let Ok(mut r) = reg().lock() else { return };
-    let act: Vec<(String, Vec<u16>)> = r.activating.drain().collect();
-    for (f, ws) in act {
-        r.ready.insert(f, ws);
-    }
-    if r.arrived.is_empty() {
-        if !r.pending.is_empty() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        }
-        return;
-    }
-    let arrived: Vec<_> = r.arrived.drain(..).collect();
-    for (family, got) in arrived {
+    let arrived = std::mem::take(&mut r.arrived);
+    for (family, result) in arrived {
         r.pending.remove(&family);
-        match got {
+        match result {
             Ok(files) if !files.is_empty() => {
-                let mut ws = Vec::new();
-                for (w, bytes) in files {
-                    ws.push(w);
-                    r.loaded.push((family.clone(), w, Arc::new(FontData::from_owned(bytes))));
-                }
-                r.activating.insert(family, ws);
+                let files = files.into_iter().map(|(w, bytes)| (w, Arc::new(FontData::from_owned(bytes)))).collect();
+                r.loaded.insert(family, files);
             }
-            _ => {
-                r.failed.insert(family);
+            _ => { r.failed.insert(family); }
+        }
+    }
+    if !r.pending.is_empty() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    let missing = ctx.fonts(|fonts| {
+        r.loaded.iter().any(|(family, files)| {
+            files.iter().any(|(w, _)| !fonts.definitions().font_data.contains_key(&key(family, *w)))
+        })
+    });
+    if missing {
+        let mut defs = ctx.fonts(|fonts| fonts.definitions().clone());
+        register_loaded(&mut defs, &r.loaded);
+        ctx.set_fonts(defs);
+        ctx.request_repaint();
+    }
+}
+
+fn register_loaded(defs: &mut FontDefinitions, fonts: &HashMap<String, Vec<(u16, Arc<FontData>)>>) {
+    for (family, weights) in fonts {
+        for (weight, font) in weights {
+            register_family(defs, family, *weight, font.clone());
+        }
+    }
+}
+
+fn register_family(defs: &mut FontDefinitions, family: &str, weight: u16, font: Arc<FontData>) {
+    let name = key(family, weight);
+    let mut faces = vec![name.clone()];
+    faces.extend(defs.families.get(&FontFamily::Name("design:design-400".into())).into_iter().flatten().cloned());
+    defs.font_data.insert(name.clone(), font);
+    defs.families.insert(FontFamily::Name(name.into()), faces);
+}
+
+/// Populate an isolated export context from cached fonts even if no canvas has been drawn.
+pub fn register_for_export(defs: &mut FontDefinitions, cache: &Path, families: &[&str]) {
+    if let Ok(r) = reg().lock() {
+        register_loaded(defs, &r.loaded);
+    }
+    for family in families {
+        if builtin(family, 400.0).is_some() {
+            continue;
+        }
+        for (weight, bytes) in read_cache(cache, family) {
+            let name = key(family, weight);
+            if !defs.font_data.contains_key(&name) {
+                register_family(defs, family, weight, Arc::new(FontData::from_owned(bytes)));
             }
         }
     }
-    let Some(mut defs) = r.base.clone() else { return };
-    let behind = defs.families.get(&FontFamily::Name("design-400".into())).cloned().unwrap_or_default();
-    for (family, w, data) in &r.loaded {
-        let k = key(family, *w);
-        defs.font_data.insert(k.clone(), data.clone());
-        let mut fam = vec![k.clone()];
-        fam.extend(behind.iter().cloned());
-        defs.families.insert(FontFamily::Name(k.into()), fam);
-    }
-    ctx.set_fonts(defs);
-    ctx.request_repaint();
 }
 
 fn file_slug(family: &str) -> String {
     family.chars().filter(|c| c.is_ascii_alphanumeric()).collect()
 }
 
-/// The family's files: from the fonts folder, else from Google Fonts (then saved there).
+fn read_cache(dir: &Path, family: &str) -> Vec<(u16, Vec<u8>)> {
+    let slug = file_slug(family);
+    let Ok(list) = std::fs::read_to_string(dir.join(format!("{slug}.weights"))) else { return Vec::new() };
+    list.split_whitespace().filter_map(|w| {
+        let w = w.parse::<u16>().ok()?;
+        std::fs::read(dir.join(format!("{slug}-{w}.ttf"))).ok().map(|bytes| (w, bytes))
+    }).collect()
+}
+
+/// The family's files: from the fonts folder, else from Google Fonts.
 fn fetch(family: &str) -> Result<Vec<(u16, Vec<u8>)>, String> {
-    let dir = crate::storage::data_dir().join("fonts");
+    let dir = crate::storage::fonts_dir();
+    let cached = read_cache(&dir, family);
+    if !cached.is_empty() {
+        return Ok(cached);
+    }
     let slug = file_slug(family);
     let marker = dir.join(format!("{slug}.weights"));
-    if let Ok(list) = std::fs::read_to_string(&marker) {
-        let mut out = Vec::new();
-        for w in list.split_whitespace().filter_map(|w| w.parse::<u16>().ok()) {
-            if let Ok(b) = std::fs::read(dir.join(format!("{slug}-{w}.ttf"))) {
-                out.push((w, b));
-            }
-        }
-        if !out.is_empty() {
-            return Ok(out);
-        }
-    }
     let enc = family.replace(' ', "+");
     let all = WEIGHTS.iter().map(|w| w.to_string()).collect::<Vec<_>>().join(";");
     let css = get_text(&format!("https://fonts.googleapis.com/css2?family={enc}:wght@{all}&display=swap"))
@@ -224,10 +236,10 @@ fn fetch(family: &str) -> Result<Vec<(u16, Vec<u8>)>, String> {
     }
     if std::fs::create_dir_all(&dir).is_ok() {
         for (w, b) in &files {
-            let _ = std::fs::write(dir.join(format!("{slug}-{w}.ttf")), b);
+            let _ = fullapp_kit::storage::atomic_write(&dir.join(format!("{slug}-{w}.ttf")), b);
         }
         let list = files.iter().map(|(w, _)| w.to_string()).collect::<Vec<_>>().join(" ");
-        let _ = std::fs::write(&marker, list);
+        let _ = fullapp_kit::storage::atomic_write(&marker, list.as_bytes());
     }
     Ok(files)
 }

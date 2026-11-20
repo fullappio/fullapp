@@ -1,23 +1,14 @@
 [package]
-name = "screen-designer"
+name = "fullapp-design"
 version = "0.1.0"
 edition = "2021"
 
-[[bin]]
-name = "screen-designer"
-path = "src/main.rs"
-
 [dependencies]
-eframe = "0.33.3"
-egui = "0.33.3"
+egui.workspace = true
+fullapp-kit = { path = "../kit" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 ureq = { version = "3", features = ["json"] }
-winit = { version = "0.30.13", default-features = false }
-
-[profile.release]
-opt-level = 2
-
-[profile.dev]
-opt-level = 1
+rfd = "0.16"
+tempfile = "3"

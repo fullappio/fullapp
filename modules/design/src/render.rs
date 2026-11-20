@@ -15,6 +15,7 @@ pub struct Paint<'a> {
     pub zoom: f32,
     pub theme: &'a Theme,
     pub dark: bool,
+    pub photos: &'a crate::images::Photos,
 }
 
 impl<'a> Paint<'a> {
@@ -449,6 +450,16 @@ fn paint_border(p: &Paint, rect: Rect, cr: CornerRadius, width: f32, color: Colo
     }
 }
 
+/// Shared frame layout and paint, after the caller clips its painter to the frame.
+pub fn paint_frame<'a>(paint: &Paint<'_>, root: &'a Node, size: egui::Vec2) -> Vec<Laid<'a>> {
+    let rect = Rect::from_min_size(paint.origin, size * paint.zoom);
+    paint.painter.rect_filled(rect, 0, frame_background(paint.theme, paint.dark));
+    let cx = crate::layout::Cx { painter: paint.painter, theme: paint.theme };
+    let laid = crate::layout::layout(root, size, &cx);
+    paint_nodes(paint, &laid);
+    laid
+}
+
 pub fn paint_nodes(p: &Paint, laid: &[Laid]) {
     for l in laid {
         paint_node(p, l.node, l.rect);
@@ -501,7 +512,7 @@ fn paint_text(p: &Paint, n: &Node, rect: Rect, text: &str, color: Color32, align
         );
         return;
     }
-    let mut job = text_job(text, size * z, lh, color, rect.width() + 1.5 * z, align, weight, crate::layout::text_family(n, p.theme));
+    let mut job = text_job(p.painter.ctx(), text, size * z, lh, color, rect.width() + 1.5 * z, align, weight, crate::layout::text_family(n, p.theme));
     if n.props.max_lines > 0 {
         job.wrap.max_rows = n.props.max_lines as usize;
         if n.props.overflow == "clip" {
@@ -596,7 +607,7 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
                 // Material names are drawn with the matching Lucide icon (the bundled icon
                 // font); others with the nearest symbol
                 if let Some(ch) = material_lucide(&pr.icon) {
-                    p.painter.text(rect.center(), egui::Align2::CENTER_CENTER, ch, FontId::new(rect.height().min(rect.width()) * 0.84, egui::FontFamily::Name("lucide".into())), c);
+                    p.painter.text(rect.center(), egui::Align2::CENTER_CENTER, ch, FontId::new(rect.height().min(rect.width()) * 0.84, egui::FontFamily::Name("design:lucide".into())), c);
                 } else {
                     p.painter.text(rect.center(), egui::Align2::CENTER_CENTER, icon_glyph(&pr.icon), FontId::proportional(s), c);
                 }
@@ -616,12 +627,12 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
                     &pr.text,
-                    crate::layout::design_font(rad * 0.62, 500.0, &p.theme.font_primary),
+                    crate::layout::design_font(p.painter.ctx(), rad * 0.62, 500.0, &p.theme.font_primary),
                     tc,
                 );
             }
         }
-        Kind::Image => paint_image_placeholder(p, n, rect, cr, op),
+        Kind::Image => paint_image_placeholder(p, n, rect, design_rect.size(), cr, op),
         Kind::TextField => {
             let f = fill.unwrap_or(Color32::from_gray(240));
             p.painter.rect_filled(rect, cr, f);
@@ -636,7 +647,7 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
                 label = format!("{}  {}", g, label);
             } else if let Some(ch) = material_lucide(&pr.icon) {
                 let sz = (rect.height() * 0.42).max(1.0);
-                p.painter.text(pos2(rect.min.x + 10.0 * z + sz / 2.0, rect.center().y), egui::Align2::CENTER_CENTER, ch, FontId::new(sz, egui::FontFamily::Name("lucide".into())), p.text_color(n, "hint"));
+                p.painter.text(pos2(rect.min.x + 10.0 * z + sz / 2.0, rect.center().y), egui::Align2::CENTER_CENTER, ch, FontId::new(sz, egui::FontFamily::Name("design:lucide".into())), p.text_color(n, "hint"));
                 label = format!("      {}", label);
             }
             paint_text(p, n, inner, &label, c, TextAlign::Left, true);
@@ -708,11 +719,10 @@ pub fn paint_node(p: &Paint, n: &Node, design_rect: Rect) {
     }
 }
 
-fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, cr: CornerRadius, op: f32) {
+fn paint_image_placeholder(p: &Paint, n: &Node, rect: Rect, design_size: egui::Vec2, cr: CornerRadius, op: f32) {
     // a free photo for what the layer shows, once it is on this computer (images.rs)
     if rect.width() >= 8.0 && rect.height() >= 8.0 {
-        let design_size = rect.size() / p.zoom.max(0.01);
-        if let Some((tex, px)) = crate::images::texture_for(p.painter.ctx(), &n.name, design_size) {
+        if let Some((tex, px)) = p.photos.texture_for(p.painter.ctx(), &n.name, design_size) {
             let uv = crate::images::cover_uv(px, rect.size());
             p.painter.add(egui::epaint::RectShape::filled(rect, cr, Color32::WHITE.gamma_multiply(op)).with_texture(tex, uv));
             return;
@@ -824,7 +834,7 @@ fn paint_line_chart(p: &Paint, n: &Node, rect: Rect) {
                 pos2(x, rect.max.y - label_h / 2.0),
                 egui::Align2::CENTER_CENTER,
                 *l,
-                crate::layout::design_font(10.0 * z, 400.0, &p.theme.font_primary),
+                crate::layout::design_font(p.painter.ctx(), 10.0 * z, 400.0, &p.theme.font_primary),
                 p.col("secondary_text", Color32::GRAY),
             );
         }

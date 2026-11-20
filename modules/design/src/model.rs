@@ -13,10 +13,7 @@ pub fn new_id() -> u64 {
 
 /// Make sure freshly created ids never collide with loaded ones.
 pub fn bump_ids_past(max: u64) {
-    let cur = NEXT_ID.load(Ordering::Relaxed);
-    if max >= cur {
-        NEXT_ID.store(max + 1, Ordering::Relaxed);
-    }
+    NEXT_ID.fetch_max(max.saturating_add(1), Ordering::Relaxed);
 }
 
 // ---------------------------------------------------------------- sizing

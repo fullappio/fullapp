@@ -9,8 +9,10 @@
 //! placeholder stays.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use fullapp_kit::storage::atomic_write;
 
 use egui::{pos2, ColorImage, Rect, TextureHandle, TextureId, Vec2};
 
@@ -21,12 +23,14 @@ const SEARCH_TTL_SECS: u64 = 24 * 3600;
 
 #[derive(Default)]
 struct Registry {
+    dir: Option<PathBuf>,
     key: String,
+    shown: bool,
     ready: HashMap<String, (TextureHandle, [usize; 2])>,
     arrived: Vec<(String, Result<ColorImage, String>)>,
     pending: HashSet<String>,
     failed: HashSet<String>,
-    queue: Vec<(String, String, &'static str, bool)>,
+    queue: Vec<(String, String, &'static str)>,
     running: usize,
     /// a message to show once (the key was refused)
     notice: Option<String>,
@@ -35,43 +39,182 @@ struct Registry {
     key_ok: Option<bool>,
 }
 
-fn reg() -> &'static Mutex<Registry> {
-    static R: OnceLock<Mutex<Registry>> = OnceLock::new();
-    R.get_or_init(|| Mutex::new(Registry::default()))
+#[derive(Clone, Default)]
+pub struct Photos {
+    inner: Arc<Mutex<Registry>>,
+    _demo_dir: Option<Arc<tempfile::TempDir>>,
 }
 
-static SHOWN: AtomicBool = AtomicBool::new(false);
+impl Photos {
+    pub fn new(dir: Option<PathBuf>) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(Registry { dir, ..Default::default() })),
+            _demo_dir: None,
+        }
+    }
 
-/// The person's key, from the settings, every frame. A new key retries what failed and is
-/// checked once with one small search, so the Settings window can say whether it works.
-pub fn set_key(key: &str) {
-    if let Ok(mut r) = reg().lock() {
-        let k = key.trim();
-        if r.key != k {
-            r.key = k.to_string();
-            r.failed.clear();
-            r.refused = false;
-            r.key_ok = None;
-            if !k.is_empty() && !cfg!(test) {
-                let k = k.to_string();
-                std::thread::spawn(move || {
-                    let ok = check_key(&k);
-                    if let Ok(mut r) = reg().lock() {
-                        if r.key == k {
-                            if let Some(ok) = ok {
-                                r.key_ok = Some(ok);
-                                if !ok {
-                                    if !r.refused {
-                                        r.notice = Some("Pixabay refused the key in Settings: photos stay as placeholders".into());
-                                    }
-                                    r.refused = true;
-                                }
-                            }
+    pub fn in_demo(dir: Arc<tempfile::TempDir>) -> Self {
+        let mut photos = Self::new(Some(dir.path().to_owned()));
+        photos._demo_dir = Some(dir);
+        photos
+    }
+
+    /// A fresh texture registry for the offscreen egui context. It reads the same
+    /// project images but never launches a network request.
+    pub fn for_export(dir: Option<&Path>) -> Self {
+        Self::new(dir.map(Path::to_owned))
+    }
+
+    /// A new key retries failed lookups and is checked once for Settings.
+    pub fn set_key(&self, key: &str) {
+        let Ok(mut r) = self.inner.lock() else { return };
+        let key = key.trim();
+        if r.key == key {
+            return;
+        }
+        r.key = key.to_owned();
+        let queued = std::mem::take(&mut r.queue);
+        for (key, _, _) in queued {
+            r.pending.remove(&key);
+        }
+        r.failed.clear();
+        r.refused = false;
+        r.key_ok = None;
+        if !key.is_empty() && !cfg!(test) {
+            let key = key.to_owned();
+            let photos = self.clone();
+            std::thread::spawn(move || {
+                if let Ok(mut r) = photos.inner.lock() {
+                    // Drop the lock before the request.
+                    if r.key != key {
+                        return;
+                    }
+                    drop(r);
+                    let ok = check_key(&key);
+                    r = match photos.inner.lock() {
+                        Ok(registry) => registry,
+                        Err(_) => return,
+                    };
+                    if r.key == key {
+                        r.key_ok = ok;
+                        if ok == Some(false) {
+                            r.refuse_key();
                         }
                     }
-                });
+                }
+            });
+        }
+    }
+
+    pub fn status(&self) -> &'static str {
+        let Ok(r) = self.inner.lock() else { return "" };
+        if r.key.is_empty() {
+            "Set a key to fetch new photos for Image layers."
+        } else if r.refused || r.key_ok == Some(false) {
+            "Refused by Pixabay: check the key (it is case-sensitive and must be complete)."
+        } else if r.key_ok == Some(true) {
+            "Working: Pixabay accepted the key; Image layers get photos."
+        } else {
+            "Checking the key with Pixabay…"
+        }
+    }
+
+    pub fn take_notice(&self) -> Option<String> {
+        self.inner.lock().ok().and_then(|mut r| r.notice.take())
+    }
+
+    pub fn take_shown(&self) -> bool {
+        self.inner.lock().map(|mut r| std::mem::take(&mut r.shown)).unwrap_or(false)
+    }
+
+    pub fn poll(&self, ctx: &egui::Context) {
+        let Ok(mut r) = self.inner.lock() else { return };
+        let arrived = std::mem::take(&mut r.arrived);
+        for (key, res) in arrived {
+            r.pending.remove(&key);
+            match res {
+                Ok(img) => { r.load_texture(ctx, key, img); }
+                Err(error) => {
+                    if error == "Pixabay refused the key" {
+                        r.refuse_key();
+                    }
+                    r.failed.insert(key);
+                }
             }
         }
+    }
+
+    pub fn texture_for(&self, ctx: &egui::Context, name: &str, size: Vec2) -> Option<(TextureId, [usize; 2])> {
+        let query = query_of(name)?;
+        let orient = orientation_of(size);
+        let key = format!("{orient}:{query}");
+        let mut r = self.inner.lock().ok()?;
+        if let Some((tex, px)) = r.ready.get(&key) {
+            let result = (tex.id(), *px);
+            r.shown = true;
+            return Some(result);
+        }
+
+        if r.pending.contains(&key) || r.failed.contains(&key) {
+            return None;
+        }
+        let dir = r.dir.clone()?;
+        let file = project_image(&dir, &key);
+        if let Ok(img) = std::fs::read(&file).map_err(|e| e.to_string()).and_then(|bytes| decode(&bytes)) {
+            r.shown = true;
+            return Some(r.load_texture(ctx, key, img));
+        }
+        if r.key.is_empty() || r.refused || cfg!(test) {
+            r.failed.insert(key);
+            return None;
+        }
+        r.pending.insert(key.clone());
+        r.queue.push((key, query, orient));
+        self.start_more(&mut r, ctx);
+        None
+    }
+
+    fn start_more(&self, r: &mut Registry, ctx: &egui::Context) {
+        while r.running < MAX_PARALLEL && !r.queue.is_empty() {
+            let Some(dir) = r.dir.clone() else { return };
+            let (key, q, orient) = r.queue.remove(0);
+            let api_key = r.key.clone();
+            r.running += 1;
+            let ctx = ctx.clone();
+            let photos = self.clone();
+            std::thread::spawn(move || {
+                let result = fetch(&dir, &api_key, &q, orient, &key);
+                if let Ok(mut r) = photos.inner.lock() {
+                    // A response from an old key cannot invalidate the current key.
+                    if r.key != api_key && result.is_err() {
+                        r.pending.remove(&key);
+                    } else {
+                        r.arrived.push((key, result));
+                    }
+                    r.running -= 1;
+                    photos.start_more(&mut r, &ctx);
+                }
+                ctx.request_repaint();
+            });
+        }
+    }
+}
+
+impl Registry {
+    fn refuse_key(&mut self) {
+        if !self.refused {
+            self.notice = Some("Pixabay refused the key in Settings: photos stay as placeholders".into());
+            self.refused = true;
+        }
+    }
+
+    fn load_texture(&mut self, ctx: &egui::Context, key: String, img: ColorImage) -> (TextureId, [usize; 2]) {
+        let size = img.size;
+        let texture = ctx.load_texture(format!("design:pixabay:{key}"), img, egui::TextureOptions::LINEAR);
+        let id = texture.id();
+        self.ready.insert(key, (texture, size));
+        self.shown = true;
+        (id, size)
     }
 }
 
@@ -88,30 +231,6 @@ fn check_key(key: &str) -> Option<bool> {
     } else {
         None
     }
-}
-
-/// Where the key stands, for the Settings window.
-pub fn status() -> &'static str {
-    let Ok(r) = reg().lock() else { return "" };
-    if r.key.is_empty() {
-        "Not set: Image layers keep the grey placeholder."
-    } else if r.refused || r.key_ok == Some(false) {
-        "Refused by Pixabay: check the key (it is case-sensitive and must be complete)."
-    } else if r.key_ok == Some(true) {
-        "Working: Pixabay accepted the key; Image layers get photos."
-    } else {
-        "Checking the key with Pixabay…"
-    }
-}
-
-/// A message to show once (a refused key), if any.
-pub fn take_notice() -> Option<String> {
-    reg().lock().ok().and_then(|mut r| r.notice.take())
-}
-
-/// Whether a Pixabay photo was drawn since the last call (for the "Photos: Pixabay" line).
-pub fn take_shown() -> bool {
-    SHOWN.swap(false, Ordering::Relaxed)
 }
 
 /// What an Image layer shows, as search words: its name without words such as "image" or
@@ -170,74 +289,6 @@ pub fn cover_uv(image: [usize; 2], target: Vec2) -> Rect {
     }
 }
 
-/// The photo for an Image layer when it is here (a texture and its pixel size); otherwise it
-/// is asked for (once) and None is returned so the placeholder is drawn meanwhile.
-pub fn texture_for(ctx: &egui::Context, name: &str, size: Vec2) -> Option<(TextureId, [usize; 2])> {
-    if cfg!(test) {
-        return None;
-    }
-    let q = query_of(name)?;
-    let orient = orientation_of(size);
-    let key = format!("{orient}:{q}");
-    let Ok(mut r) = reg().lock() else { return None };
-    if r.key.is_empty() {
-        return None;
-    }
-    // photos that finished downloading become textures here, on the UI thread
-    if !r.arrived.is_empty() {
-        let arrived: Vec<_> = r.arrived.drain(..).collect();
-        for (k, res) in arrived {
-            r.pending.remove(&k);
-            match res {
-                Ok(img) => {
-                    let px = img.size;
-                    let tex = ctx.load_texture(format!("pixabay:{k}"), img, egui::TextureOptions::LINEAR);
-                    r.ready.insert(k, (tex, px));
-                }
-                Err(e) => {
-                    if e.contains("key") {
-                        if !r.refused {
-                            r.notice = Some("Pixabay refused the key in Settings: photos stay as placeholders".into());
-                        }
-                        r.refused = true;
-                    }
-                    r.failed.insert(k);
-                }
-            }
-        }
-        ctx.request_repaint();
-    }
-    if let Some((tex, px)) = r.ready.get(&key) {
-        SHOWN.store(true, Ordering::Relaxed);
-        return Some((tex.id(), *px));
-    }
-    if !r.pending.contains(&key) && !r.failed.contains(&key) {
-        r.pending.insert(key.clone());
-        let allow_api = !r.refused;
-        r.queue.push((key, q, orient, allow_api));
-        start_more(&mut r, ctx.clone());
-    }
-    None
-}
-
-fn start_more(r: &mut Registry, ctx: egui::Context) {
-    while r.running < MAX_PARALLEL && !r.queue.is_empty() {
-        let (key, q, orient, allow_api) = r.queue.remove(0);
-        let api_key = r.key.clone();
-        r.running += 1;
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let got = fetch(&api_key, &q, orient, allow_api);
-            if let Ok(mut r) = reg().lock() {
-                r.arrived.push((key, got));
-                r.running -= 1;
-                start_more(&mut r, ctx.clone());
-            }
-            ctx.request_repaint();
-        });
-    }
-}
-
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -256,10 +307,8 @@ fn agent() -> ureq::Agent {
 }
 
 /// Search (or reuse a search under 24 h old), keep the chosen photo in the data folder, decode it.
-/// With `allow_api` false (a refused key) only photos already on this computer are used.
-fn fetch(api_key: &str, q: &str, orient: &str, allow_api: bool) -> Result<ColorImage, String> {
-    let dir = crate::storage::data_dir().join("images");
-    let _ = std::fs::create_dir_all(&dir);
+fn fetch(project: &Path, api_key: &str, q: &str, orient: &str, key: &str) -> Result<ColorImage, String> {
+    let dir = project.join("images").join("pixabay");
     let search_file = dir.join(format!("search-{}.json", slug(&format!("{orient}:{q}"))));
     let cached: Option<serde_json::Value> = std::fs::read_to_string(&search_file)
         .ok()
@@ -267,7 +316,6 @@ fn fetch(api_key: &str, q: &str, orient: &str, allow_api: bool) -> Result<ColorI
         .filter(|v| now_secs().saturating_sub(v["t"].as_u64().unwrap_or(0)) < SEARCH_TTL_SECS);
     let hits = match cached {
         Some(v) => v["hits"].clone(),
-        None if !allow_api => return Err("no photo on this computer and the Pixabay key was refused".into()),
         None => {
             let url = format!(
                 "https://pixabay.com/api/?key={}&q={}&image_type=photo&orientation={}&safesearch=true&per_page=10&lang={}",
@@ -291,25 +339,25 @@ fn fetch(api_key: &str, q: &str, orient: &str, allow_api: bool) -> Result<ColorI
                 .as_array()
                 .map(|a| a.iter().map(|h| serde_json::json!({"id": h["id"], "webformatURL": h["webformatURL"]})).collect())
                 .unwrap_or_default();
-            let _ = std::fs::write(&search_file, serde_json::json!({"t": now_secs(), "hits": hits}).to_string());
+            let _ = atomic_write(&search_file, serde_json::json!({"t": now_secs(), "hits": hits}).to_string().as_bytes());
             serde_json::Value::Array(hits)
         }
     };
     let first = hits.as_array().and_then(|a| a.first()).ok_or_else(|| format!("no photo for \"{q}\""))?;
-    let id = first["id"].as_u64().unwrap_or(0);
     let url = first["webformatURL"].as_str().ok_or("no photo address")?;
-    let ext = if url.to_lowercase().ends_with(".png") { "png" } else { "jpg" };
-    let file = dir.join(format!("px-{id}.{ext}"));
-    let bytes = match std::fs::read(&file) {
-        Ok(b) => b,
-        Err(_) => {
-            let mut resp = agent().get(url).call().map_err(|e| format!("Pixabay photo: {e}"))?;
-            let b = resp.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec().map_err(|e| format!("Pixabay photo: {e}"))?;
-            let _ = std::fs::write(&file, &b);
-            b
-        }
-    };
-    let img = image::load_from_memory(&bytes).map_err(|e| format!("photo unreadable: {e}"))?.to_rgba8();
+    let mut response = agent().get(url).call().map_err(|e| format!("Pixabay photo: {e}"))?;
+    let bytes = response.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec().map_err(|e| format!("Pixabay photo: {e}"))?;
+    let img = decode(&bytes)?;
+    atomic_write(&project_image(project, key), &bytes).map_err(|e| format!("Could not save photo: {e}"))?;
+    Ok(img)
+}
+
+pub(crate) fn project_image(project: &Path, key: &str) -> PathBuf {
+    project.join("images").join("pixabay").join(format!("{}.img", slug(key)))
+}
+
+fn decode(bytes: &[u8]) -> Result<ColorImage, String> {
+    let img = image::load_from_memory(bytes).map_err(|e| format!("photo unreadable: {e}"))?.to_rgba8();
     let (w, h) = img.dimensions();
     Ok(ColorImage::from_rgba_unmultiplied([w as usize, h as usize], img.as_raw()))
 }

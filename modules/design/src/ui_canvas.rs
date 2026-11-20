@@ -1,7 +1,7 @@
 //! Editor layout, top bar, canvas (frames and component studio) and the prompt box.
 
 use egui::{
-    pos2, vec2, Align2, Color32, Context, CornerRadius, FontId, Id, Key, KeyboardShortcut, Modifiers, Painter,
+    pos2, vec2, Align2, Color32, Context, CornerRadius, Id, Key, KeyboardShortcut, Modifiers, Painter,
     PointerButton, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui,
 };
 
@@ -28,7 +28,7 @@ impl App {
     pub fn canvas(&mut self, ui: &mut Ui, snap: &Design) {
         let p = pal(self.settings.dark_ui);
         let rect = ui.max_rect();
-        let resp = ui.interact(rect, Id::new("canvas_area"), Sense::click_and_drag());
+        let resp = ui.interact(rect, Id::new("design_canvas_area"), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
         // plain background (#F4F4F4 in the capture of the original, no grid)
 
@@ -62,7 +62,7 @@ impl App {
             self.frames_canvas(&painter, rect, snap)
         };
         // Pixabay asks for a mention wherever its photos appear
-        if crate::images::take_shown() {
+        if self.photos.take_shown() {
             painter.text(rect.left_bottom() + egui::vec2(14.0, -12.0), Align2::LEFT_BOTTOM, "Photos: Pixabay", icons::ui_font(10.5, 400), p.faint);
         }
 
@@ -70,7 +70,7 @@ impl App {
         let hover = resp.hover_pos().and_then(|pp| hit_test(&hits, pp, self.zoom));
         self.hover_node = hover.and_then(|h| h.1);
         if let Some((_, Some(nid), _)) = hover {
-            if Some(nid) != self.sel_node && !self.comment_mode && self.export.is_none() {
+            if Some(nid) != self.sel_node && !self.comment_mode {
                 if let Some(r) = node_screen_rect(&hits, nid, self.zoom) {
                     painter.rect_stroke(r, 0, Stroke::new(1.0, p.select.gamma_multiply(0.6)), StrokeKind::Outside);
                 }
@@ -301,10 +301,8 @@ impl App {
             }
         }
 
-        // selection outline (hidden while exporting pictures)
-        let exporting = self.export.is_some();
-        if exporting {
-        } else if let Some(sel) = self.sel_node {
+        // selection outline
+        if let Some(sel) = self.sel_node {
             if let Some(r) = node_screen_rect(&hits, sel, self.zoom) {
                 // the original outlines a component instance in pink, other layers in blue
                 let is_instance = self.current_root().and_then(|x| x.find(sel)).map(|n| n.kind == Kind::Instance).unwrap_or(false);
@@ -313,7 +311,7 @@ impl App {
             }
         }
         // the selected frame keeps its blue outline (capture: 2 px #2B6DF9)
-        if !exporting && self.studio.is_none() {
+        if self.studio.is_none() {
             for fid in self.extra_frames.clone() {
                 if let Some(h) = hits.iter().find(|h| h.frame == fid) {
                     painter.rect_stroke(h.frame_rect, 0, Stroke::new(2.0, p.select), StrokeKind::Outside);
@@ -343,13 +341,13 @@ impl App {
         }
 
         // comment pins
-        if self.studio.is_none() && self.export.is_none() {
+        if self.studio.is_none() {
             for (i, c) in snap.comments.iter().enumerate() {
                 let sp = rect.min + self.pan + vec2(c.x, c.y) * self.zoom;
                 let center = sp + vec2(0.0, -14.0);
                 painter.circle_filled(center, 12.0, p.accent);
                 painter.circle_stroke(center, 12.0, Stroke::new(2.0, Color32::WHITE));
-                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), FontId::proportional(11.0), Color32::WHITE);
+                painter.text(center, Align2::CENTER_CENTER, format!("{}", i + 1), crate::icons::ui_font(11.0, 400), Color32::WHITE);
             }
         }
         if self.comment_mode {
@@ -376,7 +374,7 @@ impl App {
                 rect.center(),
                 Align2::CENTER_CENTER,
                 "Describe a screen below, or add a blank frame from the Frames list.",
-                FontId::proportional(14.0),
+                crate::icons::ui_font(14.0, 400),
                 p.weak,
             );
         }
@@ -454,7 +452,6 @@ impl App {
         let z = self.zoom;
         let mut hits = Vec::new();
         self.title_buttons.clear();
-        let cx = Cx { painter, theme: &snap.theme };
         let now = painter.ctx().input(|i| i.time);
         let busy = self.busy_frames();
         let mut animating = false;
@@ -463,7 +460,7 @@ impl App {
             let fr = Rect::from_min_size(origin, vec2(f.w, f.h) * z);
             // frame title: 13 px above the frame, blue when selected, with the export and
             // regenerate icons at the right of the selected frame (capture of the original)
-            let title_font = FontId::proportional(13.0);
+            let title_font = crate::icons::ui_font(13.0, 400);
             let selected = self.sel_frame == Some(f.id);
             // selected, also selected (selection rectangle) or under the pointer: blue title
             // with the picture / regenerate icons (original's hover and selection look)
@@ -500,10 +497,9 @@ impl App {
             }
             let clip_r = fr.intersect(rect);
             let clip = painter.with_clip_rect(clip_r);
-            clip.rect_filled(fr, 0, frame_background(&snap.theme, snap.dark));
             let expanded = layout::expand(&f.root, &snap.components);
-            let laid = layout::layout(&expanded, vec2(f.w, f.h), &cx);
-            paint_nodes(&Paint { painter: &clip, origin, zoom: z, theme: &snap.theme, dark: snap.dark }, &laid);
+            let paint = Paint { painter: &clip, origin, zoom: z, theme: &snap.theme, dark: snap.dark, photos: &self.photos };
+            let laid = crate::render::paint_frame(&paint, &expanded, vec2(f.w, f.h));
             // a frame (or one of its layers) the agent is changing
             for (bf, bn, running) in busy.iter().filter(|b| b.0 == f.id) {
                 let area = match bn {
@@ -556,7 +552,7 @@ impl App {
 
         for (axis, gname, opts) in groups {
             // group label chip
-            let lg = painter.layout_no_wrap(gname.clone(), FontId::proportional(11.0 * z.max(0.6)), p.text);
+            let lg = painter.layout_no_wrap(gname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), p.text);
             let lpos = to_screen(0.0, y);
             let lr = Rect::from_min_size(lpos, lg.size() + vec2(12.0, 6.0));
             painter.rect_filled(lr, 3, if self.settings.dark_ui { Color32::from_gray(50) } else { Color32::from_gray(222) });
@@ -580,7 +576,7 @@ impl App {
                 };
                 let lpos = to_screen(x, y + 10.0);
                 let lc = if editing { p.accent } else { p.weak };
-                let lgal = painter.layout_no_wrap(oname.clone(), FontId::proportional(11.0 * z.max(0.6)), lc);
+                let lgal = painter.layout_no_wrap(oname.clone(), crate::icons::ui_font(11.0 * z.max(0.6), 400), lc);
                 let lw = lgal.size().x;
                 if editing {
                     painter.rect_filled(Rect::from_min_size(lpos - vec2(4.0, 2.0), lgal.size() + vec2(8.0, 4.0)), 3, p.accent.gamma_multiply(0.12));
@@ -588,7 +584,7 @@ impl App {
                 painter.galley(lpos, lgal, lc);
                 if is_default && axis.is_some() {
                     let bpos = lpos + vec2(lw + 8.0, -1.0);
-                    let bg = painter.layout_no_wrap("default".into(), FontId::proportional(10.0 * z.max(0.6)), Color32::WHITE);
+                    let bg = painter.layout_no_wrap("default".into(), crate::icons::ui_font(10.0 * z.max(0.6), 400), Color32::WHITE);
                     let br = Rect::from_min_size(bpos, bg.size() + vec2(8.0, 3.0));
                     painter.rect_filled(br, 3, Color32::from_gray(70));
                     painter.galley(br.min + vec2(4.0, 1.5), bg, Color32::WHITE);
@@ -600,7 +596,7 @@ impl App {
                     painter.rect_stroke(card_s, CornerRadius::same((10.0 * z).min(255.0) as u8), Stroke::new(1.0, p.border), StrokeKind::Inside);
                 }
                 let origin = to_screen(card.min.x + card_pad, card.min.y + card_pad);
-                paint_nodes(&Paint { painter, origin, zoom: z, theme: &snap.theme, dark: snap.dark }, &laid);
+                paint_nodes(&Paint { painter, origin, zoom: z, theme: &snap.theme, dark: snap.dark, photos: &self.photos }, &laid);
                 let nodes: Vec<(u64, u64, egui::Rect)> = laid.iter().map(|l| (l.pick, l.node.id, l.rect)).collect();
                 if editing {
                     for n in &nodes {
@@ -631,7 +627,7 @@ impl App {
             let hovered = painter.ctx().pointer_hover_pos().map(|pp| r.contains(pp)).unwrap_or(false);
             let fill = if hovered { p.border } else { p.hover };
             painter.rect_filled(r, CornerRadius::same((8.0 * z).min(255.0) as u8), fill);
-            painter.text(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(12.0 * z.max(0.7)), p.weak);
+            painter.text(r.center(), Align2::CENTER_CENTER, *label, crate::icons::ui_font(12.0 * z.max(0.7), 400), p.weak);
             let clicked = painter.ctx().input(|inp| inp.pointer.primary_clicked()) && hovered && rect.contains(r.center());
             if clicked {
                 let n = comp.axes.len() + 1;
@@ -739,9 +735,6 @@ impl App {
     /// Prompt box as captured from the original: 578 × 92 px, centred 24 px above the bottom,
     /// "+" button, phone / desktop toggle, context chips, microphone and send button.
     pub fn prompt_bar(&mut self, ctx: &Context, snap: &Design) {
-        if self.export.is_some() {
-            return; // keep exported pictures clean
-        }
         let p = pal(self.settings.dark_ui);
         let cr = self.canvas_rect;
         let w = (cr.width() - 48.0).clamp(300.0, 578.0);
@@ -768,10 +761,12 @@ impl App {
         };
         let mut submit = false;
         let dark = self.settings.dark_ui;
-        egui::Area::new(Id::new("prompt_bar"))
+        let style = self.ui_style();
+        egui::Area::new(Id::new("design_prompt_bar"))
             .fixed_pos(pos)
             .order(egui::Order::Middle)
             .show(ctx, |ui| {
+                ui.set_style(style);
                 egui::Frame::new()
                     .fill(if dark { p.panel } else { Color32::from_rgba_unmultiplied(0xF4, 0xF4, 0xF4, 240) })
                     .stroke(Stroke::new(1.0, Color32::from_rgb(0xDB, 0xDC, 0xDC)))
@@ -781,7 +776,7 @@ impl App {
                         ui.set_width(w - 26.0);
                         let te = egui::TextEdit::multiline(&mut self.prompt)
                             .hint_text(RichText::new(hint).size(15.0).color(Color32::from_rgb(0x8E, 0x8E, 0x93)))
-                            .font(FontId::proportional(15.0))
+                            .font(crate::icons::ui_font(15.0, 400))
                             .desired_rows(1)
                             .frame(false)
                             .desired_width(f32::INFINITY)
@@ -799,6 +794,10 @@ impl App {
                                     self.want.push(Action::NewBlankFrame);
                                     ui.close();
                                 }
+                                if ui.button("Generate an app…").clicked() {
+                                    self.show_generation = true;
+                                    ui.close();
+                                }
                                 if ui.button("Browse recent edit prompts").clicked() {
                                     self.history_open = true;
                                     ui.close();
@@ -809,7 +808,7 @@ impl App {
                             ui.painter().rect_filled(tr, 8, Color32::from_rgb(0xE8, 0xE8, 0xE8));
                             for (i, glyph) in ["smartphone", "monitor"].iter().enumerate() {
                                 let cell = Rect::from_min_size(pos2(tr.min.x + 2.0 + i as f32 * 31.0, tr.min.y + 2.0), vec2(31.0, 28.0));
-                                let on = (i == 1) == self.home_desktop;
+                                let on = (i == 1) == self.generation_desktop;
                                 let resp = ui.interact(cell, Id::new(("devtoggle", i)), Sense::click());
                                 if on {
                                     ui.painter().rect_filled(cell, 6, Color32::WHITE);
@@ -817,7 +816,7 @@ impl App {
                                 // the original's Lucide phone / monitor (a hand-drawn phone read as "0")
                                 icons::lucide(ui.painter(), cell.center(), 15.0, glyph, if on { p.text } else { p.faint });
                                 if resp.on_hover_text(if i == 0 { "Mobile" } else { "Desktop" }).clicked() {
-                                    self.home_desktop = i == 1;
+                                    self.generation_desktop = i == 1;
                                 }
                             }
                             let chip = |ui: &mut Ui, ic: Ic, t: &str| {
@@ -871,7 +870,8 @@ impl App {
         }
         if self.studio.is_some() {
             let gpos = pos2(cr.min.x + 14.0, cr.max.y - 44.0);
-            egui::Area::new(Id::new("studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
+            egui::Area::new(Id::new("design_studio_guide")).fixed_pos(gpos).show(ctx, |ui| {
+                ui.set_style(self.ui_style());
                 let b = egui::Button::new(RichText::new("Studio Guide").color(p.text)).fill(p.border).corner_radius(6);
                 let r = ui.add(b);
                 egui::Popup::menu(&r).show(|ui| {

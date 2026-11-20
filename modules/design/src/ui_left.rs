@@ -2,7 +2,7 @@
 //! and the right panel header, laid out after a capture of the original
 //! (app/shots/original/start.png).
 
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, Rect, RichText, Sense, Stroke, Ui};
 
 use crate::app::{pal, Action, App, DropSpot};
 use crate::icons::{self, Ic};
@@ -74,106 +74,38 @@ impl App {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let x0 = full.min.x;
         let y0 = full.min.y;
-        // window buttons (12 px, centres 27.5 / 47.5 / 67.5, y 23.5), drawn here because the
-        // original's sit lower and further in than the system ones
-        let focused = ui.input(|i| i.viewport().focused.unwrap_or(true));
-        let lights = [
-            (Color32::from_rgb(0xEE, 0x68, 0x50), Color32::from_rgb(0xE0, 0x5A, 0x43), egui::ViewportCommand::Close),
-            (Color32::from_rgb(0xF4, 0xB9, 0x3C), Color32::from_rgb(0xE6, 0xAB, 0x30), egui::ViewportCommand::Minimized(true)),
-            (Color32::from_rgb(0x4F, 0xBA, 0x45), Color32::from_rgb(0x44, 0xAC, 0x3A), egui::ViewportCommand::Fullscreen(!ui.input(|i| i.viewport().fullscreen.unwrap_or(false)))),
-        ];
-        let group = Rect::from_min_max(pos2(x0 + 18.0, y0 + 14.0), pos2(x0 + 77.0, y0 + 33.0));
-        let group_hover = ui.rect_contains_pointer(group);
-        for (i, (fill, ring, cmd)) in lights.into_iter().enumerate() {
-            let c = pos2(x0 + 28.0 + 20.0 * i as f32, y0 + 24.0);
-            let r = Rect::from_center_size(c, vec2(12.0, 12.0));
-            let resp = ui.interact(r, ui.id().with(("light", i)), Sense::click());
-            let (f, rg) = if focused || group_hover { (fill, ring) } else { (Color32::from_rgb(0xDD, 0xDD, 0xDD), Color32::from_rgb(0xC8, 0xC8, 0xC8)) };
-            ui.painter().circle_filled(c, 5.6, f);
-            ui.painter().circle_stroke(c, 5.35, Stroke::new(0.5, rg));
-            if group_hover {
-                let sym = ["x", "minus", "plus"][i];
-                icons::lucide(ui.painter(), c, 9.0, sym, Color32::from_black_alpha(150));
+        let tc = p.text;
+        ui.horizontal(|ui| {
+            ui.add_space(12.0);
+            if icons::button(ui, Ic::PanelLeft, "Hide left panel", p.weak, true).clicked() {
+                self.want.push(Action::ToggleLeft);
             }
-            if resp.clicked() {
-                ui.ctx().send_viewport_cmd(cmd);
+            if icons::button(ui, Ic::Search, "Search actions and frames (⌘K)", p.weak, true).clicked() {
+                self.want.push(Action::OpenPalette);
             }
-        }
-        // sidebar and search buttons: Lucide 16 px at x 104.5 / 134.5
-        for (i, (name, tip)) in [("panel-left", "Hide left panel"), ("search", "Search for actions, frames, projects, settings...  ⌘K")].iter().enumerate() {
-            let c = pos2(x0 + 104.5 + 30.0 * i as f32, y0 + 24.5);
-            let r = Rect::from_center_size(c, vec2(26.0, 26.0));
-            let resp = ui.interact(r, ui.id().with(*tip), Sense::click());
-            if resp.hovered() {
-                ui.painter().rect_filled(r, 6, p.hover);
-            }
-            icons::lucide(ui.painter(), c, 13.3, name, C_LIGHT_ICON);
-            if resp.on_hover_text(*tip).clicked() {
-                if i == 0 {
-                    self.want.push(Action::ToggleLeft);
-                } else {
-                    self.want.push(Action::OpenPalette);
-                }
-            }
-        }
-        // the empty top strip moves the window, as a title bar would
-        let drag_strip = Rect::from_min_max(pos2(x0 + 150.0, y0), pos2(full.max.x, y0 + 44.0));
-        if ui.interact(drag_strip, ui.id().with("drag_strip"), Sense::drag()).drag_started() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
-        }
-        ui.allocate_exact_size(vec2(full.width(), 44.0), Sense::hover());
-        // project switcher: 18 px mark at x 19, name at x 43 (Geist 500, 12.5 px), centre y 62
-        let (pr, presp) = ui.allocate_exact_size(vec2(full.width(), 36.0), Sense::click());
-        let cy = y0 + 62.0;
-        let logo = Rect::from_min_size(pos2(x0 + 19.0, cy - 9.0), vec2(18.0, 18.0));
+        });
+        ui.add_space(8.0);
+        let (_, name) = ui.allocate_exact_size(vec2(full.width(), 36.0), Sense::click());
+        let center = name.rect.center();
+        let logo = Rect::from_center_size(pos2(x0 + 25.0, center.y), vec2(18.0, 18.0));
         ui.painter().rect_filled(logo, 5, snap.theme.color("primary", false).unwrap_or(Color32::DARK_GRAY));
         icons::paint(ui.painter(), logo.shrink(4.0), Ic::Brand, Color32::WHITE);
-        let tc = if self.settings.dark_ui { p.text } else { C_TEXT };
-        let ng = ui.painter().layout_no_wrap(snap.name.clone(), icons::ui_font(12.5, 500), tc);
-        let nw = ng.size().x;
-        ui.painter().galley(pos2(x0 + 42.0, cy + 1.0 - ng.size().y / 2.0), ng, tc);
-        icons::lucide(ui.painter(), pos2(x0 + 42.0 + nw + 11.5, cy), 11.0, "chevrons-up-down", Color32::from_rgb(0xB8, 0xB8, 0xB8));
-        let _ = pr;
-        egui::Popup::menu(&presp).show(|ui| {
-            ui.set_min_width(220.0);
-            // the original's menu starts with Home (capture t20_design_menu)
-            if ui.button("Home").clicked() {
-                self.want.push(Action::GoHome);
-                ui.close();
-            }
-            ui.separator();
-            ui.label(RichText::new("Projects").small().color(p.faint));
-            let list: Vec<(usize, String)> = self.designs.iter().enumerate().map(|(i, d)| (i, d.name.clone())).collect();
-            for (i, name) in list {
-                if ui.selectable_label(Some(i) == self.cur, name).clicked() {
-                    self.open_design(i);
-                    ui.close();
-                }
-            }
-            ui.separator();
-            if ui.button("New Design").clicked() {
-                let ctx = ui.ctx().clone();
-                self.home_prompt.clear();
-                self.create_design_from_home(&ctx, true);
-                ui.close();
-            }
+        let text = ui.painter().layout_no_wrap(snap.name.clone(), icons::ui_font(12.5, 500), p.text);
+        ui.painter().with_clip_rect(name.rect.shrink2(vec2(14.0, 0.0)))
+            .galley(pos2(x0 + 42.0, center.y - text.size().y / 2.0), text, p.text);
+        icons::lucide(ui.painter(), pos2(full.max.x - 17.0, center.y), 12.0, "chevron-down", p.weak);
+        egui::Popup::menu(&name).show(|ui| {
+            ui.set_style(self.ui_style());
             if ui.button("Rename").clicked() {
                 self.renaming = Some((snap.id, snap.name.clone()));
                 ui.close();
             }
-            // back to the start page with this project's red "Delete" waiting in the list
-            if ui.button("Delete Project…").clicked() {
-                ui.ctx().data_mut(|m| m.insert_temp(egui::Id::new("home_del"), snap.id));
-                self.want.push(Action::GoHome);
+            if ui.button("Import Design…").clicked() {
+                self.want.push(Action::ImportLegacy);
                 ui.close();
             }
             if ui.button("Settings…").clicked() {
                 self.want.push(Action::OpenSettings);
-                ui.close();
-            }
-            let t = if self.settings.dark_ui { "Light interface" } else { "Dark interface" };
-            if ui.button(t).clicked() {
-                self.want.push(Action::ToggleAppDark);
                 ui.close();
             }
         });
@@ -438,7 +370,7 @@ impl App {
         if let (Some(pp), Some(n)) = (pos, root.find(dragged)) {
             // ghost label: white chip with the layer's icon and name, floating over everything
             let lp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("layer_ghost")));
-            let g = lp.layout_no_wrap(n.name.clone(), FontId::proportional(13.0), p.text);
+            let g = lp.layout_no_wrap(n.name.clone(), crate::icons::ui_font(13.0, 400), p.text);
             let r = Rect::from_min_size(pp + vec2(12.0, -2.0), vec2(g.size().x + 40.0, 28.0));
             lp.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(30) }.as_shape(r, CornerRadius::same(6)));
             lp.rect_filled(r, 6, p.field);
@@ -870,12 +802,12 @@ pub fn dim_box(ui: &mut Ui, prefix: &str, cur: Size, w: f32) -> Option<Size> {
     let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
     ui.painter().rect_filled(r, 8, p.field);
     ui.painter().rect_stroke(r, 8, Stroke::new(1.0, p.field_border), egui::StrokeKind::Inside);
-    ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, prefix, FontId::proportional(12.5), p.faint);
+    ui.painter().text(pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, prefix, crate::icons::ui_font(12.5, 400), p.faint);
     let label = match cur {
         Size::Fixed(v) => format!("{:.0}", v),
         other => other.label().to_string(),
     };
-    ui.painter().text(pos2(r.min.x + 27.0, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(14.0), p.text);
+    ui.painter().text(pos2(r.min.x + 27.0, r.center().y), Align2::LEFT_CENTER, label, crate::icons::ui_font(14.0, 400), p.text);
     icons::paint(ui.painter(), Rect::from_center_size(pos2(r.max.x - 14.0, r.center().y), vec2(11.0, 11.0)), Ic::ChevronDown, p.faint);
     let mut out = None;
     egui::Popup::menu(&resp).show(|ui| {

@@ -1,5 +1,8 @@
 //! Application state, update loop, undo/redo, shortcuts and actions.
 
+use std::path::{Path, PathBuf};
+use fullapp_kit::{Module, ModuleId, ModuleMessage, ModuleResult, ProjectDirs, Request, Shell};
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -63,9 +66,8 @@ pub fn glide_at(g: &CameraGlide, elapsed: f64) -> (f32, Vec2, bool) {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
-    Home,
     Editor,
-    /// the Style Explorer: proposals made from the home prompt
+    /// the Style Explorer: proposals made from the generation dialog
     Explorer,
 }
 
@@ -80,7 +82,6 @@ pub enum Action {
     FitSelection,
     NewBlankFrame,
     ToggleCanvasDark,
-    ToggleAppDark,
     ToggleLeft,
     ToggleRight,
     ExportPng(bool),
@@ -93,7 +94,8 @@ pub enum Action {
     Cut,
     PasteJson(String),
     SelectAll,
-    GoHome,
+    ImportLegacy,
+    SendToScreen,
     OpenStudio(u64),
     BackToCanvas,
     SelectFrame(u64),
@@ -137,9 +139,6 @@ pub enum Clip {
 }
 
 pub enum AiTarget {
-    /// a new design: the skeleton frames shown while it is made
-    #[allow(dead_code)]
-    NewDesign(Vec<u64>),
     /// new screen(s): the skeleton frames shown while they are made
     NewFrames(Vec<u64>),
     Frame(u64),
@@ -154,31 +153,26 @@ pub enum AiTarget {
     Variant(usize),
 }
 
-impl AiTarget {
-    /// The target of a request that changes a design (not the Style Explorer).
-    fn in_design(&self) -> bool {
-        !matches!(self, AiTarget::Variant(_))
-    }
-}
-
 /// A request waiting for the one before it (several frames selected).
 pub struct PendingAi {
     pub req: ai::Request,
     pub target: AiTarget,
     pub label: String,
-    /// the design it belongs to (its context is read from it when it starts)
-    pub design: Option<u64>,
-}
-
-pub struct ExportJob {
-    pub frames: Vec<u64>,
-    pub countdown: u32,
-    pub sent: bool,
 }
 
 pub struct App {
-    pub designs: Vec<Design>,
-    pub cur: Option<usize>,
+    design: Design,
+    pub project_dir: Option<PathBuf>,
+    pub demo_dir: Option<Arc<tempfile::TempDir>>,
+    pub recovery: Option<String>,
+    pub import: Option<crate::ui_import::LegacyImport>,
+    pub import_rx: Option<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    pub import_error: Option<String>,
+    pub import_path: String,
+    pub show_import: bool,
+    pub show_generation: bool,
+    pub photos: crate::images::Photos,
+    ui_style: Arc<egui::Style>,
     pub view: View,
     pub studio: Option<u64>,
     pub editing: Option<(usize, usize)>,
@@ -191,11 +185,12 @@ pub struct App {
     /// camera glide in progress (frame changes, fit, zoom presets)
     pub glide: Option<CameraGlide>,
     pub prompt: String,
-    pub home_prompt: String,
-    pub home_desktop: bool,
-    pub home_theme: usize,
+    pub generation_prompt: String,
+    pub generation_desktop: bool,
+    pub generation_theme: usize,
     pub settings: Settings,
-    pub show_settings: bool,
+    request_preferences: bool,
+    pub settings_status: Option<ModuleResult>,
     pub show_left: bool,
     pub show_right: bool,
     pub palette: Option<String>,
@@ -210,16 +205,15 @@ pub struct App {
     pub pending: Option<Design>,
     pub last_change: f64,
     pub toast: Option<(String, f64)>,
-    /// requests running side by side (pages of a new app, style proposals, edits), each with
-    /// the design it belongs to
-    pub ai_jobs: Vec<(ai::Job, AiTarget, Option<u64>)>,
+    /// Requests running side by side (pages, style proposals, edits).
+    pub ai_jobs: Vec<(ai::Job, AiTarget)>,
     pub ai_queue: Vec<PendingAi>,
-    /// the Style Explorer (proposals made from the home prompt)
+    /// the Style Explorer (proposals made from the generation dialog)
     pub explorer: Option<crate::ui_explorer::Explorer>,
-    /// the home prompt's mode: 0 Explore Styles, 1 Instant Generation
-    pub home_mode: usize,
-    /// pictures attached to the home prompt with "+" (references for the AI)
-    pub home_attachments: Vec<std::path::PathBuf>,
+    /// the generation dialog's mode: 0 Explore Styles, 1 Instant Generation
+    pub generation_mode: usize,
+    /// pictures attached to the generation dialog with "+" (references for the AI)
+    pub generation_attachments: Vec<std::path::PathBuf>,
     /// the file chooser opened by "Attach image"
     pub attach_rx: Option<std::sync::mpsc::Receiver<Vec<std::path::PathBuf>>>,
     /// thumbnails of the attached pictures
@@ -239,9 +233,6 @@ pub struct App {
     pub agent_watch_until: f64,
     pub last_rects: HashMap<u64, Rect>,
     pub canvas_rect: Rect,
-    pub screenshot: Option<String>,
-    pub export: Option<ExportJob>,
-    pub frame_no: u64,
     pub drag_frame: Option<u64>,
     pub canvas_drag: CanvasDrag,
     /// frames selected besides sel_frame (selection rectangle over several frames)
@@ -259,73 +250,28 @@ pub struct App {
     pub renaming: Option<(u64, String)>,
     pub collapsed: std::collections::HashSet<u64>,
     pub dirty: bool,
-    #[allow(dead_code)]
-    pub home_tab: usize,
     pub left_tab: usize,
-    pub save_at: Option<f64>,
+    save_at: Option<f64>,
+    history_action: Option<Action>,
+    screenshots: Vec<fullapp_kit::Screenshot>,
+    settings_loaded: bool,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext, screenshot: Option<String>) -> App {
-        setup_fonts(&cc.egui_ctx);
-        let mut settings = if screenshot.is_some() { Settings::default() } else { storage::load_settings() };
-        apply_style(&cc.egui_ctx, settings.dark_ui);
-        let mut designs = if screenshot.is_some() { None } else { storage::load_designs() }.unwrap_or_default();
-        // the person's real project read from the original is always there; designs saved
-        // by earlier versions of the rebuild (made before it was imported) don't replace it
-        let has_real = designs.iter().any(|d| {
-            d.name == "MediConnect" && d.frames.iter().any(|f| f.name == "Dossier Patient" && f.h == 1281.0)
-        });
-        // (only once: a person who deleted it doesn't get it back at the next start)
-        let first_run = !has_real && !settings.sample_added;
-        if first_run {
-            designs.push(generator::mediconnect_design());
-        }
-        if !settings.sample_added && screenshot.is_none() {
-            settings.sample_added = true;
-            storage::save_settings(&settings);
-        }
-        // designs saved before the theme carried its own spacing / radius scales get them back
-        // from the original project they came from
-        let bundled = generator::mediconnect_design();
-        const OLD_PRESETS: [&str; 6] = ["Slate", "Fern", "Ember", "Mono", "Orchid", "Lagoon"];
-        for d in designs.iter_mut() {
-            // skeletons of a generation the app was closed during
-            d.frames.retain(|f| !f.pending);
-            // the person's MediConnect follows its theme in the original (fonts, colours,
-            // scales, shadows) instead of the rebuild's old stand-in presets
-            let real_mediconnect = d.name == "MediConnect" && d.frames.iter().any(|f| f.name == "Dossier Patient");
-            // (only themes saved before this version, which had no shadow tokens: later edits stay)
-            let old_save = d.theme.shadows.is_empty();
-            if real_mediconnect && old_save && (d.theme.name == "MediConnect" || OLD_PRESETS.contains(&d.theme.name.as_str())) {
-                d.theme = bundled.theme.clone();
-                d.generated_theme = Some(bundled.theme.clone());
-            }
-            theme::upgrade(&mut d.theme);
-            if d.generated_theme.is_none() {
-                d.generated_theme = Some(d.theme.clone());
-            }
-        }
-        // designs saved by an earlier version list a column's automatic dividers as layers;
-        // the original doesn't
-        for d in designs.iter_mut() {
-            for f in d.frames.iter_mut() {
-                f.root.walk_mut(&mut |n| {
-                    if n.kind == Kind::Column {
-                        for c in n.children.iter_mut() {
-                            if c.kind == Kind::Divider && c.name == "Divider" && c.props.height == Size::Fixed(1.0) && c.props.fill == "divider" {
-                                c.name = "$divider".into();
-                            }
-                        }
-                    }
-                });
-            }
-        }
-        let max = designs.iter().map(|d| d.max_id()).max().unwrap_or(0);
-        bump_ids_past(max);
-        let mut app = App {
-            designs,
-            cur: None,
+    pub fn new() -> App {
+        App {
+            design: Design::new("Design", theme::default_theme()),
+            project_dir: None,
+            demo_dir: None,
+            recovery: None,
+            import: None,
+            import_rx: None,
+            import_error: None,
+            import_path: String::new(),
+            show_import: false,
+            show_generation: false,
+            photos: Default::default(),
+            ui_style: Arc::new(design_style(false)),
             view: View::Editor,
             studio: None,
             editing: None,
@@ -337,11 +283,12 @@ impl App {
             fit_pending: true,
             glide: None,
             prompt: String::new(),
-            home_prompt: String::new(),
-            home_desktop: false,
-            home_theme: 0,
-            settings,
-            show_settings: false,
+            generation_prompt: String::new(),
+            generation_desktop: false,
+            generation_theme: 0,
+            settings: Settings::default(),
+            request_preferences: false,
+            settings_status: None,
             show_left: true,
             show_right: true,
             palette: None,
@@ -359,8 +306,8 @@ impl App {
             ai_jobs: Vec::new(),
             ai_queue: Vec::new(),
             explorer: None,
-            home_mode: 0,
-            home_attachments: Vec::new(),
+            generation_mode: 0,
+            generation_attachments: Vec::new(),
             attach_rx: None,
             thumbs: std::collections::HashMap::new(),
             title_buttons: Vec::new(),
@@ -373,9 +320,6 @@ impl App {
             agent_watch_until: 0.0,
             last_rects: HashMap::new(),
             canvas_rect: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
-            screenshot,
-            export: None,
-            frame_no: 0,
             drag_frame: None,
             canvas_drag: CanvasDrag::None,
             extra_frames: Vec::new(),
@@ -389,104 +333,58 @@ impl App {
             renaming: None,
             collapsed: Default::default(),
             dirty: false,
-            home_tab: 0,
             left_tab: 0,
             save_at: None,
-        };
-        // the original opens straight into the last project (no start page)
-        let last = app
-            .designs
-            .iter()
-            .enumerate()
-            .max_by_key(|(_, d)| d.updated)
-            .map(|(i, _)| i)
-            .unwrap_or(0);
-        let real = app.designs.iter().position(|d| d.name == "MediConnect").unwrap_or(0);
-        if app.designs.is_empty() {
-            // every project was deleted: the start page, to make a new one
-            app.view = View::Home;
-        } else {
-            app.open_design(if app.screenshot.is_some() || first_run { real } else { last });
+            history_action: None,
+            screenshots: Vec::new(),
+            settings_loaded: false,
         }
-        if app.screenshot.is_some() || first_run {
-            // same view as the latest capture of the original (shots/original/views/reopened3.png):
-            // "Dossier Patient" selected, 38 % zoom, Connexion's left edge 17 px into the canvas
-            // and the frames' top 180 px down
-            let pick = app.design().and_then(|d| d.frames.iter().find(|f| f.name == "Dossier Patient")).map(|f| f.id);
-            if let Some(fid) = pick {
-                app.sel_frame = Some(fid);
-                app.sel_node = None;
-                app.zoom = 0.38;
-                app.pan = vec2(17.0, 180.0);
-                app.fit_pending = false;
-            }
-        }
-        // developer aid for checking other views in screenshots: SD_VIEW=home|studio|dark|theme,
-        // SD_ATTACH=<picture> shows the home prompt with that picture attached
-        if app.screenshot.is_some() {
-            if let Ok(p) = std::env::var("SD_ATTACH") {
-                app.home_attachments.push(std::path::PathBuf::from(p));
-            }
-            match std::env::var("SD_VIEW").unwrap_or_default().as_str() {
-                "home" => app.view = View::Home,
-                "studio" => {
-                    if let Some(c) = app.design().and_then(|d| d.components.first()).map(|c| c.id) {
-                        app.want.push(Action::OpenStudio(c));
-                    }
-                }
-                "dark" => {
-                    app.settings.dark_ui = true;
-                    apply_style(&cc.egui_ctx, true);
-                    if let Some(d) = app.design_mut() {
-                        d.dark = true;
-                    }
-                }
-                "theme" => {
-                    app.sel_frame = None;
-                    app.sel_node = None;
-                }
-                _ => {}
-            }
-            // SD_FRAME=<frame name> [SD_ZOOM=0.66]: show one frame large, to compare it with
-            // the original's own capture of that frame (shots/original/frames)
-            if let Ok(name) = std::env::var("SD_FRAME") {
-                let z: f32 = std::env::var("SD_ZOOM").ok().and_then(|v| v.parse().ok()).unwrap_or(0.66);
-                if let Some((id, x)) = app.design().and_then(|d| d.frames.iter().find(|f| f.name == name)).map(|f| (f.id, f.x)) {
-                    app.sel_frame = Some(id);
-                    app.sel_node = None;
-                    app.zoom = z;
-                    app.pan = vec2(300.0 - x * z, 40.0);
-                }
-            }
-        }
-        app
     }
 
-    // ------------------------------------------------------------ accessors
-
     pub fn design(&self) -> Option<&Design> {
-        self.cur.and_then(|i| self.designs.get(i))
+        Some(&self.design)
     }
 
     pub fn design_mut(&mut self) -> Option<&mut Design> {
-        match self.cur {
-            Some(i) => self.designs.get_mut(i),
-            None => None,
-        }
+        Some(&mut self.design)
     }
 
-    pub fn open_design(&mut self, idx: usize) {
-        self.cur = Some(idx);
+    pub fn asset_dir(&mut self) -> Result<PathBuf, String> {
+        if let Some(dir) = &self.project_dir {
+            return Ok(dir.clone());
+        }
+        if self.demo_dir.is_none() {
+            let temp = Arc::new(tempfile::tempdir().map_err(|e| e.to_string())?);
+            self.photos = crate::images::Photos::in_demo(temp.clone());
+            self.demo_dir = Some(temp);
+        }
+        Ok(self.demo_dir.as_ref().unwrap().path().to_owned())
+    }
+
+    pub fn replace_design(&mut self, design: Design) {
+        self.stop_ai();
+        self.ai_jobs.clear();
+        self.explorer = None;
         self.view = View::Editor;
+        self.design = design;
         self.studio = None;
         self.editing = None;
         self.sel_frame = None;
         self.sel_node = None;
-        self.undo.clear();
-        self.redo.clear();
-        self.pending = None;
+        self.extra_frames.clear();
+        self.inline_edit = None;
+        self.renaming = None;
+        self.open_comment = None;
+        self.collapsed.clear();
+        self.last_rects.clear();
+        self.canvas_drag = CanvasDrag::None;
+        self.glide = None;
         self.fit_pending = true;
-        self.prompt.clear();
+        self.want.clear();
+    }
+
+    pub fn ui_style(&self) -> Arc<egui::Style> {
+        self.ui_style.clone()
     }
 
     pub fn notify(&mut self, ctx: &Context, msg: impl Into<String>) {
@@ -502,9 +400,6 @@ impl App {
     /// Code, then Codex, then the API key; None = offline templates.
     pub fn engine(&self) -> Option<ai::Engine> {
         use crate::agents::Provider::*;
-        if self.screenshot.is_some() {
-            return None;
-        }
         let claude = || {
             (self.claude.logged_in).then(|| self.claude.path.clone()).flatten().map(|path| ai::Engine::Agent { provider: Claude, path, model: self.settings.claude_model.clone() })
         };
@@ -537,7 +432,7 @@ impl App {
 
     /// Check both agents' logins on a background thread.
     pub fn check_agents(&mut self, now: f64) {
-        if self.agent_rx.is_some() || self.screenshot.is_some() {
+        if self.agent_rx.is_some() {
             return;
         }
         let (tx, rx) = std::sync::mpsc::channel();
@@ -582,30 +477,25 @@ impl App {
 
     /// Start (or queue) an AI request for the open design (or the Style Explorer).
     pub fn start_ai(&mut self, req: ai::Request, target: AiTarget, label: String) {
-        let design = if target.in_design() { self.design().map(|d| d.id) } else { None };
-        self.start_ai_in(req, target, label, design);
-    }
-
-    fn start_ai_in(&mut self, req: ai::Request, target: AiTarget, label: String, design: Option<u64>) {
         let quick = matches!(req, ai::Request::Variant { .. } | ai::Request::Plan { .. } | ai::Request::Page { .. });
         let Some(engine) = (if quick { self.quick_engine() } else { self.engine() }) else { return };
         if self.ai_jobs.len() >= self.ai_parallel() {
-            self.ai_queue.push(PendingAi { req, target, label, design });
+            self.ai_queue.push(PendingAi { req, target, label });
             return;
         }
         let skip = match &target {
             AiTarget::Frame(f) | AiTarget::Node(f, _) => Some(*f),
             _ => None,
         };
-        let d = design.and_then(|id| self.designs.iter().find(|d| d.id == id));
+        let d = self.design();
         let (context, comps) = d.map(|d| (ai::design_context(d, skip), d.components.clone())).unwrap_or_default();
         let job = ai::start(engine, req, context, comps, label);
-        self.ai_jobs.push((job, target, design));
+        self.ai_jobs.push((job, target));
     }
 
     /// Stop every running generation and drop the queued ones.
     pub fn stop_ai(&mut self) {
-        for (job, _, _) in &self.ai_jobs {
+        for (job, _) in &self.ai_jobs {
             job.stop();
         }
         let queued: Vec<PendingAi> = self.ai_queue.drain(..).collect();
@@ -618,10 +508,6 @@ impl App {
                 }
             }
         }
-    }
-
-    pub fn ai_running(&self) -> bool {
-        !self.ai_jobs.is_empty()
     }
 
     /// The name the original gives a screen made from the prompt box: "New Screen <n>", one
@@ -655,7 +541,7 @@ impl App {
     /// Take away the skeletons of a request that ended without a reply.
     fn drop_placeholders(&mut self, target: &AiTarget) {
         let ids = match target {
-            AiTarget::NewDesign(ids) | AiTarget::NewFrames(ids) => ids.clone(),
+            AiTarget::NewFrames(ids) => ids.clone(),
             AiTarget::Plan { skeletons, .. } => skeletons.clone(),
             _ => return,
         };
@@ -672,7 +558,7 @@ impl App {
     /// overlay, and the frames waiting in the queue.
     pub fn busy_frames(&self) -> Vec<(u64, Option<u64>, bool)> {
         let mut out = Vec::new();
-        for (_, t, _) in &self.ai_jobs {
+        for (_, t) in &self.ai_jobs {
             match t {
                 AiTarget::Frame(f) => out.push((*f, None, true)),
                 AiTarget::Node(f, n) => out.push((*f, Some(*n), true)),
@@ -774,32 +660,30 @@ impl App {
                 self.undo.remove(0);
             }
             self.redo.clear();
-            self.dirty = true;
         }
     }
 
     fn do_undo(&mut self, ctx: &Context) {
         self.commit_pending();
         if let Some(prev) = self.undo.pop() {
-            if let Some(i) = self.cur {
-                let now = std::mem::replace(&mut self.designs[i], prev);
-                self.redo.push(now);
-                self.dirty = true;
-                self.fix_selection();
-            }
+            let now = std::mem::replace(&mut self.design, prev);
+            self.redo.push(now);
+            self.dirty = true;
+            self.queue_save(ctx);
+            self.fix_selection();
         } else {
             self.notify(ctx, "Nothing to undo");
         }
     }
 
     fn do_redo(&mut self, ctx: &Context) {
+        self.commit_pending();
         if let Some(next) = self.redo.pop() {
-            if let Some(i) = self.cur {
-                let now = std::mem::replace(&mut self.designs[i], next);
-                self.undo.push(now);
-                self.dirty = true;
-                self.fix_selection();
-            }
+            let now = std::mem::replace(&mut self.design, next);
+            self.undo.push(now);
+            self.dirty = true;
+            self.queue_save(ctx);
+            self.fix_selection();
         } else {
             self.notify(ctx, "Nothing to redo");
         }
@@ -871,22 +755,8 @@ impl App {
     /// Glide the camera to a zoom and pan, keeping the current speed if it is already moving
     /// (the original retargets its spring the same way). Screenshots jump straight there.
     pub fn glide_to(&mut self, zoom: f32, pan: Vec2) {
-        if self.screenshot.is_some() {
-            self.zoom = zoom;
-            self.pan = pan;
-            self.glide = None;
-            return;
-        }
         // a new target while moving starts a fresh glide from where the camera is now
         self.glide = Some(CameraGlide { zoom, pan, from_zoom: self.zoom, from_pan: self.pan, start: None });
-    }
-
-    /// Jump to where a glide was heading.
-    pub fn finish_glide(&mut self) {
-        if let Some(g) = self.glide.take() {
-            self.zoom = g.zoom;
-            self.pan = g.pan;
-        }
     }
 
     /// Place the camera on the glide for the current time.
@@ -998,34 +868,11 @@ impl App {
                     d.dark = !d.dark;
                 }
             }
-            Action::ToggleAppDark => {
-                self.settings.dark_ui = !self.settings.dark_ui;
-                apply_style(ctx, self.settings.dark_ui);
-                if self.screenshot.is_none() {
-                    storage::save_settings(&self.settings);
-                }
-            }
             Action::ToggleLeft => self.show_left = !self.show_left,
             Action::ToggleRight => self.show_right = !self.show_right,
-            Action::ExportPng(all) => {
-                let frames: Vec<u64> = match (all, self.sel_frame) {
-                    (false, Some(_)) => self.selected_frames(),
-                    _ => self.design().map(|d| d.frames.iter().map(|f| f.id).collect()).unwrap_or_default(),
-                };
-                if frames.is_empty() {
-                    self.notify(ctx, "Create or open a design with at least one frame before exporting.");
-                    return;
-                }
-                if frames.len() == 1 {
-                    self.run(ctx, Action::FitSelection);
-                } else {
-                    self.run(ctx, Action::FitAll);
-                }
-                // pictures are taken from a still view
-                self.finish_glide();
-                self.export = Some(ExportJob { frames, countdown: 3, sent: false });
-                self.notify(ctx, "Preparing screenshots...");
-            }
+            Action::ExportPng(all) => self.export_frames(ctx, all, false),
+            Action::SendToScreen => self.export_frames(ctx, false, true),
+            Action::ImportLegacy => self.choose_legacy(),
             Action::ExportPrompt => {
                 let Some(d) = self.design() else { return };
                 let picked = self.selected_frames();
@@ -1040,8 +887,8 @@ impl App {
                 }
                 let md = agent_prompt(d, &frames);
                 let name: String = frames[0].name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-                let path = storage::export_dir().join(format!("{}-prompt.md", name));
-                let msg = match std::fs::write(&path, md) {
+                let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}-prompt.md")).save_file() else { return };
+                let msg = match fullapp_kit::storage::atomic_write(&path, md.as_bytes()) {
                     Ok(()) => format!("Saved {}", path.display()),
                     Err(e) => format!("Could not save the prompt: {}", e),
                 };
@@ -1100,12 +947,6 @@ impl App {
                     self.sel_node = Some(r);
                 }
             }
-            Action::GoHome => {
-                self.commit_pending();
-                self.view = View::Home;
-                self.studio = None;
-                self.dirty = true;
-            }
             Action::OpenStudio(id) => {
                 self.studio = Some(id);
                 self.sel_node = None;
@@ -1147,7 +988,7 @@ impl App {
                 }
             }
             Action::OpenPalette => self.palette = Some(String::new()),
-            Action::OpenSettings => self.show_settings = true,
+            Action::OpenSettings => self.request_preferences = true,
             Action::ToggleComments => self.comment_mode = !self.comment_mode,
         }
     }
@@ -1487,42 +1328,30 @@ impl App {
         }
     }
 
-    pub fn create_design_from_home(&mut self, ctx: &Context, blank: bool) {
-        let text = self.home_prompt.trim().to_string();
-        // Explore Styles (the original's default): eight style proposals first
-        if !blank && !text.is_empty() && self.home_mode == 0 && self.ai_enabled() {
-            self.home_prompt.clear();
-            let desktop = self.home_desktop;
-            self.start_explorer(&text, desktop);
+    pub fn generate_app(&mut self, ctx: &Context) {
+        let text = std::mem::take(&mut self.generation_prompt);
+        let text = text.trim();
+        if text.is_empty() {
             return;
         }
-        let presets = theme::presets();
-        let th = presets.get(self.home_theme).cloned().unwrap_or_else(theme::default_theme);
-        let name = if text.is_empty() || blank { format!("Untitled design {}", self.designs.len() + 1) } else { generator::title_from_prompt(&text) };
-        let mut d = Design::new(&name, th);
-        if !text.is_empty() {
-            d.prompts.push(text.clone());
+        if self.generation_mode == 0 && self.ai_enabled() {
+            self.start_explorer(text, self.generation_desktop);
+            return;
         }
-        self.designs.insert(0, d);
-        self.open_design(0);
-        self.home_prompt.clear();
-        let desktop = self.home_desktop;
-        if blank || text.is_empty() {
-            let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
-            if let Some(d) = self.design_mut() {
-                let id = d.add_frame(Frame::new("Screen 1", dev, generator::blank()));
-                self.sel_frame = Some(id);
+        if self.design.frames.is_empty() {
+            if let Some(theme) = theme::presets().into_iter().nth(self.generation_theme) {
+                self.design.theme = theme.clone();
+                self.design.generated_theme = Some(theme);
             }
-        } else if self.ai_enabled() {
-            // Instant Generation: skeletons of the app's screens at once, a short plan (name,
-            // theme, tabs, screens), then every screen made side by side
-            let refs = std::mem::take(&mut self.home_attachments);
-            self.start_app_generation(&text, desktop, None, None, refs);
-        } else {
-            self.add_frames_local(&text, desktop);
-            self.notify(ctx, "Design created offline from built-in templates");
         }
-        self.dirty = true;
+        self.design.prompts.insert(0, text.to_owned());
+        if self.ai_enabled() {
+            let refs = self.take_attachments();
+            self.start_app_generation(text, self.generation_desktop, None, None, refs);
+        } else {
+            self.add_frames_local(text, self.generation_desktop);
+            self.notify(ctx, "Frames generated from built-in templates");
+        }
     }
 
     /// A new app made by the AI: the design shows skeletons for its screens at once (4 until
@@ -1546,49 +1375,40 @@ impl App {
         // start what waits while there is room
         while !self.ai_queue.is_empty() && self.ai_jobs.len() < self.ai_parallel() {
             let next = self.ai_queue.remove(0);
-            self.start_ai_in(next.req, next.target, next.label, next.design);
+            self.start_ai(next.req, next.target, next.label);
         }
         if self.ai_jobs.is_empty() {
             return;
         }
         let mut finished = Vec::new();
-        for (i, (job, _, _)) in self.ai_jobs.iter().enumerate() {
-            if let Ok(r) = job.rx.try_recv() {
-                finished.push((i, r));
+        for (i, (job, _)) in self.ai_jobs.iter().enumerate() {
+            match job.rx.try_recv() {
+                Ok(result) => finished.push((i, result)),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    finished.push((i, Err("Generation worker stopped unexpectedly".into())));
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
         if finished.is_empty() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
             return;
         }
+        self.commit_pending();
         // take them out from the end so the indexes stay right
-        let mut done: Vec<(ai::Job, AiTarget, Option<u64>, Result<ai::Reply, String>)> = Vec::new();
+        let mut done: Vec<_> = Vec::new();
         for (i, r) in finished.into_iter().rev() {
-            let (job, target, did) = self.ai_jobs.remove(i);
-            done.push((job, target, did, r));
+            let (job, target) = self.ai_jobs.remove(i);
+            done.push((job, target, r));
         }
-        for (job, target, did, result) in done.into_iter().rev() {
-            self.handle_ai_result(ctx, job, target, did, result);
+        for (job, target, result) in done.into_iter().rev() {
+            self.handle_ai_result(ctx, job, target, result);
         }
         ctx.request_repaint();
     }
 
-    fn handle_ai_result(&mut self, ctx: &Context, job: ai::Job, target: AiTarget, did: Option<u64>, result: Result<ai::Reply, String>) {
+    fn handle_ai_result(&mut self, ctx: &Context, job: ai::Job, target: AiTarget, result: Result<ai::Reply, String>) {
         let secs = job.started.elapsed().as_secs();
-        // a reply for a design that is not the open one goes into its own design
-        let prev = self.cur;
-        let mut switched = false;
-        if let Some(id) = did {
-            if self.design().map(|d| d.id) != Some(id) {
-                match self.designs.iter().position(|d| d.id == id) {
-                    Some(i) => {
-                        self.cur = Some(i);
-                        switched = true;
-                    }
-                    None => return, // the design was deleted meanwhile
-                }
-            }
-        }
         match result {
             Ok(reply) => {
                 let msg = self.apply_ai(reply, target, &job.label);
@@ -1610,11 +1430,6 @@ impl App {
                 self.notify(ctx, format!("{} — nothing was changed.", e));
             }
         }
-        if switched {
-            self.cur = prev;
-            self.fix_selection();
-        }
-        self.dirty = true;
     }
 
     fn variant_failed(&mut self, target: &AiTarget, why: &str) {
@@ -1666,7 +1481,7 @@ impl App {
 
     /// Put an AI reply into the design; returns what happened in a few words.
     fn apply_ai(&mut self, reply: ai::Reply, target: AiTarget, prompt: &str) -> String {
-        let desktop = self.selected_desktop() || self.home_desktop;
+        let desktop = self.selected_desktop() || self.generation_desktop;
         let dev = if desktop { "desktop" } else { DEFAULT_PHONE };
         // every generated tree is brought onto the design's one design system first
         let reply = match (reply, self.design().cloned()) {
@@ -1683,7 +1498,7 @@ impl App {
             (other, _) => other,
         };
         let skeletons = match &target {
-            AiTarget::NewDesign(ids) | AiTarget::NewFrames(ids) => ids.clone(),
+            AiTarget::NewFrames(ids) => ids.clone(),
             _ => Vec::new(),
         };
         match (reply, target) {
@@ -1691,7 +1506,9 @@ impl App {
                 let mut list = Vec::new();
                 if let Some(d) = self.design_mut() {
                     if d.frames.iter().all(|f| f.pending) || d.name.starts_with("Untitled") || d.prompts.first().map(|p| p == prompt).unwrap_or(false) {
+                        if d.frames.iter().all(|f| f.pending) {
                         d.name = name.clone();
+                    }
                     }
                     for (k, v) in &colors {
                         d.theme.set_color(k, false, v.clone());
@@ -1777,9 +1594,11 @@ impl App {
                 let mut plan = screens;
                 let mut ids: Vec<u64> = Vec::new();
                 if let Some(d) = self.design_mut() {
-                    d.name = name.clone();
+                    if d.frames.iter().all(|f| f.pending) {
+                        d.name = name.clone();
+                    }
                     // the plan picks the theme unless a style was chosen in the Style Explorer
-                    if first.is_none() {
+                    if first.is_none() && d.frames.iter().all(|f| f.pending) {
                         if let Some(p) = style.as_ref().and_then(|s| theme::presets().into_iter().find(|p| p.name.eq_ignore_ascii_case(s.trim()))) {
                             d.theme = p.clone();
                             d.generated_theme = Some(p);
@@ -1811,13 +1630,14 @@ impl App {
                         ids.push(id);
                     }
                     d.frames.retain(|f| !(f.pending && free.contains(&f.id)));
-                    // frames side by side again after skeletons went away
-                    let mut x = 0.0;
-                    let y0 = d.frames.iter().map(|f| f.y).fold(f32::MAX, f32::min);
-                    for f in d.frames.iter_mut() {
-                        f.x = x;
-                        f.y = if y0 == f32::MAX { 0.0 } else { y0 };
-                        x += f.w + FRAME_GAP;
+                    if let Some((mut x, y)) = ids.first().and_then(|id| d.frame(*id)).map(|f| (f.x, f.y)) {
+                        for id in &ids {
+                            if let Some(f) = d.frame_mut(*id) {
+                                f.x = x;
+                                f.y = y;
+                                x += f.w + FRAME_GAP;
+                            }
+                        }
                     }
                 }
                 let n = ids.len();
@@ -1860,6 +1680,9 @@ impl App {
     fn shortcuts(&mut self, ctx: &Context) -> Vec<Action> {
         let mut out = Vec::new();
         if self.view != View::Editor {
+            return out;
+        }
+        if self.show_import || self.show_generation {
             return out;
         }
         let typing = ctx.wants_keyboard_input();
@@ -1922,82 +1745,7 @@ impl App {
         out
     }
 
-    // ------------------------------------------------------------ screenshot / export
 
-    fn handle_capture(&mut self, ctx: &Context) {
-        let shots: Vec<Arc<egui::ColorImage>> = ctx.input(|i| {
-            i.events
-                .iter()
-                .filter_map(|e| match e {
-                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
-                    _ => None,
-                })
-                .collect()
-        });
-        if let Some(path) = self.screenshot.clone() {
-            ctx.request_repaint();
-            if self.frame_no == 115 {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-            }
-            if let Some(img) = shots.first() {
-                let ok = save_png(img, None, &path);
-                if !ok {
-                    eprintln!("could not save screenshot to {}", path);
-                }
-                std::process::exit(if ok { 0 } else { 1 });
-            }
-            if self.frame_no > 600 {
-                eprintln!("screenshot timed out");
-                std::process::exit(2);
-            }
-            return;
-        }
-        if let Some(job) = &mut self.export {
-            if !job.sent {
-                if job.countdown == 0 {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
-                    job.sent = true;
-                } else {
-                    job.countdown -= 1;
-                }
-                ctx.request_repaint();
-            } else if let Some(img) = shots.first() {
-                let job = self.export.take().unwrap();
-                let ppp = ctx.pixels_per_point();
-                let mut saved = Vec::new();
-                let (dname, frames): (String, Vec<(u64, String, Rect)>) = match self.design() {
-                    Some(d) => (
-                        d.name.clone(),
-                        job.frames
-                            .iter()
-                            .filter_map(|id| d.frame(*id))
-                            .map(|f| {
-                                let min = self.canvas_rect.min + self.pan + vec2(f.x, f.y) * self.zoom;
-                                (f.id, f.name.clone(), Rect::from_min_size(min, vec2(f.w, f.h) * self.zoom))
-                            })
-                            .collect(),
-                    ),
-                    None => (String::new(), vec![]),
-                };
-                for (_, name, r) in frames {
-                    let vis = r.intersect(self.canvas_rect);
-                    let px = Rect::from_min_max((vis.min.to_vec2() * ppp).to_pos2(), (vis.max.to_vec2() * ppp).to_pos2());
-                    let file = storage::export_dir().join(format!("{}-{}.png", storage::safe_name(&dname), storage::safe_name(&name)));
-                    if save_png(img, Some(px), &file.to_string_lossy()) {
-                        saved.push(file.display().to_string());
-                    }
-                }
-                if saved.is_empty() {
-                    self.notify(ctx, "Export failed");
-                } else {
-                    let msg = if saved.len() == 1 { format!("Exported {}", saved[0]) } else { format!("Exported {} PNGs to Downloads", saved.len()) };
-                    self.notify(ctx, msg);
-                }
-            } else {
-                ctx.request_repaint();
-            }
-        }
-    }
 }
 
 /// The original's fit routine (sub_1000570) as a pure function: returns the new zoom and pan,
@@ -2032,118 +1780,276 @@ pub fn fit_camera_chrome(view: Vec2, r: Rect, current: f32, pan: Vec2, chrome_y:
     Some((zoom, new_pan))
 }
 
-pub fn save_png(img: &egui::ColorImage, crop: Option<Rect>, path: &str) -> bool {
-    let [w, h] = img.size;
-    let (x0, y0, x1, y1) = match crop {
-        Some(r) => (
-            (r.min.x.max(0.0) as usize).min(w),
-            (r.min.y.max(0.0) as usize).min(h),
-            (r.max.x.max(0.0) as usize).min(w),
-            (r.max.y.max(0.0) as usize).min(h),
-        ),
-        None => (0, 0, w, h),
-    };
-    if x1 <= x0 || y1 <= y0 {
-        return false;
+impl Module for App {
+    fn open(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        let (design, recovery) = storage::open_design(dirs)?;
+        self.replace_design(design);
+        self.project_dir = Some(dirs.design.clone());
+        self.photos = crate::images::Photos::new(self.project_dir.clone());
+        self.recovery = recovery;
+        Ok(())
     }
-    let mut buf = image::RgbaImage::new((x1 - x0) as u32, (y1 - y0) as u32);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let c = img.pixels[y * w + x];
-            let [r, g, b, a] = c.to_srgba_unmultiplied();
-            buf.put_pixel((x - x0) as u32, (y - y0) as u32, image::Rgba([r, g, b, a.max(255)]));
-        }
-    }
-    if let Some(parent) = std::path::Path::new(path).parent() {
-        if !parent.as_os_str().is_empty() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-    }
-    buf.save(path).is_ok()
-}
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        self.frame_no += 1;
-        let now = ctx.input(|i| i.time);
-        // fonts of the theme that finished downloading (gfonts)
-        crate::gfonts::poll(ctx);
-        // free photos for Image layers with the person's Pixabay key (images.rs)
-        crate::images::set_key(&self.settings.pixabay_key);
-        if let Some(msg) = crate::images::take_notice() {
-            self.notify(ctx, msg);
+    fn toolbar(&mut self, ui: &mut egui::Ui, _shell: &mut Shell) {
+        if ui.button("Import Design…").clicked() {
+            self.choose_legacy();
         }
-        self.handle_capture(ctx);
+    }
+
+    fn preferences(&mut self, ui: &mut egui::Ui, shell: &mut Shell) {
+        self.load_preferences();
+        self.sync_ui_theme(shell.light());
+        ui.scope(|ui| {
+            ui.set_style(self.ui_style());
+            self.settings_ui(ui);
+        });
+    }
+
+    fn ui(&mut self, ctx: &Context, shell: &mut Shell) {
+        self.sync_ui_theme(shell.light());
         self.step_glide(ctx);
-        self.poll_agents(ctx);
 
-        // undo/redo run before the change snapshot so they are not recorded as edits
-        let mut wants: Vec<Action> = std::mem::take(&mut self.want);
-        let mut keys = self.shortcuts(ctx);
-        wants.append(&mut keys);
-        let (hist, rest): (Vec<Action>, Vec<Action>) = wants.into_iter().partition(|a| matches!(a, Action::Undo | Action::Redo));
-        for a in hist {
-            self.run(ctx, a);
+        let mut wants = self.shortcuts(ctx);
+        wants.extend(self.history_action.take());
+        wants.extend(std::mem::take(&mut self.want));
+        let (history, actions): (Vec<_>, _) = wants.into_iter()
+            .partition(|a| matches!(a, Action::Undo | Action::Redo));
+        for action in history {
+            self.run(ctx, action);
         }
 
-        let before = self.design().cloned();
-        self.poll_ai(ctx);
-        for a in rest {
-            self.run(ctx, a);
+        let before = self.design.clone();
+        for action in actions {
+            self.run(ctx, action);
         }
-
+        self.recovery_ui(ctx);
         match self.view {
-            View::Home => self.home_ui(ctx),
             View::Explorer => self.explorer_ui(ctx),
-            View::Editor => {
-                if self.cur.is_none() {
-                    self.view = View::Home;
-                } else {
-                    self.editor_ui(ctx);
-                }
-            }
+            View::Editor => self.editor_ui(ctx),
         }
         self.overlays(ctx);
+        self.generation_ui(ctx);
+        self.track_change(ctx, before);
+        self.import_ui(ctx);
 
-        // change tracking for undo: one step per drag / typing burst
-        if let Some(b) = before {
-            let same_design = self.design().map(|d| d.id) == Some(b.id);
-            if same_design && Some(&b) != self.design() {
-                self.save_at = Some(now + 1.5);
-                if self.pending.is_none() {
-                    self.pending = Some(b);
+        let now = ctx.input(|i| i.time);
+        if self.pending.is_some() && !ctx.input(|i| i.pointer.any_down())
+            && (!ctx.wants_keyboard_input() || now - self.last_change > 0.8)
+        {
+            self.commit_pending();
+        }
+
+        if std::mem::take(&mut self.request_preferences) {
+            shell.request(Request::Preferences(ModuleId::Design));
+        }
+        for screenshot in self.screenshots.drain(..) {
+            shell.request(Request::Send {
+                to: ModuleId::Screen,
+                message: ModuleMessage::Screenshot(screenshot),
+            });
+        }
+        if !self.want.is_empty() {
+            ctx.request_repaint();
+        }
+    }
+
+    fn tick(&mut self, ctx: &Context, _shell: &mut Shell) {
+        self.load_preferences();
+        crate::gfonts::poll(ctx);
+        if self.project_dir.is_none() && self.demo_dir.is_none() && !self.settings.pixabay_key.is_empty() {
+            if let Err(err) = self.asset_dir() {
+                self.notify(ctx, err);
+            }
+        }
+        self.photos.set_key(&self.settings.pixabay_key);
+        self.photos.poll(ctx);
+        if let Some(msg) = self.photos.take_notice() {
+            self.notify(ctx, msg);
+        }
+        self.poll_agents(ctx);
+
+        if let Some(action) = self.history_action.take() {
+            self.run(ctx, action);
+        }
+        let before = self.design.clone();
+        self.poll_ai(ctx);
+        self.poll_import(ctx);
+        self.poll_attachments(ctx);
+        self.track_change(ctx, before);
+
+        if let Some(at) = self.save_at {
+            let now = ctx.input(|i| i.time);
+            if now >= at {
+                self.save_at = None;
+                if let Some(dir) = &self.project_dir {
+                    let dir = dir.clone();
+                    if let Err(err) = self.save_to(&dir) {
+                        self.notify(ctx, err);
+                    }
                 }
-                self.last_change = now;
-                ctx.request_repaint_after(std::time::Duration::from_millis(900));
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(at - now));
             }
         }
-        if self.design().is_some() && before_changed(&self.pending) {
-            let pointer_down = ctx.input(|i| i.pointer.any_down());
-            let typing = ctx.wants_keyboard_input();
-            if !pointer_down && (!typing || now - self.last_change > 0.8) {
-                self.commit_pending();
-            }
-        }
+    }
 
-        if self.save_at.map(|t| now > t).unwrap_or(false) {
-            self.save_at = None;
-            self.dirty = true;
+    fn undo(&mut self) {
+        self.history_action = Some(Action::Undo);
+    }
+
+    fn redo(&mut self) {
+        self.history_action = Some(Action::Redo);
+    }
+
+    fn dirty(&self) -> bool {
+        self.dirty
+    }
+
+    fn save(&mut self, dirs: &ProjectDirs) -> ModuleResult {
+        self.save_to(&dirs.design)
+    }
+
+    fn receive(&mut self, message: ModuleMessage, _shell: &mut Shell) -> ModuleResult {
+        match message {
+            ModuleMessage::OpenFile(path) => self.read_legacy(&path),
+            _ => Err("Design accepts legacy designs.json files.".into()),
         }
-        if self.dirty && self.screenshot.is_none() {
-            if let Some(d) = self.design_mut() {
-                d.updated = now_secs();
-            }
-            storage::save_designs(&self.designs);
-            self.dirty = false;
-        }
-        if self.export.is_some() || self.ai_running() || self.save_at.is_some() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        }
+    }
+
+    fn close(&mut self) {
+        self.stop_ai();
+        *self = Self::new();
     }
 }
 
-fn before_changed(p: &Option<Design>) -> bool {
-    p.is_some()
+impl App {
+    fn load_preferences(&mut self) {
+        if self.settings_loaded {
+            return;
+        }
+        match storage::load_settings() {
+            Ok(settings) => self.settings = settings,
+            Err(error) => self.settings_status = Some(Err(error)),
+        }
+        self.settings_loaded = true;
+    }
+
+    fn sync_ui_theme(&mut self, light: bool) {
+        self.settings.dark_ui = !light;
+        if self.ui_style.visuals.dark_mode != self.settings.dark_ui {
+            self.ui_style = Arc::new(design_style(self.settings.dark_ui));
+        }
+    }
+
+    fn track_change(&mut self, ctx: &Context, before: Design) {
+        if self.design == before {
+            return;
+        }
+        if self.design.theme != before.theme && self.design.generated_theme.is_none() {
+            self.design.generated_theme = Some(before.theme.clone());
+        }
+        let now = ctx.input(|i| i.time);
+        if self.pending.is_none() {
+            self.pending = Some(before);
+        }
+        self.last_change = now;
+        self.dirty = true;
+        self.queue_save(ctx);
+    }
+
+    pub fn import_design(&mut self, design: Design) -> ModuleResult {
+        if let Some(dir) = &self.project_dir {
+            storage::save_design(dir, &design)?;
+        }
+        self.commit_pending();
+        let previous = self.design.clone();
+        self.replace_design(design);
+        self.pending = Some(previous);
+        self.commit_pending();
+        self.dirty = self.project_dir.is_none();
+        self.save_at = None;
+        Ok(())
+    }
+
+    fn queue_save(&mut self, ctx: &Context) {
+        if self.project_dir.is_some() {
+            self.save_at = Some(ctx.input(|i| i.time) + 1.5);
+            ctx.request_repaint_after(std::time::Duration::from_millis(1500));
+        }
+    }
+
+    fn save_to(&mut self, dir: &Path) -> ModuleResult {
+        if self.dirty {
+            storage::save_design(dir, &self.design)?;
+            self.dirty = false;
+            self.save_at = None;
+        }
+        Ok(())
+    }
+
+    fn export_frames(&mut self, ctx: &Context, all: bool, send: bool) {
+        let ids = self.selected_frames();
+        let frames: Vec<_> = self.design.frames.iter().filter(|f| all || (ids.is_empty() && !send) || ids.contains(&f.id)).collect();
+        if frames.is_empty() {
+            self.notify(ctx, "Select a frame to export.");
+            return;
+        }
+        let output = if send {
+            None
+        } else if let Some(dir) = rfd::FileDialog::new().set_title("Export Design PNGs").pick_folder() {
+            Some(dir)
+        } else {
+            return;
+        };
+        let image_dir = self.project_dir.as_deref().or_else(|| self.demo_dir.as_ref().map(|dir| dir.path()));
+        let fonts = crate::export::fonts_for_export(ctx, &self.design.theme);
+        let mut successes = 0;
+        let mut errors = Vec::new();
+        let mut used_names = std::collections::HashSet::new();
+        for frame in frames {
+            let result = crate::export::frame_png(&self.design, frame, image_dir, fonts.clone())
+                .and_then(|(image_png, size)| {
+                    if let Some(dir) = &output {
+                        let stem = format!("{}-{}", storage::safe_name(&self.design.name), storage::safe_name(&frame.name));
+                        let mut name = stem.clone();
+                        let mut n = 2;
+                        while !used_names.insert(name.to_lowercase()) {
+                            name = format!("{stem}-{n}");
+                            n += 1;
+                        }
+                        let file = dir.join(format!("{name}.png"));
+                        fullapp_kit::storage::atomic_write(&file, &image_png)
+                            .map_err(|e| format!("{}: {e}", file.display()))?;
+                    } else {
+                        self.screenshots.push(fullapp_kit::Screenshot {
+                            name: frame.name.clone(),
+                            image_png,
+                            size,
+                            language: None,
+                        });
+                    }
+                    Ok(())
+                });
+            match result {
+                Ok(()) => successes += 1,
+                Err(err) => errors.push(format!("{}: {err}", frame.name)),
+            }
+        }
+        if send && errors.is_empty() {
+            return;
+        }
+        let mut message = if send {
+            format!("Prepared {successes} frame(s) for Screen")
+        } else {
+            format!("Exported {successes} frame(s)")
+        };
+        if !errors.is_empty() {
+            message.push_str(&format!("
+{}", errors.join("
+")));
+        }
+        self.notify(ctx, message);
+    }
 }
 
 // ------------------------------------------------------------ look & feel
@@ -2216,7 +2122,7 @@ pub fn pal(dark: bool) -> Palette {
     }
 }
 
-pub fn apply_style(ctx: &Context, dark: bool) {
+fn design_style(dark: bool) -> egui::Style {
     let p = pal(dark);
     let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.panel_fill = p.panel;
@@ -2244,72 +2150,65 @@ pub fn apply_style(ctx: &Context, dark: bool) {
     v.window_corner_radius = egui::CornerRadius::same(10);
     v.menu_corner_radius = egui::CornerRadius::same(8);
     v.override_text_color = Some(p.text);
-    let theme = if dark { egui::Theme::Dark } else { egui::Theme::Light };
-    ctx.set_theme(theme);
-    ctx.set_visuals_of(theme, v);
-    ctx.style_mut_of(theme, |s| {
-        s.spacing.item_spacing = vec2(6.0, 6.0);
-        s.spacing.button_padding = vec2(8.0, 4.0);
-        s.spacing.interact_size.y = 26.0;
-        s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
-        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
-        s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(18.0));
-        s.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::monospace(12.0));
-    });
+    let mut style = egui::Style { visuals: v, ..Default::default() };
+    style.spacing.item_spacing = vec2(6.0, 6.0);
+    style.spacing.button_padding = vec2(8.0, 4.0);
+    style.spacing.interact_size.y = 26.0;
+    for (text_style, size, family) in [
+        (egui::TextStyle::Body, 13.0, "design:ui-400"),
+        (egui::TextStyle::Button, 13.0, "design:ui-400"),
+        (egui::TextStyle::Small, 11.0, "design:ui-400"),
+        (egui::TextStyle::Heading, 18.0, "design:ui-600"),
+        (egui::TextStyle::Monospace, 12.0, "design:ui-mono"),
+    ] {
+        style.text_styles.insert(text_style, egui::FontId::new(size, egui::FontFamily::Name(family.into())));
+    }
+    style
 }
 
-pub(crate) fn setup_fonts(ctx: &Context) {
-    let mut fonts = egui::FontDefinitions::default();
+/// Add Design's named font families to the host's existing definitions.
+pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     // the interface font of the original: Geist (SIL OFL 1.1, assets/fonts), with the system
     // UI font and egui's own fonts behind it for anything Geist lacks
     let defaults = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
     let mut behind: Vec<String> = Vec::new();
     for c in ["/System/Library/Fonts/SFNS.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"] {
         if let Ok(bytes) = std::fs::read(c) {
-            fonts.font_data.insert("system-ui".into(), Arc::new(egui::FontData::from_owned(bytes)));
-            behind.push("system-ui".into());
+            fonts.font_data.insert("design:system-ui".into(), Arc::new(egui::FontData::from_owned(bytes)));
+            behind.push("design:system-ui".into());
             break;
         }
     }
     behind.extend(defaults);
     for (name, bytes) in [
-        ("ui-400", &include_bytes!("../assets/fonts/Geist-400.ttf")[..]),
-        ("ui-500", &include_bytes!("../assets/fonts/Geist-500.ttf")[..]),
-        ("ui-600", &include_bytes!("../assets/fonts/Geist-600.ttf")[..]),
-        ("ui-mono", &include_bytes!("../assets/fonts/GeistMono-400.ttf")[..]),
+        ("design:ui-400", &include_bytes!("../assets/fonts/Geist-400.ttf")[..]),
+        ("design:ui-500", &include_bytes!("../assets/fonts/Geist-500.ttf")[..]),
+        ("design:ui-600", &include_bytes!("../assets/fonts/Geist-600.ttf")[..]),
+        ("design:ui-mono", &include_bytes!("../assets/fonts/GeistMono-400.ttf")[..]),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];
         fam.extend(behind.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
-    let mut prop = vec!["ui-400".to_string()];
-    prop.extend(behind.iter().cloned());
-    fonts.families.insert(egui::FontFamily::Proportional, prop);
-    if let Some(m) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
-        m.insert(0, "ui-mono".into());
-    }
     // the original's icon font: Lucide (ISC licence, assets/fonts)
-    fonts.font_data.insert("lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/lucide.ttf"))));
-    fonts.families.insert(egui::FontFamily::Name("lucide".into()), vec!["lucide".into()]);
+    fonts.font_data.insert("design:lucide".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/fonts/lucide.ttf"))));
+    fonts.families.insert(egui::FontFamily::Name("design:lucide".into()), vec!["design:lucide".into()]);
     // the designs' own font: Inter (SIL OFL 1.1, assets/fonts), one family per weight, each
     // falling back to the UI font and the emoji fonts for symbols Inter lacks
-    let fallbacks = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+    let fallbacks = fonts.families.get(&egui::FontFamily::Name("design:ui-400".into())).cloned().unwrap_or_default();
     for (name, bytes) in [
-        ("design-400", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
-        ("design-500", &include_bytes!("../assets/fonts/Inter-Medium.ttf")[..]),
-        ("design-600", &include_bytes!("../assets/fonts/Inter-SemiBold.ttf")[..]),
-        ("design-700", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..]),
+        ("design:design-400", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
+        ("design:design-500", &include_bytes!("../assets/fonts/Inter-Medium.ttf")[..]),
+        ("design:design-600", &include_bytes!("../assets/fonts/Inter-SemiBold.ttf")[..]),
+        ("design:design-700", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..]),
     ] {
         fonts.font_data.insert(name.into(), Arc::new(egui::FontData::from_static(bytes)));
         let mut fam = vec![name.to_string()];
         fam.extend(fallbacks.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
     }
-    // the themes' Google fonts are added to these as they arrive (gfonts)
-    crate::gfonts::set_base(&fonts);
-    ctx.set_fonts(fonts);
+
 }
 
 /// Markdown handed to a coding agent: what each frame is, the theme and the layout tree

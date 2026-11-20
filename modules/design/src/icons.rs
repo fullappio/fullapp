@@ -519,17 +519,21 @@ pub fn lucide_char(name: &str) -> char {
 
 /// Draw a Lucide icon centred on `c`; `size` is the icon's full box (24 grid units).
 pub fn lucide(p: &Painter, c: Pos2, size: f32, name: &str, color: Color32) {
-    p.text(c, egui::Align2::CENTER_CENTER, lucide_char(name), FontId::new(size, egui::FontFamily::Name("lucide".into())), color);
+    p.text(c, egui::Align2::CENTER_CENTER, lucide_char(name), FontId::new(size, egui::FontFamily::Name("design:lucide".into())), color);
 }
 
 /// The interface font (Geist) at a weight: 400, 500 or 600.
 pub fn ui_font(size: f32, weight: u16) -> FontId {
     let fam = match weight {
-        0..=449 => "ui-400",
-        450..=549 => "ui-500",
-        _ => "ui-600",
+        0..=449 => "design:ui-400",
+        450..=549 => "design:ui-500",
+        _ => "design:ui-600",
     };
     FontId::new(size, egui::FontFamily::Name(fam.into()))
+}
+
+pub fn ui_mono(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("design:ui-mono".into()))
 }
 
 /// The Lucide icon the layers list shows for a kind of layer.

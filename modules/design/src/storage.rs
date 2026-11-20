@@ -1,7 +1,11 @@
-//! Saving designs and settings as JSON in the user's application-support folder.
+//! Project documents and Design preferences.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use fullapp_kit::{storage::atomic_write, ProjectDirs};
 
 use crate::model::Design;
 
@@ -10,6 +14,7 @@ use crate::model::Design;
 pub struct Settings {
     pub ai_key: String,
     pub ai_model: String,
+    #[serde(skip_serializing)]
     pub dark_ui: bool,
     /// what generates: Automatic (a connected subscription first), Claude, Codex, API key, Offline
     pub provider: crate::agents::Provider,
@@ -22,64 +27,180 @@ pub struct Settings {
     pub sample_added: bool,
 }
 
-pub fn data_dir() -> PathBuf {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
-    // a separate folder for trying things without touching the person's designs
-    let base = if let Ok(dir) = std::env::var("SCREEN_DESIGNER_DATA") {
-        PathBuf::from(dir)
-    } else if cfg!(target_os = "macos") {
-        PathBuf::from(&home).join("Library/Application Support/ScreenDesigner")
-    } else if cfg!(windows) {
-        std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(&home)).join("ScreenDesigner")
+fn app_dir() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/FullApp")
+            .join("Design")
     } else {
-        PathBuf::from(&home).join(".local/share/screen-designer")
-    };
-    let _ = std::fs::create_dir_all(&base);
-    base
-}
-
-pub fn export_dir() -> PathBuf {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
-    let d = PathBuf::from(home).join("Downloads");
-    if d.is_dir() {
-        d
-    } else {
-        data_dir()
+        home.join(".fullapp").join("Design")
     }
 }
 
-pub fn load_designs() -> Option<Vec<Design>> {
-    let s = std::fs::read_to_string(data_dir().join("designs.json")).ok()?;
-    serde_json::from_str(&s).ok()
+pub fn fonts_dir() -> PathBuf {
+    app_dir().join("fonts")
 }
 
-pub fn save_designs(d: &[Design]) {
-    if let Ok(s) = serde_json::to_string(d) {
-        let path = data_dir().join("designs.json");
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, s).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
+pub fn open_design(dirs: &ProjectDirs) -> Result<(Design, Option<String>), String> {
+    let path = dirs.design.join("design.json");
+    let mut recovery = None;
+    match fs::read(&path) {
+        Ok(bytes) => match read_design(&bytes) {
+            Ok(mut design) => {
+                prepare_design(&mut design);
+                return Ok((design, None));
+            }
+            Err(err) => {
+                let backup = archive_unreadable(&path, &bytes)?;
+                recovery = Some(format!(
+                    "The Design file could not be read ({err}). It was moved to {}.",
+                    backup.display()
+                ));
+            }
+        },
+        Err(err) if err.kind() == ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("{}: {err}", path.display())),
+    }
+
+    let name = dirs
+        .project
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Design");
+    Ok((Design::new(name, crate::theme::default_theme()), recovery))
+}
+
+fn read_design(bytes: &[u8]) -> Result<Design, String> {
+    let design: Design = serde_json::from_slice(bytes).map_err(|err| err.to_string())?;
+    validate_ids(&design)?;
+    Ok(design)
+}
+
+fn validate_ids(design: &Design) -> Result<(), String> {
+    if design.max_id() == u64::MAX {
+        return Err("The design uses an out-of-range object ID.".into());
+    }
+    Ok(())
+}
+
+/// Make a uniquely named durable backup before removing the corrupted file.
+fn archive_unreadable(path: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
+    let protect_error = |err| format!("Could not protect {}: {err}", path.display());
+    let archive = tempfile::Builder::new()
+        .prefix("recovery-")
+        .tempdir_in(path.parent().expect("document parent"))
+        .map_err(protect_error)?;
+    let backup = archive
+        .path()
+        .join(path.file_name().expect("document name"));
+    atomic_write(&backup, bytes).map_err(protect_error)?;
+    fs::remove_file(path).map_err(protect_error)?;
+    let _kept = archive.keep();
+    Ok(backup)
+}
+
+pub fn save_design(dir: &Path, design: &Design) -> Result<(), String> {
+    let path = dir.join("design.json");
+    let mut durable = design.clone();
+    durable.frames.retain(|f| !f.pending);
+    write_json(&path, &durable)
+}
+
+pub fn read_legacy(path: &Path) -> Result<Vec<Design>, String> {
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let designs: Vec<Design> =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    if designs.is_empty() {
+        return Err(format!("{} contains no designs.", path.display()));
+    }
+    for design in &designs {
+        validate_ids(design)
+            .map_err(|err| format!("{} · {}: {err}", path.display(), design.name))?;
+    }
+    Ok(designs)
+}
+
+pub fn prepare_design(design: &mut Design) {
+    use crate::model::{bump_ids_past, Kind, Size};
+
+    design.frames.retain(|f| !f.pending);
+    let old_mediconnect = design.name == "MediConnect"
+        && design.frames.iter().any(|f| f.name == "Dossier Patient")
+        && design.theme.shadows.is_empty()
+        && [
+            "MediConnect",
+            "Slate",
+            "Fern",
+            "Ember",
+            "Mono",
+            "Orchid",
+            "Lagoon",
+        ]
+        .contains(&design.theme.name.as_str());
+    if old_mediconnect {
+        let theme = crate::generator::mediconnect_design().theme;
+        design.theme = theme.clone();
+        design.generated_theme = Some(theme);
+    }
+    crate::theme::upgrade(&mut design.theme);
+    for frame in &mut design.frames {
+        frame.root.walk_mut(&mut |node| {
+            if node.kind == Kind::Column {
+                for child in &mut node.children {
+                    if child.kind == Kind::Divider
+                        && child.name == "Divider"
+                        && child.props.height == Size::Fixed(1.0)
+                        && child.props.fill == "divider"
+                    {
+                        child.name = "$divider".into();
+                    }
+                }
+            }
+        });
+    }
+    bump_ids_past(design.max_id());
+}
+
+pub fn load_settings() -> Result<Settings, String> {
+    let path = app_dir().join("settings.json");
+    match fs::read(&path) {
+        Ok(bytes) => match serde_json::from_slice(&bytes) {
+            Ok(settings) => Ok(settings),
+            Err(err) => {
+                let backup = archive_unreadable(&path, &bytes)?;
+                Err(format!(
+                    "Design settings could not be read ({err}). A copy is at {}.",
+                    backup.display()
+                ))
+            }
+        },
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(Settings::default()),
+        Err(err) => Err(format!("{}: {err}", path.display())),
     }
 }
 
-pub fn load_settings() -> Settings {
-    std::fs::read_to_string(data_dir().join("settings.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+pub fn save_settings(settings: &Settings) -> Result<(), String> {
+    write_json(&app_dir().join("settings.json"), settings)
 }
 
-pub fn save_settings(s: &Settings) {
-    if let Ok(t) = serde_json::to_string_pretty(s) {
-        let _ = std::fs::write(data_dir().join("settings.json"), t);
-    }
+fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(value).map_err(|e| format!("{}: {e}", path.display()))?;
+    atomic_write(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn safe_name(s: &str) -> String {
     let t: String = s
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect();
     let t = t.trim_matches('-').to_string();
     if t.is_empty() {

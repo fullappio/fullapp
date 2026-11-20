@@ -71,10 +71,8 @@ pub fn token_title(t: &str) -> String {
 /// What the Preset Themes field says: "Generated Theme" while the design has the theme it was
 /// made with, a preset's name while it has exactly that preset, else "Custom".
 pub fn preset_label(d: &Design) -> String {
-    if let Some(g) = &d.generated_theme {
-        if theme::same_values(&d.theme, g) {
-            return "Generated Theme".into();
-        }
+    if theme::same_values(&d.theme, d.generated_theme.as_ref().unwrap_or(&d.theme)) {
+        return "Generated Theme".into();
     }
     theme::presets().into_iter().find(|p| theme::same_values(&d.theme, p)).map(|p| p.name).unwrap_or_else(|| "Custom".into())
 }
@@ -389,7 +387,7 @@ fn slider(ui: &mut Ui, id: Id, v: f32) -> Option<f32> {
 fn chip(ui: &mut Ui, text: &str) {
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 19.0), Sense::hover());
-    let g = ui.painter().layout_no_wrap(text.to_string(), egui::FontId::monospace(10.5), LABEL);
+    let g = ui.painter().layout_no_wrap(text.to_string(), crate::icons::ui_mono(10.5), LABEL);
     let cr = Rect::from_min_max(pos2(r.max.x - g.size().x - 14.0, r.min.y), r.max);
     ui.painter().rect_filled(cr, 4, CHIP);
     ui.painter().galley(pos2(cr.min.x + 7.0, cr.center().y - g.size().y / 2.0), g, LABEL);
@@ -466,9 +464,8 @@ impl App {
             egui::Popup::menu(&resp).width(w).gap(4.0).frame(popup_frame(ui)).show(|ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 let mut rows: Vec<(String, Option<Theme>)> = Vec::new();
-                if let Some(g) = &snap.generated_theme {
-                    rows.push(("Generated Theme".into(), Some(g.clone())));
-                }
+                let original = snap.generated_theme.as_ref().unwrap_or(&snap.theme);
+                rows.push(("Generated Theme".into(), Some(original.clone())));
                 for p in &presets {
                     rows.push((p.name.clone(), Some(p.clone())));
                 }
@@ -829,7 +826,7 @@ fn font_menu(ui: &mut Ui, resp: &egui::Response, id: &str, current: &str) -> Opt
                 if i < TOP_FONTS.len() {
                     crate::gfonts::request(f);
                 }
-                let font = match crate::gfonts::family_for_preview(f) {
+                let font = match crate::gfonts::family_for_preview(ui.ctx(), f) {
                     Some(name) => egui::FontId::new(13.0, egui::FontFamily::Name(name.into())),
                     None => icons::ui_font(12.5, 400),
                 };

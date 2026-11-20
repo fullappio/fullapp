@@ -93,23 +93,24 @@ pub fn text_family<'a>(n: &Node, theme: &'a Theme) -> &'a str {
 
 /// The design font for a family and weight: the theme's Google font once it is loaded
 /// (gfonts), else the bundled Inter cut nearest to the weight (see setup_fonts).
-pub fn design_font(size: f32, weight: f32, family: &str) -> FontId {
-    if let Some(name) = crate::gfonts::family_for(family, weight) {
+pub fn design_font(ctx: &egui::Context, size: f32, weight: f32, family: &str) -> FontId {
+    if let Some(name) = crate::gfonts::family_for(ctx, family, weight) {
         return FontId::new(size.max(1.0), egui::FontFamily::Name(name.into()));
     }
     let name = if weight >= 650.0 {
-        "design-700"
+        "design:design-700"
     } else if weight >= 550.0 {
-        "design-600"
+        "design:design-600"
     } else if weight >= 450.0 {
-        "design-500"
+        "design:design-500"
     } else {
-        "design-400"
+        "design:design-400"
     };
     FontId::new(size.max(1.0), egui::FontFamily::Name(name.into()))
 }
 
 pub fn text_job(
+    ctx: &egui::Context,
     text: &str,
     size: f32,
     line_height: f32,
@@ -120,7 +121,7 @@ pub fn text_job(
     family: &str,
 ) -> LayoutJob {
     let mut job = LayoutJob::default();
-    let mut fmt = egui::TextFormat::simple(design_font(size, weight, family), color);
+    let mut fmt = egui::TextFormat::simple(design_font(ctx, size, weight, family), color);
     fmt.line_height = Some(size * line_height.max(0.8));
     job.append(text, 0.0, fmt);
     job.wrap.max_width = if wrap.is_finite() && wrap > 0.0 { wrap } else { f32::INFINITY };
@@ -137,7 +138,7 @@ pub fn text_job(
 fn measure_text(cx: &Cx, n: &Node, text: &str, wrap: f32) -> Vec2 {
     let (size, lh, weight) = text_size(n, cx.theme);
     let t = if text.is_empty() { " " } else { text };
-    let mut job = text_job(t, size, lh, Color32::WHITE, wrap, TextAlign::Left, weight, text_family(n, cx.theme));
+    let mut job = text_job(cx.painter.ctx(), t, size, lh, Color32::WHITE, wrap, TextAlign::Left, weight, text_family(n, cx.theme));
     if n.props.max_lines > 0 {
         job.wrap.max_rows = n.props.max_lines as usize;
     }

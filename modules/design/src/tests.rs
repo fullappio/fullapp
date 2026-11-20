@@ -9,7 +9,9 @@ use crate::theme;
 
 fn with_painter<R>(f: impl FnOnce(&egui::Painter) -> R) -> R {
     let ctx = egui::Context::default();
-    crate::app::setup_fonts(&ctx);
+    let mut fonts = egui::FontDefinitions::default();
+    crate::register_fonts(&mut fonts);
+    ctx.set_fonts(fonts);
     let _ = ctx.run(Default::default(), |_| {});
     let mut f = Some(f);
     let mut out = None;

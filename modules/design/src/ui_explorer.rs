@@ -1,4 +1,4 @@
-//! The Style Explorer, as the original's (filmed 2026-11-19, MECHANICS.md §18): the home
+//! The Style Explorer, as the original's (filmed 2026-11-19, MECHANICS.md §18): the generation
 //! prompt in "Explore Styles" mode opens it at once with eight skeleton phone cards that fill
 //! side by side with the app's main screen in eight different style directions (the original
 //! had all eight in about 20 s). A sidebar explains it: hover a proposal to reveal its actions,
@@ -49,7 +49,7 @@ pub struct Explorer {
     /// the proposal whose "Prompt for Changes" box is open, and its text
     pub change_for: Option<usize>,
     pub change_text: String,
-    /// pictures attached on the home page, shown to the AI with every proposal
+    /// pictures attached to the app prompt, shown to the AI with every proposal
     pub refs: Vec<std::path::PathBuf>,
 }
 
@@ -64,9 +64,10 @@ fn preset_theme(name: &str) -> Theme {
 }
 
 impl App {
-    /// The home prompt in Explore Styles mode: open the explorer and ask for eight proposals.
+    /// The app prompt in Explore Styles mode: open the explorer and ask for eight proposals.
     pub fn start_explorer(&mut self, idea: &str, desktop: bool) {
-        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec!["Original styles".into()], generations: 0, dark: false, change_for: None, change_text: String::new(), refs: std::mem::take(&mut self.home_attachments) };
+        let refs = self.take_attachments();
+        let mut ex = Explorer { idea: idea.to_string(), desktop, variants: Vec::new(), groups: vec!["Original styles".into()], generations: 0, dark: false, change_for: None, change_text: String::new(), refs };
         for (name, preset, direction) in crate::prompts::pick_directions(0, FIRST_BATCH) {
             let mut th = preset_theme(preset);
             th.name = name.to_string();
@@ -111,22 +112,40 @@ impl App {
         }
     }
 
+    fn stop_explorer(&mut self) {
+        self.ai_jobs.retain(|(job, target)| {
+            if matches!(target, AiTarget::Variant(_)) {
+                job.stop();
+                return false;
+            }
+            true
+        });
+        self.ai_queue.retain(|job| !matches!(job.target, AiTarget::Variant(_)));
+    }
+
     fn use_style(&mut self, i: usize) {
+        self.stop_explorer();
         let Some(ex) = self.explorer.take() else { return };
         let Some(v) = ex.variants.get(i) else { return };
         let Some(root) = v.root.clone() else { return };
         let dev = if ex.desktop { "desktop" } else { DEFAULT_PHONE };
         let mut th = v.theme.clone();
         th.name = v.name.clone();
-        let mut d = Design::new(&crate::generator::title_from_prompt(&ex.idea), th);
+        let Some(d) = self.design_mut() else { return };
+        if d.frames.is_empty() {
+            d.name = crate::generator::title_from_prompt(&ex.idea);
+        }
+        d.theme = th.clone();
+        d.generated_theme = Some(th);
         d.prompts.push(ex.idea.clone());
         let mut f = Frame::new("Home", dev, root);
         f.prompt = ex.idea.clone();
         let fid = d.add_frame(f);
-        self.designs.insert(0, d);
-        self.open_design(0);
+        self.view = View::Editor;
+        self.fit_pending = true;
+        self.studio = None;
+        self.sel_node = None;
         self.sel_frame = None;
-        self.dirty = true;
         let style = Some(v.preset.clone());
         self.start_app_generation(&ex.idea, ex.desktop, style, Some(fid), ex.refs.clone());
     }
@@ -134,23 +153,22 @@ impl App {
     pub fn explorer_ui(&mut self, ctx: &Context) {
         let p = pal(self.settings.dark_ui);
         let Some(ex) = self.explorer.as_ref() else {
-            self.view = View::Home;
+            self.view = View::Editor;
             return;
         };
         let (n_ready, n_gen) = (ex.ready(), ex.generations);
         let groups: Vec<(String, usize)> = ex.groups.iter().enumerate().map(|(g, t)| (t.clone(), ex.variants.iter().filter(|v| v.group == g && v.root.is_some()).count())).collect();
         let mut back = false;
         let mut toggle_dark = false;
-        egui::SidePanel::left("explorer_side").show_separator_line(false).exact_width(SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(p.panel).inner_margin(egui::Margin { left: 30, right: 22, top: 56, bottom: 16 })).show(ctx, |ui| {
+        egui::SidePanel::left("design_explorer_side").show_separator_line(false).exact_width(SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(p.panel).inner_margin(egui::Margin { left: 30, right: 22, top: 16, bottom: 16 })).show(ctx, |ui| {
+            ui.set_style(self.ui_style());
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let w = ui.available_width();
-            // the window's buttons at the panel's corner, as on the home page
             let panel = ui.max_rect();
-            crate::ui_home::window_lights(ui, panel.min.x - 30.0, panel.min.y - 56.0);
-            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 56.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, Color32::from_rgb(0xE9, 0xE9, 0xEA)));
+            ui.painter().line_segment([pos2(panel.max.x + 22.0 - 0.5, panel.min.y - 16.0), pos2(panel.max.x + 22.0 - 0.5, panel.max.y + 16.0)], Stroke::new(1.0, Color32::from_rgb(0xE9, 0xE9, 0xEA)));
             let (top, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
             let br = Rect::from_center_size(pos2(top.min.x + 0.0, top.center().y), vec2(24.0, 24.0));
-            if ui.interact(br, Id::new("ex_back"), Sense::click()).on_hover_text("Back to home").clicked() {
+            if ui.interact(br, Id::new("ex_back"), Sense::click()).on_hover_text("Back to Design").clicked() {
                 back = true;
             }
             icons::lucide(ui.painter(), br.center(), 14.0, "arrow-left", p.weak);
@@ -171,7 +189,7 @@ impl App {
             ui.painter().galley(r.min, g, p.weak);
             ui.add_space(10.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
-            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{n_ready} variants across {n_gen} generations"), egui::FontId::monospace(10.0), p.faint);
+            ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{n_ready} variants across {n_gen} generations"), crate::icons::ui_mono(10.0), p.faint);
             ui.add_space(14.0);
             let (r, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
             ui.painter().line_segment([pos2(r.min.x - 14.0, r.center().y), pos2(r.max.x + 0.0, r.center().y)], Stroke::new(1.0, p.border));
@@ -186,7 +204,7 @@ impl App {
             ];
             for (k, (pre, key, rest)) in tips.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 25.0), Sense::hover());
-                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), egui::FontId::monospace(11.5), p.text);
+                ui.painter().text(pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, format!("{}.", k + 1), crate::icons::ui_mono(11.5), p.text);
                 let mut job = egui::text::LayoutJob::default();
                 let plain = egui::TextFormat::simple(icons::ui_font(11.5, 400), p.weak);
                 let strong = egui::TextFormat::simple(icons::ui_font(11.5, 500), p.text);
@@ -215,9 +233,9 @@ impl App {
             }
         });
         if back {
-            self.stop_ai();
+            self.stop_explorer();
             self.explorer = None;
-            self.view = View::Home;
+            self.view = View::Editor;
             return;
         }
         if toggle_dark {
@@ -227,6 +245,7 @@ impl App {
         }
         let mut act: Option<(usize, &'static str)> = None;
         egui::CentralPanel::default().frame(egui::Frame::new().fill(p.panel)).show(ctx, |ui| {
+            ui.set_style(self.ui_style());
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let Some(ex) = self.explorer.as_ref() else { return };
                 let card_h = if ex.desktop { CARD_W * 1024.0 / 1440.0 * 2.0 } else { CARD_W * 956.0 / 440.0 };
@@ -255,7 +274,7 @@ impl App {
                             let expanded = layout::expand(root, &[]);
                             let cx = Cx { painter: &painter, theme: &v.theme };
                             let laid = layout::layout(&expanded, size, &cx);
-                            paint_nodes(&Paint { painter: &painter, origin: r.min, zoom, theme: &v.theme, dark: ex.dark }, &laid);
+                            paint_nodes(&Paint { painter: &painter, origin: r.min, zoom, theme: &v.theme, dark: ex.dark, photos: &self.photos }, &laid);
                         }
                         _ => {
                             card_skeleton(&painter, r, i, now);
@@ -287,7 +306,7 @@ impl App {
                 }
             });
             // Pixabay asks for a mention wherever its photos appear
-            if crate::images::take_shown() {
+            if self.photos.take_shown() {
                 let r = ui.max_rect();
                 ui.painter().text(r.right_bottom() + vec2(-16.0, -12.0), Align2::RIGHT_BOTTOM, "Photos: Pixabay", icons::ui_font(10.5, 400), p.faint);
             }
@@ -296,7 +315,7 @@ impl App {
         if let Some(i) = self.explorer.as_ref().and_then(|e| e.change_for) {
             let mut submit = false;
             let mut close = false;
-            egui::Area::new(Id::new("ex_change")).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -40.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+            egui::Area::new(Id::new("design_ex_change")).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -40.0)).order(egui::Order::Foreground).show(ctx, |ui| {
                 egui::Frame::new().fill(p.panel).stroke(Stroke::new(1.0, p.border)).corner_radius(14).inner_margin(12).shadow(egui::epaint::Shadow { offset: [0, 6], blur: 24, spread: 0, color: Color32::from_black_alpha(30) }).show(ui, |ui| {
                     ui.set_width(560.0);
                     let name = self.explorer.as_ref().and_then(|e| e.variants.get(i)).map(|v| v.name.clone()).unwrap_or_default();
@@ -332,7 +351,7 @@ impl App {
                 "more" => self.more_like(i),
                 "remix" => {
                     if let Some(v) = self.explorer.as_mut().and_then(|e| e.variants.get_mut(i)) {
-                        v.theme.remix(self.frame_no.wrapping_mul(2654435761));
+                        v.theme.remix(ctx.cumulative_pass_nr().wrapping_mul(2654435761));
                     }
                 }
                 "prompt" => {

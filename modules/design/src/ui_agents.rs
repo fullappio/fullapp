@@ -59,7 +59,7 @@ impl App {
             Provider::Codex => format!("Codex · {}", model_label(&self.codex, &self.settings.codex_model)),
             Provider::ApiKey => "API key".into(),
             _ => {
-                if self.claude.checked || self.codex.checked || self.screenshot.is_some() {
+                if self.claude.checked || self.codex.checked {
                     "Offline".into()
                 } else {
                     "Checking…".into()
@@ -80,14 +80,15 @@ impl App {
         }
     }
 
-    fn save_settings_now(&self) {
-        if self.screenshot.is_none() {
-            crate::storage::save_settings(&self.settings);
+    fn save_settings_now(&mut self, ctx: &Context) {
+        if let Err(error) = crate::storage::save_settings(&self.settings) {
+            self.notify(ctx, error);
         }
     }
 
     /// The menu: generators with their connection state, and the active agent's models.
     pub fn agent_menu(&mut self, ui: &mut Ui) {
+        ui.set_style(self.ui_style());
         let p = pal(self.settings.dark_ui);
         ui.set_min_width(300.0);
         ui.spacing_mut().item_spacing.y = 2.0;
@@ -155,7 +156,7 @@ impl App {
             }
             if resp.clicked() && !button_hit {
                 self.settings.provider = prov;
-                self.save_settings_now();
+                self.save_settings_now(&ctx);
             }
         }
         if let Some(pv) = connect {
@@ -188,7 +189,7 @@ impl App {
                     } else {
                         self.settings.codex_model = id.clone();
                     }
-                    self.save_settings_now();
+                    self.save_settings_now(&ctx);
                 }
             }
         }
@@ -235,13 +236,13 @@ impl App {
     /// The original's "Agent Session Idle" pill at the top left of the canvas: idle, or the
     /// running generation with its time and a Stop button.
     pub fn agent_pill(&mut self, ctx: &Context) {
-        if self.export.is_some() || self.studio.is_some() {
+        if self.studio.is_some() {
             return;
         }
         let p = pal(self.settings.dark_ui);
         let cr = self.canvas_rect;
         // the original's pill: "1 Active Agent" while it works (capture t5_probe)
-        let jobs: Vec<(u64, String, String)> = self.ai_jobs.iter().map(|(j, _, _)| (j.started.elapsed().as_secs(), j.engine.clone(), j.label.clone())).collect();
+        let jobs: Vec<(u64, String, String)> = self.ai_jobs.iter().map(|(j, _)| (j.started.elapsed().as_secs(), j.engine.clone(), j.label.clone())).collect();
         let running = jobs.first().map(|(s, e, _)| (*s, e.clone(), jobs.iter().map(|(s, _, l)| format!("{l} ({s} s)")).collect::<Vec<_>>().join("\n")));
         let text = match &running {
             Some(_) => {
@@ -250,7 +251,7 @@ impl App {
             }
             None => "Agent Session Idle".to_string(),
         };
-        egui::Area::new(Id::new("agent_pill")).fixed_pos(pos2(cr.min.x + 16.0, cr.min.y + 10.0)).order(egui::Order::Middle).show(ctx, |ui| {
+        egui::Area::new(Id::new("design_agent_pill")).fixed_pos(pos2(cr.min.x + 16.0, cr.min.y + 10.0)).order(egui::Order::Middle).show(ctx, |ui| {
             let g = ui.painter().layout_no_wrap(text, icons::ui_font(11.5, 400), p.text);
             let stop_w = if running.is_some() { 26.0 } else { 0.0 };
             let w = 30.0 + g.size().x + 30.0 + stop_w;
