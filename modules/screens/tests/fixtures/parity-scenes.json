@@ -1,0 +1,1357 @@
+{
+  "2d": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 66.0,
+          "x": 50.0,
+          "y": 78.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": false,
+          "device3D": "iphone",
+          "rotation3D": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "top",
+          "offsetY": 7.0,
+          "lineHeight": 110.0
+        },
+        "elements": [],
+        "popouts": []
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  },
+  "bottom": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 60.0,
+          "x": 50.0,
+          "y": 15.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": false,
+          "device3D": "iphone",
+          "rotation3D": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "bottom",
+          "offsetY": 12.0,
+          "lineHeight": 110.0
+        },
+        "elements": [],
+        "popouts": []
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  },
+  "elements": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 66.0,
+          "x": 50.0,
+          "y": 78.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": false,
+          "device3D": "iphone",
+          "rotation3D": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "top",
+          "offsetY": 7.0,
+          "lineHeight": 110.0
+        },
+        "elements": [
+          {
+            "id": "94a76060-5493-42c9-9efd-5bbf977bbf3b",
+            "type": "text",
+            "name": "Text",
+            "x": 50.0,
+            "y": 88.0,
+            "width": 45.0,
+            "rotation": 0.0,
+            "opacity": 100.0,
+            "layer": "above-text",
+            "src": null,
+            "text": "4.9 / 5",
+            "texts": {
+              "en": "4.9 / 5"
+            },
+            "emoji": "⭐",
+            "iconName": "star",
+            "iconColor": "#ffffff",
+            "iconStrokeWidth": 2.0,
+            "iconShadow": {
+              "enabled": false,
+              "color": "#000000",
+              "blur": 40.0,
+              "opacity": 30.0,
+              "x": 0.0,
+              "y": 20.0
+            },
+            "font": "Arial",
+            "fontSize": 70.0,
+            "fontWeight": "600",
+            "fontColor": "#ffffff",
+            "italic": false,
+            "frame": "laurel-detailed-star",
+            "frameColor": "#ffffff",
+            "frameScale": 100.0
+          }
+        ],
+        "popouts": []
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  },
+  "popouts": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 66.0,
+          "x": 50.0,
+          "y": 78.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": false,
+          "device3D": "iphone",
+          "rotation3D": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "top",
+          "offsetY": 7.0,
+          "lineHeight": 110.0
+        },
+        "elements": [],
+        "popouts": [
+          {
+            "id": "228a7c66-eff0-4d22-8fbd-ef9c22cf6cca",
+            "cropX": 25.0,
+            "cropY": 25.0,
+            "cropWidth": 30.0,
+            "cropHeight": 30.0,
+            "x": 70.0,
+            "y": 30.0,
+            "width": 30.0,
+            "rotation": 0.0,
+            "opacity": 100.0,
+            "cornerRadius": 12.0,
+            "shadow": {
+              "enabled": true,
+              "color": "#000000",
+              "blur": 40.0,
+              "opacity": 30.0,
+              "x": 0.0,
+              "y": 20.0
+            },
+            "border": {
+              "enabled": true,
+              "color": "#ffffff",
+              "width": 3.0,
+              "opacity": 100.0
+            }
+          }
+        ]
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  },
+  "3d-iphone": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 66.0,
+          "x": 50.0,
+          "y": 78.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": true,
+          "device3D": "iphone",
+          "rotation3D": {
+            "x": 10.0,
+            "y": -18.0,
+            "z": -5.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "top",
+          "offsetY": 7.0,
+          "lineHeight": 110.0
+        },
+        "elements": [],
+        "popouts": []
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  },
+  "3d-samsung": {
+    "id": "visual-fixture",
+    "name": "Default Project",
+    "formatVersion": 2,
+    "screenshots": [
+      {
+        "id": "parity-screen",
+        "name": "Reference image",
+        "localizedImages": {
+          "en": {
+            "name": "reference-en.png",
+            "src": ""
+          }
+        },
+        "background": {
+          "type": "gradient",
+          "gradient": {
+            "angle": 135.0,
+            "stops": [
+              {
+                "color": "#667eea",
+                "position": 0.0
+              },
+              {
+                "color": "#764ba2",
+                "position": 100.0
+              }
+            ]
+          },
+          "solid": "#1a1a2e",
+          "imageSrc": null,
+          "imageFit": "cover",
+          "imageBlur": 0.0,
+          "overlayColor": "#000000",
+          "overlayOpacity": 0.0,
+          "noise": false,
+          "noiseIntensity": 10.0
+        },
+        "screenshot": {
+          "scale": 66.0,
+          "x": 50.0,
+          "y": 78.0,
+          "rotation": 0.0,
+          "perspective": 0.0,
+          "cornerRadius": 24.0,
+          "use3D": true,
+          "device3D": "samsung",
+          "rotation3D": {
+            "x": 10.0,
+            "y": -18.0,
+            "z": -5.0
+          },
+          "frameColor": null,
+          "shadow": {
+            "enabled": true,
+            "color": "#000000",
+            "blur": 40.0,
+            "opacity": 30.0,
+            "x": 0.0,
+            "y": 20.0
+          },
+          "frame": {
+            "enabled": false,
+            "color": "#1d1d1f",
+            "width": 12.0,
+            "opacity": 100.0
+          }
+        },
+        "text": {
+          "headlineEnabled": true,
+          "headlines": {
+            "en": "Parité visuelle\nMême composition"
+          },
+          "headlineFont": "Arial, sans-serif",
+          "headlineSize": 90.0,
+          "headlineWeight": "600",
+          "headlineItalic": false,
+          "headlineUnderline": false,
+          "headlineStrikethrough": false,
+          "headlineColor": "#ffffff",
+          "subheadlineEnabled": true,
+          "subheadlines": {
+            "en": "Comparer les deux versions"
+          },
+          "subheadlineFont": "Arial, sans-serif",
+          "subheadlineSize": 44.0,
+          "subheadlineWeight": "400",
+          "subheadlineItalic": false,
+          "subheadlineUnderline": false,
+          "subheadlineStrikethrough": false,
+          "subheadlineColor": "#ffffff",
+          "subheadlineOpacity": 70.0,
+          "perLanguageLayout": false,
+          "languageSettings": {
+            "en": {
+              "headlineSize": 100.0,
+              "subheadlineSize": 50.0,
+              "position": "top",
+              "offsetY": 12.0,
+              "lineHeight": 110.0
+            }
+          },
+          "position": "top",
+          "offsetY": 7.0,
+          "lineHeight": 110.0
+        },
+        "elements": [],
+        "popouts": []
+      }
+    ],
+    "selectedIndex": 0,
+    "outputDevice": "iphone-6.9",
+    "customWidth": 1320,
+    "customHeight": 2868,
+    "currentLanguage": "en",
+    "projectLanguages": [
+      "en"
+    ],
+    "defaults": {
+      "background": {
+        "type": "gradient",
+        "gradient": {
+          "angle": 135.0,
+          "stops": [
+            {
+              "color": "#667eea",
+              "position": 0.0
+            },
+            {
+              "color": "#764ba2",
+              "position": 100.0
+            }
+          ]
+        },
+        "solid": "#1a1a2e",
+        "imageSrc": null,
+        "imageFit": "cover",
+        "imageBlur": 0.0,
+        "overlayColor": "#000000",
+        "overlayOpacity": 0.0,
+        "noise": false,
+        "noiseIntensity": 10.0
+      },
+      "screenshot": {
+        "scale": 70.0,
+        "x": 50.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "perspective": 0.0,
+        "cornerRadius": 24.0,
+        "use3D": false,
+        "device3D": "iphone",
+        "rotation3D": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "frameColor": null,
+        "shadow": {
+          "enabled": true,
+          "color": "#000000",
+          "blur": 40.0,
+          "opacity": 30.0,
+          "x": 0.0,
+          "y": 20.0
+        },
+        "frame": {
+          "enabled": false,
+          "color": "#1d1d1f",
+          "width": 12.0,
+          "opacity": 100.0
+        }
+      },
+      "text": {
+        "headlineEnabled": true,
+        "headlines": {
+          "en": ""
+        },
+        "headlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "headlineSize": 100.0,
+        "headlineWeight": "600",
+        "headlineItalic": false,
+        "headlineUnderline": false,
+        "headlineStrikethrough": false,
+        "headlineColor": "#ffffff",
+        "subheadlineEnabled": false,
+        "subheadlines": {
+          "en": ""
+        },
+        "subheadlineFont": "-apple-system, BlinkMacSystemFont, 'SF Pro Display'",
+        "subheadlineSize": 50.0,
+        "subheadlineWeight": "400",
+        "subheadlineItalic": false,
+        "subheadlineUnderline": false,
+        "subheadlineStrikethrough": false,
+        "subheadlineColor": "#ffffff",
+        "subheadlineOpacity": 70.0,
+        "perLanguageLayout": false,
+        "languageSettings": {
+          "en": {
+            "headlineSize": 100.0,
+            "subheadlineSize": 50.0,
+            "position": "top",
+            "offsetY": 12.0,
+            "lineHeight": 110.0
+          }
+        },
+        "position": "top",
+        "offsetY": 12.0,
+        "lineHeight": 110.0
+      },
+      "elements": [],
+      "popouts": []
+    }
+  }
+}

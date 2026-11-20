@@ -1,0 +1,40 @@
+[package]
+name = "appscreen"
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Native App Store screenshot studio built with Rust and egui"
+license = "MIT"
+include = ["src/**", "assets/**", "tests/**", "examples/**", "docs/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+cosmic-text = "0.14"
+directories = "6"
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "clipboard", "links", "system_fonts", "glow", "x11", "wayland", "persistence"] }
+glam = "0.30"
+gltf = "1.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+resvg = "0.45"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+uuid = { version = "1", features = ["v4", "serde"] }
+rfd = "0.18"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Tests inherit this profile. Keep local build artifacts small.
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "deny"
