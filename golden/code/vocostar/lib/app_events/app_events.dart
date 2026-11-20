@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '/actions/action_blocks.dart' as action_blocks;
 
 /// Scope of where the event is being handled.
 enum AppEventScope { GLOBAL, LOCAL }
@@ -31,10 +32,29 @@ class AppEventService {
   }
 }
 
+class GetAppOnBoarding extends AppEvent {
+  const GetAppOnBoarding({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.LOCAL);
+}
+
+class GetAppPaywall extends AppEvent {
+  const GetAppPaywall({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.LOCAL);
+}
+
+class GetUserMedia extends AppEvent {
+  const GetUserMedia({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.LOCAL);
+}
+
+class GetAppDatabase extends AppEvent {
+  const GetAppDatabase({super.debugId, super.waitForCompletion = true, required super.timestamp}) : super(scope: AppEventScope.GLOBAL);
+}
+
 /// Handles global events.
 Future<void> handleGlobalEvent(AppEvent event, BuildContext? context) async {
   if (context == null) return;
   switch (event) {
+    case GetAppDatabase():
+      await action_blocks.getAppVocals(context,);
+      return;
     default:
       return;
   }

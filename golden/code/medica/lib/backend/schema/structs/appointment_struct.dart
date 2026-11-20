@@ -45,5 +45,9 @@ class AppointmentStruct {
         'mode': _mode,
       };
 
+  static AppointmentStruct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+
+  Map<String, dynamic> toSerializableMap() => toMap();
+
   dynamic operator [](String key) => toMap()[key];
 }

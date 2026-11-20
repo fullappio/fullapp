@@ -36,3 +36,15 @@ sur le Mac dans ~/Downloads) :
 puis les fichiers du projet téléchargés depuis le stockage de FlutterFlow (logo, police d'icônes MyFlutterApp, Lottie)
 copiés dans `vocostar.media/` sous un nom relatif. Son export passe maintenant (« ok »).
 
+
+## vocostar.json : refait depuis l'archive du 20/11, avec les données du projet
+
+Refait par l'importeur depuis `vocal-transform-z2j7dp_yamls.zip` (20/11), seule dans un dossier (sans le code exporté à
+côté, dont les vidéos pèseraient 11 Mo) :
+
+    cd golden/projects && fullapp --flutterflow-to-project <dossier>/vocal-transform-z2j7dp_yamls.zip vocostar.json
+
+L'import copie lui-même les fichiers du projet dans `vocostar.media/` (`ff_import_data::own_media`, comme un média
+ajouté à la main) : les 8 que l'archive nomme, pris au stockage de FlutterFlow. Le projet a maintenant ses blocs
+d'actions, ses événements, le cache de sa requête, ses dossiers, son storyboard, ses permissions et les réglages des
+fichiers de l'archive (authentification personnalisée, Firebase, écran de démarrage, barre d'app…).

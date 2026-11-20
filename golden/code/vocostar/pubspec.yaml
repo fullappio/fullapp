@@ -61,15 +61,15 @@ flutter:
   config:
     enable-swift-package-manager: true
   assets:
-    - assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf
-    - assets/files/rl_f_q_b6_q0k_h_2f73ed773e039a8a_59b9e7d22f2bcc5a.json
-    - assets/files/ff_c_j_u_seivx_bd277489815e7299_3d26331bab0c82b8.json
-    - assets/images/logo_icon_34b3e37a6047eb77_334a812e2363e295.png
-    - assets/images/logo_vocostar_f3c93ff6012d42d2_f8bc764f50c53894.png
-    - assets/files/m_sen_v2c_l_gf_0097144a4eed579d_b7ac5bdbb7c868b6.json
-    - assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json
-    - assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json
+    - assets/files/ff_c_j_u_seivx_76fe7c4b6d67d2c3_501fc62ea11675f2.json
+    - assets/images/logo_icon_58f2609537544d03_3fd0cd669e0f060b.png
+    - assets/images/logo_vocostar_158a2cc9e9d6108d_b9a27e74c2c1058b.png
+    - assets/files/m_sen_v2c_l_gf_dc5b38ace3ecdf54_83c25a1c94e82f9b.json
+    - assets/files/my_flutter_app_2823b23711fb83ea_7ecdce5521a21fd7.ttf
+    - assets/files/process_76fe7c4b6d67d2c3_c37996c7140b3cf4.json
+    - assets/files/rl_f_q_b6_q0k_h_faecf979d3721b79_250ee0cc55b8bc7d.json
+    - assets/files/voiceanim_3efc8447dcd939c4_c5138b54d3cea8bc.json
   fonts:
     - family: "MyFlutterApp"
       fonts:
-        - asset: assets/files/my_flutter_app_ddd2c139cf3e5ea7_8364f3b2b0242ff4.ttf
+        - asset: assets/files/my_flutter_app_2823b23711fb83ea_7ecdce5521a21fd7.ttf

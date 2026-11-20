@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Capturez l'audio et la vidéo pour appliquer des effets de modification vocale par IA.";
+"NSMicrophoneUsageDescription" = "Enregistrez votre voix pour appliquer des effets de modification vocale par IA.";
+"NSPhotoLibraryUsageDescription" = "Importez vos fichiers audio ou vidéo pour appliquer des effets de modification vocale.";

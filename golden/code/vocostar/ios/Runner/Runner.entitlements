@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
+<!-- FULLAPP FILE SETTINGS entitlement -->
+<!-- APSEnvironment -->
+<key>aps-environment</key>
+<string>production</string>
+<!-- END FULLAPP FILE SETTINGS entitlement -->
 </dict>
 </plist>

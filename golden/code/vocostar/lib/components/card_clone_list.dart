@@ -102,7 +102,7 @@ class _CardCloneListState extends State<CardCloneList> {
                 ),
             ),
             if ((widget.job ?? false))
-            Lottie.asset('assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
+            Lottie.asset('assets/files/voiceanim_3efc8447dcd939c4_c5138b54d3cea8bc.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
           ],
         ),
     );

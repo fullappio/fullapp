@@ -102,9 +102,9 @@ class _UserCloneState extends State<UserClone> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Expanded(flex: 1, child:
-            BackendQuery(requestKey: queryRequestKey('425:Api:get User Vocals', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, false),
+            BackendQuery(requestKey: queryRequestKey('Api:get User Vocals:userClone', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, true),
               stream: (limit) => backendStream('425', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
-              cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
+              cache: true, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
               loading: const Center(child: Padding(padding: EdgeInsets.all(0), child: Center(child: CircularProgressIndicator()))),
               builder: (context, query425) =>
               Container(

@@ -72,5 +72,9 @@ class AppPaywallStruct {
         'play_store_yearly_id': _playStoreYearlyId,
       };
 
+  static AppPaywallStruct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+
+  Map<String, dynamic> toSerializableMap() => toMap();
+
   dynamic operator [](String key) => toMap()[key];
 }

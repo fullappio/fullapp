@@ -18,5 +18,9 @@ class NewType9Struct {
         'name': _name,
       };
 
+  static NewType9Struct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+
+  Map<String, dynamic> toSerializableMap() => toMap();
+
   dynamic operator [](String key) => toMap()[key];
 }

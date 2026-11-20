@@ -60,9 +60,9 @@ class MyApp extends StatelessWidget {
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      initialRoute: UserVocals.routeName,
+      initialRoute: Index.routeName,
       routes: {
-        '/': (context) => const NavBarPage(initialPage: 'UserVocals'),
+        '/': (context) => const Index(),
         SettingsLanguage.routeName: (context) => const SettingsLanguage(),
         UserPlayerMedia.routeName: (context) => const UserPlayerMedia(),
         Onboard01.routeName: (context) => const Onboard01(),

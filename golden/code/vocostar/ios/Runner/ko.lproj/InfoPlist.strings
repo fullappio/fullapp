@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "오디오와 비디오를 캡처하여 AI 음성 변조 효과를 적용하세요.";
+"NSMicrophoneUsageDescription" = "음성을 녹음하여 AI 음성 변환 효과를 적용해 보세요.";
+"NSPhotoLibraryUsageDescription" = "음성 또는 비디오 파일을 가져와 음성 변조 효과를 적용하세요.";

@@ -58,7 +58,7 @@ class _UserUploadState extends State<UserUpload> {
               ),
             ),
             Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 50.0, 0.0, 0.0), child:
-              Lottie.asset('assets/files/process_80e4fe6bf9964172_a0bc004c0df8129f.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
+              Lottie.asset('assets/files/process_76fe7c4b6d67d2c3_c37996c7140b3cf4.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
             ),
             Text(AppLocalizations.of(context)!.theTimeDependsOn,
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 14.0),
