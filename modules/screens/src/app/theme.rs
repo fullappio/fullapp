@@ -1,8 +1,48 @@
-//! FullApp chrome and the Screen studio's control icons.
-use egui::{
-    Align2, Color32, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
-};
+//! The Screen studio's look: Build's fonts, style and controls from [`fullapp_kit::ui`], with the
+//! studio's own SVG icons and colour emoji.
+use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_kit::{chrome, ui as kit};
 use std::{collections::BTreeMap, sync::OnceLock};
+
+/// Lucide glyphs of the studio's controls (`Lucide300.ttf`, as Build).
+pub(super) mod glyph {
+    pub(in crate::app) const CHEVRON_UP: char = '\u{e070}';
+    pub(in crate::app) const CHEVRON_DOWN: char = '\u{e06d}';
+    pub(in crate::app) const DOWNLOAD: char = '\u{e0b2}';
+    pub(in crate::app) const EYE: char = '\u{e0ba}';
+    pub(in crate::app) const ELLIPSIS_VERTICAL: char = '\u{e0b7}';
+    pub(in crate::app) const FOLDER_OPEN: char = '\u{e247}';
+    pub(in crate::app) const GRIP_VERTICAL: char = '\u{e0eb}';
+    pub(in crate::app) const IMAGE: char = '\u{e0f6}';
+    pub(in crate::app) const IMAGE_PLUS: char = '\u{e1f7}';
+    pub(in crate::app) const INFO: char = '\u{e0f9}';
+    pub(in crate::app) const ITALIC: char = '\u{e0fb}';
+    pub(in crate::app) const LAYOUT_GRID: char = '\u{e0ff}';
+    pub(in crate::app) const PALETTE: char = '\u{e1dd}';
+    pub(in crate::app) const PLUS: char = '\u{e13d}';
+    pub(in crate::app) const ROTATE_CCW: char = '\u{e148}';
+    pub(in crate::app) const SCAN: char = '\u{e257}';
+    pub(in crate::app) const SETTINGS: char = '\u{e154}';
+    pub(in crate::app) const SMARTPHONE: char = '\u{e163}';
+    pub(in crate::app) const SMILE: char = '\u{e164}';
+    pub(in crate::app) const SPARKLES: char = '\u{e412}';
+    pub(in crate::app) const SQUARE_PLUS: char = '\u{e173}';
+    pub(in crate::app) const STAR: char = '\u{e176}';
+    pub(in crate::app) const STRIKETHROUGH: char = '\u{e177}';
+    pub(in crate::app) const TYPE: char = '\u{e198}';
+    pub(in crate::app) const UNDERLINE: char = '\u{e19a}';
+    pub(in crate::app) const UPLOAD: char = '\u{e19e}';
+    pub(in crate::app) const X: char = '\u{e1b2}';
+    pub(in crate::app) const ZOOM_IN: char = '\u{e1b6}';
+}
+
+/// A field's fill in Build's properties panel (`src/right.rs`), behind the kit's field edge.
+const FIELD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1D);
+/// The number box beside a slider.
+const VALUE_WIDTH: f32 = 64.;
+/// The reset glyph at its end.
+const RESET_WIDTH: f32 = 18.;
+
 #[derive(Clone, Copy)]
 pub(super) struct Palette {
     pub(super) canvas: Color32,
@@ -18,63 +58,33 @@ impl Palette {
         Self::for_dark(ui.visuals().dark_mode)
     }
     pub(super) fn for_dark(dark: bool) -> Self {
-        use fullapp_kit::chrome as ui;
-        let color = |value| ui::color(value, !dark);
+        let color = |value| chrome::color(value, !dark);
         Self {
-            canvas: color(ui::BG),
-            panel: color(ui::PANEL),
-            field: color(ui::PANEL2),
-            border: color(ui::BORDER),
-            text: color(ui::TEXT),
-            muted: color(ui::MUTED),
-            accent: ui::ACCENT,
+            canvas: color(chrome::BG),
+            panel: color(chrome::PANEL),
+            field: color(chrome::PANEL2),
+            border: color(chrome::BORDER),
+            text: color(chrome::TEXT),
+            muted: color(chrome::MUTED),
+            accent: chrome::ACCENT,
         }
     }
 }
+
+/// Inter, the text of the whole studio.
 pub(in crate::app) fn sans(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name("screens-sans".into()))
+    kit::body(size)
 }
 
-pub(in crate::app) fn mono(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name("screens-mono".into()))
+/// A Lucide glyph.
+pub(in crate::app) fn lucide(size: f32) -> FontId {
+    kit::lucide(size)
 }
 
+/// The studio's interface fonts are Build's (Inter, Lucide, Material); the fonts users pick for
+/// their screenshots are rendered by [`crate::render::text`].
 pub(crate) fn register_fonts(fonts: &mut egui::FontDefinitions) {
-    for (name, bytes, fallback, weight) in [
-        (
-            "screens-sans",
-            include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf").as_slice(),
-            FontFamily::Proportional,
-            Some(400),
-        ),
-        (
-            "screens-semibold",
-            include_bytes!("../../assets/fonts/LiberationSans-Bold.ttf").as_slice(),
-            FontFamily::Proportional,
-            Some(600),
-        ),
-        (
-            "screens-mono",
-            include_bytes!("../../assets/fonts/LiberationMono-Regular.ttf").as_slice(),
-            FontFamily::Monospace,
-            None,
-        ),
-    ] {
-        let data = weight
-            .and_then(system_ui_font)
-            .unwrap_or_else(|| egui::FontData::from_static(bytes));
-        fonts.font_data.insert(name.into(), data.into());
-        let mut names = vec![name.into()];
-        names.extend(fonts.families.get(&fallback).into_iter().flatten().cloned());
-        fonts.families.insert(FontFamily::Name(name.into()), names);
-    }
-    for (screen, host) in [("screens-sans", "storyboard"), ("screens-semibold", "bold")] {
-        if let Some(family) = fonts.families.get(&FontFamily::Name(host.into())).cloned() {
-            fonts
-                .families
-                .insert(FontFamily::Name(screen.into()), family);
-        }
-    }
+    kit::register_fonts(fonts);
 }
 
 pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
@@ -83,100 +93,402 @@ pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
     style.into()
 }
 
+/// Build's style, with Build's properties-panel fields.
 pub(super) fn apply(ui: &mut Ui, light: bool) {
-    let dark = !light;
-    let p = Palette::for_dark(dark);
-    let mut style = egui::Style {
-        visuals: if dark {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        },
-        ..Default::default()
-    };
-    style.visuals.panel_fill = p.panel;
-    style.visuals.window_fill = p.panel;
-    style.visuals.extreme_bg_color = p.field;
-    style.visuals.faint_bg_color = p.field;
-    style.visuals.override_text_color = Some(p.text);
-    style.visuals.selection.bg_fill = p.accent;
-    style.visuals.selection.stroke = Stroke::new(1., p.accent);
-    style.visuals.window_stroke = Stroke::new(1., p.border);
-    style.visuals.window_corner_radius = 12.into();
+    let mut style = kit::style(light);
+    let tone = |dark| chrome::color(dark, light);
+    let v = &mut style.visuals;
+    // egui panels inside the studio take the card's colour.
+    v.panel_fill = tone(chrome::PANEL);
+    v.extreme_bg_color = tone(FIELD_FILL);
+    v.widgets.inactive.bg_stroke = Stroke::new(1., tone(kit::FIELD_EDGE));
     for w in [
-        &mut style.visuals.widgets.inactive,
-        &mut style.visuals.widgets.noninteractive,
-        &mut style.visuals.widgets.hovered,
-        &mut style.visuals.widgets.active,
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
     ] {
-        w.bg_fill = p.field;
-        w.weak_bg_fill = p.field;
-        w.bg_stroke = Stroke::new(1., p.border);
-        w.fg_stroke = Stroke::new(1., p.text);
-        w.corner_radius = fullapp_kit::chrome::CONTROL_RADIUS.into();
+        w.corner_radius = kit::FIELD_RADIUS.into();
     }
-    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1., p.muted);
-    style.visuals.widgets.active.bg_stroke = Stroke::new(1., p.accent);
-    style.spacing.item_spacing = Vec2::new(8., 0.);
-    style.spacing.button_padding = Vec2::new(12., 10.);
-    style.spacing.interact_size = Vec2::new(36., 38.);
-    style.spacing.slider_width = 220.;
-    style.spacing.scroll.bar_width = 5.;
-    style.text_styles.insert(egui::TextStyle::Body, sans(14.));
-    style.text_styles.insert(egui::TextStyle::Button, sans(13.));
-    style.text_styles.insert(egui::TextStyle::Small, sans(11.));
-    style.text_styles.insert(
-        egui::TextStyle::Heading,
-        FontId::new(15., FontFamily::Name("screens-semibold".into())),
-    );
-    style
-        .text_styles
-        .insert(egui::TextStyle::Monospace, mono(14.));
     ui.set_style(style);
 }
 
-fn system_ui_font(weight: u16) -> Option<egui::FontData> {
-    use cosmic_text::fontdb;
-    let fonts = cosmic_text::FontSystem::new();
-    let names = if cfg!(target_os = "macos") {
-        vec![
-            "SF Pro Display",
-            "SF Pro Text",
-            ".SF NS",
-            ".SFNSDisplay",
-            "Helvetica Neue",
-        ]
-    } else {
-        vec!["Segoe UI", "Roboto"]
-    };
-    for name in names {
-        let family = [fontdb::Family::Name(name)];
-        if let Some(id) = fonts.db().query(&fontdb::Query {
-            families: &family,
-            weight: fontdb::Weight(weight),
-            ..Default::default()
-        }) {
-            return fonts.db().with_face_data(id, |bytes, index| {
-                let mut data = egui::FontData::from_owned(bytes.to_vec());
-                data.index = index;
-                data
-            });
-        }
-    }
-    None
-}
 pub(super) fn text(ui: &Ui, pos: Pos2, align: Align2, label: &str, size: f32, color: Color32) {
     ui.painter().text(pos, align, label, sans(size), color);
 }
 pub(super) fn bold(ui: &Ui, pos: Pos2, align: Align2, label: &str, size: f32, color: Color32) {
-    ui.painter().text(
-        pos,
-        align,
-        label,
-        FontId::new(size, FontFamily::Name("screens-semibold".into())),
-        color,
-    );
+    ui.painter().text(pos, align, label, kit::bold(size), color);
 }
+
+/// Build's frameless icon button with a Lucide glyph; `on` keeps the hover chip (a style that
+/// is set, as Build's canvas toggles).
+pub(super) fn glyph_button(ui: &mut Ui, glyph: char, size: f32, tip: &str, on: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(28.), Sense::click());
+    let enabled = ui.is_enabled();
+    if on || (response.hovered() && enabled) {
+        ui.painter()
+            .rect_filled(rect, chrome::CONTROL_RADIUS, kit::tone(ui, chrome::PANEL2));
+    }
+    let colour = kit::tone(
+        ui,
+        if on || (response.hovered() && enabled) {
+            chrome::TEXT
+        } else {
+            chrome::MUTED
+        },
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph.to_string(),
+        lucide(size),
+        colour,
+    );
+    response.widget_info(|| {
+        if on {
+            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, true, tip)
+        } else {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, tip)
+        }
+    });
+    response.on_hover_text(tip)
+}
+
+/// The muted caption above a field.
+pub(super) fn label(ui: &mut Ui, label: &str) {
+    kit::field_label(ui, label);
+}
+
+/// The end of a group: Build's section rule.
+pub(super) fn section_end(ui: &mut Ui) {
+    ui.add_space(2.);
+    kit::separator(ui);
+}
+
+/// Text choices in Build's well. Returns whether `value` changed.
+pub(super) fn segmented(ui: &mut Ui, value: &mut String, choices: &[(&str, &str)]) -> bool {
+    let labels: Vec<_> = choices.iter().map(|(_, label)| (None, *label)).collect();
+    let selected = choices
+        .iter()
+        .position(|(key, _)| value == key)
+        .unwrap_or(usize::MAX);
+    let id = ("fullapp-screens-segmented", choices.first().map(|c| c.0));
+    let chosen = kit::segmented(ui, id, &labels, selected);
+    if chosen == selected {
+        return false;
+    }
+    *value = choices[chosen].0.into();
+    true
+}
+
+/// A section whose head carries a switch, as Build's section heads: bold title, the switch, the
+/// chevron. The switch turns the value on or off (and opens the section when it turns on); the
+/// rest of the head folds it. Returns whether the value changed and whether the body shows. The
+/// caller ends the section with [`section_end`].
+pub(super) fn toggle(
+    ui: &mut Ui,
+    id: &str,
+    label: &str,
+    value: &mut bool,
+    collapsible: bool,
+) -> (bool, bool) {
+    if !collapsible {
+        let changed = kit::switch_line(ui, label, false, value).changed();
+        return (changed, *value);
+    }
+    ui.add_space(6.);
+    let key = ui.make_persistent_id(("fullapp-screens-switch-section", id));
+    let default_open = label == "Headline" || id == "device-shadow";
+    let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(default_open);
+    let (head, rect, _) = kit::section_head(ui, label, open);
+    let switch = Rect::from_center_size(
+        Pos2::new(rect.right() - 41., rect.center().y),
+        Vec2::new(34., 20.),
+    );
+    let flipped = kit::toggle(
+        &mut ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(switch)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        ),
+        value,
+    )
+    .changed();
+    if flipped && *value {
+        open = true;
+    }
+    if head.clicked() {
+        open = !open;
+    }
+    ui.data_mut(|d| d.insert_temp(key, open));
+    (flipped, open && *value)
+}
+
+/// A caption, Build's slider and its value in a number box; a double click on the rail or the ↺
+/// after the box puts the default back.
+pub(super) fn slider(
+    ui: &mut Ui,
+    label_text: &str,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    reset: f32,
+    suffix: &str,
+) -> bool {
+    slider_step(ui, label_text, value, min, max, reset, suffix, 1.)
+}
+#[allow(clippy::too_many_arguments)]
+pub(super) fn slider_step(
+    ui: &mut Ui,
+    label_text: &str,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    reset: f32,
+    suffix: &str,
+    step: f32,
+) -> bool {
+    kit::field_label(ui, label_text);
+    let snap = |v: f32| (((v - min) / step).round() * step + min).clamp(min, max);
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.;
+        let width = (ui.available_width() - VALUE_WIDTH - 8.).max(40.);
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(width, 20.), Sense::click_and_drag());
+        let (left, right) = (rect.left() + 8., rect.right() - 8.);
+        if (response.clicked() || response.dragged())
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            let next = snap(min + (max - min) * ((pos.x - left) / (right - left)).clamp(0., 1.));
+            if *value != next {
+                *value = next;
+                changed = true
+            }
+        }
+        if response.double_clicked() {
+            *value = reset;
+            changed = true
+        }
+        let share = ((*value - min) / (max - min).max(0.001)).clamp(0., 1.);
+        kit::paint_slider(ui, rect, share);
+        if !ui.visuals().dark_mode {
+            // The white knob keeps an edge on the light card.
+            ui.painter().circle_stroke(
+                Pos2::new(left + (right - left) * share, rect.center().y),
+                7.,
+                Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE_HOVER)),
+            );
+        }
+        response.widget_info(|| egui::WidgetInfo::slider(true, *value as f64, label_text));
+        let (edited, field) = number_box(ui, response.id.with("value"), value, suffix, snap);
+        changed |= edited;
+        // The reset glyph shows at the end of the box while the row is hovered.
+        let reset_rect = Rect::from_center_size(
+            field.right_center() - Vec2::new(RESET_WIDTH / 2. + 3., 0.),
+            Vec2::splat(RESET_WIDTH),
+        );
+        let reset_response = ui
+            .interact(reset_rect, response.id.with("reset"), Sense::click())
+            .on_hover_text("Reset to default");
+        if ui.ui_contains_pointer() {
+            ui.painter().text(
+                reset_rect.center(),
+                Align2::CENTER_CENTER,
+                glyph::ROTATE_CCW.to_string(),
+                lucide(13.),
+                kit::tone(
+                    ui,
+                    if reset_response.hovered() {
+                        chrome::TEXT
+                    } else {
+                        chrome::MUTED
+                    },
+                ),
+            );
+        }
+        reset_response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Reset to default")
+        });
+        if reset_response.clicked() {
+            *value = reset;
+            changed = true
+        }
+    });
+    changed
+}
+
+/// The value as the slider shows it: whole numbers without decimals.
+fn shown(value: f32, suffix: &str) -> String {
+    if value.fract().abs() < 0.01 {
+        format!("{value:.0}{suffix}")
+    } else {
+        let digits = format!("{value:.2}");
+        format!(
+            "{}{suffix}",
+            digits.trim_end_matches('0').trim_end_matches('.')
+        )
+    }
+}
+
+/// Build's 30-high number box. The typed text is kept while the box has the focus; a number in it
+/// goes through `accept` (clamping, steps).
+pub(super) fn number_box(
+    ui: &mut Ui,
+    id: egui::Id,
+    value: &mut f32,
+    suffix: &str,
+    accept: impl FnOnce(f32) -> f32,
+) -> (bool, Rect) {
+    let mut text: String = ui
+        .data(|d| d.get_temp(id))
+        .unwrap_or_else(|| shown(*value, suffix));
+    let response = ui.add_sized(
+        Vec2::new(VALUE_WIDTH, 30.),
+        egui::TextEdit::singleline(&mut text)
+            .id(id.with("edit"))
+            .vertical_align(egui::Align::Center),
+    );
+    let mut changed = false;
+    if response.changed() {
+        let number: String = text
+            .trim()
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || matches!(c, '-' | '.'))
+            .collect();
+        if let Ok(v) = number.parse::<f32>()
+            && v.is_finite()
+        {
+            let next = accept(v);
+            if next != *value {
+                *value = next;
+                changed = true;
+            }
+        }
+    }
+    if response.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, text));
+    } else {
+        ui.data_mut(|d| d.remove::<String>(id));
+    }
+    (changed, response.rect)
+}
+
+/// The colour of a `#rrggbb` value.
+fn colour_of(value: &str) -> Color32 {
+    let c = crate::render::raster::color(value, 100.);
+    Color32::from_rgb(c[0], c[1], c[2])
+}
+
+/// A colour swatch as Build draws it (15 × 15, rounded, outlined) that opens egui's colour picker.
+pub(super) fn swatch(ui: &mut Ui, rect: Rect, value: &mut String) -> bool {
+    let response = ui.interact(rect.expand(4.), ui.auto_id_with("swatch"), Sense::click());
+    let mut c = colour_of(value);
+    ui.painter().rect(
+        rect,
+        4,
+        c,
+        Stroke::new(1., kit::tone(ui, chrome::BORDER)),
+        StrokeKind::Inside,
+    );
+    let popup = response.id.with("picker");
+    if response.clicked() {
+        egui::Popup::toggle_id(ui.ctx(), popup);
+    }
+    let mut changed = false;
+    egui::Popup::from_response(&response)
+        .id(popup)
+        .style(popup_style(ui))
+        .open_memory(None)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            changed = egui::color_picker::color_picker_color32(
+                ui,
+                &mut c,
+                egui::color_picker::Alpha::Opaque,
+            );
+        });
+    response.on_hover_text("Pick a colour").widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::ColorButton, true, value.as_str())
+    });
+    if changed {
+        *value = format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+    }
+    changed
+}
+
+/// A 30-high outlined box of `width` (Build's colour chip) holding the swatch and the hex value.
+pub(super) fn color_box(ui: &mut Ui, value: &mut String, width: f32) -> bool {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 30.), Sense::hover());
+    ui.painter().rect(
+        rect,
+        kit::FIELD_RADIUS,
+        Color32::TRANSPARENT,
+        Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE)),
+        StrokeKind::Inside,
+    );
+    let mut changed = swatch(
+        ui,
+        Rect::from_center_size(rect.left_center() + Vec2::new(17., 0.), Vec2::splat(15.)),
+        value,
+    );
+    let field = Rect::from_min_max(
+        Pos2::new(rect.left() + 29., rect.top() + 1.),
+        Pos2::new(rect.right() - 6., rect.bottom() - 1.),
+    );
+    // A child keeps the row's cursor where the box ends.
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(field).layout(
+        egui::Layout::centered_and_justified(egui::Direction::TopDown),
+    ));
+    changed |= inside
+        .add(
+            egui::TextEdit::singleline(value)
+                .frame(false)
+                .vertical_align(egui::Align::Center)
+                .desired_width(field.width()),
+        )
+        .changed();
+    changed
+}
+
+pub(super) fn color_field(ui: &mut Ui, name: &str, value: &mut String) -> bool {
+    kit::field_label(ui, name);
+    color_box(ui, value, ui.available_width())
+}
+
+/// Build's dropdown ([`kit::dropdown`]) whose menu takes the studio's style, light or dark (egui's
+/// popups otherwise take the host's).
+pub(super) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let (rect, response) = kit::dropdown_button(ui, text);
+    egui::Popup::menu(&response)
+        .style(popup_style(ui))
+        .show(|ui| {
+            ui.set_min_width(rect.width() - 12.);
+            add(ui)
+        })
+        .map(|r| r.inner)
+}
+
+/// Build's dropdown over `(value, label)` choices.
+pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) -> bool {
+    let mut changed = false;
+    let shown = choices
+        .iter()
+        .find(|(v, _)| value == *v)
+        .map_or(value.clone(), |(_, l)| (*l).to_owned());
+    ui.push_id(id, |ui| {
+        dropdown(ui, &shown, |ui| {
+            for (key, label) in choices {
+                if ui.selectable_label(value == key, *label).clicked() {
+                    changed |= value.as_str() != *key;
+                    *value = (*key).into();
+                    ui.close();
+                }
+            }
+        });
+    });
+    changed
+}
+
 pub(super) fn icon(ui: &Ui, name: &str, rect: Rect, color: Color32) {
     static ICONS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
     let icons = ICONS.get_or_init(|| {
@@ -218,530 +530,6 @@ pub(super) fn icon(ui: &Ui, name: &str, rect: Rect, color: Color32) {
         Color32::from_white_alpha(color.a()),
     );
 }
-pub(super) fn chevron(ui: &Ui, center: Pos2, down: bool, color: Color32) {
-    let points = if down {
-        vec![
-            center + Vec2::new(-3., -1.5),
-            center + Vec2::new(0., 1.5),
-            center + Vec2::new(3., -1.5),
-        ]
-    } else {
-        vec![
-            center + Vec2::new(-1.5, -3.),
-            center + Vec2::new(1.5, 0.),
-            center + Vec2::new(-1.5, 3.),
-        ]
-    };
-    ui.painter()
-        .add(egui::Shape::line(points, Stroke::new(1.4, color)));
-}
-pub(super) fn icon_button(
-    ui: &mut Ui,
-    key: &str,
-    title: &str,
-    size: Vec2,
-    filled: bool,
-) -> Response {
-    let p = Palette::get(ui);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
-    if filled || response.hovered() {
-        ui.painter().rect(
-            rect,
-            6.,
-            if response.hovered() {
-                p.canvas
-            } else {
-                p.field
-            },
-            if filled {
-                Stroke::new(1., p.border)
-            } else {
-                Stroke::NONE
-            },
-            StrokeKind::Inside,
-        );
-    }
-    icon(
-        ui,
-        key,
-        Rect::from_center_size(
-            rect.center(),
-            Vec2::splat(if size.y > 34. { 16. } else { 18. }),
-        ),
-        p.muted,
-    );
-    response.on_hover_text(title)
-}
-pub(super) fn button(
-    ui: &mut Ui,
-    label: &str,
-    key: Option<&str>,
-    size: Vec2,
-    primary: bool,
-    dashed: bool,
-) -> Response {
-    let p = Palette::get(ui);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    let bg = if primary {
-        p.accent
-    } else if !dashed || response.hovered() {
-        p.field
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect(
-        rect,
-        8.,
-        bg,
-        if dashed {
-            Stroke::NONE
-        } else if !primary {
-            Stroke::new(1., p.border)
-        } else {
-            Stroke::NONE
-        },
-        StrokeKind::Inside,
-    );
-    if dashed {
-        for (a, b) in [
-            (
-                rect.left_top() + Vec2::new(6., 0.),
-                rect.right_top() - Vec2::new(6., 0.),
-            ),
-            (
-                rect.left_bottom() + Vec2::new(6., 0.),
-                rect.right_bottom() - Vec2::new(6., 0.),
-            ),
-            (
-                rect.left_top() + Vec2::new(0., 6.),
-                rect.left_bottom() - Vec2::new(0., 6.),
-            ),
-            (
-                rect.right_top() + Vec2::new(0., 6.),
-                rect.right_bottom() - Vec2::new(0., 6.),
-            ),
-        ] {
-            let len = a.distance(b);
-            let dir = (b - a) / len;
-            let mut x = 0.;
-            while x < len {
-                ui.painter().line_segment(
-                    [a + dir * x, a + dir * (x + 3.).min(len)],
-                    Stroke::new(1., p.border),
-                );
-                x += 6.;
-            }
-        }
-    }
-    let col = if primary {
-        Color32::WHITE
-    } else if dashed {
-        p.muted
-    } else {
-        p.text
-    };
-    if size.y >= 60. && size.x < 100. {
-        if let Some(key) = key {
-            icon(
-                ui,
-                key,
-                Rect::from_center_size(rect.center_top() + Vec2::new(0., 22.), Vec2::splat(16.)),
-                col,
-            );
-        } else if label == "Emoji" {
-            text(
-                ui,
-                rect.center_top() + Vec2::new(0., 22.),
-                Align2::CENTER_CENTER,
-                "😀",
-                16.,
-                col,
-            );
-        }
-        text(
-            ui,
-            rect.center_bottom() - Vec2::new(0., 14.),
-            Align2::CENTER_CENTER,
-            label,
-            12.,
-            col,
-        );
-        return response;
-    }
-    if label == "Emoji" {
-        let x = rect.center().x - 28.;
-        emoji(
-            ui,
-            "😀",
-            Rect::from_center_size(Pos2::new(x + 8., rect.center().y), Vec2::splat(20.)),
-        );
-        text(
-            ui,
-            Pos2::new(x + 22., rect.center().y),
-            Align2::LEFT_CENTER,
-            label,
-            12.,
-            col,
-        );
-        return response;
-    }
-    if label == "Add Screenshots" {
-        icon(
-            ui,
-            key.unwrap_or("add-screenshot-btn"),
-            Rect::from_center_size(rect.left_center() + Vec2::new(15., 0.), Vec2::splat(16.)),
-            col,
-        );
-        for (i, line) in ["Add", "Screenshots"].iter().enumerate() {
-            text(
-                ui,
-                rect.center() + Vec2::new(10., (i as f32 - 0.5) * 14.),
-                Align2::CENTER_CENTER,
-                line,
-                12.,
-                col,
-            );
-        }
-        return response;
-    }
-    let text_width = ui
-        .painter()
-        .layout_no_wrap(label.into(), sans(if primary { 13. } else { 12. }), col)
-        .size()
-        .x;
-    if let Some(key) = key {
-        let x = rect.center().x - (text_width + 22.) / 2.;
-        icon(
-            ui,
-            key,
-            Rect::from_center_size(Pos2::new(x + 8., rect.center().y), Vec2::splat(16.)),
-            col,
-        );
-        text(
-            ui,
-            Pos2::new(x + 22., rect.center().y),
-            Align2::LEFT_CENTER,
-            label,
-            if primary { 13. } else { 12. },
-            col,
-        );
-    } else {
-        text(ui, rect.center(), Align2::CENTER_CENTER, label, 13., col)
-    }
-    response
-}
-pub(super) fn label(ui: &mut Ui, label: &str) {
-    let p = Palette::get(ui);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 14.), Sense::hover());
-    text(ui, rect.left_top(), Align2::LEFT_TOP, label, 12., p.muted);
-    ui.add_space(8.);
-}
-pub(super) fn divider(ui: &mut Ui) {
-    ui.add_space(20.);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.), Sense::hover());
-    ui.painter().line_segment(
-        [rect.left_top(), rect.right_top()],
-        Stroke::new(1., Palette::get(ui).border),
-    );
-    ui.add_space(20.);
-}
-pub(super) fn segmented(ui: &mut Ui, value: &mut String, choices: &[(&str, &str)]) -> bool {
-    let p = Palette::get(ui);
-    let (rect, base) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.), Sense::hover());
-    ui.painter().rect_filled(rect, 8., p.field);
-    let mut changed = false;
-    let width = (rect.width() - 6.) / choices.len() as f32;
-    for (i, (key, label)) in choices.iter().enumerate() {
-        let r = Rect::from_min_size(
-            rect.min + Vec2::new(3. + i as f32 * width, 3.),
-            Vec2::new(width, 32.),
-        );
-        let response = ui.interact(r, base.id.with(i), Sense::click());
-        if response.clicked() {
-            *value = (*key).into();
-            changed = true
-        }
-        let selected = value == key;
-        if selected {
-            ui.painter().rect_filled(r, 6., p.canvas);
-        }
-        text(
-            ui,
-            r.center(),
-            Align2::CENTER_CENTER,
-            label,
-            13.,
-            if selected { p.text } else { p.muted },
-        );
-    }
-    changed
-}
-pub(super) fn disclosure(ui: &mut Ui, id: &str, label: &str, default_open: bool) -> bool {
-    let key = ui.make_persistent_id(id);
-    let mut open = ui.ctx().data_mut(|d| *d.get_temp_mut_or(key, default_open));
-    let p = Palette::get(ui);
-    let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.), Sense::click());
-    if response.clicked() {
-        open = !open;
-        ui.ctx().data_mut(|d| d.insert_temp(key, open));
-    }
-    ui.painter().rect_filled(rect, 6., p.field);
-    text(
-        ui,
-        rect.left_center() + Vec2::new(12., 0.),
-        Align2::LEFT_CENTER,
-        label,
-        12.,
-        p.text,
-    );
-    let center = rect.right_center() - Vec2::new(16., 0.);
-    let direction = if open { -1. } else { 1. };
-    ui.painter().add(egui::Shape::line(
-        vec![
-            center + Vec2::new(-3., -1.5 * direction),
-            center + Vec2::new(0., 1.5 * direction),
-            center + Vec2::new(3., -1.5 * direction),
-        ],
-        Stroke::new(1.4, p.muted),
-    ));
-    open
-}
-pub(super) fn toggle(
-    ui: &mut Ui,
-    id: &str,
-    label: &str,
-    value: &mut bool,
-    collapsible: bool,
-) -> (bool, bool) {
-    let key = ui.make_persistent_id(id);
-    let mut open = ui
-        .ctx()
-        .data_mut(|d| *d.get_temp_mut_or(key, label == "Headline" || id == "device-shadow"));
-    let p = Palette::get(ui);
-    let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 40.), Sense::click());
-    let switch = Rect::from_center_size(
-        rect.right_center() - Vec2::new(22., 0.),
-        Vec2::new(44., 24.),
-    );
-    let mut changed = false;
-    if response.clicked() {
-        if response
-            .interact_pointer_pos()
-            .is_some_and(|p| p.x >= switch.left())
-        {
-            *value = !*value;
-            changed = true;
-            if *value {
-                open = true
-            }
-        } else if collapsible {
-            open = !open
-        } else {
-            *value = !*value;
-            changed = true
-        }
-        ui.ctx().data_mut(|d| d.insert_temp(key, open));
-    }
-    if collapsible {
-        chevron(
-            ui,
-            rect.left_center() + Vec2::new(6., 0.),
-            open,
-            p.muted.gamma_multiply(0.5),
-        );
-    }
-    text(
-        ui,
-        rect.left_center() + Vec2::new(if collapsible { 18. } else { 0. }, 0.),
-        Align2::LEFT_CENTER,
-        label,
-        14.,
-        p.text,
-    );
-    ui.painter()
-        .rect_filled(switch, 12., if *value { p.accent } else { p.field });
-    let x = if *value {
-        switch.right() - 12.
-    } else {
-        switch.left() + 12.
-    };
-    ui.painter()
-        .circle_filled(Pos2::new(x, switch.center().y), 10., Color32::WHITE);
-    (changed, open && *value)
-}
-pub(super) fn slider(
-    ui: &mut Ui,
-    label_text: &str,
-    value: &mut f32,
-    min: f32,
-    max: f32,
-    reset: f32,
-    suffix: &str,
-) -> bool {
-    slider_step(ui, label_text, value, min, max, reset, suffix, 1.)
-}
-#[allow(clippy::too_many_arguments)]
-pub(super) fn slider_step(
-    ui: &mut Ui,
-    label_text: &str,
-    value: &mut f32,
-    min: f32,
-    max: f32,
-    reset: f32,
-    suffix: &str,
-    step: f32,
-) -> bool {
-    label(ui, label_text);
-    let p = Palette::get(ui);
-    let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 18.), Sense::hover());
-    let track = Rect::from_min_size(
-        rect.left_center() - Vec2::new(0., 2.),
-        Vec2::new((rect.width() - 87.).max(20.), 4.),
-    );
-    let hit = Rect::from_min_max(
-        Pos2::new(track.left() - 8., rect.top()),
-        Pos2::new(track.right() + 8., rect.bottom()),
-    );
-    let drag = ui.interact(hit, response.id.with("range"), Sense::click_and_drag());
-    let mut changed = false;
-    if (drag.clicked() || drag.dragged())
-        && let Some(pos) = drag.interact_pointer_pos()
-    {
-        let next =
-            min + (max - min) * ((pos.x - track.left() - 8.) / (track.width() - 16.)).clamp(0., 1.);
-        let next = ((next - min) / step).round() * step + min;
-        if *value != next {
-            *value = next;
-            changed = true
-        }
-    }
-    if drag.double_clicked() {
-        *value = reset;
-        changed = true
-    }
-    ui.painter().rect_filled(track, 2., p.field);
-    let t = (*value - min) / (max - min).max(0.001);
-    ui.painter().circle_filled(
-        Pos2::new(
-            track.left() + 8. + t.clamp(0., 1.) * (track.width() - 16.),
-            track.center().y,
-        ),
-        8.,
-        p.accent,
-    );
-    let display = if value.fract().abs() < 0.01 {
-        format!("{:.0}{suffix}", *value)
-    } else {
-        format!(
-            "{}{suffix}",
-            format!("{:.2}", *value)
-                .trim_end_matches('0')
-                .trim_end_matches('.')
-        )
-    };
-    text(
-        ui,
-        rect.right_center() - Vec2::new(30., 0.),
-        Align2::RIGHT_CENTER,
-        &display,
-        13.,
-        p.muted,
-    );
-    let reset_rect =
-        Rect::from_center_size(rect.right_center() - Vec2::new(9., 0.), Vec2::splat(18.));
-    let reset_response = ui
-        .interact(reset_rect, response.id.with("reset"), Sense::click())
-        .on_hover_text("Reset to default");
-    if reset_response.clicked() {
-        *value = reset;
-        changed = true
-    }
-    if response.hovered() || drag.hovered() || reset_response.hovered() {
-        text(
-            ui,
-            reset_rect.center(),
-            Align2::CENTER_CENTER,
-            "↶",
-            15.,
-            p.muted,
-        )
-    }
-    ui.add_space(20.);
-    changed
-}
-pub(super) fn color_swatch(ui: &mut Ui, value: &mut String, size: f32) -> bool {
-    let c = crate::render::raster::color(value, 100.);
-    let mut c = Color32::from_rgb(c[0], c[1], c[2]);
-    let mut response = None;
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size = Vec2::splat(size);
-        response = Some(ui.color_edit_button_srgba(&mut c));
-    });
-    if let Some(r) = response.as_ref() {
-        let p = Palette::get(ui);
-        ui.painter().rect_filled(r.rect, 0., p.field);
-        let rect = Rect::from_center_size(
-            r.rect.center(),
-            Vec2::new((size - 4.).max(1.), (size - 8.).max(1.)),
-        );
-        ui.painter().rect(
-            rect,
-            0.,
-            c,
-            Stroke::new(1., p.muted.gamma_multiply(0.5)),
-            StrokeKind::Inside,
-        );
-    }
-    let changed = response.is_some_and(|r| r.changed());
-    if changed {
-        *value = format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
-    }
-    changed
-}
-pub(super) fn color_field(ui: &mut Ui, name: &str, value: &mut String) -> bool {
-    label(ui, name);
-    let mut changed = false;
-    ui.horizontal(|ui| {
-        changed |= color_swatch(ui, value, 40.);
-        changed |= ui
-            .add_sized(
-                Vec2::new((ui.available_width()).max(20.), 40.),
-                egui::TextEdit::singleline(value)
-                    .font(egui::TextStyle::Monospace)
-                    .margin(Vec2::new(12., 10.)),
-            )
-            .changed();
-    });
-    ui.add_space(20.);
-    changed
-}
-pub(super) fn combo(ui: &mut Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) -> bool {
-    let mut changed = false;
-    egui::ComboBox::from_id_salt(id)
-        .popup_style(popup_style(ui))
-        .width(ui.available_width())
-        .icon(|ui, rect, visuals, _| {
-            chevron(ui, rect.center(), true, visuals.fg_stroke.color);
-        })
-        .selected_text(
-            choices
-                .iter()
-                .find(|(v, _)| value == *v)
-                .map_or(value.as_str(), |(_, l)| *l),
-        )
-        .show_ui(ui, |ui| {
-            for (key, label) in choices {
-                changed |= ui.selectable_value(value, (*key).into(), *label).changed();
-            }
-        });
-    changed
-}
-
 pub(super) fn emoji(ui: &Ui, value: &str, rect: Rect) {
     type Typography = std::sync::Arc<std::sync::Mutex<crate::render::text::Typography>>;
     let id = egui::Id::new(("fullapp-screens-color-emoji", value));
@@ -786,9 +574,9 @@ pub(super) fn emoji(ui: &Ui, value: &str, rect: Rect) {
 }
 pub(super) fn menu_item(ui: &mut Ui, label: &str, icon_name: &str) -> Response {
     let p = Palette::get(ui);
-    let (r, response) = ui.allocate_exact_size(Vec2::new(210., 33.), Sense::click());
+    let (r, response) = ui.allocate_exact_size(Vec2::new(210., 30.), Sense::click());
     if response.hovered() {
-        ui.painter().rect_filled(r, 4., p.field);
+        ui.painter().rect_filled(r, chrome::CONTROL_RADIUS, p.field);
     }
     let color = if label == "Remove" {
         Color32::from_rgb(255, 69, 58)
@@ -798,17 +586,18 @@ pub(super) fn menu_item(ui: &mut Ui, label: &str, icon_name: &str) -> Response {
     icon(
         ui,
         icon_name,
-        Rect::from_center_size(r.left_center() + Vec2::new(19., 0.), Vec2::splat(14.)),
+        Rect::from_center_size(r.left_center() + Vec2::new(17., 0.), Vec2::splat(14.)),
         color,
     );
     text(
         ui,
-        r.left_center() + Vec2::new(34., 0.),
+        r.left_center() + Vec2::new(32., 0.),
         Align2::LEFT_CENTER,
         label,
-        12.,
+        kit::BODY_SIZE,
         color,
     );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     response
 }
 

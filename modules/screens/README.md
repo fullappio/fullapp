@@ -86,7 +86,7 @@ Based on [YUZU-Hub/appscreen](https://github.com/YUZU-Hub/appscreen), by Stefan 
 - Samsung Galaxy S25 Ultra model: [mistJS](https://sketchfab.com/mistjs), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [Lucide icons](https://lucide.dev/license): ISC. The original icon/emoji catalogs are retained as data assets.
 - DejaVu Sans: see [its bundled license](assets/fonts/LICENSE-DejaVu.txt).
-- Liberation Sans, Serif and Mono: see [their bundled license](assets/fonts/LICENSE-Liberation.txt).
+- Liberation Sans and Serif: see [their bundled license](assets/fonts/LICENSE-Liberation.txt).
 - Noto Color Emoji: see [its bundled license](assets/fonts/LICENSE-NotoEmoji.txt).
 
 ## Visual comparison

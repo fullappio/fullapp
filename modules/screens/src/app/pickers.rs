@@ -62,30 +62,20 @@ impl Studio {
         egui::Frame::NONE
             .fill(p.panel)
             .stroke(Stroke::new(1., p.border))
-            .corner_radius(8)
-            .inner_margin(0)
+            .corner_radius(fullapp_kit::ui::FIELD_RADIUS)
+            .inner_margin(6)
             .show(ui, |ui| {
-                let (search, _) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), 51.), Sense::hover());
-                let center = search.left_center() + Vec2::new(16., 0.);
-                ui.painter().circle_stroke(center - Vec2::splat(1.), 4., Stroke::new(1.2, p.muted));
-                ui.painter().line_segment(
-                    [center + Vec2::splat(2.), center + Vec2::splat(5.)], Stroke::new(1.2, p.muted));
-                let input = Rect::from_min_max(
-                    search.min + Vec2::new(30., 7.), search.max - Vec2::new(8., 8.));
-                let response = ui.put(input,
-                    egui::TextEdit::singleline(&mut self.picker_search)
-                        .font(theme::sans(12.))
-                        .hint_text(if icons { "Search icons..." } else { "Search emoji..." })
-                        .margin(Vec2::new(12., 10.))
-                        .background_color(p.panel));
+                // Build's search field.
+                let response = fullapp_kit::ui::search_box(
+                    ui,
+                    &mut self.picker_search,
+                    if icons { "Search icons..." } else { "Search emoji..." },
+                )
+                .inner;
                 if self.picker_focus {
                     response.request_focus();
                     self.picker_focus = false;
                 }
-                ui.advance_cursor_after_rect(search);
-                ui.painter().line_segment(
-                    [search.left_bottom(), search.right_bottom()], Stroke::new(1., p.border));
                 let categories: &[(&str, &str)] = if icons {
                     &[("popular", "Popular"), ("all", "All")]
                 } else {
@@ -93,33 +83,36 @@ impl Studio {
                       ("symbols", "Symbols"), ("animals", "Animals"), ("food", "Food"),
                       ("travel", "Travel"), ("flags", "Flags")]
                 };
-                let available = ui.available_width() - 12.;
+                let small = theme::sans(fullapp_kit::ui::SMALL_SIZE);
+                let available = ui.available_width();
                 let mut cells = vec![];
                 let (mut x, mut y) = (0., 0.);
                 for &(key, label) in categories {
                     let width = ui.painter()
-                        .layout_no_wrap(label.into(), theme::sans(10.), p.text)
-                        .size().x + 18.;
+                        .layout_no_wrap(label.into(), small.clone(), p.text)
+                        .size().x + 16.;
                     if x + width > available {
                         x = 0.;
-                        y += 21.5;
+                        y += 26.;
                     }
                     cells.push((key, label, Vec2::new(x, y), width));
-                    x += width + 2.;
+                    x += width + 4.;
                 }
                 let (area, _) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), y + 25.5), Sense::hover());
+                    Vec2::new(ui.available_width(), y + 22.), Sense::hover());
                 for (key, label, offset, width) in cells {
-                    let rect = Rect::from_min_size(
-                        area.min + Vec2::new(6., 6.) + offset, Vec2::new(width, 19.5));
+                    let rect = Rect::from_min_size(area.min + offset, Vec2::new(width, 22.));
                     let response = ui.interact(rect,
                         ui.make_persistent_id(("picker-category", key)), Sense::click());
                     let active = self.picker_category == key;
-                    ui.painter().rect(rect, 5.,
-                        if active { p.accent } else { p.field },
-                        Stroke::new(1., if active { p.accent } else { p.border }), StrokeKind::Inside);
-                    super::theme::text(ui, rect.center(), egui::Align2::CENTER_CENTER, label, 10.,
+                    ui.painter().rect(rect, fullapp_kit::chrome::CONTROL_RADIUS,
+                        if active { p.accent } else if response.hovered() { p.field } else { Color32::TRANSPARENT },
+                        Stroke::new(1., if active { p.accent } else { fullapp_kit::ui::tone(ui, fullapp_kit::ui::FIELD_EDGE) }),
+                        StrokeKind::Inside);
+                    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, small.clone(),
                         if active { Color32::WHITE } else { p.muted });
+                    response.widget_info(|| egui::WidgetInfo::selected(
+                        egui::WidgetType::SelectableLabel, true, active, label));
                     if response.clicked() {
                         self.picker_category = key.into();
                     }
@@ -164,8 +157,8 @@ impl Studio {
                         .collect()
                 };
                 let cols = if icons { 6 } else { 8 };
-                let size = (ui.available_width() - 12. - (cols - 1) as f32 * 2.) / cols as f32;
-                egui::Frame::NONE.inner_margin(6).show(ui, |ui| {
+                let size = (ui.available_width() - (cols - 1) as f32 * 2.) / cols as f32;
+                egui::Frame::NONE.show(ui, |ui| {
                     ui.spacing_mut().interact_size=Vec2::ZERO;
                     ui.spacing_mut().item_spacing.y=2.;
                     egui::ScrollArea::vertical()
@@ -181,7 +174,7 @@ impl Studio {
                                         if response.hovered() {
                                             ui.painter().rect(
                                                 rect,
-                                                6.,
+                                                fullapp_kit::chrome::CONTROL_RADIUS,
                                                 p.field,
                                                 Stroke::new(1., p.accent),
                                                 StrokeKind::Inside,
@@ -250,7 +243,6 @@ impl Studio {
                         });
                 });
             });
-        ui.add_space(12.);
         if !requests.is_empty() {
             for name in &requests {
                 self.picker_requested.insert(name.clone());

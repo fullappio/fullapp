@@ -708,6 +708,27 @@ pub fn pill_toggle(ui: &mut Ui, rect: Rect, id: egui::Id, glyph: &str, font: Fon
     }
 }
 
+// --- ajouté pour Screen
+
+/// The outline of Build's square icon button.
+pub const ICON_BUTTON_EDGE: Color32 = Color32::from_rgb(0x25, 0x2a, 0x30);
+
+/// Build's square icon button of the settings pages ("Setup wizard", "Filter";
+/// `src/settings_ui.rs` `icon_button`): 32 × 32, outlined, filled while hovered, a Lucide glyph.
+pub fn outlined_icon_button(ui: &mut Ui, glyph: char, tip: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
+    ui.painter().rect(
+        rect,
+        8,
+        tone(ui, if response.hovered() { PANEL2 } else { Color32::TRANSPARENT }),
+        Stroke::new(1.0, tone(ui, ICON_BUTTON_EDGE)),
+        StrokeKind::Inside,
+    );
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), tone(ui, TEXT));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), tip));
+    response.on_hover_text(tip)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

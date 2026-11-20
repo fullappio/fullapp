@@ -5,6 +5,7 @@ use super::{
 };
 use crate::{model::*, services, storage};
 use egui::{Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use fullapp_kit::ui as kit;
 use std::{collections::BTreeMap, sync::OnceLock};
 
 pub(super) struct TranslationDraft {
@@ -46,18 +47,24 @@ fn modal<T>(
             egui::Frame::NONE
                 .fill(p.panel)
                 .stroke(Stroke::new(1., p.border))
-                .corner_radius(16)
-                .inner_margin(32),
+                .corner_radius(fullapp_kit::chrome::PANEL_RADIUS)
+                .inner_margin(24),
         )
         .show(ctx, |ui| {
             theme::apply(ui, light);
-            ui.set_width(width - 66.);
+            ui.set_width(width - 50.);
             f(ui)
         });
     ctx.move_to_top(response.response.layer_id);
     response
 }
+/// Body text of a dialog; `size` above the body size reads as a lead line.
 fn paragraph(ui: &mut Ui, value: &str, size: f32, color: Color32, centered: bool) {
+    let size = if size > kit::BODY_SIZE {
+        kit::SECTION_SIZE
+    } else {
+        kit::BODY_SIZE
+    };
     let mut job =
         egui::text::LayoutJob::simple(value.into(), theme::sans(size), color, ui.available_width());
     job.halign = if centered {
@@ -71,65 +78,85 @@ fn paragraph(ui: &mut Ui, value: &str, size: f32, color: Color32, centered: bool
     ui.add(egui::Label::new(job).wrap());
 }
 fn header(ui: &mut Ui, title: &str) -> bool {
-    let p = Palette::get(ui);
-    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 32.), Sense::hover());
-    theme::bold(ui, r.left_center(), Align2::LEFT_CENTER, title, 20., p.text);
-    let close = Rect::from_min_size(r.right_top() - Vec2::new(32., 0.), Vec2::splat(32.));
-    let response = ui.interact(close, ui.auto_id_with("close"), Sense::click());
-    ui.painter().rect_filled(close, 8., p.field);
-    theme::icon(ui, "settings-modal-close", close.shrink(6.), p.muted);
-    ui.add_space(24.);
-    response.clicked()
+    let close = ui
+        .horizontal(|ui| {
+            kit::heading(ui, title);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                kit::icon_button(ui, theme::glyph::X, theme::lucide(16.), "Close").clicked()
+            })
+            .inner
+        })
+        .inner;
+    ui.add_space(12.);
+    close
 }
 fn title(ui: &mut Ui, title: &str, icon: &str, color: Color32) {
     let p = Palette::get(ui);
-    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 56.), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 48.), Sense::hover());
     ui.painter().circle_filled(
         r.center(),
-        28.,
+        24.,
         Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 40),
     );
     theme::icon(
         ui,
         icon,
-        Rect::from_center_size(r.center(), Vec2::splat(28.)),
+        Rect::from_center_size(r.center(), Vec2::splat(24.)),
         color,
     );
-    ui.add_space(20.);
-    paragraph(ui, title, 20., p.text, true);
-    ui.add_space(8.);
+    ui.add_space(12.);
+    let mut job = egui::text::LayoutJob::simple(
+        title.into(),
+        kit::bold(kit::HEADING_SIZE),
+        p.text,
+        ui.available_width(),
+    );
+    job.halign = egui::Align::Center;
+    ui.add(egui::Label::new(job).wrap());
+    ui.add_space(4.);
 }
+/// A dialog button: Build's accent button, its outlined button, or a coloured one.
 fn action(ui: &mut Ui, label: &str, width: f32, fill: Color32) -> bool {
-    let (r, response) = ui.allocate_exact_size(Vec2::new(width, 41.), Sense::click());
-    ui.painter().rect_filled(
-        r,
-        10.,
-        if response.hovered() {
-            fill.gamma_multiply(1.1)
-        } else {
-            fill
-        },
-    );
-    theme::bold(
-        ui,
-        r.center(),
-        Align2::CENTER_CENTER,
-        label,
-        15.,
-        if fill == Palette::get(ui).field {
-            Palette::get(ui).text
-        } else {
-            Color32::WHITE
-        },
-    );
+    let p = Palette::get(ui);
+    if fill == p.field {
+        return ui
+            .allocate_ui(Vec2::new(width, 34.), |ui| {
+                kit::outline_button(ui, None, label)
+            })
+            .inner
+            .clicked();
+    }
+    let (r, response) = ui.allocate_exact_size(Vec2::new(width, 34.), Sense::click());
+    if fill == fullapp_kit::chrome::ACCENT {
+        kit::paint_accent_button(ui, r, &response, None, label);
+    } else {
+        ui.painter().rect_filled(
+            r,
+            kit::FIELD_RADIUS,
+            if response.hovered() {
+                fill.gamma_multiply(1.1)
+            } else {
+                fill
+            },
+        );
+        theme::bold(
+            ui,
+            r.center(),
+            Align2::CENTER_CENTER,
+            label,
+            kit::BODY_SIZE,
+            Color32::WHITE,
+        );
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    }
     response.clicked()
 }
 fn buttons(ui: &mut Ui, confirm: &str, color: Color32) -> (bool, bool) {
     let mut result = (false, false);
     let p = Palette::get(ui);
-    let w = (ui.available_width() - 12.) / 2.;
+    let w = (ui.available_width() - 8.) / 2.;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 12.;
+        ui.spacing_mut().item_spacing.x = 8.;
         result.0 = action(ui, "Cancel", w, p.field);
         result.1 = action(ui, confirm, w, color);
     });
@@ -139,13 +166,13 @@ fn section(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
     let p = Palette::get(ui);
     egui::Frame::NONE
         .fill(p.field)
-        .corner_radius(12)
-        .inner_margin(20)
+        .corner_radius(fullapp_kit::chrome::PANEL_RADIUS)
+        .inner_margin(16)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             f(ui);
         });
-    ui.add_space(20.);
+    ui.add_space(12.);
 }
 fn section_title(ui: &mut Ui, label: &str, icon: &str) {
     let p = Palette::get(ui);
@@ -161,29 +188,18 @@ fn section_title(ui: &mut Ui, label: &str, icon: &str) {
         r.left_center() + Vec2::new(24., 0.),
         Align2::LEFT_CENTER,
         label,
-        15.,
+        kit::SECTION_SIZE,
         p.text,
     );
-    ui.add_space(8.);
+    ui.add_space(4.);
 }
 fn language_name(code: &str) -> &str {
     LANGUAGES.iter().find(|v| v.0 == code).map_or(code, |v| v.1)
 }
-fn select_menu(ui: &mut Ui, id: &str, label: &str, height: f32, f: impl FnOnce(&mut Ui)) {
-    let width = ui.available_width();
-    let p = Palette::get(ui);
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.y = height;
-        ui.visuals_mut().widgets.inactive.bg_fill = p.canvas;
-        ui.visuals_mut().widgets.inactive.weak_bg_fill = p.canvas;
-        egui::ComboBox::from_id_salt(id)
-            .popup_style(theme::popup_style(ui))
-            .width(width)
-            .selected_text(egui::RichText::new(label).size(14.))
-            .icon(|ui, rect, visuals, _| {
-                theme::chevron(ui, rect.center(), true, visuals.fg_stroke.color);
-            })
-            .show_ui(ui, f);
+/// Build's dropdown.
+fn select_menu(ui: &mut Ui, id: &str, label: &str, _height: f32, f: impl FnOnce(&mut Ui)) {
+    ui.push_id(id, |ui| {
+        theme::dropdown(ui, label, f);
     });
 }
 fn language_select(ui: &mut Ui, id: &str, value: &mut String, languages: &[String]) {
@@ -564,40 +580,20 @@ impl Studio {
         section(ui, |ui| {
             section_title(ui, label, "api-key-icon");
             ui.horizontal(|ui| {
-                let width = ui.available_width() - 52.;
+                let width = ui.available_width() - 40.;
                 ui.add_sized(
-                    Vec2::new(width, 44.),
+                    Vec2::new(width, 32.),
                     egui::TextEdit::singleline(&mut s.api_key)
                         .password(!self.show_api_key)
                         .hint_text(placeholder)
-                        .font(theme::mono(14.))
-                        .margin(Vec2::new(14., 12.))
-                        .background_color(p.canvas),
+                        .vertical_align(egui::Align::Center),
                 );
-                if theme::icon_button(
-                    ui,
-                    "class:settings-show-key",
-                    "Show/hide key",
-                    Vec2::splat(44.),
-                    true,
-                )
-                .clicked()
-                {
+                if kit::outlined_icon_button(ui, theme::glyph::EYE, "Show/hide key").clicked() {
                     self.show_api_key = !self.show_api_key;
                 }
             });
-            ui.add_space(38.);
-            let (label, _) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 14.), Sense::hover());
-            theme::text(
-                ui,
-                label.left_top(),
-                Align2::LEFT_TOP,
-                "Model",
-                12.,
-                p.muted,
-            );
-            ui.add_space(6.);
+            ui.add_space(12.);
+            kit::field_label(ui, "Model");
             let provider = &providers[&s.provider];
             let selected = provider
                 .models
