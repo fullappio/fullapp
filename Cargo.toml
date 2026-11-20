@@ -1,10 +1,12 @@
 [workspace]
-members = ["modules/kit"]
+members = ["modules/kit", "modules/design", "modules/screens"]
+default-members = ["."]
 resolver = "2"
 
 [workspace.dependencies]
 egui = "0.33"
 eframe = { version = "0.33", default-features = false }
+rfd = "0.16"
 
 [package]
 name = "fullapp"
@@ -29,7 +31,7 @@ sha1 = "0.10.6"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 resvg = { version = "0.45.1", default-features = false }
 roxmltree = "0.20"
-rfd = "0.16"
+rfd.workspace = true
 yaml-rust2 = "0.10"
 # Refactor Project's search across files (Use Regular Expression); the version Cargo.lock already had.
 regex = "1.13"

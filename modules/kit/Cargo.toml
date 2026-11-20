@@ -5,3 +5,5 @@ edition = "2021"
 
 [dependencies]
 egui.workspace = true
+image = { version = "0.25", default-features = false }
+tempfile = "3"

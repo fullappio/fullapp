@@ -1,5 +1,8 @@
 //! The interface between a FullApp module and its host.
 
+pub mod render;
+pub mod storage;
+
 use std::{
     collections::VecDeque,
     path::{Path, PathBuf},
@@ -50,6 +53,15 @@ pub struct ModuleInfo {
 pub enum ModuleMessage {
     /// Ask another module to open a document at the given path.
     OpenFile(PathBuf),
+    Screenshot(Screenshot),
+}
+
+#[derive(Debug)]
+pub struct Screenshot {
+    pub name: String,
+    pub image_png: Vec<u8>,
+    pub size: [u32; 2],
+    pub language: Option<String>,
 }
 
 #[derive(Debug)]
@@ -68,10 +80,22 @@ pub enum Request {
 /// Modules enqueue requests during a frame. The host applies them in order.
 #[derive(Default)]
 pub struct Shell {
+    light: bool,
     requests: VecDeque<Request>,
 }
 
 impl Shell {
+    pub fn new(light: bool) -> Self {
+        Self {
+            light,
+            ..Self::default()
+        }
+    }
+
+    pub fn light(&self) -> bool {
+        self.light
+    }
+
     pub fn request(&mut self, request: Request) {
         self.requests.push_back(request);
     }
@@ -91,6 +115,9 @@ pub trait Module {
 
     fn toolbar(&mut self, _ui: &mut egui::Ui, _shell: &mut Shell) {}
 
+    /// Handle background work even while a different studio is visible.
+    fn tick(&mut self, _ctx: &egui::Context, _shell: &mut Shell) {}
+
     fn ui(&mut self, ctx: &egui::Context, shell: &mut Shell);
 
     fn undo(&mut self) {}
@@ -106,7 +133,7 @@ pub trait Module {
     }
 
     fn receive(&mut self, _message: ModuleMessage, _shell: &mut Shell) -> ModuleResult {
-        Err("This module cannot open that file.".into())
+        Err("This module cannot receive that item.".into())
     }
 
     /// Release resources after all modules have saved successfully.

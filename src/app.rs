@@ -2515,9 +2515,10 @@ impl FlowApp {
         crate::icon_picker::register_project_fonts(ctx, &self.project);
         self.time = ctx.input(|i| i.time);
         self.frame_start = Some(self.project.clone());
-        let mut shell = Shell::default();
+        let mut shell = Shell::new(self.dashboard.light);
         if !self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible) {
             if self.view == View::Editor {
+                self.modules.tick(ctx, &mut shell);
                 self.modules.shortcuts(ctx, &mut shell);
                 self.dispatch_shell(ctx, &mut shell);
             }

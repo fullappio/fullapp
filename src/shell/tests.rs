@@ -126,10 +126,21 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
     assert_eq!(app.modules.active(), ModuleId::Design);
     assert_top_height(&ctx);
 
-    let home = egui::pos2(
-        8.0 + crate::native_window::title_bar_inset(&ctx) + 11.5,
-        23.0,
-    );
+    frame(&ctx, &mut app, NARROW, vec![]);
+    let home = ctx
+        .viewport(|vp| {
+            let widgets = &vp.prev_pass.widgets;
+            widgets
+                .layers()
+                .flat_map(|(_, widgets)| widgets)
+                .find_map(|widget| {
+                    let info = vp.prev_pass.widgets.info(widget.id)?;
+                    (info.typ == WidgetType::Button
+                        && info.label.as_deref() == Some("Back to Dashboard"))
+                    .then_some(widget.interact_rect.center())
+                })
+        })
+        .expect("Back to Dashboard button");
     click_at(&ctx, &mut app, NARROW, home);
     assert!(app.view == View::Dashboard);
     assert!(app.modules.slot(ModuleId::Design).instance.is_none());
@@ -161,7 +172,9 @@ impl Module for Document {
     fn ui(&mut self, _ctx: &Context, _shell: &mut Shell) {}
 
     fn receive(&mut self, message: ModuleMessage, _shell: &mut Shell) -> ModuleResult {
-        let ModuleMessage::OpenFile(file) = message;
+        let ModuleMessage::OpenFile(file) = message else {
+            return Err("Expected a document path".into());
+        };
         self.draft = Some(fs::read_to_string(file).map_err(|e| e.to_string())?);
         Ok(())
     }

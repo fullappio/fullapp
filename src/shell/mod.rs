@@ -93,6 +93,12 @@ impl Modules {
         self.slot(self.active).instance.as_deref_mut()
     }
 
+    pub(crate) fn tick(&mut self, ctx: &egui::Context, shell: &mut Shell) {
+        for module in self.slots.iter_mut().filter_map(|slot| slot.instance.as_mut()) {
+            module.tick(ctx, shell);
+        }
+    }
+
     fn load(&mut self, id: ModuleId, path: Option<&Path>) -> Result<&mut Slot, String> {
         let slot = self.slot(id);
         if let (None, Some(factory)) = (&slot.instance, slot.registration.factory) {
