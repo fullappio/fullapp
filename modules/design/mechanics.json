@@ -1,0 +1,1208 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "undo shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+Z",
+   "source": "string 0x1c19010"
+  },
+  {
+   "name": "redo shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+Shift+Z",
+   "source": "string 0x1d6df50"
+  },
+  {
+   "name": "copy shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+C",
+   "source": "string 0x1cecca0"
+  },
+  {
+   "name": "cut shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+X",
+   "source": "string 0x1a71ba0"
+  },
+  {
+   "name": "paste shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+V",
+   "source": "string 0x1d14fe0"
+  },
+  {
+   "name": "duplicate shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+D",
+   "source": "string 0x1d38110"
+  },
+  {
+   "name": "select all shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+A",
+   "source": "string 0x19384a0"
+  },
+  {
+   "name": "command palette shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+K",
+   "source": "string 0x1a730c0"
+  },
+  {
+   "name": "send prompt shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+Enter",
+   "source": "string 0x1a2dde0"
+  },
+  {
+   "name": "zoom in shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+=",
+   "source": "string 0x19386e0"
+  },
+  {
+   "name": "zoom out shortcut",
+   "group": "controls",
+   "value": "Ctrl/Cmd+-",
+   "source": "string 0x197ded0"
+  },
+  {
+   "name": "zoom minimum",
+   "group": "canvas",
+   "value": 0.05,
+   "unit": "x",
+   "source": "function 0xb9800 (clamp 0.05..4.5), 0xffffd0"
+  },
+  {
+   "name": "zoom maximum",
+   "group": "canvas",
+   "value": 4.5,
+   "unit": "x",
+   "source": "function 0xb9800 (clamp 0.05..4.5), 0xffffd0"
+  },
+  {
+   "name": "zoom step",
+   "group": "canvas",
+   "value": 1.25,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "zoom menu presets",
+   "group": "canvas",
+   "value": "50%, 100%, 200%",
+   "source": "strings 0x1c92430, 0x1d640d0"
+  },
+  {
+   "name": "frame gap",
+   "group": "canvas",
+   "value": 30,
+   "unit": "px",
+   "source": "original frame.list: x = 0, 470, 940… for 440-wide frames"
+  },
+  {
+   "name": "phone frame size",
+   "group": "devices",
+   "value": "402x874",
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "small phone frame size",
+   "group": "devices",
+   "value": "375x667",
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "phone max frame size",
+   "group": "devices",
+   "value": "440x956",
+   "unit": "px",
+   "source": "function 0x108d600"
+  },
+  {
+   "name": "tablet 11 frame size",
+   "group": "devices",
+   "value": "834x1194",
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "desktop frame size",
+   "group": "devices",
+   "value": "1440x1024",
+   "unit": "px",
+   "estimated": true
+  },
+  {
+   "name": "row default width",
+   "group": "layout",
+   "value": "fill",
+   "source": "string 0x19ee890"
+  },
+  {
+   "name": "column default height",
+   "group": "layout",
+   "value": "hug",
+   "source": "string 0x1c48380"
+  },
+  {
+   "name": "fill in hugging parent freezes parent",
+   "group": "layout",
+   "value": true,
+   "source": "string 0x1c34ab0"
+  },
+  {
+   "name": "hug parent freezes fill children",
+   "group": "layout",
+   "value": true,
+   "source": "string 0x1d2f6a0"
+  },
+  {
+   "name": "fixed without value freezes measured size",
+   "group": "layout",
+   "value": true,
+   "source": "string 0x1c67e80"
+  },
+  {
+   "name": "fill children flex weight",
+   "group": "layout",
+   "value": 1,
+   "estimated": true
+  },
+  {
+   "name": "spacing none",
+   "group": "theme spacing",
+   "value": 0,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing xs",
+   "group": "theme spacing",
+   "value": 4,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing sm",
+   "group": "theme spacing",
+   "value": 8,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing md",
+   "group": "theme spacing",
+   "value": 16,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing lg",
+   "group": "theme spacing",
+   "value": 24,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing xl",
+   "group": "theme spacing",
+   "value": 32,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing xxl",
+   "group": "theme spacing",
+   "value": 48,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "spacing xxxl",
+   "group": "theme spacing",
+   "value": 64,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius xs",
+   "group": "theme radii",
+   "value": 4,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius sm",
+   "group": "theme radii",
+   "value": 10,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius md",
+   "group": "theme radii",
+   "value": 16,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius lg",
+   "group": "theme radii",
+   "value": 20,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius xl",
+   "group": "theme radii",
+   "value": 30,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius xxl",
+   "group": "theme radii",
+   "value": 40,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "radius full",
+   "group": "theme radii",
+   "value": 9999,
+   "unit": "px",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "shadow lg",
+   "group": "theme shadows",
+   "value": "dy4 blur12 16%",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "shadow xl",
+   "group": "theme shadows",
+   "value": "dy8 blur24 16%",
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "display_large",
+   "group": "theme text",
+   "value": "57/400/1.12",
+   "source": "theme json 0x1ce8530"
+  },
+  {
+   "name": "headline_medium",
+   "group": "theme text",
+   "value": "28/400/1.2",
+   "source": "theme json 0x1ce8530"
+  },
+  {
+   "name": "title_large",
+   "group": "theme text",
+   "value": "22/480/1.25",
+   "source": "theme json 0x1ce8530"
+  },
+  {
+   "name": "body_medium",
+   "group": "theme text",
+   "value": "15/400/1.5",
+   "source": "theme json 0x1ce8530"
+  },
+  {
+   "name": "label_small",
+   "group": "theme text",
+   "value": "12/480/1.33",
+   "estimated": true
+  },
+  {
+   "name": "theme color tokens",
+   "group": "theme",
+   "value": 34,
+   "source": "theme json 0x19a1db0"
+  },
+  {
+   "name": "undo history depth",
+   "group": "editing",
+   "value": 100,
+   "estimated": true
+  },
+  {
+   "name": "prompt generation",
+   "group": "prompting",
+   "value": "Claude Code / Codex subscriptions (automatic), API key, or offline templates",
+   "source": "agents.rs: claude auth status / codex login status, live runs"
+  },
+  {
+   "name": "zoom scale encoding",
+   "group": "canvas",
+   "value": "round(255*(ln z - ln 0.05)/(ln 4.5 - ln 0.05))",
+   "source": "function 0xb9800"
+  },
+  {
+   "name": "fit padding fraction of shortest side",
+   "group": "canvas",
+   "value": 0.32,
+   "source": "function 0x1000570 (PP+0x36210)"
+  },
+  {
+   "name": "fit padding maximum",
+   "group": "canvas",
+   "value": 96,
+   "unit": "px",
+   "source": "function 0x1000570 (PP+0xda88)"
+  },
+  {
+   "name": "fit maximum zoom",
+   "group": "canvas",
+   "value": 1.05,
+   "unit": "x",
+   "source": "function 0x1000570 (PP+0x57b90)"
+  },
+  {
+   "name": "fit ignores zoom change under",
+   "group": "canvas",
+   "value": 0.02,
+   "source": "function 0x1000570 (PP+0x57ab0)"
+  },
+  {
+   "name": "fit ignores relative zoom change under",
+   "group": "canvas",
+   "value": 0.07,
+   "source": "function 0x1000570 (PP+0x57a20)"
+  },
+  {
+   "name": "fit ignores centre move under",
+   "group": "canvas",
+   "value": 8,
+   "unit": "px",
+   "source": "function 0x1000570 (fmov 8.0 @0x100097c)"
+  },
+  {
+   "name": "agent follow fill fraction",
+   "group": "canvas",
+   "value": 0.92,
+   "source": "function 0xffffd0 (PP+0x579c8)"
+  },
+  {
+   "name": "default frame width",
+   "group": "devices",
+   "value": 440,
+   "unit": "px",
+   "source": "function 0x108d600 (PP+0x54d08)"
+  },
+  {
+   "name": "default frame height",
+   "group": "devices",
+   "value": 956,
+   "unit": "px",
+   "source": "function 0x108d600 (PP+0x54d20)"
+  },
+  {
+   "name": "alternate default frame size",
+   "group": "devices",
+   "value": "390x844",
+   "unit": "px",
+   "source": "functions 0xc7c30, 0x108b2e8 (PP+0x10a00, PP+0x10a18)"
+  },
+  {
+   "name": "minimum text contrast",
+   "group": "theme",
+   "value": 4.5,
+   "unit": "ratio",
+   "source": "function 0xabd12c (fmov 4.5 @0xabd170)"
+  },
+  {
+   "name": "contrast formula offset",
+   "group": "theme",
+   "value": 0.05,
+   "source": "function 0xabd12c (PP+0x9838)"
+  },
+  {
+   "name": "left panel width",
+   "group": "layout",
+   "value": 259,
+   "unit": "px",
+   "source": "capture of the original"
+  },
+  {
+   "name": "right panel width",
+   "group": "layout",
+   "value": 269,
+   "unit": "px",
+   "source": "capture of the original"
+  },
+  {
+   "name": "list row height (frames, layers)",
+   "group": "layout",
+   "value": 30,
+   "unit": "px",
+   "source": "capture of the original"
+  },
+  {
+   "name": "layer indent per level",
+   "group": "layout",
+   "value": 12,
+   "unit": "px",
+   "source": "capture o_frame_dp.png (chevron moves 12 px per level)"
+  },
+  {
+   "name": "prompt box size",
+   "group": "layout",
+   "value": "578x92",
+   "unit": "px",
+   "source": "capture of the original"
+  },
+  {
+   "name": "minimap size",
+   "group": "layout",
+   "value": "157x115",
+   "unit": "px",
+   "source": "capture of the original"
+  },
+  {
+   "name": "canvas background",
+   "group": "colours",
+   "value": "#F4F4F4",
+   "source": "capture of the original"
+  },
+  {
+   "name": "panel background",
+   "group": "colours",
+   "value": "#FCFCFC",
+   "source": "capture of the original"
+  },
+  {
+   "name": "component instance colour",
+   "group": "colours",
+   "value": "#C26CA7",
+   "source": "capture of the original"
+  },
+  {
+   "name": "selected frame outline",
+   "group": "colours",
+   "value": "#2B6DF9",
+   "source": "capture of the original"
+  },
+  {
+   "name": "selected frame title",
+   "group": "colours",
+   "value": "#4449C5",
+   "source": "capture of the original"
+  },
+  {
+   "name": "MediConnect frames",
+   "group": "project",
+   "value": 7,
+   "source": "original frame.list"
+  },
+  {
+   "name": "Dossier Patient frame size",
+   "group": "project",
+   "value": "440x1281",
+   "source": "original frame.list"
+  },
+  {
+   "name": "project spacing md",
+   "group": "project theme",
+   "value": 8,
+   "source": "original theme.get"
+  },
+  {
+   "name": "project spacing lg",
+   "group": "project theme",
+   "value": 12,
+   "source": "original theme.get"
+  },
+  {
+   "name": "project radius lg",
+   "group": "project theme",
+   "value": 4,
+   "source": "original theme.get"
+  },
+  {
+   "name": "button medium size",
+   "group": "standard components",
+   "value": "78x22",
+   "source": "component.capture std.button (1:1)"
+  },
+  {
+   "name": "button small size",
+   "group": "standard components",
+   "value": "72x19",
+   "source": "component.capture std.button size=small"
+  },
+  {
+   "name": "button large height",
+   "group": "standard components",
+   "value": 32,
+   "source": "component.capture std.button size=large"
+  },
+  {
+   "name": "text field box height",
+   "group": "standard components",
+   "value": 34,
+   "source": "component.capture std.textfield"
+  },
+  {
+   "name": "text field label gap",
+   "group": "standard components",
+   "value": 6,
+   "source": "std.textfield template (column spacing 6)"
+  },
+  {
+   "name": "nav item icon size",
+   "group": "standard components",
+   "value": 24,
+   "source": "std.nav_item template"
+  },
+  {
+   "name": "switch track size",
+   "group": "standard components",
+   "value": "52x32",
+   "source": "component.capture std.switch"
+  },
+  {
+   "name": "switch off ring colour",
+   "group": "standard components",
+   "value": "#79747E",
+   "source": "component.capture std.switch active=false"
+  },
+  {
+   "name": "checkbox size",
+   "group": "standard components",
+   "value": "20x20",
+   "source": "std.checkbox template + capture"
+  },
+  {
+   "name": "accordion row height",
+   "group": "standard components",
+   "value": 53,
+   "source": "component.capture std.accordion"
+  },
+  {
+   "name": "urgent bar colour",
+   "group": "project components",
+   "value": "error",
+   "source": "component.capture med_item urgent=true"
+  },
+  {
+   "name": "date pill padding",
+   "group": "project components",
+   "value": 8,
+   "source": "component.capture date_pill"
+  },
+  {
+   "name": "grid cell",
+   "group": "layout",
+   "value": "square, content centred",
+   "source": "capture.frame Dossier Patient (158 px cells)"
+  },
+  {
+   "name": "row default cross alignment",
+   "group": "layout",
+   "value": "center",
+   "source": "capture.frame Dossier Patient (avatar centred)"
+  },
+  {
+   "name": "line chart y axis",
+   "group": "layout",
+   "value": "0 .. 1.25 x max",
+   "source": "capture.frame Dossier Patient"
+  },
+  {
+   "name": "frame selection handles",
+   "group": "interface",
+   "value": "8 squares 7 px",
+   "source": "capture of the original (reopened3.png)"
+  },
+  {
+   "name": "canvas empty drag",
+   "group": "drag",
+   "value": "selection rectangle",
+   "source": "original, behaviour/a_mid2.png"
+  },
+  {
+   "name": "selection rectangle fill",
+   "group": "drag",
+   "value": "#2B6DF9 at ~7 %, border #75A8F6 1 px",
+   "source": "original, behaviour/m_mid2.png"
+  },
+  {
+   "name": "frame title drag",
+   "group": "drag",
+   "value": "moves the frame(s)",
+   "source": "original, behaviour/b_mid2.png"
+  },
+  {
+   "name": "frame handle drag",
+   "group": "drag",
+   "value": "resizes the frame",
+   "source": "original, behaviour/d_mid2.png"
+  },
+  {
+   "name": "layer drag on canvas",
+   "group": "drag",
+   "value": "moves the layer; target tinted, 3 px line",
+   "source": "original, behaviour/c_mid2.png"
+  },
+  {
+   "name": "layer drag in list",
+   "group": "drag",
+   "value": "2 px #4448C3 line, parent row #E7E7F5, ghost label",
+   "source": "original, behaviour/e_mid2.png"
+  },
+  {
+   "name": "drag ghost on canvas",
+   "group": "drag",
+   "value": "22x18 #C6DAF9, ring #6CA2F8",
+   "source": "original, behaviour/c_mid2.png"
+  },
+  {
+   "name": "several frames panel",
+   "group": "drag",
+   "value": "Frame Size, Alignment, Distribution, Export",
+   "source": "original, behaviour/m_after.png"
+  },
+  {
+   "name": "selected layer row",
+   "group": "interface",
+   "value": "#4449C5, white text",
+   "source": "original, behaviour/c_mid2.png"
+  },
+  {
+   "name": "minimum frame size on resize",
+   "group": "drag",
+   "value": 40,
+   "estimated": true
+  },
+  {
+   "name": "camera spring stiffness",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 121,
+   "source": "function 0xfff034 (PP+0x89370)"
+  },
+  {
+   "name": "camera spring damping",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 22,
+   "source": "function 0xfff034 (fmov 22.0)"
+  },
+  {
+   "name": "camera first time step",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": "1/60 s",
+   "source": "function 0xffe968 (PP+0x89358)"
+  },
+  {
+   "name": "camera max time step",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": "1/30 s",
+   "source": "function 0xfff034 (PP+0x89368)"
+  },
+  {
+   "name": "camera pan arrival distance",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 0.35,
+   "source": "function 0xfff034 (PP+0x16c00)"
+  },
+  {
+   "name": "camera pan arrival speed",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 2.5,
+   "source": "function 0xfff034 (fmov 2.5)"
+  },
+  {
+   "name": "camera zoom arrival distance",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 0.001,
+   "source": "function 0xfff034 (PP+0x9840)"
+  },
+  {
+   "name": "camera zoom arrival speed",
+   "group": "camera (agent follow, not used for frame picks)",
+   "value": 0.006,
+   "source": "function 0xfff034 (PP+0x89360)"
+  },
+  {
+   "name": "frame picked in list",
+   "group": "camera",
+   "value": "fit to screen, 0.34 s ease-out cubic glide",
+   "source": "original screen recording (60 fps) of a pick in the Frames list"
+  },
+  {
+   "name": "frame pick glide duration",
+   "group": "camera",
+   "value": 0.34,
+   "unit": "s",
+   "source": "original screen recording, fit over 16 frames (4.7 px rms)"
+  },
+  {
+   "name": "frame pick glide curve",
+   "group": "camera",
+   "value": "ease-out cubic 1-(1-t)^3",
+   "source": "original screen recording"
+  },
+  {
+   "name": "fit room for top bar and prompt box",
+   "group": "camera",
+   "value": 168,
+   "unit": "px",
+   "source": "captures: 56 % @900 px, 48 % @816 px, 38 % (1281 frame) @844 px"
+  },
+  {
+   "name": "interface font",
+   "group": "side panels",
+   "value": "Geist (400 11.6 rows, 500 11.5 titles, 400 11.5 labels)",
+   "source": "flutter_assets FontManifest + ink widths on captures"
+  },
+  {
+   "name": "interface icons",
+   "group": "side panels",
+   "value": "Lucide",
+   "source": "flutter_assets packages/lucide_icons_flutter"
+  },
+  {
+   "name": "right panel border x",
+   "group": "side panels",
+   "value": 1170,
+   "source": "capture"
+  },
+  {
+   "name": "layer indent",
+   "group": "side panels",
+   "value": 12,
+   "source": "capture o_frame_dp.png"
+  },
+  {
+   "name": "layer row height",
+   "group": "side panels",
+   "value": 30,
+   "source": "capture"
+  },
+  {
+   "name": "section band height",
+   "group": "side panels",
+   "value": 34,
+   "source": "capture"
+  },
+  {
+   "name": "field height",
+   "group": "side panels",
+   "value": 30,
+   "source": "capture"
+  },
+  {
+   "name": "field radius",
+   "group": "side panels",
+   "value": 8,
+   "source": "capture"
+  },
+  {
+   "name": "export button height",
+   "group": "side panels",
+   "value": 32,
+   "source": "capture"
+  },
+  {
+   "name": "frame panel section padding",
+   "group": "side panels",
+   "value": 10,
+   "source": "capture"
+  },
+  {
+   "name": "layer panel section bottom padding",
+   "group": "side panels",
+   "value": 18,
+   "source": "capture o_node_tdb.png"
+  },
+  {
+   "name": "W/H box width",
+   "group": "side panels",
+   "value": 121,
+   "source": "capture o_node_tdb.png"
+  },
+  {
+   "name": "slider box width",
+   "group": "side panels",
+   "value": 96,
+   "source": "capture o_node_tdb.png"
+  },
+  {
+   "name": "selected layer row colour",
+   "group": "side panels",
+   "value": "#4449C5",
+   "source": "capture"
+  },
+  {
+   "name": "frame row highlight",
+   "group": "side panels",
+   "value": "#E1E2E2",
+   "source": "capture"
+  },
+  {
+   "name": "panel pixel parity",
+   "group": "side panels",
+   "value": "2.3-4.5 % pixels differ, all elements within 1 px",
+   "source": "rebuild vs original captures"
+  },
+  {
+   "name": "agent check interval",
+   "group": "AI generation",
+   "value": 120,
+   "estimated": true
+  },
+  {
+   "name": "agent request time limit",
+   "group": "AI generation",
+   "value": 600,
+   "estimated": true
+  },
+  {
+   "name": "claude models",
+   "group": "AI generation",
+   "value": "Default, Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2",
+   "source": "claude --model aliases"
+  },
+  {
+   "name": "codex models",
+   "group": "AI generation",
+   "value": "from codex debug models (visibility list)",
+   "source": "codex debug models"
+  },
+  {
+   "name": "new screen with Claude Sonnet 5.5",
+   "group": "AI generation",
+   "value": "about 90 s",
+   "source": "live run"
+  },
+  {
+   "name": "layer change with Codex",
+   "group": "AI generation",
+   "value": "about 20 s",
+   "source": "live run"
+  },
+  {
+   "name": "skeleton fade-in",
+   "group": "Page creation",
+   "value": "0.36 s linear",
+   "source": "60 fps film of the original"
+  },
+  {
+   "name": "skeleton grow",
+   "group": "Page creation",
+   "value": "90 % to 100 % in 0.4 s, ease-out",
+   "source": "60 fps film of the original"
+  },
+  {
+   "name": "skeleton pulse",
+   "group": "Page creation",
+   "value": "100 % to 30 %, 1.5 s each way, eased, first after 0.7 s",
+   "source": "pixels of the film"
+  },
+  {
+   "name": "skeleton colours",
+   "group": "Page creation",
+   "value": "card #FCFCFC, blocks #E3E3E3, name #CECECE",
+   "source": "pixels of the film"
+  },
+  {
+   "name": "skeleton blocks",
+   "group": "Page creation",
+   "value": "header 42 @52, picture 178 @120, lines 16 @316/@340, buttons 46 @380, bar 44 @h-79",
+   "source": "pixels of the film"
+  },
+  {
+   "name": "new screen name",
+   "group": "Page creation",
+   "value": "New Screen <n+1>",
+   "source": "original frame.list"
+  },
+  {
+   "name": "skeleton to screen",
+   "group": "Page creation",
+   "value": "instant, no fade, camera and selection unchanged",
+   "source": "60 fps film of the original"
+  },
+  {
+   "name": "regenerating overlay",
+   "group": "Page creation",
+   "value": "white veil 30-60 %, dark label with spinner",
+   "estimated": true
+  },
+  {
+   "name": "generated page pieces",
+   "group": "Design system",
+   "value": "46 layers, 19 component instances, colour tokens",
+   "source": "original frame.get"
+  },
+  {
+   "name": "spacing used twice or more",
+   "group": "Design system",
+   "value": "added to the theme scale for snapping",
+   "estimated": true
+  },
+  {
+   "name": "preset themes",
+   "group": "Theme",
+   "value": "15 presets of the original + Generated Theme + Custom",
+   "source": "theme.get() after picking each"
+  },
+  {
+   "name": "theme fonts",
+   "group": "Theme",
+   "value": "primary, secondary, mono (Google Fonts, fetched at run time)",
+   "source": "theme.get() fonts"
+  },
+  {
+   "name": "font list",
+   "group": "Theme",
+   "value": "13 first + 1709 families",
+   "source": "original font_previews"
+  },
+  {
+   "name": "spacing slider",
+   "group": "Theme",
+   "value": "base 0,4,8,16,24,32,48,64 x 4 x value",
+   "source": "slider clicked at 9 positions"
+  },
+  {
+   "name": "radius slider",
+   "group": "Theme",
+   "value": "base 0,2,4,8,12,16,24 x 4 x value; full 9999",
+   "source": "slider clicked at 9 positions"
+  },
+  {
+   "name": "text size slider",
+   "group": "Theme",
+   "value": "0.5x + 1.5 x value",
+   "source": "slider clicked at 9 positions"
+  },
+  {
+   "name": "slider words",
+   "group": "Theme",
+   "value": "Compact/Tight/Default/Relaxed/Spacious; Sharp/Subtle/Default/Rounded/Pill",
+   "source": "slider captures"
+  },
+  {
+   "name": "slider word thresholds",
+   "group": "Theme",
+   "value": "fifths of the track",
+   "estimated": true
+  },
+  {
+   "name": "theme section title y",
+   "group": "Theme",
+   "value": 150,
+   "source": "capture t2_theme_tab"
+  },
+  {
+   "name": "theme field pitch",
+   "group": "Theme",
+   "value": 38,
+   "source": "capture t2_theme_tab"
+  },
+  {
+   "name": "theme separator colour",
+   "group": "Theme",
+   "value": "#E1E2E2",
+   "source": "capture t2_theme_tab"
+  },
+  {
+   "name": "theme field border",
+   "group": "Theme",
+   "value": "#E7E8E8",
+   "source": "capture t2_theme_tab"
+  },
+  {
+   "name": "MediConnect theme now",
+   "group": "Theme",
+   "value": "#228B22 on #FEFEF8, Source Sans 3 / Cabin / JetBrains Mono",
+   "source": "theme.get()"
+  },
+  {
+   "name": "assets section content",
+   "group": "Theme",
+   "value": "No assets yet.",
+   "estimated": true
+  },
+  {
+   "name": "style proposals per generation",
+   "group": "Home and Style Explorer",
+   "value": 8,
+   "source": "film of the original"
+  },
+  {
+   "name": "original's proposals time",
+   "group": "Home and Style Explorer",
+   "value": "about 20 s",
+   "source": "film of the original"
+  },
+  {
+   "name": "more like this batch",
+   "group": "Home and Style Explorer",
+   "value": 4,
+   "estimated": true
+  },
+  {
+   "name": "proposal card",
+   "group": "Home and Style Explorer",
+   "value": "300 x 655, 33 px apart",
+   "source": "film of the original"
+  },
+  {
+   "name": "home sidebar width",
+   "group": "Home and Style Explorer",
+   "value": 288,
+   "source": "capture t0_start"
+  },
+  {
+   "name": "home mode switch",
+   "group": "Home and Style Explorer",
+   "value": "338 x 24",
+   "source": "capture t0_start"
+  },
+  {
+   "name": "home prompt box",
+   "group": "Home and Style Explorer",
+   "value": "750 x 114, #F5F5F5, radius 14",
+   "source": "capture t0_start"
+  },
+  {
+   "name": "skeletons before the plan",
+   "group": "Home and Style Explorer",
+   "value": "4 (3 beside a chosen screen)",
+   "estimated": true
+  },
+  {
+   "name": "screens per planned app",
+   "group": "Home and Style Explorer",
+   "value": "4 to 6",
+   "estimated": true
+  },
+  {
+   "name": "requests side by side",
+   "group": "Home and Style Explorer",
+   "value": 8,
+   "estimated": true
+  },
+  {
+   "name": "one proposal, Claude Haiku 5.5",
+   "group": "Home and Style Explorer",
+   "value": "about 55-66 s (47-60 s thinking)",
+   "source": "timed on this computer"
+  },
+  {
+   "name": "one proposal, Codex low effort",
+   "group": "Home and Style Explorer",
+   "value": "about 21 s",
+   "source": "timed on this computer"
+  },
+  {
+   "name": "eight proposals in the rebuild (Codex)",
+   "group": "Home and Style Explorer",
+   "value": "about 33 s",
+   "source": "live run"
+  },
+  {
+   "name": "Use This Style to six screens (Codex)",
+   "group": "Home and Style Explorer",
+   "value": "about 45 s",
+   "source": "live run"
+  },
+  {
+   "name": "agent pill while working",
+   "group": "Home and Style Explorer",
+   "value": "N Active Agents",
+   "source": "capture t5_probe"
+  },
+  {
+   "name": "photo search cache",
+   "group": "Free photos",
+   "value": "24 h",
+   "source": "Pixabay API terms"
+  },
+  {
+   "name": "photo downloads at once",
+   "group": "Free photos",
+   "value": 4,
+   "estimated": true
+  },
+  {
+   "name": "photo orientation thresholds",
+   "group": "Free photos",
+   "value": "wider than 1.2 horizontal, narrower than 0.83 vertical",
+   "estimated": true
+  },
+  {
+   "name": "photo fit",
+   "group": "Free photos",
+   "value": "cover, centred",
+   "estimated": true
+  },
+  {
+   "name": "photo attribution",
+   "group": "Free photos",
+   "value": "Photos: Pixabay",
+   "source": "Pixabay API terms"
+  },
+  {
+   "name": "photo search size",
+   "group": "Free photos",
+   "value": "webformat (up to 640 px)",
+   "source": "Pixabay API"
+  },
+  {
+   "name": "home + menu",
+   "group": "Home attachments",
+   "value": "Attach image, Slides (original); Attach image, Blank design (rebuild)",
+   "source": "capture z1_plus"
+  },
+  {
+   "name": "attached pictures at most",
+   "group": "Home attachments",
+   "value": 6,
+   "estimated": true
+  },
+  {
+   "name": "attachment thumbnail",
+   "group": "Home attachments",
+   "value": "52 px, 8 px corners, 60 px apart",
+   "estimated": true
+  },
+  {
+   "name": "attachment formats",
+   "group": "Home attachments",
+   "value": "PNG, JPEG, GIF, WebP",
+   "source": "AI services' image formats"
+  },
+  {
+   "name": "delete confirm pill",
+   "group": "Home projects",
+   "value": "76 x 24, #FBE4E1, text #D04530 \"Delete\"",
+   "source": "capture x0_home (hover, trash, Delete)"
+  },
+  {
+   "name": "delete trash target",
+   "group": "Home projects",
+   "value": "22 x 22, 22 px from the row's right edge",
+   "estimated": true
+  },
+  {
+   "name": "delete cancel",
+   "group": "Home projects",
+   "value": "click outside the row or Escape",
+   "estimated": true
+  },
+  {
+   "name": "bundled sample project",
+   "group": "Home projects",
+   "value": "added once; a deleted one stays deleted",
+   "estimated": true
+  }
+ ]
+}

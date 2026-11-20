@@ -1,0 +1,854 @@
+{
+"id": "frame4",
+"name": "Consultation",
+"x": 1410.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+},
+"safe_area": true
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 2,
+"color": "primary"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "start"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs",
+"expanded": {
+"expanded": {
+"enabled": true,
+"flex": 1
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "CONSULTATION EN COURS",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"font_weight": 900
+},
+"editorId": "text56"
+},
+{
+"type": "text",
+"properties": {
+"content": "Jean-Pierre Gosselin",
+"style": {
+"textStyle": {
+"styleName": "headline_medium"
+}
+},
+"font_weight": 900,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text57"
+},
+{
+"type": "text",
+"properties": {
+"content": "68 ans • Homme • ID: #MED-9921",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text58"
+}
+],
+"editorId": "column39"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "error"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"topToken": "xs",
+"rightToken": "md",
+"bottomToken": "xs",
+"leftToken": "md"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 2,
+"topRight": 2,
+"bottomLeft": 2,
+"bottomRight": 2
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "ALERTE: ALLERGIE PÉNICILLINE",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_error"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text59"
+}
+],
+"editorId": "container34"
+}
+],
+"editorId": "row30"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "@header_stat",
+"properties": {
+"label": "POIDS",
+"value": "84.2 kg"
+},
+"editorId": "headerstat1"
+},
+{
+"type": "@header_stat",
+"properties": {
+"label": "TENSION",
+"value": "142/88",
+"color": "error"
+},
+"editorId": "headerstat2"
+},
+{
+"type": "@header_stat",
+"properties": {
+"label": "GLYCÉMIE",
+"value": "1.12 g/L"
+},
+"editorId": "headerstat3"
+}
+],
+"editorId": "row31"
+}
+],
+"editorId": "column38"
+}
+],
+"editorId": "container33"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+},
+"spacing": "lg",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "@section_header",
+"properties": {
+"title": "NOTES CLINIQUES (SOAP)",
+"icon": "edit_note_rounded"
+},
+"editorId": "sectionheader1"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 0
+},
+"children": [
+{
+"type": "@std.textfield",
+"properties": {
+"variant": "ghost",
+"label": "Anamnèse & Motif",
+"hint": "Saisir les symptômes rapportés par le patient...",
+"max_lines": 4
+},
+"editorId": "stdtextfield3"
+},
+{
+"type": "divider",
+"properties": {
+"thickness": 1,
+"color": {
+"color": {
+"color": "outline"
+}
+}
+},
+"editorId": "divider1"
+},
+{
+"type": "@std.textfield",
+"properties": {
+"variant": "ghost",
+"label": "Examen Physique",
+"hint": "Observations cliniques, auscultation...",
+"max_lines": 3
+},
+"editorId": "stdtextfield4"
+}
+],
+"editorId": "column42"
+}
+],
+"editorId": "container35"
+}
+],
+"editorId": "column41"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "@section_header",
+"properties": {
+"title": "DIAGNOSTICS & CODAGE",
+"icon": "medical_services_rounded"
+},
+"editorId": "sectionheader2"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.textfield",
+"properties": {
+"variant": "outlined",
+"label": "Recherche CIM-10",
+"hint": "ex: Hypertension, Diabète...",
+"leading_icon": "search"
+},
+"editorId": "stdtextfield5"
+}
+],
+"editorId": "expanded12"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"width": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"height": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"align_child": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "add_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+}
+},
+"editorId": "icon17"
+}
+],
+"editorId": "container37"
+}
+],
+"editorId": "row32"
+},
+{
+"type": "wrap",
+"properties": {
+"spacing": "sm",
+"run_spacing": "sm"
+},
+"children": [
+{
+"type": "chip",
+"properties": {
+"content": "I10 - Hypertension essentielle",
+"variant": "input",
+"bg": {
+"color": {
+"color": "primary",
+"opacityPercent": 10
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 2,
+"topRight": 2,
+"bottomLeft": 2,
+"bottomRight": 2
+}
+}
+},
+"editorId": "chip1"
+},
+{
+"type": "chip",
+"properties": {
+"content": "E11.9 - Diabète type 2",
+"variant": "input",
+"bg": {
+"color": {
+"color": "primary",
+"opacityPercent": 10
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 2,
+"topRight": 2,
+"bottomLeft": 2,
+"bottomRight": 2
+}
+}
+},
+"editorId": "chip2"
+}
+],
+"editorId": "wrap2"
+}
+],
+"editorId": "column44"
+}
+],
+"editorId": "container36"
+}
+],
+"editorId": "column43"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "@section_header",
+"properties": {
+"title": "PLAN DE TRAITEMENT",
+"icon": "assignment_rounded"
+},
+"editorId": "sectionheader3"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "pill_rounded"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+},
+"size": 20
+},
+"editorId": "icon18"
+},
+{
+"type": "text",
+"properties": {
+"content": "Ordonnance active",
+"style": {
+"textStyle": {
+"styleName": "title_small"
+}
+},
+"font_weight": "bold",
+"expanded": {
+"expanded": {
+"enabled": true,
+"flex": 1
+}
+}
+},
+"editorId": "text60"
+},
+{
+"type": "@std.button",
+"properties": {
+"content": "Modifier",
+"variant": "ghost",
+"size": "small"
+},
+"editorId": "stdbutton6"
+}
+],
+"editorId": "row33"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 2,
+"topRight": 2,
+"bottomLeft": 2,
+"bottomRight": 2
+}
+},
+"border": {
+"borderSided": {
+"side": "left",
+"width": 4,
+"color": "primary"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Ramipril 5mg",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text61"
+},
+{
+"type": "text",
+"properties": {
+"content": "1 comprimé le matin au petit-déjeuner • 3 mois",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text62"
+}
+],
+"editorId": "column47"
+}
+],
+"editorId": "container39"
+}
+],
+"editorId": "column46"
+}
+],
+"editorId": "container38"
+}
+],
+"editorId": "column45"
+}
+],
+"editorId": "column40"
+}
+],
+"editorId": "expanded11"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"borderSided": {
+"side": "top",
+"width": 1,
+"color": "outline"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "ANNULER",
+"variant": "outline",
+"full_width": true
+},
+"editorId": "stdbutton7"
+}
+],
+"editorId": "expanded13"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "VALIDER LA SAISIE",
+"variant": "primary",
+"full_width": true,
+"icon": "check_circle_rounded",
+"on_tap": "navigate:DossierPatient"
+},
+"editorId": "stdbutton8"
+}
+],
+"editorId": "expanded14"
+}
+],
+"editorId": "row34"
+}
+],
+"editorId": "container40"
+}
+],
+"editorId": "column37"
+}
+],
+"editorId": "scaffold4"
+}
+}

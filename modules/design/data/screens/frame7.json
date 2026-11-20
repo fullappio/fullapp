@@ -1,0 +1,1057 @@
+{
+"id": "frame7",
+"name": "Dossier Patient",
+"x": 940.0,
+"y": 0.0,
+"width": 440.0,
+"height": 1281.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+},
+"safe_area": true
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "arrow_back_rounded"
+}
+},
+"size": 24,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "iconbutton6"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 2
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "DOSSIER PATIENT",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text46"
+},
+{
+"type": "text",
+"properties": {
+"content": "Jean-Pierre Dubois",
+"style": {
+"textStyle": {
+"styleName": "title_large"
+}
+},
+"font_weight": 800,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text47"
+}
+],
+"editorId": "column27"
+}
+],
+"editorId": "expanded6"
+},
+{
+"type": "badge",
+"properties": {
+"content": "ACTIF",
+"color": {
+"color": {
+"color": "success"
+}
+},
+"text_color": {
+"color": {
+"color": "on_surface"
+}
+},
+"size": 12
+},
+"editorId": "badge1"
+}
+],
+"editorId": "row23"
+}
+],
+"editorId": "container22"
+},
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"spacing": 1,
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 12
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": 16
+},
+"children": [
+{
+"type": "avatar",
+"properties": {
+"text": "JD",
+"size": 64,
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"editorId": "avatar1"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "grid",
+"properties": {
+"columns": 2,
+"spacing": 12,
+"shrink_wrap": true
+},
+"children": [
+{
+"type": "@info_row",
+"properties": {
+"label": "ÂGE",
+"value": "68 ans",
+"icon": "event_rounded"
+},
+"editorId": "inforow1"
+},
+{
+"type": "@info_row",
+"properties": {
+"label": "SANG",
+"value": "A+ POSITIF",
+"icon": "water_drop_rounded"
+},
+"editorId": "inforow2"
+},
+{
+"type": "@info_row",
+"properties": {
+"label": "ID",
+"value": "IT-99284",
+"icon": "fingerprint_rounded"
+},
+"editorId": "inforow3"
+},
+{
+"type": "@info_row",
+"properties": {
+"label": "POIDS",
+"value": "82 kg",
+"icon": "monitor_weight_rounded"
+},
+"editorId": "inforow4"
+}
+],
+"editorId": "grid1"
+}
+],
+"editorId": "expanded7"
+}
+],
+"editorId": "row24"
+}
+],
+"editorId": "column29"
+}
+],
+"editorId": "container23"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "#FEF2F2"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 12,
+"bottom": 12,
+"left": 12
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "#FCA5A5"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "start"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "warning_rounded"
+}
+},
+"color": {
+"color": {
+"color": "error"
+}
+},
+"size": 20
+},
+"editorId": "icon12"
+},
+{
+"type": "column",
+"properties": {
+"spacing": 4,
+"expanded": {
+"expanded": {
+"enabled": true,
+"flex": 1
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "ALERTES MÉDICALES",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "error"
+}
+}
+},
+"editorId": "text48"
+},
+{
+"type": "wrap",
+"properties": {
+"spacing": 8,
+"run_spacing": 8
+},
+"children": [
+{
+"type": "@medical_chip",
+"properties": {
+"label": "ALLERGIE : PÉNICILLINE",
+"tone": {
+"color": {
+"color": "#FEE2E2"
+}
+},
+"text_tone": {
+"color": {
+"color": "#991B1B"
+}
+}
+},
+"editorId": "medicalchip1"
+},
+{
+"type": "@medical_chip",
+"properties": {
+"label": "DIABÈTE TYPE 2",
+"tone": {
+"color": {
+"color": "#FEE2E2"
+}
+},
+"text_tone": {
+"color": {
+"color": "#991B1B"
+}
+}
+},
+"editorId": "medicalchip2"
+}
+],
+"editorId": "wrap1"
+}
+],
+"editorId": "column30"
+}
+],
+"editorId": "row25"
+}
+],
+"editorId": "container24"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 12
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "ANTÉCÉDENTS MÉDICAUX",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text49"
+},
+{
+"type": "@std.accordion",
+"properties": {
+"title_1": "Chirurgicaux",
+"content_1": "Appendicectomie (1985), Pontage aorto-coronarien (2018)",
+"open_1": true,
+"title_2": "Familiaux",
+"content_2": "Hypertension paternelle, Diabète maternel",
+"title_3": "Habitudes",
+"content_3": "Ancien fumeur (arrêt 2010), Consommation alcool occasionnelle"
+},
+"editorId": "stdaccordion1"
+}
+],
+"editorId": "column31"
+}
+],
+"editorId": "container25"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 16
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "RÉSULTATS D'EXAMENS",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text50"
+},
+{
+"type": "@std.button",
+"properties": {
+"content": "VOIR TOUT",
+"variant": "ghost",
+"size": "small"
+},
+"editorId": "stdbutton4"
+}
+],
+"editorId": "row26"
+},
+{
+"type": "container",
+"properties": {
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 12,
+"bottom": 12,
+"left": 12
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 12
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Tension Artérielle (mmHg)",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text51"
+},
+{
+"type": "container",
+"properties": {
+"height": {
+"px": {
+"value": 120,
+"isInfinity": false
+}
+}
+},
+"children": [
+{
+"type": "line_chart",
+"properties": {
+"data": "140,138,145,132,128,130,126",
+"labels": "01/05,08/05,15/05,22/05,29/05,05/06,12/06",
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"line_width": 2,
+"show_dots": true,
+"curved": false
+},
+"editorId": "linechart1"
+}
+],
+"editorId": "container28"
+}
+],
+"editorId": "column33"
+}
+],
+"editorId": "container27"
+},
+{
+"type": "column",
+"properties": {
+"spacing": 8
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 12,
+"bottom": 12,
+"left": 12
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "science_rounded"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+}
+},
+"editorId": "icon13"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 2
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Bilan Lipidique",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text52"
+},
+{
+"type": "text",
+"properties": {
+"content": "Prélèvement du 10 Juin 2024",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text53"
+}
+],
+"editorId": "column35"
+}
+],
+"editorId": "expanded8"
+},
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "chevron_right_rounded"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "icon14"
+}
+],
+"editorId": "row27"
+}
+],
+"editorId": "container29"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 12,
+"bottom": 12,
+"left": 12
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "description_rounded"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+}
+},
+"editorId": "icon15"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 2
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Compte-rendu Cardiologie",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text54"
+},
+{
+"type": "text",
+"properties": {
+"content": "Dr. Martin - 15 Mai 2024",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text55"
+}
+],
+"editorId": "column36"
+}
+],
+"editorId": "expanded9"
+},
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "chevron_right_rounded"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "icon16"
+}
+],
+"editorId": "row28"
+}
+],
+"editorId": "container30"
+}
+],
+"editorId": "column34"
+}
+],
+"editorId": "column32"
+}
+],
+"editorId": "container26"
+}
+],
+"editorId": "column28"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 16,
+"bottom": 12,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "top",
+"width": 2,
+"color": "primary"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "NOUVELLE CONSULTATION",
+"variant": "primary",
+"full_width": true,
+"icon": "add_rounded"
+},
+"editorId": "stdbutton5"
+}
+],
+"editorId": "expanded10"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "share_rounded"
+}
+},
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "iconbutton7"
+}
+],
+"editorId": "row29"
+}
+],
+"editorId": "container31"
+},
+{
+"type": "container",
+"properties": {
+"align": {
+"align": {
+"named": "bottom"
+}
+}
+},
+"children": [
+{
+"type": "@std.bottom_nav",
+"children": [
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "TableauDeBord",
+"label": "Accueil",
+"icon": "dashboard_rounded"
+},
+"editorId": "stdnavitem5"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "DossierPatient",
+"label": "Patients",
+"icon": "person_search_rounded",
+"selected": true
+},
+"editorId": "stdnavitem6"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Calendrier",
+"label": "Agenda",
+"icon": "calendar_today_rounded"
+},
+"editorId": "stdnavitem7"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "ParamTres",
+"label": "Réglages",
+"icon": "tune_rounded"
+},
+"editorId": "stdnavitem8"
+}
+],
+"editorId": "stdbottomnav2"
+}
+],
+"editorId": "container32"
+}
+],
+"editorId": "column26"
+}
+],
+"editorId": "scaffold3"
+}
+}

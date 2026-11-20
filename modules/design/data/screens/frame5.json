@@ -1,0 +1,737 @@
+{
+"id": "frame5",
+"name": "Tableau de bord",
+"x": 470.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+},
+"safe_area": true
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "outline"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"topToken": "lg",
+"rightToken": "md",
+"bottomToken": "lg",
+"leftToken": "md"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "CURA // CLINIQUE",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": 900,
+"color": {
+"color": {
+"color": "accent"
+}
+}
+},
+"editorId": "text34"
+},
+{
+"type": "text",
+"properties": {
+"content": "Tableau de bord",
+"style": {
+"textStyle": {
+"styleName": "headline_medium"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text35"
+}
+],
+"editorId": "column18"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "settings_rounded"
+}
+},
+"size": 24,
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"on_tap": "navigate:ParamTres"
+},
+"editorId": "iconbutton5"
+}
+],
+"editorId": "row17"
+}
+],
+"editorId": "container18"
+},
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"spacing": "lg"
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "ALERTES CRITIQUES",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "error"
+}
+}
+},
+"editorId": "text36"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "error",
+"opacityPercent": 10
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "error"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "warning_amber_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_error"
+}
+},
+"size": 20
+},
+"editorId": "icon9"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Renouvellement urgent : Jean Dupont",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "on_error"
+}
+}
+},
+"editorId": "text37"
+},
+{
+"type": "text",
+"properties": {
+"content": "Prescription d'insuline expire dans 24h",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_error"
+}
+}
+},
+"editorId": "text38"
+}
+],
+"editorId": "column21"
+}
+],
+"editorId": "expanded3"
+},
+{
+"type": "@std.button",
+"properties": {
+"content": "VOIR",
+"variant": "destructive",
+"size": "small",
+"on_tap": "navigate:DossierPatient"
+},
+"editorId": "stdbutton3"
+}
+],
+"editorId": "row18"
+}
+],
+"editorId": "container19"
+}
+],
+"editorId": "column20"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "@stat_mini",
+"properties": {
+"label": "Rendez-vous",
+"value": "12",
+"icon": "event_available_rounded",
+"tone": "accent"
+},
+"editorId": "statmini1"
+},
+{
+"type": "@stat_mini",
+"properties": {
+"label": "Urgences",
+"value": "03",
+"icon": "emergency_rounded",
+"tone": "error"
+},
+"editorId": "statmini2"
+},
+{
+"type": "@stat_mini",
+"properties": {
+"label": "Dossiers",
+"value": "154",
+"icon": "folder_shared_rounded",
+"tone": "primary_text"
+},
+"editorId": "statmini3"
+}
+],
+"editorId": "row19"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "RENDEZ-VOUS DU JOUR",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text39"
+},
+{
+"type": "text",
+"properties": {
+"content": "VOIR CALENDRIER",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "accent"
+}
+},
+"on_tap": "navigate:Calendrier"
+},
+"editorId": "text40"
+}
+],
+"editorId": "row20"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "@appointment_card",
+"properties": {
+"patient": "Marc Antoine",
+"time": "09:00",
+"reason": "Consultation post-opératoire",
+"urgent": false
+},
+"editorId": "appointmentcard1"
+},
+{
+"type": "@appointment_card",
+"properties": {
+"patient": "Sophie Laurent",
+"time": "09:45",
+"reason": "Fièvre persistante + Toux",
+"urgent": true
+},
+"editorId": "appointmentcard2"
+},
+{
+"type": "@appointment_card",
+"properties": {
+"patient": "Lucas Bernard",
+"time": "10:30",
+"reason": "Suivi hypertension",
+"urgent": false
+},
+"editorId": "appointmentcard3"
+},
+{
+"type": "@appointment_card",
+"properties": {
+"patient": "Marie Curie",
+"time": "11:15",
+"reason": "Renouvellement ordonnance",
+"urgent": false
+},
+"editorId": "appointmentcard4"
+}
+],
+"editorId": "column23"
+}
+],
+"editorId": "column22"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "NOTIFICATIONS RÉCENTES",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text41"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"divider": true
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"spacing": "md"
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "description_rounded"
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"size": 18
+},
+"editorId": "icon10"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Résultats labo reçus : Thomas Durand",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text42"
+}
+],
+"editorId": "expanded4"
+},
+{
+"type": "text",
+"properties": {
+"content": "12m",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_surface"
+}
+}
+},
+"editorId": "text43"
+}
+],
+"editorId": "row21"
+},
+{
+"type": "row",
+"properties": {
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"spacing": "md"
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "chat_bubble_outline_rounded"
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"size": 18
+},
+"editorId": "icon11"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Nouveau message : Dr. Martin",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text44"
+}
+],
+"editorId": "expanded5"
+},
+{
+"type": "text",
+"properties": {
+"content": "1h",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_surface"
+}
+}
+},
+"editorId": "text45"
+}
+],
+"editorId": "row22"
+}
+],
+"editorId": "column25"
+}
+],
+"editorId": "container20"
+}
+],
+"editorId": "column24"
+}
+],
+"editorId": "column19"
+},
+{
+"type": "container",
+"properties": {
+"align": {
+"align": {
+"named": "bottom"
+}
+}
+},
+"children": [
+{
+"type": "@std.bottom_nav",
+"children": [
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "TableauDeBord",
+"label": "Dashboard",
+"icon": "dashboard_rounded",
+"selected": true
+},
+"editorId": "stdnavitem1"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Calendrier",
+"label": "Planning",
+"icon": "calendar_today_rounded"
+},
+"editorId": "stdnavitem2"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "DossierPatient",
+"label": "Patients",
+"icon": "group_rounded"
+},
+"editorId": "stdnavitem3"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Ordonnances",
+"label": "Prescrip.",
+"icon": "medical_services_rounded"
+},
+"editorId": "stdnavitem4"
+}
+],
+"editorId": "stdbottomnav1"
+}
+],
+"editorId": "container21"
+}
+],
+"editorId": "column17"
+}
+],
+"editorId": "scaffold2"
+}
+}

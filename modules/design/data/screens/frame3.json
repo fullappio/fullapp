@@ -1,0 +1,741 @@
+{
+"id": "frame3",
+"name": "Ordonnances",
+"x": 1880.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"topToken": "lg",
+"rightToken": "md",
+"bottomToken": "lg",
+"leftToken": "md"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "arrow_back_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"on_tap": "navigate:DossierPatient"
+},
+"editorId": "iconbutton8"
+},
+{
+"type": "text",
+"properties": {
+"content": "NOUVELLE ORDONNANCE",
+"style": {
+"textStyle": {
+"styleName": "label_large"
+}
+},
+"font_weight": 900,
+"color": {
+"color": {
+"color": "on_primary"
+}
+}
+},
+"editorId": "text63"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "history_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+}
+},
+"editorId": "iconbutton9"
+}
+],
+"editorId": "row35"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "avatar",
+"properties": {
+"text": "JP",
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"size": 40,
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+}
+},
+"editorId": "avatar2"
+}
+],
+"editorId": "row36"
+}
+],
+"editorId": "column49"
+}
+],
+"editorId": "container41"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "divider"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "RECHERCHE MÉDICAMENTEUSE",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text66"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.textfield",
+"properties": {
+"variant": "outlined",
+"leading_icon": "search",
+"hint": "Nom du médicament (ex: Amoxicilline)",
+"bg": "surface"
+},
+"editorId": "stdtextfield6"
+}
+],
+"editorId": "expanded15"
+},
+{
+"type": "container",
+"properties": {
+"width": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"height": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"border": {
+"border": {
+"width": 2,
+"color": "primary"
+}
+},
+"align_child": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "filter_list_rounded"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+}
+},
+"editorId": "icon19"
+}
+],
+"editorId": "container43"
+}
+],
+"editorId": "row37"
+}
+],
+"editorId": "column51"
+}
+],
+"editorId": "container42"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"spacing": "sm"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "MÉDICAMENTS SÉLECTIONNÉS (3)",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text67"
+},
+{
+"type": "text",
+"properties": {
+"content": "VIDER",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "error"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text68"
+}
+],
+"editorId": "row38"
+},
+{
+"type": "@med_item",
+"properties": {
+"name": "Metformine 500mg",
+"dosage": "1 comprimé",
+"frequency": "3x par jour",
+"duration": "3 mois"
+},
+"editorId": "meditem1"
+},
+{
+"type": "@med_item",
+"properties": {
+"name": "Lisinopril 10mg",
+"dosage": "1 comprimé",
+"frequency": "1x le matin",
+"duration": "Continue"
+},
+"editorId": "meditem2"
+},
+{
+"type": "@med_item",
+"properties": {
+"name": "Insuline Glargine",
+"dosage": "22 unités",
+"frequency": "Le soir",
+"duration": "6 mois",
+"urgent": true
+},
+"editorId": "meditem3"
+},
+{
+"type": "container",
+"properties": {
+"margin": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"topToken": "top",
+"rightToken": "md",
+"bottomToken": "top",
+"leftToken": "md"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+},
+"bg": {
+"color": {
+"color": "surface_variant"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "divider"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "SUGGESTIONS BASÉES SUR L'HISTORIQUE",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text69"
+},
+{
+"type": "wrap",
+"properties": {
+"spacing": "sm",
+"run_spacing": "sm"
+},
+"children": [
+{
+"type": "chip",
+"properties": {
+"content": "Doliprane 1g",
+"variant": "action",
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+}
+},
+"editorId": "chip3"
+},
+{
+"type": "chip",
+"properties": {
+"content": "Spasfon",
+"variant": "action",
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+}
+},
+"editorId": "chip4"
+},
+{
+"type": "chip",
+"properties": {
+"content": "Kardegic 75",
+"variant": "action",
+"radius": {
+"radius": {
+"topLeft": 0,
+"topRight": 0,
+"bottomLeft": 0,
+"bottomRight": 0
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+}
+},
+"editorId": "chip5"
+}
+],
+"editorId": "wrap3"
+}
+],
+"editorId": "column53"
+}
+],
+"editorId": "container44"
+}
+],
+"editorId": "column52"
+}
+],
+"editorId": "expanded16"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"topToken": "lg",
+"rightToken": "md",
+"bottomToken": "lg",
+"leftToken": "md"
+}
+},
+"border": {
+"borderSided": {
+"side": "top",
+"width": 2,
+"color": "primary"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Validité: 6 mois",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text70"
+},
+{
+"type": "text",
+"properties": {
+"content": "Total: 3 lignes",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text71"
+}
+],
+"editorId": "row39"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "SAUVEGARDER BROUILLON",
+"variant": "outline",
+"full_width": true
+},
+"editorId": "stdbutton9"
+}
+],
+"editorId": "expanded17"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "GÉNÉRER & SIGNER",
+"variant": "primary",
+"full_width": true,
+"icon": "draw_rounded"
+},
+"editorId": "stdbutton10"
+}
+],
+"editorId": "expanded18"
+}
+],
+"editorId": "row40"
+}
+],
+"editorId": "column54"
+}
+],
+"editorId": "container45"
+},
+{
+"type": "@std.bottom_nav",
+"children": [
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "TableauDeBord",
+"label": "Dashboard",
+"icon": "dashboard_rounded"
+},
+"editorId": "stdnavitem9"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "DossierPatient",
+"label": "Patients",
+"icon": "person_search_rounded"
+},
+"editorId": "stdnavitem10"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Ordonnances",
+"label": "Prescrire",
+"icon": "description_rounded",
+"selected": true
+},
+"editorId": "stdnavitem11"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Calendrier",
+"label": "Planning",
+"icon": "event_note_rounded"
+},
+"editorId": "stdnavitem12"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "ParamTres",
+"label": "Réglages",
+"icon": "settings_rounded"
+},
+"editorId": "stdnavitem13"
+}
+],
+"editorId": "stdbottomnav3"
+}
+],
+"editorId": "column48"
+}
+],
+"editorId": "scaffold5"
+}
+}

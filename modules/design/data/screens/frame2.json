@@ -1,0 +1,520 @@
+{
+"id": "frame2",
+"name": "Paramètres",
+"x": 2820.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "outline"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": 2
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Paramètres",
+"style": {
+"textStyle": {
+"styleName": "title_large"
+}
+},
+"font_weight": 800,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text77"
+},
+{
+"type": "text",
+"properties": {
+"content": "Configuration du compte cura",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text78"
+}
+],
+"editorId": "column63"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "close_rounded"
+}
+},
+"size": 20,
+"color": {
+"color": {
+"color": "primary_text"
+}
+},
+"on_tap": "navigate:TableauDeBord"
+},
+"editorId": "iconbutton12"
+}
+],
+"editorId": "row45"
+}
+],
+"editorId": "container48"
+},
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+},
+"spacing": "lg",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 16,
+"right": 16,
+"bottom": 16,
+"left": 16
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "avatar",
+"properties": {
+"text": "DR",
+"bg": {
+"color": {
+"color": "on_primary"
+}
+},
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"size": 48,
+"radius": {
+"radius": {
+"topLeft": 2,
+"topRight": 2,
+"bottomLeft": 2,
+"bottomRight": 2
+}
+}
+},
+"editorId": "avatar3"
+},
+{
+"type": "column",
+"properties": {
+"spacing": 2,
+"expanded": {
+"expanded": {
+"enabled": true,
+"flex": 1
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Dr. Jean Dupont",
+"style": {
+"textStyle": {
+"styleName": "title_medium"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"font_weight": "bold"
+},
+"editorId": "text79"
+},
+{
+"type": "text",
+"properties": {
+"content": "Chirurgie Générale · ID: 88291",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_primary",
+"opacityPercent": 80
+}
+}
+},
+"editorId": "text80"
+}
+],
+"editorId": "column65"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "edit_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"size": 18
+},
+"editorId": "iconbutton13"
+}
+],
+"editorId": "row46"
+}
+],
+"editorId": "container49"
+},
+{
+"type": "@settings_group",
+"properties": {
+"title": "COMPTE ET SÉCURITÉ"
+},
+"children": [
+{
+"type": "@settings_item",
+"properties": {
+"icon": "person_outline_rounded",
+"label": "Informations personnelles"
+},
+"editorId": "settingsitem1"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "vpn_key_rounded",
+"label": "Mot de passe et sécurité"
+},
+"editorId": "settingsitem2"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "badge_rounded",
+"label": "Identifiants RPPS",
+"value": "1000345982"
+},
+"editorId": "settingsitem3"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "verified_user_rounded",
+"label": "Double authentification",
+"value": "Activé",
+"last": true
+},
+"editorId": "settingsitem4"
+}
+],
+"editorId": "settingsgroup1"
+},
+{
+"type": "@settings_group",
+"properties": {
+"title": "PRÉFÉRENCES"
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 16,
+"bottom": 12,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "divider"
+}
+}
+},
+"children": [
+{
+"type": "@std.switch",
+"properties": {
+"label": "Mode sombre",
+"active": false
+},
+"editorId": "stdswitch1"
+}
+],
+"editorId": "container50"
+},
+{
+"type": "container",
+"properties": {
+"padding": {
+"edgeInsets": {
+"top": 12,
+"right": 16,
+"bottom": 12,
+"left": 16
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "divider"
+}
+}
+},
+"children": [
+{
+"type": "@std.switch",
+"properties": {
+"label": "Notifications urgentes",
+"active": true
+},
+"editorId": "stdswitch2"
+}
+],
+"editorId": "container51"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "language_rounded",
+"label": "Langue",
+"value": "Français"
+},
+"editorId": "settingsitem5"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "storage_rounded",
+"label": "Synchronisation des données",
+"last": true
+},
+"editorId": "settingsitem6"
+}
+],
+"editorId": "settingsgroup2"
+},
+{
+"type": "@settings_group",
+"properties": {
+"title": "PRATIQUE CLINIQUE"
+},
+"children": [
+{
+"type": "@settings_item",
+"properties": {
+"icon": "description_rounded",
+"label": "Modèles d'ordonnances"
+},
+"editorId": "settingsitem7"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "history_rounded",
+"label": "Archivage automatique",
+"value": "90 jours"
+},
+"editorId": "settingsitem8"
+},
+{
+"type": "@settings_item",
+"properties": {
+"icon": "contact_support_rounded",
+"label": "Support technique Cura",
+"last": true
+},
+"editorId": "settingsitem9"
+}
+],
+"editorId": "settingsgroup3"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md",
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 32,
+"left": 0
+}
+}
+},
+"children": [
+{
+"type": "@std.button",
+"properties": {
+"content": "DÉCONNEXION",
+"variant": "outline",
+"full_width": true,
+"icon": "logout_rounded"
+},
+"editorId": "stdbutton11"
+},
+{
+"type": "center",
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Cura Mobile v2.4.1-stable",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text81"
+}
+],
+"editorId": "center2"
+}
+],
+"editorId": "column66"
+}
+],
+"editorId": "column64"
+}
+],
+"editorId": "column62"
+}
+],
+"editorId": "scaffold7"
+}
+}

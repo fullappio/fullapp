@@ -1,0 +1,523 @@
+{
+"id": "frame6",
+"name": "Calendrier",
+"x": 2350.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+},
+"safe_area": true
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+},
+"border": {
+"borderSided": {
+"side": "bottom",
+"width": 1,
+"color": "divider"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "lg"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "start"
+}
+},
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Calendrier",
+"style": {
+"textStyle": {
+"styleName": "headline_medium"
+}
+},
+"font_weight": 900,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text72"
+},
+{
+"type": "text",
+"properties": {
+"content": "Octobre 2023",
+"style": {
+"textStyle": {
+"styleName": "body_medium"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text73"
+}
+],
+"editorId": "column57"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "search_rounded"
+}
+},
+"bg": {
+"color": {
+"color": "secondary_background"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"size": 20
+},
+"editorId": "iconbutton10"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "add_rounded"
+}
+},
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"size": 20
+},
+"editorId": "iconbutton11"
+}
+],
+"editorId": "row42"
+}
+],
+"editorId": "row41"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "sm",
+"scroll": true
+},
+"children": [
+{
+"type": "@date_pill",
+"properties": {
+"day": "LUN",
+"date": "23"
+},
+"editorId": "datepill1"
+},
+{
+"type": "@date_pill",
+"properties": {
+"day": "MAR",
+"date": "24",
+"active": true
+},
+"editorId": "datepill2"
+},
+{
+"type": "@date_pill",
+"properties": {
+"day": "MER",
+"date": "25"
+},
+"editorId": "datepill3"
+},
+{
+"type": "@date_pill",
+"properties": {
+"day": "JEU",
+"date": "26"
+},
+"editorId": "datepill4"
+},
+{
+"type": "@date_pill",
+"properties": {
+"day": "VEN",
+"date": "27"
+},
+"editorId": "datepill5"
+},
+{
+"type": "@date_pill",
+"properties": {
+"day": "SAM",
+"date": "28"
+},
+"editorId": "datepill6"
+}
+],
+"editorId": "row43"
+}
+],
+"editorId": "column56"
+}
+],
+"editorId": "container46"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"scroll": true,
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+},
+"spacing": "lg",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "warning_rounded"
+}
+},
+"color": {
+"color": {
+"color": "error"
+}
+},
+"size": 16
+},
+"editorId": "icon20"
+},
+{
+"type": "text",
+"properties": {
+"content": "ALERTES URGENTES",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "error"
+}
+}
+},
+"editorId": "text74"
+}
+],
+"editorId": "row44"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Jean Dupont",
+"time": "09:00",
+"type": "Chirurgie Cardiaque",
+"status": "Urgent",
+"tone": "error"
+},
+"editorId": "appointmentcardbc2cbd1"
+}
+],
+"editorId": "column59"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "MATIN",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text75"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Marie Laurent",
+"time": "10:30",
+"type": "Consultation Suivi",
+"tone": "accent"
+},
+"editorId": "appointmentcardbc2cbd2"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Lucas Bernard",
+"time": "11:15",
+"type": "Examen Pré-op",
+"tone": "primary"
+},
+"editorId": "appointmentcardbc2cbd3"
+}
+],
+"editorId": "column60"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "APRÈS-MIDI",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text76"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Sophie Petit",
+"time": "14:00",
+"type": "Nouveau Patient",
+"tone": "success"
+},
+"editorId": "appointmentcardbc2cbd4"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Thomas Roux",
+"time": "15:45",
+"type": "Contrôle",
+"tone": "primary"
+},
+"editorId": "appointmentcard5"
+},
+{
+"type": "@appointment_card__bc2cbd88",
+"properties": {
+"patient": "Emma Morel",
+"time": "17:00",
+"type": "Urgence",
+"status": "Urgent",
+"tone": "error"
+},
+"editorId": "appointmentcard6"
+}
+],
+"editorId": "column61"
+}
+],
+"editorId": "column58"
+}
+],
+"editorId": "expanded19"
+},
+{
+"type": "container",
+"properties": {
+"align": {
+"align": {
+"named": "bottom"
+}
+}
+},
+"children": [
+{
+"type": "@std.bottom_nav",
+"children": [
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "TableauDeBord",
+"label": "Dashboard",
+"icon": "dashboard_rounded"
+},
+"editorId": "stdnavitem14"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "DossierPatient",
+"label": "Patients",
+"icon": "person_search_rounded"
+},
+"editorId": "stdnavitem15"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "Calendrier",
+"label": "Planning",
+"icon": "calendar_today_rounded",
+"selected": true
+},
+"editorId": "stdnavitem16"
+},
+{
+"type": "@std.nav_item",
+"properties": {
+"target": "ParamTres",
+"label": "Réglages",
+"icon": "settings_rounded"
+},
+"editorId": "stdnavitem17"
+}
+],
+"editorId": "stdbottomnav4"
+}
+],
+"editorId": "container47"
+}
+],
+"editorId": "column55"
+}
+],
+"editorId": "scaffold6"
+}
+}

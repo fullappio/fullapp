@@ -1,0 +1,639 @@
+{
+"id": "frame1",
+"name": "Connexion",
+"x": 0.0,
+"y": 0.0,
+"width": 440.0,
+"height": 956.0,
+"root": {
+"type": "scaffold",
+"properties": {
+"bg": {
+"color": {
+"color": "background"
+}
+},
+"safe_area": true
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+},
+"spacing": "lg"
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs",
+"cross_align": {
+"align": {
+"named": "start"
+}
+}
+},
+"children": [
+{
+"type": "container",
+"properties": {
+"width": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"height": {
+"px": {
+"value": 48,
+"isInfinity": false
+}
+},
+"bg": {
+"color": {
+"color": "primary"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"align_child": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "medical_services_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_primary"
+}
+},
+"size": 28
+},
+"editorId": "icon7"
+}
+],
+"editorId": "container15"
+},
+{
+"type": "sizedbox",
+"properties": {
+"height": "md"
+},
+"editorId": "sizedbox1"
+},
+{
+"type": "text",
+"properties": {
+"content": "CURA",
+"style": {
+"textStyle": {
+"styleName": "headline_large"
+}
+},
+"font_weight": 900,
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text24"
+},
+{
+"type": "text",
+"properties": {
+"content": "Portail Professionnel de Santé",
+"style": {
+"textStyle": {
+"styleName": "label_medium"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text25"
+}
+],
+"editorId": "column11"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "surface"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "lg"
+}
+}
+},
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "stretch"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "CONNEXION",
+"style": {
+"textStyle": {
+"styleName": "title_medium"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "primary_text"
+}
+}
+},
+"editorId": "text26"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "sm"
+},
+"children": [
+{
+"type": "@std.textfield",
+"properties": {
+"label": "IDENTIFIANT RPPS",
+"hint": "12345678901",
+"leading_icon": "badge_rounded",
+"variant": "outlined"
+},
+"editorId": "stdtextfield1"
+},
+{
+"type": "@std.textfield",
+"properties": {
+"label": "MOT DE PASSE",
+"hint": "••••••••",
+"leading_icon": "lock_rounded",
+"variant": "outlined"
+},
+"editorId": "stdtextfield2"
+}
+],
+"editorId": "column13"
+},
+{
+"type": "row",
+"properties": {
+"align": {
+"align": {
+"named": "space_between"
+}
+},
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "@std.checkbox",
+"properties": {
+"label": "Se souvenir de moi",
+"has_subtitle": false,
+"is_checked": true
+},
+"editorId": "stdcheckbox1"
+},
+{
+"type": "@std.button",
+"properties": {
+"content": "OUBLIÉ ?",
+"variant": "ghost",
+"size": "small"
+},
+"editorId": "stdbutton1"
+}
+],
+"editorId": "row13"
+},
+{
+"type": "sizedbox",
+"properties": {
+"height": "sm"
+},
+"editorId": "sizedbox2"
+},
+{
+"type": "@std.button",
+"properties": {
+"content": "ACCÉDER AU DOSSIER",
+"variant": "primary",
+"full_width": true,
+"size": "large",
+"on_tap": "navigate:TableauDeBord"
+},
+"editorId": "stdbutton2"
+}
+],
+"editorId": "column12"
+}
+],
+"editorId": "container16"
+},
+{
+"type": "container",
+"properties": {
+"bg": {
+"color": {
+"color": "info",
+"opacityPercent": 10
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "info"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+},
+"padding": {
+"edgeInsets": {
+"top": 0,
+"right": 0,
+"bottom": 0,
+"left": 0,
+"token": "md"
+}
+}
+},
+"children": [
+{
+"type": "row",
+"properties": {
+"spacing": "sm",
+"cross_align": {
+"align": {
+"named": "start"
+}
+}
+},
+"children": [
+{
+"type": "icon",
+"properties": {
+"name": {
+"icon": {
+"name": "verified_user_rounded"
+}
+},
+"color": {
+"color": {
+"color": "on_info"
+}
+},
+"size": 18
+},
+"editorId": "icon8"
+},
+{
+"type": "expanded",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Accès Sécurisé HDS",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"font_weight": "bold",
+"color": {
+"color": {
+"color": "on_info"
+}
+}
+},
+"editorId": "text27"
+},
+{
+"type": "text",
+"properties": {
+"content": "Cette application est conforme aux normes d'Hébergement de Données de Santé. Toute tentative d'accès non autorisé est enregistrée.",
+"style": {
+"textStyle": {
+"styleName": "body_small"
+}
+},
+"color": {
+"color": {
+"color": "on_info"
+}
+},
+"max_lines": 3
+},
+"editorId": "text28"
+}
+],
+"editorId": "column14"
+}
+],
+"editorId": "expanded2"
+}
+],
+"editorId": "row14"
+}
+],
+"editorId": "container17"
+},
+{
+"type": "spacer",
+"properties": {
+"flex": 1
+},
+"editorId": "spacer1"
+},
+{
+"type": "column",
+"properties": {
+"spacing": "md",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "OU UTILISER",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+}
+},
+"editorId": "text29"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "lg",
+"align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "fingerprint_rounded"
+}
+},
+"size": 32,
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"editorId": "iconbutton3"
+},
+{
+"type": "iconbutton",
+"properties": {
+"name": {
+"icon": {
+"name": "face_rounded"
+}
+},
+"size": 32,
+"color": {
+"color": {
+"color": "primary"
+}
+},
+"border": {
+"border": {
+"width": 1,
+"color": "outline"
+}
+},
+"radius": {
+"radius": {
+"topLeft": 4,
+"topRight": 4,
+"bottomLeft": 4,
+"bottomRight": 4
+}
+}
+},
+"editorId": "iconbutton4"
+}
+],
+"editorId": "row15"
+}
+],
+"editorId": "column15"
+},
+{
+"type": "center",
+"children": [
+{
+"type": "column",
+"properties": {
+"spacing": "xs",
+"cross_align": {
+"align": {
+"named": "center"
+}
+}
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "v2.4.0-stable",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_background"
+}
+}
+},
+"editorId": "text30"
+},
+{
+"type": "row",
+"properties": {
+"spacing": "xs"
+},
+"children": [
+{
+"type": "text",
+"properties": {
+"content": "Support Technique",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+},
+"decoration": "underline"
+},
+"editorId": "text31"
+},
+{
+"type": "text",
+"properties": {
+"content": "•",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "on_background"
+}
+}
+},
+"editorId": "text32"
+},
+{
+"type": "text",
+"properties": {
+"content": "Mentions Légales",
+"style": {
+"textStyle": {
+"styleName": "label_small"
+}
+},
+"color": {
+"color": {
+"color": "secondary_text"
+}
+},
+"decoration": "underline"
+},
+"editorId": "text33"
+}
+],
+"editorId": "row16"
+}
+],
+"editorId": "column16"
+}
+],
+"editorId": "center1"
+}
+],
+"editorId": "column10"
+}
+],
+"editorId": "scaffold1"
+}
+}
