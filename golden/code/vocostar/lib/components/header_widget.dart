@@ -46,7 +46,7 @@ class _Row2 extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.asset('assets/images/logo_vocostar_f3c93ff6012d42d2_f8bc764f50c53894.png',
+                ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.asset('assets/images/logo_vocostar_158a2cc9e9d6108d_b9a27e74c2c1058b.png',
                   width: 175.0,
                   fit: BoxFit.contain,
                 )),

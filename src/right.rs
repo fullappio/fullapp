@@ -2603,7 +2603,8 @@ fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     ui.data_mut(|d| d.insert_temp(scope_id, page_level));
-    let page = if page_level { app.page().map(|p| p.id) } else { None };
+    // Page Level: the blocks of the page or component being edited (an imported component keeps its own).
+    let page = if page_level { Some(match app.editing { Editing::Page(id) | Editing::Component(id) => id }) } else { None };
     ui.add_space(8.0);
     ui.label(RichText::new("Action Blocks").color(MUTED).size(12.5));
     ui.add_space(6.0);

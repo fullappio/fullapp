@@ -1031,8 +1031,38 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     if std::env::var("FULLAPP_FF_SAFE").is_ok_and(|v| v == "off") { app.canvas_safe_area = false; }
                     // FULLAPP_FF_TAB=media opens the imported project's Media Assets instead.
                     if std::env::var("FULLAPP_FF_TAB").is_ok_and(|v| v == "media") { app.left = crate::app::LeftTab::Media; }
+                    // FULLAPP_FF_TAB=appstate, datatypes, settings, customcode, appevents, apicalls: that panel of the left rail.
+                    match std::env::var("FULLAPP_FF_TAB").as_deref() {
+                        Ok("appstate") => app.left = crate::app::LeftTab::AppState,
+                        Ok("datatypes") => app.left = crate::app::LeftTab::DataTypes,
+                        Ok("settings") => app.left = crate::app::LeftTab::Settings,
+                        Ok("customcode") => app.left = crate::app::LeftTab::CustomCode,
+                        Ok("appevents") => app.left = crate::app::LeftTab::AppEvents,
+                        Ok("apicalls") => app.left = crate::app::LeftTab::ApiCalls,
+                        _ => {}
+                    }
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
+                    // The rewrite dialog of the custom code covers the canvas: not in these captures.
+                    if std::env::var("FULLAPP_FF_REWRITES").is_err() { app.code_rewrite_notice.clear(); }
+                    // FULLAPP_FF_SELECT=<widget name, else kind, then #n>: that widget selected (the n-th of that
+                    // name, from 0), and FULLAPP_FF_RIGHT=<Properties|Actions|DynamicChildren|BackendQuery> the right
+                    // panel's tab, to capture the panels as the original's (rubriques captures).
+                    if let Ok(want) = std::env::var("FULLAPP_FF_SELECT") {
+                        let (name, nth) = want.split_once('#').map(|(n, i)| (n.to_string(), i.parse::<usize>().unwrap_or(0))).unwrap_or((want.clone(), 0));
+                        let mut found = vec![];
+                        // By its name, its kind, or (an instance) its component's name.
+                        let project = &app.project;
+                        if let Some(root) = app.root() { root.walk(&mut |n| {
+                            let component = (n.kind == crate::model::Kind::ComponentRef).then(|| project.component(n.props.component()).map(|c| c.name.clone())).flatten();
+                            if n.name == name || n.kind.label() == name || format!("{:?}", n.kind) == name || component.as_deref() == Some(name.as_str()) { found.push(n.id) }
+                        }); }
+                        if let Some(id) = found.get(nth) { app.selected = Some(*id); }
+                    }
+                    if let Ok(tab) = std::env::var("FULLAPP_FF_RIGHT") {
+                        app.right = match tab.as_str() { "Actions" => crate::app::RightTab::Actions, "DynamicChildren" => crate::app::RightTab::DynamicChildren,
+                            "BackendQuery" => crate::app::RightTab::BackendQuery, "LocalState" => crate::app::RightTab::LocalState, _ => crate::app::RightTab::Properties };
+                    }
                     // FULLAPP_WIDGET_TEST=<palette label>: that widget as the palette adds it, alone
                     // in a new blank page (app bar, Column), nothing selected, as the original's
                     // WidgetsTest page shows one dropped widget (rebuild-after/22-widget-captures).

@@ -41,6 +41,61 @@ pub struct Folder {
     pub pages: Vec<u64>,
     pub components: Vec<u64>,
     pub sources: Vec<String>,
+    /// The folder it sits in (a FlutterFlow project's « pages › OnBoard »); empty at the root.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub parent: String,
+}
+
+impl Configuration {
+    /// The folders in the explorer's order, each with its depth: a folder, then the folders inside it. A folder whose
+    /// parent is gone sits at the root.
+    pub fn folder_tree(&self) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        fn visit(c: &Configuration, parent: &str, depth: usize, out: &mut Vec<(usize, usize)>) {
+            for (i, f) in c.folders.iter().enumerate().filter(|(_, f)| f.parent == parent && f.name != parent) {
+                if out.iter().any(|(j, _)| *j == i) { continue; }
+                out.push((i, depth));
+                visit(c, &f.name, depth + 1, out);
+            }
+        }
+        visit(self, "", 0, &mut out);
+        for (i, f) in self.folders.iter().enumerate() {
+            if !out.iter().any(|(j, _)| *j == i) && !self.folders.iter().any(|p| p.name == f.parent) {
+                out.push((i, 0));
+                visit(self, &f.name, 1, &mut out);
+            }
+        }
+        out
+    }
+
+    /// The folders inside `name`, at any depth.
+    pub fn descendants(&self, name: &str) -> Vec<usize> {
+        let mut out: Vec<usize> = vec![];
+        let mut parents = vec![name.to_string()];
+        while let Some(p) = parents.pop() {
+            for (i, f) in self.folders.iter().enumerate().filter(|(_, f)| f.parent == p && f.name != p) {
+                if out.contains(&i) { continue; }
+                out.push(i);
+                parents.push(f.name.clone());
+            }
+        }
+        out
+    }
+
+    /// Removes a folder: what it held goes back to the root, the folders inside it to its own parent.
+    pub fn remove_folder(&mut self, name: &str) {
+        let parent = self.folders.iter().find(|f| f.name == name).map(|f| f.parent.clone()).unwrap_or_default();
+        for f in self.folders.iter_mut().filter(|f| f.parent == name) { f.parent = parent.clone(); }
+        self.folders.retain(|f| f.name != name);
+    }
+
+    /// Renames a folder, and the parent of the folders inside it.
+    pub fn rename_folder(&mut self, old: &str, name: &str) {
+        for f in self.folders.iter_mut() {
+            if f.parent == old { f.parent = name.to_string(); }
+            if f.name == old { f.name = name.to_string(); }
+        }
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -523,7 +578,12 @@ fn substitute(source: String, path: &str, settings: &FileSettings) -> String {
 }
 pub fn decorate_main(project: &Project, source: String) -> String {
     // The person's `main()` says the standard names (codegen::custom_rewrite).
-    let settings = configuration(project).files.remove(MAIN).unwrap_or_default();
+    let mut settings = configuration(project).files.remove(MAIN).unwrap_or_default();
+    // Only the project's custom actions that are compiled: one left out of compilation (it uses a FlutterFlow library)
+    // or gone isn't called (VocoStar's initApp).
+    let compiled = |n: &String| project.custom_code.iter().any(|f| f.category == "Actions" && !f.exclude && &f.name == n);
+    settings.initial_actions.retain(compiled);
+    settings.final_actions.retain(compiled);
     main_with_settings(&source, &resolve_variables(project, &settings))
 }
 fn main_with_settings(source: &str, settings: &FileSettings) -> String {

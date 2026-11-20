@@ -36,15 +36,17 @@ sur le Mac dans ~/Downloads) :
 puis les fichiers du projet téléchargés depuis le stockage de FlutterFlow (logo, police d'icônes MyFlutterApp, Lottie)
 copiés dans `vocostar.media/` sous un nom relatif. Son export passe maintenant (« ok »).
 
-## vocostar.json : refait avec ses actions (20/11)
+## vocostar.json : refait depuis l'archive du 20/11, avec ses données et ses actions
 
-Refait avec l'importeur depuis l'archive `vocal-transform-z2j7dp_yamls.zip` (sur mabzawork dans ~/vocostar-source), une
-fois les actions lues (`ff_import_actions` : déclencheurs, chaînes, conditions, valeurs liées, transitions) :
+Refait par l'importeur depuis `vocal-transform-z2j7dp_yamls.zip` (20/11, sur mabzawork dans ~/vocostar-source), seule
+dans un dossier (sans le code exporté à côté, dont les vidéos pèseraient 11 Mo) :
 
     fullapp --read-flutterflow vocal-transform-z2j7dp_yamls.zip      # 279 actions (0 left out)
-    fullapp --flutterflow-to-project vocal-transform-z2j7dp_yamls.zip vocostar.json
+    cd golden/projects && fullapp --flutterflow-to-project <dossier>/vocal-transform-z2j7dp_yamls.zip vocostar.json
 
-L'importeur télécharge les fichiers du projet dans son cache (`…/flutterflow-assets/projects/<id>/assets/<clé>/<nom>`) :
-chacun est ensuite remplacé par le fichier du même nom déjà dans `vocostar.media/` (`logoIcon.png` →
-`vocostar.media/logoIcon_34b3e37a6047eb77.png`), pour qu'aucun chemin absolu ne reste. Les identifiants des pages et
-des widgets sont neufs à chaque import : le code de référence T5 (`golden/code/vocostar/`) change avec eux.
+L'import copie lui-même les fichiers du projet dans `vocostar.media/` (`ff_import_data::own_media`, comme un média
+ajouté à la main) : les 8 que l'archive nomme, pris au stockage de FlutterFlow. Le projet a ses blocs d'actions, ses
+événements, le cache de sa requête, ses dossiers, son storyboard, ses permissions, les réglages des fichiers de
+l'archive (authentification personnalisée, Firebase, écran de démarrage, barre d'app…) et toutes ses actions
+(`ff_import_actions` : déclencheurs, chaînes, conditions, valeurs liées, transitions). Les identifiants des pages et des
+widgets sont neufs à chaque import : le code de référence T5 (`golden/code/vocostar/`) change avec eux.

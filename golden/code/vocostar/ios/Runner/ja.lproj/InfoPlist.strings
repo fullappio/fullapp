@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "AIによる音声変換効果を適用するために、音声と動画をキャプチャします。";
+"NSMicrophoneUsageDescription" = "AIによる音声変換効果を適用するには、あなたの声を録音してください。";
+"NSPhotoLibraryUsageDescription" = "音声ファイルまたは動画ファイルをインポートして、音声変換エフェクトを適用します。";

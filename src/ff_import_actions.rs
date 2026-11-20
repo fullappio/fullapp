@@ -139,26 +139,21 @@ struct Reader<'a> {
 }
 
 /// The actions of the archive put in the project: the widgets' flows, the pages' On Page Load and On Dispose, the
-/// callbacks given to custom widgets and component instances, and the action blocks with the app events they handle
-/// (made when the project doesn't have them yet, filled when they have no actions).
+/// callbacks given to custom widgets and component instances, and the actions of the action blocks (the blocks, the
+/// app events, the custom functions and the authentication are read before, by `ff_import_data`; a block it didn't
+/// make is made here).
 pub fn import(project: &mut Project, files: &BTreeMap<String, String>, keys: &Keys) -> Outcome {
-    custom_auth(project, files);
-    custom_functions(project, files);
-    let (targets, blocks, events, outcome) = {
+    let (targets, blocks, outcome) = {
         let mut reader = Reader::new(files, keys, project);
         let mut blocks = reader.action_blocks();
-        let events = reader.app_events();
         let targets = reader.triggers();
         // The blocks made for custom actions' callbacks while the triggers were read.
         blocks.append(&mut reader.blocks);
-        (targets, blocks, events, std::mem::take(&mut reader.outcome))
+        (targets, blocks, std::mem::take(&mut reader.outcome))
     };
-    // The app events and action blocks first: a call to one is exported only when it exists.
-    for event in events {
-        if !project.app_events.iter().any(|e| e.name == event.name) { project.app_events.push(event); }
-    }
+    // A block's actions go in the block of that name and place (an app block, or a page's or component's own).
     for block in blocks {
-        match project.action_blocks.iter_mut().find(|b| b.name == block.name) {
+        match project.action_blocks.iter_mut().find(|b| b.name == block.name && b.page == block.page) {
             Some(b) if b.actions.is_empty() => { b.actions = block.actions; if b.params.is_empty() { b.params = block.params; } }
             Some(_) => {}
             None => project.action_blocks.push(block),
@@ -200,52 +195,6 @@ fn node_mut(project: &mut Project, id: u64) -> Option<&mut Node> {
     let pages = project.pages.iter_mut().map(|p| &mut p.root);
     let components = project.components.iter_mut().map(|c| &mut c.root);
     pages.chain(components).find_map(|root| root.find_mut(id))
-}
-
-/// The project's custom functions (`custom-functions/id-<key>.yaml` with its function-code.dart, the function's body):
-/// values compute with them. One the project has already is kept.
-fn custom_functions(project: &mut Project, files: &BTreeMap<String, String>) {
-    let ty = |t: &Value| -> (String, bool, bool) {
-        let scalar = text_of(t, "dataType.scalarType").unwrap_or_default();
-        let dart = match scalar.as_str() { "Integer" => "int", "Double" => "double", "Boolean" => "bool", "Color" => "Color", "DateTime" => "DateTime",
-            "String" | "ImagePath" | "VideoPath" | "AudioPath" => "String", _ => "dynamic" };
-        (dart.to_string(), t.pointer("/dataType/listType").is_some(), flag(t, "dataType.nonNullable") != Some(true))
-    };
-    let paths: Vec<&String> = files.keys().filter(|k| k.starts_with("custom-functions/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).collect();
-    for path in paths {
-        let Some(def) = yaml(files, path) else { continue };
-        let Some(name) = text_of(&def, "identifier.name") else { continue };
-        if project.custom_code.iter().any(|f| f.category == "Functions" && f.name == name) { continue; }
-        let body = files.get(&format!("{}/function-code.dart", path.trim_end_matches(".yaml"))).cloned().unwrap_or_default();
-        let parameters = def.get("arguments").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|a| {
-            let (t, list, nullable) = ty(a);
-            Some(crate::custom::Parameter { name: text_of(a, "identifier.name")?, ty: t, is_list: list, nullable })
-        }).collect();
-        let (return_type, return_list, return_nullable) = def.get("returnParameter").map(ty).unwrap_or(("dynamic".into(), false, true));
-        let mut file = crate::sources::SourceFile { name, category: "Functions".into(), description: text_of(&def, "description").unwrap_or_default(), source: String::new(),
-            parameters, return_type, return_list, return_nullable, include_context: false, ..Default::default() };
-        crate::custom::managed_function(&crate::codegen::Names::FLUTTERFLOW, &mut file);
-        let below = "  /// MODIFY CODE ONLY BELOW THIS LINE\n";
-        let body = body.trim_matches('\n');
-        file.source = file.source.replacen(&format!("{below}\n"), &format!("{below}{body}\n"), 1);
-        // The data structs it uses, from the files the export writes (FlutterFlow imports them through its index).
-        let structs: String = project.data_types.iter().filter(|dt| body.contains(&format!("{}Struct", crate::codegen::pascal(&dt.name))))
-            .map(|dt| format!("import '/backend/schema/structs/{}_struct.dart';\n", crate::codegen::snake(&dt.name))).collect();
-        file.source = format!("{structs}{}", file.source);
-        // The function file's imports that its body doesn't use are left out (an unused import is a warning).
-        if !["DateFormat", "NumberFormat", "Intl."].iter().any(|w| body.contains(w)) { file.source = file.source.replace("import 'package:intl/intl.dart';\n", ""); }
-        project.custom_code.push(file);
-    }
-}
-
-/// Custom authentication (authentication.yaml `custom`, active): the project signs in with it, so its Log In action
-/// and the authenticated user's values have a session to keep and read (`variable_sources::custom_auth`).
-fn custom_auth(project: &mut Project, files: &BTreeMap<String, String>) {
-    let Some(auth) = yaml(files, "authentication.yaml") else { return };
-    if auth.get("custom").is_some() && flag(&auth, "active") != Some(false) {
-        project.settings.insert("auth.enabled".into(), "true".into());
-        project.settings.insert("auth.type".into(), "Custom".into());
-    }
 }
 
 impl<'a> Reader<'a> {
@@ -327,7 +276,9 @@ impl<'a> Reader<'a> {
 
     /// A definition's current name by its key (`<folder>/id-<key>.yaml`'s identifier), else the name the reference kept.
     fn named(&self, folder: &str, identifier: &Value) -> Option<String> {
-        text_of(identifier, "key").and_then(|k| yaml(self.files, &format!("{folder}/id-{k}.yaml"))).and_then(|d| text_of(&d, "identifier.name").or_else(|| text_of(&d, "name")))
+        let own = |k: &str| (folder == "app-action-components").then(|| self.files.keys().find(|p| p.ends_with(&format!("/widget-class-action-components/id-{k}.yaml")))).flatten();
+        text_of(identifier, "key").and_then(|k| yaml(self.files, &format!("{folder}/id-{k}.yaml")).or_else(|| own(&k).and_then(|p| yaml(self.files, p))))
+            .and_then(|d| text_of(&d, "identifier.name").or_else(|| text_of(&d, "name")))
             .or_else(|| text_of(identifier, "name"))
     }
 
@@ -772,13 +723,21 @@ impl<'a> Reader<'a> {
         name
     }
 
-    /// The app action blocks (`app-action-components/`): name, parameters and actions.
+    /// The action blocks: the app's (`app-action-components/`) and a page's or component's own
+    /// (`…/widget-class-action-components/`): name, parameters and actions.
     fn action_blocks(&mut self) -> Vec<ActionBlock> {
-        let paths: Vec<String> = self.files.keys().filter(|k| k.starts_with("app-action-components/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).cloned().collect();
+        let paths: Vec<String> = self.files.keys().filter(|k| k.ends_with(".yaml") && ((k.starts_with("app-action-components/id-") && k.matches('/').count() == 1)
+            || k.contains("/widget-class-action-components/id-"))).cloned().collect();
         let mut out = vec![];
         for path in paths {
             let Some(v) = yaml(self.files, &path) else { continue };
             let Some(name) = text_of(&v, "identifier.name") else { continue };
+            // A page's or component's own block reads its state and parameters.
+            let owner_key = path.split('/').nth(1).unwrap_or_default().trim_start_matches("id-").to_string();
+            let (owner, page) = if path.starts_with("app-action-components/") { (Owner::Block, None) }
+                else if let Some(id) = self.keys.components.get(&owner_key) { (Owner::Component(*id), Some(*id)) }
+                else if let Some(id) = self.keys.pages.get(&owner_key) { (Owner::Page(*id), Some(*id)) }
+                else { (Owner::Block, None) };
             self.at = format!("action block {name}");
             let params: Vec<Variable> = v.get("parameters").and_then(Value::as_array).cloned().unwrap_or_default().iter().filter_map(|p| {
                 let mut var = Variable::new(&text_of(p, "identifier.name")?, crate::ff_import::var_type(&text_of(p, "dataType.scalarType").unwrap_or_default()), "");
@@ -786,23 +745,11 @@ impl<'a> Reader<'a> {
                 Some(var)
             }).collect();
             self.inputs = params_names(&params);
-            let actions = self.chain(v.pointer("/actions/rootAction"), None, Owner::Block);
+            let actions = self.chain(v.pointer("/actions/rootAction"), None, owner);
             self.inputs.clear();
-            out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page: None });
+            out.push(ActionBlock { id: new_id(), name, description: text_of(&v, "description").unwrap_or_default(), params, actions, page });
         }
         out
-    }
-
-    /// The app events (`app_event/`): their name, scope and the action block that handles a global one.
-    fn app_events(&mut self) -> Vec<crate::schema::AppEvent> {
-        let paths: Vec<String> = self.files.keys().filter(|k| k.starts_with("app_event/id-") && k.ends_with(".yaml") && k.matches('/').count() == 1).cloned().collect();
-        paths.iter().filter_map(|path| {
-            let v = yaml(self.files, path)?;
-            let name = text_of(&v, "name").or_else(|| text_of(&v, "identifier.name"))?;
-            let handler = v.get("globalHandlerActionComponentIdentifier").and_then(|i| self.named("app-action-components", i)).unwrap_or_default();
-            let scope = text_of(&v, "scope").unwrap_or_else(|| if handler.is_empty() { "LOCAL".into() } else { "GLOBAL".into() });
-            Some(crate::schema::AppEvent { name, scope, description: text_of(&v, "description").unwrap_or_default(), handler, ..Default::default() })
-        }).collect()
     }
 
     // ------------------------------------------------------------ values

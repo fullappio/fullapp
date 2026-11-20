@@ -18,5 +18,16 @@
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UIApplicationSupportsIndirectInputEvents</key><true/>
+<!-- FULLAPP FILE SETTINGS property -->
+<!-- FirebaseAppDelegateProxy -->
+<key>FirebaseAppDelegateProxyEnabled</key>
+<true/>
+<!-- NSUserTrackingUsageDescription -->
+<key>NSUserTrackingUsageDescription</key>
+<string>Get a personalized experience with content tailored to your AI voice style.</string>
+<!-- NSDocumentsFolderUsageDescription -->
+<key>NSDocumentsFolderUsageDescription</key>
+<string>Import your audio or video files to apply voice changing effects.</string>
+<!-- END FULLAPP FILE SETTINGS property -->
 </dict>
 </plist>

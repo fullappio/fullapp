@@ -37,11 +37,13 @@ fn copies(n: &Node) -> Option<Node> {
     if n.children.len() != 1 || !matches!(n.kind, Kind::ListView | Kind::GridView | Kind::Column | Kind::Row | Kind::Wrap) {
         return None;
     }
-    let imported = n.props.spec.contains_key("generator");
-    if !imported && (n.kind != Kind::ListView || crate::model::list_horizontal(n)) {
+    // Only a list that generates its children: Generate Dynamic Children or a Backend Query on it. An import's mark
+    // (« generator ») alone isn't one: a list whose generator couldn't be read shows its child once.
+    if n.inspector.dynamic.is_none() && n.inspector.backend.is_none() {
         return None;
     }
-    if !imported && n.inspector.dynamic.is_none() {
+    let imported = n.props.spec.contains_key("generator");
+    if !imported && (n.kind != Kind::ListView || crate::model::list_horizontal(n)) {
         return None;
     }
     let mut c = n.clone();

@@ -58,6 +58,7 @@ mod widget_templates;
 mod marketplace;
 mod ff_import;
 mod ff_import_actions;
+mod ff_import_data;
 mod panel_dump;
 mod custom_classes;
 mod document_names;
@@ -355,10 +356,21 @@ fn main() -> eframe::Result<()> {
         let (Some(archive), Some(out)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("--flutterflow-to-project <archive> <project.json>"); std::process::exit(2) };
         let archive = std::path::Path::new(archive);
         match ff_import::read_archive(archive).and_then(|f| ff_import::project_from_at(&f, Some(archive))) {
-            Ok((project, r)) => {
+            Ok((mut project, r)) => {
+                // Its media in the project's own folder beside it (« <project>.media/ »), named relative to it.
+                let out_path = std::path::Path::new(out);
+                let base = out_path.parent().filter(|p| !p.as_os_str().is_empty()).map(std::path::Path::to_path_buf).unwrap_or_else(|| std::path::PathBuf::from("."));
+                let base = base.canonicalize().unwrap_or(base);
+                let media = base.join(out_path.with_extension("media").file_name().unwrap_or_default());
+                match ff_import_data::own_media(&mut project, &media, Some(&base)) {
+                    Ok(n) if n > 0 => println!("  {n} media files copied into {}", media.display()),
+                    Ok(_) => {}
+                    Err(e) => eprintln!("  media: {e}"),
+                }
                 if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
                 println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out, {} values unread)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped, r.action_values_unread);
                 for note in &r.action_notes { println!("  actions: {note}"); }
+                for line in &r.data { println!("  {line}"); }
                 if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
                 for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
             }
@@ -381,6 +393,7 @@ fn main() -> eframe::Result<()> {
                         if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
                         if r.action_values_unread > 0 { println!("  {} action values unread", r.action_values_unread); }
                         for note in &r.action_notes { println!("  actions: {note}"); }
+                        for line in &r.data { println!("  {line}"); }
                         for (name, changes) in &r.code_rewrites { println!("  custom code {name}: {}", changes.join(", ")); }
                     }
                     Err(e) => { eprintln!("{}: {e}", path.display()); std::process::exit(1); }

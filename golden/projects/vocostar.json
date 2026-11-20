@@ -168,7 +168,7 @@
           "is_list": false,
           "name": "audioUnlock",
           "persisted": false,
-          "required": true,
+          "required": false,
           "ty": "AudioPath"
         }
       ]
@@ -261,6 +261,12 @@
       "name": "getAppOnBording"
     },
     {
+      "actions": [],
+      "id": 672,
+      "name": "test",
+      "page": 3
+    },
+    {
       "actions": [
         {
           "Do": {
@@ -276,7 +282,7 @@
         }
       ],
       "description": "The callback callbackAction given to the custom action wsSubscribe.",
-      "id": 672,
+      "id": 680,
       "name": "wsSubscribeCallbackAction"
     }
   ],
@@ -1047,10 +1053,10 @@
     }
   ],
   "assets": [
-    "vocostar.media/process_80e4fe6bf9964172.json",
-    "vocostar.media/logoIcon_34b3e37a6047eb77.png",
-    "vocostar.media/voiceanim_16ddc3493e6dd8f6.json",
-    "vocostar.media/logoVocostar_f3c93ff6012d42d2.png"
+    "vocostar.media/process_76fe7c4b6d67d2c3.json",
+    "vocostar.media/logo_icon_58f2609537544d03.png",
+    "vocostar.media/voiceanim_3efc8447dcd939c4.json",
+    "vocostar.media/logo_vocostar_158a2cc9e9d6108d.png"
   ],
   "code_rewrites": [
     {
@@ -1520,90 +1526,6 @@
         "`FFAppState()` → `AppState.instance` (18)"
       ],
       "name": "userAuthenticate"
-    },
-    {
-      "before": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nDateTime? parseDate(String? dateString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (dateString == null || dateString.isEmpty) return null;\n  return DateTime.tryParse(dateString);\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "parseDate"
-    },
-    {
-      "before": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nString parseListString(List<dynamic>? items) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (items == null || items.isEmpty) return '';\n  return items.map((e) => e.trim()).where((e) => e.isNotEmpty).join(',');\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "parseListString"
-    },
-    {
-      "before": "import '/backend/schema/structs/app_question_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appQuestions(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le texte localisé depuis un champ String JSON\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"...\",\"fr\":\"...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  final List<AppQuestionStruct> newList = inputList\n      .map(\n        (row) => AppQuestionStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'question': extractLang(row.question),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "appQuestions"
-    },
-    {
-      "before": "import '/backend/schema/structs/app_category_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appCategories(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible : utilise userLang directement\n  //    Toute langue passée en paramètre fonctionnera automatiquement.\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le nom localisé depuis un champ String\n  //\n  //    Format D1 réel (non-quoté) : {de: Action, en: Action, es: Acción}\n  //    Format JSON standard       : {\"de\": \"Action\", \"en\": \"Action\"}\n  //\n  //    Stratégie :\n  //      1. jsonDecode (JSON valide avec guillemets)\n  //      2. Regex valeurs quotées   : lang: \"value\"\n  //      3. Regex valeurs non-quotées: lang: value  ← format D1 typique\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard (clés et valeurs quotées)\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {\n      // Pas du JSON valide → fallback regex\n    }\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value, key: value}\n    //    Capture tout jusqu'à la virgule ou l'accolade fermante\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  //    nameLanguage passe du JSON multilangue → nom unique (langue user)\n  //    Ex: \"{de: Action, en: Action, fr: Action}\" → \"Action\"\n  final List<AppCategoryStruct> newList = inputList\n      .map(\n        (row) => AppCategoryStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'name_language': extractLang(row.nameLanguage),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé — pas de shuffle pour les catégories)\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "appCategories"
-    },
-    {
-      "before": "import '/backend/schema/structs/app_board_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appBoard(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait la valeur localisée depuis un champ JSON multilingue\n  //\n  //    Format D1 réel (non-quoté) : {de: Texte, en: Text, fr: Texte}\n  //    Format JSON standard       : {\"de\": \"Texte\", \"en\": \"Text\"}\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex valeurs QUOTÉES  {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex valeurs NON-QUOTÉES  {key: value, key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction : title et text passent du JSON multilangue\n  //    → valeur unique dans la langue de l'utilisateur\n  final List<AppBoardStruct> newList = inputList\n      .map(\n        (row) => AppBoardStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'title': extractLang(row.title),\n          'text': extractLang(row.text),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé via index)\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "appBoard"
-    },
-    {
-      "before": "import '/backend/schema/structs/app_vocals_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appVocalsMix(List<dynamic> inputList, String? userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = (userLang ?? '').isNotEmpty ? userLang! : 'en';\n\n  // 3. Helper : extrait l'URL pour la langue cible depuis un champ String JSON\n  String extractUrl(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"https://...\",\"fr\":\"https://...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour notation JS {key: \"value\"} (clés non quotées)\n    final regexTarget = RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    return regexTarget.firstMatch(jsonStr)?.group(1) ??\n        regexFallback.firstMatch(jsonStr)?.group(1) ??\n        '';\n  }\n\n  // 4. Reconstruction via fromSerializableMap (structs import API sans copyWith)\n  final List<AppVocalsStruct> mixedList = inputList\n      .map(\n        (row) => AppVocalsStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'audio_video': extractUrl(row.audioVideo),\n          'audio_unlock': extractUrl(row.audioUnlock),\n          'audio_audio': extractUrl(row.audioAudio),\n          'audio_text': extractUrl(row.audioText),\n        }),\n      )\n      .toList();\n\n  // 5. Mélange aléatoire\n  mixedList.shuffle();\n\n  // 6. Retour à FlutterFlow\n  return mixedList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "appVocalsMix"
-    },
-    {
-      "before": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/flutter_flow/custom_functions.dart';\nimport '/flutter_flow/lat_lng.dart';\nimport '/flutter_flow/place.dart';\nimport '/flutter_flow/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\ndynamic parseJson(String? textString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (textString == null) return {};\n  final trimmed = textString.trim();\n  if (trimmed.isEmpty) return {};\n  if (trimmed == 'null') return {};\n  if (trimmed == 'undefined') return {};\n  try {\n    final decoded = jsonDecode(trimmed);\n    if (decoded == null) return {};\n    return decoded;\n  } catch (e) {\n    return {};\n  }\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n",
-      "category": "Functions",
-      "changes": [
-        "`'/flutter_flow/custom_functions.dart'` → `'/core/custom_functions.dart'`",
-        "`'/flutter_flow/lat_lng.dart'` → `'/core/lat_lng.dart'`",
-        "`'/flutter_flow/place.dart'` → `'/core/place.dart'`",
-        "`'/flutter_flow/uploaded_file.dart'` → `'/core/uploaded_file.dart'`",
-        "`'/flutter_flow/ff_builtin_enums.dart'` → `'/core/list_scroll_direction.dart'`"
-      ],
-      "name": "parseJson"
     }
   ],
   "collections": [],
@@ -5725,7 +5647,7 @@
                             "auto": "true",
                             "fit": "Contain",
                             "h": "90",
-                            "path": "vocostar.media/voiceanim_16ddc3493e6dd8f6.json",
+                            "path": "vocostar.media/voiceanim_3efc8447dcd939c4.json",
                             "source": "Asset",
                             "type": "Loop",
                             "w": "90"
@@ -6667,7 +6589,7 @@
                             "auto": "true",
                             "fit": "Contain",
                             "h": "90",
-                            "path": "vocostar.media/voiceanim_16ddc3493e6dd8f6.json",
+                            "path": "vocostar.media/voiceanim_3efc8447dcd939c4.json",
                             "source": "Asset",
                             "type": "Loop",
                             "w": "90"
@@ -7373,7 +7295,7 @@
                     "props": {
                       "height_mode": "Auto",
                       "image_fit": "Contain",
-                      "image_path": "vocostar.media/logoVocostar_f3c93ff6012d42d2.png",
+                      "image_path": "vocostar.media/logo_vocostar_158a2cc9e9d6108d.png",
                       "radius": 0.0,
                       "width": 175.0
                     }
@@ -8470,6 +8392,205 @@
   ],
   "current_env": "",
   "custom_code": [
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "parseDate",
+      "parameters": [
+        {
+          "is_list": false,
+          "name": "dateString",
+          "nullable": true,
+          "ty": "String"
+        }
+      ],
+      "return_list": false,
+      "return_nullable": true,
+      "return_type": "DateTime",
+      "source": "DateTime? parseDate(String? dateString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  if (dateString == null || dateString.isEmpty) return null;\n  return DateTime.tryParse(dateString);\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "parseListString",
+      "parameters": [
+        {
+          "is_list": true,
+          "name": "items",
+          "nullable": true,
+          "ty": "String"
+        }
+      ],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "String",
+      "source": "String parseListString(List<String>? items) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  if (items == null || items.isEmpty) return '';\n  return items.map((e) => e.trim()).where((e) => e.isNotEmpty).join(',');\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "appQuestions",
+      "parameters": [
+        {
+          "is_list": true,
+          "name": "inputList",
+          "nullable": false,
+          "ty": "AppQuestionStruct"
+        },
+        {
+          "is_list": false,
+          "name": "userLang",
+          "nullable": false,
+          "ty": "String"
+        }
+      ],
+      "return_list": true,
+      "return_nullable": false,
+      "return_type": "AppQuestionStruct",
+      "source": "import 'dart:convert';\nimport '/backend/schema/structs/app_question_struct.dart';\n\nList<AppQuestionStruct> appQuestions(List<AppQuestionStruct> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le texte localisé depuis un champ String JSON\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"...\",\"fr\":\"...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  final List<AppQuestionStruct> newList = inputList\n      .map(\n        (row) => AppQuestionStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'question': extractLang(row.question),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow\n  return newList;\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "appCategories",
+      "parameters": [
+        {
+          "is_list": true,
+          "name": "inputList",
+          "nullable": false,
+          "ty": "AppCategoryStruct"
+        },
+        {
+          "is_list": false,
+          "name": "userLang",
+          "nullable": false,
+          "ty": "String"
+        }
+      ],
+      "return_list": true,
+      "return_nullable": false,
+      "return_type": "AppCategoryStruct",
+      "source": "import 'dart:convert';\nimport '/backend/schema/structs/app_category_struct.dart';\n\nList<AppCategoryStruct> appCategories(List<AppCategoryStruct> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible : utilise userLang directement\n  //    Toute langue passée en paramètre fonctionnera automatiquement.\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le nom localisé depuis un champ String\n  //\n  //    Format D1 réel (non-quoté) : {de: Action, en: Action, es: Acción}\n  //    Format JSON standard       : {\"de\": \"Action\", \"en\": \"Action\"}\n  //\n  //    Stratégie :\n  //      1. jsonDecode (JSON valide avec guillemets)\n  //      2. Regex valeurs quotées   : lang: \"value\"\n  //      3. Regex valeurs non-quotées: lang: value  ← format D1 typique\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard (clés et valeurs quotées)\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {\n      // Pas du JSON valide → fallback regex\n    }\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value, key: value}\n    //    Capture tout jusqu'à la virgule ou l'accolade fermante\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  //    nameLanguage passe du JSON multilangue → nom unique (langue user)\n  //    Ex: \"{de: Action, en: Action, fr: Action}\" → \"Action\"\n  final List<AppCategoryStruct> newList = inputList\n      .map(\n        (row) => AppCategoryStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'name_language': extractLang(row.nameLanguage),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé — pas de shuffle pour les catégories)\n  return newList;\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "appBoard",
+      "parameters": [
+        {
+          "is_list": true,
+          "name": "inputList",
+          "nullable": false,
+          "ty": "AppBoardStruct"
+        },
+        {
+          "is_list": false,
+          "name": "userLang",
+          "nullable": false,
+          "ty": "String"
+        }
+      ],
+      "return_list": true,
+      "return_nullable": false,
+      "return_type": "AppBoardStruct",
+      "source": "import 'dart:convert';\nimport '/backend/schema/structs/app_board_struct.dart';\n\nList<AppBoardStruct> appBoard(List<AppBoardStruct> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait la valeur localisée depuis un champ JSON multilingue\n  //\n  //    Format D1 réel (non-quoté) : {de: Texte, en: Text, fr: Texte}\n  //    Format JSON standard       : {\"de\": \"Texte\", \"en\": \"Text\"}\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex valeurs QUOTÉES  {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex valeurs NON-QUOTÉES  {key: value, key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction : title et text passent du JSON multilangue\n  //    → valeur unique dans la langue de l'utilisateur\n  final List<AppBoardStruct> newList = inputList\n      .map(\n        (row) => AppBoardStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'title': extractLang(row.title),\n          'text': extractLang(row.text),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé via index)\n  return newList;\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "appVocalsMix",
+      "parameters": [
+        {
+          "is_list": true,
+          "name": "inputList",
+          "nullable": false,
+          "ty": "AppVocalsStruct"
+        },
+        {
+          "is_list": false,
+          "name": "userLang",
+          "nullable": true,
+          "ty": "String"
+        }
+      ],
+      "return_list": true,
+      "return_nullable": false,
+      "return_type": "AppVocalsStruct",
+      "source": "import 'dart:convert';\nimport '/backend/schema/structs/app_vocals_struct.dart';\n\nList<AppVocalsStruct> appVocalsMix(List<AppVocalsStruct> inputList, String? userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = (userLang ?? '').isNotEmpty ? userLang! : 'en';\n\n  // 3. Helper : extrait l'URL pour la langue cible depuis un champ String JSON\n  String extractUrl(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"https://...\",\"fr\":\"https://...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour notation JS {key: \"value\"} (clés non quotées)\n    final regexTarget = RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    return regexTarget.firstMatch(jsonStr)?.group(1) ??\n        regexFallback.firstMatch(jsonStr)?.group(1) ??\n        '';\n  }\n\n  // 4. Reconstruction via fromSerializableMap (structs import API sans copyWith)\n  final List<AppVocalsStruct> mixedList = inputList\n      .map(\n        (row) => AppVocalsStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'audio_video': extractUrl(row.audioVideo),\n          'audio_unlock': extractUrl(row.audioUnlock),\n          'audio_audio': extractUrl(row.audioAudio),\n          'audio_text': extractUrl(row.audioText),\n        }),\n      )\n      .toList();\n\n  // 5. Mélange aléatoire\n  mixedList.shuffle();\n\n  // 6. Retour à FlutterFlow\n  return mixedList;\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "parseJson",
+      "parameters": [
+        {
+          "is_list": false,
+          "name": "textString",
+          "nullable": true,
+          "ty": "String"
+        }
+      ],
+      "return_list": false,
+      "return_nullable": true,
+      "return_type": "dynamic",
+      "source": "import 'dart:convert';\n\ndynamic parseJson(String? textString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n\n\n  if (textString == null) return {};\n  final trimmed = textString.trim();\n  if (trimmed.isEmpty) return {};\n  if (trimmed == 'null') return {};\n  if (trimmed == 'undefined') return {};\n  try {\n    final decoded = jsonDecode(trimmed);\n    if (decoded == null) return {};\n    return decoded;\n  } catch (e) {\n    return {};\n  }\n\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
+    },
     {
       "category": "Widgets",
       "cloud": {
@@ -9884,205 +10005,6 @@
       "return_nullable": false,
       "return_type": "dynamic",
       "source": "// Automatic FullApp imports\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/custom_code/actions/index.dart'; // Imports other custom actions\nimport '/core/custom_functions.dart'; // Imports custom functions\nimport 'package:flutter/material.dart' hide RepeatMode;\n// Begin custom action code\n// DO NOT REMOVE OR MODIFY THE CODE ABOVE!\nimport '/app_state.dart';\nimport '/app_constants.dart';\nimport '/backend/schema/structs/user_struct.dart';\n\nimport 'package:flutter_secure_storage/flutter_secure_storage.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\nimport 'package:device_info_plus/device_info_plus.dart';\nimport 'package:android_id/android_id.dart';\nimport 'package:http/http.dart' as http;\nimport 'package:uuid/uuid.dart';\nimport 'dart:collection';\nimport 'dart:convert';\nimport 'dart:io';\nimport 'package:open_grow_private_4m5us1/custom_code/actions/opengrow_initialize_authenticated.dart' as opengrow_auth;\nimport 'package:open_grow_private_4m5us1/custom_code/actions/opengrow_get_customer_info_json.dart' as opengrow_customer;\nimport 'package:open_grow_private_4m5us1/custom_code/actions/opengrow_set_analytics_user.dart' as opengrow_analytics;\n\nconst String _uuidKey = 'persistent_user_uuid';\nconst List<String> _supportedLocales = [\n  'en',\n  'fr',\n  'es',\n  'pt',\n  'de',\n  'ja',\n  'ko'\n];\n\nFuture<bool> userAuthenticate() async {\n  const localStorage = FlutterSecureStorage(\n    iOptions: IOSOptions(\n      accessibility: KeychainAccessibility.first_unlock,\n      synchronizable: false,\n    ),\n  );\n\n  const icloudStorage = FlutterSecureStorage(\n    iOptions: IOSOptions(\n      accessibility: KeychainAccessibility.first_unlock,\n      synchronizable: true,\n    ),\n  );\n\n  String? finalDeviceId;\n\n  try {\n    DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();\n    String hardwareId = '';\n\n    try {\n      if (Platform.isAndroid) {\n        hardwareId = await const AndroidId().getId() ?? '';\n      } else if (Platform.isIOS) {\n        final iosInfo = await deviceInfo.iosInfo;\n        hardwareId = iosInfo.identifierForVendor ?? '';\n      }\n    } catch (_) {}\n\n    final prefs = await SharedPreferences.getInstance();\n    final String? prefsUuid = prefs.getString(_uuidKey);\n    final String? localUuid = await localStorage.read(key: _uuidKey);\n    final String? icloudUuid = await icloudStorage.read(key: _uuidKey);\n\n    if (localUuid != null && localUuid.isNotEmpty) {\n      finalDeviceId = localUuid;\n    } else if (icloudUuid != null && icloudUuid.isNotEmpty) {\n      finalDeviceId = icloudUuid;\n    } else if (hardwareId.isNotEmpty) {\n      finalDeviceId = hardwareId;\n    } else if (prefsUuid != null && prefsUuid.isNotEmpty) {\n      finalDeviceId = prefsUuid;\n    } else {\n      finalDeviceId = const Uuid().v4();\n    }\n\n    if (localUuid != finalDeviceId)\n      await localStorage.write(key: _uuidKey, value: finalDeviceId);\n    if (icloudUuid != finalDeviceId)\n      await icloudStorage.write(key: _uuidKey, value: finalDeviceId);\n    if (prefsUuid != finalDeviceId)\n      await prefs.setString(_uuidKey, finalDeviceId);\n\n    final safeId = finalDeviceId!.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');\n    final email = '$safeId@guest.vocostar.com';\n    final String operatingSystem = Platform.isAndroid ? 'android' : 'ios';\n\n    // Detect the device language using standard ISO codes.\n    String deviceLocale = 'en';\n    try {\n      final raw =\n          Platform.localeName.split(RegExp(r'[-_]')).first.toLowerCase();\n      deviceLocale = _supportedLocales.contains(raw) ? raw : 'en';\n    } catch (_) {}\n\n    final response = await http\n        .post(\n          Uri.parse('${AppConstants.gatewayUrl}/auth/anonymous'),\n          headers: {'Content-Type': 'application/json'},\n          body: jsonEncode({\n            'device_id': finalDeviceId,\n            'email': email,\n            'operating_system': operatingSystem,\n            'language': deviceLocale,\n          }),\n        )\n        .timeout(const Duration(seconds: 15));\n\n    if (response.statusCode != 200) {\n      throw Exception(\n        '[AUTH] Gateway returned ${response.statusCode}: ${response.body}',\n      );\n    }\n\n    final Map<String, dynamic> data = jsonDecode(response.body);\n    final Map<String, dynamic> userData =\n        (data['user'] as Map<String, dynamic>?) ?? {};\n\n    List<String> extractList(dynamic raw) {\n      if (raw is List) {\n        return raw\n            .map((e) => e.toString())\n            .where((s) => s.isNotEmpty)\n            .toSet()\n            .toList();\n      }\n      if (raw is String && raw.isNotEmpty) {\n        try {\n          final parsed = jsonDecode(raw);\n          if (parsed is List) {\n            return (parsed as List)\n                .map((e) => e.toString())\n                .where((s) => s.isNotEmpty)\n                .toSet()\n                .toList();\n          }\n        } catch (_) {}\n      }\n      return <String>[];\n    }\n\n    String safeStr(dynamic v) => v?.toString() ?? '';\n    int safeInt(dynamic v) =>\n        v is int ? v : (int.tryParse(v?.toString() ?? '') ?? 0);\n    bool safeBool(dynamic v) => v == true || v == 1 || v == 'true';\n\n    AppState.instance.authUserData = UserStruct(\n      userId: safeStr(userData['userId']),\n      email: safeStr(userData['email']),\n      isAnonymous: safeBool(userData['isAnonymous']),\n      deviceId: safeStr(userData['deviceId']),\n      premium: safeBool(userData['premium']),\n      subscription: safeBool(userData['subscription']),\n      credits: safeInt(userData['credits']),\n      language: safeStr(userData['language']),\n      operatingSystem: safeStr(userData['operatingSystem']).isEmpty\n          ? operatingSystem\n          : safeStr(userData['operatingSystem']),\n      onBoarding: safeBool(userData['onBoarding']),\n      fcmToken: safeStr(userData['fcmToken']),\n      createdAt: safeStr(userData['createdAt']),\n      customVocals: extractList(userData['customVocals']),\n      customCategories: extractList(userData['customCategories']),\n    );\n\n    AppState.instance.userBoardingView = safeBool(userData['onBoarding']);\n    AppState.instance.userVocals = extractList(userData['customVocals']);\n    AppState.instance.userCategories = extractList(userData['customCategories']);\n\n    // ── Restauration de la langue utilisateur ────────────────────────────────\n    final String userLanguage = safeStr(userData['language']);\n    if (userLanguage.isNotEmpty) {\n      await prefs.setString('__locale_key__', userLanguage);\n    }\n    AppState.instance.authAccessToken = data['access_token'] as String? ?? '';\n    AppState.instance.authRefreshToken = data['refresh_token'] as String? ?? '';\n    final int expiresInSec = (data['expires_in'] as num?)?.toInt() ?? 3600;\n    AppState.instance.authExpiresIn = DateTime.now().add(\n      Duration(seconds: expiresInSec),\n    );\n    AppState.instance.authUserId = data['user_id'] as String? ?? '';\n\n    // OpenGrow authenticated Purchases bridge v1\n    AppState.instance.opengrowPurchasesReady = false;\n    try {\n      await opengrow_auth.opengrowInitializeAuthenticated(\n        AppState.instance.authAccessToken,\n      );\n      final verifiedJson =\n          await opengrow_customer.opengrowGetCustomerInfoJson();\n      final verified = (jsonDecode(verifiedJson) as Map).cast<String, dynamic>();\n      final entitlements =\n          (verified['entitlements'] as Map?)?.cast<String, dynamic>() ??\n              const <String, dynamic>{};\n      final premium = entitlements['premium'];\n      final isPremium = premium is Map && premium['is_active'] == true;\n      final activeSubscriptions = verified['active_subscriptions'];\n      final hasSubscription =\n          activeSubscriptions is List && activeSubscriptions.isNotEmpty;\n      AppState.instance.update(() {\n        AppState.instance.authUserData.premium = isPremium;\n        AppState.instance.authUserData.subscription = hasSubscription;\n        AppState.instance.userPremium = isPremium;\n        AppState.instance.opengrowPurchasesReady = true;\n      });\n      await opengrow_analytics.opengrowSetAnalyticsUser(\n        AppState.instance.authUserId,\n      );\n    } catch (error) {\n      AppState.instance.opengrowPurchasesReady = false;\n      debugPrint('[OPENGROW] Identity/Purchases initialization failed: $error');\n    }\n\n    return true;\n  } catch (e) {\n    debugPrint('[AUTH] Erreur: $e');\n    AppState.instance.authUserId = 'guest_${DateTime.now().millisecondsSinceEpoch}';\n    return false;\n  }\n}"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "parseDate",
-      "parameters": [
-        {
-          "is_list": false,
-          "name": "dateString",
-          "nullable": true,
-          "ty": "String"
-        }
-      ],
-      "return_list": false,
-      "return_nullable": true,
-      "return_type": "DateTime",
-      "source": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nDateTime? parseDate(String? dateString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (dateString == null || dateString.isEmpty) return null;\n  return DateTime.tryParse(dateString);\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "parseListString",
-      "parameters": [
-        {
-          "is_list": true,
-          "name": "items",
-          "nullable": true,
-          "ty": "dynamic"
-        }
-      ],
-      "return_list": false,
-      "return_nullable": false,
-      "return_type": "String",
-      "source": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nString parseListString(List<dynamic>? items) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (items == null || items.isEmpty) return '';\n  return items.map((e) => e.trim()).where((e) => e.isNotEmpty).join(',');\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "appQuestions",
-      "parameters": [
-        {
-          "is_list": true,
-          "name": "inputList",
-          "nullable": false,
-          "ty": "dynamic"
-        },
-        {
-          "is_list": false,
-          "name": "userLang",
-          "nullable": false,
-          "ty": "String"
-        }
-      ],
-      "return_list": true,
-      "return_nullable": false,
-      "return_type": "dynamic",
-      "source": "import '/backend/schema/structs/app_question_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appQuestions(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le texte localisé depuis un champ String JSON\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"...\",\"fr\":\"...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  final List<AppQuestionStruct> newList = inputList\n      .map(\n        (row) => AppQuestionStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'question': extractLang(row.question),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "appCategories",
-      "parameters": [
-        {
-          "is_list": true,
-          "name": "inputList",
-          "nullable": false,
-          "ty": "dynamic"
-        },
-        {
-          "is_list": false,
-          "name": "userLang",
-          "nullable": false,
-          "ty": "String"
-        }
-      ],
-      "return_list": true,
-      "return_nullable": false,
-      "return_type": "dynamic",
-      "source": "import '/backend/schema/structs/app_category_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appCategories(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible : utilise userLang directement\n  //    Toute langue passée en paramètre fonctionnera automatiquement.\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait le nom localisé depuis un champ String\n  //\n  //    Format D1 réel (non-quoté) : {de: Action, en: Action, es: Acción}\n  //    Format JSON standard       : {\"de\": \"Action\", \"en\": \"Action\"}\n  //\n  //    Stratégie :\n  //      1. jsonDecode (JSON valide avec guillemets)\n  //      2. Regex valeurs quotées   : lang: \"value\"\n  //      3. Regex valeurs non-quotées: lang: value  ← format D1 typique\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard (clés et valeurs quotées)\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {\n      // Pas du JSON valide → fallback regex\n    }\n\n    // Tentative 2 : regex pour valeurs QUOTÉES {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex pour valeurs NON-QUOTÉES {key: value, key: value}\n    //    Capture tout jusqu'à la virgule ou l'accolade fermante\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction immuable via copyWith\n  //    nameLanguage passe du JSON multilangue → nom unique (langue user)\n  //    Ex: \"{de: Action, en: Action, fr: Action}\" → \"Action\"\n  final List<AppCategoryStruct> newList = inputList\n      .map(\n        (row) => AppCategoryStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'name_language': extractLang(row.nameLanguage),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé — pas de shuffle pour les catégories)\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "appBoard",
-      "parameters": [
-        {
-          "is_list": true,
-          "name": "inputList",
-          "nullable": false,
-          "ty": "dynamic"
-        },
-        {
-          "is_list": false,
-          "name": "userLang",
-          "nullable": false,
-          "ty": "String"
-        }
-      ],
-      "return_list": true,
-      "return_nullable": false,
-      "return_type": "dynamic",
-      "source": "import '/backend/schema/structs/app_board_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appBoard(List<dynamic> inputList, String userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = userLang.isNotEmpty ? userLang : 'en';\n\n  // 3. Helper : extrait la valeur localisée depuis un champ JSON multilingue\n  //\n  //    Format D1 réel (non-quoté) : {de: Texte, en: Text, fr: Texte}\n  //    Format JSON standard       : {\"de\": \"Texte\", \"en\": \"Text\"}\n  //\n  //    Priorité : langue cible → anglais (fallback) → '' (vide)\n  String extractLang(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : parsing JSON standard\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex valeurs QUOTÉES  {key: \"value\"}\n    final regexQuotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexQuotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    final quotedMatch = regexQuotedTarget.firstMatch(jsonStr)?.group(1) ??\n        regexQuotedFallback.firstMatch(jsonStr)?.group(1);\n    if (quotedMatch != null) return quotedMatch.trim();\n\n    // Tentative 3 : regex valeurs NON-QUOTÉES  {key: value, key: value}\n    final regexUnquotedTarget =\n        RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*([^,}]+)');\n    final regexUnquotedFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*([^,}]+)');\n\n    return regexUnquotedTarget.firstMatch(jsonStr)?.group(1)?.trim() ??\n        regexUnquotedFallback.firstMatch(jsonStr)?.group(1)?.trim() ??\n        '';\n  }\n\n  // 4. Reconstruction : title et text passent du JSON multilangue\n  //    → valeur unique dans la langue de l'utilisateur\n  final List<AppBoardStruct> newList = inputList\n      .map(\n        (row) => AppBoardStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'title': extractLang(row.title),\n          'text': extractLang(row.text),\n        }),\n      )\n      .toList();\n\n  // 5. Retour à FlutterFlow (ordre préservé via index)\n  return newList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "appVocalsMix",
-      "parameters": [
-        {
-          "is_list": true,
-          "name": "inputList",
-          "nullable": false,
-          "ty": "dynamic"
-        },
-        {
-          "is_list": false,
-          "name": "userLang",
-          "nullable": true,
-          "ty": "String"
-        }
-      ],
-      "return_list": true,
-      "return_nullable": false,
-      "return_type": "dynamic",
-      "source": "import '/backend/schema/structs/app_vocals_struct.dart';\nimport 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\nList<dynamic> appVocalsMix(List<dynamic> inputList, String? userLang) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  // 1. Sécurité : liste vide → retour immédiat\n  if (inputList.isEmpty) return [];\n\n  // 2. Langue cible\n  final String targetLang = (userLang ?? '').isNotEmpty ? userLang! : 'en';\n\n  // 3. Helper : extrait l'URL pour la langue cible depuis un champ String JSON\n  String extractUrl(String? jsonStr) {\n    if (jsonStr == null || jsonStr.isEmpty) return '';\n\n    // Tentative 1 : JSON standard {\"en\":\"https://...\",\"fr\":\"https://...\"}\n    try {\n      final dynamic parsed = jsonDecode(jsonStr);\n      if (parsed is Map<String, dynamic>) {\n        return parsed[targetLang]?.toString() ?? parsed['en']?.toString() ?? '';\n      }\n    } catch (_) {}\n\n    // Tentative 2 : regex pour notation JS {key: \"value\"} (clés non quotées)\n    final regexTarget = RegExp('(?:^|[{,])\\\\s*$targetLang\\\\s*:\\\\s*\"([^\"]*)\"');\n    final regexFallback = RegExp('(?:^|[{,])\\\\s*en\\\\s*:\\\\s*\"([^\"]*)\"');\n\n    return regexTarget.firstMatch(jsonStr)?.group(1) ??\n        regexFallback.firstMatch(jsonStr)?.group(1) ??\n        '';\n  }\n\n  // 4. Reconstruction via fromSerializableMap (structs import API sans copyWith)\n  final List<AppVocalsStruct> mixedList = inputList\n      .map(\n        (row) => AppVocalsStruct.fromSerializableMap({\n          ...row.toSerializableMap(),\n          'audio_video': extractUrl(row.audioVideo),\n          'audio_unlock': extractUrl(row.audioUnlock),\n          'audio_audio': extractUrl(row.audioAudio),\n          'audio_text': extractUrl(row.audioText),\n        }),\n      )\n      .toList();\n\n  // 5. Mélange aléatoire\n  mixedList.shuffle();\n\n  // 6. Retour à FlutterFlow\n  return mixedList;\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
-    },
-    {
-      "category": "Functions",
-      "cloud": {
-        "memory": "",
-        "region": "",
-        "require_authentication": false,
-        "timeout_seconds": 0
-      },
-      "description": "",
-      "exclude": false,
-      "include_context": false,
-      "name": "parseJson",
-      "parameters": [
-        {
-          "is_list": false,
-          "name": "textString",
-          "nullable": true,
-          "ty": "String"
-        }
-      ],
-      "return_list": false,
-      "return_nullable": true,
-      "return_type": "dynamic",
-      "source": "import 'dart:convert';\nimport 'dart:math' as math;\n\nimport 'package:flutter/material.dart';\nimport 'package:google_fonts/google_fonts.dart';\nimport 'package:timeago/timeago.dart' as timeago;\nimport '/core/custom_functions.dart';\nimport '/core/lat_lng.dart';\nimport '/core/place.dart';\nimport '/core/uploaded_file.dart';\nimport '/backend/schema/structs/index.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/backend/sqlite/sqlite_manager.dart';\n\ndynamic parseJson(String? textString) {\n  /// MODIFY CODE ONLY BELOW THIS LINE\n  if (textString == null) return {};\n  final trimmed = textString.trim();\n  if (trimmed.isEmpty) return {};\n  if (trimmed == 'null') return {};\n  if (trimmed == 'undefined') return {};\n  try {\n    final decoded = jsonDecode(trimmed);\n    if (decoded == null) return {};\n    return decoded;\n  } catch (e) {\n    return {};\n  }\n  /// MODIFY CODE ONLY ABOVE THIS LINE\n}\n"
     }
   ],
   "data_types": [
@@ -10874,7 +10796,7 @@
   "enums": [],
   "env_values": [],
   "format_version": 7,
-  "initial_page": 260,
+  "initial_page": 269,
   "name": "VocoStar",
   "package_name": "voco_star",
   "pages": [
@@ -13868,7 +13790,7 @@
                     "h": "50",
                     "h_unit": "%",
                     "height_unit": "%",
-                    "path": "vocostar.media/ffCJUSeivx_bd277489815e7299.json",
+                    "path": "vocostar.media/ff_c_j_u_seivx_76fe7c4b6d67d2c3.json",
                     "source": "Asset",
                     "type": "Loop",
                     "w": "100",
@@ -13891,7 +13813,7 @@
                     "h": "50",
                     "h_unit": "%",
                     "height_unit": "%",
-                    "path": "vocostar.media/mSenV2cLGf_0097144a4eed579d.json",
+                    "path": "vocostar.media/m_sen_v2c_l_gf_dc5b38ace3ecdf54.json",
                     "source": "Asset",
                     "type": "Once",
                     "w": "70",
@@ -14037,7 +13959,7 @@
                     "auto": "true",
                     "fit": "Contain",
                     "h": "30",
-                    "path": "vocostar.media/RlFQB6Q0kH_2f73ed773e039a8a.json",
+                    "path": "vocostar.media/rl_f_q_b6_q0k_h_faecf979d3721b79.json",
                     "source": "Asset",
                     "type": "Loop",
                     "w": "150"
@@ -15282,14 +15204,14 @@
                   "backend": {
                     "arguments": {},
                     "cache": {
-                      "enabled": false,
-                      "name": "",
+                      "enabled": true,
+                      "name": "userClone",
                       "override_cache": {
                         "ty": "Boolean",
                         "value": "false",
                         "variable": null
                       },
-                      "scope": "Page Level",
+                      "scope": "App Level",
                       "unique_key": {
                         "ty": "String",
                         "value": "",
@@ -22538,7 +22460,7 @@
                 "auto": "true",
                 "fit": "Contain",
                 "h": "300",
-                "path": "vocostar.media/process_80e4fe6bf9964172.json",
+                "path": "vocostar.media/process_76fe7c4b6d67d2c3.json",
                 "source": "Asset",
                 "type": "Loop",
                 "w": "100",
@@ -23015,9 +22937,59 @@
   "remote_config": [],
   "schema_folders": [],
   "settings": {
+    "admob.child_directed": "false",
+    "admob.consent_at_launch": "false",
+    "admob.enabled": "false",
+    "admob.test_ads": "true",
+    "app.logged_in_page": "260",
+    "app.orientation": "Portrait",
+    "app.routing": "true",
+    "appbar.back": "Arrow",
+    "appbar.background": "#000000",
+    "appbar.elevation": "2",
+    "appbar.icon_color": "#FFFFFF",
+    "appbar.show": "false",
+    "appbar.title_color": "#FFFFFF",
+    "appbar.title_size": "22",
+    "assets.adaptive_background": "#FFC800",
+    "assets.adaptive_icon": "vocostar.media/logo_icon_58f2609537544d03.png",
+    "assets.error_image": "vocostar.media/logo_vocostar_158a2cc9e9d6108d.png",
+    "assets.launcher_icon": "vocostar.media/logo_icon_58f2609537544d03.png",
+    "assets.loading_color": "#FFC800",
+    "assets.loading_indicator": "Pulse",
+    "assets.loading_size": "50",
+    "assets.splash_color": "#000000",
+    "assets.splash_duration": "4000",
+    "assets.splash_fit": "Cover",
+    "assets.splash_image": "vocostar.media/logo_vocostar_158a2cc9e9d6108d.png",
+    "assets.splash_width": "314",
+    "auth.associate_data": "true",
     "auth.enabled": "true",
+    "auth.persist": "false",
     "auth.type": "Custom",
+    "auth.user_data_type": "user",
+    "deploy.app_id": "6757499024",
+    "deploy.asc_issuer": "568e8722-2805-41d3-bfaa-31a632ce5734",
+    "deploy.asc_key_id": "74XT8U545A",
+    "deploy.track": "internal",
+    "deploy.version": "1.0.5",
     "deps.custom": "[[\"camera\",\"^0.10.5+9\"],[\"file\",\"^7.0.1\"],[\"flutter_downloader\",\"^1.11.7\"],[\"gallery_saver_plus\",\"^3.2.9\"],[\"share_plus\",\"^10.0.2\"],[\"visibility_detector\",\"^0.4.0+2\"],[\"firebase_storage\",\"^13.6.0\"],[\"audioplayers\",\"^5.2.1\"],[\"infinite_scroll_pagination\",\"^4.0.0\"],[\"record\",\"^4.4.4\"],[\"flutter_secure_storage\",\"^9.2.2\"],[\"app_tracking_transparency\",\"^2.0.6+1\"],[\"image_picker\",\"^1.1.2\"],[\"sign_in_with_apple\",\"^6.1.0\"],[\"device_info_plus\",\"^11.5.0\"],[\"android_id\",\"^0.4.0\"],[\"cached_video_player_plus\",\"^4.1.0\"],[\"connectivity_plus\",\"^6.0.3\"],[\"firebase_messaging\",\"\"],[\"purchases_flutter\",\"^9.13.1\"],[\"purchases_ui_flutter\",\"^9.12.2\"]]",
+    "deps.libraries": "[[\"OpenGrow Private\",\"open-grow-private-4m5us1\",\"current\"]]",
+    "download.dart_fix": "false",
+    "file_explorer.configuration": "{\"files\":{\"ios/Runner/Info.plist\":{\"unlocked\":false,\"initial_actions\":[],\"final_actions\":[],\"variables\":[],\"entries\":[{\"kind\":\"property\",\"name\":\"FirebaseAppDelegateProxy\",\"value\":\"<key>FirebaseAppDelegateProxyEnabled</key>\\n<true/>\"},{\"kind\":\"property\",\"name\":\"NSUserTrackingUsageDescription\",\"value\":\"<key>NSUserTrackingUsageDescription</key>\\n<string>Get a personalized experience with content tailored to your AI voice style.</string>\"},{\"kind\":\"property\",\"name\":\"NSDocumentsFolderUsageDescription\",\"value\":\"<key>NSDocumentsFolderUsageDescription</key>\\n<string>Import your audio or video files to apply voice changing effects.</string>\"}],\"source\":null},\"ios/Runner/Runner.entitlements\":{\"unlocked\":false,\"initial_actions\":[],\"final_actions\":[],\"variables\":[],\"entries\":[{\"kind\":\"entitlement\",\"name\":\"APSEnvironment\",\"value\":\"<key>aps-environment</key>\\n<string>production</string>\"}],\"source\":null},\"lib/main.dart\":{\"unlocked\":false,\"initial_actions\":[\"initApp\"],\"final_actions\":[],\"variables\":[],\"entries\":[],\"source\":null}},\"folders\":[{\"name\":\"pages\",\"flow\":false,\"pages\":[],\"components\":[],\"sources\":[]},{\"name\":\"OnBoard\",\"flow\":false,\"pages\":[259,262,270,275,276,279],\"components\":[],\"sources\":[],\"parent\":\"pages\"},{\"name\":\"main\",\"flow\":false,\"pages\":[258,260,261,264,265,267,268,269,271,273,277,278],\"components\":[19],\"sources\":[],\"parent\":\"pages\"},{\"name\":\"Settings\",\"flow\":false,\"pages\":[257,263,266,272,274],\"components\":[],\"sources\":[],\"parent\":\"pages\"},{\"name\":\"components\",\"flow\":false,\"pages\":[],\"components\":[3,4,5,6,9,11,13,14,15,16,17,18],\"sources\":[]},{\"name\":\"paywall\",\"flow\":false,\"pages\":[],\"components\":[7,8,10,12],\"sources\":[]}]}",
+    "firebase.app_check": "false",
+    "firebase.crashlytics": "true",
+    "firebase.perf": "false",
+    "firebase.project_id": "vocal-transform-z2j7dp",
+    "firebase.remote_config": "false",
+    "firebase.storage_bucket": "vocal-transform-z2j7dp.firebasestorage.app",
+    "ga.action_start": "true",
+    "ga.actions": "true",
+    "ga.auth": "true",
+    "ga.enabled": "true",
+    "ga.page_view": "true",
+    "gemini.enabled": "false",
+    "github.dart_fix": "true",
     "lang.default": "en",
     "lang.list": "[[\"en\",\"English\"],[\"fr\",\"French\"],[\"es\",\"Spanish\"],[\"pt\",\"Portuguese\"],[\"de\",\"German\"],[\"ja\",\"Japanese\"],[\"ko\",\"Korean\"]]",
     "lang.preview": "en",
@@ -23036,11 +23008,212 @@
     "navbar.selected": "#000000",
     "navbar.style": "Floating Nav Bar",
     "navbar.unselected": "#000000",
-    "theme.icon_fonts": "{\"MyFlutterApp\":\"vocostar.media/MyFlutterApp_ddd2c139cf3e5ea7.ttf\"}"
+    "perm.Camera": "true",
+    "perm.Camera.message": "Capture audio and video to apply AI voice changing effects.",
+    "perm.Microphone": "true",
+    "perm.Microphone.message": "Record your voice to apply AI voice changing effects.",
+    "perm.Notifications": "true",
+    "perm.Notifications.message": "Enable notifications to stay updated with important alerts and activity.",
+    "perm.Photo Library": "true",
+    "perm.Photo Library.message": "Import your audio or video files to apply voice changing effects.",
+    "platform.web": "false",
+    "push.enabled": "false",
+    "push.permission_on_launch": "false",
+    "revenuecat.apple": "appl_IizrOZTZqJfsSVNjTXdgyTbVFKs",
+    "revenuecat.debug": "false",
+    "revenuecat.enabled": "false",
+    "revenuecat.google": "goog_gDmHUkJDjyjNBHbEbxJKUfrRURF",
+    "revenuecat.load_on_launch": "true",
+    "routing.auth_default": "false",
+    "routing.observers": "false",
+    "routing.override_transition": "false",
+    "routing.transition_ms": "300",
+    "sqlite.enabled": "false",
+    "theme.icon_fonts": "{\"MyFlutterApp\":\"vocostar.media/my_flutter_app_2823b23711fb83ea.ttf\"}",
+    "web.subdomain": "vocostar"
   },
   "show_nav_bar": true,
-  "storyboard": {},
-  "storyboard_components": [],
+  "storyboard": {
+    "10": [
+      7809.0,
+      -45.0
+    ],
+    "11": [
+      8375.0,
+      -60.0
+    ],
+    "12": [
+      8908.0,
+      -44.5
+    ],
+    "13": [
+      0.0,
+      744.0
+    ],
+    "14": [
+      0.0,
+      965.0
+    ],
+    "15": [
+      9461.0,
+      -30.0
+    ],
+    "16": [
+      0.0,
+      1194.0
+    ],
+    "17": [
+      9974.0,
+      -22.0
+    ],
+    "18": [
+      0.0,
+      -1158.0
+    ],
+    "19": [
+      562.0,
+      -252.5
+    ],
+    "257": [
+      1654.0,
+      -2350.0
+    ],
+    "258": [
+      5504.0,
+      60.0
+    ],
+    "259": [
+      3304.0,
+      -904.0
+    ],
+    "260": [
+      2168.77197265625,
+      189.1692657470703
+    ],
+    "261": [
+      1654.0,
+      -1386.0
+    ],
+    "262": [
+      5504.0,
+      -904.0
+    ],
+    "263": [
+      1724.4559326171875,
+      342.374755859375
+    ],
+    "264": [
+      4954.0,
+      542.0
+    ],
+    "265": [
+      3304.0,
+      60.0
+    ],
+    "266": [
+      1104.0,
+      -422.0
+    ],
+    "267": [
+      3854.0,
+      60.0
+    ],
+    "268": [
+      2754.0,
+      60.0
+    ],
+    "269": [
+      0.0,
+      -2122.0
+    ],
+    "270": [
+      3854.0,
+      -904.0
+    ],
+    "271": [
+      1654.0,
+      1506.0
+    ],
+    "272": [
+      2204.0,
+      -904.0
+    ],
+    "273": [
+      4954.0,
+      -422.0
+    ],
+    "274": [
+      1654.0,
+      -422.0
+    ],
+    "275": [
+      2754.0,
+      -904.0
+    ],
+    "276": [
+      4404.0,
+      -904.0
+    ],
+    "277": [
+      -634.1036987304688,
+      -497.2935791015625
+    ],
+    "278": [
+      4404.0,
+      60.0
+    ],
+    "279": [
+      4954.0,
+      -1386.0
+    ],
+    "3": [
+      0.0,
+      -3.0
+    ],
+    "4": [
+      6214.0,
+      -25.0
+    ],
+    "5": [
+      0.0,
+      365.0
+    ],
+    "6": [
+      6727.0,
+      -54.5
+    ],
+    "7": [
+      6993.0,
+      -422.0
+    ],
+    "8": [
+      0.0,
+      1436.0
+    ],
+    "9": [
+      7543.0,
+      -54.5
+    ]
+  },
+  "storyboard_components": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
   "test_groups": [],
   "test_parameters": [],
   "theme": {
