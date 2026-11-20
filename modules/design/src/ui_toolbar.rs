@@ -1,7 +1,4 @@
-//! Editor frame: panels, the floating toolbar and the minimap, laid out as in a capture of
-//! the original (app/shots/original/start.png): 260 px left panel, 270 px right panel, the
-//! toolbar floating top-right over the canvas, the prompt box centred at the bottom and the
-//! minimap in the bottom-right corner.
+//! Editor panels, canvas controls, prompt and minimap.
 
 use egui::{pos2, vec2, Align2, Color32, Context, Id, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder};
 
@@ -13,33 +10,31 @@ impl App {
     pub fn editor_ui(&mut self, ctx: &Context) {
         let p = pal(self.settings.dark_ui);
         let Some(snap) = self.design().cloned() else { return };
-        // left panel x 0..259 with its border at x 259; right panel border at x 1170 and its
-        // background from x 1171 in a 1440 px window (captures shots/original/panels)
         if self.show_left {
             egui::SidePanel::left("design_left_panel")
                 .exact_width(260.0)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(egui::Frame::new().fill(p.panel))
+                .frame(egui::Frame::new().fill(p.canvas))
                 .show(ctx, |ui| {
                     ui.set_style(self.ui_style());
-                    let r = ui.max_rect();
-                    ui.painter().line_segment([pos2(r.max.x - 0.5, r.min.y), pos2(r.max.x - 0.5, r.max.y)], Stroke::new(1.0, p.border));
-                    let mut inner = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(r.min, pos2(r.max.x - 1.0, r.max.y))));
+                    let bounds = fullapp_kit::chrome::side_card(ui, !self.settings.dark_ui);
+                    let mut inner = ui.new_child(UiBuilder::new().max_rect(bounds));
+                    inner.set_clip_rect(bounds);
                     self.left_panel(&mut inner, &snap)
                 });
         }
         if self.show_right {
             egui::SidePanel::right("design_right_panel")
-                .exact_width(270.0)
+                .exact_width(285.0)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(egui::Frame::new().fill(p.panel))
+                .frame(egui::Frame::new().fill(p.canvas))
                 .show(ctx, |ui| {
                     ui.set_style(self.ui_style());
-                    let r = ui.max_rect();
-                    ui.painter().line_segment([pos2(r.min.x + 0.5, r.min.y), pos2(r.min.x + 0.5, r.max.y)], Stroke::new(1.0, p.border));
-                    let mut inner = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.min.x + 1.0, r.min.y), r.max)));
+                    let bounds = fullapp_kit::chrome::side_card(ui, !self.settings.dark_ui);
+                    let mut inner = ui.new_child(UiBuilder::new().max_rect(bounds));
+                    inner.set_clip_rect(bounds);
                     self.right_panel(&mut inner, &snap)
                 });
         }

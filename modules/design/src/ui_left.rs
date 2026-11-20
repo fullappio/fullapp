@@ -13,8 +13,8 @@ use crate::ui_panels::{bool_seg, section, seg, Target};
 const ROW_H: f32 = 30.0; // frame and layer rows, 30 px apart
 const INDENT: f32 = 12.0; // layer indent per level
 /// Interface text: Geist 400 at 11.6 px for rows, 500 at 11.5 px for list headers.
-const ROW_FONT: f32 = 11.6;
-const HEAD_FONT: f32 = 11.5;
+const ROW_FONT: f32 = 12.0;
+const HEAD_FONT: f32 = 13.0;
 pub const C_TEXT: Color32 = Color32::from_rgb(0x0B, 0x0B, 0x0E);
 const C_COUNT: Color32 = Color32::from_rgb(0x9B, 0x9B, 0x9B);
 const C_LIGHT_ICON: Color32 = Color32::from_rgb(0x9D, 0x9D, 0x9D);
@@ -133,7 +133,7 @@ impl App {
         ui.painter().line_segment([pos2(full.min.x, y0 + 88.5), pos2(full.max.x, y0 + 88.5)], Stroke::new(1.0, p.border));
         ui.allocate_exact_size(vec2(full.width(), 9.0), Sense::hover());
         let (row, _) = ui.allocate_exact_size(vec2(full.width(), 26.0), Sense::hover());
-        let tr = Rect::from_min_max(pos2(x0 + 6.0, row.min.y), pos2(x0 + 253.0, row.max.y));
+        let tr = row.shrink2(vec2(8.0, 0.0));
         ui.painter().rect_filled(tr, 8, p.track);
         let cw = (tr.width() - 4.0) / 3.0;
         for (i, (name, tip)) in [("smartphone", "Frames"), ("component", "Components"), ("palette", "Theme")].iter().enumerate() {
@@ -143,7 +143,7 @@ impl App {
                 ui.painter().rect_filled(cell, 6, p.field);
             }
             let ic = if self.left_tab == i { tc } else { p.weak };
-            icons::lucide(ui.painter(), pos2(x0 + 47.0 + 82.0 * i as f32, cell.center().y), 15.0, name, ic);
+            icons::lucide(ui.painter(), cell.center(), 15.0, name, ic);
             if resp.on_hover_text(*tip).clicked() {
                 self.left_tab = i;
             }
@@ -156,11 +156,11 @@ impl App {
             egui::Frame::new().inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).show(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 self.frames_block(ui, snap);
-                // 16 px under the last row a separator (#E6E7E7), then the Layers header
+                // Separate the two lists with the current editor border colour.
                 ui.add_space(16.0);
                 let y = ui.cursor().min.y;
                 if self.current_root().is_some() {
-                    ui.painter().line_segment([pos2(full.min.x, y + 0.5), pos2(full.max.x, y + 0.5)], Stroke::new(1.0, Color32::from_rgb(0xE6, 0xE7, 0xE7)));
+                    ui.painter().line_segment([pos2(full.min.x, y + 0.5), pos2(full.max.x, y + 0.5)], Stroke::new(1.0, p.border));
                 }
                 ui.add_space(10.0);
                 self.layers_header(ui, snap);
@@ -586,12 +586,12 @@ impl App {
             // nothing selected: the original's header just says "Properties" (Geist 500 11.5)
             ("Properties".to_string(), None)
         };
-        let title_size = if icon.is_none() { 11.5 } else { 13.0 };
+        let title_size = 14.0;
         let tc = if self.settings.dark_ui { p.text } else { C_TEXT };
         let cy = hr.min.y + 24.0;
         let tx = match icon {
             Some(i) => {
-                icons::lucide(ui.painter(), pos2(hr.min.x + 18.5, cy), 13.0, i, Color32::from_rgb(0x52, 0x52, 0x52));
+                icons::lucide(ui.painter(), pos2(hr.min.x + 18.5, cy), 13.0, i, p.weak);
                 hr.min.x + 31.5
             }
             None => hr.min.x + 12.5,

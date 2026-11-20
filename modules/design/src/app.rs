@@ -2105,50 +2105,28 @@ pub struct Palette {
     pub dark_button_text: Color32,
 }
 
-/// Colours sampled from a capture of the original (app/shots/original/start.png).
 pub fn pal(dark: bool) -> Palette {
-    if dark {
-        Palette {
-            panel: Color32::from_rgb(0x17, 0x17, 0x19),
-            canvas: Color32::from_rgb(0x0E, 0x0E, 0x10),
-            border: Color32::from_rgb(0x2A, 0x2A, 0x2E),
-            text: Color32::from_rgb(0xEC, 0xEC, 0xEE),
-            weak: Color32::from_rgb(0xB0, 0xB0, 0xB6),
-            faint: Color32::from_rgb(0x80, 0x80, 0x88),
-            accent: Color32::from_rgb(0x6C, 0x63, 0xF0),
-            select: Color32::from_rgb(0x2B, 0x6D, 0xF9),
-            title_sel: Color32::from_rgb(0x8A, 0x8E, 0xF5),
-            pink: Color32::from_rgb(0xC2, 0x6C, 0xA7),
-            row_sel: Color32::from_rgb(0x2C, 0x2C, 0x30),
-            band: Color32::from_rgb(0x1E, 0x1E, 0x21),
-            track: Color32::from_rgb(0x24, 0x24, 0x28),
-            field: Color32::from_rgb(0x1E, 0x1E, 0x21),
-            field_border: Color32::from_rgb(0x34, 0x34, 0x38),
-            hover: Color32::from_rgb(0x24, 0x24, 0x28),
-            dark_button: Color32::from_rgb(0xF2, 0xF2, 0xF2),
-            dark_button_text: Color32::from_rgb(0x11, 0x11, 0x11),
-        }
-    } else {
-        Palette {
-            panel: Color32::from_rgb(0xFC, 0xFC, 0xFC),
-            canvas: Color32::from_rgb(0xF4, 0xF4, 0xF4),
-            border: Color32::from_rgb(0xE9, 0xE9, 0xEA),
-            text: Color32::from_rgb(0x0B, 0x0B, 0x0E),
-            weak: Color32::from_rgb(0x45, 0x45, 0x46),
-            faint: Color32::from_rgb(0x8E, 0x8E, 0x93),
-            accent: Color32::from_rgb(0x44, 0x49, 0xC5),
-            select: Color32::from_rgb(0x2B, 0x6D, 0xF9),
-            title_sel: Color32::from_rgb(0x44, 0x49, 0xC5),
-            pink: Color32::from_rgb(0xC2, 0x6C, 0xA7),
-            row_sel: Color32::from_rgb(0xE1, 0xE2, 0xE2),
-            band: Color32::from_rgb(0xF4, 0xF4, 0xF4),
-            track: Color32::from_rgb(0xEF, 0xEF, 0xEF),
-            field: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            field_border: Color32::from_rgb(0xE1, 0xE2, 0xE2),
-            hover: Color32::from_rgb(0xEF, 0xEF, 0xEF),
-            dark_button: Color32::from_rgb(0x0B, 0x0B, 0x0E),
-            dark_button_text: Color32::WHITE,
-        }
+    use fullapp_kit::chrome as ui;
+    let color = |value| ui::color(value, !dark);
+    Palette {
+        panel: color(ui::PANEL),
+        canvas: color(ui::BG),
+        border: color(ui::BORDER),
+        text: color(ui::TEXT),
+        weak: color(ui::MUTED),
+        faint: color(ui::MUTED),
+        accent: ui::ACCENT,
+        select: ui::ACCENT,
+        title_sel: if dark { ui::ACCENT_HI } else { ui::ACCENT },
+        pink: Color32::from_rgb(0xC2, 0x6C, 0xA7),
+        row_sel: color(ui::ROW_SELECTED),
+        band: color(ui::PANEL2),
+        track: color(ui::PANEL2),
+        field: color(ui::PANEL2),
+        field_border: color(ui::BORDER),
+        hover: color(ui::HOVER),
+        dark_button: ui::ACCENT,
+        dark_button_text: Color32::WHITE,
     }
 }
 
@@ -2175,9 +2153,9 @@ fn design_style(dark: bool) -> egui::Style {
     v.selection.bg_fill = p.accent;
     v.selection.stroke = egui::Stroke::new(1.0, Color32::WHITE);
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = egui::CornerRadius::same(8);
+        w.corner_radius = fullapp_kit::chrome::CONTROL_RADIUS.into();
     }
-    v.window_corner_radius = egui::CornerRadius::same(10);
+    v.window_corner_radius = fullapp_kit::chrome::PANEL_RADIUS.into();
     v.menu_corner_radius = egui::CornerRadius::same(8);
     v.override_text_color = Some(p.text);
     let mut style = egui::Style { visuals: v, ..Default::default() };
@@ -2237,6 +2215,17 @@ pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
         let mut fam = vec![name.to_string()];
         fam.extend(fallbacks.iter().cloned());
         fonts.families.insert(egui::FontFamily::Name(name.into()), fam);
+    }
+
+    // When embedded, borrow the host editor's typography for chrome only.
+    for (design, host) in [
+        ("design:ui-400", "storyboard"),
+        ("design:ui-500", "storyboard-bold"),
+        ("design:ui-600", "bold"),
+    ] {
+        if let Some(family) = fonts.families.get(&egui::FontFamily::Name(host.into())).cloned() {
+            fonts.families.insert(egui::FontFamily::Name(design.into()), family);
+        }
     }
 
 }

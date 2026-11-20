@@ -102,12 +102,10 @@ fn active_capsule_slides_to_the_selected_studio() {
             .find_map(|shape| match shape.shape {
                 egui::Shape::Rect(rect)
                     if rect.rect.top() < 45.0
-                        && rect.corner_radius == egui::CornerRadius::same(13)
-                        && rect.fill.b() >= DESIGN.accent.b()
-                        && rect.fill.r() >= DESIGN.accent.r()
-                        && rect.fill.r() <= BUILD.accent.r()
-                        && rect.fill.g() >= BUILD.accent.g()
-                        && rect.fill.g() <= DESIGN.accent.g() =>
+                        && rect.rect.left() < 250.0
+                        && rect.corner_radius
+                            == egui::CornerRadius::same(fullapp_kit::chrome::CONTROL_RADIUS)
+                        && rect.fill == fullapp_kit::chrome::ACCENT =>
                 {
                     Some(rect.rect.center().x)
                 }

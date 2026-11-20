@@ -1,5 +1,6 @@
 //! The interface between a FullApp module and its host.
 
+pub mod chrome;
 pub mod http;
 pub mod render;
 pub mod storage;
@@ -45,8 +46,7 @@ pub struct ModuleInfo {
     pub id: ModuleId,
     pub label: &'static str,
     pub group: &'static str,
-    pub icon: char,
-    pub accent: egui::Color32,
+    pub icon: &'static str,
     pub shortcut: egui::Key,
 }
 

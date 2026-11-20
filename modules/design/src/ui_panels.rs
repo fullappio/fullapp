@@ -1239,36 +1239,26 @@ pub fn drop_box(ui: &mut Ui, id: &str, label: &str, w: f32) -> egui::Response {
     resp
 }
 
-/// A grey title band across the whole panel, then the content (original, 1:1 capture):
-/// 34 px — a #DBDBDC line, 32 px of #F4F4F4, a #DBDBDC line; the first band under the
-/// header has no top line (its fill starts right under the header line). Title Geist 500
-/// 11.5 px 11 px in; content starts 10 px under the band and ends 10 px above the next.
+/// Properties section using FullApp's compact headings and separators.
 pub fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     section_with(ui, title, None, add);
 }
 
-/// A section band with a small icon at its right (the original's "−" on Fill).
 pub fn section_with(ui: &mut Ui, title: &str, right_icon: Option<&str>, add: impl FnOnce(&mut Ui)) {
     let p = crate::app::pal(ui.visuals().dark_mode);
-    let first = ui.min_rect().height() < 0.5;
-    let full = ui.max_rect();
-    let (band, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
-    let band = egui::Rect::from_min_max(pos2(full.min.x - 10.0, band.min.y), pos2(full.max.x + 10.0, band.max.y));
-    let line = if ui.visuals().dark_mode { p.border } else { Color32::from_rgb(0xDB, 0xDB, 0xDC) };
-    ui.painter().rect_filled(band, 0, p.band);
-    if !first {
-        ui.painter().line_segment([pos2(band.min.x, band.min.y + 0.5), pos2(band.max.x, band.min.y + 0.5)], Stroke::new(1.0, line));
+    let (header, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+    ui.painter().text(header.left_center(), Align2::LEFT_CENTER, title, icons::ui_font(13.5, 600), p.text);
+    if let Some(icon) = right_icon {
+        icons::lucide(ui.painter(), header.right_center() - vec2(8.0, 0.0), 12.0, icon, p.weak);
     }
-    ui.painter().line_segment([pos2(band.min.x, band.max.y - 0.5), pos2(band.max.x, band.max.y - 0.5)], Stroke::new(1.0, line));
-    let tc = if ui.visuals().dark_mode { p.text } else { crate::ui_left::C_TEXT };
-    let cy = band.center().y - 0.5;
-    ui.painter().text(pos2(band.min.x + 10.0, cy), Align2::LEFT_CENTER, title, icons::ui_font(11.5, 500), tc);
-    if let Some(ic) = right_icon {
-        icons::lucide(ui.painter(), pos2(band.max.x - 16.0, cy), 11.2, ic, Color32::from_rgb(0x75, 0x75, 0x76));
-    }
-    ui.add_space(10.0);
+    ui.add_space(4.0);
     add(ui);
-    ui.add_space(10.0);
+    ui.add_space(8.0);
+    ui.painter().line_segment(
+        [pos2(header.left(), ui.cursor().min.y), pos2(header.right(), ui.cursor().min.y)],
+        Stroke::new(1.0, p.border),
+    );
+    ui.add_space(4.0);
 }
 
 /// A field label as in the original: Geist 400 11.5 px, #464646, 14 px high, 6 px above

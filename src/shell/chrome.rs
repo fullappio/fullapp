@@ -1,11 +1,12 @@
 use super::Modules;
-use crate::app::{lucide, ACCENT_HI, BG, MUTED, PANEL2, TEXT};
+use crate::app::{ACCENT, ACCENT_HI, BG, MUTED, TEXT};
 use egui::{
     vec2, Align, Button, Color32, Context, Key, KeyboardShortcut, Modifiers, RichText, Sense, Ui,
 };
+use fullapp_kit::chrome::CONTROL_RADIUS;
 use fullapp_kit::{ModuleInfo, Request, Shell};
 
-pub(super) const OVERFLOW_ICON: &str = "\u{e5d4}";
+pub(super) const OVERFLOW_ICON: &str = "\u{f1ea}";
 const STUDIO_TRANSITION: f32 = 0.18;
 
 pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
@@ -25,6 +26,7 @@ pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) 
         .show(ctx, |ui| {
             if light {
                 ui.style_mut().visuals = egui::Visuals::light();
+                ui.visuals_mut().selection.bg_fill = ACCENT;
             }
             let title = ui.interact(
                 ui.max_rect(),
@@ -72,85 +74,76 @@ impl Modules {
         let with_labels = width >= 570.0;
         let with_pills = width >= 260.0 && self.slots.iter().any(|slot| slot.visible);
         let light = shell.light() && self.active != fullapp_kit::ModuleId::Build;
-        ui.spacing_mut().item_spacing.x = 4.0;
-        ui.add_space(6.0);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.add_space(4.0);
         if with_pills {
-            egui::Frame::new()
-                .fill(chrome_color(PANEL2, light))
-                .corner_radius(16)
-                .inner_margin(egui::Margin::same(2))
-                .show(ui, |ui| {
-                    let visible = self.slots.each_ref().map(|slot| slot.visible);
-                    let indicator_id = ui.id().with(("studio_indicator", with_labels, visible));
-                    let indicator = ui.painter().add(egui::Shape::Noop);
-                    for slot in self.slots.iter().filter(|slot| slot.visible) {
-                        let info = slot.registration.info;
-                        let selected = self.active == info.id;
-                        let ink = Color32::from_rgb(21, 24, 32);
-                        let emphasis = ui.ctx().animate_bool_with_time(
-                            indicator_id.with(info.label),
-                            selected,
-                            STUDIO_TRANSITION,
-                        );
-                        let blend = |color| crate::render::lerp_color(color, ink, emphasis);
-                        let icon = lucide(info.icon, 15.0).color(blend(info.accent));
-                        let button = if with_labels {
-                            Button::new((
-                                icon,
-                                RichText::new(info.label)
-                                    .color(blend(chrome_color(TEXT, light)))
-                                    .size(12.0),
-                            ))
-                        } else {
-                            Button::new(icon)
-                        };
-                        let response = ui.add(
-                            button
-                                .min_size(vec2(30.0, 26.0))
-                                .corner_radius(13)
-                                .frame_when_inactive(false)
-                                .fill(Color32::TRANSPARENT)
-                                .selected(selected),
-                        );
-                        if selected {
-                            let animate = |key, value| {
-                                ui.ctx().animate_value_with_time(
-                                    indicator_id.with(key),
-                                    value,
-                                    STUDIO_TRANSITION,
-                                )
-                            };
-                            let rect = egui::Rect::from_x_y_ranges(
-                                animate("left", response.rect.left())
-                                    ..=animate("right", response.rect.right()),
-                                response.rect.y_range(),
-                            );
-                            let accent = Color32::from_rgb(
-                                animate("red", f32::from(info.accent.r())).round() as u8,
-                                animate("green", f32::from(info.accent.g())).round() as u8,
-                                animate("blue", f32::from(info.accent.b())).round() as u8,
-                            );
-                            ui.painter()
-                                .set(indicator, egui::Shape::rect_filled(rect, 13, accent));
-                        }
-                        let tip = format!(
-                            "{} ({})",
-                            info.label,
-                            ui.ctx().format_shortcut(&shortcut(info))
-                        );
-                        response.widget_info(|| {
-                            egui::WidgetInfo::selected(
-                                egui::WidgetType::Button,
-                                true,
-                                selected,
-                                info.label,
+            ui.push_id("studio_tabs", |ui| {
+                let visible = self.slots.each_ref().map(|slot| slot.visible);
+                let indicator_id = ui.id().with(("studio_indicator", with_labels, visible));
+                let indicator = ui.painter().add(egui::Shape::Noop);
+                for slot in self.slots.iter().filter(|slot| slot.visible) {
+                    let info = slot.registration.info;
+                    let selected = self.active == info.id;
+                    let emphasis = ui.ctx().animate_bool_with_time(
+                        indicator_id.with(info.label),
+                        selected,
+                        STUDIO_TRANSITION,
+                    );
+                    let foreground = crate::render::lerp_color(
+                        chrome_color(TEXT, light),
+                        Color32::WHITE,
+                        emphasis,
+                    );
+                    let icon = studio_icon(info, 16.0, foreground);
+                    let button = if with_labels {
+                        Button::new((icon, RichText::new(info.label).color(foreground).size(12.0)))
+                    } else {
+                        Button::new(icon)
+                    };
+                    let response = ui.add(
+                        button
+                            .min_size(vec2(30.0, 26.0))
+                            .corner_radius(CONTROL_RADIUS)
+                            .frame_when_inactive(false)
+                            .fill(Color32::TRANSPARENT)
+                            .selected(selected),
+                    );
+                    if selected {
+                        let animate = |key, value| {
+                            ui.ctx().animate_value_with_time(
+                                indicator_id.with(key),
+                                value,
+                                STUDIO_TRANSITION,
                             )
-                        });
-                        if response.on_hover_text(tip).clicked() {
-                            shell.request(Request::Activate(info.id));
-                        }
+                        };
+                        let rect = egui::Rect::from_x_y_ranges(
+                            animate("left", response.rect.left())
+                                ..=animate("right", response.rect.right()),
+                            response.rect.y_range(),
+                        );
+                        ui.painter().set(
+                            indicator,
+                            egui::Shape::rect_filled(rect, CONTROL_RADIUS, ACCENT),
+                        );
                     }
-                });
+                    let tip = format!(
+                        "{} ({})",
+                        info.label,
+                        ui.ctx().format_shortcut(&shortcut(info))
+                    );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::Button,
+                            true,
+                            selected,
+                            info.label,
+                        )
+                    });
+                    if response.on_hover_text(tip).clicked() {
+                        shell.request(Request::Activate(info.id));
+                    }
+                }
+            });
         }
 
         let active = self
@@ -159,14 +152,9 @@ impl Modules {
             .find(|slot| slot.registration.info.id == self.active);
         let overflow_color = active
             .filter(|slot| !with_pills || !slot.visible)
-            .map_or(chrome_color(TEXT, light), |slot| {
-                slot.registration.info.accent
-            });
+            .map_or(chrome_color(TEXT, light), |_| ACCENT);
         let overflow_icon = RichText::new(OVERFLOW_ICON)
-            .font(egui::FontId::new(
-                19.0,
-                egui::FontFamily::Name("material".into()),
-            ))
+            .font(crate::nav_icons::font(19.0))
             .color(overflow_color);
         let (menu, _) = egui::containers::menu::MenuButton::new(overflow_icon)
             .config(
@@ -210,11 +198,16 @@ impl Modules {
                                 });
                                 switch.on_hover_text(label);
 
+                                let foreground = if self.active == info.id {
+                                    Color32::WHITE
+                                } else {
+                                    chrome_color(TEXT, light)
+                                };
                                 ui.add_sized(
                                     [ui.available_width(), 26.0],
                                     Button::new((
-                                        lucide(info.icon, 14.0).color(info.accent),
-                                        info.label,
+                                        studio_icon(info, 16.0, foreground),
+                                        RichText::new(info.label).color(foreground),
                                     ))
                                     .selected(self.active == info.id)
                                     .shortcut_text(ui.ctx().format_shortcut(&shortcut(info))),
@@ -265,6 +258,12 @@ fn home(ui: &mut Ui, shell: &mut Shell) {
     if response.on_hover_text("Back to Dashboard").clicked() {
         shell.request(Request::Dashboard);
     }
+}
+
+fn studio_icon(info: &ModuleInfo, size: f32, foreground: Color32) -> RichText {
+    RichText::new(crate::nav_icons::glyph(info.icon).to_string())
+        .font(crate::nav_icons::font(size))
+        .color(foreground)
 }
 
 fn shortcut(info: &ModuleInfo) -> KeyboardShortcut {

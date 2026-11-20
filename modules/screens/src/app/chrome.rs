@@ -88,16 +88,13 @@ impl Studio {
             .exact_width(320.)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::NONE.fill(p.panel))
+            .frame(egui::Frame::NONE.fill(p.canvas))
             .show_inside(ui, |ui| {
-                let area = ui.max_rect();
-                ui.painter().line_segment(
-                    [area.right_top() - Vec2::X, area.right_bottom() - Vec2::X],
-                    Stroke::new(1., p.border),
-                );
+                let area = fullapp_kit::chrome::side_card(ui, self.light);
+                ui.set_clip_rect(ui.clip_rect().intersect(area));
                 let content = Rect::from_min_max(
-                    area.min + Vec2::splat(20.),
-                    Pos2::new(area.right() - 21., area.bottom() - 196.),
+                    area.min + Vec2::splat(12.),
+                    Pos2::new(area.right() - 12., area.bottom() - 196.),
                 );
                 let mut top = ui.new_child(
                     UiBuilder::new()
@@ -111,11 +108,11 @@ impl Studio {
                     &top,
                     heading.min,
                     Align2::LEFT_TOP,
-                    "SCREENSHOTS",
-                    13.,
-                    p.muted,
+                    "Screenshots",
+                    14.,
+                    p.text,
                 );
-                top.add_space(16.);
+                top.add_space(10.);
                 egui::ScrollArea::vertical()
                     .id_salt("screenshot-list")
                     .max_height((content.bottom() - top.cursor().top()).max(0.))
@@ -148,24 +145,18 @@ impl Studio {
                                 let selected = i == project.selected_index;
                                 let frame = egui::Frame::NONE
                                     .fill(if selected {
-                                        Color32::from_rgba_unmultiplied(
-                                            p.accent.r(),
-                                            p.accent.g(),
-                                            p.accent.b(),
-                                            26,
+                                        fullapp_kit::chrome::color(
+                                            fullapp_kit::chrome::ROW_SELECTED,
+                                            self.light,
                                         )
                                     } else {
-                                        p.field
+                                        p.panel
                                     })
                                     .stroke(Stroke::new(
-                                        2.,
-                                        if selected {
-                                            p.accent
-                                        } else {
-                                            Color32::TRANSPARENT
-                                        },
+                                        1.,
+                                        if selected { p.accent } else { p.border },
                                     ))
-                                    .corner_radius(6)
+                                    .corner_radius(fullapp_kit::chrome::CONTROL_RADIUS)
                                     .inner_margin(egui::Margin::symmetric(8, 6));
                                 let (row, drop) = ui.dnd_drop_zone::<usize, _>(frame, |ui| {
                                     let (rect, response) = ui.allocate_exact_size(
@@ -558,38 +549,17 @@ impl Studio {
         let enabled = self.project().current().is_some();
         let mut changed = false;
         let mut tab_changed = false;
-        let bg = if enabled {
-            p.panel
-        } else {
-            Color32::from_rgb(
-                ((p.panel.r() as f32 * 0.4) + (p.canvas.r() as f32 * 0.6)) as u8,
-                ((p.panel.g() as f32 * 0.4) + (p.canvas.g() as f32 * 0.6)) as u8,
-                ((p.panel.b() as f32 * 0.4) + (p.canvas.b() as f32 * 0.6)) as u8,
-            )
-        };
         egui::SidePanel::right("fullapp-screens-inspector")
             .exact_width(340.)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::NONE.fill(bg))
+            .frame(egui::Frame::NONE.fill(p.canvas))
             .show_inside(ui, |ui| {
-                let area = ui.max_rect();
-                ui.painter().line_segment(
-                    [area.left_top(), area.left_bottom()],
-                    Stroke::new(
-                        1.,
-                        if enabled {
-                            p.border
-                        } else {
-                            p.border.gamma_multiply(0.4)
-                        },
-                    ),
-                );
+                let area = fullapp_kit::chrome::side_card(ui, self.light);
+                ui.set_clip_rect(ui.clip_rect().intersect(area));
                 if !enabled {
                     ui.disable();
-                }
-                if !enabled {
-                    ui.multiply_opacity(0.4)
+                    ui.multiply_opacity(0.4);
                 }
                 let names = [
                     ("Background", "background"),
@@ -598,53 +568,69 @@ impl Studio {
                     ("Elements", "elements"),
                     ("Popouts", "popouts"),
                 ];
-                let width = (area.width() - 1.) / 5.;
+                let tabs = Rect::from_min_size(
+                    area.min + Vec2::splat(11.),
+                    Vec2::new(area.width() - 22., 40.),
+                );
+                ui.painter().rect(
+                    tabs,
+                    8,
+                    p.field,
+                    Stroke::new(1., p.border),
+                    StrokeKind::Inside,
+                );
+                let width = tabs.width() / names.len() as f32;
                 for (i, (name, key)) in names.iter().enumerate() {
                     let rect = Rect::from_min_size(
-                        area.min + Vec2::new(1. + i as f32 * width, 0.),
-                        Vec2::new(width, 59.),
-                    );
-                    let r = ui.interact(rect, ui.id().with(key), Sense::click());
-                    if r.clicked() {
+                        tabs.min + Vec2::new(i as f32 * width, 0.),
+                        Vec2::new(width, tabs.height()),
+                    )
+                    .shrink(3.);
+                    let response = ui.interact(rect, ui.id().with(key), Sense::click());
+                    if response.clicked() {
                         self.document.tab = (*name).into();
-                        tab_changed = true
+                        tab_changed = true;
                     }
                     let selected = self.document.tab == *name;
-                    let col = if selected { p.text } else { p.muted };
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::SelectableLabel,
+                            enabled,
+                            selected,
+                            *name,
+                        )
+                    });
+                    if selected || response.hovered() {
+                        ui.painter().rect(
+                            rect,
+                            fullapp_kit::chrome::CONTROL_RADIUS,
+                            p.canvas,
+                            Stroke::new(1., p.border),
+                            StrokeKind::Inside,
+                        );
+                    }
+                    let color = if selected { p.text } else { p.muted };
                     theme::icon(
                         ui,
                         &format!("tab-{key}"),
                         Rect::from_center_size(
-                            Pos2::new(rect.center().x, rect.top() + 20.),
-                            Vec2::splat(16.),
+                            Pos2::new(rect.center().x, rect.top() + 9.),
+                            Vec2::splat(15.),
                         ),
-                        col,
+                        color,
                     );
                     theme::text(
                         ui,
-                        Pos2::new(rect.center().x, rect.top() + 32.),
+                        Pos2::new(rect.center().x, rect.top() + 19.),
                         Align2::CENTER_TOP,
                         name,
-                        11.,
-                        col,
+                        10.,
+                        color,
                     );
-                    if selected {
-                        ui.painter().line_segment(
-                            [rect.left_bottom() - Vec2::Y, rect.right_bottom() - Vec2::Y],
-                            Stroke::new(2., p.accent),
-                        );
-                    }
                 }
-                ui.painter().line_segment(
-                    [
-                        area.left_top() + Vec2::new(1., 59.),
-                        area.right_top() + Vec2::new(0., 59.),
-                    ],
-                    Stroke::new(1., p.border),
-                );
                 let body = Rect::from_min_max(
-                    area.min + Vec2::new(17., 87.),
-                    area.max - Vec2::new(16., 0.),
+                    Pos2::new(area.left() + 12., tabs.bottom() + 14.),
+                    area.max - Vec2::new(12., 4.),
                 );
                 let mut body_ui =
                     ui.new_child(UiBuilder::new().id_salt("inspector-body").max_rect(body));

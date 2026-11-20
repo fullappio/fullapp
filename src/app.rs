@@ -10,14 +10,7 @@ use std::path::PathBuf;
 
 // ---------------------------------------------------------------- editor palette (dark builder chrome)
 
-pub const BG: Color32 = Color32::from_rgb(0x13, 0x14, 0x16);
-pub const PANEL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1C);
-pub const PANEL2: Color32 = Color32::from_rgb(0x1E, 0x20, 0x24);
-pub const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x31);
-pub const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE7, 0xEA);
-pub const MUTED: Color32 = Color32::from_rgb(0x96, 0x9A, 0xA1);
-pub const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
-pub const ACCENT_HI: Color32 = Color32::from_rgb(0x6A, 0x5C, 0xF5);
+pub use fullapp_kit::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL2, TEXT};
 pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
 pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
 pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);

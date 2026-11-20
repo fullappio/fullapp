@@ -3,7 +3,7 @@
 mod chrome;
 
 pub(crate) use chrome::{title_bar, toolbar_row};
-use egui::{Color32, Key};
+use egui::Key;
 use fullapp_kit::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
 use std::path::Path;
 
@@ -11,24 +11,21 @@ pub(crate) static BUILD: ModuleInfo = ModuleInfo {
     id: ModuleId::Build,
     label: "Build",
     group: "Development",
-    icon: crate::app::LUCIDE_CODE,
-    accent: Color32::from_rgb(0xb3, 0xa2, 0xff),
+    icon: "construction_outlined",
     shortcut: Key::Num1,
 };
 static DESIGN: ModuleInfo = ModuleInfo {
     id: ModuleId::Design,
     label: "Design",
     group: "Creative",
-    icon: crate::app::LUCIDE_PENCIL,
-    accent: Color32::from_rgb(0x67, 0xe8, 0xf9),
+    icon: "architecture_outlined",
     shortcut: Key::Num2,
 };
 static SCREEN: ModuleInfo = ModuleInfo {
     id: ModuleId::Screen,
     label: "Screen",
     group: "Creative",
-    icon: '',
-    accent: Color32::from_rgb(0xff, 0x9e, 0xc6),
+    icon: "screenshot_outlined",
     shortcut: Key::Num3,
 };
 

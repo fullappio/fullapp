@@ -1,4 +1,4 @@
-//! Styles and SVG assets transcribed from upstream styles.css/index.html (27c7667).
+//! FullApp chrome and the Screen studio's control icons.
 use egui::{
     Align2, Color32, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
@@ -18,31 +18,18 @@ impl Palette {
         Self::for_dark(ui.visuals().dark_mode)
     }
     pub(super) fn for_dark(dark: bool) -> Self {
-        if dark {
-            Self {
-                canvas: rgb(10, 10, 11),
-                panel: rgb(20, 20, 22),
-                field: rgb(28, 28, 31),
-                border: rgb(42, 42, 46),
-                text: Color32::WHITE,
-                muted: rgb(161, 161, 166),
-                accent: rgb(10, 132, 255),
-            }
-        } else {
-            Self {
-                canvas: rgb(245, 245, 247),
-                panel: Color32::WHITE,
-                field: rgb(232, 232, 237),
-                border: rgb(210, 210, 215),
-                text: rgb(29, 29, 31),
-                muted: rgb(110, 110, 115),
-                accent: rgb(0, 122, 255),
-            }
+        use fullapp_kit::chrome as ui;
+        let color = |value| ui::color(value, !dark);
+        Self {
+            canvas: color(ui::BG),
+            panel: color(ui::PANEL),
+            field: color(ui::PANEL2),
+            border: color(ui::BORDER),
+            text: color(ui::TEXT),
+            muted: color(ui::MUTED),
+            accent: ui::ACCENT,
         }
     }
-}
-const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
-    Color32::from_rgb(r, g, b)
 }
 pub(in crate::app) fn sans(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("screens-sans".into()))
@@ -80,6 +67,13 @@ pub(crate) fn register_fonts(fonts: &mut egui::FontDefinitions) {
         let mut names = vec![name.into()];
         names.extend(fonts.families.get(&fallback).into_iter().flatten().cloned());
         fonts.families.insert(FontFamily::Name(name.into()), names);
+    }
+    for (screen, host) in [("screens-sans", "storyboard"), ("screens-semibold", "bold")] {
+        if let Some(family) = fonts.families.get(&FontFamily::Name(host.into())).cloned() {
+            fonts
+                .families
+                .insert(FontFamily::Name(screen.into()), family);
+        }
     }
 }
 
@@ -119,7 +113,7 @@ pub(super) fn apply(ui: &mut Ui, light: bool) {
         w.weak_bg_fill = p.field;
         w.bg_stroke = Stroke::new(1., p.border);
         w.fg_stroke = Stroke::new(1., p.text);
-        w.corner_radius = 8.into();
+        w.corner_radius = fullapp_kit::chrome::CONTROL_RADIUS.into();
     }
     style.visuals.widgets.hovered.bg_stroke = Stroke::new(1., p.muted);
     style.visuals.widgets.active.bg_stroke = Stroke::new(1., p.accent);
