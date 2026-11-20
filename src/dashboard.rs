@@ -5,10 +5,11 @@
 //! Teams, plans and the template marketplace are online in the original; here the workspace is
 //! the person's own ("Personal") and lives on this computer.
 use crate::app::*;
-use crate::model::new_id;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+mod project_files;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub enum Page {
@@ -845,14 +846,12 @@ pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
         app.dashboard.store = Some(store);
     }
     if let Some(i) = actions.duplicate {
-        let mut project = app.projects[i].project.clone();
-        project.name = format!("{} copy", project.name);
-        let path = projects_dir().join(format!("project-{}.json", new_id()));
-        if let Err(error) = save_project(&path, &project) { app.toast(format!("Could not duplicate project: {error}")); }
+        let entry = &app.projects[i];
+        if let Err(error) = project_files::duplicate(entry) { app.toast(format!("Could not duplicate project: {error}")); }
         app.reload_projects();
     }
     if let Some(i) = actions.delete {
-        if let Err(error) = std::fs::remove_file(&app.projects[i].path) { app.toast(format!("Could not delete project: {error}")); }
+        if let Err(error) = project_files::delete(&app.projects[i].path) { app.toast(format!("Could not delete project: {error}")); }
         app.reload_projects();
     }
     if app.dashboard.ai_open {
