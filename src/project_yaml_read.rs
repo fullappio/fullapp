@@ -23,10 +23,9 @@ pub fn is_fullapp(files: &BTreeMap<String, String>) -> bool {
     yaml(files, "app-details.yaml").is_some_and(|d| format_of(&d).is_some())
 }
 
-/// The format an archive of this build was written in: `fullappFormat`, or `flowcraftFormat` in an archive written
-/// under the product's earlier name.
+/// The format an archive of this build was written in (`fullappFormat`).
 fn format_of(details: &Value) -> Option<&Value> {
-    details.get(FORMAT_KEY).or_else(|| details.get(crate::project_yaml::OLD_FORMAT_KEY))
+    details.get(FORMAT_KEY)
 }
 
 /// "PRIMARY_TEXT" → the theme's colour of that name ("Primary Text"), else the words.

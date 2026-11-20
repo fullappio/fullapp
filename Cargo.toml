@@ -10,12 +10,6 @@ default-run = "fullapp"
 name = "fullapp"
 path = "src/main.rs"
 
-# The program's earlier name, kept until the next version (PLAN_CODE_PROPRE.md, phase 6): it runs `fullapp` with the
-# same arguments, for a configuration written for it (an MCP server `flowcraft-studio --mcp-server <folder>`).
-[[bin]]
-name = "flowcraft-studio"
-path = "src/bin_earlier_name.rs"
-test = false
 
 [dependencies]
 eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "persistence"] }

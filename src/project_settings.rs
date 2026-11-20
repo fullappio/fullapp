@@ -458,12 +458,9 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
         let before = source.clone();
         let start = "<!-- FullApp permissions -->";
         let end = "<!-- /FullApp permissions -->";
-        // and the block an earlier version wrote, under the product's earlier name
-        for (start, end) in [(start, end), ("<!-- FlowCraft permissions -->", "<!-- /FlowCraft permissions -->")] {
-            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-                if b >= a {
-                    source.replace_range(a..b + end.len(), "");
-                }
+        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+            if b >= a {
+                source.replace_range(a..b + end.len(), "");
             }
         }
         // Remove values managed by the earlier exporter, so disabling an old preset also works.
@@ -519,12 +516,9 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
         let before = source.clone();
         let start = "# FullApp permission handlers";
         let end = "# /FullApp permission handlers";
-        // and the block an earlier version wrote, under the product's earlier name
-        for (start, end) in [(start, end), ("# FlowCraft permission handlers", "# /FlowCraft permission handlers")] {
-            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-                let a = source[..a].rfind('\n').unwrap_or(a);
-                source.replace_range(a..b + end.len(), "");
-            }
+        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+            let a = source[..a].rfind('\n').unwrap_or(a);
+            source.replace_range(a..b + end.len(), "");
         }
         let macros: Vec<_> = perms
             .iter()
@@ -598,13 +592,10 @@ pub fn patch_admob(p: &Project, dir: &Path) -> Vec<String> {
         let before = source.clone();
         // The block's lines, from the start of its first to the end of its last.
         let line_start = |s: &str, at: usize| s[..at].rfind('\n').map_or(0, |i| i + 1);
-        // and the block an earlier version wrote, under the product's earlier name
-        for (start, end) in [(start, end), ("<!-- FlowCraft AdMob -->", "<!-- /FlowCraft AdMob -->")] {
-            if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
-                if b >= a {
-                    let b = b + end.len() + usize::from(source[b + end.len()..].starts_with('\n'));
-                    source.replace_range(line_start(&source, a)..b, "");
-                }
+        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+            if b >= a {
+                let b = b + end.len() + usize::from(source[b + end.len()..].starts_with('\n'));
+                source.replace_range(line_start(&source, a)..b, "");
             }
         }
         if let Some(value) = value {

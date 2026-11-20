@@ -278,8 +278,7 @@ pub fn read(p: &Project, text: &str, target: Option<&str>) -> Result<Read, Vec<D
 fn project_folder(target: &Path, cwd: &Path) -> Option<PathBuf> {
     let start = if target.is_dir() { target.to_path_buf() } else { target.parent().map(Path::to_path_buf).unwrap_or_default() };
     let start = if start.as_os_str().is_empty() { cwd.to_path_buf() } else if start.is_absolute() { start } else { cwd.join(start) };
-    // an agent's folder of the earlier name (flowcraft/) is read too
-    let here = |a: &Path| [a.to_path_buf(), a.join(crate::brand::AGENT_DIR), a.join(crate::brand::old::AGENT_DIR)].into_iter().find(|f| f.join("project.json").is_file());
+    let here = |a: &Path| [a.to_path_buf(), a.join(crate::brand::AGENT_DIR)].into_iter().find(|f| f.join("project.json").is_file());
     start.ancestors().find_map(here).or_else(|| cwd.ancestors().find_map(here))
 }
 

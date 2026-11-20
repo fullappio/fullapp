@@ -228,8 +228,7 @@ pub fn project_folder(project: &crate::model::Project, path: Option<&Path>) -> P
     let me = path.and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| project.package_name.clone());
     let root = crate::brand::code_root();
     let base = root.join(&project.package_name);
-    // a folder of the earlier name gets its own folders renamed before its owner is read
-    let owner = |d: &Path| { crate::brand::migrate_folder(d); std::fs::read_to_string(d.join(".fullapp/owner")).ok().map(|s| s.trim().to_string()) };
+    let owner = |d: &Path| std::fs::read_to_string(d.join(".fullapp/owner")).ok().map(|s| s.trim().to_string());
     let dir = match owner(&base) {
         Some(o) if o == me => base,
         None if !base.exists() => base,

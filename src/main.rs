@@ -569,12 +569,5 @@ fn main() -> eframe::Result<()> {
         persist_window: screenshot.is_none(),
         ..Default::default()
     };
-    // The earlier name's data (projects, settings, SDKs, caches, code folders) is moved under the new name, before
-    // eframe reads its settings; not for a capture, which leaves the person's data alone.
-    if screenshot.is_none() {
-        for line in brand::migrate_user_data() {
-            eprintln!("{line}");
-        }
-    }
     eframe::run_native(brand::APP_ID, options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
 }

@@ -519,8 +519,7 @@ pub fn to_claude(rule: &str) -> Option<String> {
         "command" => format!("Bash({target}:*)"),
         "write_file" => format!("Edit({}**)", target),
         "read_url" => format!("WebFetch(domain:{target})"),
-        // a rule saved with the server's earlier name allows the server of today (mcp::OLD_SERVER)
-        "mcp" => format!("mcp__{}", mcp_alias(target.trim_end_matches("/*")).replace('/', "__")),
+        "mcp" => format!("mcp__{}", target.trim_end_matches("/*").replace('/', "__")),
         // already in Claude's syntax (Bash(npm:*), WebFetch(domain:x)…)
         _ => rule.trim().to_string(),
     })
@@ -597,22 +596,13 @@ pub fn asks_permission(text: &str) -> bool {
     ["permission", "approve", "approval", "allow me", "grant", "authoriz", "autoris"].iter().any(|w| t.contains(w))
 }
 
-/// An MCP rule's target with the server's earlier name (`flutterflow_ai`, `flutterflow_ai/add_page`) said with
-/// today's (`fullapp`…); any other target as it is.
-pub fn mcp_alias(target: &str) -> String {
-    match target.strip_prefix(crate::mcp::OLD_SERVER) {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", crate::mcp::SERVER),
-        _ => target.to_string(),
-    }
-}
-
 /// The project tool behind an agent's tool name, as the original reads it:
-/// `^(?:mcp_+)?flutterflow_ai_+([A-Za-z0-9_.-]+)$` (0x3fcf5d0), with this server's name, `fullapp`, or its earlier
-/// one. `mcp__fullapp__add_page` → `add_page`.
+/// `^(?:mcp_+)?flutterflow_ai_+([A-Za-z0-9_.-]+)$` (0x3fcf5d0), with this server's name, `fullapp`.
+/// `mcp__fullapp__add_page` → `add_page`.
 pub fn flutterflow_tool(name: &str) -> Option<String> {
     let rest = name.trim_start_matches("mcp").trim_start_matches('_');
     let rest = if name.starts_with("mcp_") { rest } else { name };
-    let tail = rest.strip_prefix(crate::mcp::SERVER).or_else(|| rest.strip_prefix(crate::mcp::OLD_SERVER))?;
+    let tail = rest.strip_prefix(crate::mcp::SERVER)?;
     if !tail.starts_with('_') {
         return None;
     }
@@ -1486,52 +1476,16 @@ pub fn write_agent_files(dir: &Path, names: &crate::codegen::Names, project_name
     write_agent_files_for(dir, names, project_name, None)
 }
 
-/// The instructions as written before pages and components were Dart files: a file still holding them (with the
-/// person's own lines after them, maybe) is ours to update. They name the product as it was then (FlowCraft
-/// Studio): the text is only compared with an earlier file, never written.
-fn agents_before_dart(project_name: &str, exe: &str, sdk: &str, described: &str) -> String {
-    format!(
-        "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
-the builder, so build what they ask *in the builder's project*:\n\n\
-- **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
-  set_props, delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics,\n\
-  get_widget_code, get_schema. Start with get_project. get_schema tells a kind's props (named as in\n\
-  Flutter: fontSize, textAlign, mainAxisAlignment…) for {described}; use those names. Your pages then appear in the builder like pages\n\
-  the person made, and\n\
-  lib/ is regenerated from them. get_page lists only what differs from a new widget; to change a few props use\n\
-  set_props rather than replace_widget. A prop that doesn't exist is refused.\n\
-- The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\
-  value, theirs is kept and yours is saved in Versions.\n\
-- Without those tools, edit `flowcraft/project.json` (the same project as a file; see flowcraft/README.md).\n\
-- Add to the existing project; never replace or remove what's there unless asked.\n\
-- Check it before you finish: `\"{exe}\" --check-project flowcraft/project.json` (or get_diagnostics). It prints OK or each\n\
-  problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
-- Don't write screens in Dart and don't edit generated files (lib/main.dart, lib/pages/, lib/app_state.dart,\n\
-  lib/flutter_flow/, pubspec.yaml): they're rewritten from project.json. Only logic the builder can't express goes in\n\
-  new files under lib/custom_code/; say so to the person.\n\n{sdk}\
-- The code is refreshed from the builder before each message, so it matches what the person sees there.\n\
-- Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
-- Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
-- For builder-only edits, use the project check above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
-- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .flowcraft/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
-- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
-    )
-}
-
 /// The lines around FullApp's part of AGENTS.md / CLAUDE.md / GEMINI.md.
 const AGENTS_START: &str = "<!-- FullApp writes this part before each message; add your own notes after its end line -->";
 const AGENTS_END: &str = "<!-- end of FullApp's part -->";
-/// The same lines as written under the product's earlier name: a file of an earlier version has its part found again.
-const OLD_AGENTS_LINES: (&str, &str) = ("<!-- FlowCraft writes this part before each message; add your own notes after its end line -->", "<!-- end of FlowCraft's part -->");
 
-/// `old` with FullApp's part replaced by `block`, when it has one (or the part of the earlier name).
+/// `old` with FullApp's part replaced by `block`, when it has one.
 fn replace_block(old: &str, block: &str) -> Option<String> {
-    [(AGENTS_START, AGENTS_END), OLD_AGENTS_LINES].into_iter().find_map(|(first, last)| {
-        let start = old.find(first)?;
-        let end = old[start..].find(last)? + start + last.len();
-        let end = if old[end..].starts_with('\n') { end + 1 } else { end };
-        Some(format!("{}{block}{}", &old[..start], &old[end..]))
-    })
+    let start = old.find(AGENTS_START)?;
+    let end = old[start..].find(AGENTS_END)? + start + AGENTS_END.len();
+    let end = if old[end..].starts_with('\n') { end + 1 } else { end };
+    Some(format!("{}{block}{}", &old[..start], &old[end..]))
 }
 
 /// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
@@ -1597,7 +1551,6 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     // FullApp's part of the file, between two lines it finds again: rewritten before each message, the person's
     // own lines around it kept.
     let block = format!("{AGENTS_START}\n{agents}{AGENTS_END}\n");
-    let previous = agents_before_dart(project_name, &exe, &sdk, &described);
     let files = [
         ("AGENTS.md", block.clone()),
         ("CLAUDE.md", format!("{block}\nSee also AGENTS.md.\n")),
@@ -1611,26 +1564,13 @@ the builder, so build what they ask *in the builder's project*:\n\n\
     ];
     for (name, text) in files {
         let p = dir.join(name);
-        // earlier versions ran `flutter analyze` after every single edit (slow) and told the agent to: update them
         let old = std::fs::read_to_string(&p).unwrap_or_default();
-        let stale = old.contains("flutter analyze --no-pub lib 2>&1 | tail -n 20") || old.contains("then `flutter analyze` after every change");
-        // our own files (not edited by the person) follow the current instructions and SDK
-        // (the earlier versions' texts say the product's earlier name; an agent's settings file names our MCP server)
-        let ours = old.contains("This Flutter app was generated by FlowCraft Studio") || old.contains("\"Bash(flutter:*)\"") || old.contains("\"--mcp-server\"");
-        // Migrate only the obsolete paragraphs in our earlier instruction files,
-        // retaining any project-specific instructions the person added.
-        let legacy = old.contains("This Flutter app is built in FlowCraft Studio") && old.contains("- Run the app with `flutter run`.");
-        let text = if legacy {
-            old.replace("- Run `flutter pub get` once. When you have finished your changes, run `flutter analyze` once and fix what it\n  reports. Don't ask for permission: editing files and running flutter/dart commands in this folder is allowed.",
-                "- For builder-only edits, validate with --check-project above; skip Flutter installs and builds. Only run flutter pub get and flutter analyze once if custom Dart code or dependencies changed. Apply a first useful builder change early, then refine it.")
-                .replace("- Run the app with `flutter run`.", "- Never start flutter run, a server, a watcher or another persistent command in an AI turn. Use Preview or Local Run in FullApp after generation. Finish after applying and checking the project.")
-        } else if let Some(updated) = replace_block(&old, &block) {
-            updated
-        } else if let Some(rest) = old.strip_prefix(&previous) {
-            format!("{block}{rest}")
-        } else { text };
-        let current = old.contains(AGENTS_START) || old.contains(OLD_AGENTS_LINES.0) || old.starts_with(&previous);
-        if !p.exists() || stale || legacy || ((ours || current) && old != text) {
+        // our own files (not edited by the person) follow the current instructions and SDK (an agent's settings file
+        // names our MCP server)
+        let ours = old.contains("\"Bash(flutter:*)\"") || old.contains("\"--mcp-server\"");
+        let text = replace_block(&old, &block).unwrap_or(text);
+        let current = old.contains(AGENTS_START);
+        if !p.exists() || ((ours || current) && old != text) {
             if let Some(parent) = p.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
@@ -1721,7 +1661,7 @@ pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str, ex
     let contract = if mode == "plan" {
         "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
     } else {
-        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of fullapp/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or fullapp/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
+        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of fullapp/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the fullapp MCP tools or fullapp/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = crate::skills::agent_context(project)?;
     let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
@@ -1764,7 +1704,6 @@ pub struct Prepared {
 /// the builder's project, not on the code, and may be asked to fix exactly those errors. Err: project.json can't
 /// be written.
 pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option<(&Path, &str)>) -> Result<Prepared, String> {
-    crate::brand::migrate_folder(dir);
     let first = !dir.join("pubspec.yaml").exists();
     let before = snapshot(dir);
     let export = crate::codegen::export_report(project, dir).map_err(|e| e.to_string()).map(|(files, kept)| {
@@ -2784,8 +2723,8 @@ mod tests {
             (Agent::Codex, r#"{"type":"item.started","item":{"id":"cmd-1","type":"command_execution","command":"printf secret-command","status":"in_progress"}}"#),
             (Agent::Codex, r#"{"type":"item.updated","item":{"id":"cmd-1","type":"command_execution","command":"printf secret-command","aggregated_output":"private-result","status":"in_progress"}}"#),
             (Agent::Codex, r#"{"type":"item.completed","item":{"id":"cmd-1","type":"command_execution","command":"printf secret-command","aggregated_output":"private-result","exit_code":0,"status":"completed"}}"#),
-            (Agent::Codex, r#"{"type":"item.started","item":{"id":"mcp-1","type":"mcp_tool_call","server":"flutterflow_ai","tool":"get_project","arguments":{}}}"#),
-            (Agent::Codex, r#"{"type":"item.completed","item":{"id":"mcp-1","type":"mcp_tool_call","server":"flutterflow_ai","tool":"get_project","arguments":{},"result":{"content":[{"type":"text","text":"private-project"}]},"status":"completed"}}"#),
+            (Agent::Codex, r#"{"type":"item.started","item":{"id":"mcp-1","type":"mcp_tool_call","server":"fullapp","tool":"get_project","arguments":{}}}"#),
+            (Agent::Codex, r#"{"type":"item.completed","item":{"id":"mcp-1","type":"mcp_tool_call","server":"fullapp","tool":"get_project","arguments":{},"result":{"content":[{"type":"text","text":"private-project"}]},"status":"completed"}}"#),
             (Agent::Claude, r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"claude-1","name":"Bash","input":{"command":"false"}}]}}"#),
             (Agent::Claude, r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"claude-1","content":"private-error","is_error":true}]}}"#),
             (Agent::Gemini, r#"{"type":"tool_use","tool_id":"gemini-1","tool_name":"run_shell_command","parameters":{"command":"pwd"}}"#),
@@ -2982,10 +2921,7 @@ mod tests {
         assert_eq!(to_claude("write_file(src/)").as_deref(), Some("Edit(src/**)"));
         assert_eq!(to_claude("read_url(google.com)").as_deref(), Some("WebFetch(domain:google.com)"));
         assert_eq!(to_claude("mcp(fullapp/*)").as_deref(), Some("mcp__fullapp"));
-        // a rule saved with the server's earlier name allows today's server (alias until the next version)
-        assert_eq!(to_claude("mcp(flutterflow_ai/*)").as_deref(), Some("mcp__fullapp"));
-        assert_eq!(to_claude("mcp(flutterflow_ai/add_page)").as_deref(), Some("mcp__fullapp__add_page"));
-        assert_eq!(to_claude("mcp(flutterflow_aix/*)").as_deref(), Some("mcp__flutterflow_aix"));
+        assert_eq!(to_claude("mcp(fullapp/add_page)").as_deref(), Some("mcp__fullapp__add_page"));
         assert_eq!(to_gemini("command(flutterflow)").as_deref(), Some("run_shell_command(flutterflow)"));
         let mut proj = crate::model::Project::blank("Demo");
         proj.settings.insert("ai.rules.allow".into(), "command(git)\ncommand(npm)\ncommand(flutter)".into());
@@ -3008,11 +2944,10 @@ mod tests {
         assert!(asks_permission("Could you approve running flutter pub get?"));
         // tool names as the agents report them (Claude, Gemini) all read back to the project operation
         assert_eq!(flutterflow_tool("mcp__fullapp__add_page").as_deref(), Some("add_page"));
-        assert_eq!(flutterflow_tool("mcp__flutterflow_ai__add_page").as_deref(), Some("add_page"));
-        assert_eq!(flutterflow_tool("flutterflow_ai__insert_widget").as_deref(), Some("insert_widget"));
-        assert_eq!(flutterflow_tool("mcp_flutterflow_ai_get_project").as_deref(), Some("get_project"));
-        assert!(flutterflow_tool("Bash").is_none() && flutterflow_tool("flutterflow_aix").is_none());
-        let l = parse(Agent::Claude, r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__flutterflow_ai__add_page","input":{"name":"Booking"}}]}}"#);
+        assert_eq!(flutterflow_tool("fullapp__insert_widget").as_deref(), Some("insert_widget"));
+        assert_eq!(flutterflow_tool("mcp_fullapp_get_project").as_deref(), Some("get_project"));
+        assert!(flutterflow_tool("Bash").is_none() && flutterflow_tool("fullappx").is_none() && flutterflow_tool("mcp__flutterflow_ai__add_page").is_none());
+        let l = parse(Agent::Claude, r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__fullapp__add_page","input":{"name":"Booking"}}]}}"#);
         assert_eq!(l[0].text, "✦ add_page Booking");
     }
 
@@ -3062,33 +2997,14 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// The files of an agent's folder written under the product's earlier name: AGENTS.md has its part found again
-    /// by its earlier lines and rewritten (the person's notes kept), Gemini's settings name the server of today.
-    #[test]
-    fn agent_files_of_the_earlier_name_are_rewritten() {
-        let dir = std::env::temp_dir().join(format!("fullapp-earlier-agent-files-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join(".gemini")).unwrap();
-        std::fs::write(dir.join("AGENTS.md"), format!("Notes before.\n{}\nold text: flowcraft/dsl\n{}\nKeep French labels.\n", OLD_AGENTS_LINES.0, OLD_AGENTS_LINES.1)).unwrap();
-        std::fs::write(dir.join(".gemini/settings.json"), r#"{"mcpServers":{"flutterflow_ai":{"command":"/x/flowcraft-studio","args":["--mcp-server","/d"],"trust":true}}}"#).unwrap();
-        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
-        let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
-        assert!(agents.starts_with(&format!("Notes before.\n{AGENTS_START}\n")) && agents.ends_with(&format!("{AGENTS_END}\nKeep French labels.\n")), "{agents}");
-        assert!(!agents.to_lowercase().contains("flowcraft") && agents.contains("fullapp/dsl"), "{agents}");
-        let gemini = std::fs::read_to_string(dir.join(".gemini/settings.json")).unwrap();
-        assert!(gemini.contains("\"fullapp\"") && !gemini.contains("flutterflow_ai") && !gemini.contains("flowcraft"), "{gemini}");
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    /// AGENTS.md / CLAUDE.md written before pages were Dart files get the new instructions, the person's notes kept;
+    /// AGENTS.md / CLAUDE.md with an older FullApp part get the new instructions, the person's notes kept;
     /// FullApp's part, found again by its lines, follows FullApp and nothing else changes.
     #[test]
     fn instructions_follow_fullapp_and_keep_the_persons_notes() {
         let dir = std::env::temp_dir().join(format!("fullapp-instructions-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = std::env::current_exe().unwrap().display().to_string();
-        let previous = agents_before_dart("Demo", &exe, "", &crate::widgets::described_kinds());
+        let previous = format!("{AGENTS_START}\nold instructions\n{AGENTS_END}\n");
         std::fs::write(dir.join("AGENTS.md"), format!("{previous}\nKeep French labels.\n")).unwrap();
         std::fs::write(dir.join("CLAUDE.md"), format!("{previous}\nSee also AGENTS.md.\n")).unwrap();
         let written = write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
@@ -3096,7 +3012,7 @@ mod tests {
         let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         assert!(agents.starts_with(AGENTS_START) && agents.ends_with(&format!("{AGENTS_END}\n\nKeep French labels.\n")), "{agents}");
         assert!(agents.contains("**Pages and components are Dart files** in `fullapp/dsl/`") && agents.contains("--check-dart fullapp/dsl") && agents.contains("--apply-dart fullapp/dsl") && agents.contains("get_page_dart"));
-        assert!(!agents.contains("**Use the `flutterflow_ai` MCP tools**"));
+        assert!(!agents.contains("old instructions"));
         let block = &agents[..agents.find("\nKeep French labels.").unwrap()];
         for name in ["CLAUDE.md", "GEMINI.md"] {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
@@ -3127,17 +3043,6 @@ mod tests {
         assert!(first.len() <= 5);
         let settings = std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap();
         assert!(settings == "kept" || serde_json::from_str::<serde_json::Value>(&settings).is_ok());
-        // the old slow hook is replaced by the allow list
-        std::fs::write(dir.join(".claude/settings.json"), "flutter analyze --no-pub lib 2>&1 | tail -n 20").unwrap();
-        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
-        assert!(std::fs::read_to_string(dir.join(".claude/settings.json")).unwrap().contains("Bash(flutter:*)"));
-        let legacy = "# Demo\nThis Flutter app is built in FlowCraft Studio\n- Run the app with `flutter run`.\nProject-specific requirement: keep French labels.\n";
-        std::fs::write(dir.join("AGENTS.md"), legacy).unwrap();
-        write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo");
-        let migrated = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
-        assert!(migrated.contains("keep French labels"));
-        assert!(!migrated.contains("- Run the app with `flutter run`."));
-        assert!(write_agent_files(&dir, &crate::codegen::Names::STANDARD, "Demo").is_empty());
     }
 }
 

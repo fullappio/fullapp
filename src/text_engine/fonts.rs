@@ -23,7 +23,7 @@
 //! Characters missing from those fonts go to the platform's fallback (CoreText on macOS and iOS), like the app; see
 //! [`super::skia::EngineConfig::fallback`].
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
@@ -228,8 +228,7 @@ impl Default for FontStore {
 impl FontStore {
     /// `~/Library/Caches/fullapp/google_fonts` (next to ff_import's `flutterflow-assets`).
     pub fn default_cache_dir() -> PathBuf {
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-        Path::new(&home).join("Library/Caches/fullapp/google_fonts")
+        crate::brand::cache_dir().join("google_fonts")
     }
 
     fn cache_path(&self, file: &GoogleFile) -> PathBuf {

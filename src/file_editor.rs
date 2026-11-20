@@ -186,15 +186,11 @@ fn apply_sections(path: &str, mut source: String, settings: &FileSettings) -> St
     source
 }
 
-/// The name of apply_sections' marker lines, then the one an earlier version wrote (the product's earlier name):
-/// a file exported by it gets its blocks replaced, not doubled.
-const MARKERS: [&str; 2] = ["FULLAPP", "FLOWCRAFT"];
-
 /// Removes the blocks apply_sections wrote, so a re-export of an existing file stays idempotent.
 fn strip_sections(path: &str, mut source: String) -> String {
-    for (section, marker) in sections(path).iter().flat_map(|s| MARKERS.map(|m| (s, m))) {
-        let start = comment(path, &format!("{marker} FILE SETTINGS {}", section.kind));
-        let end = comment(path, &format!("END {marker} FILE SETTINGS {}", section.kind));
+    for section in sections(path) {
+        let start = comment(path, &format!("FULLAPP FILE SETTINGS {}", section.kind));
+        let end = comment(path, &format!("END FULLAPP FILE SETTINGS {}", section.kind));
         while let Some(a) = source.find(&start) {
             let Some(b) = source[a..].find(&end) else { break };
             let mut stop = a + b + end.len();
@@ -838,9 +834,9 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
         // Remove only this editor's own prior blocks, never user content.
         let settings=with_google_maps(project,path,resolve_variables(project,&settings));
         source=strip_sections(path,source);
-        for (block,marker) in ["root","application"].into_iter().flat_map(|b|MARKERS.map(|m|(b,m))) {
-            let start=format!("<!-- {marker} FILE SETTINGS {block} -->");
-            let end=format!("<!-- END {marker} FILE SETTINGS {block} -->");
+        for block in ["root","application"] {
+            let start=format!("<!-- FULLAPP FILE SETTINGS {block} -->");
+            let end=format!("<!-- END FULLAPP FILE SETTINGS {block} -->");
             if let Some(a)=source.find(&start) { if let Some(b)=source[a..].find(&end) {source.replace_range(a..a+b+end.len(),"");} }
         }
         // General permission settings may have regenerated the same key.
@@ -900,7 +896,6 @@ pub fn validate_export(files: &[CodeFile]) -> std::io::Result<()> {
     if errors.is_empty(){Ok(())}else{Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,errors.join("\n")))}
 }
 pub fn remember_platforms(dir:&std::path::Path,kept:&[String]) -> std::io::Result<()> {
-    crate::brand::migrate_folder(dir);
     let path=dir.join(".fullapp/generated.json");
     let mut record:BTreeMap<String,String>=std::fs::read_to_string(&path).ok().and_then(|s|serde_json::from_str(&s).ok()).unwrap_or_default();
     for (_,_,relative) in FILES.iter().filter(|f|f.2!=MAIN) {

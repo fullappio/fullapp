@@ -428,8 +428,6 @@ use serde_json::{json, Map, Value};
 
 /// The archive's format, in app-details.yaml: an archive this build wrote reads back whole (`project_yaml_read`).
 pub const FORMAT_KEY: &str = "fullappFormat";
-/// The same key in an archive written under the product's earlier name (read only).
-pub const OLD_FORMAT_KEY: &str = "flowcraftFormat";
 
 /// "TextField" → "textField".
 pub(crate) fn lower_first(s: &str) -> String {
@@ -877,19 +875,6 @@ pub fn zip(files: &[(String, String)]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// An archive written under the product's earlier name (`flowcraftFormat` in app-details.yaml) is still this
-    /// build's archive, read back to the same project.
-    #[test]
-    fn an_archive_of_the_earlier_name_is_read_back() {
-        let project = crate::model::project_from_template("Travel App", "My App");
-        let today: std::collections::BTreeMap<String, String> = files(&project).into_iter().collect();
-        let earlier: std::collections::BTreeMap<String, String> = today.iter()
-            .map(|(p, t)| (p.clone(), if p == "app-details.yaml" { t.replace(FORMAT_KEY, OLD_FORMAT_KEY) } else { t.clone() })).collect();
-        assert!(earlier["app-details.yaml"].contains(OLD_FORMAT_KEY) && !earlier["app-details.yaml"].contains(FORMAT_KEY));
-        assert!(crate::project_yaml_read::is_fullapp(&earlier));
-        assert_eq!(crate::project_yaml_read::read(&earlier).unwrap(), crate::project_yaml_read::read(&today).unwrap());
-    }
 
     #[test]
     fn the_archive_follows_the_original_layout() {

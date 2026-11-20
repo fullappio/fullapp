@@ -2,8 +2,8 @@
 //! with a coding agent that edits this FlutterFlow Studio project through the FlutterFlow MCP tools." (0x3f75360),
 //! "Runs locally on your computer and uses FlutterFlow MCP to interact with your project." (0x3e8f350). The original
 //! names its server `flutterflow_ai` (0x427ef60) and pre-approves it for the workspace with `mcp(flutterflow_ai/*)`
-//! (0x3d3ff20, 0x4118ec0); here it is `fullapp` and `mcp(fullapp/*)`, and the earlier name `flutterflow_ai` is still
-//! understood ([`OLD_SERVER`]). Tool names follow the original's project operations (add_page 0x4112b70, insert_widget 0x3de1480,
+//! (0x3d3ff20, 0x4118ec0); here it is `fullapp` and `mcp(fullapp/*)`. Tool names follow the original's
+//! project operations (add_page 0x4112b70, insert_widget 0x3de1480,
 //! replace_widget 0x423b8b0, delete_widget 0x40553d0, move_widget 0x3e9da20, delete_page 0x3ee6730,
 //! update_app_state 0x3c56b00, create_data_type 0x3ea0640).
 //!
@@ -17,11 +17,6 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
 pub const SERVER: &str = "fullapp";
-
-/// The server's earlier name, kept as an alias until the next version (PLAN_CODE_PROPRE.md, phase 6): a permission
-/// rule `mcp(flutterflow_ai/*)` saved in a project allows `fullapp`'s tools, and a tool call named after it
-/// (`mcp__flutterflow_ai__add_page`) is read as `fullapp`'s.
-pub const OLD_SERVER: &str = "flutterflow_ai";
 
 /// The tools the JSON page editing of before the Dart files had (phase 6, PLAN_MIGRATION.md): kept, but said
 /// deprecated so that agents take the Dart tools. They stay because they are the original FlutterFlow MCP's project
@@ -321,7 +316,6 @@ fn call_guarded(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
 
 /// Serve MCP over stdin/stdout until the agent closes it.
 pub fn serve(dir: &Path) {
-    crate::brand::migrate_folder(dir);
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     for l in stdin.lock().lines().map_while(Result::ok) {
