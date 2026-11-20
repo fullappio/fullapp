@@ -39,7 +39,7 @@ impl Studio {
                 egui::Frame::NONE
                     .fill(p.panel)
                     .stroke(Stroke::new(1., p.border))
-                    .corner_radius(8)
+                    .corner_radius(fullapp_kit::ui::FIELD_RADIUS)
                     .shadow(egui::epaint::Shadow {
                         offset: [0, 8],
                         blur: 32,
@@ -48,60 +48,26 @@ impl Studio {
                     })
                     .show(ui, |ui| {
                         ui.set_width(anchor.width() - 2.);
-                        let (search_rect, _) = ui.allocate_exact_size(
-                            Vec2::new(ui.available_width(), 57.),
-                            Sense::hover(),
-                        );
-                        let icon = Rect::from_center_size(
-                            search_rect.left_center() + Vec2::new(20., 0.),
-                            Vec2::splat(16.),
-                        );
-                        ui.painter().circle_stroke(
-                            icon.center() - Vec2::splat(2.),
-                            5.,
-                            Stroke::new(1.4, p.muted),
-                        );
-                        ui.painter().line_segment(
-                            [
-                                icon.center() + Vec2::splat(2.),
-                                icon.right_bottom() - Vec2::splat(1.),
-                            ],
-                            Stroke::new(1.4, p.muted),
-                        );
-                        let input = Rect::from_min_max(
-                            search_rect.min + Vec2::new(36., 10.),
-                            search_rect.max - Vec2::new(12., 11.),
-                        );
-                        ui.painter().rect(
-                            input,
-                            8.,
-                            p.panel,
-                            Stroke::new(1., p.border),
-                            egui::StrokeKind::Inside,
-                        );
-                        let search_response = ui.put(
-                            input,
-                            egui::TextEdit::singleline(&mut self.font_search)
-                                .hint_text("Search fonts...")
-                                .font(theme::sans(14.))
-                                .margin(Vec2::new(12., 10.))
-                                .frame(false),
-                        );
+                        // Build's search field.
+                        let search_response = egui::Frame::NONE
+                            .inner_margin(8)
+                            .show(ui, |ui| {
+                                fullapp_kit::ui::search_box(
+                                    ui,
+                                    &mut self.font_search,
+                                    "Search fonts...",
+                                )
+                                .inner
+                            })
+                            .inner;
                         if self.picker_focus {
                             search_response.request_focus();
                             self.picker_focus = false;
                         }
-                        if search_response.has_focus() {
-                            ui.painter().rect_stroke(
-                                input.expand(1.),
-                                9.,
-                                Stroke::new(2., p.accent.gamma_multiply(0.2)),
-                                egui::StrokeKind::Outside,
-                            );
-                        }
-                        ui.advance_cursor_after_rect(search_rect);
-                        ui.painter().line_segment(
-                            [search_rect.left_bottom(), search_rect.right_bottom()],
+                        let rule = ui.cursor().top();
+                        ui.painter().hline(
+                            ui.max_rect().x_range(),
+                            rule,
                             Stroke::new(1., p.border),
                         );
                         let (categories_rect, _) = ui.allocate_exact_size(
@@ -126,15 +92,22 @@ impl Studio {
                             let active = category == key;
                             ui.painter().rect(
                                 r,
-                                6.,
+                                fullapp_kit::chrome::CONTROL_RADIUS,
                                 if active {
                                     p.accent
                                 } else if response.hovered() {
                                     p.field
                                 } else {
-                                    p.panel
+                                    Color32::TRANSPARENT
                                 },
-                                Stroke::new(1., if active { p.accent } else { p.border }),
+                                Stroke::new(
+                                    1.,
+                                    if active {
+                                        p.accent
+                                    } else {
+                                        fullapp_kit::ui::tone(ui, fullapp_kit::ui::FIELD_EDGE)
+                                    },
+                                ),
                                 egui::StrokeKind::Inside,
                             );
                             theme::text(
@@ -142,9 +115,17 @@ impl Studio {
                                 r.center(),
                                 Align2::CENTER_CENTER,
                                 label,
-                                12.,
+                                fullapp_kit::ui::LABEL_SIZE,
                                 if active { Color32::WHITE } else { p.muted },
                             );
+                            response.widget_info(|| {
+                                egui::WidgetInfo::selected(
+                                    egui::WidgetType::SelectableLabel,
+                                    true,
+                                    active,
+                                    label,
+                                )
+                            });
                             if response.clicked() {
                                 category = key.into();
                                 if key == "all" && !self.font_catalog_requested {
@@ -215,7 +196,7 @@ impl Studio {
                                     if active || res.hovered() {
                                         ui.painter().rect_filled(
                                             r,
-                                            0.,
+                                            fullapp_kit::chrome::CONTROL_RADIUS,
                                             if active {
                                                 p.accent.gamma_multiply(0.2)
                                             } else {
@@ -272,7 +253,7 @@ impl Studio {
                                             r.left_center() + Vec2::new(12., 0.),
                                             Align2::LEFT_CENTER,
                                             name,
-                                            14.,
+                                            fullapp_kit::ui::BODY_SIZE,
                                             p.text,
                                         );
                                     }
@@ -281,7 +262,7 @@ impl Studio {
                                         r.right_center() - Vec2::new(12., 0.),
                                         Align2::RIGHT_CENTER,
                                         if system { "SYSTEM" } else { "GOOGLE" },
-                                        11.,
+                                        fullapp_kit::ui::SMALL_SIZE,
                                         p.muted,
                                     );
                                     if res.clicked() {

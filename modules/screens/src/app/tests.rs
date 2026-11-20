@@ -269,3 +269,91 @@ fn received_captures_persist_as_distinct_localized_screens_when_not_drawn() {
         );
     }
 }
+
+/// Every text shape inside `shape`, with where it is drawn.
+fn texts(shape: &egui::Shape, out: &mut Vec<(std::sync::Arc<egui::Galley>, egui::Pos2)>) {
+    match shape {
+        egui::Shape::Text(text) => out.push((text.galley.clone(), text.pos)),
+        egui::Shape::Vec(shapes) => {
+            for shape in shapes {
+                texts(shape, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn panel_text_is_inter_at_the_kit_sizes() {
+    use fullapp_kit::ui as kit;
+    let (ctx, mut app) = studio();
+    let mut fonts = egui::FontDefinitions::default();
+    crate::register_fonts(&mut fonts);
+    let inter = ["ui", "ui-bold", "storyboard", "storyboard-bold"];
+    let icons = ["lucide-light", "material"];
+    let sizes = [
+        kit::BODY_SIZE,
+        kit::LABEL_SIZE,
+        kit::SECTION_SIZE,
+        kit::HEADING_SIZE,
+        kit::SMALL_SIZE,
+    ];
+    app.document.project.add_blank();
+    let s = app.document.project.current_mut().unwrap();
+    s.elements.push(Element::default());
+    s.popouts.push(Popout::default());
+    let element = s.elements[0].id.clone();
+    let popout = s.popouts[0].id.clone();
+    app.reset_history();
+    app.selected_element = Some(element);
+    app.selected_popout = Some(popout);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1440., 920.));
+    let panels = [
+        egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(320., 920.)),
+        egui::Rect::from_min_max(egui::pos2(1100., 0.), egui::pos2(1440., 920.)),
+    ];
+    for light in [false, true] {
+        for tab in ["Background", "Device", "Text", "Elements", "Popouts"] {
+            app.document.tab = tab.into();
+            let mut output = None;
+            for _ in 0..2 {
+                let input = egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                };
+                output = Some(ctx.run(input, |ctx| app.ui(ctx, &mut Shell::new(light))));
+            }
+            let mut galleys = vec![];
+            for clipped in &output.unwrap().shapes {
+                texts(&clipped.shape, &mut galleys);
+            }
+            let mut words = vec![];
+            for (galley, pos) in galleys
+                .iter()
+                .filter(|(_, pos)| panels.iter().any(|panel| panel.contains(*pos)))
+            {
+                for section in &galley.job.sections {
+                    let font = &section.format.font_id;
+                    let first = fonts.families[&font.family][0].as_str();
+                    if icons.contains(&first) {
+                        continue;
+                    }
+                    let text = &galley.job.text[section.byte_range.clone()];
+                    assert!(
+                        inter.contains(&first),
+                        "{tab}: {text:?} at {pos:?} in {first}"
+                    );
+                    assert!(
+                        sizes.contains(&font.size),
+                        "{tab}: {text:?} at {pos:?} is {}",
+                        font.size
+                    );
+                    words.push(text.to_owned());
+                }
+            }
+            for expected in ["Screenshots", tab, "Add Screenshots", "Export All"] {
+                assert!(words.iter().any(|w| w == expected), "{tab}: {words:?}");
+            }
+        }
+    }
+}

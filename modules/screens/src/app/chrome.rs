@@ -1,15 +1,35 @@
 use super::{
     CanvasDrag, Command, Studio, inspector,
-    theme::{self, Palette},
+    theme::{self, Palette, glyph},
 };
 use crate::model::*;
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
-use fullapp_kit::{ModuleId, Request, Shell};
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, Vec2};
+use fullapp_kit::{ModuleId, Request, Shell, chrome as kit_chrome, ui as kit};
+
+/// The inspector's tabs: name, Lucide glyph.
+const TABS: [(&str, char); 5] = [
+    ("Background", glyph::PALETTE),
+    ("Device", glyph::SMARTPHONE),
+    ("Text", glyph::TYPE),
+    ("Elements", glyph::LAYOUT_GRID),
+    ("Popouts", glyph::ZOOM_IN),
+];
+/// Height of the left panel's actions under its list: a rule, two rows of buttons.
+const ACTIONS_HEIGHT: f32 = 98.;
 
 impl Studio {
     pub(super) fn tools(&mut self, ui: &mut Ui, shell: &mut Shell, commands: &mut Vec<Command>) {
-        let flag = theme::icon_button(ui, "", "Language", Vec2::splat(32.), true);
-        draw_flag(ui, flag.rect.shrink(6.), &self.project().current_language);
+        let (rect, flag) = ui.allocate_exact_size(Vec2::splat(28.), Sense::click());
+        if flag.hovered() {
+            ui.painter().rect_filled(
+                rect,
+                kit_chrome::CONTROL_RADIUS,
+                kit::tone(ui, kit_chrome::PANEL2),
+            );
+        }
+        draw_flag(ui, rect.shrink(6.), &self.project().current_language);
+        flag.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Language"));
+        let flag = flag.on_hover_text("Language");
         egui::Popup::menu(&flag)
             .style(theme::popup_style(ui))
             .show(|ui| {
@@ -47,36 +67,35 @@ impl Studio {
                     ui.close()
                 }
             });
-        if theme::icon_button(
+        let tool = |ui: &mut Ui, glyph: char, tip: &str| {
+            kit::icon_button(ui, glyph, theme::lucide(17.), tip).clicked()
+        };
+        if tool(
             ui,
-            "magical-titles-btn",
+            glyph::SPARKLES,
             "Magical Titles - AI-generated headlines",
-            Vec2::splat(32.),
-            true,
-        )
-        .clicked()
-        {
+        ) {
             self.ai_confirm = Some(true)
         }
-        if theme::icon_button(ui, "info", "About", Vec2::splat(32.), true).clicked() {
+        if tool(ui, glyph::INFO, "About") {
             self.about_open = true
         }
-        if theme::icon_button(ui, "settings-btn", "Settings", Vec2::splat(32.), true).clicked() {
+        if tool(ui, glyph::SETTINGS, "Settings") {
             shell.request(Request::Preferences(ModuleId::Screen));
         }
-        for (key, title, command) in [
+        for (glyph, title, command) in [
             (
-                "import-project-btn",
+                glyph::FOLDER_OPEN,
                 "Import AppScreen backup",
                 Command::ImportBackup,
             ),
             (
-                "export-project-btn",
+                glyph::DOWNLOAD,
                 "Export AppScreen backup",
                 Command::ExportBackup,
             ),
         ] {
-            if theme::icon_button(ui, key, title, Vec2::splat(32.), true).clicked() {
+            if tool(ui, glyph, title) {
                 commands.push(command);
             }
         }
@@ -90,447 +109,308 @@ impl Studio {
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(p.canvas))
             .show_inside(ui, |ui| {
-                let area = fullapp_kit::chrome::side_card(ui, self.light);
+                let area = kit::card(ui);
                 ui.set_clip_rect(ui.clip_rect().intersect(area));
-                let content = Rect::from_min_max(
-                    area.min + Vec2::splat(12.),
-                    Pos2::new(area.right() - 12., area.bottom() - 196.),
-                );
-                let mut top = ui.new_child(
-                    UiBuilder::new()
-                        .id_salt("project-controls")
-                        .max_rect(content),
-                );
+                // Build's left cards keep 10 inside their edge.
+                let inner = area.shrink(10.);
+                let actions_top = area.bottom() - ACTIONS_HEIGHT;
+                let mut top = ui.new_child(UiBuilder::new().id_salt("project-controls").max_rect(
+                    Rect::from_min_max(inner.min, Pos2::new(inner.right(), actions_top - 6.)),
+                ));
                 top.set_clip_rect(area);
-                let (heading, _) =
-                    top.allocate_exact_size(Vec2::new(content.width(), 16.), Sense::hover());
-                theme::bold(
-                    &top,
-                    heading.min,
-                    Align2::LEFT_TOP,
-                    "Screenshots",
-                    14.,
-                    p.text,
-                );
-                top.add_space(10.);
+                kit::heading(&mut top, "Screenshots");
+                top.add_space(2.);
                 egui::ScrollArea::vertical()
                     .id_salt("screenshot-list")
-                    .max_height((content.bottom() - top.cursor().top()).max(0.))
+                    .auto_shrink([false, false])
                     .show(&mut top, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.;
                         if self.transfer_target.is_some() {
-                            let p = Palette::get(ui);
                             egui::Frame::NONE
                                 .fill(p.accent.gamma_multiply(0.2))
                                 .stroke(Stroke::new(1., p.accent))
-                                .corner_radius(8)
+                                .corner_radius(kit::FIELD_RADIUS)
                                 .inner_margin(8)
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
+                                    ui.spacing_mut().item_spacing.y = 6.;
                                     ui.label(
                                         egui::RichText::new(
                                             "Select a screenshot to copy style from",
                                         )
-                                        .size(12.)
-                                        .color(p.accent),
+                                        .size(kit::LABEL_SIZE)
+                                        .color(kit::tone(ui, kit_chrome::ACCENT_HI)),
                                     );
-                                    if ui.small_button("Cancel").clicked() {
+                                    if ui.button("Cancel").clicked() {
                                         self.transfer_target = None;
                                     }
                                 });
-                            ui.add_space(8.);
+                            ui.add_space(6.);
                         }
                         let project = &self.document.project;
                         for (i, s) in project.screenshots.iter().enumerate() {
                             ui.push_id(&s.id, |ui| {
                                 let selected = i == project.selected_index;
-                                let frame = egui::Frame::NONE
-                                    .fill(if selected {
-                                        fullapp_kit::chrome::color(
-                                            fullapp_kit::chrome::ROW_SELECTED,
-                                            self.light,
-                                        )
-                                    } else {
-                                        p.panel
-                                    })
-                                    .stroke(Stroke::new(
-                                        1.,
-                                        if selected { p.accent } else { p.border },
-                                    ))
-                                    .corner_radius(fullapp_kit::chrome::CONTROL_RADIUS)
-                                    .inner_margin(egui::Margin::symmetric(8, 6));
-                                let (row, drop) = ui.dnd_drop_zone::<usize, _>(frame, |ui| {
-                                    let (rect, response) = ui.allocate_exact_size(
-                                        Vec2::new((content.width() - 20.).max(0.), 42.),
-                                        Sense::click_and_drag(),
-                                    );
-                                    if response.clicked() {
-                                        if let Some(target) = self.transfer_target {
-                                            if i != target {
-                                                commands.push(Command::TransferStyle(i, target));
-                                            }
-                                        } else {
-                                            commands.push(Command::Select(i));
-                                        }
-                                    }
-                                    if response.drag_started() && self.transfer_target.is_none() {
-                                        response.dnd_set_drag_payload(i)
-                                    }
-                                    let handle = Rect::from_center_size(
-                                        rect.left_center() + Vec2::new(6., 0.),
-                                        Vec2::new(12., 16.),
-                                    );
-                                    for x in [handle.left() + 3., handle.right() - 3.] {
-                                        for y in [
-                                            handle.center().y - 4.,
-                                            handle.center().y,
-                                            handle.center().y + 4.,
-                                        ] {
-                                            ui.painter().circle_filled(
-                                                Pos2::new(x, y),
-                                                1.,
-                                                p.muted.gamma_multiply(0.5),
-                                            );
-                                        }
-                                    }
-                                    let thumb = Rect::from_min_size(
-                                        rect.min + Vec2::new(24., 0.),
-                                        Vec2::new(24., 42.),
-                                    );
-                                    if let Some(t) = self.textures.get(&format!("thumb:{}", s.id)) {
-                                        ui.painter().image(
-                                            t.id(),
-                                            thumb,
-                                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
-                                            Color32::WHITE,
-                                        );
-                                    } else {
-                                        ui.painter().rect(
-                                            thumb,
-                                            3.,
-                                            p.canvas,
-                                            Stroke::new(1., p.border),
-                                            StrokeKind::Inside,
-                                        );
-                                        theme::icon(
+                                let (row, response) = ui.allocate_exact_size(
+                                    Vec2::new(ui.available_width(), 54.),
+                                    Sense::click_and_drag(),
+                                );
+                                let dropping = response.dnd_hover_payload::<usize>().is_some();
+                                if selected || dropping || response.hovered() {
+                                    ui.painter().rect_filled(
+                                        row,
+                                        kit_chrome::CONTROL_RADIUS,
+                                        kit::tone(
                                             ui,
-                                            "add-blank-btn",
-                                            Rect::from_center_size(
-                                                thumb.center(),
-                                                Vec2::splat(12.),
-                                            ),
-                                            p.muted,
-                                        )
-                                    }
-                                    let text = Rect::from_min_max(
-                                        rect.min + Vec2::new(56., 0.),
-                                        rect.max - Vec2::new(28., 0.),
+                                            if selected {
+                                                kit_chrome::ROW_SELECTED
+                                            } else {
+                                                kit_chrome::PANEL2
+                                            },
+                                        ),
                                     );
-                                    let clip = ui.painter().with_clip_rect(text);
-                                    clip.text(
-                                        text.min + Vec2::new(0., 5.),
-                                        Align2::LEFT_TOP,
-                                        &s.name,
-                                        theme::sans(13.),
-                                        p.text,
+                                }
+                                if dropping {
+                                    ui.painter().rect_stroke(
+                                        row,
+                                        kit_chrome::CONTROL_RADIUS,
+                                        Stroke::new(1., p.accent),
+                                        egui::StrokeKind::Inside,
                                     );
-                                    theme::text(
-                                        ui,
-                                        text.min + Vec2::new(0., 24.),
-                                        Align2::LEFT_TOP,
-                                        &s.device_type,
-                                        11.,
-                                        p.muted,
-                                    );
-                                    if project.project_languages.len() > 1 {
-                                        let mut x = text.min.x
-                                            + ui.painter()
-                                                .layout_no_wrap(
-                                                    s.device_type.clone(),
-                                                    theme::sans(11.),
-                                                    p.muted,
-                                                )
-                                                .size()
-                                                .x
-                                            + 6.;
-                                        for lang in s.localized_images.keys() {
-                                            draw_flag(
-                                                ui,
-                                                Rect::from_center_size(
-                                                    Pos2::new(x + 8., text.min.y + 30.),
-                                                    Vec2::new(16., 12.),
-                                                ),
-                                                lang,
-                                            );
-                                            x += 18.;
+                                }
+                                if response.clicked() {
+                                    if let Some(target) = self.transfer_target {
+                                        if i != target {
+                                            commands.push(Command::TransferStyle(i, target));
                                         }
-                                        if project
-                                            .project_languages
-                                            .iter()
-                                            .all(|l| s.localized_images.contains_key(l))
-                                        {
-                                            theme::text(
-                                                ui,
-                                                Pos2::new(x, text.min.y + 30.),
-                                                Align2::LEFT_CENTER,
-                                                "✓",
-                                                12.,
-                                                Color32::from_rgb(48, 209, 88),
-                                            );
-                                        }
+                                    } else {
+                                        commands.push(Command::Select(i));
                                     }
-                                    let menu_rect = Rect::from_center_size(
-                                        rect.right_center() - Vec2::new(10., 0.),
-                                        Vec2::splat(24.),
-                                    );
-                                    let menu = ui.interact(
-                                        menu_rect,
-                                        response.id.with("menu"),
-                                        Sense::click(),
-                                    );
-                                    for y in [-4., 0., 4.] {
-                                        ui.painter().circle_filled(
-                                            menu_rect.center() + Vec2::new(0., y),
-                                            1.2,
-                                            p.muted,
-                                        );
-                                    }
-                                    egui::Popup::menu(&menu).style(theme::popup_style(ui)).show(
-                                        |ui| {
-                                            for (action, label, key) in [
-                                                (
-                                                    0,
-                                                    "Manage Translations...",
-                                                    "menu-screenshot-translations",
-                                                ),
-                                                (
-                                                    1,
-                                                    "Replace Screenshot...",
-                                                    "menu-screenshot-replace",
-                                                ),
-                                                (
-                                                    2,
-                                                    "Copy style from...",
-                                                    "menu-screenshot-transfer",
-                                                ),
-                                                (
-                                                    3,
-                                                    "Apply style to all...",
-                                                    "menu-screenshot-apply-all",
-                                                ),
-                                                (4, "Duplicate", "menu-screenshot-duplicate"),
-                                                (5, "Remove", "menu-screenshot-delete"),
-                                            ] {
-                                                if theme::menu_item(ui, label, key).clicked() {
-                                                    match action {
-                                                        0 => {
-                                                            commands.push(Command::Select(i));
-                                                            self.translations_open = true;
-                                                        }
-                                                        1 => {
-                                                            commands.push(Command::Select(i));
-                                                            commands.push(Command::Replace(
-                                                                project.current_language.clone(),
-                                                            ));
-                                                        }
-                                                        2 => self.transfer_target = Some(i),
-                                                        3 => {
-                                                            commands.push(Command::Select(i));
-                                                            self.apply_style_open = true;
-                                                        }
-                                                        4 => commands
-                                                            .push(Command::DuplicateScreenshot(i)),
-                                                        _ => commands
-                                                            .push(Command::DeleteScreenshot(i)),
-                                                    }
-                                                    ui.close();
-                                                }
-                                            }
-                                        },
-                                    );
-                                });
-                                if let Some(from) = drop
+                                }
+                                if response.drag_started() && self.transfer_target.is_none() {
+                                    response.dnd_set_drag_payload(i)
+                                }
+                                if let Some(from) = response.dnd_release_payload::<usize>()
                                     && *from != i
                                 {
                                     commands.push(Command::MoveScreenshot(*from, i))
                                 }
-                                let _ = row;
-                                ui.add_space(4.);
+                                let rect = row.shrink2(Vec2::new(8., 6.));
+                                ui.painter().text(
+                                    rect.left_center() + Vec2::new(6., 0.),
+                                    Align2::CENTER_CENTER,
+                                    glyph::GRIP_VERTICAL.to_string(),
+                                    theme::lucide(14.),
+                                    p.muted.gamma_multiply(0.6),
+                                );
+                                let thumb = Rect::from_min_size(
+                                    rect.min + Vec2::new(22., 0.),
+                                    Vec2::new(24., 42.),
+                                );
+                                if let Some(t) = self.textures.get(&format!("thumb:{}", s.id)) {
+                                    ui.painter().image(
+                                        t.id(),
+                                        thumb,
+                                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+                                        Color32::WHITE,
+                                    );
+                                } else {
+                                    ui.painter().rect(
+                                        thumb,
+                                        3.,
+                                        p.canvas,
+                                        Stroke::new(1., p.border),
+                                        egui::StrokeKind::Inside,
+                                    );
+                                    ui.painter().text(
+                                        thumb.center(),
+                                        Align2::CENTER_CENTER,
+                                        glyph::SQUARE_PLUS.to_string(),
+                                        theme::lucide(12.),
+                                        p.muted,
+                                    );
+                                }
+                                let text = Rect::from_min_max(
+                                    rect.min + Vec2::new(56., 0.),
+                                    rect.max - Vec2::new(28., 0.),
+                                );
+                                let clip = ui.painter().with_clip_rect(text);
+                                clip.text(
+                                    text.min + Vec2::new(0., 5.),
+                                    Align2::LEFT_TOP,
+                                    &s.name,
+                                    theme::sans(kit::BODY_SIZE),
+                                    p.text,
+                                );
+                                clip.text(
+                                    text.min + Vec2::new(0., 24.),
+                                    Align2::LEFT_TOP,
+                                    &s.device_type,
+                                    theme::sans(kit::SMALL_SIZE),
+                                    p.muted,
+                                );
+                                if project.project_languages.len() > 1 {
+                                    let mut x = text.min.x
+                                        + ui.painter()
+                                            .layout_no_wrap(
+                                                s.device_type.clone(),
+                                                theme::sans(kit::SMALL_SIZE),
+                                                p.muted,
+                                            )
+                                            .size()
+                                            .x
+                                        + 6.;
+                                    for lang in s.localized_images.keys() {
+                                        draw_flag(
+                                            ui,
+                                            Rect::from_center_size(
+                                                Pos2::new(x + 8., text.min.y + 30.),
+                                                Vec2::new(16., 12.),
+                                            ),
+                                            lang,
+                                        );
+                                        x += 18.;
+                                    }
+                                    if project
+                                        .project_languages
+                                        .iter()
+                                        .all(|l| s.localized_images.contains_key(l))
+                                    {
+                                        theme::text(
+                                            ui,
+                                            Pos2::new(x, text.min.y + 30.),
+                                            Align2::LEFT_CENTER,
+                                            "✓",
+                                            kit::LABEL_SIZE,
+                                            Color32::from_rgb(48, 209, 88),
+                                        );
+                                    }
+                                }
+                                let menu_rect = Rect::from_center_size(
+                                    rect.right_center() - Vec2::new(10., 0.),
+                                    Vec2::splat(24.),
+                                );
+                                let menu = ui.interact(
+                                    menu_rect,
+                                    response.id.with("menu"),
+                                    Sense::click(),
+                                );
+                                if menu.hovered() {
+                                    ui.painter().rect_filled(
+                                        menu_rect,
+                                        kit_chrome::CONTROL_RADIUS,
+                                        kit::tone(ui, kit_chrome::HOVER),
+                                    );
+                                }
+                                ui.painter().text(
+                                    menu_rect.center(),
+                                    Align2::CENTER_CENTER,
+                                    glyph::ELLIPSIS_VERTICAL.to_string(),
+                                    theme::lucide(15.),
+                                    if menu.hovered() { p.text } else { p.muted },
+                                );
+                                menu.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::WidgetType::Button,
+                                        true,
+                                        "Screenshot options",
+                                    )
+                                });
+                                egui::Popup::menu(&menu)
+                                    .style(theme::popup_style(ui))
+                                    .show(|ui| {
+                                        for (action, label, key) in [
+                                            (
+                                                0,
+                                                "Manage Translations...",
+                                                "menu-screenshot-translations",
+                                            ),
+                                            (1, "Replace Screenshot...", "menu-screenshot-replace"),
+                                            (2, "Copy style from...", "menu-screenshot-transfer"),
+                                            (
+                                                3,
+                                                "Apply style to all...",
+                                                "menu-screenshot-apply-all",
+                                            ),
+                                            (4, "Duplicate", "menu-screenshot-duplicate"),
+                                            (5, "Remove", "menu-screenshot-delete"),
+                                        ] {
+                                            if theme::menu_item(ui, label, key).clicked() {
+                                                match action {
+                                                    0 => {
+                                                        commands.push(Command::Select(i));
+                                                        self.translations_open = true;
+                                                    }
+                                                    1 => {
+                                                        commands.push(Command::Select(i));
+                                                        commands.push(Command::Replace(
+                                                            project.current_language.clone(),
+                                                        ));
+                                                    }
+                                                    2 => self.transfer_target = Some(i),
+                                                    3 => {
+                                                        commands.push(Command::Select(i));
+                                                        self.apply_style_open = true;
+                                                    }
+                                                    4 => commands
+                                                        .push(Command::DuplicateScreenshot(i)),
+                                                    _ => {
+                                                        commands.push(Command::DeleteScreenshot(i))
+                                                    }
+                                                }
+                                                ui.close();
+                                            }
+                                        }
+                                    });
                             });
                         }
                     });
-                let add_y = area.bottom() - 196.;
-                ui.painter().line_segment(
-                    [
-                        Pos2::new(area.left(), add_y),
-                        Pos2::new(area.right(), add_y),
-                    ],
-                    Stroke::new(1., p.border),
-                );
-                let mut add = ui.new_child(
-                    UiBuilder::new()
-                        .id_salt("add-screens")
-                        .max_rect(Rect::from_min_size(
-                            Pos2::new(area.left() + 20., add_y + 13.),
-                            Vec2::new(280., 46.),
-                        ))
-                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                );
-                add.spacing_mut().item_spacing.x = 8.;
-                if theme::button(
-                    &mut add,
-                    "Add Screenshots",
-                    Some("add-screenshots-btn"),
-                    Vec2::new(136., 46.),
-                    false,
-                    true,
-                )
-                .clicked()
-                {
-                    commands.push(Command::Import)
-                }
-                if theme::button(
-                    &mut add,
-                    "Blank Screen",
-                    Some("add-blank-btn"),
-                    Vec2::new(136., 46.),
-                    false,
-                    true,
-                )
-                .clicked()
-                {
-                    commands.push(Command::Blank)
-                }
-                let footer_y = area.bottom() - 125.;
-                ui.painter().line_segment(
-                    [
-                        Pos2::new(area.left(), footer_y),
-                        Pos2::new(area.right(), footer_y),
-                    ],
-                    Stroke::new(1., p.border),
-                );
-                let mut footer =
-                    ui.new_child(UiBuilder::new().id_salt("output-and-export").max_rect(
-                        Rect::from_min_max(
-                            Pos2::new(area.left() + 20., footer_y + 16.),
-                            area.max - Vec2::new(21., 20.),
-                        ),
+                ui.painter()
+                    .hline(area.x_range(), actions_top, Stroke::new(1., p.border));
+                let mut actions =
+                    ui.new_child(UiBuilder::new().id_salt("add-and-export").max_rect(
+                        Rect::from_min_max(Pos2::new(inner.left(), actions_top + 12.), inner.max),
                     ));
-                let (row, response) =
-                    footer.allocate_exact_size(Vec2::new(235., 45.), Sense::click());
-                footer.painter().rect(
-                    row,
-                    8.,
-                    p.field,
-                    Stroke::new(1., p.border),
-                    StrokeKind::Inside,
-                );
-                let project = &self.document.project;
-                let name = OUTPUTS
-                    .iter()
-                    .find(|o| o.0 == project.output_device)
-                    .map_or("Custom", |o| o.1);
-                let (w, h) = project.dimensions();
-                theme::text(
-                    &footer,
-                    row.min + Vec2::new(12., 8.),
-                    Align2::LEFT_TOP,
-                    name,
-                    12.,
-                    p.text,
-                );
-                theme::text(
-                    &footer,
-                    row.min + Vec2::new(12., 24.),
-                    Align2::LEFT_TOP,
-                    &format!("{w} × {h}"),
-                    10.,
-                    p.muted,
-                );
-                theme::chevron(
-                    &footer,
-                    row.right_center() - Vec2::new(18., 0.),
-                    true,
-                    p.muted,
-                );
-                let mut output_changed = false;
-                egui::Popup::menu(&response)
-                    .style(theme::popup_style(&footer))
-                    .show(|ui| {
-                        let project = &mut self.document.project;
-                        for o in OUTPUTS {
-                            if ui
-                                .selectable_value(
-                                    &mut project.output_device,
-                                    o.0.into(),
-                                    format!("{}   {} × {}", o.1, o.2, o.3),
-                                )
-                                .clicked()
-                            {
-                                output_changed = true;
-                                ui.close()
-                            }
-                        }
-                        if ui
-                            .selectable_value(
-                                &mut project.output_device,
-                                "custom".into(),
-                                "Custom Size",
+                actions.spacing_mut().item_spacing = Vec2::splat(8.);
+                let lucide = kit::lucide_family;
+                actions.horizontal(|ui| {
+                    let half = (ui.available_width() - 8.) / 2.;
+                    let add = ui
+                        .allocate_ui(Vec2::new(half, 34.), |ui| {
+                            kit::outline_button(
+                                ui,
+                                Some((glyph::IMAGE_PLUS, lucide())),
+                                "Add Screenshots",
                             )
-                            .clicked()
-                        {
-                            output_changed = true;
-                        }
-                        if project.output_device == "custom" {
-                            ui.add_space(8.);
-                            ui.horizontal(|ui| {
-                                output_changed |= ui
-                                    .add(
-                                        egui::DragValue::new(&mut project.custom_width)
-                                            .range(100..=4000),
-                                    )
-                                    .changed();
-                                ui.label("×");
-                                output_changed |= ui
-                                    .add(
-                                        egui::DragValue::new(&mut project.custom_height)
-                                            .range(100..=4000),
-                                    )
-                                    .changed();
-                            });
-                        }
-                    });
-                let export_rect =
-                    Rect::from_min_size(row.right_top() + Vec2::new(8., 0.), Vec2::new(36., 45.));
-                let mut export_ui = footer.new_child(UiBuilder::new().max_rect(export_rect));
-                if self.project().screenshots.is_empty() {
-                    export_ui.disable();
-                    export_ui.multiply_opacity(0.4);
-                }
-                if theme::icon_button(
-                    &mut export_ui,
-                    "export-project-btn",
-                    "Export current screenshot",
-                    export_rect.size(),
-                    true,
-                )
-                .clicked()
-                {
-                    commands.push(Command::ExportPng)
-                }
-                footer.add_space(8.);
+                        })
+                        .inner;
+                    if add.clicked() {
+                        commands.push(Command::Import)
+                    }
+                    let blank = ui
+                        .allocate_ui(Vec2::new(half, 34.), |ui| {
+                            kit::outline_button(
+                                ui,
+                                Some((glyph::SQUARE_PLUS, lucide())),
+                                "Blank Screen",
+                            )
+                        })
+                        .inner;
+                    if blank.clicked() {
+                        commands.push(Command::Blank)
+                    }
+                });
                 let enabled = !self.project().screenshots.is_empty();
-                footer.add_enabled_ui(enabled, |ui| {
+                actions.horizontal(|ui| {
                     if !enabled {
+                        ui.disable();
                         ui.multiply_opacity(0.4);
                     }
-                    let export = theme::button(
-                        ui,
-                        "Export All",
-                        Some("export-project-btn"),
-                        Vec2::new(279., 36.),
-                        true,
-                        false,
-                    );
+                    let export = ui
+                        .allocate_ui(Vec2::new(ui.available_width() - 40., 34.), |ui| {
+                            kit::accent_button(ui, Some((glyph::DOWNLOAD, lucide())), "Export All")
+                        })
+                        .inner;
                     if export.clicked() {
                         if self.project().project_languages.len() > 1 {
                             self.export_choice_open = true;
@@ -538,10 +418,12 @@ impl Studio {
                             commands.push(Command::ExportZip(false));
                         }
                     }
+                    if kit::outlined_icon_button(ui, glyph::IMAGE, "Export current screenshot")
+                        .clicked()
+                    {
+                        commands.push(Command::ExportPng)
+                    }
                 });
-                if output_changed {
-                    self.changed(true)
-                }
             });
     }
     pub(super) fn right(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
@@ -555,98 +437,40 @@ impl Studio {
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(p.canvas))
             .show_inside(ui, |ui| {
-                let area = fullapp_kit::chrome::side_card(ui, self.light);
+                let area = kit::card(ui);
                 ui.set_clip_rect(ui.clip_rect().intersect(area));
                 if !enabled {
                     ui.disable();
                     ui.multiply_opacity(0.4);
                 }
-                let names = [
-                    ("Background", "background"),
-                    ("Device", "screenshot"),
-                    ("Text", "text"),
-                    ("Elements", "elements"),
-                    ("Popouts", "popouts"),
-                ];
-                let tabs = Rect::from_min_size(
-                    area.min + Vec2::splat(11.),
-                    Vec2::new(area.width() - 22., 40.),
-                );
-                ui.painter().rect(
-                    tabs,
-                    8,
-                    p.field,
-                    Stroke::new(1., p.border),
-                    StrokeKind::Inside,
-                );
-                let width = tabs.width() / names.len() as f32;
-                for (i, (name, key)) in names.iter().enumerate() {
-                    let rect = Rect::from_min_size(
-                        tabs.min + Vec2::new(i as f32 * width, 0.),
-                        Vec2::new(width, tabs.height()),
-                    )
-                    .shrink(3.);
-                    let response = ui.interact(rect, ui.id().with(key), Sense::click());
-                    if response.clicked() {
-                        self.document.tab = (*name).into();
-                        tab_changed = true;
-                    }
-                    let selected = self.document.tab == *name;
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(
-                            egui::WidgetType::SelectableLabel,
-                            enabled,
-                            selected,
-                            *name,
-                        )
-                    });
-                    if selected || response.hovered() {
-                        ui.painter().rect(
-                            rect,
-                            fullapp_kit::chrome::CONTROL_RADIUS,
-                            p.canvas,
-                            Stroke::new(1., p.border),
-                            StrokeKind::Inside,
-                        );
-                    }
-                    let color = if selected { p.text } else { p.muted };
-                    theme::icon(
-                        ui,
-                        &format!("tab-{key}"),
-                        Rect::from_center_size(
-                            Pos2::new(rect.center().x, rect.top() + 9.),
-                            Vec2::splat(15.),
-                        ),
-                        color,
-                    );
-                    theme::text(
-                        ui,
-                        Pos2::new(rect.center().x, rect.top() + 19.),
-                        Align2::CENTER_TOP,
-                        name,
-                        10.,
-                        color,
-                    );
+                // Build's properties card keeps 12 inside its edge.
+                let inner = area.shrink(12.);
+                let mut panel = ui.new_child(UiBuilder::new().id_salt("inspector").max_rect(inner));
+                panel.set_clip_rect(area.intersect(ui.clip_rect()));
+                let selected = TABS
+                    .iter()
+                    .position(|(name, _)| self.document.tab == *name)
+                    .unwrap_or(0);
+                kit::heading(&mut panel, TABS[selected].0);
+                panel.add_space(5.);
+                let options: Vec<_> = TABS
+                    .iter()
+                    .map(|(name, glyph)| (*glyph, theme::lucide(16.), *name))
+                    .collect();
+                if let Some(i) =
+                    kit::segmented_icons(&mut panel, "screen-inspector-tabs", &options, selected)
+                {
+                    self.document.tab = TABS[i].0.into();
+                    tab_changed = true;
                 }
-                let body = Rect::from_min_max(
-                    Pos2::new(area.left() + 12., tabs.bottom() + 14.),
-                    area.max - Vec2::new(12., 4.),
-                );
-                let mut body_ui =
-                    ui.new_child(UiBuilder::new().id_salt("inspector-body").max_rect(body));
-                body_ui.set_clip_rect(body.intersect(ui.clip_rect()));
-                if !enabled {
-                    body_ui.disable();
-                }
-                if !enabled {
-                    body_ui.set_opacity(0.4)
-                }
+                panel.add_space(6.);
                 let tab = self.document.tab.clone();
                 let lang = self.project().current_language.clone();
                 egui::ScrollArea::vertical()
                     .id_salt("inspector-scroll")
                     .auto_shrink([false, false])
-                    .show(&mut body_ui, |ui| {
+                    .show(&mut panel, |ui| {
+                        ui.spacing_mut().item_spacing.y = 6.;
                         if tab == "Elements" {
                             changed |= self.elements_panel(ui, commands);
                         } else if let Some(s) = self.document.project.current_mut() {
@@ -682,6 +506,7 @@ impl Studio {
             self.changed(false)
         }
     }
+
     pub(super) fn center(&mut self, ui: &mut Ui, commands: &mut Vec<Command>) {
         let p = Palette::get(ui);
         let mut changed = false;
@@ -694,8 +519,9 @@ impl Studio {
                 let index = project.selected_index;
                 let key = project.current().map_or("empty", |s| s.id.as_str());
                 let (w, h) = project.dimensions();
+                // Room above for the canvas tools, as Build's canvas.
                 let factor = ((area.width() - 30.).clamp(1., 400.) / w as f32)
-                    .min((area.height() - 70.).clamp(1., 700.) / h as f32)
+                    .min((area.height() - 110.).clamp(1., 700.) / h as f32)
                     * self.document.zoom;
                 let size = Vec2::new(w as f32 * factor, h as f32 * factor);
                 let animated_index = ui.ctx().animate_value_with_time(
@@ -704,7 +530,7 @@ impl Studio {
                     0.3,
                 );
                 let shift = (index as f32 - animated_index) * (size.x + 10.);
-                let rect = Rect::from_center_size(area.center() + Vec2::new(shift, 0.), size);
+                let rect = Rect::from_center_size(area.center() + Vec2::new(shift, 20.), size);
                 let shadow = egui::epaint::Shadow {
                     offset: [0, 25],
                     blur: 80,
@@ -906,34 +732,152 @@ impl Studio {
                         );
                     }
                 }
-                let tools_rect = Rect::from_center_size(
-                    area.center_bottom() - Vec2::new(0., 20.),
-                    Vec2::new(130., 28.),
-                );
-                let mut zoom_ui = ui.new_child(
-                    UiBuilder::new()
-                        .id_salt("zoom")
-                        .max_rect(tools_rect)
-                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                );
                 let before = self.document.zoom;
-                if zoom_ui
-                    .small_button("−")
-                    .on_hover_text("Zoom out")
-                    .clicked()
-                {
+                // Build's canvas tools: the zoom pill and, beside it, the output size.
+                let tb = Rect::from_min_size(area.min + Vec2::new(16., 4.), Vec2::new(150., 36.));
+                kit::pill(ui, tb);
+                let mut x = tb.left() + 8.;
+                let mut tool = |ui: &mut Ui, w: f32, text: &str, font: egui::FontId, tip: &str| {
+                    let r = Rect::from_min_size(Pos2::new(x, tb.top() + 4.), Vec2::new(w, 28.));
+                    x += w + 2.;
+                    let response =
+                        kit::pill_button(ui, r, ui.id().with(("zoom", tip, w as i32)), text, font);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip)
+                    });
+                    response.on_hover_text(tip).clicked()
+                };
+                let bold = kit::bold(14.);
+                if tool(ui, 28., "−", bold.clone(), "Zoom out") {
                     self.document.zoom = (before / 1.25).max(0.25);
                 }
-                if zoom_ui
-                    .small_button(format!("{:.0}%", before * 100.))
-                    .on_hover_text("Fit preview")
-                    .clicked()
-                {
+                if tool(
+                    ui,
+                    50.,
+                    &format!("{:.0}%", before * 100.),
+                    bold.clone(),
+                    "Fit preview",
+                ) {
                     self.document.zoom = 1.;
                 }
-                if zoom_ui.small_button("+").on_hover_text("Zoom in").clicked() {
+                if tool(ui, 28., "+", bold, "Zoom in") {
                     self.document.zoom = (before * 1.25).min(3.);
                 }
+                if tool(ui, 28., &glyph::SCAN.to_string(), theme::lucide(16.), "Fit") {
+                    self.document.zoom = 1.;
+                }
+                let project = &self.document.project;
+                let name = OUTPUTS
+                    .iter()
+                    .find(|o| o.0 == project.output_device)
+                    .map_or("Custom", |o| o.1);
+                let dims = format!("{w} × {h}");
+                let name_font = kit::bold(13.5);
+                let dims_font = theme::sans(kit::BODY_SIZE);
+                let name_w = ui
+                    .painter()
+                    .layout_no_wrap(name.into(), name_font.clone(), p.text)
+                    .size()
+                    .x;
+                let dims_w = ui
+                    .painter()
+                    .layout_no_wrap(dims.clone(), dims_font.clone(), p.muted)
+                    .size()
+                    .x;
+                let db = Rect::from_min_size(
+                    Pos2::new(tb.right() + 10., tb.top()),
+                    Vec2::new(name_w + dims_w + 76., 36.),
+                );
+                kit::pill(ui, db);
+                let device = ui.interact(db, ui.id().with("output-size"), Sense::click());
+                if device.hovered() {
+                    ui.painter().rect_filled(
+                        db.shrink(4.),
+                        kit_chrome::CONTROL_RADIUS,
+                        kit::tone(ui, kit_chrome::PANEL2),
+                    );
+                }
+                let painter = ui.painter();
+                painter.text(
+                    db.left_center() + Vec2::new(20., 0.),
+                    Align2::CENTER_CENTER,
+                    glyph::SMARTPHONE.to_string(),
+                    theme::lucide(17.),
+                    p.text,
+                );
+                painter.text(
+                    db.left_center() + Vec2::new(36., 0.),
+                    Align2::LEFT_CENTER,
+                    name,
+                    name_font,
+                    p.text,
+                );
+                painter.text(
+                    db.left_center() + Vec2::new(44. + name_w, 0.),
+                    Align2::LEFT_CENTER,
+                    &dims,
+                    dims_font,
+                    p.muted,
+                );
+                painter.text(
+                    db.right_center() - Vec2::new(18., 0.),
+                    Align2::CENTER_CENTER,
+                    glyph::CHEVRON_DOWN.to_string(),
+                    theme::lucide(14.),
+                    p.text,
+                );
+                device.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, "Output size")
+                });
+                let mut output_changed = false;
+                egui::Popup::menu(&device)
+                    .style(theme::popup_style(ui))
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| {
+                        let project = &mut self.document.project;
+                        for o in OUTPUTS {
+                            if ui
+                                .selectable_value(
+                                    &mut project.output_device,
+                                    o.0.into(),
+                                    format!("{}   {} × {}", o.1, o.2, o.3),
+                                )
+                                .clicked()
+                            {
+                                output_changed = true;
+                                ui.close()
+                            }
+                        }
+                        if ui
+                            .selectable_value(
+                                &mut project.output_device,
+                                "custom".into(),
+                                "Custom Size",
+                            )
+                            .clicked()
+                        {
+                            output_changed = true;
+                        }
+                        if project.output_device == "custom" {
+                            ui.add_space(8.);
+                            ui.horizontal(|ui| {
+                                output_changed |= ui
+                                    .add(
+                                        egui::DragValue::new(&mut project.custom_width)
+                                            .range(100..=4000),
+                                    )
+                                    .changed();
+                                ui.label("×");
+                                output_changed |= ui
+                                    .add(
+                                        egui::DragValue::new(&mut project.custom_height)
+                                            .range(100..=4000),
+                                    )
+                                    .changed();
+                            });
+                        }
+                    });
+                changed |= output_changed;
                 if self.document.zoom != before {
                     self.changed(false);
                 }
