@@ -88,9 +88,7 @@ pub(crate) fn register_fonts(fonts: &mut egui::FontDefinitions) {
 }
 
 pub(super) fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
-    let mut style = ui.style().as_ref().clone();
-    egui::containers::menu::menu_style(&mut style);
-    style.into()
+    kit::popup_style(ui)
 }
 
 /// Build's style, with Build's properties-panel fields.
@@ -271,14 +269,6 @@ pub(super) fn slider_step(
         }
         let share = ((*value - min) / (max - min).max(0.001)).clamp(0., 1.);
         kit::paint_slider(ui, rect, share);
-        if !ui.visuals().dark_mode {
-            // The white knob keeps an edge on the light card.
-            ui.painter().circle_stroke(
-                Pos2::new(left + (right - left) * share, rect.center().y),
-                7.,
-                Stroke::new(1., kit::tone(ui, kit::FIELD_EDGE_HOVER)),
-            );
-        }
         response.widget_info(|| egui::WidgetInfo::slider(true, *value as f64, label_text));
         let (edited, field) = number_box(ui, response.id.with("value"), value, suffix, snap);
         changed |= edited;
@@ -455,17 +445,9 @@ pub(super) fn color_field(ui: &mut Ui, name: &str, value: &mut String) -> bool {
     color_box(ui, value, ui.available_width())
 }
 
-/// Build's dropdown ([`kit::dropdown`]) whose menu takes the studio's style, light or dark (egui's
-/// popups otherwise take the host's).
+/// Build's dropdown ([`kit::dropdown`]), its menu in the studio's style.
 pub(super) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
-    let (rect, response) = kit::dropdown_button(ui, text);
-    egui::Popup::menu(&response)
-        .style(popup_style(ui))
-        .show(|ui| {
-            ui.set_min_width(rect.width() - 12.);
-            add(ui)
-        })
-        .map(|r| r.inner)
+    kit::dropdown(ui, text, add)
 }
 
 /// Build's dropdown over `(value, label)` choices.

@@ -425,6 +425,35 @@ fn title_bar_text_shares_one_size_and_the_studio_menu_is_smaller() {
 }
 
 #[test]
+fn menus_and_tooltips_follow_a_light_studio_and_build_gets_its_colours_back() {
+    let ctx = Context::default();
+    let mut app = fixture(&ctx);
+    app.dashboard.light = true;
+    let dark_mode = |ctx: &Context| ctx.style_of(egui::Theme::Dark).visuals.dark_mode;
+    frame(&ctx, &mut app, WIDE, vec![]);
+    let build = ctx.style_of(egui::Theme::Dark).visuals.clone();
+    assert!(dark_mode(&ctx));
+    for studio in [ModuleId::Design, ModuleId::Screen] {
+        send(&mut app, &ctx, Request::Activate(studio));
+        frame(&ctx, &mut app, WIDE, vec![]);
+        assert!(!dark_mode(&ctx), "{studio:?}");
+        assert_eq!(
+            ctx.style_of(egui::Theme::Dark).visuals.window_fill,
+            fullapp_kit::chrome::recolour(fullapp_kit::chrome::PANEL)
+        );
+    }
+    send(&mut app, &ctx, Request::Activate(ModuleId::Build));
+    frame(&ctx, &mut app, WIDE, vec![]);
+    assert_eq!(ctx.style_of(egui::Theme::Dark).visuals, build);
+
+    send(&mut app, &ctx, Request::Activate(ModuleId::Design));
+    frame(&ctx, &mut app, WIDE, vec![]);
+    send(&mut app, &ctx, Request::Dashboard);
+    frame(&ctx, &mut app, WIDE, vec![]);
+    assert_eq!(ctx.style_of(egui::Theme::Dark).visuals, build);
+}
+
+#[test]
 #[ignore]
 fn capture_studios_for_review() {
     let dir = PathBuf::from(std::env::var("STUDIO_SHOTS").expect("STUDIO_SHOTS"));

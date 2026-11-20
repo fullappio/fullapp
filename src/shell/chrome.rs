@@ -52,6 +52,22 @@ pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) 
         });
 }
 
+/// Menus, tooltips and windows take the context's visuals, not a panel's: while a light studio is
+/// open the context takes the kit's light visuals, and gets Build's back afterwards.
+pub(crate) fn sync_studio_visuals(ctx: &Context, light: bool) {
+    let key = egui::Id::new("fullapp_build_visuals");
+    let current = ctx.style_of(egui::Theme::Dark).visuals.clone();
+    if current.dark_mode != light {
+        return;
+    }
+    if light {
+        ctx.data_mut(|d| d.insert_temp(key, current));
+        ctx.set_visuals_of(egui::Theme::Dark, fullapp_kit::ui::visuals(true));
+    } else if let Some(build) = ctx.data(|d| d.get_temp::<egui::Visuals>(key)) {
+        ctx.set_visuals_of(egui::Theme::Dark, build);
+    }
+}
+
 fn chrome_color(color: Color32, light: bool) -> Color32 {
     if light {
         crate::light_editor::recolour(color)

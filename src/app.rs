@@ -2608,10 +2608,12 @@ impl FlowApp {
             else { self.dirty_at = Some(self.time); }
         }
 
+        let studio_light = self.view == View::Editor && self.dashboard.light && self.modules.active() != ModuleId::Build;
+        crate::shell::sync_studio_visuals(ctx, studio_light);
         match self.view {
             View::Dashboard => crate::dialogs::dashboard(self, ctx),
             View::Editor => {
-                let module_light = self.dashboard.light && self.modules.active() != ModuleId::Build;
+                let module_light = studio_light;
                 crate::shell::title_bar(ctx, module_light, |ui| {
                     let mut bounds = ui.max_rect();
                     if self.modules.active() == ModuleId::Build {

@@ -2,7 +2,7 @@
 
 mod chrome;
 
-pub(crate) use chrome::{title_bar, toolbar_row};
+pub(crate) use chrome::{sync_studio_visuals, title_bar, toolbar_row};
 use egui::Key;
 use fullapp_kit::{Module, ModuleId, ModuleInfo, ModuleMessage, ModuleResult, ProjectDirs, Shell};
 use std::path::Path;

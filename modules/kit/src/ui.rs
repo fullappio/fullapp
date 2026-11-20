@@ -283,11 +283,19 @@ pub fn separator(ui: &mut Ui) {
 pub fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let (rect, response) = dropdown_button(ui, text);
     egui::Popup::menu(&response)
+        .style(popup_style(ui))
         .show(|ui| {
             ui.set_min_width(rect.width() - 12.0);
             add(ui)
         })
         .map(|r| r.inner)
+}
+
+/// The style of a menu opened from `ui`: the studio's own (light or dark), not the host's.
+pub fn popup_style(ui: &Ui) -> egui::style::StyleModifier {
+    let mut style = ui.style().as_ref().clone();
+    egui::containers::menu::menu_style(&mut style);
+    style.into()
 }
 
 /// A dropdown's button alone, for a caller that opens its own popup.
@@ -388,13 +396,7 @@ pub fn segmented_icons(
         let response = ui.interact(r, id.with(i), Sense::click());
         let on = i == selected;
         if on {
-            ui.painter().rect(
-                r,
-                chrome::CONTROL_RADIUS,
-                tone(ui, SEGMENT_CHIP),
-                Stroke::new(1.0, tone(ui, SEGMENT_CHIP_EDGE)),
-                StrokeKind::Inside,
-            );
+            paint_chip(ui, r, SEGMENT_CHIP, Stroke::new(1.0, tone(ui, SEGMENT_CHIP_EDGE)));
         }
         let color = if on || response.hovered() { TEXT } else { MUTED };
         ui.painter().text(
@@ -435,7 +437,7 @@ pub fn segmented(
         let on = selected == i;
         let response = ui.interact(r, id.with(i), Sense::click());
         if on {
-            ui.painter().rect_filled(r, chrome::CONTROL_RADIUS, tone(ui, SEGMENT_TEXT_CHIP));
+            paint_chip(ui, r, SEGMENT_TEXT_CHIP, Stroke::NONE);
         }
         let font = if on { bold(LABEL_SIZE) } else { FontId::proportional(LABEL_SIZE) };
         let colour = tone(ui, if on { TEXT } else { MUTED });
@@ -648,6 +650,21 @@ pub fn paint_slider(ui: &Ui, rect: Rect, share: f32) {
     p.rect_filled(Rect::from_min_max(pos2(left, y - 2.0), pos2(right, y + 2.0)), 2, tone(ui, SLIDER_RAIL));
     p.rect_filled(Rect::from_min_max(pos2(left, y - 2.0), pos2(x, y + 2.0)), 2, ACCENT);
     p.circle_filled(pos2(x, y), 7.0, Color32::WHITE);
+    if !ui.visuals().dark_mode {
+        // On a white card the white knob needs an edge.
+        p.circle_stroke(pos2(x, y), 7.0, Stroke::new(1.0, tone(ui, FIELD_EDGE_HOVER)));
+    }
+}
+
+/// The selected chip of a segmented control. Dark, Build's darker chip in its well; light, the
+/// recoloured chip would barely differ from the well, so it is white with an edge.
+fn paint_chip(ui: &Ui, rect: Rect, dark_fill: Color32, dark_edge: Stroke) {
+    let (fill, edge) = if ui.visuals().dark_mode {
+        (dark_fill, dark_edge)
+    } else {
+        (Color32::WHITE, Stroke::new(1.0, tone(ui, BORDER)))
+    };
+    ui.painter().rect(rect, chrome::CONTROL_RADIUS, fill, edge, StrokeKind::Inside);
 }
 
 /// The slider's rail behind the value.
