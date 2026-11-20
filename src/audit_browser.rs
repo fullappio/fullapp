@@ -71,6 +71,7 @@ impl Session {
             project
         };
         let mut storage = PreferenceStorage::load(dir.join("preferences.json"));
+        app.modules.load_preferences(&storage);
         app.sync_palette_view(&mut storage);
         Self { ctx, app, original, textures: HashMap::new(), output: None,
             size: [1600, 1000], frame: 0, png: vec![], trace: vec![], storage, actions: vec![], icon_checks: vec![] }
@@ -118,6 +119,16 @@ impl Session {
                 pos: point, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE,
             }]);
         }
+    }
+
+    fn drag(&mut self, start: Pos2, end: Pos2) {
+        self.draw(vec![Event::PointerMoved(start), Event::PointerButton {
+            pos: start, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE,
+        }]);
+        self.draw(vec![Event::PointerMoved(end)]);
+        self.draw(vec![Event::PointerButton {
+            pos: end, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE,
+        }]);
     }
 
     fn type_at(&mut self, point: Pos2, value: &str) {
@@ -171,6 +182,12 @@ impl Session {
             }
             "pointer" => self.click(Pos2::new(action["x"].as_f64().ok_or("Missing pointer x")? as f32,
                 action["y"].as_f64().ok_or("Missing pointer y")? as f32)),
+            "drag_labels" => {
+                let start = self.point(action["from"].as_str().ok_or("Missing drag source label")?)?;
+                let end = self.point(action["to"].as_str().ok_or("Missing drag target label")?)?
+                    + egui::vec2(0.0, action["dy"].as_f64().unwrap_or(0.0) as f32);
+                self.drag(start, end);
+            }
             "component_fixture" | "component_string_fixture" => {
                 let mut project=crate::audit::component_parameters_fixture();
                 if action["kind"] == "component_string_fixture" {
@@ -245,13 +262,7 @@ impl Session {
                 let start = grip.center();
                 let end = start + egui::vec2(action["dx"].as_f64().unwrap_or(0.0) as f32,
                     action["dy"].as_f64().ok_or("Missing vertical drag distance")? as f32);
-                self.draw(vec![Event::PointerMoved(start), Event::PointerButton {
-                    pos:start,button:egui::PointerButton::Primary,pressed:true,modifiers:Modifiers::NONE,
-                }]);
-                self.draw(vec![Event::PointerMoved(end)]);
-                self.draw(vec![Event::PointerButton {
-                    pos:end,button:egui::PointerButton::Primary,pressed:false,modifiers:Modifiers::NONE,
-                }]);
+                self.drag(start, end);
             }
             "variable_scroll" => {
                 let rect = self.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("variable_scroll_rect")))
@@ -697,6 +708,7 @@ impl Session {
                 fresh.screenshot = None;
                 fresh.open_project(self.original.clone(), path);
                 fresh.left = LeftTab::Palette;
+                fresh.modules.load_preferences(&self.storage);
                 fresh.sync_palette_view(&mut self.storage);
                 self.app = fresh;
             }

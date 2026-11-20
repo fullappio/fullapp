@@ -1,14 +1,16 @@
 use super::Modules;
 use crate::app::{ACCENT, ACCENT_HI, BG, PANEL2, TEXT};
 use egui::{
-    vec2, Align, Button, Color32, Context, Key, KeyboardShortcut, Modifiers, RichText, Sense, Ui,
+    pos2, vec2, Align, Align2, Button, Color32, Context, CursorIcon, DragAndDrop, FontId, Key,
+    KeyboardShortcut, Layout, Modifiers, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
 };
 use fullapp_kit::chrome::CONTROL_RADIUS;
-use fullapp_kit::{ModuleInfo, Request, Shell};
+use fullapp_kit::{ModuleId, ModuleInfo, Request, Shell};
 
 pub(super) const OVERFLOW_ICON: &str = "\u{f1ea}";
 const STUDIO_TRANSITION: f32 = 0.18;
-const MENU_WIDTH: f32 = 174.0;
+const MENU_WIDTH: f32 = 240.0;
+const MENU_ROW_HEIGHT: f32 = 38.0;
 
 pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
@@ -74,7 +76,7 @@ impl Modules {
         let width = ui.available_width();
         let with_labels = width >= 570.0;
         let with_pills = width >= 260.0 && self.slots.iter().any(|slot| slot.visible);
-        let light = shell.light() && self.active != fullapp_kit::ModuleId::Build;
+        let light = shell.light() && self.active != ModuleId::Build;
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.add_space(4.0);
         if with_pills {
@@ -105,7 +107,7 @@ impl Modules {
                     };
                     let response = ui.add(
                         button
-                            .min_size(vec2(30.0, 26.0))
+                            .min_size(vec2(if with_labels { 82.0 } else { 30.0 }, 26.0))
                             .corner_radius(CONTROL_RADIUS)
                             .frame_when_inactive(false)
                             .fill(Color32::TRANSPARENT)
@@ -171,6 +173,7 @@ impl Modules {
         let overflow_button = Button::new(overflow_icon)
             .frame(false)
             .min_size(vec2(30.0, 26.0));
+        let mut dropped = None;
         let (menu, _) = egui::containers::menu::MenuButton::from_button(overflow_button)
             .config(
                 egui::containers::menu::MenuConfig::new()
@@ -178,51 +181,116 @@ impl Modules {
             )
             .ui(ui, |ui| {
                 ui.set_min_width(MENU_WIDTH);
-                for slot in &mut self.slots {
+                for (index, slot) in self.slots.iter_mut().enumerate() {
                     let info = slot.registration.info;
-                    let response = ui
-                        .allocate_ui_with_layout(
-                            vec2(MENU_WIDTH, 26.0),
-                            egui::Layout::right_to_left(Align::Center),
-                            |ui| {
-                                let label = format!("Show {} in title bar", info.label);
-                                let switch = ui
-                                    .push_id(("studio_visibility", info.label), |ui| {
-                                        crate::right::toggle(ui, &mut slot.visible)
-                                    })
-                                    .inner;
-                                switch.widget_info(|| {
-                                    egui::WidgetInfo::selected(
-                                        egui::WidgetType::Checkbox,
-                                        true,
-                                        slot.visible,
-                                        &label,
-                                    )
-                                });
-                                switch.on_hover_text(label);
+                    let (rect, row) =
+                        ui.allocate_exact_size(vec2(MENU_WIDTH, MENU_ROW_HEIGHT), Sense::hover());
+                    let pick_rect =
+                        Rect::from_min_max(rect.min, pos2(rect.right() - 52.0, rect.bottom()));
+                    let pick = ui.interact(
+                        pick_rect,
+                        ui.id().with(("studio_pick", info.label)),
+                        Sense::click_and_drag(),
+                    );
+                    let selected = self.active == info.id;
+                    let foreground = if selected {
+                        Color32::WHITE
+                    } else {
+                        chrome_color(TEXT, light)
+                    };
+                    if selected || row.contains_pointer() || pick.has_focus() {
+                        let color = if selected {
+                            ACCENT
+                        } else {
+                            chrome_color(PANEL2, light)
+                        };
+                        ui.painter().rect_filled(rect, CONTROL_RADIUS, color);
+                    }
+                    ui.painter().text(
+                        pos2(rect.left() + 21.0, rect.center().y),
+                        Align2::CENTER_CENTER,
+                        crate::nav_icons::glyph(info.icon),
+                        crate::nav_icons::font(18.0),
+                        foreground,
+                    );
+                    ui.painter().text(
+                        pos2(rect.left() + 40.0, rect.center().y),
+                        Align2::LEFT_CENTER,
+                        info.label,
+                        FontId::proportional(14.0),
+                        foreground,
+                    );
 
-                                let foreground = if self.active == info.id {
-                                    Color32::WHITE
-                                } else {
-                                    chrome_color(TEXT, light)
-                                };
-                                ui.add_sized(
-                                    [ui.available_width(), 26.0],
-                                    Button::new((
-                                        studio_icon(info, 16.0, foreground),
-                                        RichText::new(info.label).color(foreground),
-                                    ))
-                                    .selected(self.active == info.id),
-                                )
-                            },
+                    let switch_rect = Rect::from_min_max(
+                        pos2(pick_rect.right(), rect.top()),
+                        rect.right_bottom() - vec2(10.0, 0.0),
+                    );
+                    let mut controls = ui.new_child(
+                        UiBuilder::new()
+                            .id_salt(("studio_visibility", info.label))
+                            .max_rect(switch_rect)
+                            .layout(Layout::right_to_left(Align::Center)),
+                    );
+                    let on_color = if selected {
+                        Color32::from_rgb(0x85, 0x75, 0xFF)
+                    } else {
+                        ACCENT
+                    };
+                    let switch =
+                        crate::right::toggle_with_color(&mut controls, &mut slot.visible, on_color);
+                    let label = format!("Show {} in title bar", info.label);
+                    switch.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::Checkbox,
+                            true,
+                            slot.visible,
+                            &label,
                         )
-                        .inner;
-                    if response.clicked() {
+                    });
+                    switch.on_hover_text(label);
+
+                    pick.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::Button,
+                            true,
+                            selected,
+                            info.label,
+                        )
+                    });
+                    if pick.clicked() {
                         shell.request(Request::Activate(info.id));
                         ui.close();
                     }
+                    pick.dnd_set_drag_payload(info.id);
+                    if DragAndDrop::payload::<ModuleId>(ui.ctx()).is_some() {
+                        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                    } else {
+                        pick.on_hover_cursor(CursorIcon::Grab)
+                            .on_hover_text("Drag to reorder");
+                    }
+                    if let Some(dragged) = row
+                        .dnd_hover_payload::<ModuleId>()
+                        .filter(|id| **id != info.id)
+                    {
+                        let after = ui
+                            .input(|input| input.pointer.interact_pos())
+                            .is_some_and(|pos| pos.y > rect.center().y);
+                        let y = if after { rect.bottom() } else { rect.top() };
+                        ui.painter().hline(
+                            rect.left()..=rect.right(),
+                            y,
+                            Stroke::new(2.0, ACCENT_HI),
+                        );
+                        if row.dnd_release_payload::<ModuleId>().is_some() {
+                            dropped = Some((*dragged, index + usize::from(after)));
+                        }
+                    }
                 }
             });
+        if let Some((source, insertion)) = dropped {
+            self.reorder(source, insertion);
+            ui.ctx().request_repaint();
+        }
         menu.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Modules"));
         menu.on_hover_text("Modules");
         ui.add_space(8.0);

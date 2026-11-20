@@ -400,7 +400,7 @@ impl FlowApp {
                 app.ai.window_geometry = crate::agent_window::Geometry::load(storage);
                 app.dashboard.light = crate::desktop_theme::load_light(storage);
                 app.page_overview.load(storage);
-                app.modules.load_visibility(storage);
+                app.modules.load_preferences(storage);
                 app.palette_list = app.palette_preferences.restore(storage, app.path.as_deref());
             }
         }
@@ -2803,7 +2803,7 @@ impl eframe::App for FlowApp {
             crate::desktop_theme::save_light(storage, self.dashboard.light);
             self.page_overview.save(storage);
             self.palette_preferences.flush(storage);
-            self.modules.save_visibility(storage);
+            self.modules.save_preferences(storage);
         }
     }
 

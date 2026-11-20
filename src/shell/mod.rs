@@ -16,7 +16,7 @@ pub(crate) static BUILD: ModuleInfo = ModuleInfo {
 static DESIGN: ModuleInfo = ModuleInfo {
     id: ModuleId::Design,
     label: "Design",
-    icon: "architecture_outlined",
+    icon: "palette_outlined",
     shortcut: Key::Num2,
 };
 static SCREEN: ModuleInfo = ModuleInfo {
@@ -178,14 +178,47 @@ impl Modules {
         self.active = ModuleId::Build;
     }
 
-    pub(crate) fn load_visibility(&mut self, storage: &dyn eframe::Storage) {
+    fn reorder(&mut self, id: ModuleId, insertion: usize) {
+        let Some(from) = self
+            .slots
+            .iter()
+            .position(|slot| slot.registration.info.id == id)
+        else {
+            return;
+        };
+        let to = if from < insertion {
+            insertion - 1
+        } else {
+            insertion
+        };
+        if from < to {
+            self.slots[from..=to].rotate_left(1);
+        } else if to < from {
+            self.slots[to..=from].rotate_right(1);
+        }
+    }
+
+    pub(crate) fn load_preferences(&mut self, storage: &dyn eframe::Storage) {
+        if let Some(order) = storage.get_string("module-order") {
+            self.slots.sort_by_key(|slot| {
+                order
+                    .split(',')
+                    .position(|label| label == slot.registration.info.label)
+                    .unwrap_or(usize::MAX)
+            });
+        }
         for slot in &mut self.slots {
             let key = visibility_key(slot.registration.info);
             slot.visible = storage.get_string(&key).as_deref() != Some("false");
         }
     }
 
-    pub(crate) fn save_visibility(&self, storage: &mut dyn eframe::Storage) {
+    pub(crate) fn save_preferences(&self, storage: &mut dyn eframe::Storage) {
+        let order = self
+            .slots
+            .each_ref()
+            .map(|slot| slot.registration.info.label);
+        storage.set_string("module-order", order.join(","));
         for slot in &self.slots {
             storage.set_string(
                 &visibility_key(slot.registration.info),

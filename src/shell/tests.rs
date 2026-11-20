@@ -123,6 +123,39 @@ fn active_capsule_slides_to_the_selected_studio() {
 }
 
 #[test]
+fn studio_order_and_visibility_are_restored_together() {
+    #[derive(Default)]
+    struct MemoryStorage(std::collections::BTreeMap<String, String>);
+    impl eframe::Storage for MemoryStorage {
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.0.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.0.insert(key.into(), value);
+        }
+        fn flush(&mut self) {}
+    }
+    let mut modules = Modules::default();
+    modules.slot(ModuleId::Design).visible = false;
+    modules.reorder(ModuleId::Screen, 0);
+    modules.reorder(ModuleId::Build, 3);
+    let mut storage = MemoryStorage::default();
+    modules.save_preferences(&mut storage);
+
+    let mut restored = Modules::default();
+    restored.load_preferences(&storage);
+    assert_eq!(
+        restored
+            .slots
+            .each_ref()
+            .map(|slot| slot.registration.info.id),
+        [ModuleId::Screen, ModuleId::Design, ModuleId::Build]
+    );
+    assert!(!restored.slot(ModuleId::Design).visible);
+    assert_eq!(restored.active(), ModuleId::Build);
+}
+
+#[test]
 fn importing_a_design_frame_is_one_undoable_build_edit() {
     let ctx = Context::default();
     let mut app = fixture(&ctx);

@@ -2493,13 +2493,17 @@ pub(crate) fn custom_class_menus(ui: &mut Ui, class: &mut String, classes: &[(St
 
 /// An on/off switch styled like the original's.
 pub fn toggle(ui: &mut Ui, on: &mut bool) -> egui::Response {
+    toggle_with_color(ui, on, ACCENT)
+}
+
+pub(crate) fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui::Response {
     let (r, mut resp) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::click());
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
     }
     let t = ui.ctx().animate_bool(resp.id, *on);
-    let fill = crate::render::lerp_color(Color32::from_rgb(0x3A, 0x3C, 0x42), ACCENT, t);
+    let fill = crate::render::lerp_color(Color32::from_rgb(0x3A, 0x3C, 0x42), on_color, t);
     ui.painter().rect_filled(r, CornerRadius::same(10), fill);
     let x = egui::lerp(r.left() + 10.0..=r.right() - 10.0, t);
     ui.painter().circle_filled(egui::pos2(x, r.center().y), 7.0, Color32::WHITE);
