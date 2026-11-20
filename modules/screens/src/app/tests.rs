@@ -156,7 +156,7 @@ fn preview_results_ignore_stale_images_and_errors_and_release_deleted_textures()
 }
 
 #[test]
-fn light_theme_keeps_the_original_palette_when_switching_and_reopening() {
+fn screen_uses_fullapp_palette_without_changing_the_host_style() {
     let (ctx, _) = studio();
     let host_visuals = ctx.style().visuals.clone();
     for light in [true, true, false] {
@@ -166,12 +166,9 @@ fn light_theme_keeps_the_original_palette_when_switching_and_reopening() {
                 assert_eq!(ui.visuals().dark_mode, !light);
                 assert_eq!(
                     ui.visuals().panel_fill,
-                    if light {
-                        egui::Color32::WHITE
-                    } else {
-                        egui::Color32::from_rgb(20, 20, 22)
-                    }
+                    fullapp_kit::chrome::color(fullapp_kit::chrome::PANEL, light)
                 );
+                assert_eq!(ui.visuals().selection.bg_fill, fullapp_kit::chrome::ACCENT);
             });
         });
         assert_eq!(ctx.style().visuals, host_visuals);
