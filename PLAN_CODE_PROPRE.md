@@ -1630,6 +1630,12 @@ traduit ; à regarder à part. Les `format!` : l'appel d'un texte traduit passe 
 (`appState.x`, `final appState = …`, `context.select<…>`) et de thème restent des `format!` d'une expression, comme les
 autres valeurs de `expr.rs`.
 
+**Défauts laissés ouverts, corrigés** (19/11, branche `code-propre/phase-6c-finitions` ; 11 projets non touchés, T5 identique) :
+
+- **Nom pris** : `fallback`/`variables` compilaient ; le trou était deux valeurs `node` et `appNode` d'un build → deux `final appNode`. Le local prend un nom libre (`appNom`, puis `appNom2`…, pas un autre local, un type des sélections ni un `$nom`) ; projet minimal exporté, `flutter analyze` sans problème.
+- **Couleur ou style du thème absent** : erreur sur le widget dont le code l'écrit (ou la page), bloque l'export, vue par `get_diagnostics` (`diagnostics::theme_reference_errors`, relevé par un sérialiseur serde muet, gardé par l'empreinte : `of_project` de medica inchangé, 15 ms).
+- **Canevas** : `layout::forms::dart_shown` montre la valeur des variables d'une option, d'une indication ou d'un choix initial, traduits ou littéraux, comme un Text lié (`render::resolve_text`).
+
 ---
 
 ## Ce qui garde le nom FlutterFlow, volontairement
