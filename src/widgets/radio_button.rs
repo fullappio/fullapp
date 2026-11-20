@@ -157,8 +157,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     use crate::layout::style::BODY_MEDIUM;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(|v| f::dart_texts(cx.project, v)).unwrap_or_else(|| n.props.options().clone());
-    let sel = selected(f::rt_val(cx, n).and_then(|v| v.sel), &options, d.get("initialValue").and_then(|v| f::dart_shown(cx.project, v)));
+    let options = d.get("options").and_then(|v| f::dart_texts(cx, v)).unwrap_or_else(|| n.props.options().clone());
+    let sel = selected(f::rt_val(cx, n).and_then(|v| v.sel), &options, d.get("initialValue").and_then(|v| f::dart_shown(cx, v)));
     let style = d.get("textStyle").unwrap_or("").to_string();
     let selected_style = d.get("selectedTextStyle").map(str::to_string);
     let right = d.flag("buttonOnRight").unwrap_or(false);

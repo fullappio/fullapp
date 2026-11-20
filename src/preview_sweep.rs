@@ -196,3 +196,41 @@ fn translated_options_hints_and_labels_show_in_the_display_language() {
     for text in ["Choisir une langue", "Français", "Oui", "Non"] { assert!(shown.iter().any(|t| t == text), "{text} : {shown:?}"); }
     assert!(!shown.iter().any(|t| t.starts_with("txt_")), "{shown:?}");
 }
+
+/// Une option, une indication ou un choix initial qui montre une variable de l'état : le canevas montre sa valeur,
+/// comme un Text lié, dans un projet traduit (le code dit `AppLocalizations.of(context)!.hello(userName.toString())`,
+/// le canevas montrait le texte avec `${AppState.instance.userName}`) comme dans un projet à une langue (le code dit
+/// `'Hey ${AppState.instance.userName}'`, montré tel quel).
+#[test]
+fn options_and_hints_show_the_values_of_their_variables() {
+    let ctx = egui::Context::default();
+    let mut radio = Node::new(Kind::RadioButton);
+    *radio.props.options_mut() = vec!["Hello {{userName}}".into(), "No".into()];
+    let mut menu = Node::new(Kind::DropDown);
+    *menu.props.options_mut() = vec!["a".into(), "b".into()];
+    *menu.props.hint_mut() = "Hi {{userName}}".into();
+    let mut app = app_with(&ctx, vec![radio.clone(), menu.clone()]);
+    app.project.app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
+    crate::settings::set_rows(&mut app.project, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+    let row = |text: &str, fr: &str| vec![crate::localization::key(text), "fr".into(), fr.into()];
+    crate::settings::set_rows(&mut app.project, "lang.translations", &[row("Hi {{userName}}", "Salut {{userName}}")]);
+    app.project.settings.insert("lang.preview".into(), "fr".into());
+    let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
+    assert!(code.contains("AppLocalizations.of(context)!.hello(userName.toString())") && code.contains("AppLocalizations.of(context)!.hiUserName("), "{code}");
+    for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
+    for text in ["Hello Ann", "Salut Ann"] { assert!(shown.iter().any(|t| t == text), "{text} : {shown:?}"); }
+    assert!(!shown.iter().any(|t| t.contains("AppState") || t.contains("userName")), "{shown:?}");
+    // One language: the options are literals.
+    let ctx = egui::Context::default();
+    *radio.props.options_mut() = vec!["Hey {{userName}}, it's $5".into(), "No".into()];
+    let mut app = app_with(&ctx, vec![radio, menu]);
+    app.project.app_state.push(crate::model::Variable::new("userName", crate::model::VarType::String, "Ann"));
+    // What the canvas reads: the widget's code on its own (the page's selects the value in its build).
+    let code = crate::codegen::widget_code(&app.project, &app.project.pages[0].root.children[0]);
+    assert!(code.contains("'Hey ${AppState.instance.userName}, it\\'s \\$5'"), "{code}");
+    for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let shown: Vec<String> = crate::layout::paint::painted_texts(&ctx).into_iter().map(|(t, _)| t).collect();
+    for text in ["Hey Ann, it's $5", "Hi Ann"] { assert!(shown.iter().any(|t| t == text), "{text} : {shown:?}"); }
+    assert!(!shown.iter().any(|t| t.contains("AppState") || t.contains("userName")), "{shown:?}");
+}

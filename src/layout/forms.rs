@@ -378,27 +378,87 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
     compose::multi(&mut cx.tree, Prim::InputDecorator(spec), &kids, "InputDecorator")
 }
 
-/// A list of string literals (`['a', 'b'].toList()`, `[ChipData('a'), …]`): each literal, or `None` when one is an
-/// expression (a variable).
 /// A text of the code as the app shows it: a literal, or a translated one (`AppLocalizations.of(context)!.<name>`, a
 /// project with languages, crate::localization::expression) in the language the canvas shows: the project's text of
-/// that name, as the literal a project with one language would write. The translated ones were read as their key
-/// (`txt_…`) or not at all: VocoStar's menus showed keys and lost their hint.
-pub fn dart_shown(project: &crate::model::Project, v: &str) -> Option<String> {
+/// that name. The translated ones were read as their key (`txt_…`) or not at all: VocoStar's menus showed keys and
+/// lost their hint. The variables it shows have their values, as a Text's (crate::render::resolve_text): a
+/// translated text's (`.hello(userName.toString())`) and a literal's (`'Hello ${AppState.instance.userName}'`) were
+/// shown as their code.
+pub fn dart_shown(cx: &BuildCx, v: &str) -> Option<String> {
     let n = &crate::codegen::Names::STANDARD;
     if let Some(member) = v.trim().strip_prefix(&n.apply("«localizations».of(context)!.")) {
         let name = member.split_once('(').map_or(member, |(name, _)| name);
-        let text = crate::localization::text_named(project, name)?;
-        return dart_string(&crate::custom::string_dart(&text, project)).map(|text| crate::localization::preview_text(project, &text));
+        let text = crate::localization::text_named(cx.project, name)?;
+        return Some(crate::render::resolve_text(cx.project, cx.rt, &text));
     }
-    dart_string(v)
+    match interpolated(v) {
+        Some(parts) => Some(parts.into_iter().map(|(text, code)| if code { shown_value(cx, &text) } else { text }).collect()),
+        None => dart_string(v),
+    }
+}
+
+/// A string literal that interpolates code (`'Hi ${AppState.instance.userName}'`): its text and its code, in order
+/// (code: true); None for another value or a literal without code.
+fn interpolated(v: &str) -> Option<Vec<(String, bool)>> {
+    let chars: Vec<char> = v.trim().strip_prefix('\'')?.strip_suffix('\'')?.chars().collect();
+    let mut parts: Vec<(String, bool)> = vec![(String::new(), false)];
+    let mut i = 0;
+    let push = |parts: &mut Vec<(String, bool)>, c: char| match parts.last_mut() {
+        Some((text, false)) => text.push(c),
+        _ => parts.push((c.to_string(), false)),
+    };
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => {
+                let c = chars.get(i + 1).copied().unwrap_or('\\');
+                push(&mut parts, match c { 'n' => '\n', 'r' => '\r', 't' => '\t', c => c });
+                i += 2;
+            }
+            '$' if chars.get(i + 1) == Some(&'{') => {
+                let mut depth = 0;
+                let mut j = i + 2;
+                while j < chars.len() && !(chars[j] == '}' && depth == 0) {
+                    match chars[j] { '{' => depth += 1, '}' => depth -= 1, _ => {} }
+                    j += 1;
+                }
+                parts.push((chars[i + 2..j.min(chars.len())].iter().collect(), true));
+                i = j + 1;
+            }
+            '$' if chars.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic() || *c == '_') => {
+                let mut j = i + 1;
+                while j < chars.len() && (chars[j].is_ascii_alphanumeric() || chars[j] == '_') { j += 1; }
+                parts.push((chars[i + 1..j].iter().collect(), true));
+                i = j;
+            }
+            '\'' => return None,
+            c => {
+                push(&mut parts, c);
+                i += 1;
+            }
+        }
+    }
+    parts.iter().any(|(_, code)| *code).then_some(parts)
+}
+
+/// The value the canvas shows for a variable's code (`AppState.instance.userName`): the value of the app state's,
+/// page's or constant variable the generator writes so (crate::custom::value_dart), as a Text shows it; other code
+/// as it is written.
+fn shown_value(cx: &BuildCx, code: &str) -> String {
+    let rt = cx.rt;
+    let keys = rt.app_state.keys().chain(rt.page_state.keys()).chain(rt.constants.keys());
+    for key in keys {
+        if crate::custom::value_dart(&format!("{{{{{key}}}}}"), &Default::default(), cx.project) == code {
+            return crate::render::resolve_text(cx.project, rt, &format!("{{{{{key}}}}}"));
+        }
+    }
+    format!("${{{code}}}")
 }
 
 /// A list of texts of the code (`dart_shown` each).
-pub fn dart_texts(project: &crate::model::Project, v: &str) -> Option<Vec<String>> {
+pub fn dart_texts(cx: &BuildCx, v: &str) -> Option<Vec<String>> {
     let v = v.trim().trim_end_matches(".toList()");
     let inner = v.strip_prefix('[')?.strip_suffix(']')?;
-    split_top(inner).into_iter().map(|item| dart_shown(project, item)).collect()
+    split_top(inner).into_iter().map(|item| dart_shown(cx, item)).collect()
 }
 
 pub fn dart_strings(v: &str) -> Option<Vec<String>> {
