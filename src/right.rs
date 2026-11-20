@@ -389,15 +389,11 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
     // The chart's axis sections start folded (right/strips/chart).
     // ... and so do the chips' label styles (right/strips/choicechips).
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(!matches!(title, "X Axis Properties" | "Y Axis Properties" | "Child When Dragging" | "Feedback" | "Selected Text Style" | "Unselected Text Style"));
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let galley = ui.painter().text(r.left_center(), Align2::LEFT_CENTER, title, FontId::new(13.5, crate::render::bold_family()), TEXT);
+    let (resp, r, title_width) = fullapp_kit::ui::section_head(ui, title, open);
     // Where the title ends, for a ⚙ beside it (spec_ui's head_var rows).
-    ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_head"), (r, galley.width())));
-    ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER,
-        (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    if let Some(info) = section_info(&kind, title) { let hovered = ui.rect_contains_pointer(r); title_info(ui, r, hovered, galley.width(), info); }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
+    if let Some(info) = section_info(&kind, title) { let hovered = ui.rect_contains_pointer(r); title_info(ui, r, hovered, title_width, info); }
     if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     open || !q.is_empty()
 }
@@ -431,21 +427,16 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // "Platform" too (right/live/switchlisttile-0: folded under Opacity).
     let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon") && q.is_empty();
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(!folded && !(keep_collapsed && matches!(title, "Visibility" | "Padding" | "Alignment"))));
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let galley = ui.painter().text(r.left_center(), Align2::LEFT_CENTER, title, FontId::new(13.5, crate::render::bold_family()), TEXT);
+    let (resp, r, title_width) = fullapp_kit::ui::section_head(ui, title, open);
     // The body puts the options' ⚙ beside this title (options_from_variable), or another ⚙
     // (title_variable_button).
-    if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, galley.width()))); }
-    ui.data_mut(|d| d.insert_temp(egui::Id::new("section_head"), (r, galley.width())));
+    if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
     if let Some(info) = section_info(&kind, title) {
         let hovered = ui.rect_contains_pointer(r);
-        title_info(ui, r, hovered, galley.width(), info);
+        title_info(ui, r, hovered, title_width, info);
     }
-    ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER,
-        (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(),
-        FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
     if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     if open || !q.is_empty() {
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -726,14 +717,7 @@ fn animated_placeholder(ui: &mut Ui, label: &str) {
 /// The right panel's dropdown: full width, 32 high, the field edge, the value and a chevron;
 /// the choices open under it.
 pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
-    let edge = if response.hovered() { Color32::from_rgb(0x45, 0x4D, 0x55) } else { Color32::from_rgb(0x33, 0x3C, 0x43) };
-    ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, edge), StrokeKind::Inside);
-    let clip = egui::Rect::from_min_max(rect.min, egui::pos2(rect.right() - 28.0, rect.bottom()));
-    ui.painter().with_clip_rect(clip).text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, text, FontId::proportional(13.5), TEXT);
-    ui.painter().text(rect.right_center() - vec2(16.0, 0.0), Align2::CENTER_CENTER, LUCIDE_CHEVRON_DOWN.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, text));
-    egui::Popup::menu(&response).show(|ui| { ui.set_min_width(rect.width() - 12.0); add(ui) }).map(|r| r.inner)
+    fullapp_kit::ui::dropdown(ui, text, add)
 }
 
 /// A label on the left and a switch on the right, on one row 40 apart (the captures' Auto Size,
@@ -1221,21 +1205,8 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, them
 /// A full-width segmented control (Main Axis Size, the alignments, Scrollable on the captures):
 /// 32 high, filled #1C2026 with an edge, the chosen segment darker (#111215) with its own edge.
 pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &str)], selected: usize) -> Option<usize> {
-    let id = ui.make_persistent_id(id);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::from_rgb(0x1C, 0x20, 0x26), Stroke::new(1.0, Color32::from_rgb(0x26, 0x2C, 0x32)), StrokeKind::Inside);
-    let w = (rect.width() - 6.0) / options.len().max(1) as f32;
-    let mut picked = None;
-    for (i, (glyph, tip)) in options.iter().enumerate() {
-        let r = egui::Rect::from_min_size(rect.min + vec2(3.0 + w * i as f32, 3.0), vec2(w, 26.0));
-        let resp = ui.interact(r, id.with(i), Sense::click());
-        let on = i == selected;
-        if on { ui.painter().rect(r, 6, Color32::from_rgb(0x11, 0x12, 0x15), Stroke::new(1.0, Color32::from_rgb(0x22, 0x27, 0x2D)), StrokeKind::Inside); }
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on || resp.hovered() { TEXT } else { MUTED });
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *tip));
-        if resp.on_hover_text(*tip).clicked() && !on { picked = Some(i); }
-    }
-    picked
+    let options: Vec<_> = options.iter().map(|(glyph, tip)| (*glyph, fullapp_kit::ui::lucide(14.0), *tip)).collect();
+    fullapp_kit::ui::segmented_icons(ui, id, &options, selected)
 }
 
 /// A switch for a widget field kept in the node's widget fields (ListView's Shrink Wrap…).
@@ -2497,17 +2468,7 @@ pub fn toggle(ui: &mut Ui, on: &mut bool) -> egui::Response {
 }
 
 pub(crate) fn toggle_with_color(ui: &mut Ui, on: &mut bool, on_color: Color32) -> egui::Response {
-    let (r, mut resp) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::click());
-    if resp.clicked() {
-        *on = !*on;
-        resp.mark_changed();
-    }
-    let t = ui.ctx().animate_bool(resp.id, *on);
-    let fill = crate::render::lerp_color(Color32::from_rgb(0x3A, 0x3C, 0x42), on_color, t);
-    ui.painter().rect_filled(r, CornerRadius::same(10), fill);
-    let x = egui::lerp(r.left() + 10.0..=r.right() - 10.0, t);
-    ui.painter().circle_filled(egui::pos2(x, r.center().y), 7.0, Color32::WHITE);
-    resp
+    fullapp_kit::ui::toggle_with_color(ui, on, on_color)
 }
 
 // ---------------------------------------------------------------- actions
@@ -2725,41 +2686,13 @@ fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
 /// A dark two-segment switch filling the width (right/tabs: Actions | Action Blocks, On Page Load |
 /// On Action Trigger); the chosen segment is darker with bold text.
 pub(crate) fn seg_two(ui: &mut Ui, labels: [(Option<(char, &str)>, &str); 2], selected: usize) -> usize {
-    let mut chosen = selected;
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
-    ui.painter().rect_filled(rect, 8, PANEL2);
-    let half = (rect.width() - 6.0) / 2.0;
-    for (i, (icon, label)) in labels.iter().enumerate() {
-        let r = egui::Rect::from_min_size(rect.min + vec2(3.0 + i as f32 * half, 3.0), vec2(half, rect.height() - 6.0));
-        let on = selected == i;
-        if on { ui.painter().rect_filled(r, 6, Color32::from_rgb(0x14, 0x15, 0x18)); }
-        let font = if on { FontId::new(12.5, crate::render::bold_family()) } else { FontId::proportional(12.5) };
-        let colour = if on { TEXT } else { MUTED };
-        let text_w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), colour).size().x;
-        let icon_w = if icon.is_some() { 20.0 } else { 0.0 };
-        let left = r.center().x - (text_w + icon_w) / 2.0;
-        if let Some((glyph, family)) = icon {
-            ui.painter().text(egui::pos2(left + 7.0, r.center().y), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name((*family).into())), colour);
-        }
-        ui.painter().text(egui::pos2(left + icon_w, r.center().y), Align2::LEFT_CENTER, *label, font, colour);
-        if ui.interact(r, ui.id().with(("seg-two", i, label)), Sense::click()).clicked() { chosen = i; }
-    }
-    chosen
+    let labels = labels.map(|(icon, label)| (icon.map(|(glyph, family)| (glyph, egui::FontFamily::Name(family.into()))), label));
+    fullapp_kit::ui::segmented(ui, ("seg-two", labels[0].1, labels[1].1), &labels, selected)
 }
 
 /// An accent button filling the width with an optional glyph (right/tabs: "+ Add Action", "Add Query").
 pub(crate) fn accent_wide(ui: &mut Ui, glyph: Option<(char, &str)>, label: &str) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
-    ui.painter().rect_filled(rect, 8, if response.hovered() { ACCENT_HI } else { ACCENT });
-    let font = FontId::new(13.0, crate::render::bold_family());
-    let text_w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), Color32::WHITE).size().x;
-    let icon_w = if glyph.is_some() { 20.0 } else { 0.0 };
-    let left = rect.center().x - (text_w + icon_w) / 2.0;
-    if let Some((g, family)) = glyph {
-        ui.painter().text(egui::pos2(left + 7.0, rect.center().y), Align2::CENTER_CENTER, g.to_string(), FontId::new(14.0, egui::FontFamily::Name(family.into())), Color32::WHITE);
-    }
-    ui.painter().text(egui::pos2(left + icon_w, rect.center().y), Align2::LEFT_CENTER, label, font, Color32::WHITE);
-    response
+    fullapp_kit::ui::accent_button(ui, glyph.map(|(g, family)| (g, egui::FontFamily::Name(family.into()))), label)
 }
 
 fn actions(app: &mut FlowApp, ui: &mut Ui) {

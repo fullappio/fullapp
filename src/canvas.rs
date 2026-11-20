@@ -650,7 +650,7 @@ fn fit_scale(avail: Rect, dev: egui::Vec2) -> f32 {
 }
 
 fn pill(ui: &mut Ui, rect: Rect) {
-    ui.painter().rect(rect, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+    fullapp_kit::ui::pill(ui, rect);
 }
 
 fn draw_keyboard(ui: &Ui, screen: Rect, device: &Device, landscape: bool, dark: bool) {

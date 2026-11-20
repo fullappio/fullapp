@@ -4,6 +4,7 @@ pub mod chrome;
 pub mod http;
 pub mod render;
 pub mod storage;
+pub mod ui;
 
 use std::{
     collections::VecDeque,

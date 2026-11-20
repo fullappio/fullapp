@@ -401,22 +401,14 @@ fn icon_button(ui: &mut Ui, glyph: char, tip: &str, selected: bool) -> egui::Res
 
 
 pub fn search_box(ui: &mut Ui, text: &mut String, hint: &str) {
-    let field = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
-        ui.spacing_mut().interact_size.y = 20.0;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("\u{f34b}").family(egui::FontFamily::Name("material".into())).size(16.0).color(MUTED));
-            // An × clears a search that has text (panels/01-palette/31-search-tex).
-            let clear = !text.is_empty();
-            let response = ui.add(egui::TextEdit::singleline(text).hint_text(hint).frame(false).desired_width(ui.available_width() - if clear { 22.0 } else { 0.0 }));
-            if clear && ui.add(egui::Button::new(RichText::new("✕").size(12.0).color(MUTED)).frame(false)).clicked() { text.clear(); }
-            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("search_box_rect", hint)), response.rect));
-            if hint == "Search variables" && ui.ctx().data_mut(|data|data.remove_temp::<bool>(egui::Id::new("variable_search_autofocus"))).unwrap_or(false) {
-                response.request_focus();
-            }
-            response.has_focus()
-        }).inner
-    });
-    if hint == "Search variables" && field.inner {
+    // An × clears a search that has text (panels/01-palette/31-search-tex).
+    let field = fullapp_kit::ui::search_box(ui, text, hint);
+    let response = &field.inner;
+    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("search_box_rect", hint)), response.rect));
+    if hint == "Search variables" && ui.ctx().data_mut(|data|data.remove_temp::<bool>(egui::Id::new("variable_search_autofocus"))).unwrap_or(false) {
+        response.request_focus();
+    }
+    if hint == "Search variables" && response.has_focus() {
         ui.painter().rect_stroke(field.response.rect, 8, Stroke::new(1.0, ACCENT_HI), StrokeKind::Inside);
     }
 }

@@ -423,3 +423,45 @@ fn title_bar_text_shares_one_size_and_the_studio_menu_is_smaller() {
     }
     assert!(chrome::MENU_TEXT_SIZE < fullapp_kit::chrome::TITLE_TEXT_SIZE);
 }
+
+#[test]
+#[ignore]
+fn capture_studios_for_review() {
+    let dir = PathBuf::from(std::env::var("STUDIO_SHOTS").expect("STUDIO_SHOTS"));
+    fs::create_dir_all(&dir).unwrap();
+    for light in [false, true] {
+        let ctx = Context::default();
+        let mut app = fixture(&ctx);
+        app.dashboard.light = light;
+        let mut textures = std::collections::HashMap::new();
+        for studio in [ModuleId::Build, ModuleId::Design, ModuleId::Screen] {
+            send(&mut app, &ctx, Request::Activate(studio));
+            let mut last = None;
+            for _ in 0..12 {
+                let out = frame(&ctx, &mut app, WIDE, vec![]);
+                for (id, delta) in &out.textures_delta.set {
+                    let egui::ImageData::Color(src) = &delta.image;
+                    if let Some([x, y]) = delta.pos {
+                        let dst: &mut egui::ColorImage = textures.get_mut(id).unwrap();
+                        for row in 0..src.size[1] {
+                            let start = (y + row) * dst.size[0] + x;
+                            dst.pixels[start..start + src.size[0]].copy_from_slice(
+                                &src.pixels[row * src.size[0]..(row + 1) * src.size[0]],
+                            );
+                        }
+                    } else {
+                        textures.insert(*id, (**src).clone());
+                    }
+                }
+                last = Some(out);
+            }
+            let out = last.unwrap();
+            let jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
+            let name = format!("{studio:?}-{}.png", if light { "light" } else { "dark" });
+            crate::audit::rasterize(&jobs, &textures, WIDE[0] as u32, WIDE[1] as u32)
+                .unwrap()
+                .save(dir.join(name))
+                .unwrap();
+        }
+    }
+}

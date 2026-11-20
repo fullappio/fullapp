@@ -187,21 +187,16 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
     let mut fonts = FontDefinitions::default();
     let try_font = |paths: &[&str]| paths.iter().find_map(|p| std::fs::read(p).ok());
     let symbols = try_font(&["/System/Library/Fonts/Supplemental/Arial Unicode.ttf"]);
-    // Installed 7.2.41 ModernDarkModeTheme.primaryFontFamily at 0x296acd8
-    // returns Inter (PP+0x20538). Both faces are byte-identical to the bundle;
-    // see evidence/mission-parity-20261111/fonts.json.
-    fonts.font_data.insert("ui".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Regular.ttf"))));
-    fonts.families.get_mut(&FontFamily::Proportional).unwrap().insert(0, "ui".into());
     if let Some(s) = symbols {
         fonts.font_data.insert("symbols".into(), Arc::new(FontData::from_owned(s)));
         fonts.families.get_mut(&FontFamily::Proportional).unwrap().push("symbols".into());
     }
-    fonts.font_data.insert("ui-bold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Bold.ttf"))));
-    let mut bold_list = vec!["ui-bold".to_string()];
-    bold_list.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
-    // Material Icons (Apache-2.0), the icon font the original ships in flutter_assets/fonts
-    fonts.font_data.insert("material".into(), Arc::new(FontData::from_static(include_bytes!("../assets/MaterialIcons-Regular.otf"))));
-    fonts.families.insert(FontFamily::Name("material".into()), vec!["material".into()]);
+    // Installed 7.2.41 ModernDarkModeTheme.primaryFontFamily at 0x296acd8
+    // returns Inter (PP+0x20538). Both faces are byte-identical to the bundle;
+    // see evidence/mission-parity-20261111/fonts.json.
+    // Inter ("ui", "storyboard", "storyboard-bold", "bold"), Lucide and the Material icons
+    // (Apache-2.0, the icon font the original ships in flutter_assets/fonts), shared with the studios.
+    fullapp_kit::ui::register_fonts(&mut fonts);
     fonts.font_data.insert("navigation-material".into(), Arc::new(FontData::from_static(nav_icons::FONT_BYTES)));
     fonts.families.insert(FontFamily::Name("navigation-material".into()), vec!["navigation-material".into()]);
     fonts.font_data.insert("flutterflow-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NewFFIcons.ttf"))));
@@ -212,17 +207,6 @@ pub(crate) fn setup_style_at(ctx: &egui::Context, scale: f32, studio_fonts: bool
     fonts.families.insert(FontFamily::Name("widget-tree-icons".into()), vec!["widget-tree-icons".into()]);
     widget_icons::register_fonts(&mut fonts);
     icon_picker::register_fonts(&mut fonts);
-    fonts.font_data.insert("lucide-light".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Lucide300.ttf"))));
-    fonts.families.insert(FontFamily::Name("lucide-light".into()), vec!["lucide-light".into()]);
-    fonts.font_data.insert("storyboard".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Regular.ttf"))));
-    let mut inter_fallback = vec!["storyboard".into()];
-    inter_fallback.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
-    fonts.families.insert(FontFamily::Name("storyboard".into()), inter_fallback);
-    fonts.font_data.insert("storyboard-bold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-SemiBold.ttf"))));
-    let mut inter_bold_fallback = vec!["storyboard-bold".into()];
-    inter_bold_fallback.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
-    fonts.families.insert(FontFamily::Name("storyboard-bold".into()), inter_bold_fallback);
-    fonts.families.insert(FontFamily::Name("bold".into()), bold_list);
     if studio_fonts {
         fullapp_design::register_fonts(&mut fonts);
         fullapp_screens::register_fonts(&mut fonts);

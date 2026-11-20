@@ -116,12 +116,7 @@ fn slider(ui: &mut egui::Ui, value: &mut f64) -> egui::Response {
         let v = (v * 100.0).round() / 100.0;
         if v != *value { *value = v; response.mark_changed(); }
     }
-    let x = left + (right - left) * value.clamp(0.0, 1.0) as f32;
-    let y = rect.center().y;
-    let p = ui.painter();
-    p.rect_filled(egui::Rect::from_min_max(egui::pos2(left, y - 2.0), egui::pos2(right, y + 2.0)), 2, crate::settings_ui::SWITCH_OFF);
-    p.rect_filled(egui::Rect::from_min_max(egui::pos2(left, y - 2.0), egui::pos2(x, y + 2.0)), 2, crate::app::ACCENT);
-    p.circle_filled(egui::pos2(x, y), 7.0, egui::Color32::WHITE);
+    fullapp_kit::ui::paint_slider(ui, rect, value.clamp(0.0, 1.0) as f32);
     response.widget_info(|| egui::WidgetInfo::slider(true, *value, "Opacity"));
     response
 }
