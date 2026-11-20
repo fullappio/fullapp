@@ -2532,11 +2532,6 @@ impl FlowApp {
                     ctx.request_repaint();
                     Ok(())
                 }
-                Request::ToggleAppearance => {
-                    self.dashboard.light = !self.dashboard.light;
-                    ctx.request_repaint();
-                    Ok(())
-                }
                 Request::Dashboard => {
                     if self.close_project(true) {
                         if !self.no_save {

@@ -10,21 +10,18 @@ use std::path::Path;
 pub(crate) static BUILD: ModuleInfo = ModuleInfo {
     id: ModuleId::Build,
     label: "Build",
-    group: "Development",
     icon: "construction_outlined",
     shortcut: Key::Num1,
 };
 static DESIGN: ModuleInfo = ModuleInfo {
     id: ModuleId::Design,
     label: "Design",
-    group: "Creative",
     icon: "architecture_outlined",
     shortcut: Key::Num2,
 };
 static SCREEN: ModuleInfo = ModuleInfo {
     id: ModuleId::Screen,
     label: "Screen",
-    group: "Creative",
     icon: "screenshot_outlined",
     shortcut: Key::Num3,
 };

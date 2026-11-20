@@ -1,5 +1,5 @@
 use super::Modules;
-use crate::app::{ACCENT, ACCENT_HI, BG, MUTED, TEXT};
+use crate::app::{ACCENT, ACCENT_HI, BG, PANEL2, TEXT};
 use egui::{
     vec2, Align, Button, Color32, Context, Key, KeyboardShortcut, Modifiers, RichText, Sense, Ui,
 };
@@ -8,6 +8,7 @@ use fullapp_kit::{ModuleInfo, Request, Shell};
 
 pub(super) const OVERFLOW_ICON: &str = "\u{f1ea}";
 const STUDIO_TRANSITION: f32 = 0.18;
+const MENU_WIDTH: f32 = 174.0;
 
 pub(crate) fn title_bar(ctx: &Context, light: bool, show: impl FnOnce(&mut Ui)) {
     egui::TopBottomPanel::top("top")
@@ -80,7 +81,9 @@ impl Modules {
             ui.push_id("studio_tabs", |ui| {
                 let visible = self.slots.each_ref().map(|slot| slot.visible);
                 let indicator_id = ui.id().with(("studio_indicator", with_labels, visible));
+                let backdrop = ui.painter().add(egui::Shape::Noop);
                 let indicator = ui.painter().add(egui::Shape::Noop);
+                let mut bounds = egui::Rect::NOTHING;
                 for slot in self.slots.iter().filter(|slot| slot.visible) {
                     let info = slot.registration.info;
                     let selected = self.active == info.id;
@@ -108,6 +111,7 @@ impl Modules {
                             .fill(Color32::TRANSPARENT)
                             .selected(selected),
                     );
+                    bounds = bounds.union(response.rect);
                     if selected {
                         let animate = |key, value| {
                             ui.ctx().animate_value_with_time(
@@ -143,6 +147,14 @@ impl Modules {
                         shell.request(Request::Activate(info.id));
                     }
                 }
+                ui.painter().set(
+                    backdrop,
+                    egui::Shape::rect_filled(
+                        bounds.expand2(vec2(3.0, 1.0)),
+                        CONTROL_RADIUS + 2,
+                        chrome_color(PANEL2, light),
+                    ),
+                );
             });
         }
 
@@ -156,30 +168,21 @@ impl Modules {
         let overflow_icon = RichText::new(OVERFLOW_ICON)
             .font(crate::nav_icons::font(19.0))
             .color(overflow_color);
-        let (menu, _) = egui::containers::menu::MenuButton::new(overflow_icon)
+        let overflow_button = Button::new(overflow_icon)
+            .frame(false)
+            .min_size(vec2(30.0, 26.0));
+        let (menu, _) = egui::containers::menu::MenuButton::from_button(overflow_button)
             .config(
                 egui::containers::menu::MenuConfig::new()
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
             )
             .ui(ui, |ui| {
-                ui.set_min_width(235.0);
-                let mut group = "";
+                ui.set_min_width(MENU_WIDTH);
                 for slot in &mut self.slots {
                     let info = slot.registration.info;
-                    if info.group != group {
-                        if !group.is_empty() {
-                            ui.separator();
-                        }
-                        group = info.group;
-                        ui.label(
-                            RichText::new(group)
-                                .size(11.0)
-                                .color(chrome_color(MUTED, light)),
-                        );
-                    }
                     let response = ui
                         .allocate_ui_with_layout(
-                            vec2(235.0, 26.0),
+                            vec2(MENU_WIDTH, 26.0),
                             egui::Layout::right_to_left(Align::Center),
                             |ui| {
                                 let label = format!("Show {} in title bar", info.label);
@@ -209,8 +212,7 @@ impl Modules {
                                         studio_icon(info, 16.0, foreground),
                                         RichText::new(info.label).color(foreground),
                                     ))
-                                    .selected(self.active == info.id)
-                                    .shortcut_text(ui.ctx().format_shortcut(&shortcut(info))),
+                                    .selected(self.active == info.id),
                                 )
                             },
                         )
@@ -219,22 +221,6 @@ impl Modules {
                         shell.request(Request::Activate(info.id));
                         ui.close();
                     }
-                }
-                ui.separator();
-                if ui.button("Agents and API keys…").clicked() {
-                    shell.request(Request::Preferences(self.active));
-                    ui.close();
-                }
-                if ui
-                    .button(if shell.light() {
-                        "Dark Mode"
-                    } else {
-                        "Light Mode"
-                    })
-                    .clicked()
-                {
-                    shell.request(Request::ToggleAppearance);
-                    ui.close();
                 }
             });
         menu.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Modules"));

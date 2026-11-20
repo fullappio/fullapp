@@ -45,7 +45,6 @@ pub enum ModuleId {
 pub struct ModuleInfo {
     pub id: ModuleId,
     pub label: &'static str,
-    pub group: &'static str,
     pub icon: &'static str,
     pub shortcut: egui::Key,
 }
@@ -97,7 +96,6 @@ pub struct SharedTextStyle {
 pub enum Request {
     Activate(ModuleId),
     Preferences(ModuleId),
-    ToggleAppearance,
     Dashboard,
     Undo,
     Redo,
