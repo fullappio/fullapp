@@ -1369,6 +1369,8 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
     }
     p.settings = current.settings.clone();
     p.package_name = current.package_name.clone();
+    // Custom code the agent wrote with FlutterFlow's names says the standard ones (codegen::custom_rewrite).
+    crate::codegen::custom_rewrite::upgrade_project(&mut p);
     let unknown = unknown.iter().map(|path| unknown_field_message(&p, path)).collect();
     Ok((p, unknown))
 }

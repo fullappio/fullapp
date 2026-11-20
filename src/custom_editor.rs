@@ -479,6 +479,14 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui, index: usize) {
             file.source = crate::sources::rename_identifier(&file.source, &old, &new);
         }
         if file.category == "Functions" { crate::custom::managed_function(&crate::codegen::Names::STANDARD, &mut file); }
+        // Code pasted with FlutterFlow's names is saved with the standard ones (codegen::custom_rewrite).
+        if crate::codegen::custom_rewrite::is_dart(&file) {
+            let (text, changes) = crate::codegen::custom_rewrite::to_standard(&app.project, &file.source);
+            if !changes.is_empty() {
+                file.source = text;
+                app.toast(format!("Saved with the standard names: {}", changes.join(", ")));
+            }
+        }
         let others: Vec<SourceFile> = app.project.custom_code.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, f)| f.clone()).chain(std::iter::once(file.clone())).collect();
         match crate::sources::source_error(&file, &others) {
             Some(error) => draft.error = Some(error.to_string()),

@@ -2862,16 +2862,14 @@ fn first_format() -> u32 { 1 }
 
 /// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
 pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
-    let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     upgrade(&mut v)?;
     let mut project = project_from_full_value(v)?;
-    // Format 5 → 6: the custom code written with FlutterFlow's names says the standard ones. The step reads the whole
-    // project (its theme's colours, its texts, its pages' classes), so it runs on the project once read; what it
-    // changed is kept in the project until the editor has shown it (FlowApp::open_project, with Undo).
-    if format < 6 {
-        let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
-        project.code_rewrites.extend(rewritten);
-    }
+    // The custom code written with FlutterFlow's names says the standard ones (format 5 → 6, and since then on every
+    // opening: a project saved in a later format may still hold such code, pasted or written by an older build). The
+    // step reads the whole project (its theme's colours, its texts, its pages' classes), so it runs on the project once
+    // read; what it changed is kept in the project until the editor has shown it (FlowApp::open_project, with Undo).
+    let rewritten = crate::codegen::custom_rewrite::upgrade_project(&mut project);
+    project.code_rewrites.extend(rewritten);
     Ok(project)
 }
 

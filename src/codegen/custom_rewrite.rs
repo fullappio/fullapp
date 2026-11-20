@@ -290,7 +290,8 @@ impl<'a> Rewriter<'a> {
     /// `source` (a custom action, function or widget) with the standard names and shapes, and what changed.
     pub fn to_standard(&self, source: &str) -> (String, Vec<String>) {
         let mut log = Log::default();
-        let text = imports(source, &self.0.paths, &mut log);
+        let text = header(source, &mut log);
+        let text = imports(&text, &self.0.paths, &mut log);
         let text = standard_words(&self.0, &text, &mut log);
         let text = buttons(&text, &mut log);
         (text, log.lines())
@@ -355,6 +356,21 @@ pub fn put_back(project: &mut Project, r: &Rewritten) {
     } else if let Some(f) = project.custom_code.iter_mut().find(|f| f.name == r.name && f.category == r.category) {
         f.source = r.before.clone();
     }
+}
+
+/// The automatic imports' comment names the product: `// Automatic FlutterFlow imports` → `// Automatic FullApp imports`.
+fn header(src: &str, log: &mut Log) -> String {
+    let (old, new) = (format!("// Automatic {} imports", Names::FLUTTERFLOW.product), format!("// Automatic {} imports", Names::STANDARD.product));
+    let mut out = String::with_capacity(src.len());
+    for line in src.split_inclusive('\n') {
+        if line.trim_end() == old {
+            log.add(&format!("`{old}`"), &format!("`{new}`"));
+            out.push_str(&line.replacen(&old, &new, 1));
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
 }
 
 /// The paths of the import and export directives (`import '/flutter_flow/flutter_flow_util.dart';`), by `paths`.
@@ -727,7 +743,7 @@ mod tests {
         let p = project();
         let src = "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\nimport '/pages/home_page/home_page_widget.dart';\nimport 'package:flutter/material.dart';\n\n// FFAppState() keeps the count\nFuture f(BuildContext context) async {\n  FFAppState().count = FFAppState().count + 1;\n  print('FFAppState() ${FFAppState().count}');\n  context.watch<FFAppState>();\n  final c = FlutterFlowTheme.of(context).primary;\n  final s = FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText);\n  final theme = FlutterFlowTheme.of(context);\n  final f = FlutterFlowTheme.of(context).bodyMediumFamily;\n  final x = FlutterFlowTheme.of(context).primaryFont;\n  final l = FFLocalizations.of(context).languageCode;\n  final p = ffLatLngOf(null);\n  final page = HomePageWidget();\n  final k = FFAppConstants.apiUrl;\n}\n";
         let (out, changes) = to_standard(&p, src);
-        assert_eq!(out, "// Automatic FlutterFlow imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart';\n\n// FFAppState() keeps the count\nFuture f(BuildContext context) async {\n  AppState.instance.count = AppState.instance.count + 1;\n  print('FFAppState() ${AppState.instance.count}');\n  context.watch<AppState>();\n  final c = context.appColors.primary;\n  final s = context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText);\n  final theme = AppThemeNames.of(context);\n  final f = AppThemeNames.of(context).bodyMediumFamily;\n  final x = FlutterFlowTheme.of(context).primaryFont;\n  final l = AppLocalizations.of(context)!.localeName;\n  final p = latLngOf(null);\n  final page = HomePage();\n  final k = AppConstants.apiUrl;\n}\n");
+        assert_eq!(out, "// Automatic FullApp imports\nimport '/core/app_theme.dart';\nimport '/core/util.dart';\nimport '/core/list_scroll_direction.dart';\nimport '/pages/home_page/home_page.dart';\nimport 'package:flutter/material.dart';\n\n// FFAppState() keeps the count\nFuture f(BuildContext context) async {\n  AppState.instance.count = AppState.instance.count + 1;\n  print('FFAppState() ${AppState.instance.count}');\n  context.watch<AppState>();\n  final c = context.appColors.primary;\n  final s = context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText);\n  final theme = AppThemeNames.of(context);\n  final f = AppThemeNames.of(context).bodyMediumFamily;\n  final x = FlutterFlowTheme.of(context).primaryFont;\n  final l = AppLocalizations.of(context)!.localeName;\n  final p = latLngOf(null);\n  final page = HomePage();\n  final k = AppConstants.apiUrl;\n}\n");
         assert!(changes.contains(&"`FFAppState()` → `AppState.instance` (3)".to_string()), "{changes:?}");
         assert!(changes.contains(&"`'/flutter_flow/flutter_flow_util.dart'` → `'/core/util.dart'`".to_string()), "{changes:?}");
         // What was left is said, with its line.
@@ -855,6 +871,29 @@ mod tests {
         assert!(demo.source.contains("FFAppState()"));
         let d = crate::diagnostics::of_project(&app.project);
         assert!(d.iter().any(|d| d.severity == crate::diagnostics::Severity::Warning && d.file.as_ref().is_some_and(|(p, _)| p == "lib/custom_code/widgets/demo_field.dart") && d.message.contains("`FFAppState` is FlutterFlow's name: write `AppState.instance`")), "{d:?}");
+    }
+
+    /// A project saved in the current format that still holds FlutterFlow's names (written by an older build, pasted)
+    /// is rewritten when opened too, its automatic imports' comment included; a new action's template says FullApp.
+    #[test]
+    fn a_project_in_the_current_format_is_rewritten_when_opened() {
+        let mut p = project();
+        p.custom_code.push(crate::sources::SourceFile { name: "bump".into(), category: "Actions".into(), source: "// Automatic FlutterFlow imports\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/custom_functions.dart';\n\nFuture bump() async {\n  FFAppState().count = 1;\n}\n".into(), ..Default::default() });
+        let text = crate::model::project_to_json(&p);
+        assert!(text.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)));
+        let opened = crate::model::project_from_json(&text).unwrap();
+        let bump = opened.custom_code.iter().find(|f| f.name == "bump").unwrap();
+        assert_eq!(bump.source, "// Automatic FullApp imports\nimport '/core/util.dart';\nimport '/core/custom_functions.dart';\n\nFuture bump() async {\n  AppState.instance.count = 1;\n}\n");
+        assert_eq!(opened.code_rewrites.len(), 1);
+        assert!(project_leftovers(&opened).is_empty(), "{:?}", project_leftovers(&opened));
+        // The agent's custom code too.
+        let agent = crate::ai_builder::load_agent_project(&text, &p).unwrap();
+        assert_eq!(agent.custom_code.iter().find(|f| f.name == "bump").unwrap().source, bump.source);
+        for category in ["Actions", "Widgets"] {
+            let new = crate::custom::new_original(&opened, category).source;
+            assert!(new.starts_with("// Automatic FullApp imports\n") && !new.contains("flutter_flow") && !new.contains("FlutterFlow"), "{new}");
+            assert!(to_standard(&opened, &new).1.is_empty(), "{new}");
+        }
     }
 
     /// lib/main.dart's `main()` unlocked in the File Explorer is the person's Dart too.
