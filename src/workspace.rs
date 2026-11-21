@@ -237,22 +237,39 @@ fn card_frame() -> egui::Frame {
 /// The list on the left, the selected item's full editor on the right.
 fn two_columns(app: &mut FlowApp, ui: &mut Ui, body: Rect, list_w: f32, list: impl FnOnce(&mut FlowApp, &mut Ui), main: impl FnOnce(&mut FlowApp, &mut Ui)) {
     let resource = app.left != LeftTab::Settings;
-    let left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));
-    let right = Rect::from_min_max(pos2(left.right() + 6.0, body.top()), body.max);
+    let mut left = Rect::from_min_size(body.min, vec2(list_w.min(body.width() * 0.36), body.height()));
+    let mut right = Rect::from_min_max(pos2(left.right() + 6.0, body.top()), body.max);
+    if !resource {
+        // App Settings as the original lays it out (evidence/settings-parite-20261121, 1600×1000): the column's card
+        // from 52 to 374 under the top bar (45), the page's card from 380 to 10 short of the window's edge, 47 down;
+        // both end 966 down, over the status bar.
+        let full = body.expand(4.0);
+        left = Rect::from_min_max(pos2(full.left() + 4.0, full.top()), pos2(full.left() + 4.0 + 322.0, full.bottom() - 4.0));
+        right = Rect::from_min_max(pos2(left.right() + 6.0, full.top() + 2.0), pos2(full.right() - 10.0, left.bottom()));
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("settings_card_rect"), right));
+    }
+    let frame = |column: bool| if resource { card_frame() } else {
+        // The original's cards: 0x15181b with a 0x2e333a edge (the column), 0x16181b with 0x23272d (the page).
+        if column { card_frame().fill(egui::Color32::from_rgb(0x15, 0x18, 0x1B)).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x2E, 0x33, 0x3A))).corner_radius(10) }
+        else { card_frame().fill(crate::app_details::PANEL).stroke(Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2D))).corner_radius(10) }
+    };
     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
-        card_frame().show(ui, |ui| {
+        frame(true).show(ui, |ui| {
             let padding = if resource { 26.0 } else { 24.0 };
             ui.set_min_size(left.size() - vec2(padding, padding));
             ui.set_max_width(left.width() - padding);
-            egui::ScrollArea::vertical().id_salt("ws_list").auto_shrink([false, false]).show(ui, |ui| list(app, ui));
+            // Settings: the column scrolls its list itself, under its title and search field.
+            if resource { egui::ScrollArea::vertical().id_salt("ws_list").auto_shrink([false, false]).show(ui, |ui| list(app, ui)); } else { list(app, ui); }
         });
     });
     ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
         let margin = if resource { 20 } else { 12 };
-        card_frame().inner_margin(egui::Margin::same(margin)).show(ui, |ui| {
-            let padding = margin as f32 * 2.0 + if resource { 2.0 } else { 0.0 };
-            ui.set_min_size(right.size() - vec2(padding, padding));
-            ui.set_max_width(right.width() - padding);
+        // Settings: the pages keep their content where it was (409 across, 61 down) in the moved card.
+        let inner = if resource { egui::Margin::same(margin) } else { egui::Margin { left: 8, right: 8, top: 13, bottom: 12 } };
+        frame(false).inner_margin(inner).show(ui, |ui| {
+            let padding = if resource { vec2(margin as f32 * 2.0 + 2.0, margin as f32 * 2.0 + 2.0) } else { vec2(18.0, 27.0) };
+            ui.set_min_size(right.size() - padding);
+            ui.set_max_width(right.width() - padding.x);
             main(app, ui);
         });
     });

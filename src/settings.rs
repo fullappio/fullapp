@@ -5,7 +5,7 @@
 
 use crate::app::*;
 use crate::model::*;
-use egui::{vec2, Color32, RichText, Stroke, Ui};
+use egui::{Color32, RichText, Stroke, Ui};
 
 #[derive(Clone, Copy)]
 pub enum F {
@@ -641,6 +641,10 @@ pub const SECTIONS: &[Section] = &[
     },
     // Original groupData 0x18a1688: skills follows devEnvironment in Project Setup.
     Section { group: "PROJECT SETUP", name: "AI Skills", icon: "menu_book", fields: &[] },
+    // Listed by the original 7.2.44's column (00-colonne): their pages are filled by the PROJECT SETUP and APP
+    // SETTINGS parity work.
+    Section { group: "PROJECT SETUP", name: "Best practices", icon: "checklist", fields: &[] },
+    Section { group: "APP SETTINGS", name: "Live Activities", icon: "monitor_heart", fields: &[] },
 ];
 
 pub fn get(p: &Project, key: &str, default: &str) -> String {
@@ -687,75 +691,9 @@ pub fn custom_dependencies(p: &Project) -> Vec<(String, String)> {
 }
 
 /// The section list on the left, grouped.
+/// The section list on the left, grouped (see settings_nav.rs).
 pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
-    ui.label(RichText::new("App Settings").strong().size(15.0));
-    ui.add_space(10.0);
-    egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new('\u{e151}'.to_string()).font(egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into()))).color(MUTED));
-            ui.add(egui::TextEdit::singleline(&mut app.schema.settings_search)
-                .id(egui::Id::new("app_settings_search")).frame(false)
-                .hint_text("Search App Settings...").desired_width(f32::INFINITY));
-        });
-    });
-    ui.add_space(10.0);
-    let query = app.schema.settings_search.trim().to_lowercase();
-    let mut entries: Vec<_> = SECTIONS.iter().enumerate().filter(|(_, s)| matches_search(s, &query)).collect();
-    let groups = ["GENERAL", "PROJECT SETUP", "APP SETTINGS", "DYNAMIC LINKS", "IN APP PURCHASE", "INTEGRATIONS"];
-    // The original lists Supabase first under INTEGRATIONS (captures 43-44).
-    let group_of = |s: &Section| if s.name == "Supabase" { "INTEGRATIONS" } else { s.group };
-    entries.sort_by_key(|(i, s)| {
-        let ordered: &[&str] = match group_of(s) {
-            "IN APP PURCHASE" => &["Stripe", "Braintree", "RevenueCat", "Razorpay"],
-            "INTEGRATIONS" => &["Supabase", "SQLite", "GitHub", "Algolia", "Google Analytics", "Google Maps", "AdMob", "Mux Livestream", "OneSignal", "Gemini"],
-            _ => &[],
-        };
-        (groups.iter().position(|g| *g == group_of(s)).unwrap_or(groups.len()),
-            ordered.iter().position(|name| *name == s.name).unwrap_or(i * 2))
-    });
-    if entries.is_empty() { ui.label(RichText::new("No matching settings").color(MUTED)); }
-    ui.spacing_mut().item_spacing.y = 0.0;
-    let mut last = "";
-    let mut folded = false;
-    for (i, s) in entries {
-        // The running original doesn't list AI Skills or Gemini (panels/16-settings/00-page, 02-bottom);
-        // they stay reachable from search.
-        if query.is_empty() && matches!(s.name, "AI Skills" | "Gemini") { continue; }
-        let group = group_of(s);
-        if group != last {
-            // A group header with its chevron; a click folds the group.
-            ui.add_space(if last.is_empty() { 0.0 } else { 6.0 });
-            let label = if group == "IN APP PURCHASE" { "IN APP PURCHASES & SUBSCRIPTIONS" } else { group };
-            let id = egui::Id::new(("settings_group_folded", group));
-            folded = ui.ctx().data_mut(|d| d.get_persisted::<bool>(id).unwrap_or(false)) && query.is_empty();
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), egui::Sense::click());
-            ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, label, egui::FontId::new(11.0, crate::render::bold_family()), MUTED);
-            ui.painter().text(r.right_center() - vec2(8.0, 0.0), egui::Align2::CENTER_CENTER,
-                (if folded { LUCIDE_CHEVRON_RIGHT } else { LUCIDE_CHEVRON_DOWN }).to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-            if resp.clicked() { ui.ctx().data_mut(|d| d.insert_persisted(id, !folded)); }
-            last = group;
-        }
-        if folded { continue; }
-        let on = app.schema.settings_sel == i;
-        let w = ui.available_width();
-        let (r, resp) = ui.allocate_exact_size(vec2(w, 34.0), egui::Sense::click());
-        let p = ui.painter();
-        if on || resp.hovered() {
-            p.rect_filled(r, egui::CornerRadius::same(8), PANEL2);
-        }
-        let col = if on { Color32::WHITE } else { TEXT };
-        // settingsTabData 0xfc3f70 uses NewFFIcons U+E9DB for this navigation
-        // item. The Lucide book belongs to the empty state, not the settings row.
-        let icon=if s.name=="AI Skills" {Some(('\u{e9db}',"flutterflow-icons"))}
-            else {crate::left::material_icon(s.icon).map(|ch|(ch,"material"))};
-        if let Some((ch,family)) = icon {
-            p.text(r.left_center() + vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, ch.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name(family.into())), if on { ACCENT_HI } else { MUTED });
-        }
-        p.text(r.left_center() + vec2(30.0, 0.0), egui::Align2::LEFT_CENTER, s.name, if on { egui::FontId::new(14.0, crate::render::bold_family()) } else { egui::FontId::proportional(14.0) }, col);
-        if resp.clicked() {
-            app.schema.settings_sel = i;
-        }
-    }
+    crate::settings_nav::nav(app, ui)
 }
 
 /// The selected section's settings.
@@ -852,14 +790,6 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
         });
         ui.add_space(12.0);
     });
-}
-
-fn matches_search(section: &Section, query: &str) -> bool {
-    section.name.to_lowercase().contains(query) || section.group.to_lowercase().contains(query)
-        || section.fields.iter().any(|f| f.label.to_lowercase().contains(query))
-        // Original settingsTabData 0xfc3ef0..0xfc3f2c indexes these six terms.
-        || (section.name == "AI Skills" && ["skills", "agent", "ai", "procedures", "conventions", "skill.md"]
-            .iter().any(|term| term.contains(query)))
 }
 
 fn detail_visible(p: &Project, key: &str) -> bool {
@@ -1184,14 +1114,10 @@ mod tests {
     #[test]
     fn sections_and_dependencies() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 34);
+        assert_eq!(names.len(), 36);
         assert!(names.contains(&"AI Skills"));
         let skills = SECTIONS.iter().find(|s| s.name == "AI Skills").unwrap();
         assert_eq!(skills.group, "PROJECT SETUP");
-        for query in ["ai skills", "agent", "procedures", "conventions", "skill.md"] {
-            assert!(matches_search(skills, query), "{query}");
-        }
-        assert!(!matches_search(skills, "general"));
         for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "Gemini"] {
             assert!(names.contains(&want), "{want}");
         }
@@ -1225,8 +1151,6 @@ mod tests {
         assert!(!warnings(&p, "Authentication").is_empty());
         p.settings.insert("supabase.enabled".into(), "true".into());
         assert!(warnings(&p, "Authentication").is_empty());
-        assert!(matches_search(SECTIONS.iter().find(|s| s.name == "Google Maps").unwrap(), "api key"));
-        assert!(!matches_search(&SECTIONS[0], "no-such-setting"));
     }
 
     #[test]

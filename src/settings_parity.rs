@@ -194,6 +194,7 @@ struct Player<'a> {
     last: Option<egui::FullOutput>,
     pointer: Option<Pos2>,
     capture: &'a str,
+    opened: Vec<String>,
 }
 
 impl Player<'_> {
@@ -209,6 +210,9 @@ impl Player<'_> {
             ..Default::default()
         }, |ctx| app.draw_ui(ctx));
         self.frame += 1;
+        for cmd in &out.platform_output.commands {
+            if let egui::OutputCommand::OpenUrl(u) = cmd { self.opened.push(u.url.clone()); }
+        }
         for (id, delta) in &out.textures_delta.set {
             let egui::ImageData::Color(src) = &delta.image;
             if let Some([x, y]) = delta.pos {
@@ -288,8 +292,9 @@ impl Player<'_> {
 }
 
 /// The window's own parts the toolkit does not draw: the macOS buttons left of the top bar.
-pub fn window_chrome(img: &mut image::RgbaImage) {
+pub fn window_chrome(img: &mut image::RgbaImage, active: bool) {
     for (cx, rgb) in WINDOW_BUTTONS {
+        let rgb = if active { rgb } else { [0x3B, 0x3C, 0x3F] };
         let (cy, r) = (24.0f32, 6.0f32);
         for y in (cy - r - 1.0) as u32..=(cy + r + 1.0) as u32 {
             for x in (cx - r - 1.0) as u32..=(cx + r + 1.0) as u32 {
@@ -316,15 +321,24 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
     app.schema.settings_sel = section;
     let size = [state.size[0] as f32, state.size[1] as f32];
-    let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture };
+    let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![] };
     player.idle(30)?;
-    for step in &state.steps { player.play(step)?; }
+    // A step that cannot be played (a text FullApp does not show) is skipped: the image is still written, and the
+    // state is reported failed.
+    let mut errors = vec![];
+    let mut opened = vec![];
+    for step in &state.steps {
+        if let Err(e) = player.play(step) { errors.push(e); }
+        opened.extend(player.opened.drain(..));
+    }
     player.idle(4)?;
+    opened.extend(player.opened.drain(..));
     let out = player.last.take().ok_or("nothing drawn")?;
     let found = texts(&out.shapes);
     let jobs = player.ctx.tessellate(out.shapes, out.pixels_per_point);
     let mut img = crate::audit::rasterize(&jobs, &player.textures, state.size[0], state.size[1]).map_err(|e| e.to_string())?;
-    window_chrome(&mut img);
+    // A link opened in the browser takes the focus from the window: its buttons turn grey, as in the original.
+    window_chrome(&mut img, opened.is_empty());
     let file = dir.join(format!("{}.png", state.capture));
     if let Some(parent) = file.parent() { std::fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
     img.save(&file).map_err(|e| e.to_string())?;
@@ -332,8 +346,9 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let mut rows = found;
     rows.sort_by(|a, b| a.0.min.y.total_cmp(&b.0.min.y).then(a.0.min.x.total_cmp(&b.0.min.x)));
     let txt: String = rows.iter().map(|(r, t)| format!("{} {} {} {}\t{}\n", r.min.x.round(), r.min.y.round(), r.width().round(), r.height().round(), t.replace('\n', " ⏎ "))).collect();
+    let txt = txt + &opened.iter().map(|u| format!("open_url\t{u}\n")).collect::<String>() + &errors.iter().map(|e| format!("error\t{e}\n")).collect::<String>();
     std::fs::write(file.with_extension("txt"), txt).map_err(|e| e.to_string())?;
-    Ok(file)
+    if errors.is_empty() { Ok(file) } else { Err(errors.join("\n")) }
 }
 
 /// The folder of the states: `golden/settings_parity` from the working folder, else from the source tree.
