@@ -8,7 +8,7 @@ fn note(ui: &mut Ui, value: impl Into<String>) {
 pub fn fixed(p: &Project, key: &str, locale: &str) -> bool {
     rows(p, "lang.fixed").iter().any(|r| r.len() >= 2 && r[0] == key && r[1].replace('-', "_") == locale.replace('-', "_"))
 }
-fn set_fixed(p: &mut Project, key: &str, locale: &str, on: bool) {
+pub(crate) fn set_fixed(p: &mut Project, key: &str, locale: &str, on: bool) {
     let mut entries = rows(p, "lang.fixed");
     entries.retain(|r| !(r.len() >= 2 && r[0] == key && r[1].replace('-', "_") == locale.replace('-', "_")));
     if on { entries.push(vec![key.into(), locale.into()]); }

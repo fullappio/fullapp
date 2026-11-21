@@ -261,7 +261,8 @@ pub(crate) fn translate_dialog(p: &mut Project, ui: &mut Ui, scope: &str) {
     let sources = crate::localization::sources(p).into_iter()
         .filter(|s| crate::translation_editor::in_scope(s, scope)).collect::<Vec<_>>();
     let pending = codes.iter().filter(|c| **c != primary).flat_map(|locale| {
-        sources.iter().filter(|s| !crate::translation_editor::fixed(p, &s.key, locale))
+        // Locked languages, a section's locked column and locked texts stay as they are (languages_page).
+        sources.iter().filter(|s| crate::languages_page::translatable(p, s, scope, locale))
             .map(|s| (locale.clone(), s.clone(), crate::localization::translation(p, s, locale))).collect::<Vec<_>>()
     }).collect::<Vec<_>>();
     let ready = !key.is_empty() && !pending.is_empty();

@@ -319,6 +319,14 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
     app.screenshot = None;
     let mut project = start_project(state.project.get("name").and_then(Value::as_str).unwrap_or("mytesta"));
+    // `"project": {"nav_items": true}`: each page has its nav bar item as the original's pages do (« Home » for
+    // HomePage, its label among the texts to translate).
+    if state.project.get("nav_items").and_then(Value::as_bool) == Some(true) {
+        for page in &mut project.pages {
+            let label = page.name.strip_suffix("Page").filter(|l| !l.is_empty()).unwrap_or(&page.name).to_string();
+            page.nav_item.get_or_insert(crate::model::NavItem { label, icon: "home".into() });
+        }
+    }
     for (key, value) in &state.settings { project.settings.insert(key.clone(), value.clone()); }
     app.open_project(project, None);
     app.view = View::Editor;

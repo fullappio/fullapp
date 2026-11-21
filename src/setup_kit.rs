@@ -10,7 +10,8 @@ pub const TEXT: Color32 = crate::app_details::TEXT;
 pub const MUTED: Color32 = crate::app_details::MUTED;
 pub const LINK: Color32 = Color32::from_rgb(0xAE, 0xA5, 0xFB);
 pub const ACCENT: Color32 = crate::app_details::SWITCH_ON;
-pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x4F, 0x44, 0xF0);
+/// A filled button under the pointer darkens (Translate All, 16-hover-translate-all).
+pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x36, 0x2C, 0xBE);
 /// The page behind the cards, a card, its edge.
 pub const PAGE: Color32 = crate::app_details::PANEL;
 pub const CARD: Color32 = Color32::from_rgb(0x15, 0x18, 0x1A);
@@ -213,11 +214,15 @@ pub fn outlined(ui: &Ui, rect: Rect, hovered: bool, edge: Color32) {
 
 /// A filled accent button with an optional Lucide glyph before its label; `enabled` false dims it.
 pub fn primary(ui: &mut Ui, rect: Rect, glyph_char: Option<char>, label: &str, enabled: bool, id: impl std::hash::Hash) -> Response {
+    primary_font(ui, rect, glyph_char, label, enabled, id, semibold(CONTROL))
+}
+
+/// `primary` with its label in another font (the Languages page's buttons are in the regular weight).
+pub fn primary_font(ui: &mut Ui, rect: Rect, glyph_char: Option<char>, label: &str, enabled: bool, id: impl std::hash::Hash, font: FontId) -> Response {
     let response = ui.interact(rect, ui.id().with(("primary", id)), if enabled { Sense::click() } else { Sense::hover() });
     let fill = if !enabled { Color32::from_rgb(0x2A, 0x26, 0x79) } else if response.hovered() { ACCENT_HOVER } else { ACCENT };
     let color = if enabled { Color32::WHITE } else { Color32::from_rgb(0x8E, 0x8A, 0xC4) };
     ui.painter().rect_filled(rect, 6, fill);
-    let font = semibold(CONTROL);
     let w = width(ui, label, font.clone()) + if glyph_char.is_some() { 21.0 } else { 0.0 };
     let mut x = rect.center().x - w / 2.0;
     if let Some(g) = glyph_char { glyph(ui, pos2(x + 7.0, rect.center().y), g, 13.0, color); x += 21.0; }
@@ -259,21 +264,25 @@ pub fn popup(ctx: &egui::Context, id: egui::Id, rect: Rect, content: impl FnOnce
 }
 
 /// A toast in the bottom-right corner of the window, a green check before its text, for three seconds.
-pub fn show_toast(ctx: &egui::Context, message: &str) {
+pub fn show_toast(ctx: &egui::Context, message: &str) { show_toast_kind(ctx, message, false) }
+
+/// A toast; an error's has a red ⓘ instead of the green check.
+pub fn show_toast_kind(ctx: &egui::Context, message: &str, error: bool) {
     let until = ctx.input(|i| i.time) + 3.0;
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new("setup-toast"), (message.to_string(), until)));
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("setup-toast"), (message.to_string(), until, error)));
 }
 
 pub fn toasts(ctx: &egui::Context) {
-    let Some((message, until)) = ctx.data_mut(|d| d.get_temp::<(String, f64)>(egui::Id::new("setup-toast"))) else { return };
+    let Some((message, until, error)) = ctx.data_mut(|d| d.get_temp::<(String, f64, bool)>(egui::Id::new("setup-toast"))) else { return };
     let now = ctx.input(|i| i.time);
-    if now > until { ctx.data_mut(|d| d.remove::<(String, f64)>(egui::Id::new("setup-toast"))); return; }
+    if now > until { ctx.data_mut(|d| d.remove::<(String, f64, bool)>(egui::Id::new("setup-toast"))); return; }
     ctx.request_repaint();
     let screen = ctx.content_rect();
     let rect = Rect::from_min_max(pos2(screen.right() - 376.0, screen.bottom() - 87.0), pos2(screen.right() - 17.0, screen.bottom() - 45.0));
     egui::Area::new(egui::Id::new("setup-toast-area")).order(egui::Order::Tooltip).fixed_pos(rect.min).interactable(false).show(ctx, |ui| {
         ui.painter().rect(rect, CornerRadius::same(8), POPUP, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3E, 0x45)), StrokeKind::Inside);
-        glyph(ui, pos2(rect.left() + 20.0, rect.center().y), icon::CIRCLE_CHECK, 15.0, Color32::from_rgb(0x39, 0xD2, 0xC0));
+        if error { glyph(ui, pos2(rect.left() + 20.0, rect.center().y), icon::CIRCLE_ALERT, 15.0, crate::app_details::ERROR_TEXT); }
+        else { glyph(ui, pos2(rect.left() + 20.0, rect.center().y), icon::CIRCLE_CHECK, 15.0, Color32::from_rgb(0x39, 0xD2, 0xC0)); }
         text(ui, rect.left() + 37.0, rect.center().y, &message, regular(14.0), TEXT);
         ui.allocate_rect(rect, Sense::hover());
     });
@@ -357,6 +366,23 @@ pub enum ListResult { Open, Picked(usize), Closed }
 /// 32-high rows (the current one ticked, the hovered or current one lit), ten at most before it scrolls. A click
 /// outside the list and its box, or Escape, closes it.
 pub fn list_popup(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[String], current: usize, query: Option<&mut String>) -> ListResult {
+    list_popup_with(ctx, id, anchor, options, Some(current), query, "No matches")
+}
+
+/// A list without its own search (the box is the search, or there's none), `empty` shown when it has no row.
+pub fn list_popup_plain(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[String], current: Option<usize>, empty: &str) -> ListResult {
+    list_popup_with(ctx, id, anchor, options, current, None, empty)
+}
+
+/// The list of a box whose text searches it (Add a language): the letters found in bold, the first row lit and taken
+/// by Enter.
+pub fn list_popup_search(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[String], query: &str, empty: &str) -> ListResult {
+    ctx.data_mut(|d| d.insert_temp(id.with("highlight"), query.trim().to_lowercase()));
+    if !query.trim().is_empty() && !options.is_empty() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) { return ListResult::Picked(0); }
+    list_popup_with(ctx, id, anchor, options, if query.trim().is_empty() { None } else { Some(0) }, None, empty)
+}
+
+fn list_popup_with(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[String], current: Option<usize>, query: Option<&mut String>, empty: &str) -> ListResult {
     let searching = query.is_some();
     let q = query.as_ref().map(|q| q.trim().to_lowercase()).unwrap_or_default();
     let shown: Vec<usize> = (0..options.len()).filter(|i| q.is_empty() || options[*i].to_lowercase().contains(&q)).collect();
@@ -381,7 +407,7 @@ pub fn list_popup(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[St
         }
         let list = Rect::from_min_max(pos2(rect.left() + 5.0, rect.top() + 5.0 + head), pos2(rect.right() - 5.0, rect.bottom() - 5.0));
         if shown.is_empty() {
-            text(ui, list.left() + 8.0, list.top() + 16.0, "No matches", regular(CONTROL), MUTED);
+            text(ui, list.left() + 8.0, list.top() + 16.0, empty, regular(CONTROL), MUTED);
             return;
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -390,10 +416,23 @@ pub fn list_popup(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[St
             let hovered_any = ui.rect_contains_pointer(list);
             for i in &shown {
                 let (item, r) = ui.allocate_exact_size(vec2(list.width(), 32.0), Sense::click());
-                let lit = if hovered_any { r.hovered() } else { *i == current };
+                let lit = if hovered_any { r.hovered() } else { Some(*i) == current };
                 if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, HOVER); }
-                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, &options[*i], regular(CONTROL), TEXT);
-                if *i == current { ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT); }
+                let found = ui.ctx().data(|d| d.get_temp::<String>(id.with("highlight"))).filter(|q| !q.is_empty());
+                match found.as_ref().and_then(|q| options[*i].to_lowercase().find(q.as_str()).map(|at| (at, q.len()))) {
+                    Some((at, len)) if options[*i].is_char_boundary(at) && options[*i].is_char_boundary(at + len) => {
+                        let o = &options[*i];
+                        let mut job = egui::text::LayoutJob::default();
+                        let fmt = |f: FontId, c: Color32| egui::TextFormat { font_id: f, color: c, ..Default::default() };
+                        job.append(&o[..at], 0.0, fmt(regular(CONTROL), MUTED));
+                        job.append(&o[at..at + len], 0.0, fmt(semibold(CONTROL), TEXT));
+                        job.append(&o[at + len..], 0.0, fmt(regular(CONTROL), MUTED));
+                        let g = ui.painter().layout_job(job);
+                        ui.painter().galley(pos2(item.left() + 8.0, item.center().y - g.size().y / 2.0), g, TEXT);
+                    }
+                    _ => { ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, &options[*i], regular(CONTROL), TEXT); }
+                }
+                if found.is_none() && Some(*i) == current { ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT); }
                 if r.clicked() { result = ListResult::Picked(*i); }
             }
         });

@@ -16,6 +16,7 @@ mod setup_kit;
 mod collab_page;
 mod firebase_export;
 mod firebase_page;
+mod languages_page;
 mod audit_browser;
 mod variable_icons;
 mod integration_pages;

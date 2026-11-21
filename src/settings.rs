@@ -704,7 +704,7 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     if s.name == "Firebase" { crate::firebase_page::page(app, ui); return; }
     if crate::integration_pages::page(app, ui, s) { return; }
     if s.name == "Languages" {
-        crate::translation_editor::page(app, ui);
+        crate::languages_page::page(app, ui);
         return;
     }
     if crate::setup_pages::page(app, ui, s.name) { return; }
