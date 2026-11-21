@@ -1,0 +1,2014 @@
+[
+ {
+  "capture": "03-app-settings/05-web-deployment/01-page-haut",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/02-page-bas",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/03-page-bas",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/04-custom-headers-deplie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/05-custom-header-malforme-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click_at": [
+     900,
+     534
+    ]
+   },
+   {
+    "type": "abc <meta"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/06-custom-header-malforme-quitte",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click_at": [
+     900,
+     534
+    ]
+   },
+   {
+    "type": "abc <meta"
+   },
+   {
+    "blur": true
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/07-custom-header-vide",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click_at": [
+     900,
+     534
+    ]
+   },
+   {
+    "type": "abc <meta"
+   },
+   {
+    "key": "Cmd+A"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/08-hover-learn-more",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "hover": "Learn more"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/09-hover-connect",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "hover": "Connect"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/10-hover-add-team-domains",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "hover": "Add Team Domains"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/11-hover-team-domains-used",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "hover": "Team domains used"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/12-domaine-abc-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "abc"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/13-domaine-dns-tableau",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "abc"
+   },
+   {
+    "scroll": -2000
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/14-also-www-off",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "abc"
+   },
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Also www.abc"
+   },
+   {
+    "scroll": -2000
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/15-hover-copier-dns",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "abc"
+   },
+   {
+    "scroll": -2000
+   },
+   {
+    "hover": "34.136.28.237",
+    "dx": 257
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/16-domaine-valide-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "test.example"
+   },
+   {
+    "scroll": -158
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/17-domaine-vide",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "test.example"
+   },
+   {
+    "scroll": -158
+   },
+   {
+    "key": "Cmd+A"
+   },
+   {
+    "key": "Backspace"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/18-deployment-history-deplie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "test.example"
+   },
+   {
+    "scroll": -158
+   },
+   {
+    "key": "Cmd+A"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "click": "Deployment History"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/19-cors-proxy-liste",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "None"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/20-hover-cors",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "hover": "CORS Proxy for Images (Optional)"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/21-hover-emoji",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "hover": "Import Emoji Library"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/22-hover-canvaskit",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "hover": "Bundle CanvasKit for Offline Use"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/23-hover-wasm",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "hover": "Use WASM (beta)"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/24-cors-deploy-firebase",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "None"
+   },
+   {
+    "click": "y>230:Deploy with Firebase"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/25-cors-custom-proxy",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "None"
+   },
+   {
+    "click": "y>230:Custom Proxy URL"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/26-proxy-url-abc-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "None"
+   },
+   {
+    "click": "y>230:Custom Proxy URL"
+   },
+   {
+    "click": "y>200:Custom Proxy URL",
+    "dy": 30
+   },
+   {
+    "type": "abc"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/27-proxy-url-abc-quitte",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "None"
+   },
+   {
+    "click": "y>230:Custom Proxy URL"
+   },
+   {
+    "click": "y>200:Custom Proxy URL",
+    "dy": 30
+   },
+   {
+    "type": "abc"
+   },
+   {
+    "blur": true
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/28-emoji-off",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "Import Emoji Library"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/29-canvaskit-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "Bundle CanvasKit for Offline Use"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/30-wasm-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "Use WASM (beta)"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/31-hover-canvaskit-url",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "Bundle CanvasKit for Offline Use"
+   },
+   {
+    "hover": "CanvasKit Base URL"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/32-canvaskit-url-abc",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3
+   },
+   {
+    "click": "Bundle CanvasKit for Offline Use"
+   },
+   {
+    "click": "/canvaskit/",
+    "dx": 100
+   },
+   {
+    "key": "Cmd+A"
+   },
+   {
+    "type": "abc"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/33-hover-page-titles",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Individual Page Titles"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/34-hover-indexing",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Allow Search Engine Indexing"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/35-hover-watermark",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Show Watermark"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/36-hover-pwa",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Enable PWA (progressive web app)"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/37-hover-showcasing",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Allow Showcasing"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/38-hover-url-strategy",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "URL Strategy"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/39-page-titles-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.individual_titles": "true"
+  },
+  "steps": [
+   {
+    "scroll": -472
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/40-indexing-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.individual_titles": "true",
+   "web.indexing": "true"
+  },
+  "steps": [
+   {
+    "scroll": -472
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/41-watermark-off",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.individual_titles": "true",
+   "web.watermark": "false"
+  },
+  "steps": [
+   {
+    "scroll": -472
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/42-pwa-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.individual_titles": "true",
+   "web.pwa": "true"
+  },
+  "steps": [
+   {
+    "scroll": -472
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/43-showcasing-on",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.individual_titles": "true",
+   "web.showcasing": "true"
+  },
+  "steps": [
+   {
+    "scroll": -472
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/44-pwa-on-orientation",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.pwa": "true"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/45-web-orientation-liste",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.pwa": "true"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "Portrait Primary"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/46-hover-web-orientation",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.pwa": "true"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Web Orientation"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/47-url-strategy-liste",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "Path (default)"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/48-hover-favicon",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Favicon"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/49-hover-status-bar",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Status Bar Color"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/50-hover-social-image",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover": "Social Share Image"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/51-hover-envoi-favicon",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "hover_at": [
+     737,
+     283
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/52-favicon-liste",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "Select asset"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/53-status-bar-color-clic",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "#f1f4f8"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/54-status-bar-zzz-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "#f1f4f8"
+   },
+   {
+    "type": "zzz"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/55-status-bar-zzz-quitte",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click": "#f1f4f8"
+   },
+   {
+    "type": "zzz"
+   },
+   {
+    "blur": true
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/56-status-bar-pastille-clic",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "editor.recent_colors": "#1b2b4bff,#6b6b6bff,#161616ff,#8e8e8eff,#8a7d8fff,#4a4141ff,#fff1d0ff,#fde49cff,#f7c536ff,#c5c5c5ff,#202020ff,#4cc153ff,#df3a15ff,#000000ff,#ffffffff,#ffffff00"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   },
+   {
+    "click_at": [
+     786,
+     283
+    ]
+   },
+   {
+    "hover_at": [
+     1240,
+     990
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/57-hover-site-url",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Site URL"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/58-hover-seo-title",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "SEO Title"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/59-hover-page-title",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Page Title"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/60-hover-site-description",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Site Description"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/61-hover-copier-url",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover_at": [
+     898,
+     368
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/62-hover-tutorial",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Tutorial"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/63-site-url-vide-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "click": "mytesta-nucgzd",
+    "dx": 120
+   },
+   {
+    "key": "End"
+   },
+   {
+    "key": "Backspace",
+    "times": 14
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/64-site-url-invalide-saisie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "click": "mytesta-nucgzd",
+    "dx": 120
+   },
+   {
+    "key": "End"
+   },
+   {
+    "key": "Backspace",
+    "times": 14
+   },
+   {
+    "type": "A b!"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/65-site-champs-saisis",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.seo_title": "abc",
+   "web.title": "-1",
+   "web.description": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/66-site-replie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/67-branding-replie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   },
+   {
+    "click": "Branding"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/68-options-replie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   },
+   {
+    "click": "Branding"
+   },
+   {
+    "click": "Options"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/69-build-replie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   },
+   {
+    "click": "Branding"
+   },
+   {
+    "click": "Options"
+   },
+   {
+    "click": "x>400,y>200:Build"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/70-toutes-sections-repliees",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   },
+   {
+    "click": "Branding"
+   },
+   {
+    "click": "Options"
+   },
+   {
+    "click": "x>400,y>200:Build"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/71-custom-domain-replie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "click": "example.com"
+   },
+   {
+    "type": "a"
+   },
+   {
+    "key": "Backspace"
+   },
+   {
+    "blur": true
+   },
+   {
+    "scroll": 3000
+   },
+   {
+    "click": "x>400:Site"
+   },
+   {
+    "click": "Branding"
+   },
+   {
+    "click": "Options"
+   },
+   {
+    "click": "x>400,y>200:Build"
+   },
+   {
+    "click": "Custom Domain"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/72-panneau-problemes",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Custom Headers"
+   },
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "y>960:Errors"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/73-hover-enable-web-support",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.seo_title": "abc",
+   "web.title": "-1",
+   "web.description": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+  },
+  "steps": [
+   {
+    "hover": "Enable web support before publishing."
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/74-open-platform-settings",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "click": "Open platform settings"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/75-historique-web",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd",
+   "web.seo_title": "abc",
+   "web.title": "-1",
+   "web.description": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+  },
+  "steps": [
+   {
+    "hover_at": [
+     535,
+     23
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/76-etat-final-haut",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/77-etat-final-milieu",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/78-etat-final-bas",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/80-platforms-web-off-avant",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/81-platforms-web-on",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/82-web-on-page-haut",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/83-hover-publish",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "x>1300:Publish"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/84-hover-publish-titre",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "x<600:Publish"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/85-hover-not-published",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Not published yet."
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/86-hover-lien-sous-domaine",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover": "Publish to make your web app live at mytesta-nucgzd.flutterflow.app.",
+    "dx": 140
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/87-web-on-page-milieu",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -400
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/88-web-on-page-bas",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/89-web-on-deployment-history-deplie",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "Deployment History"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/90-web-on-panneau-problemes",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "true",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "scroll": -2000
+   },
+   {
+    "click": "y>960:Errors"
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/91-platforms-web-off-apres",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/92-historique-web-on-off",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover_at": [
+     535,
+     23
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/93-historique-apres-annulation",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": [
+   {
+    "hover_at": [
+     535,
+     23
+    ]
+   }
+  ]
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/94-platforms-etat-final",
+  "section": "Platforms",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ },
+ {
+  "capture": "03-app-settings/05-web-deployment/95-etat-final-haut",
+  "section": "Web Deployment",
+  "settings": {
+   "platform.web": "false",
+   "web.subdomain": "mytesta-nucgzd"
+  },
+  "steps": []
+ }
+]
