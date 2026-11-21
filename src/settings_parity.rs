@@ -24,6 +24,10 @@
 //! page. The project is then prepared as the original's: `"project": {"pages": ["SecondPage"], "page_title":
 //! "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage",
 //! "children": {"Column": ["Text"]}}` (see OUTIL-EXPLORER.md next to the section's evidence).
+//! With it, `"select"` picks what the panel on the right shows, as a click on its Widget Tree row does: `"page"` (the
+//! open page, its Scaffold) or a row's label (`"Column"`, `"AppBar"`, `"Text"`; `"Text#1"` for the second row of that
+//! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
+//! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -51,6 +55,10 @@ pub struct State {
     pub project: serde_json::Map<String, Value>,
     pub steps: Vec<Step>,
     pub size: [u32; 2],
+    /// What the editor's panel on the right shows (`"panel": "explorer"`): `"page"` or a Widget Tree row's label.
+    pub select: Option<String>,
+    /// The tab of that panel, by its tooltip (`"Actions"`…); none: Properties.
+    pub tab: Option<String>,
     /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
     /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
@@ -149,6 +157,8 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
     Ok(State {
         section: o.get("section").and_then(Value::as_str).unwrap_or("App Details").to_string(),
         panel: o.get("panel").and_then(Value::as_str).map(String::from),
+        select: o.get("select").and_then(Value::as_str).map(String::from),
+        tab: o.get("tab").and_then(Value::as_str).map(String::from),
         file: String::new(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
         projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
@@ -172,10 +182,31 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             if let Some(panel) = &state.panel {
                 if panel != "explorer" { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
             }
+            if let Some(tab) = &state.tab {
+                if right_tab(tab).is_none() { return Err(format!("{}: {}: unknown tab {tab:?}", file.display(), state.capture)); }
+            }
+            if (state.select.is_some() || state.tab.is_some()) && state.panel.is_none() {
+                return Err(format!("{}: {}: \"select\" and \"tab\" need \"panel\"", file.display(), state.capture));
+            }
             out.push(state);
         }
     }
     Ok(out)
+}
+
+/// A tab of the panel on the right by its tooltip.
+pub fn right_tab(name: &str) -> Option<crate::app::RightTab> {
+    use crate::app::RightTab::*;
+    Some(match name {
+        "Properties" => Properties,
+        "Actions" => Actions,
+        "Backend Query" => BackendQuery,
+        "Generate Dynamic Children" => DynamicChildren,
+        "Animations" => Animations,
+        "State Management" => LocalState,
+        "Documentation & Accessibility" | "Documentation" => Documentation,
+        _ => return None,
+    })
 }
 
 /// The settings section a state names: "App Details", or "GROUP > Name" when two share a name.
@@ -441,6 +472,20 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let size = [state.size[0] as f32, state.size[1] as f32];
     let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };
     player.idle(30)?;
+    if let Some(select) = &state.select {
+        // A click on the Widget Tree row (left of 380, under the tree's head), then the pointer leaves the window as the
+        // original's did before each capture.
+        let (label, nth) = match select.rsplit_once('#') { Some((l, n)) => (l, n.parse().unwrap_or(0)), None => (select.as_str(), 0) };
+        let label = if label == "page" { player.app.page().map(|p| p.name.clone()).unwrap_or_default() } else { label.to_string() };
+        player.play(&Step::Click { target: Target::Text { text: format!("x<380,y>600:{label}"), dx: 0.0, dy: 0.0, nth }, count: 1, secondary: false })?;
+        player.pointer = None;
+        player.run(vec![Event::PointerGone])?;
+        player.idle(10)?;
+    }
+    if let Some(tab) = &state.tab {
+        player.app.right = right_tab(tab).ok_or_else(|| format!("{}: unknown tab {tab:?}", state.capture))?;
+        player.idle(20)?;
+    }
     Ok(player)
 }
 

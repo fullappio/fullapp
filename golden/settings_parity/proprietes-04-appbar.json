@@ -1,0 +1,3 @@
+[
+{"capture": "04-appbar/01-panneau-haut", "select": "AppBar", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}}
+]

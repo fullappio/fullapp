@@ -15,6 +15,9 @@ pub use fullapp_kit::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL
 pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
 pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
 pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
+/// The properties panel on the right: its cards 300 wide from 1290 to 1590 in a 1600 window (FlutterFlow 7.2.44,
+/// evidence/parite/proprietes/flutterflow/*/01-panneau-haut), inside the panel's margins (6 left, 10 right).
+pub const RIGHT_PANEL_WIDTH: f32 = 316.0;
 
 // The original toolbar uses line icons (reference 001). Resolve their names
 // through the map for the exact bundled font instead of platform emoji.
@@ -2720,7 +2723,7 @@ impl FlowApp {
             if crate::file_editor::active(self) {
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
             } else {
-            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(370.0)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
+            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(RIGHT_PANEL_WIDTH)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);
