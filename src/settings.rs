@@ -710,7 +710,7 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     if s.name == "Collaboration" {
         crate::settings_ui::page(ui, ("settings", s.name), |ui| {
             crate::settings_ui::header(ui, s.name, s.group);
-            crate::project_settings::collaboration_page(app, ui);
+            crate::collab_page::page(app, ui);
         });
         return;
     }

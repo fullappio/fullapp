@@ -42,6 +42,8 @@ pub enum Target {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Scroll { dy: f32, left: bool },
+    /// `{"scroll": -400, "at": [x, y]}`: the wheel over a given point (an open list, a horizontal row of cards).
+    ScrollAt { dy: f32, at: Pos2 },
     Click { target: Target, count: u8, secondary: bool },
     Hover(Target),
     Type(String),
@@ -92,7 +94,10 @@ pub fn parse_key(spec: &str) -> Result<(egui::Key, Modifiers), String> {
 
 pub fn parse_step(v: &Value) -> Result<Step, String> {
     let o = v.as_object().ok_or_else(|| format!("a step is an object: {v}"))?;
-    if let Some(dy) = o.get("scroll").and_then(Value::as_f64) { return Ok(Step::Scroll { dy: dy as f32, left: false }); }
+    if let Some(dy) = o.get("scroll").and_then(Value::as_f64) {
+        if let Some(Target::At(at)) = target(o, "at") { return Ok(Step::ScrollAt { dy: dy as f32, at }); }
+        return Ok(Step::Scroll { dy: dy as f32, left: false });
+    }
     if let Some(dy) = o.get("scroll_left").and_then(Value::as_f64) { return Ok(Step::Scroll { dy: dy as f32, left: true }); }
     for (key, count, secondary) in [("click", 1, false), ("click_at", 1, false), ("double_click", 2, false), ("right_click", 1, true)] {
         if let Some(target) = target(o, key) { return Ok(Step::Click { target, count, secondary }); }
@@ -246,8 +251,8 @@ impl Player<'_> {
     fn play(&mut self, step: &Step) -> Result<(), String> {
         let press = |pos, button, pressed| Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
         match step {
-            Step::Scroll { dy, left } => {
-                let at = if *left { pos2(210.0, 600.0) } else { pos2(980.0, 600.0) };
+            Step::Scroll { .. } | Step::ScrollAt { .. } => {
+                let (dy, at) = match step { Step::ScrollAt { dy, at } => (dy, *at), Step::Scroll { dy, left: true } => (dy, pos2(210.0, 600.0)), Step::Scroll { dy, .. } => (dy, pos2(980.0, 600.0)), _ => unreachable!() };
                 self.pointer = Some(at);
                 self.run(vec![Event::PointerMoved(at), Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, *dy), modifiers: Modifiers::NONE }])?;
                 self.idle(40)
@@ -400,6 +405,7 @@ mod tests {
         let s = |j: &str| parse_step(&serde_json::from_str(j).unwrap()).unwrap();
         assert_eq!(s(r#"{"scroll": -400}"#), Step::Scroll { dy: -400.0, left: false });
         assert_eq!(s(r#"{"scroll_left": -300}"#), Step::Scroll { dy: -300.0, left: true });
+        assert_eq!(s(r#"{"scroll": -200, "at": [420, 600]}"#), Step::ScrollAt { dy: -200.0, at: pos2(420.0, 600.0) });
         assert_eq!(s(r#"{"click": "Docs", "dx": 4, "nth": 1}"#), Step::Click { target: Target::Text { text: "Docs".into(), dx: 4.0, dy: 0.0, nth: 1 }, count: 1, secondary: false });
         assert_eq!(s(r#"{"hover_at": [10, 20]}"#), Step::Hover(Target::At(pos2(10.0, 20.0))));
         assert_eq!(s(r#"{"key": "Cmd+A"}"#), Step::Key { key: egui::Key::A, modifiers: Modifiers::COMMAND, times: 1 });

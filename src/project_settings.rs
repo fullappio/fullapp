@@ -1126,6 +1126,9 @@ fn branch_map(p: &Project, key: &str) -> BTreeMap<String, String> {
     serde_json::from_str(&get(p, key, "{}")).unwrap_or_default()
 }
 
+/// The branches saved with the project (`collab.snapshots`), by name.
+pub fn branch_names(p: &Project) -> Vec<String> { branch_map(p, "collab.snapshots").into_keys().collect() }
+
 pub fn create_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let name = name.trim();
     if name.is_empty() {
