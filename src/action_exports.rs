@@ -168,7 +168,7 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
 
 /// Whether an action of these kinds writes code (an action missing its service or settings writes none, and needs
 /// neither files nor packages).
-fn uses(p: &Project, kinds: &[&str]) -> bool {
+pub(crate) fn uses(p: &Project, kinds: &[&str]) -> bool {
     calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()) && writes_code(c, p))
 }
 

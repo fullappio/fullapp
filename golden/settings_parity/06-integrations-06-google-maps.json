@@ -1,0 +1,17 @@
+[
+  {"capture": "06-integrations/06-google-maps/01-page-haut", "section": "Google Maps", "steps": [{"scroll_left": -480}]},
+  {"capture": "06-integrations/06-google-maps/02-hover-android", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"hover": "Android API Key"}]},
+  {"capture": "06-integrations/06-google-maps/03-hover-ios", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"hover": "iOS API Key"}]},
+  {"capture": "06-integrations/06-google-maps/04-hover-web", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"hover": "Web API Key"}]},
+  {"capture": "06-integrations/06-google-maps/05-hover-api-keys", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"hover": "API Keys"}]},
+  {"capture": "06-integrations/06-google-maps/06-hover-champ-android", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"hover_at": [592, 258]}]},
+  {"capture": "06-integrations/06-google-maps/07-android-saisie", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"click_at": [592, 258]}, {"type": "fake-key"}]},
+  {"capture": "06-integrations/06-google-maps/08-trois-cles-fictives", "section": "Google Maps", "settings": {"maps.android": "fake-key", "maps.ios": "fake-key-ios", "maps.web": "fake-key-web"}, "steps": [{"scroll_left": -480}]},
+  {"capture": "06-integrations/06-google-maps/09-hover-effacer", "section": "Google Maps", "settings": {"maps.android": "fake-key", "maps.ios": "fake-key-ios", "maps.web": "fake-key-web"}, "steps": [{"scroll_left": -480}, {"hover_at": [734, 258]}]},
+  {"capture": "06-integrations/06-google-maps/10-cle-longue", "section": "Google Maps", "settings": {"maps.android": "fake-key-tres-longue-cle-fictive-pour-tester-le-defilement-du-champ-0123456789-abcdefghijklmnopqrstuvwxyz", "maps.ios": "fake-key-ios", "maps.web": "fake-key-web"}, "steps": [{"scroll_left": -480}]},
+  {"capture": "06-integrations/06-google-maps/11-cles-effacees", "section": "Google Maps", "settings": {"maps.android": "", "maps.ios": "", "maps.web": ""}, "steps": [{"scroll_left": -480}]},
+  {"capture": "06-integrations/06-google-maps/12-api-keys-replie", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"click": "API Keys"}]},
+  {"capture": "06-integrations/06-google-maps/13-api-keys-deplie", "section": "Google Maps", "steps": [{"scroll_left": -480}, {"click": "API Keys"}, {"click": "API Keys"}]},
+  {"capture": "06-integrations/06-google-maps/14-historique", "section": "Google Maps", "steps": [{"scroll_left": -480}]},
+  {"capture": "06-integrations/06-google-maps/15-etat-final", "section": "Google Maps", "steps": [{"scroll_left": -480}]}
+]

@@ -1,0 +1,48 @@
+//! INTEGRATIONS › Google Maps as FlutterFlow Studio 7.2.44 draws it (evidence/settings-parite-20261121/flutterflow/
+//! 06-integrations/06-google-maps): no switch, the folding « API Keys » card and its three keys (Android, iOS, Web),
+//! shown in clear, each with its « × »; a long key wraps and its field grows.
+//!
+//! The keys are `maps.android`, `maps.ios` and `maps.web`; a project with a Google Map gives them to the SDK
+//! (AndroidManifest.xml's com.google.android.geo.API_KEY, the AppDelegate's GMSServices.provideAPIKey,
+//! file_editor::with_google_maps; web/index.html's Maps script, platform_scaffold).
+use crate::app::FlowApp;
+use crate::setup_kit::flow::{self as kit, body, glyph, space, text, FieldOptions, BODY, MUTED};
+use egui::{pos2, vec2, Align2, Id, Rect, Ui};
+
+pub const DOCS: &str = "https://docs.flutterflow.io/integrations/google-maps/generate-maps-keys/";
+pub const TUTORIAL: &str = "https://www.youtube.com/watch?v=_s1Ql4Fd4Wo";
+pub const KEYS: [(&str, &str); 3] = [("maps.android", "Android API Key"), ("maps.ios", "iOS API Key"), ("maps.web", "Web API Key")];
+
+pub fn page(app: &mut FlowApp, ui: &mut Ui) {
+    kit::page(ui, "maps-scroll", |ui, _card, x| {
+        let o = ui.cursor().top() - 48.5;
+        kit::header_chips(ui, x, "Google Maps", &[(glyph::PLAY, "Tutorial", TUTORIAL), (glyph::BOOK_OPEN, "Docs", DOCS)], &[("Configure your Google Maps keys to use Google Map widgets.", None)]);
+        kit::goto(ui, o + 140.5);
+        let right = x + crate::setup_kit::flow::WIDE;
+        let p = &mut app.project;
+        kit::fold_card(ui, Id::new("maps-keys"), x, right, "API Keys", Some("Google Cloud keys that load maps on each platform."), |ui, top| {
+            let left = x + 24.0;
+            let w = (right - 24.0 - left - 32.0) / 3.0;
+            let mut bottom = top + 133.5;
+            for (i, (key, label)) in KEYS.iter().enumerate() {
+                let fx = left + i as f32 * (w + 16.0);
+                text(ui, pos2(fx, top + 90.5), Align2::LEFT_CENTER, label, body(BODY), MUTED);
+                bottom = bottom.max(key_field(p, ui, fx, top + 102.0, w, key));
+            }
+            kit::goto(ui, bottom + 24.0);
+        });
+        space(ui, 30.0);
+    });
+}
+
+/// A key's field: one line, or the lines a long key wraps to (the field grows), its « × » centred on its height.
+/// Its bottom.
+fn key_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &str) -> f32 {
+    let id = Id::new(("integration-field", key));
+    let shown = kit::draft(ui, id, &crate::settings::get(p, key, ""));
+    let h = kit::edit_height(ui, &shown, w - 24.0).round();
+    let multiline = h > 32.0;
+    let rect = Rect::from_min_size(pos2(x, top), vec2(w, if multiline { h } else { 31.0 }));
+    kit::setting_field(p, ui, rect, key, "", kit::any, FieldOptions { clear: true, multiline, ..Default::default() });
+    rect.bottom()
+}

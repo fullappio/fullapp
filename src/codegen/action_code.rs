@@ -10,6 +10,10 @@ impl Gen<'_> {
             self.output_names = Some(crate::actions::numbered_outputs(actions));
         }
         let start = self.out.len();
+        // Settings › Google Analytics › On Actions Start: the flow of the widget being written logs its start, and its
+        // actions name the widget in their own events (crate::analytics_page).
+        let _flow = if top { crate::analytics_page::FlowScope::begin(self.project, actions) } else { None };
+        if let Some(log) = _flow.as_ref().and_then(|f| f.start_line.clone()) { self.line(ind, &log); }
         // The flow of a widget or an action block reads its BuildContext's app state once, at its start (lot 4b,
         // crate::codegen::state_access): `final appState = context.read<AppState>();`, before any `await`.
         let reads_context = top && (self.page.is_some() || self.component.is_some() || self.in_action_block);
@@ -32,6 +36,8 @@ impl Gen<'_> {
 
     fn flow_actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
+            // Settings › Google Analytics › On Each Individual Action, On Authentication (crate::analytics_page).
+            for log in crate::analytics_page::action_lines(self.project, a) { self.line(ind, &log); }
             match a {
                 // A page that doesn't exist (deleted) was `HomePageWidget`, which didn't compile in a project without
                 // a HomePage; it is said like the catalogue's Navigate To without a page.

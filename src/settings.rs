@@ -110,7 +110,6 @@ pub fn warnings(p: &Project, section: &str) -> Vec<&'static str> {
         }
         "Authentication" if on("auth.enabled") && get(p, "auth.type", "Firebase Auth") == "Supabase" && !on("supabase.enabled") => w.push("Supabase must be enabled in order to use Supabase Auth."),
         "AdMob" if on("admob.enabled") && empty("admob.android_app") && empty("admob.ios_app") => w.push("Set AdMob App Keys in the Settings in order to use these actions."),
-        "Gemini" => w.extend(crate::provider_pages::gemini_errors(p)),
         "Links" if !on("dl.enabled") => w.push("Enable FlutterFlow Dynamic Links in Settings in order to use this action."),
         "Permissions" => w.push("Permission handling is not currently supported for web."),
         "App Assets" if empty("assets.error_image") => w.push("In order to be able to use placeholder error image please define one in app assets"),
@@ -627,18 +626,6 @@ pub const SECTIONS: &[Section] = &[
             f("onesignal.organization_key", "Organization API Key", F::Secret, "", ""),
         ],
     },
-    Section {
-        group: "INTEGRATIONS",
-        name: "Gemini",
-        icon: "auto_awesome",
-        fields: &[
-            f("gemini.enabled", "Enable Gemini", F::Bool, "false", ""),
-            f("gemini.api_key", "API Key (Web)", F::Secret, "", ""),
-            f("gemini.android_key", "Android API Key", F::Secret, "", ""),
-            f("gemini.ios_key", "API Key (iOS)", F::Secret, "", ""),
-            f("gemini.web_key_restricted", "I have restricted my Gemini API Key (Web)", F::Bool, "false", ""),
-        ],
-    },
     // Original groupData 0x18a1688: skills follows devEnvironment in Project Setup.
     Section { group: "PROJECT SETUP", name: "AI Skills", icon: "menu_book", fields: &[] },
     // Listed by the original 7.2.44's column (00-colonne): their pages are filled by the PROJECT SETUP and APP
@@ -703,6 +690,7 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     if s.name == "AI Skills" { crate::skills::page(app, ui); return; }
     if crate::general_settings::page(app, ui, s) { return; }
     if s.name == "Firebase" { crate::firebase_page::page(app, ui); return; }
+    if crate::integrations::page(app, ui, s.name) { return; }
     if crate::integration_pages::page(app, ui, s) { return; }
     if s.name == "Languages" {
         crate::languages_page::page(app, ui);
@@ -1113,11 +1101,16 @@ mod tests {
     #[test]
     fn sections_and_dependencies() {
         let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-        assert_eq!(names.len(), 36);
+        assert_eq!(names.len(), 35);
         assert!(names.contains(&"AI Skills"));
         let skills = SECTIONS.iter().find(|s| s.name == "AI Skills").unwrap();
         assert_eq!(skills.group, "PROJECT SETUP");
-        for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal", "Gemini"] {
+        for want in ["Braintree", "RevenueCat", "Razorpay", "Algolia", "Mux Livestream", "OneSignal"] {
+            assert!(names.contains(&want), "{want}");
+        }
+        // FlutterFlow 7.2.44 has no Gemini page any more (00-colonne/verification-finale.json).
+        assert!(!names.contains(&"Gemini"));
+        for want in ["SQLite"] {
             assert!(names.contains(&want), "{want}");
         }
         for want in ["App Details", "Walkthroughs", "Dev Environments", "Publish as Library", "Analytics", "Stripe", "AdMob"] {

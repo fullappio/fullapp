@@ -143,6 +143,10 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     if matches!(rating.as_str(), "G" | "PG" | "T" | "MA") {
         args.push(format!("maxAdContentRating: '{rating}'"));
     }
+    // Settings › AdMob › Show GDPR Consent Dialog at App Launch.
+    if on("admob.consent_at_launch") {
+        args.push("showConsentAtLaunch: true".to_string());
+    }
     Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
 }
 

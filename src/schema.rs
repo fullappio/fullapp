@@ -1709,9 +1709,9 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
     for saved in &p.api_calls {
         let mut connected=saved.clone();
         if connected.group=="Supabase" {
-            let url=crate::project_settings::connection_value(p,"supabase.url");
+            let url=crate::supabase_page::api_url(p);
             if let Some((_,path))=connected.url.split_once("/rest/v1/") {connected.url=format!("{}/rest/v1/{path}",url.trim_end_matches('/'));}
-            for header in &mut connected.headers {if header.key.eq_ignore_ascii_case("apikey") {header.value=crate::project_settings::connection_value(p,"supabase.anon_key");}}
+            for header in &mut connected.headers {if header.key.eq_ignore_ascii_case("apikey") {header.value=crate::supabase_page::api_key(p);}}
         }
         let c=&connected;
         let class = format!("{}Call", crate::codegen::pascal(&c.name));

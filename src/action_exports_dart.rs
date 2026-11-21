@@ -95,7 +95,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
         }
         // geminiGenerateText (pool 0x6b0f0…0x6b150).
         "gemini" => {
-            if !on(p, "gemini.enabled") {
+            if !crate::integrations::gemini_on(p) {
                 return Some(vec![]);
             }
             vec![format!("final {out} = await geminiGenerateText(context, {},);", t("prompt"))]
