@@ -24,5 +24,21 @@
   {"capture": "00-colonne/23-apres-effacement-recherche", "section": "Walkthroughs", "steps": [{"click": "x<370:GENERAL"}, {"click": "Search App Settings..."}, {"type": "push"}, {"click_at": [340, 119]}, {"click": "Search App Settings..."}]},
   {"capture": "00-colonne/24-general-replie-recherche-push", "section": "Walkthroughs", "steps": [{"click": "x<370:GENERAL"}, {"click": "Search App Settings..."}, {"type": "push"}]},
   {"capture": "00-colonne/25-tout-deplie-bas", "section": "Walkthroughs", "steps": [{"scroll_left": -2000}]},
-  {"capture": "00-colonne/26-etat-final", "section": "Walkthroughs", "steps": [{"hover_at": [210, 401]}]}
+  {"capture": "00-colonne/26-etat-final", "section": "Walkthroughs", "steps": [{"hover_at": [210, 401]}]},
+  {"capture": "00-colonne/40-colonne-haut", "section": "OneSignal"},
+  {"capture": "00-colonne/41-colonne-milieu", "section": "OneSignal", "steps": [{"scroll_left": -239}]},
+  {"capture": "00-colonne/42-colonne-bas", "section": "OneSignal", "steps": [{"scroll_left": -2000}]},
+  {"capture": "00-colonne/43-recherche-gemini", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "gemini"}]},
+  {"capture": "00-colonne/44-recherche-ai", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "ai"}]},
+  {"capture": "00-colonne/45-recherche-openai", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "openai"}]},
+  {"capture": "00-colonne/46-recherche-agent", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "agent"}]},
+  {"capture": "00-colonne/47-recherche-mapbox", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "mapbox"}]},
+  {"capture": "00-colonne/48-recherche-llm", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "llm"}]},
+  {"capture": "00-colonne/49-recherche-crashlytics", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "crashlytics"}]},
+  {"capture": "00-colonne/50-recherche-app-check", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "app check"}]},
+  {"capture": "00-colonne/51-recherche-performance", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "performance"}]},
+  {"capture": "00-colonne/52-recherche-remote-config", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "remote config"}]},
+  {"capture": "00-colonne/53-recherche-mux", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "mux"}]},
+  {"capture": "00-colonne/54-recherche-custom-code", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "custom code"}]},
+  {"capture": "00-colonne/55-etat-final", "section": "OneSignal", "steps": [{"click": "Search App Settings..."}, {"type": "custom code"}, {"click_at": [340, 119]}]}
 ]

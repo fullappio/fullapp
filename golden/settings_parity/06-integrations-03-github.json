@@ -11,7 +11,7 @@
   {"capture": "06-integrations/03-github/10-url-autre-hote", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "https://gitlab.com/owner/repo"}, {"blur": true}]},
   {"capture": "06-integrations/03-github/11-url-fictive-valide", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "https://github.com/fake-owner-test/fake-repo-test"}, {"blur": true}]},
   {"capture": "06-integrations/03-github/12-hover-connect-actif", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "https://github.com/fake-owner-test/fake-repo-test"}, {"blur": true}, {"hover": "Connect"}]},
-  {"capture": "06-integrations/03-github/13-url-github-com-owner-repo-", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "github.com/owner/repo"}, {"blur": true}]},
+  {"capture": "06-integrations/03-github/13-url-github-com-owner-repo", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "github.com/owner/repo"}, {"blur": true}]},
   {"capture": "06-integrations/03-github/14-url-https---github-com-owner-repo-", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "https://github.com/owner/repo.git"}, {"blur": true}]},
   {"capture": "06-integrations/03-github/15-url-https---github-com-owner", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "https://github.com/owner"}, {"blur": true}]},
   {"capture": "06-integrations/03-github/16-url-git-github-com-owner-repo-git", "section": "GitHub", "steps": [{"scroll_left": -480}, {"click_at": [800, 233]}, {"type": "git@github.com:owner/repo.git"}, {"blur": true}]},

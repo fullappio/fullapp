@@ -35,20 +35,22 @@ pub const GROUPS: [(&str, &str); 6] = [
 /// as soon as their section exists), with its Lucide icon (Lucide300.ttf codepoints, matched on the captures) and
 /// the hidden keywords the original's search also looks in (inventory.json, mots_cles_caches; « No results found »
 /// for key, theme, api, android, camera, location, pubspec, lint, member, locale, onboarding, tour, fcm, apns,
-/// testflight, apple, paypal, widget, dart, flutter, branch, general, setting).
+/// testflight, apple, paypal, widget, dart, flutter, branch, general, setting; verification-finale.json: also for gemini,
+/// openai, llm, mapbox and custom code, while « ai » also finds Best practices and OneSignal, « agent » Best practices,
+/// and crashlytics, app check, performance and remote config find Firebase).
 pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("GENERAL", "App Details", '\u{e426}', &["package name", "version", "deep link"]),
     ("GENERAL", "App Assets", '\u{e0f6}', &["icon", "splash"]),
     ("GENERAL", "Nav Bar & App Bar", '\u{e42c}', &[]),
     ("GENERAL", "Walkthroughs", '\u{e53e}', &[]),
     ("PROJECT SETUP", "Collaboration", '\u{e1a4}', &["team", "invite"]),
-    ("PROJECT SETUP", "Firebase", '\u{e0d2}', &["database", "app check"]),
+    ("PROJECT SETUP", "Firebase", '\u{e0d2}', &["database", "app check", "crashlytics", "performance", "remote config"]),
     ("PROJECT SETUP", "Languages", '\u{e0fe}', &["translation"]),
     ("PROJECT SETUP", "Platforms", '\u{e3a2}', &["web"]),
     ("PROJECT SETUP", "Permissions", '\u{e10b}', &[]),
     ("PROJECT SETUP", "Project Dependencies", '\u{e0ff}', &["dependency"]),
     ("PROJECT SETUP", "Dev Environments", '\u{e1b1}', &["environment"]),
-    ("PROJECT SETUP", "Best practices", '\u{e240}', &[]),
+    ("PROJECT SETUP", "Best practices", '\u{e240}', &["ai agent"]),
     ("APP SETTINGS", "Authentication", '\u{e19f}', &["login", "sign in"]),
     ("APP SETTINGS", "Push Notifications", '\u{e1f1}', &[]),
     ("APP SETTINGS", "Live Activities", '\u{e038}', &[]),
@@ -70,7 +72,7 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
     ("INTEGRATIONS", "Google Maps", '\u{e110}', &[]),
     ("INTEGRATIONS", "AdMob", '\u{e235}', &["ads"]),
     ("INTEGRATIONS", "Mux Livestream", '\u{e142}', &["video"]),
-    ("INTEGRATIONS", "OneSignal", '\u{e224}', &[]),
+    ("INTEGRATIONS", "OneSignal", '\u{e224}', &["email"]),
 ];
 
 const LUCIDE_SEARCH: char = '\u{e151}';
@@ -299,6 +301,16 @@ mod tests {
         }
         for q in ["key", "zzz", "theme", "api", "android", "camera", "location", "pubspec", "lint", "member", "locale", "onboarding", "tour",
             "fcm", "apns", "testflight", "apple", "paypal", "widget", "dart", "flutter", "branch", "general", "setting", &"a".repeat(110)] {
+            assert!(names(q).is_empty(), "{q}: {:?}", names(q));
+        }
+        // verification-finale.json (captures 43 to 54).
+        assert_eq!(names("ai"), ["App Details", "Best practices", "Web Deployment", "Setup", "Braintree", "OneSignal"]);
+        assert_eq!(names("agent"), ["Best practices"]);
+        for q in ["crashlytics", "app check", "performance", "remote config"] {
+            assert_eq!(names(q), ["Firebase"], "{q}");
+        }
+        assert_eq!(names("mux"), ["Mux Livestream"]);
+        for q in ["gemini", "openai", "llm", "mapbox", "custom code"] {
             assert!(names(q).is_empty(), "{q}: {:?}", names(q));
         }
     }
