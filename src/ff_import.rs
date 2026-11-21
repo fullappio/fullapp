@@ -1557,7 +1557,10 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         for f in &fields {
             let Some(name) = text_of(f, "parameter.identifier.name") else { continue };
             let (ty, structure, list) = declared_type(at(f, "parameter.dataType").unwrap_or(&Value::Null));
-            let mut var = Variable::new(&name, ty, &text_of(f, "parameter.defaultValue.serializedValue").unwrap_or_default());
+            // The default: FlutterFlow keeps it in serializedDefaultValue (a list: a list's items, else the value).
+            let defaults: Vec<String> = f.get("serializedDefaultValue").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let default = if list && !defaults.is_empty() { serde_json::to_string(&defaults).unwrap_or_default() } else { defaults.into_iter().next().or_else(|| text_of(f, "parameter.defaultValue.serializedValue")).unwrap_or_default() };
+            let mut var = Variable::new(&name, ty, &default);
             var.data_type = structure;
             var.is_list = list;
             var.persisted = flag(f, "persisted").unwrap_or(false);
@@ -1730,6 +1733,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         // The blocks with their parameters; their actions are read with the others (crate::ff_import_actions).
         crate::ff_import_data::action_blocks(&files, &mut project, &keys, &component_ids, &page_ids, &mut |_| (vec![], 0));
         crate::ff_import_data::app_events(&files, &mut project, &keys);
+        crate::ff_import_data::rename_structs(&files, &mut project);
         let folders = crate::ff_import_data::folders(&files, &mut project, &page_ids, &component_ids);
         crate::ff_import_data::storyboard(&files, &mut project, &page_ids, &component_ids);
         let functions = crate::ff_import_data::custom_functions(&files, &mut project, &keys);

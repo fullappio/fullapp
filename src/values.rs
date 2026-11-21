@@ -140,6 +140,40 @@ pub(crate) fn type_names(project: &Project) -> Vec<String> {
         .collect()
 }
 
+/// An app value's default as the original's App State shows it (the user's VocoStar, FlutterFlow 7.2.44:
+/// evidence/vocostar-panels-20261120/flutterflow/09): a field with its type's icon (# for a number, T for a text, a
+/// calendar for a date) and the type in grey until a value is typed; a list « ≡ List < String > › » and a struct
+/// « + Tap to Edit Fields », opening their value (JSON) in place when clicked.
+fn default_cell(ui: &mut Ui, value: &mut Variable, width: f32) {
+    let editing_id = ui.id().with("editing-default");
+    let compound = value.is_list || value.ty == VarType::DataType;
+    let editing = ui.data(|d| d.get_temp::<bool>(editing_id)).unwrap_or(false);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 32.0), egui::Sense::click());
+    ui.painter().rect(rect, 6, PANEL, egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    let lucide = |_: char| egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into()));
+    let icon = |ui: &Ui, glyph: &str, font: egui::FontId| { ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, glyph, font, MUTED); };
+    if compound && !editing {
+        if value.is_list {
+            // Three lines (the list icon).
+            let c = rect.left_center() + vec2(14.0, 0.0);
+            for dy in [-4.0, 0.0, 4.0] { ui.painter().line_segment([c + vec2(-5.0, dy), c + vec2(5.0, dy)], egui::Stroke::new(1.2, MUTED)); }
+            ui.painter().text(rect.right_center() - vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e06f}'.to_string(), lucide('\u{e06f}'), MUTED);
+            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, type_label(value), egui::FontId::proportional(13.0), TEXT);
+        } else {
+            icon(ui, "+", egui::FontId::proportional(15.0));
+            ui.painter().text(rect.left_center() + vec2(28.0, 0.0), egui::Align2::LEFT_CENTER, "Tap to Edit Fields", egui::FontId::proportional(13.0), TEXT);
+        }
+        if response.clicked() { ui.data_mut(|d| d.insert_temp(editing_id, true)); }
+        return;
+    }
+    let glyph = match value.ty { VarType::Integer | VarType::Double => "#", VarType::DateTime => "▦", _ => "T" };
+    icon(ui, glyph, egui::FontId::proportional(13.0));
+    let inner = egui::Rect::from_min_max(rect.min + vec2(26.0, 0.0), rect.max - vec2(8.0, 0.0));
+    let hint = RichText::new(if compound { "JSON".to_string() } else { type_label(value) }).color(MUTED);
+    let edit = ui.put(inner, egui::TextEdit::singleline(&mut value.default).frame(false).hint_text(hint).vertical_align(egui::Align::Center));
+    if compound && edit.lost_focus() { ui.data_mut(|d| d.insert_temp(editing_id, false)); }
+}
+
 pub(crate) fn type_label(value: &Variable) -> String {
     let base = match value.ty {
         VarType::DataType => format!("Data ({})", value.data_type),
@@ -247,16 +281,10 @@ pub(crate) fn field_table(
                                 if crate::right::toggle(ui, &mut enabled).changed() {
                                     value.default = enabled.to_string();
                                 }
+                            } else if !duplicate {
+                                default_cell(ui, value, default_width);
                             } else {
-                                let hint = if duplicate {
-                                    String::new()
-                                } else {
-                                    type_label(value)
-                                };
-                                ui.add_sized(
-                                    [default_width, 32.0],
-                                    egui::TextEdit::singleline(&mut value.default).hint_text(hint),
-                                );
+                                ui.add_sized([default_width, 32.0], egui::TextEdit::singleline(&mut value.default));
                             }
                         });
                         ui.push_id(("actions", i), |ui| {
