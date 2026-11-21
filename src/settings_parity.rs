@@ -23,6 +23,11 @@ pub const WINDOW_BUTTONS: [(f32, [u8; 3]); 3] = [(24.0, [0xFF, 0x5F, 0x57]), (47
 /// The editor's top bar starts after the window buttons, as on a Mac (`native_window::update`, integrated title bar).
 pub const TITLE_BAR_INSET: f32 = 94.0;
 
+/// Set while the states are rendered: what would read the network or this computer's projects (Project
+/// Dependencies' pub.dev, its library projects) answers from the embedded data and the state's own projects.
+static RENDERING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn rendering() -> bool { RENDERING.load(std::sync::atomic::Ordering::Relaxed) }
+
 #[derive(Debug, Clone)]
 pub struct State {
     pub capture: String,
@@ -31,6 +36,9 @@ pub struct State {
     pub project: serde_json::Map<String, Value>,
     pub steps: Vec<Step>,
     pub size: [u32; 2],
+    /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
+    /// dashboard lists this computer's projects (the library projects of Project Dependencies).
+    pub projects: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -125,6 +133,7 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
     Ok(State {
         section: o.get("section").and_then(Value::as_str).unwrap_or("App Details").to_string(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
+        projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
         capture, settings, steps, size,
     })
 }
@@ -329,6 +338,12 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     }
     for (key, value) in &state.settings { project.settings.insert(key.clone(), value.clone()); }
     app.open_project(project, None);
+    for file in &state.projects {
+        let path = states_folder().join(file);
+        let project = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| crate::model::project_from_json(&t))
+            .map_err(|e| format!("{}: {}: {e}", state.capture, path.display()))?;
+        app.projects.push(crate::app::ProjectEntry { path, project });
+    }
     app.view = View::Editor;
     app.left = LeftTab::Settings;
     let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
@@ -372,6 +387,7 @@ pub fn states_folder() -> PathBuf {
 
 pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    RENDERING.store(true, std::sync::atomic::Ordering::Relaxed);
     let states = load(&states_folder())?;
     let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o))).collect();
     if chosen.is_empty() { return Err(format!("no state matches {:?}", only.unwrap_or(""))); }

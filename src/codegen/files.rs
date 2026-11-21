@@ -52,6 +52,9 @@ pub(super) fn app_events_file(project: &Project) -> CodeFile {
 }
 
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
+    // The FullApp libraries it depends on (Project Dependencies): their pages, components, custom code, packages.
+    let merged = crate::dependencies_model::with_libraries(project);
+    let project = &*merged;
     let mut v = unfinished_files(project);
     standard::finish(project, &mut v);
     v
@@ -132,9 +135,17 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::project_settings::extra_export_files(project));
     v.extend(crate::firebase_export::files(project));
     v.extend(crate::file_editor::export_files(project));
-    if crate::platform_settings::enabled(project).contains(&"web") { v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) }); }
+    if crate::platform_settings::enabled(project).contains(&"web") {
+        v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) });
+        // The engine's configuration (Import Emoji Library, Bundle CanvasKit), as FlutterFlow's web/flutter_bootstrap.js.
+        v.push(CodeFile { path: crate::platform_settings::WEB_BOOTSTRAP.into(), text: crate::platform_settings::web_bootstrap(project) });
+    }
+    // The CORS proxy network images load through on the web (Platforms › Advanced Web Settings).
+    let web_image_proxy = crate::platform_settings::web_image_proxy_file(project);
+    if let Some(text) = &web_image_proxy { v.push(CodeFile { path: format!("lib/{}", names.support("web_image_proxy.dart")), text: text.clone() }); }
     let util = format!("lib/{}", names.support(names.util_file));
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
+    if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
     v.push(CodeFile { path: format!("lib/{}", names.support("lat_lng.dart")), text: names.apply(crate::widgets::dart_helpers::LAT_LNG_FILE) });
     // The packages the image and icon code uses.
     v.iter_mut().for_each(crate::widgets::support::package_imports);

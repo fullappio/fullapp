@@ -111,6 +111,9 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     if let Some(group) = crate::diagnostics::export_groups(project).into_iter().find(|group| !group.is_empty()) {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, group.join("\n")));
     }
+    // With the FullApp libraries it depends on (their configuration file snippets go to the platform files too).
+    let merged = crate::dependencies_model::with_libraries(project);
+    let project = &*merged;
     let files = all_files(project);
     let mut images = crate::media::export_files(project)?;
     if crate::inspector_export::uses_sqlite(project) {

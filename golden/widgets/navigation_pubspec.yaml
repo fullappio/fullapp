@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   carousel_slider: 5.0.0
   expandable: 5.0.1
   google_fonts: 6.3.3

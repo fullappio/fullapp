@@ -14,6 +14,8 @@ pub const FLUTTER_LINTS: &str = "^6.0.0";
 
 pub fn pubspec(project: &Project) -> CodeFile {
     let mut deps = String::from("  flutter:\n    sdk: flutter\n  flutter_localizations:\n    sdk: flutter\n");
+    // main.dart's URL strategy is flutter_web_plugins' (Platforms › Advanced Web Settings), as FlutterFlow declares it.
+    if crate::platform_settings::url_strategy_code(project).is_some() { deps.push_str("  flutter_web_plugins:\n    sdk: flutter\n"); }
     for dependency in crate::project_settings::detected_dependencies(project) {
         if matches!(dependency.name.as_str(), "flutter" | "flutter_localizations") {continue;}
         // A Git dependency ("git <url> <ref>", the original's FlutterFlow forks) as a git block.
@@ -25,6 +27,8 @@ pub fn pubspec(project: &Project) -> CodeFile {
         }
         deps.push_str(&format!("  {}: {}\n",dependency.name,yaml_version(&dependency.version)));
     }
+    // Project Dependencies › a custom pub dependency from git or a local path, its YAML block as written.
+    crate::dependencies_model::apply_custom_sources(project, &mut deps);
     for row in crate::settings::rows(project,"deps.paths") {if row.len()>=2 && valid_package(&row[0]) && !row[1].trim().is_empty() {let prefix=format!("  {}:",row[0]);deps=deps.lines().filter(|line|!line.starts_with(&prefix)).collect::<Vec<_>>().join("\n")+"\n";deps.push_str(&format!("  {}:\n    path: {}\n",row[0],serde_json::to_string(&row[1]).unwrap()));}}
     let mut dev=String::new();
     if project.test_groups.iter().any(|g| !g.tests.is_empty()) {dev.push_str("  flutter_test:\n    sdk: flutter\n  integration_test:\n    sdk: flutter\n");}

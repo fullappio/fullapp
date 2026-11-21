@@ -683,7 +683,8 @@ pub(crate) fn edit_table(p: &mut Project, ui: &mut Ui, key: &str, columns: &[&st
 
 /// Custom pubspec dependencies (Project Dependencies), for the exported pubspec.yaml.
 pub fn custom_dependencies(p: &Project) -> Vec<(String, String)> {
-    rows(p, "deps.custom").into_iter().filter_map(|r| {
+    // A custom source (git, local path: a third column) is written as its own block (dependencies_model).
+    rows(p, "deps.custom").into_iter().filter(|r| r.get(2).is_none_or(|s| s.trim().is_empty())).filter_map(|r| {
         let name = r.first()?.trim().to_string();
         let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
         ok.then(|| (name, r.get(1).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).unwrap_or_else(|| "any".into())))

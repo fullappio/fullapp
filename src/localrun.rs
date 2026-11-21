@@ -1365,10 +1365,12 @@ fn send_keys(s: &Session, keys: &str) {
     }
 }
 
-fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice) {
+fn start_session(lr: &mut LocalRun, ctx: &egui::Context, dev: FDevice, extra: &[&str]) {
     let Some(sdk) = lr.current_sdk().cloned() else { return };
     let dir = lr.project_dir();
     let mut args = vec!["run".to_string(), "-d".into(), dev.id.clone(), format!("--{}", MODES[lr.mode].to_lowercase())];
+    // A web device builds as Platforms › Advanced Web Settings asks (Use WASM: --wasm).
+    args.extend(extra.iter().map(|a| a.to_string()));
     if lr.brightness > 0 {
         // The define the exported app reads (crate::codegen::Names::brightness_define).
         args.push(format!("--dart-define={}={}", crate::codegen::Names::STANDARD.brightness_define, BRIGHTNESS[lr.brightness].to_lowercase()));
@@ -1528,8 +1530,10 @@ fn housekeeping(app: &mut FlowApp, ctx: &egui::Context) {
             if code == Some(0) {
                 let targets = std::mem::take(&mut app.local.run_targets);
                 let devs: Vec<FDevice> = app.local.devices.iter().filter(|d| targets.contains(&d.id)).cloned().collect();
+                let web = crate::platform_settings::web_build_args(&app.project);
                 for d in devs {
-                    start_session(&mut app.local, ctx, d);
+                    let extra = if d.platform.starts_with("web") { web.clone() } else { vec![] };
+                    start_session(&mut app.local, ctx, d, &extra);
                 }
             }
         }

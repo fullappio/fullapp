@@ -1236,6 +1236,11 @@ fn check_problems(p: &crate::model::Project) -> (Vec<String>, Vec<String>) {
             crate::diagnostics::Severity::Suggestion => {}
         }
     }
+    // The project's best practices (Settings › Best practices): Warn says their problems, Block refuses them. Those
+    // already there are in known-issues.txt, so only new work counts; the editor's own panel doesn't list them.
+    let (practice_errors, practice_warnings) = crate::best_practices_rules::report(p);
+    errors.extend(practice_errors);
+    warnings.extend(practice_warnings);
     (errors, warnings)
 }
 
@@ -1666,8 +1671,10 @@ pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str, ex
         "Apply requested changes directly to the editable builder project: edit the page and component Dart files of fullapp/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the fullapp MCP tools or fullapp/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = crate::skills::agent_context(project)?;
+    // The best practices at Guide or more for this person, and a reminder (Settings › Best practices).
+    let practices = crate::best_practices_rules::agent_context(project, &crate::best_practices_rules::personal());
     let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
-    Ok(format!("{contract}\n{note}{skill_context}\nUser request\n\n{prompt}"))
+    Ok(format!("{contract}\n{note}{skill_context}{practices}\nUser request\n\n{prompt}"))
 }
 
 /// The turn's word on a project that couldn't be exported at its start (`prepare_turn`): lib/ is missing or stale,
@@ -2629,7 +2636,18 @@ pub fn apply_pending(app: &mut FlowApp) -> bool {
     let msg = match load_agent_project(&text, &app.project) {
         Ok(p) if p == app.project => { app.ai.agent_base = Some(p); None }
         Ok(incoming) => match merge_agent(app.ai.agent_base.as_ref(), &app.project, &incoming) {
-            Ok((p, merged)) => {
+            Ok((mut p, merged)) => 'take: {
+                // The best practices: the person's levels stay; at Block, new work with problems isn't taken; at Warn,
+                // its problems are said (crate::best_practices_rules).
+                crate::best_practices_rules::take_agent_settings(&app.project, &mut p);
+                let (blocked, warned) = crate::best_practices_rules::report_new(&app.project, &p);
+                if !blocked.is_empty() {
+                    app.ai.agent_base = Some(incoming);
+                    break 'take Some(line(Role::Error, format!("The agent's changes weren't applied: they break best practices set to Block (Settings › Best practices):\n{}", blocked.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n"))));
+                }
+                if !warned.is_empty() {
+                    app.ai.chat.lock().unwrap().push(line(Role::Info, format!("Best practices set to Warn found problems in this change:\n{}", warned.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n"))));
+                }
                 changed = true;
                 let what = project_diff(&app.project, &p);
                 app.ai.agent_base = Some(incoming);

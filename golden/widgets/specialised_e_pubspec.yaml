@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   cached_network_image: 3.4.1
   google_fonts: 6.3.3
   google_maps_flutter: 2.12.2

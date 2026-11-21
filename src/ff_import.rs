@@ -299,6 +299,7 @@ fn api_calls(files: &BTreeMap<String, String>, project: &mut Project) {
             decode_json: !flag(&v, "endpointSettings.doNotDecodeJson").unwrap_or(false),
             escape: flag(&v, "endpointSettings.escapeVariablesInRequestBody").unwrap_or(true),
             streaming: flag(&v, "endpointSettings.isStreamingApi").unwrap_or(false),
+            response_data_type: String::new(),
         };
         project.api_calls.push(call);
     }

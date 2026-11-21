@@ -359,6 +359,24 @@ pub fn required_permissions(p: &Project) -> Vec<&'static str> {
     required.into_iter().collect()
 }
 
+/// The declarations a permission needs besides its main one (`settings::permission_info`), as permission_handler
+/// reads them: (label, Info.plist key) for iOS and (label, AndroidManifest name, maxSdkVersion) for Android.
+/// Bluetooth scans and connects from Android 12 (the older BLUETOOTH and BLUETOOTH_ADMIN below it), a fine location
+/// comes with the coarse one Android 12 lets the person choose instead, a calendar is written as well as read, and
+/// iOS before 17 reads the calendar's older key.
+pub fn companion_permissions(name: &str) -> (&'static [(&'static str, &'static str)], &'static [(&'static str, &'static str, &'static str)]) {
+    match name {
+        "Bluetooth" => (&[], &[
+            ("scan", "android.permission.BLUETOOTH_SCAN", ""),
+            ("Android 11 and below", "android.permission.BLUETOOTH", "30"),
+            ("Android 11 and below, admin", "android.permission.BLUETOOTH_ADMIN", "30"),
+        ]),
+        "Location" => (&[], &[("coarse", "android.permission.ACCESS_COARSE_LOCATION", "")]),
+        "Calendar" => (&[("iOS 16 and below", "NSCalendarsUsageDescription")], &[("write", "android.permission.WRITE_CALENDAR", "")]),
+        _ => (&[], &[]),
+    }
+}
+
 pub fn permissions(p: &Project) -> Vec<Permission> {
     let mut all = vec![];
     let required = required_permissions(p);
@@ -371,7 +389,7 @@ pub fn permissions(p: &Project) -> Vec<Permission> {
         if message.trim().is_empty() {
             message = default.into();
         }
-        all.push(Permission {
+        let permission = Permission {
             name: name.to_string(),
             ios: ios
                 .filter(|_| required.contains(name) || get(p, &format!("perm.{name}.ios"), "true") == "true")
@@ -382,7 +400,17 @@ pub fn permissions(p: &Project) -> Vec<Permission> {
                 .map(str::to_string),
             message,
             max_sdk: get(p, &format!("perm.{name}.max_sdk"), ""),
-        });
+        };
+        // What the platform asks for besides the permission's main declaration (`companion_permissions`), with the
+        // same message, on the platforms the permission is declared on.
+        let (ios_more, android_more) = companion_permissions(name);
+        let more: Vec<Permission> = ios_more.iter().filter(|_| permission.ios.is_some())
+            .map(|(label, key)| Permission { name: format!("{name} ({label})"), ios: Some(key.to_string()), android: None, message: permission.message.clone(), max_sdk: String::new() })
+            .chain(android_more.iter().filter(|_| permission.android.is_some())
+                .map(|(label, key, max_sdk)| Permission { name: format!("{name} ({label})"), ios: None, android: Some(key.to_string()), message: String::new(), max_sdk: max_sdk.to_string() }))
+            .collect();
+        all.push(permission);
+        all.extend(more);
     }
     if all.iter().any(|permission| permission.name == "Photo Library")
         && (required.contains(&"Photo Library") || get(p, "perm.Photo Library.android", "true") == "true") {

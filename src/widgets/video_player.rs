@@ -244,8 +244,8 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     let source = bound.clone().unwrap_or_else(|| dart_str(&written));
     let cached = !asset && ws::on(p, k, "cached");
     let image = if asset { Call::new("Image.asset").inline(source) }
-        else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {source}")) }
-        else { Call::new("Image.network").inline(source) };
+        else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {}", crate::platform_settings::web_image_url(g.project, &source))) }
+        else { Call::new("Image.network").inline(crate::platform_settings::web_image_url(g.project, &source)) };
     let image = image
         .arg("width", g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()))
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))

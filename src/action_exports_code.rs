@@ -358,7 +358,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 return Some(vec![]);
             }
             let url = t("image");
-            vec![format!("await Navigator.push(context, PageRouteBuilder(pageBuilder: (_, __, ___) => {expanded_image_view}(image: Image.network({url}, fit: BoxFit.contain,), allowRotation: false, tag: {url}, useHeroAnimation: true,), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),),);", expanded_image_view = g.names.expanded_image_view)]
+            vec![format!("await Navigator.push(context, PageRouteBuilder(pageBuilder: (_, __, ___) => {expanded_image_view}(image: Image.network({}, fit: BoxFit.contain,), allowRotation: false, tag: {url}, useHeroAnimation: true,), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),),);", crate::platform_settings::web_image_url(g.project, &url), expanded_image_view = g.names.expanded_image_view)]
         }
         // The Launch Map generator (pool 0x6ad20…0x6ad78): launchMap(location:, title:).
         "map_launcher" => vec![format!("await launchMap(location: LatLng({}, {}), title: {},);", number(c, "latitude", p, 0.0), number(c, "longitude", p, 0.0), t("title"))],

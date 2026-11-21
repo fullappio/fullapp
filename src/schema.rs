@@ -64,6 +64,10 @@ pub struct ApiCall {
     /// stream of Server-Sent Events, which the API Call action processes with its Streaming Response Actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub streaming: bool,
+    /// The Data Type its response is parsed into (Settings › Best practices › Typed data): the export writes
+    /// `<Name>Call.dataType(response)`; empty: the response is only read through its JSON paths.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub response_data_type: String,
 }
 
 impl Default for ApiCall {
@@ -84,6 +88,7 @@ impl Default for ApiCall {
             decode_json: true,
             escape: true,
             streaming: false,
+            response_data_type: String::new(),
         }
     }
 }
@@ -299,6 +304,17 @@ pub fn enum_error(e: &EnumDef, all: &[EnumDef]) -> Option<String> {
 }
 
 /// `[name]` placeholders in API URLs, headers and bodies are replaced by variable values.
+/// `text` with each `{{env.<name>}}` replaced by that environment value in the active environment.
+pub fn env_text(p: &Project, text: &str) -> String {
+    let mut out = text.to_string();
+    let env = env_name(&p.current_env);
+    let k = crate::project_settings::environments(p).iter().position(|e| e == env).unwrap_or(0);
+    for v in &p.env_values {
+        out = out.replace(&format!("{{{{env.{}}}}}", v.name), v.values.get(k).map(String::as_str).unwrap_or(""));
+    }
+    out
+}
+
 pub fn fill_vars(text: &str, vars: &[(String, String)]) -> String {
     let mut out = text.to_string();
     for (k, v) in vars {
@@ -1027,8 +1043,11 @@ fn response_tab(ui: &mut Ui, ctx: &egui::Context, project: &mut Project, i: usiz
             });
         }
     }
-    let c = project.api_calls[i].clone();
-    let g = project.api_groups.iter().find(|g| g.name == c.group).cloned();
+    let mut c = project.api_calls[i].clone();
+    let mut g = project.api_groups.iter().find(|g| g.name == c.group).cloned();
+    // A URL taken from an environment value ({{env.apiBaseUrl}}) is tested with the active environment's value.
+    c.url = env_text(project, &c.url);
+    if let Some(g) = &mut g { g.base_url = env_text(project, &g.base_url); }
     ui.horizontal(|ui| {
         if ui.add_enabled(!res.running, egui::Button::new(RichText::new("Test API Call").color(Color32::WHITE)).fill(ACCENT)).clicked() {
             run_test(&c, g.as_ref(), result, ctx);
@@ -1713,6 +1732,10 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
             for v in &c.variables {
                 out = out.replace(&format!("[{}]", v.name), &format!("${{{}}}", crate::codegen::camel(&v.name)));
             }
+            // An environment value ({{env.apiBaseUrl}}: Settings › Dev Environments), read from the environment's class.
+            for v in &p.env_values {
+                out = out.replace(&format!("{{{{env.{}}}}}", v.name), &format!("${{{}().{}}}", crate::codegen::Names::STANDARD.dev_environment, crate::codegen::camel(&v.name)));
+            }
             format!("'{out}'")
         };
         let url = full_url(c, group, &[]);
@@ -1737,7 +1760,23 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         for jp in c.json_paths.iter().filter(|j| !j.key.is_empty()) {
             t.push_str(&format!("\n  static dynamic {}(dynamic response) => getJsonField(response, r'{}');\n", crate::codegen::camel(&jp.key), jp.value.replace('\'', "")));
         }
+        // The response parsed into its Data Type (Best practices › Typed data).
+        if let Some(dt) = p.data_types.iter().find(|d| !c.response_data_type.is_empty() && d.name == c.response_data_type) {
+            let class = format!("{}Struct", crate::codegen::pascal(&dt.name));
+            t.push_str(&format!("\n  static {class}? dataType(dynamic response) => response is Map<String, dynamic> ? {class}.fromMap(response) : null;\n"));
+        }
         t.push_str("}\n");
+    }
+    // What the calls use: the environment values in their URLs, the Data Types their responses are parsed into.
+    let mut imports = String::new();
+    if p.api_calls.iter().any(|c| p.api_groups.iter().filter(|g| g.name == c.group).map(|g| g.base_url.as_str()).chain([c.url.as_str()]).chain(c.headers.iter().map(|h| h.value.as_str())).chain(c.body.lines()).any(|s| s.contains("{{env."))) {
+        imports.push_str("import '/environment_values.dart';\n");
+    }
+    for dt in p.data_types.iter().filter(|d| p.api_calls.iter().any(|c| c.response_data_type == d.name)) {
+        imports.push_str(&format!("import '/backend/schema/structs/{}_struct.dart';\n", crate::codegen::snake(&dt.name)));
+    }
+    if !imports.is_empty() {
+        t = t.replacen("import 'package:http/http.dart' as http;\n", &format!("import 'package:http/http.dart' as http;\n\n{imports}"), 1);
     }
     Some(crate::codegen::CodeFile { path: "lib/backend/api_requests/api_calls.dart".into(), text: t })
 }

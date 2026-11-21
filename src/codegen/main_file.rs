@@ -27,6 +27,16 @@ pub fn main_file(project: &Project) -> CodeFile {
     // The one AppState, provided at the top of the app (PLAN_CODE_PROPRE.md lot 4b).
     let new_state = format!("  await {app_state}.instance.initializePersistedState();");
     t.push_str(&format!("\nvoid main() async {{\n  WidgetsFlutterBinding.ensureInitialized();\n{new_state}\n  runApp(\n    MultiProvider(\n      providers: [ChangeNotifierProvider.value(value: {app_state}.instance)],\n      child: MyApp(),\n    ),\n  );\n}}\n\n"));
+    // Platforms › Advanced Web Settings › URL Strategy (Path: FlutterFlow's `usePathUrlStrategy()`), and Advanced
+    // Android Settings › Use Edge to Edge, after the binding (before what the other settings put right after it) (crate::platform_settings).
+    if let Some((import, call)) = crate::platform_settings::url_strategy_code(project) {
+        t = t.replacen("import 'package:flutter/material.dart';\n", &format!("import 'package:flutter/material.dart';\n{import}\n"), 1);
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {call}\n"), 1);
+    }
+    if crate::platform_settings::edge_to_edge(project) {
+        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n", 1);
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", "  WidgetsFlutterBinding.ensureInitialized();\n  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);\n", 1);
+    }
     let init_localizations = "  await AppLanguage.initialize();".to_string();
     t = t.replace(&new_state, &format!("{init_localizations}\n  await {variable_services}.initialize();\n{new_state}"));
     // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).

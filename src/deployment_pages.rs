@@ -550,7 +550,15 @@ fn library(p: &mut Project, ui: &mut Ui) {
         ui.add_space(13.0);
         multiline(p, ui, "lib.description", "Description", "Enter description of changes...", 480.0_f32.min(ui.available_width()));
         ui.add_space(10.0);
-        cloud(ui, "Commit Changes and Publish");
+        // Published on this computer: the projects here can depend on this version (Project Dependencies).
+        let result_id = egui::Id::new("library-publish-result");
+        if crate::settings_ui::primary(ui, None, "Commit Changes and Publish").clicked() {
+            let result = crate::dependencies_model::publish(p, &version, &get(p, "lib.description", ""))
+                .map(|_| format!("Version {version} published: projects on this computer can add it under Project Dependencies."));
+            if result.is_ok() { p.settings.insert("lib.version".into(), next_version(&version)); p.settings.remove("lib.description"); }
+            ui.ctx().data_mut(|d| d.insert_temp(result_id, result.unwrap_or_else(|e| e)));
+        }
+        if let Some(message) = ui.ctx().data(|d| d.get_temp::<String>(result_id)) { ui.add_space(6.0); note(ui, &message); }
     });
     crate::settings_ui::card(ui, "library-values", "Library Values", Some(true), "Values that each project using this library sets for itself.", |_| {}, |ui| {
         let mut values = rows(p, "lib.values");
@@ -579,7 +587,11 @@ fn library(p: &mut Project, ui: &mut Ui) {
         if values != rows(p, "lib.values") { set_rows(p, "lib.values", &values); }
         if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Value", 30.0).clicked() { open_value(ui.ctx(), "library", None, vec![]); }
     });
-    crate::settings_ui::folded_card(ui, "library-history", Some('\u{e1f5}'), "Publish History", "", |ui| note(ui, "No published versions yet"));
+    crate::settings_ui::folded_card(ui, "library-history", Some('\u{e1f5}'), "Publish History", "", |ui| {
+        let published = crate::dependencies_model::published_versions(p);
+        if published.is_empty() { note(ui, "No published versions yet"); }
+        for v in published { ui.label(RichText::new(v).color(TEXT).size(13.0)); }
+    });
 }
 
 /// The version after this one (patch number + 1), as the refresh button next to Version.

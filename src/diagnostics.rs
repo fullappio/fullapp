@@ -97,6 +97,11 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         let severity = match severity { 2 => Severity::Error, 1 => Severity::Warning, _ => Severity::Suggestion };
         v.push(Diagnostic { severity, message, at, blocks_export: false, file: None });
     }
+    // Settings › Permissions: a permission turned on without its message (FlutterFlow's « Permissions » errors). The
+    // export still runs: it writes the permission's default message.
+    for message in crate::permissions_page::issues(p) {
+        v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: false, file: None });
+    }
     // Flutter's constraint errors the app would meet laying a page out (an Expanded in a scrollable Column, a Fill
     // width in a Row…), found before the export (docs/phase5/conception_mise_en_page.md § 3.8).
     for (page, node, message) in crate::layout::diagnose_keyed(p, key) {

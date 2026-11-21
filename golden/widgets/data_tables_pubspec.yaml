@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   data_table_2: 2.5.10
   google_fonts: 6.3.3
   intl: any

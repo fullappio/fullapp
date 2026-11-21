@@ -1409,6 +1409,12 @@ impl FlowApp {
         for d in &p.data_types {
             if d.fields.is_empty() { v.push((2, format!("Data Type \"{}\" currently has no fields.", d.name), None)); }
         }
+        // Platforms › Advanced Web Settings: a CORS proxy to deploy with Firebase, which FullApp doesn't deploy.
+        for (severity, message) in crate::platforms_page::issues(p) { v.push((severity, message, None)); }
+        // FlutterFlow's « Environment Values Config » error (7.2.44): a value left empty in an environment.
+        for (value, env) in crate::environments_page::missing_values(p) {
+            v.push((2, crate::environments_page::missing_value_message(&value, &env), None));
+        }
         for agent in &p.ai_agents {
             if let Some(error) = crate::schema::agent_name_error(&agent.name) {
                 v.push((2, format!("AI Agent {}: {error}", agent.name), None));

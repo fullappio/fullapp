@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   assets_audio_player:
     git:
       url: https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git

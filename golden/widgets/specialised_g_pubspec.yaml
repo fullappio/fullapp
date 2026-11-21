@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   google_fonts: 6.3.3
   google_mobile_ads: 8.0.0
   intl: any
