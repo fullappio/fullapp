@@ -189,6 +189,8 @@ fn overflow_can_hide_and_open_modules_and_home_resets_the_project() {
     let mut app = fixture(&ctx);
     click(&ctx, &mut app, NARROW, chrome::OVERFLOW_ICON);
     for _ in 0..2 {
+        // egui keeps its debug options only in debug builds (`cargo test --release` compiles without them).
+        #[cfg(debug_assertions)]
         ctx.all_styles_mut(|style| style.debug.show_interactive_widgets = true);
         frame(&ctx, &mut app, NARROW, vec![]);
     }

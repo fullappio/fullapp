@@ -26,6 +26,8 @@ impl Rng {
 
 fn frame(ctx: &Context, app: &mut FlowApp, events: Vec<Event>) -> egui::FullOutput {
     // The app sets its own style: the option that keeps each widget's kind is set again before each frame.
+    // egui keeps its debug options only in debug builds (`cargo test --release` compiles without them).
+    #[cfg(debug_assertions)]
     ctx.all_styles_mut(|s| s.debug.show_interactive_widgets = true);
     ctx.run(egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE[0], SIZE[1]))), events, ..Default::default() }, |ctx| app.draw_ui(ctx))
 }
