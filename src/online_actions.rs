@@ -1497,9 +1497,9 @@ fn add_all_actions(p: &mut Project) {
     for (key, value) in [
         ("algolia.enabled", "true"), ("algolia.app_id", "APPID"), ("algolia.search_key", "search-key"),
         ("push.enabled", "true"), ("onesignal.enabled", "true"), ("onesignal.app_id", "onesignal-app"), ("onesignal.api_key", "onesignal-key"),
-        ("stripe.enabled", "true"), ("stripe.publishable", "pk_test_123"), ("stripe.secret", "sk_test_123"), ("stripe.merchant", "Online Actions"),
+        ("stripe.enabled", "true"), ("stripe.publishable", "pk_test_123"), ("stripe.secret", "sk_test_123"), ("stripe.merchant", "Online Actions"), ("stripe.country", "US"),
         ("braintree.enabled", "true"), ("braintree.tokenization_key", "sandbox_key"), ("braintree.merchant_id", "merchant"), ("braintree.public_key", "public"), ("braintree.private_key", "private"),
-        ("razorpay.enabled", "true"), ("razorpay.key_id", "rzp_test_123"),
+        ("razorpay.enabled", "true"), ("razorpay.key_id", "rzp_test_123"), ("razorpay.test.secret", "rzp_secret_123"), ("razorpay.business_name", "Online Actions"),
         ("revenuecat.enabled", "true"), ("revenuecat.apple", "appl_key"), ("revenuecat.google", "goog_key"),
         ("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("admob.test_ads", "true"),
         ("gemini.enabled", "true"), ("gemini.api_key", "gemini-key"), ("gemini.web_key_restricted", "true"),
@@ -1641,7 +1641,8 @@ mod tests {
         assert_eq!(golden.custom_code, sample.custom_code);
         assert_eq!(golden.settings, sample.settings);
         assert_eq!(golden.pages[0].root.children.iter().map(|n| n.flows.clone()).collect::<Vec<_>>(), sample.pages[0].root.children.iter().map(|n| n.flows.clone()).collect::<Vec<_>>());
-        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID")).collect();
+        // What needs the person's Firebase account (its configuration files, the payments' deployed functions) is left.
+        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID") && !m.contains("Firebase config files are not uploaded") && !m.starts_with("Firebase functions not deployed")).collect();
         assert!(problems.is_empty(), "{problems:?}");
     }
 
