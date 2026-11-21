@@ -107,7 +107,7 @@ pub fn main_file(project: &Project) -> CodeFile {
             t.push_str(&format!("        {c}.routeName: (context) => NavBarPage(initialPage: '{name}'{resize}),\n"));
         } else {
             // The page's parameters get the values its navigation gave.
-            let args = p.params.iter().map(|v| format!("{}: RouteArguments.value(context, {})", camel(&v.name), dart_str(&v.name))).collect::<Vec<_>>().join(", ");
+            let args = p.params.iter().map(|v| format!("{}: {}", camel(&v.name), route_argument(v))).collect::<Vec<_>>().join(", ");
             if app_text_selection(project) {
                 t.push_str(&format!("        {c}.routeName: (context) => SelectionArea(child: {c}({args})),\n"));
             } else {
@@ -187,6 +187,28 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.insert_str(0, &missing);
     }
     CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
+}
+
+/// A page parameter's value in its route's builder: what the navigation gave, or a link's text converted to the
+/// parameter's type (`/DetailPage?count=3` → `count: 3`); a type a link can't give (a widget, an action, a record)
+/// only from a navigation.
+pub(crate) fn route_argument(v: &crate::model::Variable) -> String {
+    let name = dart_str(&v.name);
+    let parse = match v.ty.dart() {
+        "String" => Some(("string", "RouteArguments.parseString")),
+        "int" => Some(("integer", "RouteArguments.parseInteger")),
+        "double" => Some(("decimal", "RouteArguments.parseDecimal")),
+        "bool" => Some(("boolean", "RouteArguments.parseBoolean")),
+        "DateTime" => Some(("dateTime", "RouteArguments.parseDateTime")),
+        "Color" => Some(("color", "RouteArguments.parseColor")),
+        "dynamic" => None,
+        _ => return format!("RouteArguments.passed(context, {name})"),
+    };
+    match (parse, v.is_list) {
+        (None, _) => format!("RouteArguments.value(context, {name})"),
+        (Some((one, _)), false) => format!("RouteArguments.{one}(context, {name})"),
+        (Some((_, each)), true) => format!("RouteArguments.list<{}>(context, {name}, {each})", v.ty.dart()),
+    }
 }
 
 pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {

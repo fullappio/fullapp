@@ -469,6 +469,17 @@ mod tests {
             ("dl.enabled", "true"), ("dl.domain", "links.example.com"), ("dl.team_id", "ABCDE12345"),
         ] { set(&mut p, k, v); }
         set(&mut p, "dl.android_sha256", vec!["AB"; 32].join(":"));
+        // A page whose parameters a link gives (`/DetailPage?count=3&…`), one of each type a link converts.
+        let mut detail = crate::model::Page::new("DetailPage");
+        detail.id = 9700;
+        use crate::model::{VarType, Variable};
+        for (name, ty, list) in [("count", VarType::Integer, false), ("label", VarType::String, false), ("price", VarType::Double, false), ("ok", VarType::Boolean, false),
+            ("when", VarType::DateTime, false), ("tint", VarType::Color, false), ("tags", VarType::String, true), ("scores", VarType::Integer, true), ("record", VarType::DataType, false)] {
+            detail.params.push(Variable { is_list: list, ..Variable::new(name, ty, "") });
+        }
+        p.pages.push(detail);
+        crate::dynamic_links_page::add_link(&mut p, &crate::dynamic_links_page::Link { name: "Promo".into(), page: "DetailPage".into(),
+            params: vec![("count".into(), "3".into()), ("label".into(), "Spring sale".into()), ("tags".into(), "a".into())] });
         p
     }
 
@@ -533,6 +544,25 @@ mod tests {
         set(&mut off, "revenuecat.apple", "appl_fake");
         let services = crate::codegen::all_files(&off).into_iter().find(|f| f.path.ends_with("variable_sources.dart")).unwrap().text;
         assert!(services.contains("unawaited(refreshRevenue()") && !services.contains("setLogLevel"), "{services}");
+    }
+
+    /// A link (Dynamic Links' or App Details' deep link) opens its page with its query's values converted to each
+    /// parameter's type.
+    #[test]
+    fn a_link_with_parameters_opens_its_page_with_their_values() {
+        let p = sample();
+        let link = &crate::dynamic_links_page::links(&p)[0];
+        assert_eq!(crate::dynamic_links_page::link_url(&p, link).unwrap(), "https://links.example.com/DetailPage?count=3&label=Spring%20sale&tags=a");
+        let files = crate::codegen::all_files(&p);
+        let main = &files.iter().find(|f| f.path == "lib/main.dart").unwrap().text;
+        for arg in ["count: RouteArguments.integer(context, 'count')", "label: RouteArguments.string(context, 'label')", "price: RouteArguments.decimal(context, 'price')",
+            "ok: RouteArguments.boolean(context, 'ok')", "when: RouteArguments.dateTime(context, 'when')", "tint: RouteArguments.color(context, 'tint')",
+            "tags: RouteArguments.list<String>(context, 'tags', RouteArguments.parseString)", "scores: RouteArguments.list<int>(context, 'scores', RouteArguments.parseInteger)",
+            "record: RouteArguments.value(context, 'record')"] {
+            assert!(main.contains(arg), "{arg}");
+        }
+        let navigation = files.iter().find(|f| f.text.contains("class RouteArguments")).unwrap();
+        assert!(navigation.text.contains("static RouteSettings settingsOf(") && navigation.text.contains("settings = RouteArguments.settingsOf(settings, routes);"));
     }
 
     #[test]

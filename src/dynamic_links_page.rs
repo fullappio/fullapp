@@ -52,20 +52,22 @@ pub fn team_valid(s: &str) -> bool { s.len() == 10 && s.chars().all(|c| c.is_asc
 /// Links are made and exported: Dynamic Links on with a domain.
 pub fn active(p: &Project) -> bool { enabled(p) && domain(p).is_some() }
 
-/// A link of the project: its name and the page it opens.
+/// A link of the project: its name, the page it opens and the values of the page's parameters (text, converted to each
+/// parameter's type by the exported app: `RouteArguments`).
 #[derive(Clone, Default, Debug, PartialEq)]
-pub struct Link { pub name: String, pub page: String }
+pub struct Link { pub name: String, pub page: String, pub params: Vec<(String, String)> }
 
 pub fn links(p: &Project) -> Vec<Link> {
     rows(p, "dl.links").into_iter().filter(|r| r.first().is_some_and(|n| !n.trim().is_empty())).map(|r| Link {
         name: r[0].clone(),
         page: r.get(1).cloned().unwrap_or_default(),
+        params: r.get(2).map(|s| s.lines().filter_map(|l| l.split_once('=').map(|(a, b)| (a.to_string(), b.to_string()))).collect()).unwrap_or_default(),
     }).collect()
 }
 
 pub fn add_link(p: &mut Project, link: &Link) {
     let mut all = rows(p, "dl.links");
-    all.push(vec![link.name.trim().to_string(), link.page.clone()]);
+    all.push(vec![link.name.trim().to_string(), link.page.clone(), link.params.iter().map(|(a, b)| format!("{a}={}", b.replace('\n', " "))).collect::<Vec<_>>().join("\n")]);
     set_rows(p, "dl.links", &all);
 }
 
@@ -74,12 +76,19 @@ pub fn remove_link(p: &mut Project, name: &str) {
     set_rows(p, "dl.links", &all);
 }
 
-/// The address a link opens: `https://<domain>/<the page's route name>`, the path the exported app's first route
-/// opens (`initialRoutes`: `/HomePage` → HomePage).
+/// The address a link opens: `https://<domain>/<the page's route name>?<its parameters>`, the path and query the
+/// exported app's first route reads (`initialRoutes`: `/DetailPage?id=3` → DetailPage with id 3).
 pub fn link_url(p: &Project, link: &Link) -> Option<String> {
     let domain = domain(p)?;
     let page = p.pages.iter().find(|pg| pg.name == link.page)?;
-    Some(format!("https://{domain}/{}", crate::codegen::pascal(&page.name)))
+    let query: Vec<String> = link.params.iter().filter(|(k, v)| !k.is_empty() && !v.is_empty() && page.params.iter().any(|pp| pp.name == *k))
+        .map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
+    Some(format!("https://{domain}/{}{}", crate::codegen::pascal(&page.name), if query.is_empty() { String::new() } else { format!("?{}", query.join("&")) }))
+}
+
+/// A query's part, percent-encoded (RFC 3986's unreserved characters kept).
+fn encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
@@ -152,7 +161,7 @@ pub fn open_dialog(ctx: &egui::Context) {
 }
 
 #[derive(Clone, Default)]
-struct Draft { name: String, page: usize, list: bool, tried: bool }
+struct Draft { name: String, page: usize, params: Vec<String>, list: bool, tried: bool }
 
 pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui, s: &crate::settings::Section) -> bool {
     if s.group != "DYNAMIC LINKS" { return false; }
@@ -363,8 +372,10 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     let pages: Vec<String> = p.pages.iter().map(|pg| pg.name.clone()).collect();
     if pages.is_empty() { return; }
     d.page = d.page.min(pages.len() - 1);
+    let params: Vec<String> = p.pages[d.page].params.iter().map(|v| v.name.clone()).collect();
+    d.params.resize(params.len(), String::new());
     let screen = ctx.content_rect();
-    let h = 252.0;
+    let h = 252.0 + params.len() as f32 * 66.0;
     let rect = Rect::from_center_size(screen.center(), vec2(440.0, h));
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !d.list;
     let name_error = d.tried && d.name.trim().is_empty();
@@ -390,13 +401,24 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
         k::text(ui, x, rect.top() + 140.0, "Page", k::regular(k::CONTROL), k::MUTED);
         let s = Rect::from_min_size(pos2(x, rect.top() + 154.0), vec2(rect.width() - 48.0, 32.0));
         if k::select_box(ui, s, "dl-dialog-page", &pages[d.page]).clicked() { d.list = !d.list; }
+        // The page's parameters: their values in the link's query.
+        let mut y = s.bottom() + 26.0;
+        for (i, name) in params.iter().enumerate() {
+            k::text(ui, x, y, name, k::regular(k::CONTROL), k::MUTED);
+            let f = Rect::from_min_size(pos2(x, y + 14.0), vec2(rect.width() - 48.0, 32.0));
+            let id = Id::new(("dl-dialog-param", i));
+            k::field_frame(ui, f, ui.memory(|m| m.has_focus(id)), false);
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(f).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            child.add_sized(f.size(), egui::TextEdit::singleline(&mut d.params[i]).id(id).frame(false).margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 0 }).vertical_align(egui::Align::Center).font(k::regular(k::CONTROL)).text_color(k::TEXT));
+            y += 66.0;
+        }
         let cancel = Rect::from_min_size(pos2(rect.right() - 24.0 - 80.0 - 8.0 - 76.0, rect.bottom() - 56.0), vec2(76.0, 32.0));
         if k::secondary(ui, cancel, "Cancel", "dl-dialog-cancel").clicked() { close = true; }
         let ok = Rect::from_min_size(pos2(rect.right() - 24.0 - 80.0, rect.bottom() - 56.0), vec2(80.0, 32.0));
         if k::primary(ui, ok, None, "Create", true, "dl-dialog-create").clicked() { create = true; }
         if d.list {
             match k::list_popup_plain(ctx, Id::new("dl-dialog-pages"), s, &pages, Some(d.page), "No pages") {
-                k::ListResult::Picked(i) => { d.page = i; d.list = false; }
+                k::ListResult::Picked(i) => { d.page = i; d.list = false; d.params.clear(); }
                 k::ListResult::Closed => d.list = false,
                 k::ListResult::Open => {}
             }
@@ -405,7 +427,7 @@ fn dialog(p: &mut Project, ctx: &egui::Context, v: &mut View) {
     if create {
         d.tried = true;
         if !d.name.trim().is_empty() && !taken {
-            let link = Link { name: d.name.trim().to_string(), page: pages[d.page].clone() };
+            let link = Link { name: d.name.trim().to_string(), page: pages[d.page].clone(), params: params.iter().cloned().zip(d.params.iter().map(|v| v.trim().to_string())).filter(|(_, v)| !v.is_empty()).collect() };
             add_link(p, &link);
             close = true;
         }
@@ -447,10 +469,13 @@ mod tests {
         let mut p = project(&[("dl.enabled", "true"), ("dl.domain", "https://Links.Example.com/"), ("dl.team_id", "ABCDE12345"), ("dl.android_sha256", &vec!["ab"; 32].join(":"))]);
         assert_eq!(domain(&p).as_deref(), Some("links.example.com"));
         let page = p.pages[0].name.clone();
-        add_link(&mut p, &Link { name: "Promo".into(), page: page.clone() });
+        p.pages[0].params.push(crate::model::Variable::new("code", crate::model::VarType::String, ""));
+        p.pages[0].params.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "0"));
+        add_link(&mut p, &Link { name: "Promo".into(), page: page.clone(), params: vec![("code".into(), "a b&c".into()), ("count".into(), "3".into()), ("gone".into(), "x".into())] });
         let saved = links(&p);
         assert_eq!(saved.len(), 1);
-        assert_eq!(link_url(&p, &saved[0]).unwrap(), "https://links.example.com/HomePage");
+        assert_eq!(saved[0].params.len(), 3);
+        assert_eq!(link_url(&p, &saved[0]).unwrap(), "https://links.example.com/HomePage?code=a%20b%26c&count=3");
         assert!(android_intent(&p).contains("android:host=\"links.example.com\""));
         assert!(ios_entitlements(&p).contains("applinks:links.example.com"));
         let written = files(&p);
