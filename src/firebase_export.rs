@@ -343,4 +343,41 @@ mod tests {
         finish(&p, &mut files);
         assert!(files[0].text.contains("FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'my-db').collection('a')") && files[0].text.starts_with("import 'package:firebase_core/"), "{}", files[0].text);
     }
+
+    /// The project the export check compiles (`flutter analyze` on `fullapp --export … --project` of this file):
+    /// every PROJECT SETUP setting of Collaboration, Firebase and Languages set.
+    pub fn setup_sample() -> Project {
+        let mut p = project();
+        set_options(&mut p, "android", parse_google_services(GOOGLE_SERVICES, "com.mycompany.mytesta").unwrap());
+        set_options(&mut p, "ios", parse_service_plist(PLIST).unwrap());
+        set_options(&mut p, "web", parse_web_config("apiKey: 'AIzaWeb', authDomain: 'mytesta-1.firebaseapp.com', projectId: 'mytesta-1', messagingSenderId: '123456789012', appId: '1:123456789012:web:9'").unwrap());
+        p.settings.insert("firebase.android_json".into(), GOOGLE_SERVICES.into());
+        p.settings.insert("firebase.ios_plist".into(), PLIST.into());
+        for (k, v) in [("firebase.app_check", "true"), ("firebase.crashlytics", "true"), ("firebase.perf", "true"), ("firebase.remote_config", "true"),
+            ("firebase.recaptcha_v3", "6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1"), ("firebase.android_provider", "Debug"), ("firebase.ios_provider", "Attestation"),
+            ("firebase.app_check_debug_token", "tok-123"), ("firebase.region", "europe-west1"), ("firebase.database_id", "my-db"),
+            ("collab.plan_sharing", "Restricted Team Project"), ("collab.hide_duplicate", "true"), ("lang.persist", "true")] {
+            p.settings.insert(k.into(), v.into());
+        }
+        p.remote_config.push(crate::model::Variable::new("monparam", VarType::Integer, "-15"));
+        p.remote_config.push(crate::model::Variable::new("banner", VarType::String, "Hello"));
+        crate::collab_page::invite(&mut p, &["test@example.invalid".into()], "Editor");
+        crate::languages_page::add_language(&mut p, "fr");
+        crate::languages_page::add_language(&mut p, "es");
+        crate::languages_page::set_primary(&mut p, "fr");
+        let source = crate::localization::sources(&p).into_iter().next().unwrap();
+        crate::localization::set_translation(&mut p, &source.key, "es", "Título".into());
+        p
+    }
+
+    #[test]
+    fn the_export_sample_is_written() {
+        let p = setup_sample();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/project-setup-sample.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, crate::model::project_to_json(&p)).unwrap();
+        let files = crate::codegen::all_files(&p);
+        for f in ["lib/firebase_options.dart", "android/app/google-services.json", "ios/Runner/GoogleService-Info.plist"] { assert!(files.iter().any(|x| x.path == f), "{f}"); }
+    }
 }
+
