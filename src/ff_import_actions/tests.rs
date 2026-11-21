@@ -130,7 +130,7 @@ fn navigations_pass_their_parameters_and_transition() {
     assert!(home.contains("duration: Duration(milliseconds: 0)), arguments: {'vid': appState.credits});"), "{home}");
     assert!(home.contains("isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const CardWidget(title: 'Hello'))"), "{home}");
     let main = &files.iter().find(|f| f.path == "lib/main.dart").unwrap().text;
-    assert!(main.contains("Next.routeName: (context) => Next(vid: RouteArguments.value(context, 'vid')),"), "{main}");
+    assert!(main.contains("Next.routeName: (context) => Next(vid: RouteArguments.string(context, 'vid')),"), "{main}");
 }
 
 /// A custom widget's callbacks: each flow given to its Action parameter (`Callback n`), reading the callback's
