@@ -621,6 +621,62 @@ pub mod flow {
         (h + 16.0).max(FIELD)
     }
 
+    /// The height of a multi-line field that wraps as Flutter does (`flutter_wrapped`), as `edit_height`.
+    pub fn flutter_edit_height(ui: &Ui, s: &str, width: f32) -> f32 {
+        (flutter_wrapped(ui, s, body(BODY), TEXT, width - 20.0).size().y + 16.0).max(FIELD)
+    }
+
+    /// `text` wrapped at `wrap` as Flutter wraps it (ICU, Unicode's line breaking UAX #14): a line ends only where the
+    /// rules allow it — after a space, after « - » unless a digit follows (« champ-0123456789- » stays whole), after
+    /// « / »… — at the last one that fits, and a word too long for a line is cut between its characters. egui would
+    /// also cut before a digit and prefer a dash to a later punctuation. Each line is laid out on its own and the lines
+    /// put one under the other, the text and its cursor positions unchanged (no character is added).
+    pub fn flutter_wrapped(ui: &Ui, text: &str, font: FontId, color: Color32, wrap: f32) -> std::sync::Arc<egui::Galley> {
+        let job = egui::text::LayoutJob::simple(text.to_string(), font.clone(), color, wrap);
+        let full = ui.fonts_mut(|f| f.layout_no_wrap(text.to_string(), font.clone(), color));
+        let chars: Vec<(usize, char)> = text.char_indices().collect();
+        let n = chars.len();
+        let glyphs = full.rows.first().map(|r| r.glyphs.as_slice()).unwrap_or_default();
+        // A line break typed in the text, or a glyph that isn't one character: egui's own wrapping.
+        if n == 0 || text.contains('\n') || glyphs.len() != n || !wrap.is_finite() {
+            return ui.fonts_mut(|f| f.layout_job(job));
+        }
+        let index_of = |byte: usize| chars.partition_point(|(b, _)| *b < byte);
+        let breaks: Vec<usize> = unicode_linebreak::linebreaks(text).map(|(b, _)| index_of(b)).filter(|&i| i > 0 && i < n).collect();
+        // Whether the characters start..end fit (a line's trailing spaces don't count).
+        let fits = |start: usize, end: usize| {
+            let mut e = end;
+            while e > start + 1 && chars[e - 1].1.is_whitespace() { e -= 1; }
+            glyphs[e - 1].max_x() - glyphs[start].pos.x <= wrap
+        };
+        let mut lines = vec![];
+        let mut start = 0;
+        while start < n {
+            if fits(start, n) { lines.push((start, n)); break; }
+            let end = breaks.iter().copied().filter(|&b| b > start && fits(start, b)).last().unwrap_or_else(|| {
+                let mut e = start + 1;
+                while e < n && fits(start, e + 1) { e += 1; }
+                e
+            });
+            lines.push((start, end));
+            start = end;
+        }
+        if lines.len() == 1 { return full_with_job(&full, job); }
+        let byte = |i: usize| chars.get(i).map_or(text.len(), |(b, _)| *b);
+        let parts: Vec<_> = lines.iter().map(|&(s, e)| ui.fonts_mut(|f| f.layout_no_wrap(text[byte(s)..byte(e)].to_string(), font.clone(), color))).collect();
+        let mut galley = egui::Galley::concat(std::sync::Arc::new(job), &parts, full.pixels_per_point);
+        // The lines follow each other without a « \n » between them.
+        for row in &mut galley.rows { std::sync::Arc::make_mut(&mut row.row).ends_with_newline = false; }
+        std::sync::Arc::new(galley)
+    }
+
+    /// One line: the unwrapped galley under the job that asked for it.
+    fn full_with_job(full: &std::sync::Arc<egui::Galley>, job: egui::text::LayoutJob) -> std::sync::Arc<egui::Galley> {
+        let mut g = (**full).clone();
+        g.job = std::sync::Arc::new(job);
+        std::sync::Arc::new(g)
+    }
+
     pub fn any(_: char) -> bool { true }
 
     /// The original's switch: a 30×17 pill, its knob 14 across.
@@ -1066,10 +1122,13 @@ pub mod flow {
             right = rect.right() - 30.0;
         }
         let edit_rect = Rect::from_min_max(rect.min, pos2(right, rect.bottom()));
+        // A long value wraps as Flutter wraps it (Google Maps' keys: `flutter_wrapped`).
+        let mut flutter_layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap: f32| flutter_wrapped(ui, buf.as_str(), body(BODY), TEXT, wrap);
         // A long value wraps (Google Maps' keys): the field is as high as the caller made it (`edit_height`).
         let te = if opts.multiline {
             egui::TextEdit::multiline(&mut value).desired_rows(1).desired_width(edit_rect.width() - 14.0)
                 .margin(egui::Margin { left: 10, right: 4, top: 8, bottom: 8 })
+                .layouter(&mut flutter_layouter)
         } else {
             // A filled field (GitHub's) sets its text 3 further in.
             egui::TextEdit::singleline(&mut value).margin(egui::Margin { left: if opts.filled { 13 } else { 10 }, right: 4, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)

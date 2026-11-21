@@ -45,6 +45,8 @@ sha2 = "0.10"
 skia-safe = { version = "=0.91.0", features = ["textlayout"] }
 # Markdown widget (phase 5, contenu réservé): the CommonMark + GFM parse of flutter_markdown's package:markdown.
 pulldown-cmark = { version = "0.13", default-features = false }
+# Line breaking of Unicode (UAX #14), as Flutter's ICU breaks a long key (Google Maps); the version Cargo.lock already had.
+unicode-linebreak = "0.1.5"
 
 # Yoga for the layout of Rive files, compiled by build.rs (third_party/rive_yoga); the cc Cargo.lock already had.
 [build-dependencies]

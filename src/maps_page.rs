@@ -40,9 +40,39 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
 fn key_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, top: f32, w: f32, key: &str) -> f32 {
     let id = Id::new(("integration-field", key));
     let shown = kit::draft(ui, id, &crate::settings::get(p, key, ""));
-    let h = kit::edit_height(ui, &shown, w - 24.0).round();
+    let h = kit::flutter_edit_height(ui, &shown, w - 24.0).round();
     let multiline = h > 32.0;
     let rect = Rect::from_min_size(pos2(x, top), vec2(w, if multiline { h } else { 31.0 }));
     kit::setting_field(p, ui, rect, key, "", kit::any, FieldOptions { clear: true, multiline, ..Default::default() });
     rect.bottom()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app_details::{BODY, TEXT};
+    use crate::setup_kit::flow::{body, flutter_wrapped};
+
+    /// A long key wraps as Flutter wraps it (capture 06-integrations/06-google-maps/10-cle-longue): after the dashes,
+    /// but never between « - » and a digit, the text and its characters unchanged.
+    #[test]
+    fn a_long_key_wraps_at_flutters_line_breaks() {
+        let key = "fake-key-tres-longue-cle-fictive-pour-tester-le-defilement-du-champ-0123456789-abcdefghijklmnopqrstuvwxyz";
+        let ctx = egui::Context::default();
+        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let mut rows = vec![];
+        let mut text = String::new();
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let first = ui.fonts_mut(|f| f.layout_no_wrap("fake-key-tres-longue-cle-fictive-pour-".into(), body(BODY), TEXT)).size().x;
+                    let g = flutter_wrapped(ui, key, body(BODY), TEXT, first + 10.0);
+                    rows = g.rows.iter().map(|r| r.glyphs.iter().map(|g| g.chr).collect::<String>()).collect();
+                    text = g.text().to_string();
+                    assert!(g.rows.iter().all(|r| !r.ends_with_newline));
+                });
+            });
+        }
+        assert_eq!(rows, ["fake-key-tres-longue-cle-fictive-pour-", "tester-le-defilement-du-", "champ-0123456789-", "abcdefghijklmnopqrstuvwxyz"]);
+        assert_eq!(text, key);
+    }
 }

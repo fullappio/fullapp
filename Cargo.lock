@@ -1335,6 +1335,7 @@ dependencies = [
  "sha1",
  "sha2",
  "skia-safe",
+ "unicode-linebreak",
  "yaml-rust2",
 ]
 
