@@ -288,6 +288,9 @@
    },
    {
     "scroll": -2000
+   },
+   {
+    "scroll": 1
    }
   ]
  },
@@ -313,6 +316,9 @@
    },
    {
     "scroll": -2000
+   },
+   {
+    "scroll": 2
    },
    {
     "hover": "34.136.28.237",
@@ -341,7 +347,7 @@
     "type": "test.example"
    },
    {
-    "scroll": -158
+    "scroll": -157
    }
   ]
  },
@@ -366,7 +372,7 @@
     "type": "test.example"
    },
    {
-    "scroll": -158
+    "scroll": -157
    },
    {
     "key": "Cmd+A"
@@ -397,7 +403,7 @@
     "type": "test.example"
    },
    {
-    "scroll": -158
+    "scroll": -157
    },
    {
     "key": "Cmd+A"
@@ -1034,7 +1040,7 @@
   },
   "steps": [
    {
-    "scroll": -472
+    "scroll": -470.5
    }
   ]
  },
@@ -1049,7 +1055,7 @@
   },
   "steps": [
    {
-    "scroll": -472
+    "scroll": -470.5
    }
   ]
  },
@@ -1064,7 +1070,7 @@
   },
   "steps": [
    {
-    "scroll": -472
+    "scroll": -470.5
    }
   ]
  },
@@ -1079,7 +1085,7 @@
   },
   "steps": [
    {
-    "scroll": -472
+    "scroll": -470.5
    }
   ]
  },
@@ -1094,7 +1100,7 @@
   },
   "steps": [
    {
-    "scroll": -472
+    "scroll": -470.5
    }
   ]
  },

@@ -34,7 +34,7 @@ pub const ORIENTATIONS: &[&str] = &["Any", "Natural", "Portrait", "Portrait Prim
 pub const URL_STRATEGIES: &[&str] = &["Path (default)", "Hash", "Don't update URL"];
 pub const CORS: &[&str] = &["None", "Deploy with Firebase", "Custom Proxy URL"];
 pub const STATUS_BAR_DEFAULT: &str = "#f1f4f8";
-pub const CANVASKIT_DEFAULT: &str = "/canvaskit/";
+pub const CANVASKIT_DEFAULT: &str = crate::platform_settings::CANVASKIT_BASE_URL;
 
 pub const TIP_SITE_URL: &str = "The flutterflow.app subdomain you want to use for this project.";
 pub const TIP_SEO_TITLE: &str = "The title that appears in social sharing previews and search results.\n\nDefaults to your project name if left unset.";
@@ -416,7 +416,7 @@ fn card(ui: &mut Ui, x: f32, id: Id, title: &str, help: &str, open_default: bool
     space(ui, -0.5);
     if open {
         if !help.is_empty() {
-            space(ui, 6.0);
+            space(ui, 5.0);
             let r = row(ui, 17.0);
             text(ui, pos2(ix, r.center().y), Align2::LEFT_CENTER, help, body(BODY), MUTED);
         }
@@ -478,7 +478,7 @@ fn publish_card(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, 18.0);
     let r = row(ui, 20.0);
     let ix = x + 24.0;
-    text(ui, pos2(ix - 1.0, r.center().y), Align2::LEFT_CENTER, "Publish", kit::semibold(kit::SECTION), TEXT);
+    text(ui, pos2(ix + 1.0, r.center().y), Align2::LEFT_CENTER, "Publish", kit::semibold(kit::SECTION), TEXT);
     let button = Rect::from_min_size(pos2(x + WIDE - 17.0 - 76.5, top + 22.0), vec2(76.5, FIELD));
     if filled(ui, button, '\0', "Publish", Id::new("web-publish")) {
         app.toast("Publishing to FullApp hosting needs a FullApp account: download the code (web/) and host it on your own server.".to_string());
@@ -497,7 +497,7 @@ fn publish_card(app: &mut FlowApp, ui: &mut Ui, x: f32) {
 
 fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let p = &mut app.project;
-    space(ui, 21.0);
+    space(ui, 22.0);
     let r = labelled(ui, &[(ix, "Site URL", Some(TIP_SITE_URL)), (ix + HALF + 16.0, "SEO Title", Some(TIP_SEO_TITLE))]);
     // Site URL: checked as it is typed (the cursor turns red, no message), kept when left valid.
     let id = Id::new("web.subdomain");
@@ -525,7 +525,7 @@ fn site(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 }
 
 fn branding(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
-    space(ui, 22.0);
+    space(ui, 23.0);
     let r = labelled(ui, &[(ix, "Favicon", Some(TIP_FAVICON)), (ix + STEP3, "Status Bar Color", Some(TIP_STATUS_BAR)), (ix + 2.0 * STEP3, "Social Share Image", Some(TIP_SOCIAL_IMAGE))]);
     picker::asset_field(app, ui, Rect::from_min_size(pos2(ix, r.top()), vec2(284.0, FIELD)), "assets.favicon", false, &["png", "ico", "svg"]);
     picker::color_field(app, ui, Rect::from_min_size(pos2(ix + STEP3, r.top()), vec2(THIRD, FIELD)));
@@ -583,13 +583,13 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
             if filled(ui, Rect::from_min_size(pos2(ix + 118.5, r.top()), vec2(96.0, FIELD)), icon::ROCKET, "Deploy", Id::new("web-deploy-proxy")) {
                 app.toast("Deploying the CORS proxy needs your Firebase project's credentials: choose Custom Proxy URL to use your own proxy.".to_string());
             }
-            space(ui, 24.5);
+            space(ui, 26.5);
         }
         "Custom Proxy URL" => {
             space(ui, 17.5);
             let r = labelled(ui, &[(ix, "Custom Proxy URL", None)]);
             text_setting(ui, p, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), "web.cors_proxy_url", "", Look::default());
-            space(ui, 24.5);
+            space(ui, 26.5);
         }
         _ => space(ui, 26.5),
     }
@@ -600,12 +600,12 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let r = row(ui, 30.0);
     switch_setting(ui, p, ix, r.center().y, "web.bundle_canvaskit", "Bundle CanvasKit for Offline Use", false, Some(TIP_CANVASKIT));
     if flag(p, "web.bundle_canvaskit", false) {
-        space(ui, 8.0);
+        space(ui, 9.0);
         let r = labelled(ui, &[(ix, "CanvasKit Base URL", None)]);
         let saved = canvaskit_url(p);
         let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new("web.canvaskit_base_url"), &saved, "", kit::any, Look::default());
         if e.changed { put(p, "web.canvaskit_base_url", e.text); }
-        space(ui, 14.0);
+        space(ui, 15.0);
     } else {
         space(ui, 10.0);
     }
@@ -614,9 +614,9 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
 }
 
 fn headers(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
-    space(ui, 22.0);
+    space(ui, 21.0);
     kit::banner(ui, ix, kit::Banner::Warning, "Malformed header code may cause errors or break other headers when published.", "", Id::new("web-headers-banner"));
-    space(ui, 13.0);
+    space(ui, 14.0);
     multiline_setting(ui, &mut app.project, ix, ix + WIDE - 48.0, "web.custom_headers", "e.g. <meta name=\"author\" content=\"...\">...", true, 100_000);
 }
 
@@ -643,7 +643,7 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(DOMAIN_DOCS)); }
-    space(ui, 17.5);
+    space(ui, 18.5);
     let p = &mut app.project;
     let r = labelled(ui, &[(ix, "Custom Domain URL", None)]);
     let id = Id::new("web.domain");
@@ -670,7 +670,7 @@ fn domain(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         text(ui, pos2(ix, r.top() + 13.5), Align2::LEFT_CENTER, m, body(NOTE), ERROR_TEXT);
     }
     if !domain.is_empty() {
-        space(ui, if message.is_some() { 12.0 } else { 13.0 });
+        space(ui, if message.is_some() { 13.5 } else { 14.5 });
         let r = row(ui, 30.0);
         let www = flag(p, "web.include_www", true);
         if let Some(v) = switch_cell(ui, ix, r.center().y, "web.include_www", &format!("Also www.{domain}"), www, None) { put(p, "web.include_www", v.to_string()); }

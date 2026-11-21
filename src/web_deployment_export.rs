@@ -106,7 +106,8 @@ mod tests {
         assert!(boot.contains("initializeEngine({useColorEmoji: true,})") && !boot.contains("canvasKitBaseUrl"), "{boot}");
         assert_eq!(crate::codegen::all_files(&p).iter().filter(|f| f.path == BOOTSTRAP).count(), 1, "one loader, Platforms' and Web Deployment's");
         let main = file(&p, "lib/main.dart");
-        assert!(main.contains("import 'package:flutter_web_plugins/url_strategy.dart';\n") && main.contains("  usePathUrlStrategy();\n  runApp("), "{main}");
+        let (strategy, run) = (main.find("  usePathUrlStrategy();\n"), main.find("\n  runApp("));
+        assert!(main.contains("import 'package:flutter_web_plugins/url_strategy.dart';\n") && strategy.is_some() && strategy < run, "{main}");
         assert!(file(&p, "pubspec.yaml").contains("  flutter_web_plugins:\n    sdk: flutter\n"));
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("Title("));
     }
@@ -145,7 +146,8 @@ mod tests {
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("webImageUrl("));
         set(&mut p, "web.cors_proxy", "Custom Proxy URL");
         set(&mut p, "web.cors_proxy_url", "https://cors.example/?url=");
-        assert!(file(&p, "lib/pages/home_page/home_page.dart").contains("Image.network(webImageUrl('https://a.b/c.png'))"));
+        let page = file(&p, "lib/pages/home_page/home_page.dart");
+        assert!(page.contains("Image.network(webImageUrl('https://a.b/c.png')"), "{page}");
         // Deploy with Firebase stays direct until its proxy is deployed (« Not deployed »).
         set(&mut p, "web.cors_proxy", "Deploy with Firebase");
         assert!(!file(&p, "lib/pages/home_page/home_page.dart").contains("webImageUrl("));

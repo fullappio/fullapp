@@ -41,13 +41,13 @@ pub fn asset_field(app: &mut FlowApp, ui: &mut Ui, rect: Rect, setting: &str, sc
     let ur = ui.interact(up, id.with("upload"), Sense::click());
     if ur.hovered() { ui.painter().rect_filled(up, 6, MENU_HIGHLIGHT); ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     ui.painter().text(up.center(), Align2::CENTER_CENTER, kit::icon::UPLOAD.to_string(), lucide(14.0), if ur.hovered() { TEXT } else { MUTED });
-    tip(ui, id.with("upload-tip"), up, "Upload asset", Place::Below(28.0));
+    tip(ui, id.with("upload-tip"), up, "Upload asset", Place::Below(26.0));
     upload |= ur.clicked();
     let mut picked: Option<String> = None;
     if open {
         let images: Vec<String> = app.project.assets.iter().filter(|a| crate::media::asset_kind(a) == crate::media::AssetKind::Image).cloned().collect();
         let h = if images.is_empty() { 164.0 } else { 10.0 + 32.0 * (images.len() + usize::from(!current.is_empty())) as f32 };
-        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 7.5), vec2(rect.width() + 35.0, h));
+        let menu = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 5.0), vec2(rect.width() + 35.0, h));
         let area = egui::Area::new(id.with("menu")).order(egui::Order::Foreground).fixed_pos(menu.min).show(ui.ctx(), |ui| {
             let (m, _) = ui.allocate_exact_size(menu.size(), Sense::click());
             let p = ui.painter();
@@ -225,7 +225,7 @@ fn picker(app: &mut FlowApp, ui: &mut Ui, rect: Rect, id: Id, opening: bool) -> 
         for (i, name) in ["Custom", "Theme"].into_iter().enumerate() {
             let t = Rect::from_min_size(pos2(group.left() + 2.0 + i as f32 * 73.0, group.top() + 2.0), vec2(72.0, 27.5));
             if tab == i as u8 { p.rect_filled(t, 6, PANEL); }
-            p.text(t.center(), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { body(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
+            p.text(t.center() + vec2(if i == 0 { 2.0 } else { 0.0 }, 0.0), Align2::CENTER_CENTER, name, if tab == i as u8 { semibold(BODY) } else { body(BODY) }, if tab == i as u8 { TEXT } else { MUTED });
             if ui.interact(t, id.with(("tab", i)), Sense::click()).clicked() { tab = i as u8; }
         }
         for (i, glyph) in [PIPETTE, ERASER, kit::icon::X].into_iter().enumerate() {
