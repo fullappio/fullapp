@@ -1041,6 +1041,12 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                         Ok("apicalls") => app.left = crate::app::LeftTab::ApiCalls,
                         _ => {}
                     }
+                    // FULLAPP_FF_FOLDED=components,CustomCode: those explorer folders folded, as in the capture.
+                    if let Ok(names) = std::env::var("FULLAPP_FF_FOLDED") {
+                        for name in names.split(',').filter(|n| !n.is_empty()) {
+                            ctx.data_mut(|d| d.insert_persisted(egui::Id::new(("explorer_folder", name)), false));
+                        }
+                    }
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
                     // The rewrite dialog of the custom code covers the canvas: not in these captures.
@@ -1055,7 +1061,8 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                         let project = &app.project;
                         if let Some(root) = app.root() { root.walk(&mut |n| {
                             let component = (n.kind == crate::model::Kind::ComponentRef).then(|| project.component(n.props.component()).map(|c| c.name.clone())).flatten();
-                            if n.name == name || n.kind.label() == name || format!("{:?}", n.kind) == name || component.as_deref() == Some(name.as_str()) { found.push(n.id) }
+                            if n.name == name || n.kind.label() == name || format!("{:?}", n.kind) == name || component.as_deref() == Some(name.as_str())
+                                || (n.kind == crate::model::Kind::CustomWidget && *n.props.custom_name() == name) { found.push(n.id) }
                         }); }
                         if let Some(id) = found.get(nth) { app.selected = Some(*id); }
                     }
