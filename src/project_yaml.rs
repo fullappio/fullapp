@@ -398,11 +398,12 @@ fn settings_files(files: &mut Vec<(String, String)>, project: &Project) {
     let env = crate::schema::env_name(&project.current_env).to_string();
     let env_key = if env == "Production" { "PROD".to_string() } else { env.to_uppercase().replace(' ', "_") };
     files.push(("environment-settings.yaml".into(), format!("currentEnvironment:\n  name: {}\n  key: {env_key}\n", quote(&env))));
-    files.push(("download-code-settings.yaml".into(), format!("applyFixesToGithub: true\napplyFixesToDownload: {}\n", on("download.dart_fix", "false"))));
+    files.push(("download-code-settings.yaml".into(), format!("applyFixesToGithub: {}\napplyFixesToDownload: {}\n", on("github.dart_fix", "true"), on("download.dart_fix", "false"))));
     files.push(("tests.yaml".into(), if project.test_groups.is_empty() { "rootGroup: {}\n".into() } else { format!("rootGroup:\n  groups: {}\n", project.test_groups.len()) }));
     files.push(("authentication.yaml".into(), format!("active: {}\nfirebase: {{}}\n", on("auth.enabled", "false"))));
     files.push(("push-notifications.yaml".into(), format!("autoPromptUsersForNotificationsPermission: {}\n", on("push.permission_on_launch", "true"))));
-    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\n", on("analytics.enabled", "true"))));
+    // Settings › Google Analytics: the switch and its four automatic events.
+    files.push(("firebase-analytics.yaml".into(), format!("enabled: {}\nautomaticEventSettings:\n  onPageLoad: {}\n  onActionsStart: {}\n  onIndividualActions: {}\n  onAuth: {}\n", on("ga.enabled", "false"), on("ga.page_view", "false"), on("ga.action_start", "false"), on("ga.actions", "false"), on("ga.auth", "false"))));
     files.push(("ad-mob.yaml".into(), format!("showTestAds: {}\nenabled: {}\n", on("admob.test_ads", "true"), on("admob.enabled", "false"))));
     files.push(("revenue-cat.yaml".into(), format!("enabled: {}\nloadDataAfterAppLaunch: {}\n", on("revenuecat.enabled", "false"), on("revenuecat.load_on_launch", "true"))));
     files.push(("sqlite.yaml".into(), format!("enabled: {}\n", on("sqlite.enabled", "false"))));

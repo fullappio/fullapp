@@ -45,6 +45,11 @@ pub fn main_file(project: &Project) -> CodeFile {
             .replace(&new_state, &format!("  registerPushNotificationToken({});\n{new_state}", dart_str(&users)));
     }
     if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace(&init_localizations,&format!("  await SupaFlow.initialize();\n{init_localizations}"));}
+    // INTEGRATIONS: what each needs at launch (SQLiteManager.initialize(), …), after the binding.
+    for (import, call) in crate::integrations::main_init(project) {
+        t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{import}\n"), 1);
+        t = t.replace(&init_localizations, &format!("  {call}\n{init_localizations}"));
+    }
     // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
     if let Some(init) = crate::widgets::embed::admob_initialize(project) {
         t = t.replacen(&format!("import '{util}';\n"), &format!("import '{util}';\nimport '{}' show {};\n", n.support(n.widgets_file), n.ad_mob_initialize), 1);
@@ -72,6 +77,12 @@ pub fn main_file(project: &Project) -> CodeFile {
     let observers = crate::settings::get(project, "routing.observers", "false") == "true";
     if observers {
         t = t.replace(&n.apply("navigatorObservers: [«route_observer»],"), "navigatorObservers: appNavigatorObservers,");
+    }
+    // Settings › Google Analytics › On Page Load: a screen_view for each page shown, from the navigator.
+    if crate::analytics_page::exported(project) && crate::settings::get(project, "ga.page_view", "false") == "true" {
+        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport 'package:firebase_analytics/firebase_analytics.dart';\n", 1);
+        t = t.replace(&n.apply("navigatorObservers: [«route_observer»],"), &n.apply("navigatorObservers: [«route_observer», FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)],"));
+        t = t.replace("navigatorObservers: appNavigatorObservers,", "navigatorObservers: [...appNavigatorObservers, FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)],");
     }
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));

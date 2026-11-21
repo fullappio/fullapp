@@ -278,12 +278,22 @@ pub fn toasts(ctx: &egui::Context) {
     if now > until { ctx.data_mut(|d| d.remove::<(String, f64, bool)>(egui::Id::new("setup-toast"))); return; }
     ctx.request_repaint();
     let screen = ctx.content_rect();
-    let rect = Rect::from_min_max(pos2(screen.right() - 376.0, screen.bottom() - 87.0), pos2(screen.right() - 17.0, screen.bottom() - 45.0));
+    // A message longer than the toast wraps (Supabase's « This instance could not be reached… », 19 between lines),
+    // the toast growing upwards with its glyph on the first line.
+    let one_line = ctx.fonts_mut(|f| f.layout_no_wrap(message.clone(), regular(14.0), TEXT)).size().x <= 300.0;
+    let mut job = egui::text::LayoutJob::single_section(message.clone(), egui::TextFormat { font_id: regular(if one_line { 14.0 } else { 13.2 }), color: TEXT, line_height: Some(18.5), ..Default::default() });
+    job.wrap.max_width = if one_line { 300.0 } else { 278.0 };
+    let galley = ctx.fonts_mut(|f| f.layout_job(job));
+    let lines = galley.rows.len().max(1);
+    let height = if lines == 1 { 42.0 } else { galley.size().y + 30.0 };
+    let rect = Rect::from_min_max(pos2(screen.right() - 376.0, screen.bottom() - 45.0 - height), pos2(screen.right() - 17.0, screen.bottom() - 45.0));
     egui::Area::new(egui::Id::new("setup-toast-area")).order(egui::Order::Tooltip).fixed_pos(rect.min).interactable(false).show(ctx, |ui| {
         ui.painter().rect(rect, CornerRadius::same(8), POPUP, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3E, 0x45)), StrokeKind::Inside);
-        if error { glyph(ui, pos2(rect.left() + 20.0, rect.center().y), icon::CIRCLE_ALERT, 15.0, crate::app_details::ERROR_TEXT); }
-        else { glyph(ui, pos2(rect.left() + 20.0, rect.center().y), icon::CIRCLE_CHECK, 15.0, Color32::from_rgb(0x39, 0xD2, 0xC0)); }
-        text(ui, rect.left() + 37.0, rect.center().y, &message, regular(14.0), TEXT);
+        let first = if lines == 1 { rect.center().y } else { rect.top() + 15.0 + 9.5 };
+        if error { glyph(ui, pos2(rect.left() + 20.0, first), icon::CIRCLE_ALERT, 15.0, crate::app_details::ERROR_TEXT); }
+        else { glyph(ui, pos2(rect.left() + 20.0, first), icon::CIRCLE_CHECK, 15.0, Color32::from_rgb(0x39, 0xD2, 0xC0)); }
+        if lines == 1 { text(ui, rect.left() + 37.0, rect.center().y, &message, regular(14.0), TEXT); }
+        else { ui.painter().galley(pos2(rect.left() + 37.0, rect.top() + 15.0), galley, TEXT); }
         ui.allocate_rect(rect, Sense::hover());
     });
 }
@@ -815,5 +825,395 @@ pub mod flow {
         painter.rect(rect, 8, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
         painter.text(pos2(rect.left() + 20.0, rect.center().y), Align2::CENTER_CENTER, crate::app::LUCIDE_CIRCLE_CHECK.to_string(), lucide(14.0), crate::app::GREEN);
         painter.galley(pos2(rect.left() + 36.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
+    }
+
+    // -------------------------------------------------------------------------------------------- INTEGRATIONS
+    // The pieces of the INTEGRATIONS pages (evidence/settings-parite-20261121/flutterflow/06-integrations): the
+    // header with its Tutorial and Docs chips, the « Enable … » switch, the folding cards, the tabs, the fields with
+    // their « × » and eye, the tooltip under its target, the warning banner, the status pill and the dialog frame.
+
+    /// Lucide 1.24 glyphs these pages draw.
+    pub mod glyph {
+        pub const EYE: char = '\u{e0ba}';
+        pub const EYE_OFF: char = '\u{e0bb}';
+        pub const DOWNLOAD: char = '\u{e0b2}';
+        pub const UPLOAD: char = '\u{e19e}';
+        pub const INFO: char = '\u{e0f9}';
+        pub const TYPE: char = '\u{e198}';
+        pub const LOCK: char = '\u{e10b}';
+        pub const CIRCLE_HELP: char = '\u{e082}';
+        pub const PERCENT: char = '\u{e132}';
+        pub const TOGGLE_LEFT: char = '\u{e18b}';
+        pub const GRIP_VERTICAL: char = '\u{e0eb}';
+        pub const PLUS: char = '\u{e13d}';
+        pub const PENCIL: char = '\u{e1f9}';
+        pub const ELLIPSIS_VERTICAL: char = '\u{e0b7}';
+        pub const TRASH: char = '\u{e18e}';
+        pub const TRIANGLE_ALERT: char = '\u{e193}';
+        pub const CIRCLE_ALERT: char = '\u{e077}';
+        pub const ROCKET: char = '\u{e286}';
+        pub const DATABASE: char = '\u{e0ad}';
+        pub const PLAY: char = '\u{e13c}';
+        pub const BOOK_OPEN: char = '\u{e05f}';
+        pub const X: char = '\u{e1b2}';
+        pub const ZAP: char = '\u{e1b4}';
+        pub const COPY: char = '\u{e09e}';
+        pub const SEARCH: char = '\u{e151}';
+        pub const CHEVRON_DOWN: char = '\u{e06d}';
+        pub const CHEVRON_RIGHT: char = '\u{e06f}';
+        pub const LOADER: char = '\u{e10a}';
+        pub const CHECK: char = '\u{e06c}';
+        pub const VARIABLE: char = '\u{e473}';
+    }
+
+    /// The orange of the « Set from variable » button and of a value bound to a variable (sampled #DD976D).
+    pub const VARIABLE_ORANGE: Color32 = Color32::from_rgb(0xDD, 0x97, 0x6D);
+    /// A disabled filled button (« Get schema », « Connect » with nothing to connect): its fill and its text.
+    pub const ACCENT_DISABLED: Color32 = Color32::from_rgb(0x2A, 0x26, 0x78);
+    pub const ACCENT_DISABLED_TEXT: Color32 = Color32::from_rgb(0x80, 0x81, 0x84);
+    /// The warning banner's amber (its edge, glyph and link) and fill; the error box's red edge and fill.
+    pub const AMBER: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
+    pub const AMBER_FILL: Color32 = Color32::from_rgb(0x21, 0x1E, 0x1A);
+    pub const AMBER_EDGE: Color32 = Color32::from_rgb(0x52, 0x39, 0x17);
+    pub const RED_FILL: Color32 = Color32::from_rgb(0x24, 0x1D, 0x20);
+    pub const RED_EDGE: Color32 = Color32::from_rgb(0x4B, 0x2C, 0x2C);
+
+    /// The tooltip under its target, centred on it, 8 under it, its text wrapped at 279 (the integrations' ⓘ and
+    /// buttons). Shown once the pointer rests half a second.
+    pub fn tip_below(ui: &Ui, id: Id, target: Rect, tip_text: &str) {
+        tip_below_wrap(ui, id, target, tip_text, 279.0)
+    }
+
+    pub fn tip_below_wrap(ui: &Ui, id: Id, target: Rect, tip_text: &str, wrap: f32) {
+        let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
+        let since_id = id.with("tip-since");
+        let now = ui.input(|i| i.time);
+        if !hovered || tip_text.is_empty() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
+        let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
+        if now - since < 0.5 { ui.ctx().request_repaint(); return; }
+        let mut job = egui::text::LayoutJob::simple(tip_text.to_string(), body(TIP), TEXT, wrap);
+        for s in &mut job.sections { s.format.line_height = Some(16.0); }
+        let galley = ui.fonts_mut(|f| f.layout_job(job));
+        let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
+        let screen = ui.ctx().content_rect();
+        let x = (target.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
+        let mut y = target.bottom() + 8.0;
+        if y + size.y > screen.bottom() - 4.0 { y = target.top() - 8.0 - size.y; }
+        let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
+        let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tip")));
+        painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
+        painter.rect(rect, 4, PANEL, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
+        painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
+    }
+
+    /// The header of an integration: the title (bold 19.6) and its chips (« Tutorial », « Docs »: a glyph, a label,
+    /// the page they open), the subtitle under it (14, muted; a part given as a link is drawn in the link colour and
+    /// opens its page). Leaves the cursor under the subtitle's row (the page's y 124).
+    pub fn header_chips(ui: &mut Ui, x: f32, title: &str, chips: &[(char, &str, &str)], subtitle: &[(&str, Option<&str>)]) {
+        space(ui, 28.5);
+        let r = row(ui, 25.0);
+        let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, title, bold(TITLE), TEXT);
+        let mut cx = t.right() + 10.5;
+        for (g, label_text, url) in chips {
+            let (rect, clicked) = chip(ui, cx, r.center().y, *g, label_text, Id::new(("integration-chip", title, *label_text)));
+            if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
+            cx = rect.right() + 10.0;
+        }
+        space(ui, 4.0);
+        let r = row(ui, 17.0);
+        let mut at = x;
+        for (part, link) in subtitle {
+            let color = if link.is_some() { super::LINK_BLUE } else { MUTED };
+            let rect = text(ui, pos2(at, r.center().y), Align2::LEFT_CENTER, part, body(SUBTITLE), color);
+            if let Some(url) = link {
+                let resp = ui.interact(rect, Id::new(("integration-subtitle-link", *part)), Sense::click());
+                if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+                if resp.clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
+            }
+            at = rect.right();
+        }
+    }
+
+    /// A switch and its label (`gap` right of the switch's left edge, 13 muted), centred on `cy`; the new value when
+    /// the switch or its label is clicked. The row's rect.
+    pub fn switch_label(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: bool, gap: f32) -> (Rect, Option<bool>) {
+        let track = Rect::from_min_size(pos2(x, cy - 8.5), vec2(30.0, 17.0));
+        switch(ui, track, value);
+        let l = text(ui, pos2(x + gap, cy), Align2::LEFT_CENTER, label_text, body(BODY), MUTED);
+        let hit = track.union(l).expand2(vec2(2.0, 4.0));
+        let resp = ui.interact(hit, id, Sense::click());
+        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        (l, resp.clicked().then_some(!value))
+    }
+
+    /// Brings the cursor down to `y`.
+    pub fn goto(ui: &mut Ui, y: f32) {
+        let c = ui.cursor().top();
+        if y > c { ui.add_space(y - c); }
+    }
+
+    /// A card that folds (its open state kept in memory under `id`, open by default): its frame from the cursor
+    /// (1-point edge, corners 10) between `x` and `right`, its bold 13.6 title 24 inside centred 26.5 under the top
+    /// with the chevron after it (white while hovered; a click on either folds the card), its description (13,
+    /// muted) centred 50 under the top. Open, `content` gets the card's top and leaves the cursor at its bottom;
+    /// folded, the card is 51 high. Whether it is open.
+    pub fn fold_card(ui: &mut Ui, id: Id, x: f32, right: f32, title: &str, description: Option<&str>, content: impl FnOnce(&mut Ui, f32)) -> bool {
+        let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(true));
+        let top = ui.cursor().top();
+        let cy = top + 26.5;
+        let t = text(ui, pos2(x + 24.0, cy), Align2::LEFT_CENTER, title, bold(13.6), TEXT);
+        let chevron_at = pos2(t.right() + 13.5, cy + 0.5);
+        let hit = Rect::from_min_max(t.min, pos2(chevron_at.x + 7.0, t.max.y)).expand(3.0);
+        let resp = ui.interact(hit, id.with("fold"), Sense::click());
+        let g = if open { glyph::CHEVRON_DOWN } else { glyph::CHEVRON_RIGHT };
+        text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
+        if open {
+            if let Some(d) = description { text(ui, pos2(x + 24.0, top + 50.0), Align2::LEFT_CENTER, d, body(BODY), MUTED); }
+            content(ui, top);
+        } else {
+            goto(ui, top + 51.0);
+        }
+        let bottom = ui.cursor().top();
+        ui.painter().rect_stroke(Rect::from_min_max(pos2(x, top), pos2(right, bottom)), 10, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
+        open
+    }
+
+    /// A section that folds without a frame (« Deployment Status »): a rule across the page's card at the cursor,
+    /// the bold 14.9 title at `x`, centred 22 under the rule, and its chevron. Whether it is open.
+    pub fn fold_section(ui: &mut Ui, id: Id, card: Rect, x: f32, title: &str) -> (bool, f32) {
+        let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(true));
+        let top = ui.cursor().top();
+        ui.painter().with_clip_rect(card).hline(card.x_range(), top, Stroke::new(1.0, RULE));
+        let cy = top + 22.5;
+        let t = text(ui, pos2(x, cy), Align2::LEFT_CENTER, title, bold(14.2), TEXT);
+        let chevron_at = pos2(t.right() + 13.0, cy + 0.5);
+        let hit = Rect::from_min_max(t.min, pos2(chevron_at.x + 7.0, t.max.y)).expand(3.0);
+        let resp = ui.interact(hit, id.with("fold"), Sense::click());
+        let g = if open { glyph::CHEVRON_DOWN } else { glyph::CHEVRON_RIGHT };
+        text(ui, chevron_at, Align2::CENTER_CENTER, &g.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
+        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        if resp.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(id, open)); }
+        (open, top)
+    }
+
+    /// Tabs on one row centred on `cy`, each left at its own x: the chosen one in white semibold underlined (2
+    /// points of the accent, its text's width, 24 under the row's centre), the others muted (white while hovered).
+    /// The tab clicked.
+    pub fn tabs(ui: &mut Ui, cy: f32, id: Id, labels: &[(f32, &str)], chosen: usize) -> Option<usize> {
+        let mut clicked = None;
+        for (i, (at, l)) in labels.iter().enumerate() {
+            let at = *at;
+            let font = if i == chosen { semibold(BODY) } else { body(BODY) };
+            let w = ui.fonts_mut(|f| f.layout_no_wrap(l.to_string(), font.clone(), TEXT)).size().x;
+            let hit = Rect::from_min_max(pos2(at - 6.0, cy - 16.0), pos2(at + w + 6.0, cy + 24.0));
+            let resp = ui.interact(hit, id.with(i), Sense::click());
+            let color = if i == chosen || resp.hovered() { TEXT } else { MUTED };
+            text(ui, pos2(at, cy), Align2::LEFT_CENTER, l, font, color);
+            if i == chosen { ui.painter().rect_filled(Rect::from_min_max(pos2(at - 0.5, cy + 23.0), pos2(at + w + 0.5, cy + 25.0)), 1, SWITCH_ON); }
+            if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+            if resp.clicked() && i != chosen { clicked = Some(i); }
+        }
+        clicked
+    }
+
+    /// A field's buttons on its right: « × » that empties it while it holds text, the eye of a secret.
+    #[derive(Clone, Copy, Default, PartialEq)]
+    pub struct FieldOptions { pub clear: bool, pub secret: bool, pub filled: bool, pub clear_always: bool, pub multiline: bool, pub secret_eye_always: bool }
+
+    /// What a field did this frame.
+    pub struct FieldEdit { pub text: String, pub changed: bool, pub focused: bool, pub left: bool }
+
+    /// A one-line field: the draft typed while it has the focus (else `saved`), the hint (muted) when empty, the
+    /// « × » that empties it (a click there doesn't focus it), a secret's dots and its eye (shown: the eye struck
+    /// through; the choice kept under the field's id). `allow` filters the characters typed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn field_with(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char) -> bool, border: Border, opts: FieldOptions) -> FieldEdit {
+        let draft_id = id.with("draft");
+        let mut value = ui.ctx().data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| saved.to_string());
+        let focused_before = ui.memory(|m| m.has_focus(id));
+        field_frame(ui, rect, focused_before, border);
+        if opts.filled { ui.painter().rect_filled(rect.shrink(1.0), 5, Color32::from_rgb(0x12, 0x14, 0x15)); }
+        let shown_id = id.with("shown");
+        let mut shown = ui.ctx().data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false));
+        let mut right = rect.right();
+        let mut cleared = false;
+        if opts.secret && (opts.secret_eye_always || shown || !value.is_empty()) {
+            let at = pos2(rect.right() - 17.5, rect.center().y);
+            let r = Rect::from_center_size(at, vec2(20.0, 20.0));
+            let resp = ui.interact(r, id.with("eye"), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT);
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            let g = if shown { glyph::EYE_OFF } else { glyph::EYE };
+            text(ui, at, Align2::CENTER_CENTER, &g.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
+            if resp.clicked() { shown = !shown; ui.ctx().data_mut(|d| d.insert_temp(shown_id, shown)); }
+            right = rect.right() - 30.0;
+        } else if opts.secret {
+            right = rect.right() - 30.0;
+        } else if opts.clear && (opts.clear_always || !value.is_empty()) {
+            let at = pos2(rect.right() - 17.5, rect.center().y);
+            let r = Rect::from_center_size(at, vec2(20.0, 20.0));
+            let resp = ui.interact(r, id.with("clear"), Sense::click());
+            if resp.hovered() {
+                ui.painter().rect_filled(r, 4, MENU_HIGHLIGHT);
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            text(ui, at, Align2::CENTER_CENTER, &glyph::X.to_string(), lucide(12.5), if resp.hovered() { TEXT } else { MUTED });
+            if resp.clicked() { value.clear(); cleared = true; }
+            right = rect.right() - 30.0;
+        }
+        let edit_rect = Rect::from_min_max(rect.min, pos2(right, rect.bottom()));
+        // A long value wraps (Google Maps' keys): the field is as high as the caller made it (`edit_height`).
+        let te = if opts.multiline {
+            egui::TextEdit::multiline(&mut value).desired_rows(1).desired_width(edit_rect.width() - 14.0)
+                .margin(egui::Margin { left: 10, right: 4, top: 8, bottom: 8 })
+        } else {
+            // A filled field (GitHub's) sets its text 3 further in.
+            egui::TextEdit::singleline(&mut value).margin(egui::Margin { left: if opts.filled { 13 } else { 10 }, right: 4, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
+        };
+        let te = te.id(id).frame(false).font(body(BODY)).text_color(TEXT)
+            .password(opts.secret && !shown)
+            .hint_text(egui::RichText::new(hint).color(MUTED).font(body(BODY)))
+            .return_key(None);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(edit_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        let resp = child.add_sized(edit_rect.size(), te);
+        let mut changed = cleared;
+        if resp.changed() {
+            value = value.chars().filter(|c| allow(*c) && *c != '\n').collect();
+            changed = true;
+        }
+        let focused = resp.has_focus();
+        let enter = focused && ui.input(|i| i.key_pressed(Key::Enter));
+        let was_id = id.with("was-focused");
+        let was = ui.ctx().data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
+        let left = resp.lost_focus() || (was && !focused) || enter;
+        if left {
+            ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
+            if enter { ui.memory_mut(|m| m.surrender_focus(id)); }
+        } else if focused {
+            ui.ctx().data_mut(|d| d.insert_temp(draft_id, value.clone()));
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(was_id, focused && !enter));
+        FieldEdit { text: value, changed, focused, left }
+    }
+
+    /// A setting kept in a field (saved as it is typed; `allow` filters the characters typed).
+    pub fn setting_field(p: &mut crate::model::Project, ui: &mut Ui, rect: Rect, key: &str, hint: &str, allow: fn(char) -> bool, opts: FieldOptions) -> FieldEdit {
+        let saved = crate::settings::get(p, key, "");
+        let e = field_with(ui, rect, Id::new(("integration-field", key)), &saved, hint, allow, Border::Normal, opts);
+        if e.changed { set(p, key, e.text.clone()); }
+        e
+    }
+
+    /// A muted label over a field, centred on `cy`, its ⓘ (13, its tooltip under it) `info_gap` after it; the
+    /// label's rect and the ⓘ's.
+    pub fn label_info(ui: &Ui, x: f32, cy: f32, s: &str, tooltip: Option<&str>) -> (Rect, Option<Rect>) {
+        let l = text(ui, pos2(x, cy), Align2::LEFT_CENTER, s, body(BODY), MUTED);
+        let Some(t) = tooltip else { return (l, None) };
+        let at = pos2(l.right() + 13.0, cy + 0.5);
+        let r = Rect::from_center_size(at, vec2(14.0, 14.0));
+        text(ui, at, Align2::CENTER_CENTER, &glyph::INFO.to_string(), lucide(12.5), MUTED);
+        tip_below(ui, Id::new(("integration-info", s)), r, t);
+        (l, Some(r))
+    }
+
+    /// A filled button (the accent, white text) with a Lucide glyph before its label, `rect`; dimmed and inert when
+    /// not `enabled` (its tooltip, if any, still shows). Clicked.
+    pub fn accent_button(ui: &mut Ui, rect: Rect, g: char, label_text: &str, id: Id, enabled: bool, font: FontId) -> egui::Response {
+        let resp = ui.interact(rect, id, if enabled { Sense::click() } else { Sense::hover() });
+        let p = ui.painter();
+        let fill = if !enabled { ACCENT_DISABLED } else if resp.hovered() { super::ACCENT_HOVER } else { ACCENT };
+        let color = if enabled { Color32::WHITE } else { ACCENT_DISABLED_TEXT };
+        p.rect_filled(rect, 6, fill);
+        let galley = p.layout_no_wrap(label_text.to_string(), font, color);
+        let gw = if g == '\0' { 0.0 } else { 20.0 };
+        let x = rect.center().x - (gw + galley.size().x) / 2.0;
+        if g != '\0' { p.text(pos2(x + 6.5, rect.center().y), Align2::CENTER_CENTER, g.to_string(), lucide(12.5), color); }
+        p.galley(pos2(x + gw, rect.center().y - galley.size().y / 2.0), galley, color);
+        if enabled && resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        resp
+    }
+
+    /// The amber banner (« OneSignal needs Firebase Authentication. ») from `x` at the cursor: its glyph, its text,
+    /// its link; the link's response.
+    pub fn banner(ui: &mut Ui, x: f32, text_s: &str, link: &str, id: Id) -> egui::Response {
+        let r = row(ui, 38.0);
+        let tw = ui.fonts_mut(|f| f.layout_no_wrap(text_s.to_string(), body(BODY), TEXT)).size().x;
+        let lw = ui.fonts_mut(|f| f.layout_no_wrap(link.to_string(), semibold(BODY), AMBER)).size().x;
+        let rect = Rect::from_min_max(pos2(x, r.top()), pos2(x + 38.0 + tw + 12.0 + lw + 10.0, r.bottom()));
+        ui.painter().rect(rect, 6, AMBER_FILL, Stroke::new(1.0, AMBER_EDGE), StrokeKind::Inside);
+        text(ui, pos2(x + 19.5, rect.center().y), Align2::CENTER_CENTER, &glyph::TRIANGLE_ALERT.to_string(), lucide(13.0), AMBER);
+        text(ui, pos2(x + 38.0, rect.center().y), Align2::LEFT_CENTER, text_s, body(BODY), TEXT);
+        let l = text(ui, pos2(x + 38.0 + tw + 12.0, rect.center().y), Align2::LEFT_CENTER, link, semibold(BODY), AMBER);
+        let resp = ui.interact(l.expand(2.0), id, Sense::click());
+        if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        resp
+    }
+
+    /// The red pill « • Not deployed » left at `x`, centred on `cy`; its rect.
+    pub fn status_pill(ui: &Ui, x: f32, cy: f32, label_text: &str, color: Color32) -> Rect {
+        let galley = ui.painter().layout_no_wrap(label_text.to_string(), body(NOTE), color);
+        let rect = Rect::from_min_size(pos2(x, cy - 10.0), vec2(galley.size().x + 28.0, 20.0));
+        ui.painter().rect(rect, 10, color.gamma_multiply(0.12), Stroke::new(1.0, color.gamma_multiply(0.35)), StrokeKind::Inside);
+        ui.painter().circle_filled(pos2(rect.left() + 10.5, cy), 2.5, color);
+        ui.painter().galley(pos2(rect.left() + 19.0, cy - galley.size().y / 2.0), galley, color);
+        rect
+    }
+
+    /// The page behind a dialog, darkened; a click on it is reported.
+    pub fn dim(ctx: &egui::Context, id: &str) -> bool {
+        let screen = ctx.content_rect();
+        let mut clicked = false;
+        egui::Area::new(Id::new(id)).order(egui::Order::Foreground).fixed_pos(screen.min).interactable(true).show(ctx, |ui| {
+            clicked = ui.allocate_rect(screen, Sense::click()).clicked();
+            ui.painter().rect_filled(screen, 0, Color32::from_black_alpha(140));
+        });
+        clicked
+    }
+}
+
+/// The subtitle's link colour (« FlutterFlow GitHub App »).
+pub const LINK_BLUE: Color32 = Color32::from_rgb(0x55, 0x4B, 0xF5);
+
+/// More pieces of the INTEGRATIONS pages, laid out like `flow`'s: a labelled field, the Deployment Status section.
+pub mod integration {
+    use super::flow::{self as kit, body, glyph, text, FieldOptions, BODY, MUTED};
+    use egui::{pos2, vec2, Align2, Color32, Id, Rect, Ui};
+
+    /// A label (13, muted; its tooltip above it, or ⓘ after it with its tooltip under it) centred on `label_cy`, and
+    /// the setting's field under it from `field_top`, 31 high, `width` wide.
+    #[allow(clippy::too_many_arguments)]
+    pub fn labeled_field(p: &mut crate::model::Project, ui: &mut Ui, x: f32, label_cy: f32, field_top: f32, width: f32, key: &str, label: &str, tooltip: Option<&str>, info: bool, opts: FieldOptions) -> kit::FieldEdit {
+        if info {
+            kit::label_info(ui, x, label_cy, label, tooltip);
+        } else {
+            let l = text(ui, pos2(x, label_cy), Align2::LEFT_CENTER, label, body(BODY), MUTED);
+            if let Some(t) = tooltip { kit::tip(ui, Id::new(("integration-label-tip", key)), l, t); }
+        }
+        let rect = Rect::from_min_size(pos2(x, field_top), vec2(width, 31.0));
+        kit::setting_field(p, ui, rect, key, "", kit::any, opts)
+    }
+
+    /// The red of « Not deployed », the green of « Deployed ».
+    pub const NOT_DEPLOYED: Color32 = Color32::from_rgb(0xE0, 0x5A, 0x48);
+    pub const DEPLOYED: Color32 = Color32::from_rgb(0x39, 0xC5, 0xB0);
+
+    /// « Deployment Status » (Mux, OneSignal): a rule across the page's card at the cursor, the folding title, the
+    /// pill and Deploy at the right. Deploying the Cloud Functions needs the person's Firebase account: `firebase
+    /// deploy` in the downloaded code (said in a toast). Leaves the cursor under it.
+    pub fn deployment(ui: &mut Ui, card: Rect, x: f32, right: f32, id: Id, deployed: bool) {
+        let (open, top) = kit::fold_section(ui, id, card, x, "Deployment Status");
+        if !open { kit::goto(ui, top + 45.0); return; }
+        let cy = top + 58.5;
+        let (label, color) = if deployed { ("Deployed", DEPLOYED) } else { ("Not deployed", NOT_DEPLOYED) };
+        kit::status_pill(ui, x, cy, label, color);
+        let b = Rect::from_min_max(pos2(right - 95.0, cy - 15.5), pos2(right, cy + 15.5));
+        if kit::accent_button(ui, b, glyph::ROCKET, "Deploy", id.with("deploy"), true, body(BODY)).clicked() {
+            super::show_toast_kind(ui.ctx(), "Deploy with firebase deploy in the downloaded code.", true);
+        }
+        kit::goto(ui, top + 90.0);
     }
 }

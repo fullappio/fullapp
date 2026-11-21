@@ -624,7 +624,8 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
 /// `GADApplicationIdentifier` in Info.plist (google_mobile_ads stops the app at launch without them). A block of its
 /// own, replaced on every export and taken out once the project has no banner or no key (as `patch_permissions`).
 pub fn patch_admob(p: &Project, dir: &Path) -> Vec<String> {
-    let banner = crate::widgets::embed::uses_ad_banner(p);
+    // An AdBanner, or an AdMob action with AdMob on: the SDK reads the app keys at launch.
+    let banner = crate::widgets::embed::uses_ad_banner(p) || crate::admob_page::ads_used(p);
     let key = |k: &str| Some(get(p, k, "").trim().to_string()).filter(|v| banner && !v.is_empty());
     let (start, end) = ("<!-- FullApp AdMob -->", "<!-- /FullApp AdMob -->");
     let mut log = vec![];
@@ -827,6 +828,8 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if get(p, "supabase.enabled", "false") == "true" {
         add("supabase_flutter", "^2.16.0", "Supabase integration".into());
     }
+    // INTEGRATIONS (SQLite, Google Analytics, AdMob, Algolia, OneSignal, Google Maps): their packages.
+    for (name, version, reason) in crate::integrations::packages(p) { add(name, version, reason.into()); }
     for (name, version, reason) in crate::online_actions::packages(p) {
         add(name, version, reason.into());
     }
@@ -1985,8 +1988,9 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
     if get(p, "supabase.enabled", "false") == "true" {
         let q = crate::localization::dart_string;
         let mut code = SUPABASE_CODE
-            .replace("PROJECT_URL", &q(&connection_value(p, "supabase.url")))
-            .replace("PUBLIC_KEY", &q(&connection_value(p, "supabase.anon_key")))
+            // Settings › Supabase › Self-hosted: the URL typed or its variable (Combine Text, a constant), the key.
+            .replace("PROJECT_URL", &q(&crate::supabase_page::api_url(p)))
+            .replace("PUBLIC_KEY", &q(&crate::supabase_page::api_key(p)))
             .replace("SCHEMA_NAME", &q(&get(p, "supabase.schema", "public")))
             .replace("BUCKET_NAME", &q(&get(p, "supabase.bucket", "")))
             .replace("AUTH_REDIRECT", &q(&get(p, "supabase.auth_redirect", "")));
@@ -2422,22 +2426,8 @@ mod tests {
             .position(|s| s.name == "Supabase")
             .unwrap();
         click(&ctx, &mut app, [1600.0, 1400.0], "Self-hosted");
-        click(&ctx, &mut app, [1600.0, 1400.0], "Enable Supabase");
+        click(&ctx, &mut app, [1600.0, 1400.0], "Enable self-hosted Supabase connection");
         assert_eq!(get(&app.project, "supabase.enabled", "false"), "true");
-        // The settings sidebar also contains Authentication. Open the panel header.
-        let output = crate::audit::ui_test::frame(&ctx, &mut app, [1600.0, 1400.0], vec![]);
-        let pos = output.shapes.iter().rev().find_map(|shape| match &shape.shape {
-            egui::Shape::Text(text) if text.galley.job.text == "Authentication" => Some(text.pos + text.galley.size() / 2.0),
-            _ => None,
-        }).unwrap();
-        for pressed in [true, false] {
-            crate::audit::ui_test::frame(&ctx, &mut app, [1600.0, 1400.0], vec![
-                egui::Event::PointerMoved(pos),
-                egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
-            ]);
-        }
-        click(&ctx, &mut app, [1600.0, 1400.0], "Use Supabase Auth");
-        assert_eq!(get(&app.project, "auth.type", ""), "Supabase");
     }
 
     #[test]

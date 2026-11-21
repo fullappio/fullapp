@@ -88,7 +88,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     add(uses(p, &["razorpay"]) && firebase(p), "functions/razorpay.js", crate::payments::razorpay_js(p));
     add(uses(p, &["revenuecat"]), &names.apply("lib/«support_dir»/revenue_cat_util.dart"), REVENUE_CAT.into());
     add(uses(p, &["admob"]), &names.apply("lib/«support_dir»/admob_util.dart"), ADMOB.into());
-    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&get(p, "gemini.api_key", ""))).replace("ANDROID_KEY", &dart_str(&get(p, "gemini.android_key", ""))).replace("IOS_KEY", &dart_str(&get(p, "gemini.ios_key", ""))));
+    add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.api_key"))).replace("ANDROID_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.android_key"))).replace("IOS_KEY", &dart_str(&crate::integrations::gemini_key(p, "gemini.ios_key"))));
     if uses(p, &["onesignal"]) && firebase(p) {
         let j = |k: &str| serde_json::to_string(&get(p, k, "")).unwrap();
         add(true, "functions/onesignal.js", ONESIGNAL_JS.replace("APP_ID", &j("onesignal.app_id")).replace("API_KEY", &j("onesignal.api_key")));

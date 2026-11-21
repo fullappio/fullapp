@@ -268,7 +268,7 @@ pub fn finish(p: &Project, files: &mut [CodeFile]) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::VarType;
 

@@ -379,6 +379,13 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
             page.nav_item.get_or_insert(crate::model::NavItem { label, icon: "home".into() });
         }
     }
+    // `"project": {"collections": ["zz_test_algolia"]}`: Firestore collections without fields, as the original's test
+    // collection (INTEGRATIONS › Algolia).
+    if let Some(names) = state.project.get("collections").and_then(Value::as_array) {
+        for name in names.iter().filter_map(Value::as_str) {
+            project.collections.push(crate::model::DataType { name: name.to_string(), fields: vec![], folder: String::new() });
+        }
+    }
     for (key, value) in &state.settings {
         // "@asset:test-asset.png": the media file the state's project holds under that name; "@page:SecondPage": the id
         // of the state's page of that name (a page chosen in a list).

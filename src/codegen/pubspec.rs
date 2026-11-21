@@ -50,7 +50,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
     text.push_str("  generate: true\n");
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));
     let assets = crate::media::export_sources(project);
-    let sqlite = crate::inspector_export::uses_sqlite(project);
+    let sqlite = crate::inspector_export::uses_sqlite(project) || crate::sqlite_page::exported(project);
     // Fragment shaders are declared under `shaders:`, not `assets:`.
     let mut shaders: Vec<String> = assets.iter().filter(|s| s.to_ascii_lowercase().ends_with(".frag")).map(|s| crate::media::export_path(s)).collect();
     shaders.extend(crate::widgets::shader::package_shaders(project));

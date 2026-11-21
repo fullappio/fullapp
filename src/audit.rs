@@ -381,7 +381,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 cases.push((format!("Provider-{name}-{state}"), LeftTab::Settings, Some(index)));
             }
         }
-        for (name, state) in [("Braintree", "production"), ("Braintree", "on-bottom"), ("Razorpay", "production"), ("SQLite", "read"), ("SQLite", "read-bottom"), ("SQLite", "update"), ("SQLite", "invalid"), ("Algolia", "selected"), ("Gemini", "unconfirmed"), ("Gemini", "confirmed"), ("GitHub", "invalid"), ("GitHub", "git-url")] {
+        for (name, state) in [("Braintree", "production"), ("Braintree", "on-bottom"), ("Razorpay", "production"), ("Algolia", "selected"), ("GitHub", "invalid"), ("GitHub", "git-url")] {
             let index = crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
             cases.push((format!("Provider-{name}-{state}"), LeftTab::Settings, Some(index)));
         }
@@ -669,24 +669,10 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     app.project.settings.insert("braintree.sandbox".into(), "false".into());
                     app.project.settings.insert("razorpay.production".into(), "true".into());
                 }
-                if section_name == "SQLite" && ["read", "update", "invalid"].iter().any(|state| name.contains(state)) {
-                    app.schema.settings_tabs.insert("SQLite".into(), if name.ends_with("update") { 2 } else { 1 });
-                    let draft = crate::provider_pages::SqlDraft { index: None, query: crate::provider_pages::SqlQuery {
-                        name: if name.ends_with("invalid") { String::new() } else { "GetNotes".into() },
-                        sql: "SELECT * FROM Notes WHERE ID = ${noteId}".into(),
-                        variables: vec![vec!["noteId".into(), "Integer".into()]],
-                        columns: vec![vec!["Title".into(), "String".into()]],
-                    }};
-                    ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::provider_pages::SQL_DRAFT), draft));
-                }
                 if name == "Provider-Algolia-selected" {
                     app.project.collections = ["users", "products"].into_iter().map(|name| crate::model::DataType { name: name.into(), fields: vec![], folder: String::new() }).collect();
                     let entries: Vec<_> = app.project.collections.iter().take(1).map(|c| vec![c.name.clone(), c.name.clone()]).collect();
                     crate::settings::set_rows(&mut app.project, "algolia.indexes", &entries);
-                }
-                if section_name == "Gemini" && (name.ends_with("-unconfirmed") || name.ends_with("-confirmed")) {
-                    app.project.settings.insert("gemini.api_key".into(), "fixture-web-key".into());
-                    app.project.settings.insert("gemini.web_key_restricted".into(), name.ends_with("-confirmed").to_string());
                 }
                 if section_name == "GitHub" {
                     if name.ends_with("-invalid") { app.project.settings.insert("github.repo".into(), "https://github.com/owner/repository/".into()); }

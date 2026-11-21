@@ -177,10 +177,8 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             }
         }
         "gemini" => {
-            if !on(p, "gemini.enabled") {
-                v.push("Gemini action for {owner} cannot be used if Gemini integration is not enabled.".into());
-            }
-            v.extend(crate::provider_pages::gemini_errors(p).into_iter().map(String::from));
+            // The original 7.2.44 has no Gemini settings page: the keys are Dev Environments values (crate::integrations).
+            v.extend(crate::integrations::gemini_errors(p).into_iter().map(String::from));
         }
         "ai_agent" | "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
             needs_firebase(&mut v);

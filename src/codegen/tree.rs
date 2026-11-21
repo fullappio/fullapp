@@ -517,6 +517,8 @@ impl<'a> Gen<'a> {
     /// The widget itself, without the wrappers of `node_inner`: its registry entry's code (crate::widgets).
     fn widget(&mut self, n: &Node, ind: usize) {
         let Some(spec) = crate::widgets::spec(n.kind) else { return self.line(ind, "const SizedBox(),") };
+        // The widget whose flows are being written, for Settings › Google Analytics (crate::analytics_page).
+        let _widget = crate::analytics_page::WidgetScope::enter(n);
         match (spec.code)(self, n, ind) {
             crate::widgets::Code::Call(c) => self.call(&c, ind),
             crate::widgets::Code::Line(line) => self.line(ind, &line),

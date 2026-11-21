@@ -168,7 +168,7 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
 
 /// Whether an action of these kinds writes code (an action missing its service or settings writes none, and needs
 /// neither files nor packages).
-fn uses(p: &Project, kinds: &[&str]) -> bool {
+pub(crate) fn uses(p: &Project, kinds: &[&str]) -> bool {
     calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()) && writes_code(c, p))
 }
 
@@ -388,7 +388,8 @@ mod tests {
     #[test]
     fn without_their_service_the_actions_say_so() {
         let mut p = sample();
-        for key in ["firebase.project_id", "supabase.enabled", "auth.enabled", "algolia.enabled", "stripe.enabled", "onesignal.enabled", "revenuecat.enabled", "admob.enabled", "gemini.enabled", "push.enabled", "sqlite.database", "braintree.enabled", "razorpay.enabled"] {
+        // Gemini has no switch any more (no page in the original 7.2.44): without its keys it can't run.
+        for key in ["firebase.project_id", "supabase.enabled", "auth.enabled", "algolia.enabled", "stripe.enabled", "onesignal.enabled", "revenuecat.enabled", "admob.enabled", "gemini.enabled", "gemini.api_key", "gemini.android_key", "gemini.ios_key", "push.enabled", "sqlite.database", "braintree.enabled", "razorpay.enabled"] {
             p.settings.remove(key);
         }
         let calls = page_calls(&p);

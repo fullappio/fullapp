@@ -810,6 +810,8 @@ impl FlowApp {
         crate::extra::upgrade_data_tables(&mut p);
         crate::extra::upgrade_slidable_tiles(&mut p);
         crate::extra::sync_child_slots(&mut p);
+        // Settings › Gemini isn't a page of the original 7.2.44: its keys become Dev Environments values.
+        crate::integrations::upgrade(&mut p);
         // The custom code rewritten with the standard names (an older project, an import): said once, undoable.
         let rewritten = std::mem::take(&mut p.code_rewrites);
         let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
@@ -1413,6 +1415,8 @@ impl FlowApp {
         }
         // Platforms › Advanced Web Settings: a CORS proxy to deploy with Firebase, which FullApp doesn't deploy.
         for (severity, message) in crate::platforms_page::issues(p) { v.push((severity, message, None)); }
+        // INTEGRATIONS (Supabase Setup, SQLite Configuration, …).
+        for (severity, message) in crate::integrations::issues(p) { v.push((severity, message, None)); }
         // FlutterFlow's « Environment Values Config » error (7.2.44): a value left empty in an environment.
         for (value, env) in crate::environments_page::missing_values(p) {
             v.push((2, crate::environments_page::missing_value_message(&value, &env), None));
