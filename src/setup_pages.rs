@@ -37,6 +37,19 @@ fn field(p: &mut Project, ui: &mut Ui, key: &str, label: &str, hint: &str) {
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui, section: &str) -> bool {
+    // The pages redrawn at the pixel after FlutterFlow Studio 7.2.44, each in its own file.
+    match section {
+        "Platforms" => { crate::platforms_page::page(app, ui); return true; }
+        "Permissions" => { crate::permissions_page::page(app, ui); return true; }
+        "Project Dependencies" => { crate::dependencies_page::page(app, ui); return true; }
+        "Dev Environments" => { crate::environments_page::page(app, ui); return true; }
+        "Best practices" => { crate::best_practices_page::page(app, ui); return true; }
+        _ => return false,
+    }
+}
+
+/// The previous drawing of Platforms, Permissions and Project Dependencies (kept while the new pages replace it).
+pub(crate) fn old_page(app: &mut FlowApp, ui: &mut Ui, section: &str) -> bool {
     if !matches!(section, "Platforms" | "Permissions" | "Project Dependencies") { return false; }
     crate::settings_ui::page(ui, ("setup-page", section), |ui| {
         if section == "Project Dependencies" {
