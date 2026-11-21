@@ -1,0 +1,11 @@
+[
+  {"capture": "04-dynamic-links/01-setup/01-page-haut", "section": "DYNAMIC LINKS > Setup"},
+  {"capture": "04-dynamic-links/01-setup/02-hover-interrupteur", "section": "DYNAMIC LINKS > Setup", "steps": [{"hover_at": [424, 151]}]},
+  {"capture": "04-dynamic-links/01-setup/03-hover-libelle", "section": "DYNAMIC LINKS > Setup", "steps": [{"hover_at": [554, 151]}]},
+  {"capture": "04-dynamic-links/01-setup/04-hover-add-on", "section": "DYNAMIC LINKS > Setup", "steps": [{"hover_at": [708, 151]}]},
+  {"capture": "04-dynamic-links/01-setup/05-hover-texte-aide", "section": "DYNAMIC LINKS > Setup", "steps": [{"hover_at": [618, 176]}]},
+  {"capture": "04-dynamic-links/01-setup/06-hover-docs", "section": "DYNAMIC LINKS > Setup", "steps": [{"hover": "Docs"}]},
+  {"capture": "04-dynamic-links/01-setup/07-clic-interrupteur", "section": "DYNAMIC LINKS > Setup", "steps": [{"click_at": [424, 151]}]},
+  {"capture": "04-dynamic-links/01-setup/08-clic-libelle", "section": "DYNAMIC LINKS > Setup", "steps": [{"click_at": [554, 151]}]},
+  {"capture": "04-dynamic-links/01-setup/09-clic-add-on", "section": "DYNAMIC LINKS > Setup", "steps": [{"click_at": [708, 151]}]}
+]

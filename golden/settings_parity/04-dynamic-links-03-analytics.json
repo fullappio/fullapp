@@ -1,0 +1,7 @@
+[
+  {"capture": "04-dynamic-links/03-analytics/01-page-haut", "section": "DYNAMIC LINKS > Analytics", "steps": [{"scroll_left": -480}]},
+  {"capture": "04-dynamic-links/03-analytics/02-hover-icone", "section": "DYNAMIC LINKS > Analytics", "steps": [{"scroll_left": -480}, {"hover_at": [985, 206]}]},
+  {"capture": "04-dynamic-links/03-analytics/03-hover-go-to-setup", "section": "DYNAMIC LINKS > Analytics", "steps": [{"scroll_left": -480}, {"hover": "Go to Setup"}]},
+  {"capture": "04-dynamic-links/03-analytics/04-hover-docs", "section": "DYNAMIC LINKS > Analytics", "steps": [{"scroll_left": -480}, {"hover": "Docs"}]},
+  {"capture": "04-dynamic-links/03-analytics/05-go-to-setup-clic", "section": "DYNAMIC LINKS > Analytics", "steps": [{"scroll_left": -480}, {"click": "Go to Setup"}]}
+]

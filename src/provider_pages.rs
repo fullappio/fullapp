@@ -37,7 +37,6 @@ pub(crate) fn metadata(name: &str) -> Option<(&'static str, &'static str, &'stat
 
 pub(crate) fn content(app: &mut FlowApp, ui: &mut Ui, name: &str) {
     match name {
-        "Braintree" | "Razorpay" => payment(&mut app.project, ui, name),
         "SQLite" => sqlite(app, ui),
         "GitHub" => github(&mut app.project, ui),
         "Google Analytics" => google_analytics(&mut app.project, ui),
@@ -104,64 +103,6 @@ fn deployment(p: &mut Project, ui: &mut Ui, prefix: &str) {
         });
         note(ui, "Deployment requires a connected FlutterFlow account.");
     });
-}
-
-/// Preserve legacy credentials once, without overwriting either newly separated pair.
-fn migrate_payment(p: &mut Project, prefix: &str, mode: &str, fields: &[&str]) {
-    let marker = format!("{prefix}.credentials_migrated");
-    if get(p, &marker, "false") == "true" { return; }
-    for field in fields {
-        if let Some(value) = p.settings.get(&format!("{prefix}.{field}")).cloned() {
-            p.settings.entry(format!("{prefix}.{mode}.{field}")).or_insert(value);
-        }
-    }
-    p.settings.insert(marker, "true".into());
-}
-
-fn payment(p: &mut Project, ui: &mut Ui, name: &str) {
-    let braintree = name == "Braintree";
-    let prefix = if braintree { "braintree" } else { "razorpay" };
-    let fields: &[&str] = if braintree { &["merchant", "tokenization", "public_key", "private_key", "apple_merchant_id", "google_merchant_id"] } else { &["key", "secret"] };
-    let mut production = if braintree { get(p, "braintree.sandbox", "true") != "true" } else { get(p, "razorpay.production", "false") == "true" };
-    let sandbox = if braintree { "sandbox" } else { "test" };
-    migrate_payment(p, prefix, if production { "production" } else { sandbox }, fields);
-    if !enabled(p, ui, &format!("{prefix}.enabled"), if braintree { "Enable Braintree/PayPal" } else { "Enable Razorpay payments" }) { return; }
-    if !braintree {
-        note(ui, "Razorpay is currently only available for Indian businesses and allows them to accept payments from local and global customers. Supports a wide range of payment methods, including credit and debit cards, net banking, UPI, and digital wallets.");
-        ui.add_space(12.0);
-    }
-    let mut value = production;
-    ui.horizontal(|ui| {
-        if ui.add(egui::Label::new(RichText::new("Is Production").strong()).sense(egui::Sense::click())).clicked() { value = !value; }
-        crate::setup_pages::switch(ui, &mut value, "Is Production");
-    });
-    production = value;
-    if braintree { p.settings.insert("braintree.sandbox".into(), (!production).to_string()); }
-    else { p.settings.insert("razorpay.production".into(), production.to_string()); }
-    deployment(p, ui, prefix);
-    if braintree {
-        pair(ui, p, |p, ui| braintree_credentials(p, ui, "sandbox", "Credentials (Sandbox)"), |p, ui| braintree_credentials(p, ui, "production", "Credentials (Production)"));
-    } else {
-        for (mode, label) in [("test", "Test Credentials"), ("production", "Production Credentials")] {
-            ui.add_space(18.0); heading(ui, label); ui.add_space(10.0);
-            pair(ui, p, |p, ui| text(p, ui, &format!("razorpay.{mode}.key"), "Key ID", ""), |p, ui| secret(p, ui, &format!("razorpay.{mode}.secret"), "Key Secret"));
-        }
-    }
-    let mode = if production { "production" } else { sandbox };
-    for field in fields {
-        if let Some(value) = p.settings.get(&format!("{prefix}.{mode}.{field}")).cloned() { p.settings.insert(format!("{prefix}.{field}"), value); }
-        else { p.settings.remove(&format!("{prefix}.{field}")); }
-    }
-}
-
-fn braintree_credentials(p: &mut Project, ui: &mut Ui, mode: &str, title: &str) {
-    ui.add_space(18.0); heading(ui, title); ui.add_space(12.0);
-    for (field, label) in [("merchant", "Merchant ID"), ("tokenization", "Tokenization Key"), ("public_key", "Public Key")] {
-        text(p, ui, &format!("braintree.{mode}.{field}"), label, "");
-    }
-    secret(p, ui, &format!("braintree.{mode}.private_key"), "Private Key");
-    text(p, ui, &format!("braintree.{mode}.apple_merchant_id"), "Apple Merchant ID (Optional)", "");
-    text(p, ui, &format!("braintree.{mode}.google_merchant_id"), "Google Merchant ID (Optional)", "");
 }
 
 fn github(p: &mut Project, ui: &mut Ui) {
@@ -467,27 +408,6 @@ mod tests {
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == name).unwrap();
         app
-    }
-
-    #[test]
-    fn payment_mode_migration_and_switch_preserve_both_pairs() {
-        for (name, prefix, legacy_key, mode, enable) in [
-            ("Braintree", "braintree", "merchant", "sandbox", "Enable Braintree/PayPal"),
-            ("Razorpay", "razorpay", "key", "test", "Enable Razorpay payments"),
-        ] {
-            let ctx = egui::Context::default(); let mut app = app(&ctx, name);
-            app.project.settings.insert(format!("{prefix}.{legacy_key}"), "legacy-test".into());
-            app.project.settings.insert(format!("{prefix}.production.{legacy_key}"), "saved-live".into());
-            click(&ctx, &mut app, [1600.0, 1400.0], enable);
-            assert_eq!(get(&app.project, &format!("{prefix}.{mode}.{legacy_key}"), ""), "legacy-test");
-            click(&ctx, &mut app, [1600.0, 1400.0], "Is Production");
-            assert_eq!(get(&app.project, &format!("{prefix}.{legacy_key}"), ""), "saved-live");
-            click(&ctx, &mut app, [1600.0, 1400.0], "Is Production");
-            assert_eq!(get(&app.project, &format!("{prefix}.{legacy_key}"), ""), "legacy-test");
-            let saved = serde_json::to_string(&app.project).unwrap();
-            let loaded: Project = serde_json::from_str(&saved).unwrap();
-            assert_eq!(get(&loaded, &format!("{prefix}.production.{legacy_key}"), ""), "saved-live");
-        }
     }
 
     #[test]

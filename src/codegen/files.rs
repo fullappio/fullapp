@@ -134,6 +134,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));
     v.extend(crate::firebase_export::files(project));
+    v.extend(crate::dynamic_links_page::files(project));
     v.extend(crate::file_editor::export_files(project));
     if crate::platform_settings::enabled(project).contains(&"web") {
         v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) });

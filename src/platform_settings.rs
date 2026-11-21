@@ -380,6 +380,8 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
         let updated = assignment(&source, &["IPHONEOS_DEPLOYMENT_TARGET"], &ios);
         let devices = if get(p, "ios.ipad", "true") == "true" { "\"1,2\"" } else { "1" };
         let updated = assignment(&updated, &["TARGETED_DEVICE_FAMILY"], devices);
+        // Dynamic Links: the entitlements file (its associated domains) in the app's build settings.
+        let updated = crate::dynamic_links_page::xcode_entitlements(p, &updated);
         files.push(("ios/Runner.xcodeproj/project.pbxproj".into(), updated.into_bytes()));
     }
     if let Ok(source) = std::fs::read_to_string(dir.join("ios/Flutter/AppFrameworkInfo.plist")) {

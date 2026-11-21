@@ -175,6 +175,11 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
         t.push_str(",\n    );\n  }\n}\n");
     }
+    // IN APP PURCHASES > Stripe: its publishable key and merchant set before the app starts (crate::payments).
+    if let Some((imports, body)) = crate::payments::main_init(project) {
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n{body}"), 1);
+        t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{imports}"), 1);
+    }
     // PROJECT SETUP > Firebase: Firebase with the project's options, App Check, Crashlytics, Performance.
     if let Some((imports, body)) = crate::firebase_export::main_init(project) {
         t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n{body}"), 1);

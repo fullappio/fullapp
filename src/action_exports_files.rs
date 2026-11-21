@@ -73,17 +73,19 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         add(true, "lib/backend/push_notifications/push_notifications_util.dart", PUSH_UTIL.into());
         add(true, "functions/push_notifications.js", PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(get(p, "auth.users_collection", "users").trim())));
     }
-    if uses(p, &["stripe_payment"]) && firebase(p) {
-        let q = |k: &str| dart_str(&get(p, k, ""));
-        add(true, "lib/backend/stripe/payment_manager.dart", STRIPE_DART.replace("PROD", &(get(p, "stripe.test_mode", "false") != "true").to_string()).replace("PUBLISHABLE_KEY", &q("stripe.publishable")).replace("MERCHANT_ID", &q("stripe.apple_merchant_id")).replace("MERCHANT_NAME", &q("stripe.merchant")));
-        add(true, "functions/stripe.js", STRIPE_JS.replace("SECRET_KEY", &serde_json::to_string(&get(p, "stripe.secret", "")).unwrap()));
+    // The payment services' files, with the keys of the mode chosen (crate::payments). Stripe's is there as soon as
+    // Stripe is on: main() calls its initializeStripe().
+    if crate::payments::enabled(p, crate::payments::Provider::Stripe) || uses(p, &["stripe_payment"]) {
+        let with_payment = uses(p, &["stripe_payment"]) && firebase(p);
+        add(true, "lib/backend/stripe/payment_manager.dart", crate::payments::stripe_dart(p, with_payment));
+        add(with_payment, "functions/stripe.js", crate::payments::stripe_js(p, STRIPE_JS));
     }
     if uses(p, &["braintree"]) && firebase(p) {
-        add(true, "lib/backend/braintree/payment_manager.dart", BRAINTREE_DART.replace("PROD", &(get(p, "braintree.sandbox", "false") == "true").to_string()).replace("TOKENIZATION_KEY", &dart_str(&get(p, "braintree.tokenization_key", ""))));
-        let j = |k: &str| serde_json::to_string(&get(p, k, "")).unwrap();
-        add(true, "functions/braintree.js", BRAINTREE_JS.replace("MERCHANT_ID", &j("braintree.merchant_id")).replace("PUBLIC_KEY", &j("braintree.public_key")).replace("PRIVATE_KEY", &j("braintree.private_key")).replace("IS_PROD", &(get(p, "braintree.sandbox", "false") == "true").to_string()));
+        add(true, "lib/backend/braintree/payment_manager.dart", crate::payments::braintree_dart(p, BRAINTREE_DART));
+        add(true, "functions/braintree.js", crate::payments::braintree_js(p, BRAINTREE_JS));
     }
-    add(uses(p, &["razorpay"]), "lib/backend/razorpay/razorpay_payment.dart", RAZORPAY.replace("KEY_ID", &dart_str(&get(p, "razorpay.key_id", ""))));
+    add(uses(p, &["razorpay"]), "lib/backend/razorpay/razorpay_payment.dart", crate::payments::razorpay_dart(p, RAZORPAY));
+    add(uses(p, &["razorpay"]) && firebase(p), "functions/razorpay.js", crate::payments::razorpay_js(p));
     add(uses(p, &["revenuecat"]), &names.apply("lib/«support_dir»/revenue_cat_util.dart"), REVENUE_CAT.into());
     add(uses(p, &["admob"]), &names.apply("lib/«support_dir»/admob_util.dart"), ADMOB.into());
     add(uses(p, &["gemini"]), "lib/backend/gemini/gemini.dart", GEMINI.replace("WEB_KEY", &dart_str(&get(p, "gemini.api_key", ""))).replace("ANDROID_KEY", &dart_str(&get(p, "gemini.android_key", ""))).replace("IOS_KEY", &dart_str(&get(p, "gemini.ios_key", ""))));
@@ -106,7 +108,7 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
 pub fn function_modules(p: &Project) -> Vec<&'static str> {
     let mut v = vec![];
     let fb = firebase(p);
-    for (kinds, module) in [(&["trigger_push_notification"][..], "push_notifications"), (&["stripe_payment"][..], "stripe"), (&["braintree"][..], "braintree"), (&["onesignal"][..], "onesignal"), (&["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"][..], "ai_agents")] {
+    for (kinds, module) in [(&["trigger_push_notification"][..], "push_notifications"), (&["stripe_payment"][..], "stripe"), (&["braintree"][..], "braintree"), (&["razorpay"][..], "razorpay"), (&["onesignal"][..], "onesignal"), (&["ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"][..], "ai_agents")] {
         if fb && uses(p, kinds) {
             v.push(module);
         }
@@ -801,87 +803,6 @@ exports.sendPushNotificationsTrigger = functions.firestore
     }
     await snapshot.ref.update({ status: "succeeded", num_sent: tokens.length });
   });
-"#;
-
-const STRIPE_DART: &str = r#"import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
-
-import '../cloud_functions/cloud_functions.dart';
-
-final _isProd = PROD;
-
-// Stripe Credentials
-const _kStripePublishableKey = PUBLISHABLE_KEY;
-const _kAppleMerchantId = MERCHANT_ID;
-const _kMerchantDisplayName = MERCHANT_NAME;
-
-String stripePublishableKey() => _kStripePublishableKey;
-
-Future initializeStripe() async {
-  Stripe.publishableKey = stripePublishableKey();
-  if (_kAppleMerchantId.isNotEmpty) {
-    Stripe.merchantIdentifier = _kAppleMerchantId;
-  }
-  await Stripe.instance.applySettings();
-}
-
-class StripePaymentResponse {
-  const StripePaymentResponse({this.paymentId, this.errorMessage});
-  final String? paymentId;
-  final String? errorMessage;
-}
-
-/// The original's processStripePayment: the project's initStripePayment Cloud Function (functions/stripe.js) makes the
-/// payment intent, the payment sheet collects the payment.
-Future<StripePaymentResponse> processStripePayment(
-  BuildContext context, {
-  required num amount,
-  required String currency,
-  required String customerEmail,
-  String customerName = '',
-  String description = '',
-  bool allowGooglePay = false,
-  bool allowApplePay = false,
-  ThemeMode themeStyle = ThemeMode.system,
-  Color? buttonColor,
-  Color? buttonTextColor,
-}) async {
-  if (kIsWeb) {
-    return const StripePaymentResponse(errorMessage: 'Stripe payments are not supported on the web in this app.');
-  }
-  try {
-    await initializeStripe();
-    final response = await makeCloudCall(
-      _isProd ? 'initStripePayment' : 'initStripeTestPayment',
-      {
-        'amount': amount.round(),
-        'currency': currency,
-        'email': customerEmail,
-        'name': customerName,
-        'description': description,
-      },
-    );
-    if (response['success'] != true) {
-      return StripePaymentResponse(errorMessage: (response['error'] ?? 'Unable to start the payment.').toString());
-    }
-    await Stripe.instance.initPaymentSheet(
-      paymentSheetParameters: SetupPaymentSheetParameters(
-        paymentIntentClientSecret: response['paymentIntent'] as String,
-        customerEphemeralKeySecret: response['ephemeralKey'] as String,
-        customerId: response['customer'] as String,
-        merchantDisplayName: _kMerchantDisplayName,
-        style: themeStyle,
-      ),
-    );
-    await Stripe.instance.presentPaymentSheet();
-    return StripePaymentResponse(paymentId: response['paymentId'] as String?);
-  } on StripeException catch (e) {
-    return StripePaymentResponse(errorMessage: e.error.localizedMessage ?? e.error.message);
-  } catch (e) {
-    return StripePaymentResponse(errorMessage: '$e');
-  }
-}
 "#;
 
 const STRIPE_JS: &str = r#"const functions = require("firebase-functions/v1");

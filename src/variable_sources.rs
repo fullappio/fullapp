@@ -1519,6 +1519,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     if firebase_auth { text.insert_str(0, "import 'package:firebase_auth/firebase_auth.dart';\n"); }
     if supabase { text.insert_str(0, "import 'package:supabase_flutter/supabase_flutter.dart';\n"); }
     if revenue { text.insert_str(0, "import 'package:purchases_flutter/purchases_flutter.dart';\n"); }
+    if revenue && !text.contains("import 'dart:async';") { text.insert_str(0, "import 'dart:async';\n"); }
     if location { text.insert_str(0, "import 'package:geolocator/geolocator.dart';\n"); }
     text.insert_str(0, "import 'package:flutter/foundation.dart';\n");
     let defaults = p.remote_config.iter().map(|v| format!("{}: {}", crate::codegen::state_literal(VarType::String, &v.name), crate::codegen::state_literal(v.ty, &v.default))).collect::<Vec<_>>().join(", ");
@@ -1543,8 +1544,8 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
         text.push_str("    } catch (error) { debugPrint('Remote Config uses in-app defaults: $error'); }\n");
     }
     if revenue {
-        let key = |key| crate::codegen::state_literal(VarType::String, &crate::settings::get(p, key, ""));
-        text.push_str(&format!("    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) {{\n      try {{\n        final apiKey = defaultTargetPlatform == TargetPlatform.iOS ? {} : {};\n        if (apiKey.isNotEmpty) {{\n          await Purchases.configure(PurchasesConfiguration(apiKey));\n          Purchases.addCustomerInfoUpdateListener(_customer);\n          await refreshRevenue();\n        }}\n      }} catch (error) {{ debugPrint('RevenueCat initialization failed: $error'); }}\n    }}\n", key("revenuecat.apple"), key("revenuecat.google")));
+        // Settings › RevenueCat: the key of the platform, the debug logs, when the plans load (crate::payments).
+        text.push_str(&crate::payments::revenuecat_init(p));
     }
     text.push_str("    notifyListeners();\n  }\n");
     if location {
@@ -1588,6 +1589,10 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     notifyListeners();
   }
 "#);
+    }
+    // Settings › RevenueCat › Web paywall link: the page Open Web Paywall and Show Paywall on web open.
+    if let Some(url) = crate::payments::revenuecat_paywall(p).filter(|_| revenue) {
+        text.push_str(&format!("  /// The web paywall (Settings › RevenueCat), for the user given.\n  String webPaywallLink(String appUserId) => Uri.parse({}).replace(queryParameters: {{'app_user_id': appUserId}}).toString();\n", crate::codegen::state_literal(VarType::String, &url)));
     }
     text.push_str("}\n");
     crate::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }

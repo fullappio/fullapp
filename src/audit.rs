@@ -711,9 +711,9 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     crate::project_settings::apply_schema(&mut app.project, &schema).unwrap();
                 }
                 if name == "Integration-Supabase-tables-clear" { ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::integration_pages::CLEAR_SCHEMA_DIALOG), true)); }
-                if name == "Integration-Setup-fingerprint-error" { crate::settings::set_rows(&mut app.project, "dl.sha256", &[vec!["AB".repeat(32)], vec![vec!["AB"; 20].join(":")]]); }
+                if name == "Integration-Setup-fingerprint-error" { app.project.settings.insert("dl.android_sha256".into(), vec!["AB"; 20].join(":")); }
                 if name.ends_with("-create") { ctx.data_mut(|d| d.insert_temp(egui::Id::new("firebase-create-dialog"), true)); }
-                if name == "Integration-Links-dialog" { crate::integration_pages::open_link_editor(&ctx); }
+                if name == "Integration-Links-dialog" { crate::dynamic_links_page::open_dialog(&ctx); }
             }
             if name.starts_with("General-") {
                 app.project.show_nav_bar = name != "General-Bars-off";

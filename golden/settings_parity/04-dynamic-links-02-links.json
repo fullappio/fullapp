@@ -1,0 +1,9 @@
+[
+  {"capture": "04-dynamic-links/02-links/01-hover-ligne-links-colonne", "section": "DYNAMIC LINKS > Setup", "steps": [{"scroll_left": -480}, {"hover": "x<375:Links"}]},
+  {"capture": "04-dynamic-links/02-links/02-clic-links", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}]},
+  {"capture": "04-dynamic-links/02-links/03-hover-icone", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}, {"hover_at": [985, 189]}]},
+  {"capture": "04-dynamic-links/02-links/04-hover-go-to-setup", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}, {"hover": "Go to Setup"}]},
+  {"capture": "04-dynamic-links/02-links/05-hover-titre", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}, {"hover": "Turn on Dynamic Links to start creating links"}]},
+  {"capture": "04-dynamic-links/02-links/06-hover-docs", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}, {"hover": "Docs"}]},
+  {"capture": "04-dynamic-links/02-links/07-go-to-setup-clic", "section": "DYNAMIC LINKS > Links", "steps": [{"scroll_left": -480}, {"click": "Go to Setup"}]}
+]

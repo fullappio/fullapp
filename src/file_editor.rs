@@ -672,7 +672,7 @@ pub fn template(project: &Project, path: &str) -> String {
     </application>
     <queries><intent><action android:name="android.intent.action.PROCESS_TEXT" /><data android:mimeType="text/plain" /></intent></queries>
 </manifest>
-"#, deep_link = crate::app_details::android_deep_link(project)),
+"#, deep_link = crate::app_details::android_deep_link(project) + &crate::dynamic_links_page::android_intent(project)),
         "android/app/proguard-rules.pro" => "# Custom ProGuard rules\n-keep class io.flutter.** { *; }\n-keep class io.flutter.plugins.** { *; }\n".into(),
         "android/app/build.gradle" => format!(r#"plugins {{
     id 'com.android.application'
@@ -728,7 +728,7 @@ flutter {{ source '../..' }}
 {}</dict>
 </plist>
 "#,xml(&crate::app_details::ios_display_name(project)),xml(&project.package_name),crate::app_details::ios_deep_link(project)),
-        "ios/Runner/Runner.entitlements" => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n".into(),
+        "ios/Runner/Runner.entitlements" => format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{}</dict>\n</plist>\n", crate::dynamic_links_page::ios_entitlements(project)),
         "ios/Runner/AppDelegate.swift" => "import Flutter\nimport UIKit\n\n@main\n@objc class AppDelegate: FlutterAppDelegate {\n  override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {\n    GeneratedPluginRegistrant.register(with: self)\n    return super.application(application, didFinishLaunchingWithOptions: launchOptions)\n  }\n}\n".into(),
         "ios/Podfile" => format!(r#"platform :ios, '{}'
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'

@@ -1387,6 +1387,9 @@ impl FlowApp {
     /// one, the page or component and widget it is about. `--check-project` gives them to the AI agent.
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
+        // IN APP PURCHASES: what a service turned on still lacks (crate::payments, the original's messages).
+        for (_, message) in crate::payments::issues(p) { v.push((2, message, None)); }
+        for message in crate::dynamic_links_page::issues(p) { v.push((1, message, None)); }
         for (owner, node, error) in crate::inspector::widget_errors(p) { v.push((2, error, Some((owner, node)))); }
         // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widgets::child_slot).
         for component in &p.components {
