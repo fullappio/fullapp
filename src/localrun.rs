@@ -750,7 +750,20 @@ pub fn diagnose(lines: &[String], xc: &XcodeInfo) -> Vec<Issue> {
             ],
         });
     }
-    if has("Gradle task assembleDebug failed") || has("Gradle build failed") {
+    // A package made for an older Android Gradle Plugin: "Namespace not specified. Specify a namespace in the module's
+    // build file: …/.pub-cache/hosted/pub.dev/record-4.4.4/android/build.gradle" (VocoStar's custom code).
+    let namespace = lines.iter().find(|l| l.contains("Namespace not specified"));
+    if let Some(line) = namespace {
+        let package = line.split("pub.dev/").nth(1).and_then(|rest| rest.split('/').next())
+            .map(|folder| folder.rsplit_once('-').map(|(name, version)| format!("{name} {version}")).unwrap_or_else(|| folder.to_string()));
+        let package = package.unwrap_or_else(|| "A package".into());
+        v.push(Issue {
+            title: format!("{package} is too old for this Android build"),
+            detail: format!("{package} declares no namespace, which the Android Gradle Plugin 8 requires. Export the code again and run: android/build.gradle.kts then gives such packages one, as FlutterFlow's build.gradle does. A newer version of the package (Custom Code › dependencies) fixes it too."),
+            fixes: vec![("↻ Export and run again".into(), Fix::Retry)],
+        });
+    }
+    if namespace.is_none() && (has("Gradle task assembleDebug failed") || has("Gradle build failed")) {
         v.push(Issue { title: "The Android build failed".into(), detail: "Flutter Doctor usually shows what's missing in the Android setup.".into(), fixes: vec![("Run Flutter Doctor".into(), Fix::Doctor)] });
     }
     if let Some(l) = lines.iter().find(|l| l.contains("lib/") && l.contains(".dart:") && l.contains("Error")) {
@@ -3526,6 +3539,11 @@ mod tests {
         let xc = XcodeInfo::default();
         let gone = diagnose(&["No supported devices found with name or id matching 'A1'.".to_string()], &xc);
         assert_eq!(gone[0].fixes[0].1, Fix::RefreshDevices);
+        // The Android build of VocoStar on 2312DRA50G: a package without namespace, named, and re-exporting fixes it.
+        let namespace = diagnose(&["   > Namespace not specified. Specify a namespace in the module's build file: /Users/a/.pub-cache/hosted/pub.dev/record-4.4.4/android/build.gradle. See https://d.android.com/r/tools/upgrade-assistant/set-namespace for information about setting the namespace.".to_string(), "Error: Gradle task assembleDebug failed with exit code 1".to_string()], &xc);
+        assert_eq!(namespace.len(), 1, "{namespace:?}");
+        assert_eq!(namespace[0].title, "record 4.4.4 is too old for this Android build");
+        assert!(matches!(namespace[0].fixes[0].1, Fix::Retry));
         let pods = diagnose(&["Error running pod install".to_string()], &xc);
         assert_eq!(pods[0].fixes[0].1, Fix::CleanRun);
         let generic = diagnose(&["Error launching application on Pixel.".to_string()], &xc);

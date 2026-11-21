@@ -91,6 +91,80 @@ fn entitlement_on(source: &str, key: &str) -> String {
     }
 }
 
+/// The first and last lines of the block `with_plugin_fixes` adds, by which it finds it already there (and replaces it
+/// when this version writes it otherwise).
+const PLUGIN_FIXES_MARK: &str = "// FullApp: plugins made for an older Android Gradle Plugin";
+const PLUGIN_FIXES_END: &str = "// FullApp: end of the plugin fixes\n";
+
+/// That block in a Kotlin build file (android/build.gradle.kts, the one `flutter create` writes).
+const PLUGIN_FIXES_KTS: &str = r#"// FullApp: plugins made for an older Android Gradle Plugin, as FlutterFlow's android/build.gradle handles them:
+// a namespace when theirs has none (record 4.4.4: "Namespace not specified"), compileSdk 36, and Kotlin's JVM target
+// matched to their Java one.
+subprojects {
+    afterEvaluate {
+        val android = extensions.findByName("android") as? com.android.build.gradle.BaseExtension ?: return@afterEvaluate
+        if (android.namespace == null) android.namespace = group.toString()
+        if (!plugins.hasPlugin("com.android.library")) return@afterEvaluate
+        android.compileSdkVersion(36)
+        // Java's target is final only once the tasks are configured.
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile::class.java).configureEach {
+            val java = android.compileOptions.targetCompatibility
+            val target = if (java.isCompatibleWith(JavaVersion.VERSION_1_8)) java.toString() else "1.8"
+            compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(target))
+        }
+    }
+}
+// FullApp: end of the plugin fixes
+"#;
+
+/// That block in a Groovy build file (android/build.gradle), as FlutterFlow writes it.
+const PLUGIN_FIXES_GROOVY: &str = r#"// FullApp: plugins made for an older Android Gradle Plugin, as FlutterFlow's android/build.gradle handles them:
+// a namespace when theirs has none (record 4.4.4: "Namespace not specified"), compileSdk 36, and Kotlin's JVM target
+// matched to their Java one.
+subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            project.android {
+                if (namespace == null) {
+                    namespace project.group
+                }
+            }
+            if (project.plugins.hasPlugin('com.android.library')) {
+                project.android {
+                    compileSdkVersion 36
+                }
+            }
+            if (project.hasProperty('kotlin') && project.plugins.hasPlugin('com.android.library')) {
+                project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).all {
+                    kotlinOptions {
+                        jvmTarget = project.android.compileOptions.targetCompatibility.isCompatibleWith(JavaVersion.VERSION_1_8) ? project.android.compileOptions.targetCompatibility.toString() : "1.8"
+                    }
+                }
+            }
+        }
+    }
+}
+// FullApp: end of the plugin fixes
+"#;
+
+/// The root Android build file `source` with the block above (once), before `subprojects { project.evaluationDependsOn(":app") }`:
+/// once that line has evaluated :app, Gradle refuses an afterEvaluate on it.
+pub fn with_plugin_fixes(source: &str, kotlin_dsl: bool) -> String {
+    let block = if kotlin_dsl { PLUGIN_FIXES_KTS } else { PLUGIN_FIXES_GROOVY };
+    if let Some(start) = source.find(PLUGIN_FIXES_MARK) {
+        return match source[start..].find(PLUGIN_FIXES_END) {
+            Some(end) => format!("{}{block}{}", &source[..start], &source[start + end + PLUGIN_FIXES_END.len()..]),
+            None => source.into(),
+        };
+    }
+    let at = source.find("evaluationDependsOn").and_then(|i| source[..i].rfind("subprojects"))
+        .map(|i| source[..i].rfind('\n').map_or(0, |n| n + 1));
+    match at {
+        Some(at) => format!("{}{block}{}", &source[..at], &source[at..]),
+        None => format!("{}{}{block}", source, if source.ends_with('\n') || source.is_empty() { "" } else { "\n" }),
+    }
+}
+
 pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     let mut files = Vec::<(String, Vec<u8>)>::new();
     for relative in ["android/app/build.gradle", "android/app/build.gradle.kts"] {
@@ -126,8 +200,12 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
                 }
                 updated.push_str(&assignment(line, &["ext.kotlin_version"], &format!("'{}'", kotlin(p))));
             }
+            if relative == "android/build.gradle" { updated = with_plugin_fixes(&updated, false); }
             files.push((relative.into(), updated.into_bytes()));
         }
+    }
+    if let Ok(source) = std::fs::read_to_string(dir.join("android/build.gradle.kts")) {
+        files.push(("android/build.gradle.kts".into(), with_plugin_fixes(&source, true).into_bytes()));
     }
     let ios = minimum_ios(p);
     if let Ok(source) = std::fs::read_to_string(dir.join("ios/Podfile")) {
@@ -222,6 +300,32 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap().ends_with("// User edit\n"));
         project.settings.insert("android.kotlin".into(), "2.3.0".into());
         assert_eq!(kotlin(&project), "2.3.0");
+    }
+
+    /// A plugin made for an older Android Gradle Plugin (VocoStar's `record: ^4.4.4`) has no namespace: the build stopped
+    /// at "Namespace not specified". The root build file gets FlutterFlow's fallback once, before the line that
+    /// evaluates :app (an afterEvaluate after it is refused), in Kotlin and in Groovy.
+    #[test]
+    fn the_root_android_build_file_handles_plugins_without_a_namespace_like_flutterflow() {
+        let scaffold = |path: &str| String::from_utf8(crate::platform_scaffold_files::FILES.iter().find(|(p, _)| *p == path).unwrap().1.to_vec()).unwrap();
+        let kts = with_plugin_fixes(&scaffold("android/build.gradle.kts"), true);
+        let (fixes, app) = (kts.find("if (android.namespace == null) android.namespace = group.toString()").unwrap(), kts.find("project.evaluationDependsOn(\":app\")").unwrap());
+        assert!(fixes < app && kts[fixes..app].ends_with("}\n}\n// FullApp: end of the plugin fixes\nsubprojects {\n    "), "{kts}");
+        assert_eq!(with_plugin_fixes(&kts, true), kts);
+        let older = kts.replace("android.compileSdkVersion(36)", "android.compileSdkVersion(34)");
+        assert_eq!(with_plugin_fixes(&older, true), kts);
+        let groovy = with_plugin_fixes("allprojects {\n}\nsubprojects {\n    project.evaluationDependsOn(':app')\n}\n", false);
+        assert!(groovy.starts_with("allprojects {\n}\n// FullApp: plugins") && groovy.contains("namespace project.group") && groovy.ends_with("subprojects {\n    project.evaluationDependsOn(':app')\n}\n"), "{groovy}");
+        // Written by the export, kept once there.
+        let project = Project::blank("Plugins");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/android-plugin-fixes");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("android")).unwrap();
+        std::fs::write(dir.join("android/build.gradle.kts"), scaffold("android/build.gradle.kts")).unwrap();
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(dir.join("android/build.gradle.kts")).unwrap(), kts);
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(dir.join("android/build.gradle.kts")).unwrap(), kts);
     }
 
     /// A macOS app runs in the App Sandbox: without `network.client`, google_fonts, http calls, network images,
