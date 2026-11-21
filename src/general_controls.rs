@@ -604,7 +604,12 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
     let (mut h, mut s, mut v) = ui.data(|d| d.get_temp::<(f32, f32, f32)>(hsv_id)).unwrap_or_else(|| hsv_of(start));
     let mut alpha = current.a();
     let size = if tab == 0 { vec2(288.0, 506.0) } else { vec2(288.0, 416.0) };
-    let pos = pos2(popup_right - size.x, field.top() - 12.0);
+    // Under the window's bottom bar the pop-up moves up (the original keeps it 58 above the window's edge).
+    let screen = ui.ctx().content_rect();
+    // Beside its field (a pop-up placed right of it), the original lifts it 55 above the field.
+    let beside = popup_right > field.right();
+    let top = if beside { field.top() - 55.0 } else { (field.top() - 12.0).min(screen.bottom() - 58.0 - size.y) };
+    let pos = pos2(popup_right - size.x, top);
     let mut keep = true;
     let mut chosen: Option<String> = None;
     let mut dragged = false;

@@ -466,7 +466,7 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                 };
                 if cells.is_empty() {
                     if state.tab == Tab::Custom && query.is_empty() {
-                        if empty_custom(ui) { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(OPEN_CUSTOM_ICONS), true)); state.open = false; }
+                        if empty_custom(ui) { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(OPEN_CUSTOM_ICONS), true)); }
                     } else {
                         ui.add_space(40.0);
                         ui.vertical_centered(|ui| ui.label(egui::RichText::new("No icons found").size(13.0).color(MUTED)));

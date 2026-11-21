@@ -1611,7 +1611,7 @@ fn add_all_actions(p: &mut Project) {
     ];
     page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));
     p.pages.push(page);
-    let tours = vec![crate::settings_visual::Tour { id: 1, name: "Intro".into(), page: page_id, steps: vec![crate::settings_visual::TourStep { id: 2, target: 9501, title: "Firestore".into(), description: "Writes items.".into(), ..Default::default() }], ..Default::default() }];
+    let tours = vec![crate::settings_visual::Tour { id: 1, name: "Intro".into(), page: page_id, steps: vec![crate::settings_visual::TourStep { id: 2, target: 9501, title: "Firestore".into(), description: "Writes items.".into(), placement: "Bottom".into(), ..Default::default() }], ..Default::default() }];
     p.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap());
 }
 

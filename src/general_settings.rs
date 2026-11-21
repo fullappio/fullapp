@@ -123,6 +123,8 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, s: &Section) -> bool {
     };
     if s.name == "App Details" { crate::app_details::page(app, ui); return true; }
     if s.name == "App Assets" { crate::app_assets::page(app, ui); return true; }
+    if s.name == "Nav Bar & App Bar" { crate::nav_bar_settings::page(app, ui); return true; }
+    if s.name == "Walkthroughs" { crate::walkthroughs::page(app, ui); return true; }
     crate::settings_ui::page(ui, ("general-settings", s.name), |ui| {
         if s.name == "Walkthroughs" && editing_walkthrough(ui.ctx()) {
             walkthrough_editor(app, ui);
@@ -541,16 +543,8 @@ fn dimension(
     field(app, ui, key, "", F::Number, "200");
 }
 
-pub fn nav_visibility(p: &Project) -> crate::responsive::Visibility {
-    serde_json::from_str(&get(p, "navbar.visibility", "")).unwrap_or(
-        crate::responsive::Visibility {
-            mobile: true,
-            tablet: true,
-            tablet_landscape: false,
-            desktop: false,
-        },
-    )
-}
+/// The Nav Bar's responsive visibility: all four sizes unless set (the original's default).
+pub fn nav_visibility(p: &Project) -> crate::responsive::Visibility { crate::nav_bar_settings::nav_visibility(p) }
 
 /// The App Bar types the original offers (settings/nav-bar-app-bar.png).
 const APP_BAR_TYPES: [&str; 4] = ["Large Header", "Large Header \u{2192} Back Button", "Back Button \u{2192} Center Title", "Back Button \u{2192} Left Title"];

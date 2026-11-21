@@ -136,8 +136,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&format!("        backgroundColor: {background},\n"));
     if let Some(ab) = &page.app_bar {
         let back = crate::settings::get(project, "appbar.back", "Arrow");
+        // App Bar › ICON: Default Icon and Icon Size (crate::nav_bar_settings).
+        let back_icon = if project.settings.contains_key("appbar.back_icon") { crate::icon_picker::dart(&crate::nav_bar_settings::back_icon(project)) }
+            else { format!("Icons.{}", if back == "Chevron" {"chevron_left"} else {"arrow_back"}) };
+        let icon_size = crate::settings::get(project, "appbar.icon_size", "").trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| format!(", size: {}", crate::codegen::dart_f32(v))).unwrap_or_default();
         let leading = if ab.back_button && back != "Hidden" {
-            format!("IconButton(icon: Icon(Icons.{}), onPressed: () => context.safePop())", if back == "Chevron" {"chevron_left"} else {"arrow_back"})
+            format!("IconButton(icon: Icon({back_icon}{icon_size}), onPressed: () => context.safePop())")
         } else { "null".into() };
         let button_color = (ab.button_color != ColorRef::None).then(|| color(&ab.button_color));
         let icon_color = project.settings.get("appbar.icon_color").map(|_| color(&ColorRef::Custom(crate::settings_visual::color(project,"appbar.icon_color","#FFFFFF").to_srgba_unmultiplied()))).unwrap_or_else(|| color(&ab.text_color));
@@ -149,14 +154,28 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         } else { String::new() };
         let height = ab.toolbar_height.or_else(|| project.settings.contains_key("appbar.height").then(|| crate::settings_visual::number(project, "appbar.height", 56.0, 40.0, 120.0)));
         let height_line = height.map(|h| format!("          toolbarHeight: {h:.1},\n")).unwrap_or_default();
+        // A walkthrough step on the App Bar's title (crate::walkthroughs::app_bar_title_id): its key.
+        let title_id = crate::walkthroughs::app_bar_title_id(page);
+        let (title_key_open, title_key_close) = if crate::action_exports::is_walkthrough_target(project, title_id) {
+            (format!("KeyedSubtree(key: {}('{title_id}'), child: ", Names::STANDARD.walkthrough_key), ")".to_string())
+        } else { (String::new(), String::new()) };
         t.push_str(&format!(
-            "        appBar: AppBar(\n          backgroundColor: {},\n          automaticallyImplyLeading: {},\n{leading_lines}          title: Text({}, style: {}),\n          actions: [],\n          centerTitle: {},\n          elevation: {:.1},\n{height_line}        ),\n",
+            "        appBar: AppBar(\n          backgroundColor: {},\n          automaticallyImplyLeading: {},\n{leading_lines}          title: {title_key_open}Text({}, style: {}){title_key_close},\n          actions: [],\n          centerTitle: {},\n          elevation: {:.1},\n{height_line}        ),\n",
             color(&ab.fill),
             has_back,
             crate::localization::expression(project, &ab.title),
             // The title's own theme style (imported bars), else Headline Medium at the App Bar size.
             if ab.title_style.is_empty() {
-                format!("{}.override(color: {}, fontSize: {:.1})", style("headlineMedium"), color(&ab.text_color), crate::settings_visual::number(project, "appbar.title_size", 22.0, 10.0, 48.0))
+                // App Bar › TEXT: the theme style chosen (Headline Medium), its family, size and colour.
+                let chosen = crate::nav_bar_settings::text_style(project);
+                let base = if chosen == "Custom" { "headlineMedium".to_string() } else { chosen.clone() };
+                let family = match crate::settings::get(project, "appbar.font_family", "").as_str() {
+                    "" | "Primary Family" => String::new(),
+                    "Secondary Family" => format!(", fontFamily: {}", crate::codegen::dart_str(&project.theme.body_font)),
+                    f => format!(", fontFamily: {}", crate::codegen::dart_str(f)),
+                };
+                let size = match crate::nav_bar_settings::title_size(project) { Some(v) => format!(", fontSize: {:.1}", v.clamp(1.0, 400.0)), None => String::new() };
+                format!("{}.override(color: {}{size}{family})", style(&base), color(&ab.text_color))
             } else {
                 format!("{}.override(color: {})", style(&ab.title_style), color(&ab.text_color))
             },

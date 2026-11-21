@@ -206,29 +206,49 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         let names = pages.iter().map(|p| format!("'{}'", esc(&pascal(&p.name)))).collect::<Vec<_>>().join(", ");
         let items = pages.iter().map(|p| {
             let item = p.nav_item.as_ref().unwrap();
-            format!("BottomNavigationBarItem(icon: Icon(Icons.{}), label: {})", item.icon, crate::localization::expression(project, &item.label))
+            // The page's own Icon Size and Different Active Icon (Pages card, crate::nav_bar_settings).
+            let size = p.nav_style.icon_size.filter(|v| v.is_finite() && *v > 0.0).map(|v| format!(", size: {v:.1}")).unwrap_or_default();
+            let active = if p.nav_style.different_active_icon && !p.nav_style.active_icon.is_empty() {
+                let s = p.nav_style.active_icon_size.filter(|v| v.is_finite() && *v > 0.0).map(|v| format!(", size: {v:.1}")).unwrap_or_default();
+                format!(", activeIcon: Icon({}{s})", crate::icon_picker::dart(&p.nav_style.active_icon))
+            } else { String::new() };
+            format!("BottomNavigationBarItem(icon: Icon({}{size}){active}, label: {})", crate::icon_picker::dart(&item.icon), crate::localization::expression(project, &item.label))
         }).collect::<Vec<_>>().join(", ");
         return format!("BottomNavigationBar(type: BottomNavigationBarType.fixed, currentIndex: [{names}].indexOf(_currentPageName).clamp(0, {}), onTap: (index) => safeSetState(() => _currentPageName = [{names}][index]), backgroundColor: {background}, selectedItemColor: {selected}, unselectedItemColor: {unselected}, showSelectedLabels: {selected_labels}, showUnselectedLabels: {unselected_labels}, iconSize: {icon_size:.1}, selectedFontSize: {font_size:.1}, unselectedFontSize: {font_size:.1}, elevation: {elevation:.1}, items: [{items}])", pages.len() - 1);
     }
     let google = style == "Google Nav Bar";
     let radius = if floating { number(project, "navbar.radius", 22.0, 0.0, 100.0) } else { 0.0 };
     let button_radius = number(project, "navbar.button_radius", if google { 10.0 } else { 16.0 }, 0.0, 100.0);
-    let padding = number(project, "navbar.button_padding", if google { 8.0 } else { 0.0 }, 0.0, 32.0);
-    let margin = number(project, "navbar.button_margin", 5.0, 0.0, 20.0);
+    // Nav Button Margin / Padding: one value or « left,top,right,bottom » (crate::nav_bar_settings::sides).
+    let edge_insets = |key: &str, default: f32| match crate::nav_bar_settings::sides(project, key) {
+        Some([l, t, r, b]) if l == t && t == r && r == b => format!("EdgeInsets.all({:.1})", l.clamp(0.0, 200.0)),
+        Some([l, t, r, b]) => format!("EdgeInsets.fromLTRB({:.1}, {:.1}, {:.1}, {:.1})", l.clamp(0.0, 200.0), t.clamp(0.0, 200.0), r.clamp(0.0, 200.0), b.clamp(0.0, 200.0)),
+        None => format!("EdgeInsets.all({default:.1})"),
+    };
+    let padding = edge_insets("navbar.button_padding", if google { 8.0 } else { 0.0 });
+    let margin = edge_insets("navbar.button_margin", 5.0);
     let gap = number(project, "navbar.gap", 8.0, 0.0, 32.0);
     let duration = number(project, "navbar.animation_ms", 50.0, 0.0, 5000.0) as u32;
     let feedback = crate::settings::get(project, "navbar.haptic", "false") == "true";
     let border_width = number(project, "navbar.border_width", 2.0, 0.0, 8.0);
-    let alignment = match crate::settings::get(project, "navbar.alignment", "Space Between").as_str() {
+    let alignment = match crate::settings::get(project, "navbar.alignment", "Start").as_str() {
         "Start" => "start", "End" => "end", "Center" => "center", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "spaceBetween",
     };
-    let width = crate::settings::get(project, "navbar.width", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
-        .map(|v| format!("width: {v:.1}, ")).unwrap_or_default();
+    // Width: points, « inf » (∞) or a share of the screen (%).
+    let width = if crate::settings::get(project, "navbar.width_unit", "PX") == "%" {
+        crate::settings::get(project, "navbar.width_pct", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| format!("width: MediaQuery.sizeOf(context).width * {}, ", crate::codegen::dart_f32(v / 100.0))).unwrap_or_default()
+    } else if crate::settings::get(project, "navbar.width", "").trim() == "inf" { "width: double.infinity, ".to_string() } else {
+        crate::settings::get(project, "navbar.width", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| format!("width: {v:.1}, ")).unwrap_or_default()
+    };
     // The floating bar's margin (« navbar.margin », x,y, as the canvas draws it: settings_visual): it was 12 × 5 whatever
     // the setting, and VocoStar's bar across the width (0,0) left its pages 10 dp shorter in the app than on the canvas.
     let margin_xy: Vec<f32> = crate::settings::get(project, "navbar.margin", "12,5").split(',').filter_map(|v| v.trim().parse().ok()).filter(|v: &f32| v.is_finite()).collect();
     let (margin_x, margin_y) = if floating { (margin_xy.first().copied().unwrap_or(12.0).max(0.0), margin_xy.get(1).copied().unwrap_or(5.0).max(0.0)) } else { (0.0, 0.0) };
-    let mut text = format!("SafeArea(top: false, child: Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", crate::codegen::dart_f32(margin_x).trim_end_matches(".0"), crate::codegen::dart_f32(margin_y).trim_end_matches(".0"), elevation * 3.0);
+    // Google Nav Bar › Safe Area off: the bar runs under the system's bottom inset.
+    let safe = !(google && crate::settings::get(project, "navbar.safe_area", "true") == "false");
+    let mut text = format!("{}Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", if safe { "SafeArea(top: false, child: " } else { "" }, crate::codegen::dart_f32(margin_x).trim_end_matches(".0"), crate::codegen::dart_f32(margin_y).trim_end_matches(".0"), elevation * 3.0);
     for page in pages {
         let item = page.nav_item.as_ref().unwrap();
         let name = pascal(&page.name);
@@ -240,7 +260,7 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         let border_visible = crate::settings::get(project, "navbar.unselected_border", "true") == "true";
         let border_color = if border_visible { border.clone() } else { format!("({active} ? {border} : Colors.transparent)") };
         let border_decoration = if google { format!(", border: Border.all(color: {border_color}, width: {border_width:.1})") } else { String::new() };
-        text.push_str(&format!("Expanded(child: InkWell(enableFeedback: {feedback}, onTap: () => safeSetState(() => _currentPageName = '{}'), child: AnimatedContainer(duration: Duration(milliseconds: {duration}), margin: EdgeInsets.all({margin:.1}), padding: EdgeInsets.all({padding:.1}), decoration: BoxDecoration(color: {fill}, borderRadius: BorderRadius.circular({button_radius:.1}){border_decoration}), child: {}(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: {}, vertical: 2), decoration: BoxDecoration(color: {icon_fill}, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.{}, size: {icon_size:.1}, color: {tint})),", esc(&name), if google { "Row" } else { "Column" }, if google { 0 } else { 16 }, item.icon));
+        text.push_str(&format!("Expanded(child: InkWell(enableFeedback: {feedback}, onTap: () => safeSetState(() => _currentPageName = '{}'), child: AnimatedContainer(duration: Duration(milliseconds: {duration}), margin: {margin}, padding: {padding}, decoration: BoxDecoration(color: {fill}, borderRadius: BorderRadius.circular({button_radius:.1}){border_decoration}), child: {}(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: {}, vertical: 2), decoration: BoxDecoration(color: {icon_fill}, borderRadius: BorderRadius.circular(16)), child: Icon({}, size: {icon_size:.1}, color: {tint})),", esc(&name), if google { "Row" } else { "Column" }, if google { 0 } else { 16 }, crate::icon_picker::dart(&item.icon)));
         if labels || google {
             let label = crate::localization::expression(project, &item.label);
             let widget = format!("Text({label}, overflow: TextOverflow.ellipsis, style: TextStyle(color: {tint}, fontSize: {font_size:.1}))");
@@ -249,6 +269,6 @@ pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String 
         }
         text.push_str("]))),),\n");
     }
-    text.push_str("        ]),\n      ))");
+    text.push_str(if safe { "        ]),\n      ))" } else { "        ]),\n      )" });
     text
 }

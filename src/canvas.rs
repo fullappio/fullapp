@@ -1159,7 +1159,7 @@ impl CanvasSettings {
 /// The canvas device menu as the original's (theme/20-devices.png): "Search devices...",
 /// "Frequently used", the Phones / Foldables / Tablets / Desktop groups with year and physical
 /// pixels under each name, and "Custom size (px)" with Apply.
-fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
+pub(crate) fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let search_id = egui::Id::new("device-menu-search");
     let recent_id = egui::Id::new("device-menu-recent");

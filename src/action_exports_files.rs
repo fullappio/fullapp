@@ -165,15 +165,29 @@ fn action_utils(p: &Project) -> String {
 fn walkthroughs_file(p: &Project) -> String {
     let names = &crate::codegen::Names::STANDARD;
     let mut t = String::from(&names.apply("import 'package:flutter/material.dart';\nimport 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n\n/// The keys of the widgets the walkthroughs point at, by widget id.\nfinal Map<String, GlobalKey> «walkthrough_keys» = {};\n\n/// The walkthroughs being shown, by name.\nfinal Map<String, TutorialCoachMark?> «walkthrough_controllers» = {};\n\nGlobalKey «walkthrough_key»(String id) => «walkthrough_keys».putIfAbsent(id, () => GlobalKey());\n"));
+    let mut imports = String::new();
     for tour in crate::settings_visual::tours(p) {
-        let steps: Vec<String> = tour.steps.iter().filter(|s| s.target != 0).map(|s| {
+        let steps: Vec<String> = tour.steps.iter().filter(|s| s.target != 0 && !s.disabled).map(|s| {
             let align = match s.placement.as_str() { "Top" => "ContentAlign.top", "Left" => "ContentAlign.left", "Right" => "ContentAlign.right", _ => "ContentAlign.bottom" };
             let shape = if s.shape == "Circle" { "ShapeLightFocus.Circle" } else { "ShapeLightFocus.RRect" };
-            format!("      TargetFocus(\n        identify: '{}',\n        keyTarget: {walkthrough_key}('{}'),\n        shape: {shape},\n        paddingFocus: {:.1},\n        contents: [\n          TargetContent(\n            align: {align},\n            builder: (context, controller) => Column(\n              mainAxisSize: MainAxisSize.min,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: [\n                Text({}, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),\n                Text({}, style: const TextStyle(color: Colors.white)),\n              ],\n            ),\n          ),\n        ],\n      ),\n", s.id, s.target, s.padding, dart_str(&s.title), dart_str(&s.description), walkthrough_key = names.walkthrough_key)
+            // Skip Alignment and Overlay Color (Unset: the package's black).
+            let skip = match s.skip_alignment.as_str() { "Top Left" => "Alignment.topLeft", "Top Center" => "Alignment.topCenter", "Top Right" => "Alignment.topRight",
+                "Bottom Left" => "Alignment.bottomLeft", "Bottom Center" => "Alignment.bottomCenter", _ => "Alignment.bottomRight" };
+            let color = crate::general_controls::color_of(p, &s.overlay).map(|c| { let [r, g, b, a] = c.to_srgba_unmultiplied(); format!("        color: const Color(0x{a:02X}{r:02X}{g:02X}{b:02X}),\n") }).unwrap_or_default();
+            // The step's content: its component (the original's), else its name and description.
+            let content = match p.components.iter().find(|c| c.id == s.content) {
+                Some(c) => {
+                    let line = format!("import '{}';\n", names.component_path(&c.name));
+                    if !imports.contains(&line) { imports.push_str(&line); }
+                    format!("{}()", names.component_class(&c.name))
+                }
+                None => format!("Column(\n              mainAxisSize: MainAxisSize.min,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: [\n                Text({}, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),\n                Text({}, style: const TextStyle(color: Colors.white)),\n              ],\n            )", dart_str(&s.title), dart_str(&s.description)),
+            };
+            format!("      TargetFocus(\n        identify: '{}',\n        keyTarget: {walkthrough_key}('{}'),\n        shape: {shape},\n        paddingFocus: {:.1},\n{color}        alignSkip: {skip},\n        contents: [\n          TargetContent(\n            align: {align},\n            builder: (context, controller) => {content},\n          ),\n        ],\n      ),\n", s.id, s.target, s.padding, walkthrough_key = names.walkthrough_key)
         }).collect();
         t.push_str(&format!("\nTutorialCoachMark create{}Walkthrough(BuildContext context) => TutorialCoachMark(\n    targets: [\n{}    ],\n    hideSkip: {},\n    textSkip: {},\n    opacityShadow: {:.2},\n  );\n", pascal(&tour.name), steps.join(""), !tour.skip, dart_str(if tour.skip_label.is_empty() { "SKIP" } else { &tour.skip_label }), tour.opacity as f64 / 100.0));
     }
-    t
+    t.replacen("import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n", &format!("import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';\n{imports}"), 1)
 }
 
 const ACTION_UTILS_HEAD: &str = r#"

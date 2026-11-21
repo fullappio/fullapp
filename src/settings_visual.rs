@@ -447,6 +447,21 @@ pub fn apply_app_bar_default(p: &Project, page: &mut Page) {
     bar.center_title = get(p, "appbar.center_title", "false") == "true";
     bar.back_button = get(p, "appbar.back", "Arrow") != "Hidden";
     bar.elevation = number(p, "appbar.elevation", 2.0, 0.0, 24.0);
+    // App Bar › TYPE (crate::nav_bar_settings): a Large Header has no back button; « Large Header → Back Button »
+    // is the tall bar; the back-button types centre the title or not.
+    if let Some(kind) = p.settings.get("appbar.type") {
+        let types = crate::nav_bar_settings::APP_BAR_TYPES;
+        bar.back_button = *kind != types[0];
+        bar.center_title = *kind == types[2];
+        bar.template = match types.iter().position(|t| t == kind) { Some(0) => "LARGE_HEADER", Some(1) => "LARGE_HEADER_BACK_BUTTON", Some(2) => "BACK_BUTTON_CENTER_TITLE", _ => "BACK_BUTTON_LEFT_TITLE" }.into();
+        if *kind == types[1] { bar.toolbar_height = Some(bar.toolbar_height.unwrap_or(100.0)); }
+    }
+    // STYLE › Height (PX) for the new page's bar.
+    if let Some(h) = get(p, "appbar.height", "").trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0) {
+        if get(p, "appbar.height_unit", "PX") != "%" { bar.toolbar_height = Some(h); }
+    }
+    // Add App Bar on new pages off: the page starts without one.
+    if get(p, "appbar.show", "true") == "false" { page.app_bar = None; }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -498,6 +513,9 @@ pub struct TourStep {
     pub placement: String,
     pub shape: String,
     pub padding: f32,
+    /// « Disabled » (the step's pop-up): left out of the exported walkthrough.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
 }
 
 impl Default for TourStep {
@@ -508,11 +526,13 @@ impl Default for TourStep {
             content: 0,
             overlay: "#000000".into(),
             skip_alignment: "Bottom Right".into(),
-            title: "Welcome".into(),
-            description: "Describe this part of your app.".into(),
-            placement: "Bottom".into(),
+            // The original's new step: no name (« Step N »), no description, no content alignment chosen.
+            title: String::new(),
+            description: String::new(),
+            placement: String::new(),
             shape: "Circle".into(),
             padding: 8.0,
+            disabled: false,
         }
     }
 }
@@ -556,7 +576,7 @@ pub(crate) fn tour_errors(p: &Project, tour: &Tour) -> Vec<String> {
     for (index, step) in tour.steps.iter().enumerate() {
         let reason = if step.target == page.root.id {
             Some("focus widget cannot be the entire page.")
-        } else if page.root.find(step.target).is_none() {
+        } else if page.root.find(step.target).is_none() && !(page.app_bar.is_some() && step.target == crate::walkthroughs::app_bar_title_id(page)) {
             Some("has invalid widget selected.")
         } else if !p.components.iter().any(|component| component.id == step.content) {
             Some("has no component selected.")
@@ -911,7 +931,7 @@ mod tests {
         let component = Component { id: new_id(), name: "Content".into(), root: Node::new(Kind::Text) };
         let content = component.id;
         project.components.push(component);
-        let mut tour = Tour { page: page_id, steps: vec![TourStep { target: target_id, content, ..Default::default() }], ..Default::default() };
+        let mut tour = Tour { page: page_id, steps: vec![TourStep { target: target_id, content, placement: "Bottom".into(), ..Default::default() }], ..Default::default() };
         assert!(tour_errors(&project, &tour).is_empty());
         project.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour.clone()]).unwrap());
         assert!(tour_errors(&project, &tour).is_empty());

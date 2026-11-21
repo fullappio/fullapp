@@ -722,7 +722,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 if name.contains("floating") { app.project.settings.insert("navbar.style".into(), "Floating Nav Bar".into()); }
                 if name.starts_with("General-Tours-") && name != "General-Tours-empty" {
                     let component = crate::model::Component { id: crate::model::new_id(), name: "WelcomeContent".into(), root: crate::model::Node::new(crate::model::Kind::Text).with(|props| { *props.text_mut() = "Explore your app".into(); *props.font_size_mut() = 18.0; }) };
-                    let tour = crate::settings_visual::Tour { name: "Welcome Walkthrough".into(), description: "Discover the main features".into(), page: app.project.pages[0].id, steps: vec![crate::settings_visual::TourStep { target: app.project.pages[0].root.children.first().map(|n| n.id).unwrap_or(app.project.pages[0].root.id), content: component.id, ..Default::default() }], ..Default::default() };
+                    let tour = crate::settings_visual::Tour { name: "Welcome Walkthrough".into(), description: "Discover the main features".into(), page: app.project.pages[0].id, steps: vec![crate::settings_visual::TourStep { target: app.project.pages[0].root.children.first().map(|n| n.id).unwrap_or(app.project.pages[0].root.id), content: component.id, placement: "Bottom".into(), ..Default::default() }], ..Default::default() };
                     app.project.components.push(component);
                     if name != "General-Tours-list" {
                         crate::general_settings::open_walkthrough(&ctx, tour.clone(), true);

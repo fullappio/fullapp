@@ -26,6 +26,8 @@ mod best_practices_rules;
 mod dependencies_model;
 mod dependencies_dialogs;
 mod app_assets;
+mod nav_bar_settings;
+mod walkthroughs;
 mod general_controls;
 mod audit_browser;
 mod variable_icons;
