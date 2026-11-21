@@ -8,8 +8,8 @@
 //! - iOS (16.2+): the channel's handler in AppDelegate.swift (ActivityKit's `Activity.request`, `update`, `end`),
 //!   `NSSupportsLiveActivities` in Info.plist, and the widget extension `ios/LiveActivitiesWidget/` (the attributes,
 //!   the Lock Screen view and the Dynamic Island of each template, in the activity's accent, its icon in the
-//!   extension's asset catalog). The extension is added to Runner.xcodeproj as a Widget Extension target once, in
-//!   Xcode, pointing at that folder (FullApp doesn't edit the Xcode project).
+//!   extension's asset catalog), the extension being a « Widget Extension » target of Runner.xcodeproj that Runner
+//!   embeds (`xcode_with_widget`, once). A new export into the same folder adds what the files lack (`patch_native`).
 //! - Android: an ongoing notification per card in the activity's channel (Android Channel Name, else its name), its
 //!   progress, countdown or line, coloured with the accent, asking to be promoted (a Live Update on Android 16);
 //!   POST_NOTIFICATIONS in the manifest, asked for on Android 13+ when a card starts.
@@ -277,7 +277,7 @@ enum LiveActivitiesHandler {{
 /// Lock Screen view and Dynamic Island.
 pub fn widget_swift() -> String {
     format!(r#"// The app's live activities (Settings > Live Activities): the Lock Screen and Dynamic Island of each template.
-// Add this folder to Runner.xcodeproj as a Widget Extension target (iOS 16.2), with "Supports Live Activities".
+// The LiveActivitiesWidget target of Runner.xcodeproj (iOS 16.2), embedded in the app.
 import ActivityKit
 import SwiftUI
 import WidgetKit
@@ -442,25 +442,14 @@ const WIDGET_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 // ------------------------------------------------------------------------------------------------ Android
 
 /// MainActivity.kt with the channel's handler and the ongoing notifications.
-fn main_activity(package_line: &str) -> String {
-    format!(r#"{package_line}
+/// What MainActivity.kt imports for the live activities.
+const KOTLIN_IMPORTS: [&str; 11] = ["android.Manifest", "android.app.Activity", "android.app.Notification", "android.app.NotificationChannel",
+    "android.app.NotificationManager", "android.content.Context", "android.content.pm.PackageManager", "android.os.Build",
+    "io.flutter.embedding.android.FlutterActivity", "io.flutter.embedding.engine.FlutterEngine", "io.flutter.plugin.common.MethodChannel"];
 
-import android.Manifest
-import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
-
-class MainActivity : FlutterActivity() {{
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
-        super.configureFlutterEngine(flutterEngine)
-        // Live Activities (Settings > Live Activities): the `{CHANNEL}` channel of lib/live_activities/live_activities.dart.
+/// The channel's handler, in `configureFlutterEngine` after `super`.
+fn kotlin_register() -> String {
+    format!(r#"        // Live Activities (Settings > Live Activities): the `{CHANNEL}` channel of lib/live_activities/live_activities.dart.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "{CHANNEL}").setMethodCallHandler {{ call, result ->
             val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
             when (call.method) {{
@@ -480,10 +469,12 @@ class MainActivity : FlutterActivity() {{
                 else -> result.notImplemented()
             }}
         }}
-    }}
-}}
+"#)
+}
 
-/// A live activity on Android: an ongoing notification in the activity's channel, promoted to a Live Update on
+/// The ongoing notifications, after the activity.
+fn kotlin_object() -> String {
+    format!(r#"/// A live activity on Android: an ongoing notification in the activity's channel, promoted to a Live Update on
 /// Android 16.
 object LiveActivityNotifications {{
     private var next = 7300
@@ -554,6 +545,42 @@ object LiveActivityNotifications {{
 "#)
 }
 
+/// MainActivity.kt with the channel's handler and the ongoing notifications.
+fn main_activity(package_line: &str) -> String {
+    let imports: String = KOTLIN_IMPORTS.iter().map(|i| format!("import {i}\n")).collect();
+    format!("{package_line}\n\n{imports}\nclass MainActivity : FlutterActivity() {{\n    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{\n        super.configureFlutterEngine(flutterEngine)\n{}    }}\n}}\n\n{}", kotlin_register(), kotlin_object())
+}
+
+/// A MainActivity.kt with the live activities added (idempotent): the plain one `flutter create` writes is replaced;
+/// one that already configures its engine gets the handler after `super` and the imports it lacks. Another shape is
+/// left as it is.
+pub fn activity_with_channel(text: &str) -> String {
+    if text.contains("LiveActivityNotifications") { return text.to_string(); }
+    let package = text.lines().find(|l| l.trim_start().starts_with("package ")).unwrap_or("").trim().to_string();
+    let plain = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("package ") && !l.starts_with("import ") && !l.starts_with("//"))
+        .collect::<Vec<_>>().join(" ");
+    if matches!(plain.as_str(), "class MainActivity : FlutterActivity()" | "class MainActivity: FlutterActivity()" | "class MainActivity : FlutterActivity() { }" | "class MainActivity : FlutterActivity() {}") {
+        return main_activity(&package);
+    }
+    let sup = "super.configureFlutterEngine(flutterEngine)\n";
+    let mut out = text.to_string();
+    if let Some(i) = out.find(sup) {
+        out.insert_str(i + sup.len(), &kotlin_register());
+    } else if let Some(i) = out.find("class MainActivity : FlutterActivity() {\n") {
+        let at = i + "class MainActivity : FlutterActivity() {\n".len();
+        out.insert_str(at, &format!("    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{\n        super.configureFlutterEngine(flutterEngine)\n{}    }}\n\n", kotlin_register()));
+    } else {
+        return out;
+    }
+    let missing: String = KOTLIN_IMPORTS.iter().filter(|i| !out.contains(&format!("import {i}\n"))).collect::<std::collections::BTreeSet<_>>()
+        .into_iter().map(|i| format!("import {i}\n")).collect();
+    let after_package = if package.is_empty() { 0 } else { out.find(&package).map(|i| i + package.len() + 1).unwrap_or(0) };
+    out.insert_str(after_package.min(out.len()), &format!("\n{missing}"));
+    out.push('\n');
+    out.push_str(&kotlin_object());
+    out
+}
+
 // ------------------------------------------------------------------------------------------------ the export
 
 /// Adds the live activities to the exported files (crate::codegen::files): the service, the native code and the
@@ -563,24 +590,10 @@ pub fn patch(p: &Project, files: &mut Vec<CodeFile>) {
     if list.is_empty() { return; }
     for f in files.iter_mut() {
         match f.path.as_str() {
-            "ios/Runner/Info.plist" if !f.text.contains("NSSupportsLiveActivities") => {
-                if let Some(i) = f.text.rfind("</dict>") { f.text.insert_str(i, "    <key>NSSupportsLiveActivities</key><true/>\n"); }
-            }
-            "ios/Runner/AppDelegate.swift" if !f.text.contains("LiveActivitiesHandler") => {
-                f.text = f.text.replacen("import UIKit\n", "import UIKit\nimport ActivityKit\n", 1);
-                let register = "    if let controller = window?.rootViewController as? FlutterViewController {\n      LiveActivitiesHandler.register(with: controller.binaryMessenger)\n    }\n";
-                if let Some(i) = f.text.find("    return super.application(") { f.text.insert_str(i, register); }
-                f.text.push_str(&app_delegate_handler());
-            }
-            "android/app/src/main/AndroidManifest.xml" if !f.text.contains("POST_NOTIFICATIONS") => {
-                if let Some(i) = f.text.find("    <application") {
-                    f.text.insert_str(i, "    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.POST_PROMOTED_NOTIFICATIONS\" />\n");
-                }
-            }
-            path if path.ends_with("/MainActivity.kt") && f.text.contains("class MainActivity : FlutterActivity()\n") => {
-                let package = f.text.lines().find(|l| l.trim_start().starts_with("package ")).unwrap_or("").to_string();
-                f.text = main_activity(&package);
-            }
+            "ios/Runner/Info.plist" => f.text = plist_with_support(&f.text),
+            "ios/Runner/AppDelegate.swift" => f.text = delegate_with_handler(&f.text),
+            "android/app/src/main/AndroidManifest.xml" => f.text = manifest_with_permissions(&f.text),
+            path if path.ends_with("/MainActivity.kt") => f.text = activity_with_channel(&f.text),
             _ => {}
         }
     }
@@ -594,6 +607,180 @@ pub fn patch(p: &Project, files: &mut Vec<CodeFile>) {
         files.push(CodeFile { path: format!("{WIDGET_DIR}/Assets.xcassets/{name}.imageset/Contents.json"),
             text: format!("{{\n  \"images\" : [\n    {{\n      \"filename\" : \"{file}\",\n      \"idiom\" : \"universal\"\n    }}\n  ],\n  \"info\" : {{\n    \"author\" : \"xcode\",\n    \"version\" : 1\n  }}\n}}\n") });
     }
+}
+
+/// Info.plist with `NSSupportsLiveActivities` (idempotent).
+pub fn plist_with_support(text: &str) -> String {
+    let mut out = text.to_string();
+    if out.contains("NSSupportsLiveActivities") { return out; }
+    if let Some(i) = out.rfind("</dict>") { out.insert_str(i, "    <key>NSSupportsLiveActivities</key><true/>\n"); }
+    out
+}
+/// AppDelegate.swift with ActivityKit, the channel registered at launch and its handler (idempotent).
+pub fn delegate_with_handler(text: &str) -> String {
+    if text.contains("LiveActivitiesHandler") { return text.to_string(); }
+    let mut out = if text.contains("import ActivityKit") { text.to_string() } else { text.replacen("import UIKit\n", "import UIKit\nimport ActivityKit\n", 1) };
+    let register = "    if let controller = window?.rootViewController as? FlutterViewController {\n      LiveActivitiesHandler.register(with: controller.binaryMessenger)\n    }\n";
+    if let Some(i) = out.find("    return super.application(") {
+        out.insert_str(i, register);
+    } else if let Some(i) = out.find("GeneratedPluginRegistrant.register(with: self)\n") {
+        out.insert_str(i + "GeneratedPluginRegistrant.register(with: self)\n".len(), register);
+    }
+    out.push_str(&app_delegate_handler());
+    out
+}
+/// AndroidManifest.xml asking for the notifications (and their promotion to a Live Update), idempotent.
+pub fn manifest_with_permissions(text: &str) -> String {
+    let mut out = text.to_string();
+    for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.POST_PROMOTED_NOTIFICATIONS"] {
+        if out.contains(&format!("\"{perm}\"")) { continue; }
+        if let Some(i) = out.find("<application") {
+            let line = out[..i].rfind('\n').map(|n| n + 1).unwrap_or(i);
+            out.insert_str(line, &format!("    <uses-permission android:name=\"{perm}\" />\n"));
+        }
+    }
+    out
+}
+
+// ------------------------------------------------------------------------------------------------ Xcode
+
+/// The ids of what the widget extension adds to Runner.xcodeproj (24 hex digits, as Xcode's; « 7A11AC » for Live
+/// Activities, none of the scaffold's).
+mod xid {
+    pub const SWIFT_BUILD: &str = "7A11AC000000000000000001";
+    pub const ASSETS_BUILD: &str = "7A11AC000000000000000002";
+    pub const APPEX_BUILD: &str = "7A11AC000000000000000003";
+    pub const PROXY: &str = "7A11AC000000000000000004";
+    pub const EMBED: &str = "7A11AC000000000000000005";
+    pub const SWIFT_FILE: &str = "7A11AC000000000000000006";
+    pub const ASSETS_FILE: &str = "7A11AC000000000000000007";
+    pub const PLIST_FILE: &str = "7A11AC000000000000000008";
+    pub const APPEX_FILE: &str = "7A11AC000000000000000009";
+    pub const FRAMEWORKS: &str = "7A11AC00000000000000000A";
+    pub const GROUP: &str = "7A11AC00000000000000000B";
+    pub const TARGET: &str = "7A11AC00000000000000000C";
+    pub const RESOURCES: &str = "7A11AC00000000000000000D";
+    pub const SOURCES: &str = "7A11AC00000000000000000E";
+    pub const DEPENDENCY: &str = "7A11AC00000000000000000F";
+    pub const DEBUG: &str = "7A11AC000000000000000010";
+    pub const RELEASE: &str = "7A11AC000000000000000011";
+    pub const PROFILE: &str = "7A11AC000000000000000012";
+    pub const CONFIGS: &str = "7A11AC000000000000000013";
+}
+/// Runner's ids in the project `flutter create` writes (platform_scaffold).
+const RUNNER_TARGET: &str = "97C146ED1CF9000F007C117D";
+const PROJECT_OBJECT: &str = "97C146E61CF9000F007C117D";
+const GENERATED_XCCONFIG: &str = "9740EEB31CF90195004384FC";
+
+/// One build configuration of the extension: iOS 16.2, its Info.plist, `<bundle>.LiveActivitiesWidget`; the
+/// versions from Flutter's Generated.xcconfig (the app's), without the app's pods. The deployment target's key is
+/// quoted (the same setting for Xcode): platform_settings sets the app's minimum on every unquoted one.
+fn widget_config(id: &str, name: &str, bundle: &str) -> String {
+    let debug = name == "Debug";
+    format!("\t\t{id} /* {name} */ = {{\n\t\t\tisa = XCBuildConfiguration;\n\t\t\tbaseConfigurationReference = {GENERATED_XCCONFIG} /* Generated.xcconfig */;\n\t\t\tbuildSettings = {{\n\t\t\t\tAPPLICATION_EXTENSION_API_ONLY = YES;\n\t\t\t\tCLANG_ENABLE_MODULES = YES;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCURRENT_PROJECT_VERSION = \"$(FLUTTER_BUILD_NUMBER)\";\n\t\t\t\tGENERATE_INFOPLIST_FILE = NO;\n\t\t\t\tINFOPLIST_FILE = LiveActivitiesWidget/Info.plist;\n\t\t\t\t\"IPHONEOS_DEPLOYMENT_TARGET\" = 16.2;\n\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (\n\t\t\t\t\t\"$(inherited)\",\n\t\t\t\t\t\"@executable_path/Frameworks\",\n\t\t\t\t\t\"@executable_path/../../Frameworks\",\n\t\t\t\t);\n\t\t\t\tMARKETING_VERSION = \"$(FLUTTER_BUILD_NAME)\";\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = {bundle}.LiveActivitiesWidget;\n\t\t\t\tPRODUCT_NAME = \"$(TARGET_NAME)\";\n\t\t\t\tSDKROOT = iphoneos;\n\t\t\t\tSKIP_INSTALL = YES;\n\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;\n\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = \"{}\";\n\t\t\t\tSWIFT_VERSION = 5.0;\n\t\t\t\tTARGETED_DEVICE_FAMILY = \"1,2\";\n\t\t\t}};\n\t\t\tname = {name};\n\t\t}};\n", if debug { "-Onone" } else { "-O" })
+}
+
+/// Runner.xcodeproj with the « LiveActivitiesWidget » Widget Extension target: its files and group, its sources,
+/// resources and frameworks phases, its three configurations, its product embedded by Runner (« Embed Foundation
+/// Extensions », before Thin Binary) and built first (a target dependency). Unchanged when it has it already.
+pub fn xcode_with_widget(pbx: &str, bundle: &str) -> String {
+    use xid::*;
+    if pbx.contains("LiveActivitiesWidget.appex") { return pbx.to_string(); }
+    let section = |name: &str, body: String| (format!("/* Begin {name} section */"), body);
+    let inserts = [
+        section("PBXBuildFile", format!("\t\t{SWIFT_BUILD} /* LiveActivitiesWidget.swift in Sources */ = {{isa = PBXBuildFile; fileRef = {SWIFT_FILE} /* LiveActivitiesWidget.swift */; }};\n\t\t{ASSETS_BUILD} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {ASSETS_FILE} /* Assets.xcassets */; }};\n\t\t{APPEX_BUILD} /* LiveActivitiesWidget.appex in Embed Foundation Extensions */ = {{isa = PBXBuildFile; fileRef = {APPEX_FILE} /* LiveActivitiesWidget.appex */; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }}; }};\n")),
+        section("PBXContainerItemProxy", format!("\t\t{PROXY} /* PBXContainerItemProxy */ = {{\n\t\t\tisa = PBXContainerItemProxy;\n\t\t\tcontainerPortal = {PROJECT_OBJECT} /* Project object */;\n\t\t\tproxyType = 1;\n\t\t\tremoteGlobalIDString = {TARGET};\n\t\t\tremoteInfo = LiveActivitiesWidget;\n\t\t}};\n")),
+        section("PBXCopyFilesBuildPhase", format!("\t\t{EMBED} /* Embed Foundation Extensions */ = {{\n\t\t\tisa = PBXCopyFilesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tdstPath = \"\";\n\t\t\tdstSubfolderSpec = 13;\n\t\t\tfiles = (\n\t\t\t\t{APPEX_BUILD} /* LiveActivitiesWidget.appex in Embed Foundation Extensions */,\n\t\t\t);\n\t\t\tname = \"Embed Foundation Extensions\";\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};\n")),
+        section("PBXFileReference", format!("\t\t{SWIFT_FILE} /* LiveActivitiesWidget.swift */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivitiesWidget.swift; sourceTree = \"<group>\"; }};\n\t\t{ASSETS_FILE} /* Assets.xcassets */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = \"<group>\"; }};\n\t\t{PLIST_FILE} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = \"<group>\"; }};\n\t\t{APPEX_FILE} /* LiveActivitiesWidget.appex */ = {{isa = PBXFileReference; explicitFileType = \"wrapper.app-extension\"; includeInIndex = 0; path = LiveActivitiesWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; }};\n")),
+        section("PBXFrameworksBuildPhase", format!("\t\t{FRAMEWORKS} /* Frameworks */ = {{\n\t\t\tisa = PBXFrameworksBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t);\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};\n")),
+        section("PBXGroup", format!("\t\t{GROUP} /* LiveActivitiesWidget */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t\t{SWIFT_FILE} /* LiveActivitiesWidget.swift */,\n\t\t\t\t{ASSETS_FILE} /* Assets.xcassets */,\n\t\t\t\t{PLIST_FILE} /* Info.plist */,\n\t\t\t);\n\t\t\tpath = LiveActivitiesWidget;\n\t\t\tsourceTree = \"<group>\";\n\t\t}};\n")),
+        section("PBXNativeTarget", format!("\t\t{TARGET} /* LiveActivitiesWidget */ = {{\n\t\t\tisa = PBXNativeTarget;\n\t\t\tbuildConfigurationList = {CONFIGS} /* Build configuration list for PBXNativeTarget \"LiveActivitiesWidget\" */;\n\t\t\tbuildPhases = (\n\t\t\t\t{SOURCES} /* Sources */,\n\t\t\t\t{FRAMEWORKS} /* Frameworks */,\n\t\t\t\t{RESOURCES} /* Resources */,\n\t\t\t);\n\t\t\tbuildRules = (\n\t\t\t);\n\t\t\tdependencies = (\n\t\t\t);\n\t\t\tname = LiveActivitiesWidget;\n\t\t\tproductName = LiveActivitiesWidget;\n\t\t\tproductReference = {APPEX_FILE} /* LiveActivitiesWidget.appex */;\n\t\t\tproductType = \"com.apple.product-type.app-extension\";\n\t\t}};\n")),
+        section("PBXResourcesBuildPhase", format!("\t\t{RESOURCES} /* Resources */ = {{\n\t\t\tisa = PBXResourcesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t\t{ASSETS_BUILD} /* Assets.xcassets in Resources */,\n\t\t\t);\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};\n")),
+        section("PBXSourcesBuildPhase", format!("\t\t{SOURCES} /* Sources */ = {{\n\t\t\tisa = PBXSourcesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t\t{SWIFT_BUILD} /* LiveActivitiesWidget.swift in Sources */,\n\t\t\t);\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};\n")),
+        section("PBXTargetDependency", format!("\t\t{DEPENDENCY} /* PBXTargetDependency */ = {{\n\t\t\tisa = PBXTargetDependency;\n\t\t\ttarget = {TARGET} /* LiveActivitiesWidget */;\n\t\t\ttargetProxy = {PROXY} /* PBXContainerItemProxy */;\n\t\t}};\n")),
+        section("XCBuildConfiguration", format!("{}{}{}", widget_config(DEBUG, "Debug", bundle), widget_config(RELEASE, "Release", bundle), widget_config(PROFILE, "Profile", bundle))),
+        section("XCConfigurationList", format!("\t\t{CONFIGS} /* Build configuration list for PBXNativeTarget \"LiveActivitiesWidget\" */ = {{\n\t\t\tisa = XCConfigurationList;\n\t\t\tbuildConfigurations = (\n\t\t\t\t{DEBUG} /* Debug */,\n\t\t\t\t{RELEASE} /* Release */,\n\t\t\t\t{PROFILE} /* Profile */,\n\t\t\t);\n\t\t\tdefaultConfigurationIsVisible = 0;\n\t\t\tdefaultConfigurationName = Release;\n\t\t}};\n")),
+    ];
+    let mut out = String::with_capacity(pbx.len() + 9000);
+    // Where we are: the object being read (Runner's target, the project, the main group, Products).
+    let mut object = String::new();
+    let mut in_list = String::new();
+    for line in pbx.split_inclusive('\n') {
+        let t = line.trim();
+        out.push_str(line);
+        if let Some((_, body)) = inserts.iter().find(|(begin, _)| begin == t) { out.push_str(body); }
+        // The objects are two tabs in (`objects = {`); what is deeper belongs to them.
+        if t.ends_with("= {") && line.starts_with("\t\t") && !line.starts_with("\t\t\t") { object = t.to_string(); }
+        if t.ends_with("= (") { in_list = t.split(' ').next().unwrap_or("").to_string(); }
+        if t == ");" { in_list.clear(); }
+        let runner = object.starts_with(&format!("{RUNNER_TARGET} /* Runner */"));
+        if runner && in_list == "buildPhases" && t.contains("/* Embed Frameworks */,") {
+            out.push_str(&format!("\t\t\t\t{EMBED} /* Embed Foundation Extensions */,\n"));
+        }
+        if runner && t == "dependencies = (" {
+            out.push_str(&format!("\t\t\t\t{DEPENDENCY} /* PBXTargetDependency */,\n"));
+        }
+        if object.starts_with(&format!("{PROJECT_OBJECT} /* Project object */")) && t == "targets = (" {
+            out.push_str(&format!("\t\t\t\t{TARGET} /* LiveActivitiesWidget */,\n"));
+        }
+        if t == "TargetAttributes = {" {
+            out.push_str(&format!("\t\t\t\t\t{TARGET} = {{\n\t\t\t\t\t\tCreatedOnToolsVersion = 15.0;\n\t\t\t\t\t}};\n"));
+        }
+        if object.ends_with("/* Products */ = {") && t == "children = (" {
+            out.push_str(&format!("\t\t\t\t{APPEX_FILE} /* LiveActivitiesWidget.appex */,\n"));
+        }
+        if object.starts_with("97C146E51CF9000F007C117D = {") && t == "children = (" {
+            out.push_str(&format!("\t\t\t\t{GROUP} /* LiveActivitiesWidget */,\n"));
+        }
+    }
+    // Sections the project lacked: before XCBuildConfiguration (their order doesn't matter to Xcode).
+    for (begin, body) in &inserts {
+        if !pbx.contains(begin.as_str()) {
+            let name = begin.trim_start_matches("/* Begin ").trim_end_matches(" section */");
+            if let Some(i) = out.find("/* Begin XCBuildConfiguration section */") {
+                out.insert_str(i, &format!("{begin}\n{body}/* End {name} section */\n\n"));
+            }
+        }
+    }
+    out
+}
+
+/// At the end of the export (crate::codegen::export_report): the live activities in the native files that were
+/// already there and that the export kept (edited by hand), each once.
+pub fn patch_native(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
+    if activities(p).is_empty() { return Ok(()); }
+    let edit = |path: std::path::PathBuf, f: &dyn Fn(&str) -> String| -> std::io::Result<()> {
+        let Ok(text) = std::fs::read_to_string(&path) else { return Ok(()) };
+        let patched = f(&text);
+        if patched != text { std::fs::write(path, patched)?; }
+        Ok(())
+    };
+    edit(dir.join("ios/Runner/Info.plist"), &plist_with_support)?;
+    edit(dir.join("ios/Runner/AppDelegate.swift"), &delegate_with_handler)?;
+    edit(dir.join("android/app/src/main/AndroidManifest.xml"), &manifest_with_permissions)?;
+    let mut activities_kt = vec![];
+    fn find(dir: &std::path::Path, depth: usize, out: &mut Vec<std::path::PathBuf>) {
+        if depth == 0 { return; }
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = e.path();
+            if path.is_dir() { find(&path, depth - 1, out); } else if path.file_name().is_some_and(|n| n == "MainActivity.kt") { out.push(path); }
+        }
+    }
+    find(&dir.join("android/app/src/main/kotlin"), 12, &mut activities_kt);
+    for path in activities_kt { edit(path, &activity_with_channel)?; }
+    Ok(())
+}
+
+/// Once the platform folders are written, before platform_settings sets the iOS minimum (crate::codegen::export_report):
+/// the widget extension in the Xcode project, once (what platform_settings then writes is recorded with it, so a new
+/// export doesn't take the project for a hand edit).
+pub fn patch_xcode(p: &Project, dir: &std::path::Path) -> std::io::Result<()> {
+    if activities(p).is_empty() { return Ok(()); }
+    let path = dir.join("ios/Runner.xcodeproj/project.pbxproj");
+    let Ok(pbx) = std::fs::read_to_string(&path) else { return Ok(()) };
+    let patched = xcode_with_widget(&pbx, &crate::app_details::ios_bundle(p));
+    if patched != pbx { std::fs::write(path, patched)?; }
+    Ok(())
 }
 
 /// The icons' images (path in the app's folder, bytes): in the extension's asset catalog and among Android's
@@ -675,6 +862,101 @@ mod tests {
         assert!(!file(&files, "ios/Runner/Info.plist").contains("NSSupportsLiveActivities"));
         assert!(!file(&files, "ios/Runner/AppDelegate.swift").contains("ActivityKit"));
         assert!(super::binary_files(&p).is_empty());
+    }
+
+    /// The checks Xcode's reader would fail on: every object defined once, every id named somewhere defined, the
+    /// brackets balanced.
+    fn check_pbxproj(pbx: &str) {
+        let def = regex::Regex::new(r"(?m)^\t\t([0-9A-F]{24})(?: /\*[^*]*\*/)? = \{").unwrap();
+        let mut defined = std::collections::BTreeSet::new();
+        for c in def.captures_iter(pbx) { assert!(defined.insert(c[1].to_string()), "{} defined twice", &c[1]); }
+        for m in regex::Regex::new(r"\b[0-9A-F]{24}\b").unwrap().find_iter(pbx) {
+            assert!(defined.contains(m.as_str()), "{} is named but not defined", m.as_str());
+        }
+        for (open, close) in [('{', '}'), ('(', ')')] {
+            assert_eq!(pbx.matches(open).count(), pbx.matches(close).count(), "{open}{close} unbalanced");
+        }
+    }
+    fn object<'a>(pbx: &'a str, id: &str) -> &'a str {
+        // At a line's start, two tabs in: the object itself, not a list naming it.
+        let start = pbx.find(&format!("\n\t\t{id} /*")).or_else(|| pbx.find(&format!("\n\t\t{id} = {{"))).unwrap_or_else(|| panic!("no {id}")) + 1;
+        let end = pbx[start..].find("\n\t\t};\n").map(|e| start + e).unwrap_or(pbx.len());
+        &pbx[start..end]
+    }
+
+    #[test]
+    fn the_widget_extension_is_a_target_of_the_xcode_project_once() {
+        use super::xid::*;
+        let p = sample();
+        let pbx = crate::platform_scaffold::files(&p).into_iter().find(|(path, _)| path == "ios/Runner.xcodeproj/project.pbxproj").map(|(_, b)| String::from_utf8(b).unwrap()).unwrap();
+        check_pbxproj(&pbx);
+        let bundle = crate::app_details::ios_bundle(&p);
+        let out = super::xcode_with_widget(&pbx, &bundle);
+        check_pbxproj(&out);
+        assert_eq!(super::xcode_with_widget(&out, &bundle), out, "a new export adds nothing");
+        let target = object(&out, TARGET);
+        assert!(target.contains("productType = \"com.apple.product-type.app-extension\";") && target.contains(SOURCES) && target.contains(RESOURCES) && target.contains(FRAMEWORKS) && target.contains(CONFIGS), "{target}");
+        assert_eq!(out.matches(&format!("PRODUCT_BUNDLE_IDENTIFIER = {bundle}.LiveActivitiesWidget;")).count(), 3);
+        assert_eq!(out.matches("\"IPHONEOS_DEPLOYMENT_TARGET\" = 16.2;").count(), 3);
+        assert_eq!(out.matches("INFOPLIST_FILE = LiveActivitiesWidget/Info.plist;").count(), 3);
+        for c in [DEBUG, RELEASE, PROFILE] { assert!(object(&out, CONFIGS).contains(c)); assert!(object(&out, c).contains("SWIFT_VERSION = 5.0;")); }
+        let runner = object(&out, super::RUNNER_TARGET);
+        let (embed, thin) = (runner.find(EMBED).expect("Runner embeds the extension"), runner.find("/* Thin Binary */").unwrap());
+        assert!(embed < thin, "embedded before Thin Binary (Xcode's build cycle otherwise)");
+        assert!(runner.contains(&format!("{DEPENDENCY} /* PBXTargetDependency */")), "{runner}");
+        assert!(object(&out, EMBED).contains("dstSubfolderSpec = 13;") && object(&out, EMBED).contains(APPEX_BUILD));
+        assert!(object(&out, super::PROJECT_OBJECT).contains(&format!("{TARGET} /* LiveActivitiesWidget */,")));
+        assert!(object(&out, "97C146EF1CF9000F007C117D").contains(APPEX_FILE) && object(&out, "97C146E51CF9000F007C117D").contains(GROUP));
+        let group = object(&out, GROUP);
+        assert!(group.contains(SWIFT_FILE) && group.contains(ASSETS_FILE) && group.contains(PLIST_FILE) && group.contains("path = LiveActivitiesWidget;"));
+    }
+
+    #[test]
+    fn native_files_get_the_additions_once_whatever_they_hold() {
+        let plist = "<plist>\n<dict>\n    <key>A</key><true/>\n</dict>\n</plist>\n";
+        let once = super::plist_with_support(plist);
+        assert!(once.contains("NSSupportsLiveActivities") && super::plist_with_support(&once) == once);
+        let delegate = "import Flutter\nimport UIKit\n\n@main\n@objc class AppDelegate: FlutterAppDelegate {\n  override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {\n    GeneratedPluginRegistrant.register(with: self)\n    // mine\n    return super.application(application, didFinishLaunchingWithOptions: launchOptions)\n  }\n}\n";
+        let once = super::delegate_with_handler(delegate);
+        assert!(once.contains("// mine") && once.contains("import ActivityKit") && once.contains("LiveActivitiesHandler.register(with: controller.binaryMessenger)"), "{once}");
+        assert_eq!(super::delegate_with_handler(&once), once);
+        let manifest = "<manifest>\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <application>\n    </application>\n</manifest>\n";
+        let once = super::manifest_with_permissions(manifest);
+        assert_eq!(once.matches("POST_NOTIFICATIONS").count(), 1);
+        assert!(once.contains("POST_PROMOTED_NOTIFICATIONS") && super::manifest_with_permissions(&once) == once);
+        // flutter create's activity is replaced; one of the person's keeps its code and gets the handler.
+        let plain = "package com.mycompany.mytesta\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity: FlutterActivity()\n";
+        let once = super::activity_with_channel(plain);
+        assert!(once.starts_with("package com.mycompany.mytesta\n") && once.contains("object LiveActivityNotifications") && once.contains("super.configureFlutterEngine(flutterEngine)\n        // Live Activities"), "{once}");
+        assert_eq!(super::activity_with_channel(&once), once);
+        let own = "package com.x\n\nimport io.flutter.embedding.android.FlutterActivity\nimport io.flutter.embedding.engine.FlutterEngine\n\nclass MainActivity : FlutterActivity() {\n    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {\n        super.configureFlutterEngine(flutterEngine)\n        mine()\n    }\n}\n";
+        let once = super::activity_with_channel(own);
+        assert!(once.contains("        mine()") && once.contains("\"live_activities\").setMethodCallHandler") && once.contains("import android.app.NotificationChannel\n"), "{once}");
+        assert_eq!(once.matches("import io.flutter.embedding.engine.FlutterEngine\n").count(), 1, "{once}");
+        assert_eq!(super::activity_with_channel(&once), once);
+    }
+
+    #[test]
+    fn a_new_export_into_the_same_folder_adds_the_extension_once() {
+        let p = sample();
+        let dir = std::env::temp_dir().join(format!("fullapp-live-activities-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::codegen::export_report(&p, &dir).unwrap();
+        let pbx_path = dir.join("ios/Runner.xcodeproj/project.pbxproj");
+        let first = std::fs::read_to_string(&pbx_path).unwrap();
+        check_pbxproj(&first);
+        assert_eq!(first.matches("/* LiveActivitiesWidget */ = {").count(), 2, "the target and its group");
+        assert!(dir.join("ios/LiveActivitiesWidget/LiveActivitiesWidget.swift").exists());
+        // An AppDelegate of the person's, without the live activities: the next export adds them, the project stays.
+        std::fs::write(dir.join("ios/Runner/AppDelegate.swift"), "import Flutter\nimport UIKit\n\n@main\n@objc class AppDelegate: FlutterAppDelegate {\n  override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {\n    GeneratedPluginRegistrant.register(with: self)\n    return super.application(application, didFinishLaunchingWithOptions: launchOptions) // mine\n  }\n}\n").unwrap();
+        let (_, kept) = crate::codegen::export_report(&p, &dir).unwrap();
+        assert!(!kept.iter().any(|k| k.ends_with("project.pbxproj")), "not taken for a hand edit: {kept:?}");
+        assert_eq!(std::fs::read_to_string(&pbx_path).unwrap(), first, "exported again: the project is unchanged");
+        assert!(first.contains("\"IPHONEOS_DEPLOYMENT_TARGET\" = 16.2;") && first.contains(&format!("IPHONEOS_DEPLOYMENT_TARGET = {};", crate::platform_settings::minimum_ios(&p))), "the app keeps its minimum");
+        let delegate = std::fs::read_to_string(dir.join("ios/Runner/AppDelegate.swift")).unwrap();
+        assert!(delegate.contains("// mine") && delegate.matches("enum LiveActivitiesHandler").count() == 1, "{delegate}");
+        assert!(std::fs::read_to_string(dir.join("ios/Runner/Info.plist")).unwrap().matches("NSSupportsLiveActivities").count() == 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

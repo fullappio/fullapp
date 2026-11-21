@@ -132,11 +132,13 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     // The rest of each platform's folder, as `flutter create` writes it, where the folder doesn't have it yet.
     let scaffold = crate::platform_scaffold::write_missing(project, dir)?;
     crate::mobile_deployment::patch_xcode(project, dir)?;
+    crate::live_activities::export::patch_xcode(project, dir)?;
     crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
     crate::project_settings::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);
     crate::file_editor::restore_kept(preserved)?;
     crate::file_editor::finish_export(project, dir, &kept)?;
+    crate::live_activities::export::patch_native(project, dir)?;
     let skills = crate::skills::sync_workspace(project, dir)?;
     Ok((files.len()+images.len()+skills+scaffold, kept))
 }
