@@ -1,7 +1,7 @@
 //! APP SETTINGS › Authentication, Push Notifications, Live Activities, Mobile Deployment, Web Deployment and Publish
 //! as Library as FlutterFlow Studio 7.2.44 draws them (evidence/settings-parite-20261121/flutterflow/03-app-settings):
 //! one module per page (src/auth_page.rs, push_page.rs, live_activities.rs, mobile_deployment.rs, web_deployment.rs,
-//! library_page.rs), their shared pieces in src/app_settings_kit.rs.
+//! library_page.rs), their shared pieces in src/setup_kit/app.rs.
 use crate::app::FlowApp;
 use egui::Ui;
 

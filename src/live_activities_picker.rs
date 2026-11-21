@@ -8,7 +8,7 @@
 //! valid hex value, on leaving the field or on Enter (which then opens the picker on it).
 use super::{color, hex_text, parse_hex, LiveActivity};
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, body, icon, lucide, semibold, FIELD_BORDER, FOCUS, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
+use crate::setup_kit::app::{self as kit, body, icon, lucide, semibold, FIELD_BORDER, FOCUS, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const PIPETTE: char = '\u{e13b}';

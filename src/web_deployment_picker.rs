@@ -4,7 +4,7 @@
 //! 53…56-status-bar-*).
 use super::{get, key, normalize_hex, hex_valid, hex_char, tip, Place, STATUS_BAR_DEFAULT};
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, body, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
+use crate::setup_kit::app::{self as kit, body, bold, lucide, semibold, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 const IMAGE: char = '\u{e0f6}';

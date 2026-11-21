@@ -486,6 +486,8 @@ pub fn google_font(ctx: &egui::Context, family: &str, weight: u16) -> Option<Fon
     None
 }
 
+pub mod app;
+
 /// The PROJECT SETUP pages laid out as rows, the way app_details.rs draws App Details: Platforms, Permissions,
 /// Project Dependencies, Dev Environments and Best practices (evidence/settings-parite-20261121/flutterflow/
 /// 02-project-setup/04…08). App Details' own pieces and measures (`crate::app_details::*`), opened to these pages: rows

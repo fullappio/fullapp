@@ -12,7 +12,7 @@
 //! `auth.facebook_app_name`, `auth.facebook_app_id`, `auth.facebook_client_token`; `auth.persist`,
 //! `auth.secure_storage`, `auth.associate_data`, `auth.user_data_type`.
 use crate::app::FlowApp;
-use crate::app_settings_kit::*;
+use crate::setup_kit::app::*;
 use crate::model::Project;
 use crate::settings::get;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -178,7 +178,7 @@ fn card(ui: &mut Ui, x: f32, id: Id, title: &str, help: &str, pad: f32, content:
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
-    crate::app_settings_kit::page(ui, "authentication-scroll", |ui, _card, x| content(app, ui, x));
+    crate::setup_kit::app::page(ui, "authentication-scroll", |ui, _card, x| content(app, ui, x));
     true
 }
 
@@ -308,7 +308,7 @@ pub fn info_below(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str, width: f32) -
     r
 }
 
-/// The kit's drop-down (crate::app_settings_kit::select) with the placeholder muted as the original draws « Unset » and
+/// The kit's drop-down (crate::setup_kit::app::select) with the placeholder muted as the original draws « Unset » and
 /// « No page selected »: the box (the choice, else `placeholder` muted, and a chevron) and, open, the list under it (the choice
 /// ticked, the hovered or chosen row lit). The index clicked.
 pub fn select(ui: &mut Ui, rect: Rect, id: Id, current: Option<usize>, options: &[&str], placeholder: &str) -> Option<usize> {

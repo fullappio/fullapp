@@ -12,7 +12,7 @@
 //! (and leaves it on: an error stays after Push is turned off). FullApp leaves the Permissions page alone: the banner
 //! says what to do and opens it.
 use crate::app::FlowApp;
-use crate::app_settings_kit::*;
+use crate::setup_kit::app::*;
 use crate::model::Project;
 use crate::settings::get;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
@@ -108,7 +108,7 @@ exports.sendScheduledPushNotifications = functions.pubsub
 // ------------------------------------------------------------------------------------------------ the page
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
-    crate::app_settings_kit::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::setup_kit::app::page(ui, "push-notifications-scroll", |ui, card, x| content(app, ui, card, x));
     true
 }
 
@@ -153,7 +153,7 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     deployment(app, ui, x);
 }
 
-/// The kit's banner (crate::app_settings_kit::banner) with the link semibold, as « Open Permissions » is drawn.
+/// The kit's banner (crate::setup_kit::app::banner) with the link semibold, as « Open Permissions » is drawn.
 /// A banner at `x` (its height 40, its width its text's): ⚠ (or ⓘ) then `message`, then a bold `link` in the
 /// banner's colour (none: ""). Its rect and whether the link was clicked.
 fn banner(ui: &mut Ui, x: f32, kind: Banner, message: &str, link: &str, id: Id) -> (Rect, bool) {

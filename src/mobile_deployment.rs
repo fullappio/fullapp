@@ -10,7 +10,7 @@
 //! (`ios/Runner/PrivacyInfo.xcprivacy`, in the Runner target's resources). Uploads to the stores are FlutterFlow's
 //! build servers': Deploy says how to build and upload locally instead.
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, bold, body, icon, lucide, row, space, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, RULE, SECTION, TEXT, TIP, TIP_BORDER};
+use crate::setup_kit::app::{self as kit, bold, body, icon, lucide, row, space, text, Border, BODY, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, PANEL, RULE, SECTION, TEXT, TIP, TIP_BORDER};
 use crate::model::Project;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 

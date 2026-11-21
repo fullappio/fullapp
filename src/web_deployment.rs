@@ -8,7 +8,7 @@
 //! (web/index.html, web/manifest.json, web/flutter_bootstrap.js, the URL strategy in main.dart, the pages' titles and
 //! the images' CORS proxy). The colour picker and the asset list are in `web_deployment_picker.rs`.
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, body, bold, icon, lucide, row, space, text, Border, Edit, ACCENT, BODY, ERROR_TEXT,
+use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, row, space, text, Border, Edit, ACCENT, BODY, ERROR_TEXT,
     FIELD_BORDER, MUTED, NOTE, PANEL, TEXT, TIP, TIP_BORDER, WIDE};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 

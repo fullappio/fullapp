@@ -9,7 +9,7 @@
 //! published: version, description, time). In the exported code the values are the class `LibraryValues`
 //! (lib/library_values.dart) and the version is the pubspec's.
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, body, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
+use crate::setup_kit::app::{self as kit, body, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
 #[path = "library_page_dialog.rs"]

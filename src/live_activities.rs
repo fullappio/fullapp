@@ -10,7 +10,7 @@
 //! the Dart service that starts, updates and ends a card, the iOS widget extension (ActivityKit) and Android's
 //! ongoing notification. The accent colour picker is in `picker` (live_activities_picker.rs).
 use crate::app::FlowApp;
-use crate::app_settings_kit::{self as kit, body, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
+use crate::setup_kit::app::{self as kit, body, bold, icon, lucide, semibold, CARD_EDGE, MENU_HIGHLIGHT, MUTED, PANEL, TEXT};
 use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 use serde::{Deserialize, Serialize};
 

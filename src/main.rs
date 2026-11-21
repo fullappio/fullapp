@@ -158,7 +158,6 @@ mod sources;
 mod custom;
 mod file_editor;
 mod dart_preview;
-mod app_settings_kit;
 mod app_settings_pages;
 mod auth_page;
 mod push_page;

@@ -1,15 +1,18 @@
-//! Pieces shared by the APP SETTINGS pages drawn after FlutterFlow Studio 7.2.44 (Authentication, Push Notifications,
-//! Live Activities, Mobile Deployment, Web Deployment, Publish as Library; evidence/settings-parite-20261121/flutterflow/
-//! 03-app-settings): App Details' measures (src/app_details.rs) and its controls made public, plus the bordered
-//! cards, the warning and information banners and the filled buttons these pages show.
+//! `setup_kit::app`: the pieces of the APP SETTINGS pages drawn after FlutterFlow Studio 7.2.44 (Authentication, Push
+//! Notifications, Live Activities, Mobile Deployment, Web Deployment, Publish as Library; evidence/settings-parite-
+//! 20261121/flutterflow/03-app-settings). `setup_kit::flow`'s rows, texts, field frames and drafts (App Details'
+//! pieces), plus what these pages add: the field with its text inset, the switch that can be disabled and carries an ⓘ,
+//! the drop-down with a placeholder, the bordered card with its foldable title, the warning and information banners,
+//! the filled button and the page header with its chips.
 //!
 //! Every piece paints at a given place (`x`, a row allocated by [`row`]) as App Details does, so that a page is laid
 //! out by the numbers read on the captures.
 pub use crate::app_details::{
-    tip, BODY, CARD_BORDER, CHIP_BORDER, ERROR, ERROR_TEXT, FIELD_BORDER, FOCUS, GAP, INSET, MENU_HIGHLIGHT, MUTED, NOTE,
-    PANEL, RULE, SECTION, SUBTITLE, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, TITLE, WIDE, COLUMN,
+    tip, BODY, ERROR, ERROR_TEXT, FIELD_BORDER, FOCUS, INSET, MENU_HIGHLIGHT, MUTED, NOTE,
+    PANEL, RULE, SECTION, SUBTITLE, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, TITLE, WIDE,
 };
-use egui::{pos2, vec2, Align2, Color32, FontFamily, FontId, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+pub use super::flow::{any, chip, draft, field_frame, on, paragraph, row, semibold, set, space, text, Border, Edit};
+use egui::{pos2, vec2, Align2, Color32, FontId, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 // Colours sampled on the APP SETTINGS captures (01-authentication/05-type-firebase, 02-push-notifications/09-scheduling-on).
 /// A bordered card's edge (Initial Page, Sign In Providers).
@@ -44,37 +47,10 @@ pub mod icon {
     pub const ROCKET: char = '\u{e286}';
 }
 
+pub use super::{bold, lucide};
 pub fn body(size: f32) -> FontId { FontId::proportional(size) }
-pub fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
-pub fn semibold(size: f32) -> FontId { FontId::new(size, fullapp_kit::ui::semibold_family()) }
-/// The original's own Lucide (its widget icons' font, the regular stroke).
-pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
-
-pub fn on(p: &crate::model::Project, key: &str, default: bool) -> bool {
-    crate::settings::get(p, key, if default { "true" } else { "false" }) == "true"
-}
-pub fn set(p: &mut crate::model::Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
 
 // ------------------------------------------------------------------------------------------------ layout
-
-/// A row the full width of the page, `h` high; its rect.
-pub fn row(ui: &mut Ui, h: f32) -> Rect {
-    let w = ui.available_width();
-    ui.allocate_exact_size(vec2(w, h), Sense::hover()).0
-}
-pub fn space(ui: &mut Ui, h: f32) { ui.add_space(h); }
-pub fn text(ui: &Ui, at: egui::Pos2, align: Align2, s: &str, font: FontId, color: Color32) -> Rect {
-    ui.painter().text(at, align, s, font, color)
-}
-/// A paragraph wrapped at `width`, `line` between lines, its top-left at `at`; its rect.
-pub fn paragraph(ui: &Ui, at: egui::Pos2, s: &str, font: FontId, color: Color32, width: f32, line: f32) -> Rect {
-    let mut job = egui::text::LayoutJob::simple(s.to_string(), font, color, width);
-    for section in &mut job.sections { section.format.line_height = Some(line); }
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let rect = Rect::from_min_size(at, galley.size());
-    ui.painter().galley(at, galley, color);
-    rect
-}
 
 /// The page inside the settings card (`settings_card_rect`), scrolled under the card's edge as the original does;
 /// `content` gets the card's inside and the content's left edge (409 in a card from 380).
@@ -135,33 +111,7 @@ pub fn info(ui: &Ui, x: f32, cy: f32, id: Id, tooltip: &str) -> Rect {
 
 // ------------------------------------------------------------------------------------------------ fields
 
-#[derive(Default, Clone, Copy, PartialEq, Debug)]
-pub enum Border { #[default] Normal, Error }
-
-/// A field's frame: a 1-point edge, the accent edge (doubled inside) with the focus, red with an error.
-pub fn field_frame(ui: &Ui, rect: Rect, focused: bool, border: Border) {
-    let p = ui.painter();
-    p.rect_filled(rect, 6, PANEL);
-    match (border, focused) {
-        (Border::Error, _) => { p.rect_stroke(rect, 6, Stroke::new(1.0, ERROR), StrokeKind::Inside); }
-        (_, true) => {
-            p.rect_stroke(rect, 6, Stroke::new(1.0, FOCUS), StrokeKind::Inside);
-            p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
-        }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside); }
-    }
-}
-
-/// What a field's text edit did this frame.
-pub struct Edit { pub text: String, pub changed: bool, pub left: bool, pub enter: bool, pub focused: bool }
-
-/// The draft typed in a field while it has the focus, else `saved`.
-pub fn draft(ui: &Ui, id: Id, saved: &str) -> String {
-    ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.to_string())
-}
-
-/// A one-line field in `rect`: its text is the draft typed while it has the focus (kept in the context's memory),
-/// else `saved`; `allow` filters the characters typed. Leaving it drops the draft (the field shows the saved value).
+/// A one-line field in `rect` (setup_kit::flow's, its text 10 from the edge).
 pub fn edit(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char) -> bool, border: Border) -> Edit {
     edit_with(ui, rect, id, saved, hint, allow, border, 10.0)
 }
@@ -208,7 +158,6 @@ pub fn field_error(ui: &Ui, field: Rect, message: &str) {
     text(ui, pos2(field.left() + 10.0, field.bottom() + 16.0), Align2::LEFT_CENTER, message, body(NOTE), ERROR_TEXT);
 }
 
-pub fn any(_: char) -> bool { true }
 pub fn digits(c: char) -> bool { c.is_ascii_digit() }
 pub fn decimal(c: char) -> bool { c.is_ascii_digit() || c == '.' }
 
@@ -245,19 +194,6 @@ pub fn switch_at(ui: &mut Ui, x: f32, cy: f32, id: Id, label_text: &str, value: 
 }
 
 // ------------------------------------------------------------------------------------------------ buttons
-
-/// An outlined chip ("Docs", "Tutorial") left at `x`, centred on `cy`; its rect and whether it was clicked.
-pub fn chip(ui: &mut Ui, x: f32, cy: f32, glyph: char, label_text: &str, id: Id) -> (Rect, bool) {
-    let galley = ui.painter().layout_no_wrap(label_text.to_string(), bold(11.6), TEXT);
-    let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
-    let resp = ui.interact(rect, id, Sense::click());
-    let p = ui.painter();
-    p.rect(rect, 12, if resp.hovered() { MENU_HIGHLIGHT } else { Color32::TRANSPARENT }, Stroke::new(1.0, CHIP_BORDER), StrokeKind::Inside);
-    p.text(pos2(rect.left() + 14.0, cy), Align2::CENTER_CENTER, glyph.to_string(), lucide(11.5), TEXT);
-    p.galley(pos2(rect.left() + 24.0, cy - galley.size().y / 2.0), galley, TEXT);
-    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    (rect, resp.clicked())
-}
 
 /// An outlined button with a Lucide glyph (none: '\0'), the label centred; its response.
 pub fn button(ui: &mut Ui, rect: Rect, glyph: char, label_text: &str, id: Id) -> Response {
