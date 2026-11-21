@@ -44,12 +44,12 @@
   "verifications": [
     {"quoi": "cargo test", "resultat": "1 537 réussis, 0 échec", "ok": true, "version": "7fd52b7"},
     {"quoi": "Compilation release (Mac, mabzawork)", "resultat": "réussie", "ok": true, "version": "7fd52b7"},
-    {"quoi": "Rendu des états Settings", "resultat": "1 434 / 1 434", "ok": true, "version": "7fd52b7"},
+    {"quoi": "Rendu des états Settings", "resultat": "1 450 / 1 450", "ok": true, "version": "bc5d112"},
     {"quoi": "Export Flutter (porte T5)", "resultat": "0 erreur nouvelle", "ok": true, "version": "49f062d"}
   ],
   "reste": [
-    {"id": "colonne-verification", "titre": "Settings › colonne : 16 états de vérification (captures 40-55)", "statut": "en-cours", "section": "settings"},
-    {"id": "github-13", "titre": "Settings › GitHub : état 13", "statut": "en-cours", "section": "settings"},
+    {"id": "colonne-verification", "titre": "Settings › colonne : 16 états de vérification (captures 40-55)", "statut": "fait", "section": "settings"},
+    {"id": "github-13", "titre": "Settings › GitHub : état 13", "statut": "fait", "section": "settings"},
     {"id": "edit-history", "titre": "Menu « Edit History » (clic droit sur la flèche d'annulation)", "statut": "a-faire", "section": "barre-haut"},
     {"id": "barre-bas-decalage", "titre": "Barre du bas : 32 px de haut comme l'original (panneau décalé de 9 px)", "statut": "a-faire", "section": "barre-bas"},
     {"id": "web-deployment-mesure", "titre": "Settings › Web Deployment : remesurer les 94 états au pixel", "statut": "a-faire", "section": "settings"},
