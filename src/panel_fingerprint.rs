@@ -117,21 +117,23 @@ mod tests {
         for _ in 0..3 {
             output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         }
+        const BAR_TOP: f32 = 9000.0 - 28.0;
         fn walk(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<String>) {
             let r = |v: f32| (v * 10.0).round() / 10.0;
             let c = |c: egui::Color32| format!("{:02x}{:02x}{:02x}{:02x}", c.r(), c.g(), c.b(), c.a());
             match shape {
                 egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
-                // Only the properties panel, on the right of the window.
-                egui::Shape::Text(t) if t.pos.x < 1100.0 => {}
-                egui::Shape::Rect(s) if s.rect.min.x < 1100.0 => {}
-                egui::Shape::LineSegment { points, .. } if points[0].x < 1100.0 => {}
-                egui::Shape::Circle(s) if s.center.x < 1100.0 => {}
+                // Only the properties panel, on the right of the window, above the bottom bar (crate::bottom_bar, 28
+                // high: not the panel).
+                egui::Shape::Text(t) if t.pos.x < 1100.0 || t.pos.y >= BAR_TOP => {}
+                egui::Shape::Rect(s) if s.rect.min.x < 1100.0 || s.rect.min.y >= BAR_TOP => {}
+                egui::Shape::LineSegment { points, .. } if points[0].x < 1100.0 || points[0].y >= BAR_TOP => {}
+                egui::Shape::Circle(s) if s.center.x < 1100.0 || s.center.y >= BAR_TOP => {}
                 egui::Shape::Text(t) => out.push(format!("text {} {} {} {:?}", r(t.pos.x), r(t.pos.y), c(t.fallback_color), t.galley.job.text)),
                 egui::Shape::Rect(s) => out.push(format!("rect {} {} {} {} fill {} stroke {} {}", r(s.rect.min.x), r(s.rect.min.y), r(s.rect.width()), r(s.rect.height()), c(s.fill), r(s.stroke.width), c(s.stroke.color))),
                 egui::Shape::LineSegment { points, stroke } => out.push(format!("line {} {} {} {} {} {}", r(points[0].x), r(points[0].y), r(points[1].x), r(points[1].y), r(stroke.width), c(stroke.color))),
                 egui::Shape::Circle(s) => out.push(format!("circle {} {} {} {}", r(s.center.x), r(s.center.y), r(s.radius), c(s.fill))),
-                other if other.visual_bounding_rect().min.x < 1100.0 => {}
+                other if other.visual_bounding_rect().min.x < 1100.0 || other.visual_bounding_rect().min.y >= BAR_TOP => {}
                 other => {
                     let b = other.visual_bounding_rect();
                     out.push(format!("shape {} {} {} {}", r(b.min.x), r(b.min.y), r(b.width()), r(b.height())));

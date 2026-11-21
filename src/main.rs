@@ -25,6 +25,8 @@ mod permissions_page;
 mod dependencies_page;
 mod environments_page;
 mod best_practices_page;
+mod backdrop;
+mod bottom_bar;
 mod best_practices_rules;
 mod dependencies_model;
 mod dependencies_dialogs;

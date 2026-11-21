@@ -10,25 +10,10 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1447.4 8974 44.6 24 fill 00000000 stroke 0 00000000
-text 1447.4 8979 b4b4b4ff "\u{e0f1}"
-text 1465.4 8978.5 b4b4b4ff "Help"
-rect 1361.8 8974 75.5 24 fill 00000000 stroke 0 00000000
-text 1361.8 8979 b4b4b4ff "\u{e226}"
-text 1379.8 8978.5 b4b4b4ff "No issues"
-rect 1261.3 8974 90.5 24 fill 00000000 stroke 0 00000000
-text 1261.3 8979 b4b4b4ff "\u{e1c2}"
-text 1279.3 8978.5 b4b4b4ff "Suggestions"
-rect 1169.8 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1169.8 8979 b4b4b4ff "\u{e117}"
-text 1187.8 8978.5 b4b4b4ff "Comments"
-shape inf inf -inf -inf
-shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
 rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
 text 1149 58 e6e7eaff "\u{e9a8}  Divider"
 rect 1149 82 328 32 fill 111215ff stroke 1 262c32ff
-shape inf inf -inf -inf
 text 1163 90 e6e7eaff "Divider"
 rect 1149 125 328 32 fill 1c2026ff stroke 1 262c32ff
 rect 1152 128 59.6 26 fill 111215ff stroke 1 22272dff
@@ -39,7 +24,6 @@ text 1370.6 133 969aa1ff "\u{e13c}"
 text 1435.2 132 969aa1ff "\u{e961}"
 rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
 text 1160 174 e6e7eaff "\u{f34b}"
-shape inf inf -inf -inf
 text 1188 174 8a8b8c99 "Search properties..."
 text 1188 174 e6e7eaff ""
 text 1149 211 e6e7eaff "Widget Styling"

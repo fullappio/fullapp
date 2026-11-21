@@ -10,25 +10,10 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1447.4 8974 44.6 24 fill 00000000 stroke 0 00000000
-text 1447.4 8979 b4b4b4ff "\u{e0f1}"
-text 1465.4 8978.5 b4b4b4ff "Help"
-rect 1361.8 8974 75.5 24 fill 00000000 stroke 0 00000000
-text 1361.8 8979 b4b4b4ff "\u{e226}"
-text 1379.8 8978.5 b4b4b4ff "No issues"
-rect 1258.5 8974 93.3 24 fill 00000000 stroke 0 00000000
-text 1258.5 8979 b4b4b4ff "\u{e1c2}"
-text 1276.5 8978.5 b4b4b4ff "1 Suggestion"
-rect 1167 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1167 8979 b4b4b4ff "\u{e117}"
-text 1185 8978.5 b4b4b4ff "Comments"
-shape inf inf -inf -inf
-shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
 rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
 text 1149 58 e6e7eaff "\u{e962}  Button"
 rect 1149 82 214 32 fill 111215ff stroke 1 262c32ff
-shape inf inf -inf -inf
 text 1163 90 e6e7eaff "Button"
 text 1380 90 969aa1ff "\u{e242}"
 text 1418 90 969aa1ff "\u{e207}"
@@ -42,7 +27,6 @@ text 1370.6 133 969aa1ff "\u{e13c}"
 text 1435.2 132 969aa1ff "\u{e961}"
 rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
 text 1160 174 e6e7eaff "\u{f34b}"
-shape inf inf -inf -inf
 text 1188 174 8a8b8c99 "Search properties..."
 text 1188 174 e6e7eaff ""
 text 1149 211 e6e7eaff "Widget Styling"
@@ -100,16 +84,12 @@ line 1307 640 1319 640 2 969aa1ff
 line 1307 755 1319 755 2 969aa1ff
 line 1155 691.5 1155 703.5 2 969aa1ff
 line 1471 691.5 1471 703.5 2 969aa1ff
-shape inf inf -inf -inf
 text 1308.8 654 8a8b8c99 "T"
 text 1313 654 e6e7eaff ""
-shape inf inf -inf -inf
 text 1181.3 687.5 8a8b8c99 "L"
 text 1185 687.5 e6e7eaff ""
-shape inf inf -inf -inf
 text 1436.8 687.5 8a8b8c99 "R"
 text 1441 687.5 e6e7eaff ""
-shape inf inf -inf -inf
 text 1308.8 721 8a8b8c99 "B"
 text 1313 721 e6e7eaff ""
 rect 1149 771 182.9 30 fill 00000000 stroke 1 262b34ff
@@ -206,7 +186,6 @@ rect 1259 1669 24 17 fill 2c2e34ff stroke 0 00000000
 text 1264.3 1671 e6e7eaff "PX"
 text 1290.5 1671 969aa1ff "%"
 rect 1149 1697 160 32 fill 00000000 stroke 1 2a2c31ff
-shape inf inf -inf -inf
 text 1162 1705 e6e7eaff ""
 rect 1286 1701 14 24 fill 00000000 stroke 0 00000000
 text 1286 1704 b4b4b4ff "∞"
@@ -217,7 +196,6 @@ rect 1427 1669 24 17 fill 2c2e34ff stroke 0 00000000
 text 1432.3 1671 e6e7eaff "PX"
 text 1458.5 1671 969aa1ff "%"
 rect 1317 1697 160 32 fill 00000000 stroke 1 2a2c31ff
-shape inf inf -inf -inf
 text 1330 1705 e6e7eaff "40.0"
 rect 1454 1701 14 24 fill 00000000 stroke 0 00000000
 text 1454 1704 b4b4b4ff "∞"
@@ -273,14 +251,10 @@ line 1307 1983 1319 1983 2 969aa1ff
 line 1307 2098 1319 2098 2 969aa1ff
 line 1155 2034.5 1155 2046.5 2 969aa1ff
 line 1471 2034.5 1471 2046.5 2 969aa1ff
-shape inf inf -inf -inf
 text 1308.8 1997 8a8b8c99 "T"
 text 1313 1997 e6e7eaff ""
-shape inf inf -inf -inf
 text 1172.4 2030.5 e6e7eaff "16.0"
-shape inf inf -inf -inf
 text 1428.4 2030.5 e6e7eaff "16.0"
-shape inf inf -inf -inf
 text 1308.8 2064 8a8b8c99 "B"
 text 1313 2064 e6e7eaff ""
 text 1149 2114.5 e6e7eaff "Show Loading Indicator"
@@ -333,16 +307,12 @@ line 1307 2502 1319 2502 2 969aa1ff
 line 1307 2617 1319 2617 2 969aa1ff
 line 1155 2553.5 1155 2565.5 2 969aa1ff
 line 1471 2553.5 1471 2565.5 2 969aa1ff
-shape inf inf -inf -inf
 text 1308.8 2516 8a8b8c99 "T"
 text 1313 2516 e6e7eaff ""
-shape inf inf -inf -inf
 text 1181.3 2549.5 8a8b8c99 "L"
 text 1185 2549.5 e6e7eaff ""
-shape inf inf -inf -inf
 text 1436.8 2549.5 8a8b8c99 "R"
 text 1441 2549.5 e6e7eaff ""
-shape inf inf -inf -inf
 text 1308.8 2583 8a8b8c99 "B"
 text 1313 2583 e6e7eaff ""
 line 1149 2634 1477 2634 1 2a2c31ff

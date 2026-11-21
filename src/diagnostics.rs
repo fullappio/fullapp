@@ -642,6 +642,100 @@ fn code_expression_errors(p: &Project) -> Vec<Diagnostic> {
     v
 }
 
+/// Where an entry of the Issues panel leads when it is clicked.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Place {
+    /// A page's or component's widget (0: the page itself).
+    Widget(u64, u64),
+    /// The custom code's file, at a line.
+    File(String, usize),
+    /// A settings page, named as `settings_parity::section_index` reads it ("Stripe", "DYNAMIC LINKS > Setup").
+    Settings(&'static str),
+    Nowhere,
+}
+
+/// An entry of the bottom bar's Issues panel: the source in bold, the message under it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub title: String,
+    pub message: String,
+    pub place: Place,
+}
+
+/// The sources the original's Issues panel names (FlutterFlow Studio 7.2.44: evidence/settings-parite-20261121, the
+/// panels of every settings page) and the settings page that makes each. A settings check writes its message
+/// "<source>: <message>" or "<source> — <message>" with one of these sources; the panel shows the source in bold
+/// and opens its page on a click.
+pub const SOURCES: &[(&str, Option<&str>)] = &[
+    ("Stripe Config", Some("Stripe")),
+    ("Braintree Config", Some("Braintree")),
+    ("RevenueCat Config", Some("RevenueCat")),
+    ("Razorpay Config", Some("Razorpay")),
+    ("Firebase Setup", Some("Firebase")),
+    ("Firestore Setup", None),
+    ("Firestore Rules Setup", None),
+    ("Permissions", Some("Permissions")),
+    ("Environment Values Config", Some("Dev Environments")),
+    ("CanvasKit CORS Proxy", Some("Platforms")),
+    ("Auth Setup", Some("Authentication")),
+    ("Auth Page Setup", Some("Authentication")),
+    ("Push Notifications Config", Some("Push Notifications")),
+    ("Live Activities Config", Some("Live Activities")),
+    ("Mobile Deployment", Some("Mobile Deployment")),
+    ("Web Deployment", Some("Web Deployment")),
+    ("Publish as Library", Some("Publish as Library")),
+    ("Dynamic Links", Some("DYNAMIC LINKS > Setup")),
+    ("Supabase Setup", Some("Supabase")),
+    ("SQLite Configuration", Some("SQLite")),
+    ("Algolia Config", Some("Algolia")),
+    ("Mux Broadcast Config", Some("Mux Livestream")),
+    ("One Signal Config", Some("OneSignal")),
+    ("Payments", None),
+];
+
+/// Messages of a settings check that don't start with their source: (start of the message, source).
+const STARTS: &[(&str, &str)] = &[
+    ("Permission message is missing for ", "Permissions"),
+    ("Dynamic Links needs ", "Dynamic Links"),
+];
+
+/// The Issues panel's entry of a diagnostic: its source and its place, its message without the source.
+pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
+    let message = d.message.trim();
+    for (source, section) in SOURCES {
+        for sep in [" — ", ": "] {
+            if let Some(rest) = message.strip_prefix(source).and_then(|r| r.strip_prefix(sep)) {
+                return Entry { title: source.to_string(), message: rest.trim().to_string(), place: section.map_or(Place::Nowhere, Place::Settings) };
+            }
+        }
+    }
+    for (start, source) in STARTS {
+        if message.starts_with(start) {
+            let section = SOURCES.iter().find(|s| s.0 == *source).and_then(|s| s.1);
+            return Entry { title: source.to_string(), message: message.to_string(), place: section.map_or(Place::Nowhere, Place::Settings) };
+        }
+    }
+    if let Some((owner, node)) = d.at {
+        // A widget's problem: its page or component, as the original names it.
+        let name = p.page(owner).map(|pg| pg.name.clone()).or_else(|| p.component(owner).map(|c| c.name.clone())).unwrap_or_else(|| "Project".into());
+        let message = message.strip_prefix("Layout: ").unwrap_or(message);
+        return Entry { title: name, message: message.to_string(), place: Place::Widget(owner, node) };
+    }
+    if let Some((path, line)) = &d.file {
+        let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
+        // "path:line:column: message": the file is the title, the place is shown by the editor.
+        let message = message.strip_prefix(path.as_str())
+            .map(|rest| rest.trim_start_matches(|c: char| c == ':' || c.is_ascii_digit()).trim_start())
+            .filter(|rest| !rest.is_empty()).unwrap_or(message);
+        return Entry { title: name, message: message.to_string(), place: Place::File(path.clone(), *line) };
+    }
+    // "<name>: <message>" of the custom code and the data checks: the name is the source.
+    if let Some((name, rest)) = message.split_once(": ").filter(|(name, _)| !name.is_empty() && name.len() <= 48 && !name.contains(['.', '«', '\n'])) {
+        return Entry { title: name.to_string(), message: rest.to_string(), place: Place::Nowhere };
+    }
+    Entry { title: "Project".into(), message: message.to_string(), place: Place::Nowhere }
+}
+
 /// A diagnostic said with where it is: "HomePage › Text #12: …".
 pub fn describe(p: &Project, d: &Diagnostic) -> String {
     let Some((owner, node)) = d.at else { return d.message.clone() };
@@ -830,5 +924,40 @@ mod tests {
                 assert!(!d[i + 1..].iter().any(|b| b.message == a.message && b.at == a.at), "{}: {} twice", p.name, a.message);
             }
         }
+    }
+
+    #[test]
+    fn a_new_blank_project_has_no_issues() {
+        // FlutterFlow's « Create Blank » project (an empty HomePage) shows « No issues » in the bottom bar.
+        let p = crate::model::project_from_template("Blank", "mytesta");
+        assert_eq!(of_project(&p), vec![]);
+    }
+
+    #[test]
+    fn the_issues_panel_names_the_source_and_the_page_of_each_problem() {
+        let mut p = crate::model::project_from_template("Blank", "mytesta");
+        let d = |severity, message: &str| Diagnostic { severity, message: message.into(), at: None, blocks_export: false, file: None };
+        // A settings check: "<source>: <message>" or "<source> — <message>".
+        let e = entry(&p, &d(Severity::Error, "Stripe Config: Missing Test Secret Key for Stripe Payments"));
+        assert_eq!((e.title.as_str(), e.message.as_str(), e.place), ("Stripe Config", "Missing Test Secret Key for Stripe Payments", Place::Settings("Stripe")));
+        let e = entry(&p, &d(Severity::Error, "Auth Setup — Choose an authentication type to set up sign in."));
+        assert_eq!((e.title.as_str(), e.place), ("Auth Setup", Place::Settings("Authentication")));
+        let e = entry(&p, &d(Severity::Warning, "Dynamic Links: add the Apple Team ID, or iOS opens links in the browser."));
+        assert_eq!(e.place, Place::Settings("DYNAMIC LINKS > Setup"));
+        // The settings checks of this branch.
+        crate::settings::set_rows(&mut p, "env.manage", &[vec!["Staging".into()]]);
+        p.env_values.push(crate::schema::EnvValue { name: "apiBaseUrl".into(), values: vec!["a".into(), String::new(), String::new()], ..Default::default() });
+        p.settings.insert("perm.Camera".into(), "true".into());
+        let all: Vec<Entry> = of_project(&p).iter().map(|d| entry(&p, d)).collect();
+        assert!(all.iter().any(|e| e.title == "Environment Values Config" && e.message == "Value apiBaseUrl has no value set in environment Staging." && e.place == Place::Settings("Dev Environments")), "{all:?}");
+        for e in &all { assert!(e.place != Place::Nowhere, "{e:?}"); }
+        // Every source names a settings page that exists.
+        for (_, section) in SOURCES { if let Some(s) = section { assert!(crate::settings_parity::section_index(s).is_some(), "{s}"); } }
+        // A widget's problem: its page; a custom code's: its file.
+        let page = p.pages[0].id;
+        let e = entry(&p, &Diagnostic { at: Some((page, 0)), ..d(Severity::Warning, "Layout: something") });
+        assert_eq!((e.title.as_str(), e.message.as_str(), e.place), ("HomePage", "something", Place::Widget(page, 0)));
+        let e = entry(&p, &Diagnostic { file: Some(("lib/custom_code/actions/a.dart".into(), 3)), ..d(Severity::Error, "lib/custom_code/actions/a.dart:3:7: Undefined name (undefined_identifier)") });
+        assert_eq!((e.title.as_str(), e.message.as_str()), ("a.dart", "Undefined name (undefined_identifier)"));
     }
 }

@@ -11,7 +11,13 @@
 //! `{"click": "text", "dx": 0, "dy": 0, "nth": 0}`, `{"double_click": "text"}`, `{"right_click": "text"}`,
 //! `{"click_at": [x, y]}`, `{"hover": "text", "dx": 0, "dy": 0}`, `{"hover_at": [x, y]}`, `{"type": "abc"}`,
 //! `{"key": "Escape" | "Enter" | "Backspace" | "Tab" | "Cmd+A" | "End" …, "times": 1}`, `{"wait": 10}` (frames),
-//! `{"blur": true}` (the focused field loses the focus, as a click in an empty area).
+//! `{"blur": true}` (the focused field loses the focus, as a click in an empty area), `{"wheel": -120, "at": [x, y]}`
+//! (= `{"scroll": -120, "at": [x, y]}`, the wheel over a point). The keys' modifiers are held in the input's state
+//! while the key is pressed, so `{"key": "Cmd+Z"}` reaches the app's shortcuts. A screenshot the app asks for
+//! (crate::backdrop) is drawn and given back on the next frame, as the window does.
+//! `"project"` may also add pages (`"pages": ["SecondPage"]`), their nav bar items (`"nav_items": true`) and test
+//! images (`"assets": ["test-asset.png"]`, cited by a setting as `"@asset:test-asset.png"`); `"projects"` lists other
+//! local projects (files under the states folder).
 //! A text may be bounded like panel_parity's: `"x>380,y<500:Docs"` (the first match whose centre fits).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
@@ -210,6 +216,10 @@ struct Player<'a> {
     pointer: Option<Pos2>,
     capture: &'a str,
     opened: Vec<String>,
+    /// The keys held: egui's shortcuts read them from the input's state (`i.modifiers`), not from the key's event.
+    modifiers: Modifiers,
+    /// A screenshot the app asked for (crate::backdrop), given back on the next frame as the window would.
+    screenshot: Option<egui::Event>,
 }
 
 impl Player<'_> {
@@ -221,7 +231,8 @@ impl Player<'_> {
             time: Some(self.frame as f64 / 60.0),
             predicted_dt: 1.0 / 60.0,
             focused: true,
-            events,
+            modifiers: self.modifiers,
+            events: self.screenshot.take().into_iter().chain(events).collect(),
             ..Default::default()
         }, |ctx| app.draw_ui(ctx));
         self.frame += 1;
@@ -237,6 +248,14 @@ impl Player<'_> {
                     dst.pixels[start..start + src.size[0]].copy_from_slice(&src.pixels[row * src.size[0]..(row + 1) * src.size[0]]);
                 }
             } else { self.textures.insert(*id, (**src).clone()); }
+        }
+        let asked = out.viewport_output.get(&egui::ViewportId::ROOT).into_iter().flat_map(|v| v.commands.iter())
+            .find_map(|c| match c { egui::ViewportCommand::Screenshot(data) => Some(data.clone()), _ => None });
+        if let Some(user_data) = asked {
+            let jobs = self.ctx.tessellate(out.shapes.clone(), out.pixels_per_point);
+            let img = crate::audit::rasterize(&jobs, &self.textures, self.size[0] as u32, self.size[1] as u32).map_err(|e| e.to_string())?;
+            let image = ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+            self.screenshot = Some(Event::Screenshot { viewport_id: egui::ViewportId::ROOT, user_data, image: std::sync::Arc::new(image) });
         }
         self.last = Some(out);
         Ok(())
@@ -290,11 +309,13 @@ impl Player<'_> {
                 self.idle(6)
             }
             Step::Key { key, modifiers, times } => {
+                self.modifiers = *modifiers;
                 for _ in 0..*times {
                     let ev = |pressed| Event::Key { key: *key, physical_key: None, pressed, repeat: false, modifiers: *modifiers };
                     self.run(vec![ev(true)])?;
                     self.run(vec![ev(false)])?;
                 }
+                self.modifiers = Modifiers::NONE;
                 self.idle(8)
             }
             Step::Wait(n) => self.idle(*n),
@@ -325,6 +346,20 @@ pub fn window_chrome(img: &mut image::RgbaImage, active: bool) {
 
 /// One state: its project, its section, its steps; its image and its texts.
 pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
+    let mut player = start(state, dir)?;
+    // A step that cannot be played (a text FullApp does not show) is skipped: the image is still written, and the
+    // state is reported failed.
+    let mut errors = vec![];
+    let mut opened = vec![];
+    for step in &state.steps {
+        if let Err(e) = player.play(step) { errors.push(e); }
+        opened.extend(player.opened.drain(..));
+    }
+    finish(player, state, dir, errors, opened)
+}
+
+/// The state's project opened on its section, drawn for half a second.
+fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let ctx = Context::default();
     let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
     app.screenshot = None;
@@ -364,16 +399,13 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
     app.schema.settings_sel = section;
     let size = [state.size[0] as f32, state.size[1] as f32];
-    let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![] };
+    let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };
     player.idle(30)?;
-    // A step that cannot be played (a text FullApp does not show) is skipped: the image is still written, and the
-    // state is reported failed.
-    let mut errors = vec![];
-    let mut opened = vec![];
-    for step in &state.steps {
-        if let Err(e) = player.play(step) { errors.push(e); }
-        opened.extend(player.opened.drain(..));
-    }
+    Ok(player)
+}
+
+/// The image and the texts of the last frame.
+fn finish(mut player: Player, state: &State, dir: &Path, errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
     player.idle(4)?;
     opened.extend(player.opened.drain(..));
     let out = player.last.take().ok_or("nothing drawn")?;
@@ -466,6 +498,7 @@ mod tests {
         assert_eq!(s(r#"{"key": "Backspace", "times": 3}"#), Step::Key { key: egui::Key::Backspace, modifiers: Modifiers::NONE, times: 3 });
         assert_eq!(s(r#"{"blur": true}"#), Step::Blur);
         assert_eq!(s(r#"{"wheel": -300, "at": [670, 600]}"#), Step::ScrollAt { dy: -300.0, at: pos2(670.0, 600.0) });
+        assert_eq!(s(r#"{"key": "Cmd+Shift+Z"}"#), Step::Key { key: egui::Key::Z, modifiers: Modifiers { shift: true, ..Modifiers::COMMAND }, times: 1 });
         assert!(parse_step(&serde_json::json!({"fly": 1})).is_err());
     }
 
@@ -487,5 +520,42 @@ mod tests {
         assert_eq!(p.pages[0].name, "HomePage");
         assert_eq!(p.initial_page, p.pages[0].id);
         assert_eq!(crate::model::bundle_id(&p), "com.mycompany.mytesta");
+    }
+
+    fn state(json: &str) -> State { parse_state(&serde_json::from_str(json).unwrap()).unwrap() }
+
+    #[test]
+    fn cmd_z_reaches_the_apps_shortcuts() {
+        // The modifiers are held in the input's state while the key is pressed: the app's undo runs.
+        let s = state(r#"{"capture": "x/cmd-z", "section": "App Details", "steps": [{"click": "Override Default Transition"}]}"#);
+        let dir = std::env::temp_dir().join("fullapp-settings-parity-cmd-z");
+        let mut player = start(&s, &dir).unwrap();
+        for step in &s.steps { player.play(step).unwrap(); }
+        player.idle(60).unwrap();
+        assert_eq!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"));
+        player.play(&parse_step(&serde_json::json!({"key": "Cmd+Z"})).unwrap()).unwrap();
+        assert_ne!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"), "Cmd+Z undoes the switch");
+        player.play(&parse_step(&serde_json::json!({"key": "Cmd+Shift+Z"})).unwrap()).unwrap();
+        assert_eq!(player.app.project.settings.get("routing.override_transition").map(String::as_str), Some("true"), "Cmd+Shift+Z redoes it");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_window_behind_the_firebase_wizard_is_blurred() {
+        // The tool answers the app's screenshot as the window does: the page behind the wizard is drawn blurred
+        // (crate::backdrop), not veiled.
+        let states = load(&states_folder()).unwrap();
+        let dir = std::env::temp_dir().join("fullapp-settings-parity-blur");
+        let sharp = render(states.iter().find(|s| s.capture.ends_with("02-firebase/01-page-haut")).unwrap(), &dir).unwrap();
+        let blurred = render(states.iter().find(|s| s.capture.ends_with("02-firebase/32-assistant-ouvert")).unwrap(), &dir).unwrap();
+        let (a, b) = (image::open(&sharp).unwrap().to_rgb8(), image::open(&blurred).unwrap().to_rgb8());
+        // The column's texts (x 60–360, y 180–320): sharp edges before, soft after, the same mean colour.
+        let edges = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y)))
+            .map(|(x, y)| (img.get_pixel(x + 1, y).0[1] as i32 - img.get_pixel(x, y).0[1] as i32).abs()).max().unwrap();
+        let mean = |img: &image::RgbImage| (180..320).flat_map(|y| (60..360).map(move |x| (x, y))).map(|(x, y)| img.get_pixel(x, y).0[1] as u32).sum::<u32>() / (140 * 300);
+        assert!(edges(&a) > 100, "{}", edges(&a));
+        assert!(edges(&b) < 25, "{}", edges(&b));
+        assert!(mean(&a).abs_diff(mean(&b)) <= 3, "{} {}", mean(&a), mean(&b));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

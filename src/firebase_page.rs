@@ -566,11 +566,11 @@ fn rgb(c: u32) -> Color32 { Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c
 fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
     let Some(mut w) = v.wizard.take() else { return };
     let screen = ctx.content_rect();
-    // The original blurs the page behind: a veil of the page's colour hides it as much.
-    egui::Area::new(Id::new("firebase-wizard-veil")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
-        ui.allocate_rect(screen, Sense::click());
-        ui.painter().rect_filled(screen, 0, Color32::from_rgba_unmultiplied(0x15, 0x18, 0x1A, 225));
-    });
+    // The original blurs the window behind (crate::backdrop); the wizard waits for the capture of the window without it.
+    if !crate::backdrop::show(ctx, Id::new("firebase-wizard")) {
+        v.wizard = Some(w);
+        return;
+    }
     let mut close = false;
     let rect = Rect::from_min_size(pos2(screen.center().x - 299.0, 128.0), vec2(598.0, 744.0));
     egui::Area::new(Id::new("firebase-wizard")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
@@ -665,7 +665,7 @@ fn wizard(app: &mut crate::app::FlowApp, ctx: &egui::Context, v: &mut View) {
             firebase_step(app, ui, &mut w, rect, x, right, &mut close);
         }
     });
-    if !close { v.wizard = Some(w); }
+    if close { crate::backdrop::close(ctx, Id::new("firebase-wizard")); } else { v.wizard = Some(w); }
 }
 
 /// Step 1's choices, kept in the project: its name, its package, the theme picked, the web platform.
