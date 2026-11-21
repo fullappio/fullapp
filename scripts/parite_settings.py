@@ -139,7 +139,7 @@ def gap_table(gaps):
 def build(root):
     root = Path(root)
     vign_jobs = []
-    total_elements = total_gaps = total_fixed = total_out = total_states = 0
+    total_elements = total_gaps = total_fixed = total_out = total_defect = total_states = 0
     nav = []
     body = {False: [], True: []}
     last_rub = None
@@ -148,13 +148,17 @@ def build(root):
         folder = root / "flutterflow" / rub / (page or "")
         inv = load_json(folder / "inventory.json", {})
         elements = inv.get("elements", []) if isinstance(inv, dict) else []
-        gaps = load_json(root / "ecarts" / f"{key}.json", [])
+        gaps = load_json(root / "ecarts" / f"{key}.json", None)
+        if gaps is None and page:
+            # A section-wide file (ecarts/07-barre-du-bas.json) holds the gaps of its only page.
+            gaps = load_json(root / "ecarts" / f"{rub}.json", [])
         if not isinstance(gaps, list):
             gaps = []
         total_elements += len(elements)
         total_gaps += len(gaps)
         total_fixed += sum(1 for g in gaps if g.get("statut") == "corrige")
         total_out += sum(1 for g in gaps if g.get("statut") == "hors-portee")
+        total_defect += sum(1 for g in gaps if g.get("statut") == "defaut-original")
         title = f"{inv.get('rubrique', rub)} › {inv.get('page', page or '')}" if inv else f"{rub} › {page or ''}"
         names = captures(root, rub, page)
         total_states += len(names)
@@ -162,7 +166,7 @@ def build(root):
             parts = body[light]
             if rub != last_rub:
                 parts.append(f"<h2>{esc(rub)}</h2>")
-            open_count = sum(1 for g in gaps if g.get("statut") not in ("corrige", "hors-portee"))
+            open_count = sum(1 for g in gaps if g.get("statut") not in ("corrige", "hors-portee", "defaut-original"))
             parts.append(f"<h3 id='{esc(key)}'>{esc(title)} — {len(names)} états, {len(elements)} éléments, "
                          f"{len(gaps)} écarts, {open_count} ouverts</h3>")
             if elements:
@@ -201,6 +205,7 @@ def build(root):
     kpis = (f"<div class='kpis'><div class='kpi'><b>{total_elements}</b><span>éléments inventoriés</span></div>"
             f"<div class='kpi'><b>{total_gaps}</b><span>écarts trouvés</span></div>"
             f"<div class='kpi'><b>{total_fixed}</b><span>écarts corrigés</span></div>"
+            f"<div class='kpi'><b>{total_defect}</b><span>défauts de l'original non reproduits</span></div>"
             f"<div class='kpi'><b>{total_out}</b><span>hors portée</span></div>"
             f"<div class='kpi'><b>{total_states}</b><span>états</span></div></div>")
     script = ("<script>document.querySelector('#f').oninput=e=>{const q=e.target.value.toLowerCase();"
@@ -214,7 +219,7 @@ def build(root):
                 f"{''.join(body[light])}{script}</html>")
         (root / name).write_text(page, encoding="utf-8")
     print(f"{root / 'comparaison.html'} : {total_elements} éléments, {total_gaps} écarts, {total_fixed} corrigés, "
-          f"{total_out} hors portée, {total_states} états, {len(vign_jobs)} vignettes refaites")
+          f"{total_defect} défauts de l'original, {total_out} hors portée, {total_states} états, {len(vign_jobs)} vignettes refaites")
 
 
 if __name__ == "__main__":
