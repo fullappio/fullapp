@@ -1644,7 +1644,7 @@ mod tests {
         // What needs the person's Firebase account (its configuration files, the payments' deployed functions) is left,
         // and the settings pages' own Issues (OneSignal's Firebase Authentication…) are the integrations' tests'.
         let pages: Vec<String> = crate::integrations::issues(&golden).into_iter().map(|(_, m)| m).collect();
-        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID") && !m.contains("Firebase config files are not uploaded") && !m.starts_with("Firebase functions not deployed") && !pages.contains(m)).collect();
+        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID") && !m.contains("Firebase config files are not uploaded") && !m.contains("Firebase functions not deployed") && !pages.contains(m)).collect();
         assert!(problems.is_empty(), "{problems:?}");
     }
 

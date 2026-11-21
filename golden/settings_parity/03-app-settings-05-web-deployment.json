@@ -1733,7 +1733,7 @@
     "scroll": -2000
    },
    {
-    "click": "y>960:Errors"
+    "click": "y>960:No issues"
    }
   ]
  },
@@ -1954,7 +1954,7 @@
     "scroll": -2000
    },
    {
-    "click": "y>960:Errors"
+    "click": "y>960:No issues"
    }
   ]
  },

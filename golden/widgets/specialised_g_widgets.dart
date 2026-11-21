@@ -1147,14 +1147,22 @@ class _FullChatState extends State<FullChat> {
 bool get adMobSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 /// Starts the Mobile Ads SDK with the project's AdMob settings (Child-directed setting, Users under the age of
-/// consent, Ad content filtering); nothing where AdMob doesn't run.
-void adMobInitialize({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating}) {
+/// consent, Ad content filtering, the GDPR consent dialog at launch); nothing where AdMob doesn't run.
+void adMobInitialize({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating, bool showConsentAtLaunch = false}) {
   if (!adMobSupported) return;
   MobileAds.instance.updateRequestConfiguration(RequestConfiguration(
     tagForChildDirectedTreatment: childDirected ? TagForChildDirectedTreatment.yes : null,
     tagForUnderAgeOfConsent: underAgeOfConsent ? TagForUnderAgeOfConsent.yes : null,
     maxAdContentRating: maxAdContentRating,
   ));
+  if (showConsentAtLaunch) {
+    // Google's consent form (UMP), shown to the users it applies to (the EU).
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      ConsentRequestParameters(),
+      () => ConsentForm.loadAndShowConsentFormIfRequired((error) {}),
+      (error) {},
+    );
+  }
   MobileAds.instance.initialize();
 }
 

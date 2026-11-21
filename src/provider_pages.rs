@@ -62,6 +62,8 @@ pub(crate) struct SqlQuery {
 pub(crate) fn migrate_sqlite(p: &mut Project) {
     if get(p, "sqlite.queries_migrated", "false") == "true" { return; }
     let old = rows(p, "sqlite.queries");
+    // Nothing to split: the project stays as it is (opening it must not change it).
+    if old.is_empty() { return; }
     for (key, read) in [("sqlite.read_queries", true), ("sqlite.update_queries", false)] {
         let mut entries: Vec<SqlQuery> = serde_json::from_str(&get(p, key, "[]")).unwrap_or_default();
         for row in &old {

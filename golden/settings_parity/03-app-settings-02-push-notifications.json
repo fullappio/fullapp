@@ -18,7 +18,7 @@
   {"capture": "03-app-settings/02-push-notifications/17-open-permissions-navigation", "section": "Push Notifications", "settings": {"push.enabled": "true", "push.permission_on_launch": "false"}, "steps": [{"click": "Open Permissions"}]},
   {"capture": "03-app-settings/02-push-notifications/18-push-on-retabli", "section": "Push Notifications", "settings": {"push.enabled": "true", "push.permission_on_launch": "false"}, "steps": [{"click": "Automatically Prompt Users for Permission"}]},
   {"capture": "03-app-settings/02-push-notifications/19-push-off-etat-final", "section": "Push Notifications", "settings": {"push.enabled": "true"}, "steps": [{"click": "Enable Push Notifications"}]},
-  {"capture": "03-app-settings/02-push-notifications/20-erreur-residuelle-permission-notifications", "section": "Push Notifications", "settings": {"push.enabled": "false", "push.permission_on_launch": "true"}, "steps": [{"click": "y>960:Errors"}]},
+  {"capture": "03-app-settings/02-push-notifications/20-erreur-residuelle-permission-notifications", "section": "Push Notifications", "settings": {"push.enabled": "false", "push.permission_on_launch": "true"}, "steps": [{"click": "y>960:No issues"}]},
   {"capture": "03-app-settings/02-push-notifications/21-historique-annulation", "section": "Push Notifications", "settings": {"push.enabled": "false"}},
   {"capture": "03-app-settings/02-push-notifications/22-etat-final-annule", "section": "Push Notifications"}
 ]
