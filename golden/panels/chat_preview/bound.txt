@@ -143,24 +143,24 @@ text 1149 1013 e6e7eaff "ChatPreview Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Name"
 text 1187.8 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
-text 1149 1103.5 e6e7eaff "Last message"
-text 1234.8 1103.5 dd976dff "\u{e986}"
-text 1149 1129 e6e7eaff "App State · value"
-rect 1261.6 1133 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1133 b4b4b4ff "×"
-text 1149 1163.5 e6e7eaff "Time"
-text 1181.8 1163.5 dd976dff "\u{e986}"
-rect 1149 1191 288 20 fill 16191dff stroke 1 333c43ff
-text 1153 1193 e6e7eaff "12:30"
-text 1149 1223.5 e6e7eaff "Tile Color"
-text 1209.2 1223.5 dd976dff "\u{e986}"
-text 1149 1249 e6e7eaff "App State · value"
-rect 1261.6 1253 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1253 b4b4b4ff "×"
-line 1149 1284 1477 1284 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e198}"
+text 1182 1077 df8959ff "value"
+text 1149 1111.5 e6e7eaff "Last message"
+text 1234.8 1111.5 dd976dff "\u{e986}"
+rect 1149 1137 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1146 a0a6adff "\u{e198}"
+text 1182 1145 df8959ff "value"
+text 1149 1179.5 e6e7eaff "Time"
+text 1181.8 1179.5 dd976dff "\u{e986}"
+rect 1149 1207 288 20 fill 16191dff stroke 1 333c43ff
+text 1153 1209 e6e7eaff "12:30"
+text 1149 1239.5 e6e7eaff "Tile Color"
+text 1209.2 1239.5 dd976dff "\u{e986}"
+rect 1149 1265 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1274 a0a6adff "\u{e1dd}"
+text 1182 1273 df8959ff "value"
+line 1149 1308 1477 1308 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

@@ -48,20 +48,20 @@ text 1149 221 e6e7eaff "Label"
 text 1461.5 221.5 969aa1ff "\u{e06d}"
 text 1149 251.5 e6e7eaff "Text"
 text 1180 251.5 dd976dff "\u{e986}"
-text 1149 277 e6e7eaff "App State · value"
-rect 1261.6 281 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 281 b4b4b4ff "×"
-rect 1149 307 110.6 24 fill 1e2024ff stroke 1 333c43ff
-text 1157 311 b4b4b4ff "Edit Label Style"
-line 1149 342 1477 342 1 2a2c31ff
-text 1149 361 e6e7eaff "Icon"
-text 1461.5 361.5 969aa1ff "\u{e06d}"
-text 1149 387 e6e7eaff "Tab icon type, size, and color."
-text 1149 408 e6e7eaff "Icon"
-rect 1149 429 24 24 fill 00000000 stroke 0 00000000
-text 1170 433 b4b4b4ff ""
-rect 1152 434 14 14 fill 1e2024ff stroke 1 333c43ff
-line 1149 464 1477 464 1 2a2c31ff
+rect 1149 277 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 286 a0a6adff "\u{e198}"
+text 1182 285 df8959ff "value"
+rect 1149 315 110.6 24 fill 1e2024ff stroke 1 333c43ff
+text 1157 319 b4b4b4ff "Edit Label Style"
+line 1149 350 1477 350 1 2a2c31ff
+text 1149 369 e6e7eaff "Icon"
+text 1461.5 369.5 969aa1ff "\u{e06d}"
+text 1149 395 e6e7eaff "Tab icon type, size, and color."
+text 1149 416 e6e7eaff "Icon"
+rect 1149 437 24 24 fill 00000000 stroke 0 00000000
+text 1170 441 b4b4b4ff ""
+rect 1152 442 14 14 fill 1e2024ff stroke 1 333c43ff
+line 1149 472 1477 472 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 text 1317.4 4123.3 9e9e9eff "Example"
 text 1346.3 4153.6 9e9e9eff "\u{e097}"

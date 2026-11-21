@@ -2435,6 +2435,25 @@ pub struct NavItem {
     pub icon: String,
 }
 
+/// The rest of a page's Nav Bar Item Properties (FlutterFlow's navBarItem): Always Show Nav Bar on Page, the Nav Bar
+/// Icon's size, a Different Active Icon (its icon and size), Custom Nav Bar Text Style. The panel shows and keeps them;
+/// the bar's code reads the project's icon size (`navbar.icon_size`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NavItemStyle {
+    pub always_show: bool,
+    pub icon_size: Option<f32>,
+    pub different_active_icon: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub active_icon: String,
+    pub active_icon_size: Option<f32>,
+    pub custom_text_style: bool,
+}
+
+impl NavItemStyle {
+    pub fn is_default(&self) -> bool { *self == Self::default() }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SafeAreaEdges {
     pub left: bool,
@@ -2460,6 +2479,8 @@ pub struct Page {
     pub background: ColorRef,
     pub app_bar: Option<AppBar>,
     pub nav_item: Option<NavItem>,
+    #[serde(default, skip_serializing_if = "NavItemStyle::is_default")]
+    pub nav_style: NavItemStyle,
     pub fab: Option<String>,
     pub safe_area: bool,
     #[serde(default)]
@@ -2517,6 +2538,7 @@ impl Page {
             background: ColorRef::theme("Primary Background"),
             app_bar: None,
             nav_item: None,
+            nav_style: NavItemStyle::default(),
             fab: None,
             safe_area: true,
             safe_area_edges: None,

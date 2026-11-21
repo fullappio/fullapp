@@ -217,40 +217,40 @@ text 1159 1643 e6e7eaff "400 - Normal"
 text 1454 1644 969aa1ff "\u{e06d}"
 text 1149 1677.5 e6e7eaff "Font Size"
 text 1207.8 1677.5 dd976dff "\u{e986}"
-text 1149 1703 e6e7eaff "App State · value"
-rect 1261.6 1707 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1707 b4b4b4ff "×"
+rect 1149 1703 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1712 a0a6adff "\u{e132}"
+text 1182 1711 df8959ff "value"
 text 1317 1677.5 e6e7eaff "Text Color"
 text 1383.2 1677.5 dd976dff "\u{e986}"
-text 1317 1703 e6e7eaff "App State · value"
-rect 1429.6 1707 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1707 b4b4b4ff "×"
-text 1149 1737.5 e6e7eaff "Line Height"
-text 1220 1737.5 dd976dff "\u{e986}"
-text 1149 1763 e6e7eaff "App State · value"
-rect 1261.6 1767 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1767 b4b4b4ff "×"
-text 1317 1737.5 e6e7eaff "Letter Spacing"
-text 1407.1 1737.5 dd976dff "\u{e986}"
-text 1317 1763 e6e7eaff "App State · value"
-rect 1429.6 1767 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1767 b4b4b4ff "×"
-text 1149 1793 e6e7eaff "Text Align"
-rect 1149 1814 132 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 1817 31.5 26 fill 111215ff stroke 1 22272dff
-text 1160.8 1823 e6e7eaff "\u{e185}"
-text 1192.3 1823 969aa1ff "\u{e182}"
-text 1223.8 1823 969aa1ff "\u{e183}"
-text 1255.3 1823 969aa1ff "\u{e184}"
-text 1149 1856.5 e6e7eaff "Max Lines"
-text 1213 1856.5 dd976dff "\u{e986}"
-text 1149 1882 e6e7eaff "App State · value"
-rect 1261.6 1886 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1886 b4b4b4ff "×"
-line 1149 1917 1477 1917 1 2a2c31ff
-text 1149 1936 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1936.5 969aa1ff "\u{e06f}"
-line 1149 1967 1477 1967 1 2a2c31ff
+rect 1317 1703 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1712 a0a6adff "\u{e1dd}"
+text 1350 1711 df8959ff "value"
+text 1149 1745.5 e6e7eaff "Line Height"
+text 1220 1745.5 dd976dff "\u{e986}"
+rect 1149 1771 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1780 a0a6adff "\u{e132}"
+text 1182 1779 df8959ff "value"
+text 1317 1745.5 e6e7eaff "Letter Spacing"
+text 1407.1 1745.5 dd976dff "\u{e986}"
+rect 1317 1771 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1780 a0a6adff "\u{e132}"
+text 1350 1779 df8959ff "value"
+text 1149 1809 e6e7eaff "Text Align"
+rect 1149 1830 132 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 1833 31.5 26 fill 111215ff stroke 1 22272dff
+text 1160.8 1839 e6e7eaff "\u{e185}"
+text 1192.3 1839 969aa1ff "\u{e182}"
+text 1223.8 1839 969aa1ff "\u{e183}"
+text 1255.3 1839 969aa1ff "\u{e184}"
+text 1149 1872.5 e6e7eaff "Max Lines"
+text 1213 1872.5 dd976dff "\u{e986}"
+rect 1149 1898 164 32 fill 00000000 stroke 1 2e333aff
+text 1159 1907 a0a6adff "\u{e0ef}"
+text 1182 1906 df8959ff "value"
+line 1149 1941 1477 1941 1 2a2c31ff
+text 1149 1960 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1960.5 969aa1ff "\u{e06f}"
+line 1149 1991 1477 1991 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

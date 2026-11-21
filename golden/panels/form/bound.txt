@@ -143,10 +143,10 @@ text 1149 1013 e6e7eaff "Form Validation Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Spacing"
 text 1201.1 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
-line 1149 1104 1477 1104 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e132}"
+text 1182 1077 df8959ff "value"
+line 1149 1112 1477 1112 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

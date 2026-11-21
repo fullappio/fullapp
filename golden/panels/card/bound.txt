@@ -148,35 +148,35 @@ text 1149 1095 e6e7eaff "Card Properties"
 text 1461.5 1095.5 969aa1ff "\u{e06d}"
 text 1149 1125.5 e6e7eaff "Color"
 text 1185.2 1125.5 dd976dff "\u{e986}"
-text 1149 1151 e6e7eaff "App State · value"
-rect 1261.6 1155 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1155 b4b4b4ff "×"
+rect 1149 1151 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1160 a0a6adff "\u{e1dd}"
+text 1182 1159 df8959ff "value"
 text 1317 1125.5 e6e7eaff "Elevation"
 text 1374.8 1125.5 dd976dff "\u{e986}"
-text 1317 1151 e6e7eaff "App State · value"
-rect 1429.6 1155 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1155 b4b4b4ff "×"
-text 1149 1187.5 e6e7eaff "Border Radius"
-rect 1239.5 1181 78 28 fill 1e2024ff stroke 0 00000000
-text 1253 1188.5 969aa1ff "\u{e10c}"
-rect 1279.5 1183 36 24 fill 141518ff stroke 0 00000000
-text 1291 1188.5 e6e7eaff "\u{e10b}"
-rect 1464 1183 13 24 fill 00000000 stroke 0 00000000
-text 1464 1188.5 b4b4b4ff "\u{e148}"
-rect 1443 1183 13 24 fill 00000000 stroke 0 00000000
-text 1443 1188.5 b4b4b4ff "\u{e0f3}"
-rect 1422 1183 13 24 fill 00000000 stroke 0 00000000
-text 1422 1188.5 b4b4b4ff "\u{e09e}"
-rect 1157 1225 202 4 fill 333b44ff stroke 0 00000000
-rect 1157 1225 67.3 4 fill 4b39efff stroke 0 00000000
-circle 1224.3 1227 7 ffffffff
-rect 1375 1215 102 30 fill 16191dff stroke 1 333c43ff
-text 1379 1222 e6e7eaff "8.0"
-text 1454.5 1222.5 dd976dff "\u{e986}"
-line 1149 1256 1477 1256 1 2a2c31ff
-text 1149 1275 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1275.5 969aa1ff "\u{e06f}"
-line 1149 1306 1477 1306 1 2a2c31ff
+rect 1317 1151 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1160 a0a6adff "\u{e132}"
+text 1350 1159 df8959ff "value"
+text 1149 1195.5 e6e7eaff "Border Radius"
+rect 1239.5 1189 78 28 fill 1e2024ff stroke 0 00000000
+text 1253 1196.5 969aa1ff "\u{e10c}"
+rect 1279.5 1191 36 24 fill 141518ff stroke 0 00000000
+text 1291 1196.5 e6e7eaff "\u{e10b}"
+rect 1464 1191 13 24 fill 00000000 stroke 0 00000000
+text 1464 1196.5 b4b4b4ff "\u{e148}"
+rect 1443 1191 13 24 fill 00000000 stroke 0 00000000
+text 1443 1196.5 b4b4b4ff "\u{e0f3}"
+rect 1422 1191 13 24 fill 00000000 stroke 0 00000000
+text 1422 1196.5 b4b4b4ff "\u{e09e}"
+rect 1157 1233 202 4 fill 333b44ff stroke 0 00000000
+rect 1157 1233 67.3 4 fill 4b39efff stroke 0 00000000
+circle 1224.3 1235 7 ffffffff
+rect 1375 1223 102 30 fill 16191dff stroke 1 333c43ff
+text 1379 1230 e6e7eaff "8.0"
+text 1454.5 1230.5 dd976dff "\u{e986}"
+line 1149 1264 1477 1264 1 2a2c31ff
+text 1149 1283 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1283.5 969aa1ff "\u{e06f}"
+line 1149 1314 1477 1314 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

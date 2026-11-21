@@ -32,7 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -69,23 +69,46 @@ static PROPS: [PropSpec; 2] = [
         binding: None, fields: &["custom_args"], get: parameters_value, set: |p, v| set_parameters(p, "parameters", v) },
 ];
 
-/// The Component Properties section: the component, then its parameters but the Child Widget ones.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+/// The Component Properties section (04-…-rightpanel.png): Update Page on Changes, Use Hero Animation, Unique Key
+/// (Optional). Then the Component Parameters section (`SECTIONS`). The component placed isn't chosen here, as in
+/// FlutterFlow (the agent's `component` prop, the palette).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
 
-fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, comps) = (ctx.kind, ctx.id, ctx.components);
-    let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Component", k, id, ctx.bindings, ctx.choices, |ui| {
-        let cur = comps.iter().find(|c| c.0 == p.component()).map(|c| c.1.clone()).unwrap_or("Missing".into());
-        egui::ComboBox::from_id_salt(("cr", id)).selected_text(cur).show_ui(ui, |ui| {
-            for (cid, name) in comps {
-                ui.selectable_value(p.component_mut(), *cid, name);
-            }
-        });
-    });
-    if let Some(component) = comps.iter().find(|(id, _)| *id == p.component()) {
-        ui.label(RichText::new(format!("{} Parameters", component.1)).strong());
+static SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Component Parameters", "parameters arguments values", &PARAMETERS)];
+static PARAMETERS: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+
+/// The instance's settings kept in its fields (`inspector.widget_fields`): Update Page on Changes, Use Hero Animation,
+/// Unique Key (an import's « dynamicComponentKey »).
+pub const UPDATE_PAGE: &str = "update_page_on_changes";
+pub const HERO: &str = "use_hero_animation";
+pub const UNIQUE_KEY: &str = "unique_key";
+
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    for (key, label) in [(UPDATE_PAGE, "Update Page on Changes"), (HERO, "Use Hero Animation")] {
+        let mut on = ctx.fields.get(key).is_some_and(|input| input.value == "true");
+        if crate::right::switch_line(ui, label, false, &mut on).changed() {
+            if on { ctx.fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, "true")); } else { ctx.fields.remove(key); }
+        }
     }
+    ui.label(RichText::new("Unique Key (Optional)").color(crate::app::MUTED).size(12.5));
+    let mut input = ctx.fields.get(UNIQUE_KEY).cloned().unwrap_or_else(|| crate::bindings::Input::literal(VarType::String, ""));
+    let before = input.clone();
+    match input.variable.clone() {
+        Some(binding) => {
+            let chip = crate::bindings::chip(ui, ("unique_key", ctx.id), crate::bindings::type_glyph(VarType::String, false), &crate::bindings::describe(&binding), true);
+            if chip.removed { input.variable = None; }
+        }
+        None => { ui.add(egui::TextEdit::singleline(&mut input.value).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)); }
+    }
+    if input != before {
+        if input.variable.is_none() && input.value.is_empty() { ctx.fields.remove(UNIQUE_KEY); } else { ctx.fields.insert(UNIQUE_KEY.into(), input); }
+    }
+}
+
+/// The Component Parameters section: the component's parameters but the Child Widget ones, in their order.
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let p = &mut *ctx.props;
     if let Some(component) = ctx.component_definitions.iter().find(|component| component.id == p.component()) {
         for variable in component.root.inspector.component_parameters.iter().filter(|v| v.ty != VarType::ChildWidget) {
             // An Action parameter is connected to a trigger whose action flow becomes the callback (as a custom
@@ -97,6 +120,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             // The value an import left (custom_args) is the one exported until the panel gives one: it's shown.
             crate::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices, p.custom_args().get(&variable.name).map(String::as_str));
         }
+    } else {
+        ui.colored_label(crate::app::RED, "Missing component");
     }
 }
 

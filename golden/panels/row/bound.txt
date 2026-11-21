@@ -144,49 +144,49 @@ text 1149 1013 e6e7eaff "Row Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Main Axis Size"
 text 1238.8 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
-text 1149 1115.5 e6e7eaff "Main Axis Alignment"
-text 1273 1115.5 dd976dff "\u{e986}"
-text 1149 1141 e6e7eaff "App State · value"
-rect 1261.6 1145 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1145 b4b4b4ff "×"
-text 1149 1187.5 e6e7eaff "Cross Axis Alignment"
-text 1278 1187.5 dd976dff "\u{e986}"
-text 1149 1213 e6e7eaff "App State · value"
-rect 1261.6 1217 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1217 b4b4b4ff "×"
-text 1149 1255 e6e7eaff "Scrollable"
-rect 1149 1276 328 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 1279 161 26 fill 111215ff stroke 1 22272dff
-text 1225.5 1285 e6e7eaff "\u{e175}"
-text 1386.5 1285 969aa1ff "\u{e1c6}"
-text 1149 1330.5 e6e7eaff "Items Spacing"
-text 1237.1 1330.5 dd976dff "\u{e986}"
-text 1149 1356 e6e7eaff "App State · value"
-rect 1261.6 1360 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1360 b4b4b4ff "×"
-text 1149 1395.5 e6e7eaff "Apply to Start & End"
-rect 1443 1393 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1403 7 ffffffff
-text 1149 1430.5 e6e7eaff "Start Spacing"
-text 1233.1 1430.5 dd976dff "\u{e986}"
-text 1149 1456 e6e7eaff "App State · value"
-rect 1261.6 1460 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1460 b4b4b4ff "×"
-text 1317 1430.5 e6e7eaff "End Spacing"
-text 1395.1 1430.5 dd976dff "\u{e986}"
-text 1317 1456 e6e7eaff "App State · value"
-rect 1429.6 1460 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1460 b4b4b4ff "×"
-text 1149 1495.5 e6e7eaff "Use Intrinsic Height"
-rect 1443 1493 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1503 7 ffffffff
-line 1149 1531 1477 1531 1 2a2c31ff
-text 1149 1550 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1550.5 969aa1ff "\u{e06f}"
-line 1149 1581 1477 1581 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e198}"
+text 1182 1077 df8959ff "value"
+text 1149 1123.5 e6e7eaff "Main Axis Alignment"
+text 1273 1123.5 dd976dff "\u{e986}"
+rect 1149 1149 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1158 a0a6adff "\u{e198}"
+text 1182 1157 df8959ff "value"
+text 1149 1203.5 e6e7eaff "Cross Axis Alignment"
+text 1278 1203.5 dd976dff "\u{e986}"
+rect 1149 1229 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1238 a0a6adff "\u{e198}"
+text 1182 1237 df8959ff "value"
+text 1149 1279 e6e7eaff "Scrollable"
+rect 1149 1300 328 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 1303 161 26 fill 111215ff stroke 1 22272dff
+text 1225.5 1309 e6e7eaff "\u{e175}"
+text 1386.5 1309 969aa1ff "\u{e1c6}"
+text 1149 1354.5 e6e7eaff "Items Spacing"
+text 1237.1 1354.5 dd976dff "\u{e986}"
+rect 1149 1380 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1389 a0a6adff "\u{e132}"
+text 1182 1388 df8959ff "value"
+text 1149 1427.5 e6e7eaff "Apply to Start & End"
+rect 1443 1425 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1435 7 ffffffff
+text 1149 1462.5 e6e7eaff "Start Spacing"
+text 1233.1 1462.5 dd976dff "\u{e986}"
+rect 1149 1488 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1497 a0a6adff "\u{e132}"
+text 1182 1496 df8959ff "value"
+text 1317 1462.5 e6e7eaff "End Spacing"
+text 1395.1 1462.5 dd976dff "\u{e986}"
+rect 1317 1488 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1497 a0a6adff "\u{e132}"
+text 1350 1496 df8959ff "value"
+text 1149 1535.5 e6e7eaff "Use Intrinsic Height"
+rect 1443 1533 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1543 7 ffffffff
+line 1149 1571 1477 1571 1 2a2c31ff
+text 1149 1590 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1590.5 969aa1ff "\u{e06f}"
+line 1149 1621 1477 1621 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

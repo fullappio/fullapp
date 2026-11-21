@@ -220,128 +220,128 @@ rect 1149 1425 160 30 fill 16191dff stroke 1 333c43ff
 text 1153 1432 e6e7eaff ""
 text 1317 1399.5 e6e7eaff "Elevation"
 text 1374.8 1399.5 dd976dff "\u{e986}"
-text 1317 1425 e6e7eaff "App State · value"
-rect 1429.6 1429 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1429 b4b4b4ff "×"
-text 1149 1461 e6e7eaff "Border Style"
-rect 1149 1482 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1490 e6e7eaff "Solid"
-text 1454 1491 969aa1ff "\u{e06d}"
-text 1149 1524.5 e6e7eaff "Border Sides"
-rect 1347 1520 130 28 fill 1e2024ff stroke 0 00000000
-rect 1445 1522 30 24 fill 141518ff stroke 0 00000000
-text 1453 1527 e6e7eaff "\u{e12a}"
-rect 1413 1522 30 24 fill 141518ff stroke 0 00000000
-text 1421 1527 e6e7eaff "\u{e42c}"
-rect 1381 1522 30 24 fill 141518ff stroke 0 00000000
-text 1389 1527 e6e7eaff "\u{e431}"
-rect 1349 1522 30 24 fill 141518ff stroke 0 00000000
-text 1357 1527 e6e7eaff "\u{e435}"
-text 1149 1558.5 e6e7eaff "Min W"
-text 1197.9 1558.5 dd976dff "\u{e986}"
-rect 1257 1554 52 21 fill 1e2024ff stroke 0 00000000
-rect 1259 1556 24 17 fill 2c2e34ff stroke 0 00000000
-text 1264.3 1558 e6e7eaff "PX"
-text 1290.5 1558 969aa1ff "%"
-rect 1149 1584 160 32 fill 00000000 stroke 1 2a2c31ff
+rect 1317 1425 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1434 a0a6adff "\u{e132}"
+text 1350 1433 df8959ff "value"
+text 1149 1463 e6e7eaff "Border Style"
+rect 1149 1484 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1492 e6e7eaff "Solid"
+text 1454 1493 969aa1ff "\u{e06d}"
+text 1149 1526.5 e6e7eaff "Border Sides"
+rect 1347 1522 130 28 fill 1e2024ff stroke 0 00000000
+rect 1445 1524 30 24 fill 141518ff stroke 0 00000000
+text 1453 1529 e6e7eaff "\u{e12a}"
+rect 1413 1524 30 24 fill 141518ff stroke 0 00000000
+text 1421 1529 e6e7eaff "\u{e42c}"
+rect 1381 1524 30 24 fill 141518ff stroke 0 00000000
+text 1389 1529 e6e7eaff "\u{e431}"
+rect 1349 1524 30 24 fill 141518ff stroke 0 00000000
+text 1357 1529 e6e7eaff "\u{e435}"
+text 1149 1560.5 e6e7eaff "Min W"
+text 1197.9 1560.5 dd976dff "\u{e986}"
+rect 1257 1556 52 21 fill 1e2024ff stroke 0 00000000
+rect 1259 1558 24 17 fill 2c2e34ff stroke 0 00000000
+text 1264.3 1560 e6e7eaff "PX"
+text 1290.5 1560 969aa1ff "%"
+rect 1149 1586 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 1592 e6e7eaff ""
-rect 1286 1588 14 24 fill 00000000 stroke 0 00000000
-text 1286 1591 b4b4b4ff "∞"
-text 1317 1558.5 e6e7eaff "Min H"
-text 1363.3 1558.5 dd976dff "\u{e986}"
-rect 1425 1554 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 1556 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 1558 e6e7eaff "PX"
-text 1458.5 1558 969aa1ff "%"
-rect 1317 1584 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 1594 e6e7eaff ""
+rect 1286 1590 14 24 fill 00000000 stroke 0 00000000
+text 1286 1593 b4b4b4ff "∞"
+text 1317 1560.5 e6e7eaff "Min H"
+text 1363.3 1560.5 dd976dff "\u{e986}"
+rect 1425 1556 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 1558 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 1560 e6e7eaff "PX"
+text 1458.5 1560 969aa1ff "%"
+rect 1317 1586 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1330 1592 e6e7eaff ""
-rect 1454 1588 14 24 fill 00000000 stroke 0 00000000
-text 1454 1591 b4b4b4ff "∞"
-text 1149 1626.5 e6e7eaff "Max W"
-text 1200.9 1626.5 dd976dff "\u{e986}"
-rect 1257 1622 52 21 fill 1e2024ff stroke 0 00000000
-rect 1259 1624 24 17 fill 2c2e34ff stroke 0 00000000
-text 1264.3 1626 e6e7eaff "PX"
-text 1290.5 1626 969aa1ff "%"
-rect 1149 1652 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1330 1594 e6e7eaff ""
+rect 1454 1590 14 24 fill 00000000 stroke 0 00000000
+text 1454 1593 b4b4b4ff "∞"
+text 1149 1628.5 e6e7eaff "Max W"
+text 1200.9 1628.5 dd976dff "\u{e986}"
+rect 1257 1624 52 21 fill 1e2024ff stroke 0 00000000
+rect 1259 1626 24 17 fill 2c2e34ff stroke 0 00000000
+text 1264.3 1628 e6e7eaff "PX"
+text 1290.5 1628 969aa1ff "%"
+rect 1149 1654 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 1660 e6e7eaff ""
-rect 1286 1656 14 24 fill 00000000 stroke 0 00000000
-text 1286 1659 b4b4b4ff "∞"
-text 1317 1626.5 e6e7eaff "Max H"
-text 1366.3 1626.5 dd976dff "\u{e986}"
-rect 1425 1622 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 1624 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 1626 e6e7eaff "PX"
-text 1458.5 1626 969aa1ff "%"
-rect 1317 1652 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 1662 e6e7eaff ""
+rect 1286 1658 14 24 fill 00000000 stroke 0 00000000
+text 1286 1661 b4b4b4ff "∞"
+text 1317 1628.5 e6e7eaff "Max H"
+text 1366.3 1628.5 dd976dff "\u{e986}"
+rect 1425 1624 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 1626 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 1628 e6e7eaff "PX"
+text 1458.5 1628 969aa1ff "%"
+rect 1317 1654 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1330 1660 e6e7eaff ""
-rect 1454 1656 14 24 fill 00000000 stroke 0 00000000
-text 1454 1659 b4b4b4ff "∞"
-text 1149 1699.5 e6e7eaff "Clip Content"
-rect 1443 1697 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1707 7 ffffffff
-line 1149 1733 1477 1733 1 2a2c31ff
-text 1149 1746 e6e7eaff "Box Shadow"
-rect 1443 1744 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1754 7 ffffffff
-text 1429 1747 e6e7eaff "\u{e0f3}"
-line 1149 1775 1477 1775 1 2a2c31ff
-text 1149 1788 e6e7eaff "Gradient"
-rect 1443 1786 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1796 7 ffffffff
-text 1429 1789 e6e7eaff "\u{e1dd}"
-text 1149 1818.5 e6e7eaff "Gradient To"
-text 1223 1818.5 dd976dff "\u{e986}"
-text 1149 1844 e6e7eaff "App State · value"
-rect 1261.6 1848 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1848 b4b4b4ff "×"
-line 1149 1877 1477 1877 1 2a2c31ff
-text 1149 1890 b4b4b4ff "Background Image"
-rect 1463 1886 14 24 fill 00000000 stroke 0 00000000
-text 1463 1891 b4b4b4ff "\u{e06f}"
-line 1149 1921 1477 1921 1 2a2c31ff
-text 1149 1938 e6e7eaff "Child"
-text 1461.5 1938.5 969aa1ff "\u{e06d}"
-text 1149 1964 e6e7eaff "Child Alignment"
-text 1149 1985.5 e6e7eaff "X"
-text 1165 1987 e6e7eaff "\u{e986}"
-rect 1149 2007 221 30 fill 16191dff stroke 1 333c43ff
-text 1153 2014 e6e7eaff ""
-text 1149 2046.5 e6e7eaff "Y"
-text 1165.3 2048 e6e7eaff "\u{e986}"
-rect 1149 2068 221 30 fill 16191dff stroke 1 333c43ff
-text 1153 2075 e6e7eaff ""
-text 1460.5 1986.5 969aa1ff "\u{e148}"
-rect 1378 2007 95 95 fill 1e2024ff stroke 0 00000000
-circle 1396.5 2025.5 2 969aa1ff
-circle 1425.5 2025.5 2 969aa1ff
-circle 1454.5 2025.5 2 969aa1ff
-circle 1396.5 2054.5 2 969aa1ff
-circle 1425.5 2054.5 2 969aa1ff
-circle 1454.5 2054.5 2 969aa1ff
-circle 1396.5 2083.5 2 969aa1ff
-circle 1425.5 2083.5 2 969aa1ff
-circle 1454.5 2083.5 2 969aa1ff
-line 1149 2116 1477 2116 1 2a2c31ff
-text 1149 2129 e6e7eaff "Implicit Animated"
-rect 1443 2127 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2137 7 ffffffff
-line 1149 2158 1477 2158 1 2a2c31ff
-text 1149 2171.5 e6e7eaff "Safe Area"
-rect 1443 2169 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2179 7 ffffffff
-rect 1363 2167 66 28 fill 1e2024ff stroke 0 00000000
-rect 1397 2169 30 24 fill 141518ff stroke 0 00000000
-text 1405.5 2174.5 e6e7eaff "\u{e167}"
-text 1373.5 2174.5 969aa1ff "\u{e257}"
-line 1149 2206 1477 2206 1 2a2c31ff
-text 1149 2225 e6e7eaff "Additional Flutter Properties"
-text 1461.5 2225.5 969aa1ff "\u{e06f}"
-line 1149 2256 1477 2256 1 2a2c31ff
+text 1330 1662 e6e7eaff ""
+rect 1454 1658 14 24 fill 00000000 stroke 0 00000000
+text 1454 1661 b4b4b4ff "∞"
+text 1149 1701.5 e6e7eaff "Clip Content"
+rect 1443 1699 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1709 7 ffffffff
+line 1149 1735 1477 1735 1 2a2c31ff
+text 1149 1748 e6e7eaff "Box Shadow"
+rect 1443 1746 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1756 7 ffffffff
+text 1429 1749 e6e7eaff "\u{e0f3}"
+line 1149 1777 1477 1777 1 2a2c31ff
+text 1149 1790 e6e7eaff "Gradient"
+rect 1443 1788 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1798 7 ffffffff
+text 1429 1791 e6e7eaff "\u{e1dd}"
+text 1149 1820.5 e6e7eaff "Gradient To"
+text 1223 1820.5 dd976dff "\u{e986}"
+rect 1149 1846 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1855 a0a6adff "\u{e1dd}"
+text 1182 1854 df8959ff "value"
+line 1149 1887 1477 1887 1 2a2c31ff
+text 1149 1900 b4b4b4ff "Background Image"
+rect 1463 1896 14 24 fill 00000000 stroke 0 00000000
+text 1463 1901 b4b4b4ff "\u{e06f}"
+line 1149 1931 1477 1931 1 2a2c31ff
+text 1149 1948 e6e7eaff "Child"
+text 1461.5 1948.5 969aa1ff "\u{e06d}"
+text 1149 1974 e6e7eaff "Child Alignment"
+text 1149 1995.5 e6e7eaff "X"
+text 1165 1997 e6e7eaff "\u{e986}"
+rect 1149 2017 221 30 fill 16191dff stroke 1 333c43ff
+text 1153 2024 e6e7eaff ""
+text 1149 2056.5 e6e7eaff "Y"
+text 1165.3 2058 e6e7eaff "\u{e986}"
+rect 1149 2078 221 30 fill 16191dff stroke 1 333c43ff
+text 1153 2085 e6e7eaff ""
+text 1460.5 1996.5 969aa1ff "\u{e148}"
+rect 1378 2017 95 95 fill 1e2024ff stroke 0 00000000
+circle 1396.5 2035.5 2 969aa1ff
+circle 1425.5 2035.5 2 969aa1ff
+circle 1454.5 2035.5 2 969aa1ff
+circle 1396.5 2064.5 2 969aa1ff
+circle 1425.5 2064.5 2 969aa1ff
+circle 1454.5 2064.5 2 969aa1ff
+circle 1396.5 2093.5 2 969aa1ff
+circle 1425.5 2093.5 2 969aa1ff
+circle 1454.5 2093.5 2 969aa1ff
+line 1149 2126 1477 2126 1 2a2c31ff
+text 1149 2139 e6e7eaff "Implicit Animated"
+rect 1443 2137 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2147 7 ffffffff
+line 1149 2168 1477 2168 1 2a2c31ff
+text 1149 2181.5 e6e7eaff "Safe Area"
+rect 1443 2179 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2189 7 ffffffff
+rect 1363 2177 66 28 fill 1e2024ff stroke 0 00000000
+rect 1397 2179 30 24 fill 141518ff stroke 0 00000000
+text 1405.5 2184.5 e6e7eaff "\u{e167}"
+text 1373.5 2184.5 969aa1ff "\u{e257}"
+line 1149 2216 1477 2216 1 2a2c31ff
+text 1149 2235 e6e7eaff "Additional Flutter Properties"
+text 1461.5 2235.5 969aa1ff "\u{e06f}"
+line 1149 2266 1477 2266 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

@@ -175,41 +175,41 @@ text 1159 1211 e6e7eaff "Network"
 text 1454 1212 969aa1ff "\u{e06d}"
 text 1149 1245.5 e6e7eaff "Path"
 text 1179.9 1245.5 dd976dff "\u{e986}"
-text 1149 1271 e6e7eaff "App State · value"
-rect 1261.6 1275 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1275 b4b4b4ff "×"
-text 1149 1305.5 e6e7eaff "Auto Play"
-text 1209.5 1305.5 dd976dff "\u{e986}"
-text 1149 1331 e6e7eaff "App State · value"
-rect 1261.6 1335 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1335 b4b4b4ff "×"
-text 1149 1365.5 e6e7eaff "Loop Video"
-text 1220 1365.5 dd976dff "\u{e986}"
-text 1149 1391 e6e7eaff "App State · value"
-rect 1261.6 1395 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1395 b4b4b4ff "×"
-text 1149 1425.5 e6e7eaff "Show Controls"
-text 1240 1425.5 dd976dff "\u{e986}"
-text 1149 1451 e6e7eaff "App State · value"
-rect 1261.6 1455 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1455 b4b4b4ff "×"
-text 1149 1485.5 e6e7eaff "Allow Full Screen"
-text 1253.8 1485.5 dd976dff "\u{e986}"
-text 1149 1511 e6e7eaff "App State · value"
-rect 1261.6 1515 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1515 b4b4b4ff "×"
-text 1149 1545.5 e6e7eaff "Include Playback Speed Menu"
-text 1330.8 1545.5 dd976dff "\u{e986}"
-text 1149 1571 e6e7eaff "App State · value"
-rect 1261.6 1575 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1575 b4b4b4ff "×"
-text 1149 1610.5 e6e7eaff "Load on Page Load"
-rect 1443 1608 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1618 7 ffffffff
-text 1149 1650.5 e6e7eaff "Pause on Forward Navigation"
-rect 1443 1648 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1658 7 ffffffff
-line 1149 1686 1477 1686 1 2a2c31ff
+rect 1149 1271 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1280 a0a6adff "\u{e198}"
+text 1182 1279 df8959ff "value"
+text 1149 1313.5 e6e7eaff "Auto Play"
+text 1209.5 1313.5 dd976dff "\u{e986}"
+rect 1149 1339 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1348 a0a6adff "\u{e18b}"
+text 1182 1347 df8959ff "value"
+text 1149 1381.5 e6e7eaff "Loop Video"
+text 1220 1381.5 dd976dff "\u{e986}"
+rect 1149 1407 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1416 a0a6adff "\u{e18b}"
+text 1182 1415 df8959ff "value"
+text 1149 1449.5 e6e7eaff "Show Controls"
+text 1240 1449.5 dd976dff "\u{e986}"
+rect 1149 1475 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1484 a0a6adff "\u{e18b}"
+text 1182 1483 df8959ff "value"
+text 1149 1517.5 e6e7eaff "Allow Full Screen"
+text 1253.8 1517.5 dd976dff "\u{e986}"
+rect 1149 1543 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1552 a0a6adff "\u{e18b}"
+text 1182 1551 df8959ff "value"
+text 1149 1585.5 e6e7eaff "Include Playback Speed Menu"
+text 1330.8 1585.5 dd976dff "\u{e986}"
+rect 1149 1611 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1620 a0a6adff "\u{e18b}"
+text 1182 1619 df8959ff "value"
+text 1149 1658.5 e6e7eaff "Load on Page Load"
+rect 1443 1656 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1666 7 ffffffff
+text 1149 1698.5 e6e7eaff "Pause on Forward Navigation"
+rect 1443 1696 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1706 7 ffffffff
+line 1149 1734 1477 1734 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

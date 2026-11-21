@@ -21,13 +21,26 @@ pub enum Shown {
 }
 
 pub fn shown(cx: &BuildCx, n: &Node) -> Shown {
+    shown_bound(cx, n, n.props.bindings.contains_key("visible"))
+}
+
+/// `shown` for a node whose bindings were resolved (`BuildCx::resolved` drops them): `bound` says whether its visibility
+/// came from a variable.
+fn shown_bound(cx: &BuildCx, n: &Node, bound: bool) -> Shown {
     let p = &n.props;
     if !p.responsive_visibility.allows(cx.project.theme.breakpoints, cx.media.size.w as f32) {
         return Shown::No;
     }
     let preview = cx.preview();
-    if !preview && !p.visible_if.is_empty() && !p.show_in_builder {
+    // A condition (a variable, or bound to « visible »: an import's) left out of the builder (Show in UI Builder off).
+    let conditional = !p.visible_if.is_empty() || bound;
+    if !preview && conditional && !p.show_in_builder {
         return Shown::No;
+    }
+    // A condition shown in the UI Builder: the builder shows the widget whatever the condition gives (FlutterFlow's
+    // builder, VocoStar UserLibrary's media list under « userHasMedia == true »); the preview and the app follow it.
+    if !preview && bound && p.show_in_builder {
+        return Shown::Yes;
     }
     if !p.visible {
         return if preview { Shown::No } else { Shown::Dimmed };
@@ -47,9 +60,10 @@ pub fn shown(cx: &BuildCx, n: &Node) -> Shown {
 pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
     // The generated list's copies and the data-driven children are the parent's business (`BuildCx::children`);
     // a node itself starts from its bound values.
+    let bound = n.props.bindings.contains_key("visible");
     let resolved = cx.resolved(n);
     let n = &resolved;
-    let shown = shown(cx, n);
+    let shown = shown_bound(cx, n, bound);
     if shown == Shown::No && (in_list || cx.mode == Mode::Exact) {
         if in_list {
             return None;

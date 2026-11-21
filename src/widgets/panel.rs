@@ -66,6 +66,8 @@ pub struct PanelCtx<'a> {
     /// The action flow the panel asks to edit (a Custom Widget's callback), which the caller opens once the panel is
     /// drawn.
     pub open_flow: Option<crate::model::Trigger>,
+    /// The widget's action flows (a Custom Widget's callbacks: « 1 action configured »).
+    pub flows: &'a [crate::model::ActionFlow],
 }
 
 pub enum Row {

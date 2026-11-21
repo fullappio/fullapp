@@ -144,51 +144,51 @@ text 1149 1013 e6e7eaff "Flex Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Is Horizontal"
 text 1234 1043.5 dd976dff "\u{e986}"
-text 1261 1043 e6e7eaff "App State · value"
-rect 1373.5 1043 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1381.5 1043 b4b4b4ff "×"
-text 1149 1073.5 e6e7eaff "Main Axis Size"
-text 1238.8 1073.5 dd976dff "\u{e986}"
-text 1149 1099 e6e7eaff "App State · value"
-rect 1261.6 1103 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1103 b4b4b4ff "×"
-text 1149 1145.5 e6e7eaff "Main Axis Alignment"
-text 1273 1145.5 dd976dff "\u{e986}"
-text 1149 1171 e6e7eaff "App State · value"
-rect 1261.6 1175 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1175 b4b4b4ff "×"
-text 1149 1217.5 e6e7eaff "Cross Axis Alignment"
-text 1278 1217.5 dd976dff "\u{e986}"
-text 1149 1243 e6e7eaff "App State · value"
-rect 1261.6 1247 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1247 b4b4b4ff "×"
-text 1149 1285 e6e7eaff "Scrollable"
-rect 1149 1306 328 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 1309 161 26 fill 111215ff stroke 1 22272dff
-text 1225.5 1315 e6e7eaff "\u{e175}"
-text 1386.5 1315 969aa1ff "\u{e1c7}"
-text 1149 1360.5 e6e7eaff "Items Spacing"
-text 1237.1 1360.5 dd976dff "\u{e986}"
-text 1149 1386 e6e7eaff "App State · value"
-rect 1261.6 1390 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1390 b4b4b4ff "×"
-text 1149 1425.5 e6e7eaff "Apply to Start & End"
-rect 1443 1423 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1433 7 ffffffff
-text 1149 1460.5 e6e7eaff "Start Spacing"
-text 1233.1 1460.5 dd976dff "\u{e986}"
-text 1149 1486 e6e7eaff "App State · value"
-rect 1261.6 1490 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1490 b4b4b4ff "×"
-text 1317 1460.5 e6e7eaff "End Spacing"
-text 1395.1 1460.5 dd976dff "\u{e986}"
-text 1317 1486 e6e7eaff "App State · value"
-rect 1429.6 1490 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1490 b4b4b4ff "×"
-line 1149 1521 1477 1521 1 2a2c31ff
-text 1149 1540 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1540.5 969aa1ff "\u{e06f}"
-line 1149 1571 1477 1571 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e18b}"
+text 1182 1077 df8959ff "value"
+text 1149 1111.5 e6e7eaff "Main Axis Size"
+text 1238.8 1111.5 dd976dff "\u{e986}"
+rect 1149 1137 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1146 a0a6adff "\u{e198}"
+text 1182 1145 df8959ff "value"
+text 1149 1191.5 e6e7eaff "Main Axis Alignment"
+text 1273 1191.5 dd976dff "\u{e986}"
+rect 1149 1217 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1226 a0a6adff "\u{e198}"
+text 1182 1225 df8959ff "value"
+text 1149 1271.5 e6e7eaff "Cross Axis Alignment"
+text 1278 1271.5 dd976dff "\u{e986}"
+rect 1149 1297 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1306 a0a6adff "\u{e198}"
+text 1182 1305 df8959ff "value"
+text 1149 1347 e6e7eaff "Scrollable"
+rect 1149 1368 328 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 1371 161 26 fill 111215ff stroke 1 22272dff
+text 1225.5 1377 e6e7eaff "\u{e175}"
+text 1386.5 1377 969aa1ff "\u{e1c7}"
+text 1149 1422.5 e6e7eaff "Items Spacing"
+text 1237.1 1422.5 dd976dff "\u{e986}"
+rect 1149 1448 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1457 a0a6adff "\u{e132}"
+text 1182 1456 df8959ff "value"
+text 1149 1495.5 e6e7eaff "Apply to Start & End"
+rect 1443 1493 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1503 7 ffffffff
+text 1149 1530.5 e6e7eaff "Start Spacing"
+text 1233.1 1530.5 dd976dff "\u{e986}"
+rect 1149 1556 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1565 a0a6adff "\u{e132}"
+text 1182 1564 df8959ff "value"
+text 1317 1530.5 e6e7eaff "End Spacing"
+text 1395.1 1530.5 dd976dff "\u{e986}"
+rect 1317 1556 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1565 a0a6adff "\u{e132}"
+text 1350 1564 df8959ff "value"
+line 1149 1599 1477 1599 1 2a2c31ff
+text 1149 1618 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1618.5 969aa1ff "\u{e06f}"
+line 1149 1649 1477 1649 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

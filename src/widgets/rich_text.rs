@@ -313,7 +313,7 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
     let mut ctx = PanelCtx { kind: Kind::RichTextSpan, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
         testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false, vars: &[],
-        custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+        custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &[] };
     super::panel::draw(ui, SPAN.panel, &mut ctx);
     super::panel::draw_sections(ui, &q, SPAN.sections, &mut ctx);
     if n.props.bindings != bindings {

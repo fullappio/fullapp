@@ -143,17 +143,17 @@ text 1149 1013 e6e7eaff "Mouse Region Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Opaque"
 text 1199.8 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
-text 1149 1103.5 e6e7eaff "Mouse Cursor"
-rect 1149 1129 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1137 e6e7eaff "Automatic"
-text 1454 1138 969aa1ff "\u{e06d}"
-line 1149 1172 1477 1172 1 2a2c31ff
-text 1149 1191 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1191.5 969aa1ff "\u{e06f}"
-line 1149 1222 1477 1222 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e18b}"
+text 1182 1077 df8959ff "value"
+text 1149 1111.5 e6e7eaff "Mouse Cursor"
+rect 1149 1137 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1145 e6e7eaff "Automatic"
+text 1454 1146 969aa1ff "\u{e06d}"
+line 1149 1180 1477 1180 1 2a2c31ff
+text 1149 1199 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1199.5 969aa1ff "\u{e06f}"
+line 1149 1230 1477 1230 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
