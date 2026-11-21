@@ -931,6 +931,22 @@ mod export_tests {
     }
 
     #[test]
+    fn persisted_text_scale_is_read_at_launch_and_saved() {
+        let mut p = crate::model::project_from_template("Blank", "t");
+        let call = ActionCall { kind: "update_text_scaling".into(), params: [("factor".to_string(), "1.2".to_string())].into_iter().collect(), ..Default::default() };
+        p.pages[0].root.children.push(Node::new(Kind::Button).on_tap(Action::Do(call)));
+        let main = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path == "lib/main.dart").unwrap().text;
+        let utils = |p: &Project| crate::codegen::all_files(p).into_iter().find(|f| f.path.ends_with("action_utils.dart")).unwrap().text;
+        assert!(!main(&p).contains("initializeTextScaleFactor"));
+        p.settings.insert("display.persist_text_scale".into(), "true".into());
+        assert!(main(&p).contains("  await initializeTextScaleFactor();\n"), "{}", main(&p));
+        let u = utils(&p);
+        assert!(u.contains("prefs.getDouble(_textScaleFactorKey)") && u.contains("prefs.setDouble(_textScaleFactorKey, factor)"), "{u}");
+        p.settings.insert("display.min_text_scale".into(), "0.8".into());
+        assert!(main(&p).contains("TextScaler.linear(factor)).clamp(minScaleFactor: 0.8)"), "{}", main(&p));
+    }
+
+    #[test]
     fn instant_default_and_clamps() {
         let mut p = crate::model::project_from_template("Blank", "t");
         p.settings.insert("routing.override_transition".into(), "true".into());
@@ -963,4 +979,43 @@ mod export_tests {
 fn write_app_details_sample() {
     let out = std::env::var("FULLAPP_SAMPLE_OUT").expect("FULLAPP_SAMPLE_OUT");
     std::fs::write(out, crate::model::project_to_json(&export_tests::sample())).unwrap();
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use crate::settings_parity::{parse_state, render};
+
+    fn texts(state: serde_json::Value) -> String {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/app-details");
+        let state = parse_state(&state).unwrap();
+        let file = render(&state, &dir).unwrap();
+        std::fs::read_to_string(file.with_extension("txt")).unwrap()
+    }
+
+    #[test]
+    fn every_app_details_setting_survives_saving() {
+        let p = super::export_tests::sample();
+        let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
+        for k in ["app.description", "app.platform_names", "app.android_package", "app.android_name", "app.ios_bundle", "app.ios_name", "routing.override_transition",
+            "routing.transition", "routing.transition_ms", "routing.observers", "routing.subroutes_root", "routing.disable_deeplinking", "routing.scheme", "routing.host",
+            "display.min_text_scale", "display.max_text_scale_factor", "app.text_selection"] {
+            assert_eq!(back.settings.get(k), p.settings.get(k), "{k}");
+        }
+    }
+
+    #[test]
+    fn an_invalid_package_name_is_dropped_when_left() {
+        let typed = texts(serde_json::json!({"capture": "package-typed", "steps": [{"click": "y>280,y<320:com.mycompany.mytesta", "dx": 150}, {"key": "End"}, {"key": "Backspace", "times": 21}, {"type": "abc"}]}));
+        assert!(typed.lines().any(|l| l.ends_with("\tabc")), "{typed}");
+        let left = texts(serde_json::json!({"capture": "package-left", "steps": [{"click": "y>280,y<320:com.mycompany.mytesta", "dx": 150}, {"key": "End"}, {"key": "Backspace", "times": 21}, {"type": "abc"}, {"blur": true}]}));
+        assert!(left.lines().any(|l| l.ends_with("\tcom.mycompany.mytesta")) && !left.lines().any(|l| l.ends_with("\tabc")), "{left}");
+    }
+
+    #[test]
+    fn the_url_scheme_says_what_it_takes() {
+        let t = texts(serde_json::json!({"capture": "scheme", "steps": [{"scroll": -2000}, {"click": "x<640,y>400:mytesta", "dx": 120}, {"key": "End"}, {"key": "Backspace", "times": 7}, {"type": "My Scheme!"}]}));
+        assert!(t.contains(super::SCHEME_ERROR), "{t}");
+        let t = texts(serde_json::json!({"capture": "observers", "settings": {"routing.observers": "true"}, "steps": [{"scroll": -400}]}));
+        assert!(t.contains("\tCustom Navigator Observers") && t.contains("\tRescan"), "{t}");
+    }
 }
