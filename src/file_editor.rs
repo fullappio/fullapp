@@ -654,7 +654,8 @@ fn toggle_lock(project: &Project, path: &str, settings: &mut FileSettings) {
 pub fn template(project: &Project, path: &str) -> String {
     // Platform templates are complete source files; local-run's existing
     // permission and SDK patchers apply the project's settings afterwards.
-    let package=crate::model::bundle_id(project);
+    // Android's own package name when App Details gives one (« Use different names per platform »).
+    let package=crate::app_details::android_package(project);
     match path {
         MAIN => crate::codegen::main_file(project).text,
         "android/app/src/main/AndroidManifest.xml" => format!(r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -666,12 +667,12 @@ pub fn template(project: &Project, path: &str) -> String {
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+{deep_link}        </activity>
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
     <queries><intent><action android:name="android.intent.action.PROCESS_TEXT" /><data android:mimeType="text/plain" /></intent></queries>
 </manifest>
-"#),
+"#, deep_link = crate::app_details::android_deep_link(project)),
         "android/app/proguard-rules.pro" => "# Custom ProGuard rules\n-keep class io.flutter.** { *; }\n-keep class io.flutter.plugins.** { *; }\n".into(),
         "android/app/build.gradle" => format!(r#"plugins {{
     id 'com.android.application'
@@ -724,9 +725,9 @@ flutter {{ source '../..' }}
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UIApplicationSupportsIndirectInputEvents</key><true/>
-</dict>
+{}</dict>
 </plist>
-"#,xml(&crate::settings::get(project,"app.display_name",&project.name)),xml(&project.package_name)),
+"#,xml(&crate::app_details::ios_display_name(project)),xml(&project.package_name),crate::app_details::ios_deep_link(project)),
         "ios/Runner/Runner.entitlements" => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n".into(),
         "ios/Runner/AppDelegate.swift" => "import Flutter\nimport UIKit\n\n@main\n@objc class AppDelegate: FlutterAppDelegate {\n  override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {\n    GeneratedPluginRegistrant.register(with: self)\n    return super.application(application, didFinishLaunchingWithOptions: launchOptions)\n  }\n}\n".into(),
         "ios/Podfile" => format!(r#"platform :ios, '{}'
@@ -864,7 +865,7 @@ pub fn export_files(project: &Project) -> Vec<CodeFile> {
     // The manifest's label names this resource, as FlutterFlow's (res/values/strings.xml, escapeForAndroidStringResource):
     // the name written in the manifest's attribute broke the build with `${…}` (the merger's placeholders).
     files.push(CodeFile { path: ANDROID_STRINGS.into(), text: format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{}</string>\n</resources>\n",
-        crate::platform_scaffold::android_string(&crate::settings::get(project,"app.display_name",&project.name))) });
+        crate::platform_scaffold::android_string(&crate::app_details::android_label(project))) });
     files
 }
 

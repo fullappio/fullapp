@@ -136,6 +136,78 @@ pub fn navigator_observers(p: &crate::model::Project) -> Vec<(String, String)> {
     }
     out
 }
+/// The name the app shows: Display Name, else the project's name (« If empty, the project name will be used. »).
+pub fn display_name(p: &crate::model::Project) -> String {
+    let d = get(p, "app.display_name", "");
+    if d.trim().is_empty() { p.name.clone() } else { d }
+}
+fn per_platform(p: &crate::model::Project, key: &str) -> Option<String> {
+    (get(p, "app.platform_names", "false") == "true").then(|| get(p, key, "")).filter(|v| !v.trim().is_empty())
+}
+/// Android's application id and label (« Use different names per platform », else the names above).
+pub fn android_package(p: &crate::model::Project) -> String {
+    per_platform(p, "app.android_package").filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
+}
+pub fn android_label(p: &crate::model::Project) -> String { per_platform(p, "app.android_name").unwrap_or_else(|| display_name(p)) }
+/// iOS's bundle id and display name.
+pub fn ios_bundle(p: &crate::model::Project) -> String {
+    per_platform(p, "app.ios_bundle").filter(|v| package_valid(v)).unwrap_or_else(|| crate::model::bundle_id(p))
+}
+pub fn ios_display_name(p: &crate::model::Project) -> String { per_platform(p, "app.ios_name").unwrap_or_else(|| display_name(p)) }
+/// Flutter routes deep links itself unless « Disable Flutter's Built-In Deep Link Handling » is on.
+pub fn flutter_deep_linking(p: &crate::model::Project) -> bool { get(p, "routing.disable_deeplinking", "false") != "true" }
+
+/// App Details' default transition as the `TransitionInfo` the routes take (None: the platform's own, when the
+/// override is off or its type is Default).
+pub fn default_transition_dart(p: &crate::model::Project) -> Option<String> {
+    if get(p, "routing.override_transition", "false") != "true" { return None; }
+    let ms: u32 = get(p, "routing.transition_ms", "300").trim().parse().unwrap_or(300);
+    let kind = match transition(p) {
+        "Instant" => return Some("const TransitionInfo(hasTransition: true, duration: Duration.zero)".into()),
+        "Fade" => "fade", "Slide Up" => "bottomToTop", "Slide Down" => "topToBottom", "Slide Left" => "rightToLeft",
+        "Slide Right" => "leftToRight", "Scale" => "scale",
+        _ => return None,
+    };
+    Some(format!("const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.{kind}, duration: Duration(milliseconds: {ms}))"))
+}
+
+/// `.clamp(minScaleFactor: …, maxScaleFactor: …)` for App Details' Min and Max Text Scaling Factor (None without
+/// either). A maximum under the minimum is raised to it, as Flutter asks.
+pub fn text_scale_clamp(p: &crate::model::Project) -> Option<String> {
+    let read = |k| get(p, k, "").trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0);
+    let (min, max) = (read("display.min_text_scale"), read("display.max_text_scale_factor"));
+    if min.is_none() && max.is_none() { return None; }
+    let lo = min.unwrap_or(0.0);
+    let hi = max.map(|m| m.max(lo));
+    let f = |v: f64| if v.fract() == 0.0 { format!("{v:.1}") } else { format!("{v}") };
+    Some(format!(".clamp(minScaleFactor: {}{})", f(lo), hi.map(|h| format!(", maxScaleFactor: {}", f(h))).unwrap_or_default()))
+}
+
+/// Run « dart fix --apply » in the downloaded code (`flutter pub get` first, so that the packages resolve).
+pub fn dart_fix(sdk: Option<&std::path::Path>, dir: &std::path::Path) -> Result<(), String> {
+    let sdk = sdk.ok_or("no Flutter SDK found")?;
+    for (tool, args) in [("flutter", &["pub", "get"][..]), ("dart", &["fix", "--apply"][..])] {
+        let out = std::process::Command::new(sdk.join("bin").join(tool)).args(args).current_dir(dir).output().map_err(|e| e.to_string())?;
+        if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("failed").to_string()); }
+    }
+    Ok(())
+}
+
+fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
+
+/// The deep linking part of the main activity in AndroidManifest.xml, as the original writes it
+/// (pp+0xb238…0xb230): Flutter's handling flag and the `<scheme>://<host>` intent filter.
+pub fn android_deep_link(p: &crate::model::Project) -> String {
+    format!("            <!-- Deep linking -->\n            <meta-data android:name=\"flutter_deeplinking_enabled\" android:value=\"{}\" />\n            <intent-filter android:autoVerify=\"true\">\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"{}\" android:host=\"{}\" />\n            </intent-filter>\n",
+        flutter_deep_linking(p), xml(&url_scheme(p)), xml(&url_host(p)))
+}
+
+/// The deep linking keys of Info.plist (pp+0x7718…0x7740): the URL type of `<scheme>://<host>` and Flutter's flag.
+pub fn ios_deep_link(p: &crate::model::Project) -> String {
+    format!("    <key>CFBundleURLTypes</key>\n    <array>\n        <dict>\n        <key>CFBundleTypeRole</key>\n        <string>Editor</string>\n        <key>CFBundleURLName</key>\n        <string>{}</string>\n        <key>CFBundleURLSchemes</key>\n        <array>\n        <string>{}</string>\n        </array>\n        </dict>\n    </array>\n    <key>FlutterDeepLinkingEnabled</key>\n    <{}/>\n",
+        xml(&url_host(p)), xml(&url_scheme(p)), flutter_deep_linking(p))
+}
+
 fn on(p: &crate::model::Project, key: &str, default: bool) -> bool { get(p, key, if default { "true" } else { "false" }) == "true" }
 fn set(p: &mut crate::model::Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
 
@@ -230,11 +302,13 @@ fn edit(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, allow: fn(char
     }
     let focused = resp.has_focus();
     let enter = focused && ui.input(|i| i.key_pressed(Key::Enter));
-    let left = resp.lost_focus();
-    if left {
-        ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
-    } else if focused || text != saved {
+    // Left: the focus went elsewhere (or was dropped) while a draft was being typed.
+    let had_draft = ui.ctx().data(|d| d.get_temp::<String>(draft_id).is_some());
+    let left = resp.lost_focus() || (!focused && had_draft);
+    if focused {
         ui.ctx().data_mut(|d| d.insert_temp(draft_id, text.clone()));
+    } else {
+        ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
     }
     Edit { text, changed, left, enter, focused }
 }
@@ -420,8 +494,9 @@ fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
         if let Some(v) = switch_row(ui, x, Id::new("app.component_preview"), "Show Component Preview in Palette", on(p, "app.component_preview", true), Some(TIP_COMPONENT_PREVIEW)) {
             set(p, "app.component_preview", v.to_string());
         }
+        space(ui, 2.0);
     });
-    space(ui, 19.5);
+    space(ui, 17.5);
 }
 
 /// Project Name (checked as it is typed, kept while valid, the last valid name back when left) and Project
@@ -479,7 +554,8 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     let shown = ui.ctx().data(|d| d.get_temp::<String>(pid.with("draft"))).unwrap_or_else(|| package.clone());
     let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), pid, &package, "", package_char,
         if package_valid(&shown) { Border::Normal } else { Border::Error });
-    if e.changed && package_valid(&e.text) { set(&mut app.project, "app.package_id", e.text.clone()); }
+    // Kept when left (or Enter) valid; an invalid one is dropped when left, the previous one back.
+    if (e.left || e.enter) && package_valid(&e.text) && e.text != package { set(&mut app.project, "app.package_id", e.text.clone()); }
     let display = get(&app.project, "app.display_name", "");
     let d = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new("app.display_name"), &display, "", any, Border::Normal);
     if d.changed { set(&mut app.project, "app.display_name", d.text); }
@@ -509,7 +585,7 @@ fn app_names(app: &mut FlowApp, ui: &mut Ui, x: f32) {
         let shown = ui.ctx().data(|d| d.get_temp::<String>(id.with("draft"))).unwrap_or_else(|| saved.clone());
         let e = edit(ui, Rect::from_min_size(pos2(x, r.top()), vec2(COLUMN, FIELD)), id, &saved, &fallback_package, package_char,
             if shown.is_empty() || package_valid(&shown) { Border::Normal } else { Border::Error });
-        if e.changed && (e.text.is_empty() || package_valid(&e.text)) { set(&mut app.project, first_key, e.text); }
+        if (e.left || e.enter) && (e.text.is_empty() || package_valid(&e.text)) { set(&mut app.project, first_key, e.text); }
         let saved = get(&app.project, second_key, "");
         let e = edit(ui, Rect::from_min_size(pos2(x + COLUMN + GAP, r.top()), vec2(COLUMN, FIELD)), Id::new(second_key), &saved, &fallback_name, any, Border::Normal);
         if e.changed { set(&mut app.project, second_key, e.text); }
@@ -640,7 +716,7 @@ fn route_observers(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     text(ui, pos2(x + 15.0, r.center().y), Align2::LEFT_CENTER, "NavigatorObserver myObserver() \u{21D2} MyNavigatorObserver();", body(BODY), MUTED);
     space(ui, 21.0);
     para(ui, "Return your own observer, or one from a package you have added as a dependency. Save the file, then use Rescan above to pick it up.");
-    space(ui, -2.5);
+    space(ui, -4.5);
 }
 
 /// « scheme :// host », each checked as typed (its message under it), the last valid value back when left.
@@ -665,9 +741,9 @@ fn url_row(p: &mut crate::model::Project, ui: &mut Ui, x: f32) {
     let hr = place(x + 259.0, h_error);
     text(ui, pos2(x + 244.5, r.center().y), Align2::CENTER_CENTER, "://", body(BODY), MUTED);
     let e = edit(ui, sr, sid, &scheme, "", any, s_border);
-    if e.changed && scheme_valid(&e.text) { set(p, "routing.scheme", e.text); }
+    if (e.left || e.enter) && scheme_valid(&e.text) && e.text != scheme { set(p, "routing.scheme", e.text); }
     let e = edit(ui, hr, hid, &host, "", any, h_border);
-    if e.changed && host_valid(&e.text) { set(p, "routing.host", e.text); }
+    if (e.left || e.enter) && host_valid(&e.text) && e.text != host { set(p, "routing.host", e.text); }
     for (error, rect, message) in [(s_error, sr, SCHEME_ERROR), (h_error, hr, HOST_ERROR)] {
         if !error { continue; }
         // The message is cut to the field's width, as the original's « Can only contain letters, numbers, ... ».
@@ -774,4 +850,117 @@ mod tests {
             assert_eq!(transition(&p), new);
         }
     }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use crate::model::*;
+
+    /// A blank « mytesta » with every App Details setting changed, as the parity states set them.
+    pub fn sample() -> Project {
+        let mut p = crate::model::project_from_template("Blank", "mytesta");
+        let mut second = Page::new("DetailPage");
+        second.root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Detail".into()));
+        p.pages.push(second);
+        let mut observer = crate::sources::SourceFile::default();
+        observer.name = "myObserver".into();
+        observer.category = "Actions".into();
+        observer.source = "import 'package:flutter/material.dart';\n\nNavigatorObserver myObserver() => NavigatorObserver();\n\nFuture<dynamic> myObserverAction(BuildContext context) async {\n  return null;\n}\n".into();
+        p.custom_code.push(observer);
+        for (k, v) in [("app.description", "A test app: \"quoted\""), ("app.display_name", "My Testa"), ("app.platform_names", "true"),
+            ("app.android_package", "com.mycompany.mytesta.android"), ("app.android_name", "Testa Droid"), ("app.ios_bundle", "com.mycompany.mytesta.ios"),
+            ("app.ios_name", "Testa iOS"), ("routing.override_transition", "true"), ("routing.transition", "Slide Left"), ("routing.transition_ms", "250"),
+            ("routing.observers", "true"), ("routing.subroutes_root", "true"), ("routing.disable_deeplinking", "true"), ("routing.scheme", "testa"),
+            ("routing.host", "testa.example.com"), ("display.min_text_scale", "0.8"), ("display.max_text_scale_factor", "1.5"), ("app.text_selection", "true")] {
+            p.settings.insert(k.into(), v.into());
+        }
+        p
+    }
+
+    fn file<'a>(files: &'a [crate::codegen::CodeFile], path: &str) -> &'a str {
+        files.iter().find(|f| f.path == path).map(|f| f.text.as_str()).unwrap_or_else(|| panic!("no {path}"))
+    }
+
+    #[test]
+    fn app_details_settings_reach_the_exported_code() {
+        let p = sample();
+        let files = crate::codegen::all_files(&p);
+        let main = file(&files, "lib/main.dart");
+        assert!(main.contains("navigatorObservers: appNavigatorObservers,"), "{main}");
+        assert!(main.contains("final List<NavigatorObserver> appNavigatorObservers = <NavigatorObserver>[\n  routeObserver,\n  myObserver(),\n];"), "{main}");
+        assert!(main.contains("import 'custom_code/actions/my_observer.dart';"), "{main}");
+        assert!(main.contains("onGenerateRoute: (settings) => pageRoute(settings, routes, const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.rightToLeft, duration: Duration(milliseconds: 250))),"), "{main}");
+        assert!(main.contains("onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: HomePage.routeName, rootBehind: true"), "{main}");
+        assert!(main.contains("textScaler: MediaQuery.of(context).textScaler.clamp(minScaleFactor: 0.8, maxScaleFactor: 1.5)"), "{main}");
+        assert!(main.contains("SelectionArea(child: HomePage())"), "{main}");
+        let sources = files.iter().find(|f| f.path.ends_with("variable_sources.dart")).expect("variable sources");
+        assert!(sources.text.contains("extends RouteObserver<ModalRoute<dynamic>>"), "{}", sources.text);
+        let pubspec = file(&files, "pubspec.yaml");
+        assert!(pubspec.contains("description: \"A test app: \\\"quoted\\\"\""), "{pubspec}");
+        let platform = crate::file_editor::export_files(&p);
+        let manifest = file(&platform, "android/app/src/main/AndroidManifest.xml");
+        assert!(manifest.contains("<meta-data android:name=\"flutter_deeplinking_enabled\" android:value=\"false\" />"), "{manifest}");
+        assert!(manifest.contains("<data android:scheme=\"testa\" android:host=\"testa.example.com\" />"), "{manifest}");
+        assert!(file(&platform, "android/app/build.gradle").contains("applicationId 'com.mycompany.mytesta.android'"));
+        assert!(file(&platform, crate::file_editor::ANDROID_STRINGS).contains(">Testa Droid<"));
+        let plist = file(&platform, "ios/Runner/Info.plist");
+        assert!(plist.contains("<key>CFBundleDisplayName</key><string>Testa iOS</string>"), "{plist}");
+        assert!(plist.contains("<key>FlutterDeepLinkingEnabled</key>\n    <false/>"), "{plist}");
+        assert!(plist.contains("<string>testa</string>") && plist.contains("<string>testa.example.com</string>"), "{plist}");
+        let scaffold = crate::platform_scaffold::files(&p);
+        let pbx = scaffold.iter().find(|(path, _)| path == "ios/Runner.xcodeproj/project.pbxproj").map(|(_, b)| String::from_utf8_lossy(b).to_string()).unwrap();
+        assert!(pbx.contains("PRODUCT_BUNDLE_IDENTIFIER = com.mycompany.mytesta.ios;"));
+    }
+
+    #[test]
+    fn a_blank_project_exports_the_originals_defaults() {
+        let p = crate::model::project_from_template("Blank", "mytesta");
+        let files = crate::codegen::all_files(&p);
+        let main = file(&files, "lib/main.dart");
+        assert!(main.contains("navigatorObservers: [routeObserver],") && !main.contains("appNavigatorObservers"));
+        assert!(main.contains("onGenerateRoute: (settings) => pageRoute(settings, routes),"), "{main}");
+        assert!(main.contains("onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: HomePage.routeName),"), "{main}");
+        assert!(!main.contains("clamp("));
+        assert!(file(&files, "pubspec.yaml").contains("description: A new Flutter project.\n"));
+        let platform = crate::file_editor::export_files(&p);
+        let manifest = file(&platform, "android/app/src/main/AndroidManifest.xml");
+        assert!(manifest.contains("android:value=\"true\" />") && manifest.contains("<data android:scheme=\"mytesta\" android:host=\"mytesta.com\" />"), "{manifest}");
+        assert!(file(&platform, "android/app/build.gradle").contains("applicationId 'com.mycompany.mytesta'"));
+        assert!(file(&platform, "ios/Runner/Info.plist").contains("<key>FlutterDeepLinkingEnabled</key>\n    <true/>"));
+        assert!(file(&platform, crate::file_editor::ANDROID_STRINGS).contains(">mytesta<"));
+    }
+
+    #[test]
+    fn instant_default_and_clamps() {
+        let mut p = crate::model::project_from_template("Blank", "t");
+        p.settings.insert("routing.override_transition".into(), "true".into());
+        assert_eq!(super::default_transition_dart(&p), None, "Default keeps the platform's");
+        p.settings.insert("routing.transition".into(), "Instant".into());
+        assert_eq!(super::default_transition_dart(&p).unwrap(), "const TransitionInfo(hasTransition: true, duration: Duration.zero)");
+        p.settings.insert("display.min_text_scale".into(), "5.0".into());
+        p.settings.insert("display.max_text_scale_factor".into(), "0.5".into());
+        assert_eq!(super::text_scale_clamp(&p).unwrap(), ".clamp(minScaleFactor: 5.0, maxScaleFactor: 5.0)");
+        p.settings.remove("display.max_text_scale_factor");
+        assert_eq!(super::text_scale_clamp(&p).unwrap(), ".clamp(minScaleFactor: 5.0)");
+    }
+
+    #[test]
+    fn unused_assets_follow_the_download_setting() {
+        let mut p = crate::model::project_from_template("Blank", "t");
+        p.assets = vec!["/tmp/used.png".into(), "/tmp/unused.png".into()];
+        p.pages[0].root.children.push(Node::new(Kind::Image).with(|n| *n.image_path_mut() = "/tmp/used.png".into()));
+        assert!(crate::media::export_sources(&p).contains("/tmp/used.png"));
+        assert!(!crate::media::export_sources(&p).contains("/tmp/unused.png"));
+        p.settings.insert("download.unused_assets".into(), "true".into());
+        assert!(crate::media::export_sources(&p).contains("/tmp/unused.png"));
+        assert_eq!(crate::media::sources(&p).len(), 2, "the pickers still list every asset");
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "writes the sample project for the Flutter build check (FULLAPP_SAMPLE_OUT=<file.json>)"]
+fn write_app_details_sample() {
+    let out = std::env::var("FULLAPP_SAMPLE_OUT").expect("FULLAPP_SAMPLE_OUT");
+    std::fs::write(out, crate::model::project_to_json(&export_tests::sample())).unwrap();
 }

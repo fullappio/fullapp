@@ -2202,6 +2202,14 @@ impl FlowApp {
         if let Some(dir) = crate::file_dialog::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
             let dir = dir.join(&self.project.package_name);
             match crate::codegen::export(&self.project, &dir) {
+                // App Details › Run "dart fix": the downloaded code gets `dart fix --apply` (Flutter's SDK found).
+                Ok(n) if crate::settings::get(&self.project, "download.dart_fix", "false") == "true" => {
+                    let sdk = crate::code_check::sdk(self.local.chosen_sdk().as_ref().map(|s| s.path.as_path()));
+                    match crate::app_details::dart_fix(sdk.as_deref(), &dir) {
+                        Ok(()) => self.toast(format!("Saved {n} files to {} (dart fix applied)", dir.display())),
+                        Err(e) => self.toast(format!("Saved {n} files to {}; dart fix didn't run: {e}", dir.display())),
+                    }
+                }
                 Ok(n) => self.toast(format!("Saved {n} files to {}", dir.display())),
                 Err(e) => self.toast(format!("Couldn't save the code: {e}")),
             }

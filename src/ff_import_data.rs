@@ -431,7 +431,8 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
         if let Some(on) = flag(r, "overrideDefaultTransition") { set(project, "routing.override_transition", on); }
         if let Some(ms) = num(r, "transition.durationMillis") { set(project, "routing.transition_ms", ms as u32); }
         if let Some(t) = text_of(r, "transition.transitionType") {
-            let label = match t.as_str() { "FADE" => "Fade", "RIGHT_TO_LEFT" => "Right to Left", "LEFT_TO_RIGHT" => "Left to Right", "TOP_TO_BOTTOM" => "Top to Bottom", "BOTTOM_TO_TOP" => "Bottom to Top", "SCALE" => "Scale", _ => "None" };
+            // As App Details' Transition Type names them (7.2.44).
+            let label = match t.as_str() { "FADE" => "Fade", "RIGHT_TO_LEFT" => "Slide Left", "LEFT_TO_RIGHT" => "Slide Right", "TOP_TO_BOTTOM" => "Slide Down", "BOTTOM_TO_TOP" => "Slide Up", "SCALE" => "Scale", "NONE" | "INSTANT" => "Instant", _ => "Default" };
             set(project, "routing.transition", label);
         }
         if let Some(on) = flag(r, "defaultPageRequiresAuth") { set(project, "routing.auth_default", on); }

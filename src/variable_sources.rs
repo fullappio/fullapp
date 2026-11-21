@@ -1494,6 +1494,16 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let mut text = names.apply(include_str!("variable_helpers.dart"))
         .replace("/*FF_FIRST_NAMES*/", include_str!("sample_first_names.json").trim())
         .replace("/*FF_LAST_NAMES*/", include_str!("sample_last_names.json").trim());
+    // Enable Route Observers (App Details): the observer is a RouteObserver, so custom widgets can implement
+    // RouteAware and subscribe to it, as the original's `RouteObserver<ModalRoute>`.
+    if crate::settings::get(p, "routing.observers", "false") == "true" {
+        let observer = names.apply("class «variable_route_observer» extends NavigatorObserver {");
+        text = text.replacen(&observer, &observer.replace("extends NavigatorObserver", "extends RouteObserver<ModalRoute<dynamic>>"), 1)
+            .replacen("void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.add(route); }", "void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didPush(route, previousRoute); _stack.add(route); }", 1)
+            .replacen("void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.remove(route); }", "void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didPop(route, previousRoute); _stack.remove(route); }", 1)
+            .replacen("void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { _stack.remove(route); }", "void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) { super.didRemove(route, previousRoute); _stack.remove(route); }", 1)
+            .replacen("void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n", "void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {\n    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);\n", 1);
+    }
     let remote = crate::settings::get(p, "firebase.remote_config", "false") == "true";
     let revenue = crate::settings::get(p, "revenuecat.enabled", "false") == "true";
     let auth = crate::settings::get(p, "auth.enabled", "false") == "true";

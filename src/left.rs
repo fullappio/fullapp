@@ -824,8 +824,10 @@ fn palette_components(app: &mut FlowApp, ui: &mut Ui, query: &str) {
         FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
     paint_icon(ui, head.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
     if head_response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(open_id, open)); }
+    // App Details › Show Component Preview in Palette: off, each component is its name only (the palette loads faster).
+    let previews = crate::settings::get(&app.project, "app.component_preview", "true") == "true";
     for component in components.iter().filter(|_| open) {
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 316.0), Sense::click_and_drag());
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), if previews { 316.0 } else { 42.0 }), Sense::click_and_drag());
         ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("component_palette_widget", &component.name)), rect));
         ui.painter().rect(rect, 8, PANEL2, Stroke::new(1.0, BORDER), StrokeKind::Inside);
         let name = ui.painter().text(rect.left_top() + vec2(12.0, 14.0), Align2::LEFT_TOP,
@@ -838,6 +840,7 @@ fn palette_components(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             ui.interact(info, egui::Id::new(("component_info", component.id)), Sense::hover()).on_hover_text(&component.root.inspector.description);
         }
         let preview = egui::Rect::from_min_max(rect.min + vec2(12.0, 40.0), rect.max - vec2(12.0, 12.0));
+        if !previews { start_drag(app, ui, &response, DragItem::Component(component.id)); ui.add_space(6.0); continue; }
         let mut renderer = crate::render::Renderer::new(&app.project, &runtime,
             ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())), app.canvas_dark,
             preview.width() / 390.0, false, 0.0);

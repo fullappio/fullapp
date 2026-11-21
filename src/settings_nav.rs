@@ -76,6 +76,8 @@ pub const PAGES: &[(&str, &str, char, &[&str])] = &[
 const LUCIDE_SEARCH: char = '\u{e151}';
 
 fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
+/// The original's regular-stroke Lucide, for the field's and the groups' marks (bolder than the pages' icons).
+fn lucide_regular(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
 fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
 fn semibold(size: f32) -> FontId { fullapp_kit::ui::semibold(size) }
 
@@ -126,9 +128,9 @@ fn search(app: &mut FlowApp, ui: &mut Ui) {
     let id = egui::Id::new("app_settings_search");
     let focused = ui.memory(|m| m.has_focus(id));
     let hovered = ui.rect_contains_pointer(rect);
-    let fill = if hovered && !focused { SEARCH_HOVER } else { COLUMN_FILL };
+    let fill = if hovered || focused { SEARCH_HOVER } else { COLUMN_FILL };
     ui.painter().rect(rect, 6.0, fill, Stroke::new(1.0, if focused { SEARCH_FOCUS } else { SEARCH_BORDER }), egui::StrokeKind::Inside);
-    ui.painter().text(pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide(15.0), MUTED);
+    ui.painter().text(pos2(rect.left() + 17.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide_regular(14.0), if focused { BRIGHT } else { MUTED });
     let clear = !app.schema.settings_search.is_empty();
     let text_rect = Rect::from_min_max(pos2(rect.left() + 31.0, rect.top() + 1.0), pos2(rect.right() - if clear { 30.0 } else { 8.0 }, rect.bottom() - 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -140,7 +142,7 @@ fn search(app: &mut FlowApp, ui: &mut Ui) {
     if clear {
         let x = Rect::from_center_size(pos2(rect.right() - 20.0, rect.center().y), vec2(20.0, 20.0));
         let response = ui.interact(x, id.with("clear"), Sense::click());
-        ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide(15.0), MUTED);
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide_regular(15.0), if response.hovered() || focused { BRIGHT } else { MUTED });
         if response.clicked() {
             app.schema.settings_search.clear();
             // The field keeps the focus it had (the original's clear button doesn't take it).
@@ -156,10 +158,10 @@ fn group_title(ui: &mut Ui, group: &str, title: &str) {
     let mut job = LayoutJob::default();
     job.append(title, 0.0, TextFormat { font_id: semibold(11.0), color: MUTED, extra_letter_spacing: 1.0, ..Default::default() });
     let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let y = rect.top() + 19.0;
+    let y = rect.top() + 20.0;
     ui.painter().galley(pos2(rect.left(), y - galley.size().y / 2.0), galley, MUTED);
     ui.painter().text(pos2(rect.right() - 3.0, y), Align2::CENTER_CENTER,
-        (if folded { LUCIDE_CHEVRON_RIGHT } else { LUCIDE_CHEVRON_DOWN }).to_string(), lucide(14.0), MUTED);
+        (if folded { LUCIDE_CHEVRON_RIGHT } else { LUCIDE_CHEVRON_DOWN }).to_string(), lucide_regular(14.0), MUTED);
     if response.clicked() { set_folded(ui.ctx(), group, !folded); }
 }
 
@@ -197,7 +199,7 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
     let top = ui.max_rect().top();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let (title, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-    ui.painter().text(pos2(title.left(), top + 17.0), Align2::LEFT_CENTER, "App Settings", semibold(14.0), BRIGHT);
+    ui.painter().text(pos2(title.left(), top + 16.0), Align2::LEFT_CENTER, "App Settings", semibold(14.0), BRIGHT);
     ui.add_space(12.0);
     search(app, ui);
     ui.add_space(9.0);
@@ -205,12 +207,12 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
     let pages = listed(&query);
     if pages.is_empty() {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-        ui.painter().text(pos2(r.center().x, r.top() + 15.0), Align2::CENTER_CENTER, "No results found", regular(13.0), MUTED);
+        ui.painter().text(pos2(r.center().x, r.top() + 21.0), Align2::CENTER_CENTER, "No results found", regular(13.0), MUTED);
         return;
     }
     let list = ui.available_rect_before_wrap();
     let output = egui::ScrollArea::vertical().id_salt("settings_column").auto_shrink([false, false])
-        .scroll_bar_rect(Rect::from_min_max(pos2(list.right() + 6.0, list.top()), pos2(list.right() + 11.0, list.bottom())))
+        .scroll_bar_rect(Rect::from_min_max(pos2(list.right() + 11.0, list.top()), pos2(list.right() + 16.0, list.bottom())))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             let mut last = "";
@@ -228,7 +230,8 @@ pub fn nav(app: &mut FlowApp, ui: &mut Ui) {
                 let icon = place(&SECTIONS[index]).map(|p| p.2).unwrap_or(' ');
                 page_row(app, ui, index, icon, &query);
             }
-            ui.add_space(4.0);
+            // The original leaves 32 under the last page at the end of the list (25-tout-deplie-bas).
+            ui.add_space(32.0);
         });
     // The list fades out where it runs under the search or the card's bottom edge.
     let (offset, content, view) = (output.state.offset.y, output.content_size.y, output.inner_rect.height());

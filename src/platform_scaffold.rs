@@ -22,6 +22,8 @@ pub fn files(project: &crate::model::Project) -> Vec<(String, Vec<u8>)> {
         .filter(|(path, _)| path.split('/').next().is_some_and(|p| platforms.contains(&p)) && *path != WEB_INDEX)
         .map(|(path, bytes)| {
             let path = path.replace("gitignore.template", ".gitignore");
+            // iOS and macOS take iOS's own bundle id when App Details gives one.
+            let bundle = if path.starts_with("ios/") { crate::app_details::ios_bundle(project) } else { bundle.clone() };
             let bytes = match std::str::from_utf8(bytes) {
                 Ok(text) => text.replace(&format!("{ORG}.{PACKAGE}"), &bundle).replace(ORG, &org).replace(PACKAGE, &project.package_name).into_bytes(),
                 Err(_) => bytes.to_vec(),

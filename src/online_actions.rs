@@ -357,12 +357,14 @@ fn functions_instance(f: &SourceFile, p: &Project) -> String {
 /// The app's deep link base: `<scheme>://<host>` (the custom scheme when chosen), `https://<host>` without a scheme;
 /// None without deep linking or a host.
 pub fn link_base(p: &Project) -> Option<String> {
-    let host = get(p, "routing.host", "").trim().trim_end_matches('/').to_string();
-    if get(p, "app.routing", "false") != "true" || host.is_empty() {
+    // App Details (7.2.44) always has a URL scheme and host (the project's name and `<name>.com` until set); only a
+    // project whose routing was turned off (an older FlutterFlow project's « Enable Routing ») has none.
+    let host = crate::app_details::url_host(p).trim().trim_end_matches('/').to_string();
+    if get(p, "app.routing", "true") == "false" || host.is_empty() {
         return None;
     }
     let custom = get(p, "routing.custom_scheme_value", "");
-    let scheme = if get(p, "routing.custom_scheme", "false") == "true" && !custom.trim().is_empty() { custom.trim().to_string() } else { get(p, "routing.scheme", "").trim().to_string() };
+    let scheme = if get(p, "routing.custom_scheme", "false") == "true" && !custom.trim().is_empty() { custom.trim().to_string() } else { crate::app_details::url_scheme(p).trim().to_string() };
     let host = host.split("://").last().unwrap_or(&host).to_string();
     Some(if scheme.is_empty() { format!("https://{host}") } else { format!("{}://{host}", scheme.trim_end_matches("://")) })
 }

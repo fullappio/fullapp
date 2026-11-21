@@ -141,6 +141,11 @@ fn action_utils(p: &Project) -> String {
         imports.extend(["import 'dart:convert';", "import 'package:http/http.dart' as http;"]);
         body.push_str(&names.apply(ALGOLIA).replace("APP_ID", &dart_str(&get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(&get(p, "algolia.search_key", ""))));
     }
+    // App Details › Persist Text Scaling Factor: the factor an action set is kept on the device across launches.
+    if uses(p, &["update_text_scaling"]) && get(p, "display.persist_text_scale", "false") == "true" {
+        imports.insert("import 'package:shared_preferences/shared_preferences.dart';");
+        body.push_str("\nconst _textScaleFactorKey = 'textScaleFactor';\n\n/// Persist Text Scaling Factor: the factor kept from the last launch, saved at each change.\nFuture<void> initializeTextScaleFactor() async {\n  final prefs = await SharedPreferences.getInstance();\n  textScaleFactorNotifier.value = prefs.getDouble(_textScaleFactorKey);\n  textScaleFactorNotifier.addListener(() {\n    final factor = textScaleFactorNotifier.value;\n    if (factor != null) prefs.setDouble(_textScaleFactorKey, factor);\n  });\n}\n");
+    }
     if uses(p, &["refresh_database_request"]) {
         imports.insert("import '/«support_dir»/inspector_runtime.dart';");
         body.push_str(&names.apply(REFRESH));

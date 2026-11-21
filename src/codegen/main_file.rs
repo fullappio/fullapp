@@ -43,17 +43,41 @@ pub fn main_file(project: &Project) -> CodeFile {
     // MyApp keeps no state: a StatelessWidget with a constant constructor and a key (lot 4i,
     // `use_key_in_widget_constructors`).
     t.push_str(&n.apply("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: AppLanguage.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [«route_observer»],\n      supportedLocales: AppLanguage.supportedLocales,\n      localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),\n      localizationsDelegates: [«localizations».delegate, «material_delegate»(), «cupertino_delegate»(), «widgets_delegate»()],\n"));
-    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports).
+    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports), within App
+    // Details' Min and Max Text Scaling Factor (the original's MediaQuery textScaler clamp, pp+0x1b960).
+    let clamp = crate::app_details::text_scale_clamp(project);
     if crate::action_exports::uses_text_scale(project) {
         t = t.replace("import 'app_state.dart';\n", &format!("import 'app_state.dart';\nimport '{}';\n", n.support("action_utils.dart")));
-        t.push_str("      builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => factor == null ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(factor)), child: child!)),\n");
+        if crate::settings::get(project, "display.persist_text_scale", "false") == "true" {
+            t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", "  WidgetsFlutterBinding.ensureInitialized();\n  await initializeTextScaleFactor();\n", 1);
+        }
+        match &clamp {
+            None => t.push_str("      builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => factor == null ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(factor)), child: child!)),\n"),
+            Some(clamp) => t.push_str(&format!("      builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: (factor == null ? MediaQuery.of(context).textScaler : TextScaler.linear(factor)){clamp}), child: child!)),\n")),
+        }
+    } else if let Some(clamp) = &clamp {
+        t.push_str(&format!("      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: MediaQuery.of(context).textScaler{clamp}), child: child!),\n"));
+    }
+    // Enable Route Observers: the route observer and the custom navigator observers the custom code declares.
+    let observers = crate::settings::get(project, "routing.observers", "false") == "true";
+    if observers {
+        t = t.replace(&n.apply("navigatorObservers: [«route_observer»],"), "navigatorObservers: appNavigatorObservers,");
     }
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
     // The themes of lib/core/app_theme.dart (codegen::theme, lot 4c), with the project's colours and styles.
     t.push_str(&format!("      theme: {theme}.light,\n      darkTheme: {theme}.dark,\n", theme = n.theme));
-    // Each page's route, with the transition and the parameters' values its navigation gives (RouteArguments).
-    t.push_str(&format!("      initialRoute: {initial}.routeName,\n      onGenerateRoute: (settings) => pageRoute(settings, {{\n"));
+    // Each page's route, with the transition and the parameters' values its navigation gives (RouteArguments), and
+    // App Details' default transition (Override Default Transition); the app opens on the route asked (a deep link's
+    // page, else the entry page), over the entry page when « Pages Are Subroutes of Root Page » is on.
+    let transition = crate::app_details::default_transition_dart(project);
+    let root_behind = crate::settings::get(project, "routing.subroutes_root", "false") == "true";
+    t.push_str(&format!("      initialRoute: {initial}.routeName,\n      onGenerateRoute: (settings) => pageRoute(settings, routes{}),\n      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: {initial}.routeName{}{}),\n",
+        transition.as_ref().map(|t| format!(", {t}")).unwrap_or_default(),
+        if root_behind { ", rootBehind: true" } else { "" },
+        transition.as_ref().map(|t| format!(", defaultTransition: {t}")).unwrap_or_default()));
+    let routes_start = t.len();
+    t.push_str("    final routes = <String, WidgetBuilder>{\n");
     let nav = crate::settings_visual::nav_pages(project);
     let uses_nav = project.show_nav_bar && nav.len() >= 2;
     let home_uses_nav = uses_nav && project.page(project.initial_page).map(|p| p.nav_item.is_some()).unwrap_or(false);
@@ -81,7 +105,22 @@ pub fn main_file(project: &Project) -> CodeFile {
             }
         }
     }
-    t.push_str("      }),\n      ),\n      ),\n    );\n  }\n}\n");
+    t.push_str("    };\n");
+    // The map is the build's first statement, before the app it routes.
+    let routes: String = t.split_off(routes_start).lines().map(|l| format!("{}\n", l.strip_prefix("  ").filter(|_| l.starts_with("        ")).unwrap_or(l))).collect();
+    let at = t.rfind("    return ValueListenableBuilder<ThemeMode>(").expect("the app's build");
+    t.insert_str(at, &routes);
+    t.push_str("      ),\n      ),\n    );\n  }\n}\n");
+    if observers {
+        let found = crate::app_details::navigator_observers(project);
+        for (_, path) in &found {
+            let import = format!("import '{}';\n", path.trim_start_matches("lib/"));
+            if !t.contains(&import) { t = t.replacen("import 'app_state.dart';\n", &format!("import 'app_state.dart';\n{import}"), 1); }
+        }
+        t.push_str(&n.apply("\n/// Observers notified of navigation on this app's navigator, in order.\nfinal List<NavigatorObserver> appNavigatorObservers = <NavigatorObserver>[\n  «route_observer»,\n"));
+        for (name, _) in &found { t.push_str(&format!("  {name}(),\n")); }
+        t.push_str("];\n");
+    }
     if uses_nav {
         t.push_str("\nclass NavBarPage extends StatefulWidget {\n  const NavBarPage({super.key, this.initialPage, this.disableResizeToAvoidBottomInset = false});\n  final String? initialPage;\n  final bool disableResizeToAvoidBottomInset;\n\n  @override\n  State<NavBarPage> createState() => _NavBarPageState();\n}\n\n");
         t.push_str("class _NavBarPageState extends State<NavBarPage> {\n  late String _currentPageName = widget.initialPage ?? '");

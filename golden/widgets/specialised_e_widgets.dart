@@ -43,11 +43,11 @@ class RouteArguments {
   }
 }
 
-/// The route of a page (`routes[settings.name]`), with the transition its navigation asked for.
-Route<dynamic> pageRoute(RouteSettings settings, Map<String, WidgetBuilder> routes) {
+/// The route of a page (`routes[settings.name]`), with the transition its navigation asked for, else the app's.
+Route<dynamic> pageRoute(RouteSettings settings, Map<String, WidgetBuilder> routes, [TransitionInfo? defaultTransition]) {
   final builder = routes[settings.name] ?? routes['/']!;
   final arguments = settings.arguments;
-  final transition = arguments is RouteArguments ? arguments.transition : null;
+  final transition = (arguments is RouteArguments ? arguments.transition : null) ?? defaultTransition;
   if (transition == null || !transition.hasTransition) {
     return MaterialPageRoute(settings: settings, builder: builder);
   }
@@ -66,6 +66,16 @@ Route<dynamic> pageRoute(RouteSettings settings, Map<String, WidgetBuilder> rout
       PageTransitionType.bottomToTop => slide(animation, const Offset(0, 1), child),
     },
   );
+}
+
+/// The routes the app opens on: the page asked (a deep link's path, `/Page` or `Page`), else the entry page; with
+/// the entry page under it when pages are subroutes of the root page.
+List<Route<dynamic>> initialRoutes(String name, Map<String, WidgetBuilder> routes, {required String root, bool rootBehind = false, TransitionInfo? defaultTransition}) {
+  final asked = routes.containsKey(name) ? name : name.startsWith('/') && routes.containsKey(name.substring(1)) ? name.substring(1) : root;
+  return [
+    if (rootBehind && asked != root && asked != '/') pageRoute(RouteSettings(name: root), routes, defaultTransition),
+    pageRoute(RouteSettings(name: asked), routes, defaultTransition),
+  ];
 }
 
 /// Stand-in for media and online widgets (video, maps, web views, chat): shows what it is and opens its link.

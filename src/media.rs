@@ -233,6 +233,18 @@ pub fn references(project: &Project, source: &str) -> usize {
     count
 }
 
+/// The media the exported app carries. App Details › Download Unused Project Assets on: every one of the project's
+/// (`sources`); off, as the original, only those the project names somewhere besides its asset list (a widget, a
+/// variable's value, a setting, custom code by the asset's source or exported path).
+pub fn export_sources(project: &Project) -> BTreeSet<String> {
+    let all = sources(project);
+    if crate::settings::get(project, "download.unused_assets", "false") == "true" { return all; }
+    let mut named = project.clone();
+    named.assets.clear();
+    let text = serde_json::to_string(&named).unwrap_or_default();
+    all.into_iter().filter(|a| !project.assets.contains(a) || text.contains(a.as_str()) || text.contains(&export_path(a))).collect()
+}
+
 pub fn sources(project: &Project) -> BTreeSet<String> {
     let mut sources: BTreeSet<String> = project.assets.iter().cloned().collect();
     for key in ["assets.launcher_icon", "assets.adaptive_icon", "assets.adaptive_background_image", "assets.splash_image", "assets.splash_dark_image", "assets.loading_image", "assets.error_image", "assets.favicon"] {
@@ -315,7 +327,7 @@ pub fn export_path(source: &str) -> String {
 }
 
 pub fn export_files(project: &Project) -> std::io::Result<Vec<(String, Vec<u8>)>> {
-    sources(project)
+    export_sources(project)
         .into_iter()
         .map(|source| {
             let load = || -> Result<Vec<u8>, String> {
@@ -1116,6 +1128,8 @@ mod tests {
     fn media_files_keep_their_bytes_extensions_and_export_categories() {
         let directory = scratch("all-kinds");
         let mut project = Project::blank("Media");
+        // Media no widget uses: exported with Download Unused Project Assets (App Details).
+        project.settings.insert("download.unused_assets".into(), "true".into());
         for (filename, bytes, folder) in [
             ("config.json", b"{\"enabled\":true}".as_slice(), "files"),
             ("clip.mp4", b"video-fixture".as_slice(), "videos"),
@@ -1252,6 +1266,8 @@ mod tests {
             .unwrap();
         drop(encoder);
         let mut p = Project::blank("Formats");
+        // Media no widget uses: exported with Download Unused Project Assets (App Details).
+        p.settings.insert("download.unused_assets".into(), "true".into());
         p.assets = vec![source.clone(), gif.to_string_lossy().into_owned()];
         for extension in ["jpg", "webp", "bmp"] {
             let path = dir.join(format!("raster.{extension}"));

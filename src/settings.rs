@@ -158,7 +158,7 @@ pub const SECTIONS: &[Section] = &[
             f("routing.custom_scheme", "Use Custom URL Scheme", F::Bool, "false", ""),
             f("routing.custom_scheme_value", "Custom URL Scheme", F::Text, "", ""),
             f("routing.override_transition", "Override Default Transition", F::Bool, "false", ""),
-            f("routing.transition", "Default Transition", F::Choice(&["Fade", "Right to Left", "Left to Right", "Top to Bottom", "Bottom to Top", "Scale", "None"]), "Fade", ""),
+            f("routing.transition", "Transition Type", F::Choice(crate::app_details::TRANSITIONS), "Default", ""),
             f("routing.transition_ms", "Transition Duration (ms)", F::Number, "300", ""),
             f("routing.observers", "Enable Route Observers", F::Bool, "false", ""),
             f("routing.auth_default", "Require Authentication by Default", F::Bool, "false", ""),
