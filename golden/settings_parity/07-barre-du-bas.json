@@ -1,0 +1,14 @@
+[
+  {"capture": "07-barre-du-bas/01-barre/01-barre-etat-normal", "section": "OneSignal"},
+  {"capture": "07-barre-du-bas/01-barre/02-menu-environnement", "section": "OneSignal", "steps": [{"click": "y>970:Production"}]},
+  {"capture": "07-barre-du-bas/01-barre/02b-menu-environnement-survol", "section": "OneSignal", "steps": [{"click": "y>970:Production"}, {"hover": "Manage environments"}]},
+  {"capture": "07-barre-du-bas/01-barre/03-panneau-problemes-vide", "section": "OneSignal", "steps": [{"click": "No issues"}]},
+  {"capture": "07-barre-du-bas/01-barre/04-panneau-suggestions", "section": "OneSignal", "steps": [{"click": "y>970:Suggestions"}]},
+  {"capture": "07-barre-du-bas/01-barre/05-barre-avec-erreurs", "section": "Stripe", "settings": {"stripe.enabled": "true"}, "steps": [{"scroll_left": -595}, {"hover_at": [1376, 902]}]},
+  {"capture": "07-barre-du-bas/01-barre/06-panneau-problemes-erreurs", "section": "Stripe", "settings": {"stripe.enabled": "true"}, "steps": [{"scroll_left": -595}, {"click": "y>970:7 Errors"}, {"hover_at": [1600, 1000]}]},
+  {"capture": "07-barre-du-bas/01-barre/07-panneau-erreurs-defile", "section": "Stripe", "settings": {"stripe.enabled": "true"}, "steps": [{"scroll_left": -595}, {"click": "y>970:7 Errors"}, {"wheel": -120, "at": [1327, 800]}, {"hover_at": [1600, 1000]}]},
+  {"capture": "07-barre-du-bas/01-barre/08-onglet-warnings", "section": "Stripe", "settings": {"stripe.enabled": "true"}, "steps": [{"scroll_left": -595}, {"click": "y>970:7 Errors"}, {"click": "y<700:Warnings"}, {"hover_at": [1600, 1000]}]},
+  {"capture": "07-barre-du-bas/01-barre/09-erreur-survol", "section": "App Details", "settings": {"stripe.enabled": "true"}, "steps": [{"click": "y>970:7 Errors"}, {"hover": "Missing Test Publishable Key for Stripe Payments"}]},
+  {"capture": "07-barre-du-bas/01-barre/10-clic-erreur-navigue", "section": "App Details", "settings": {"stripe.enabled": "true"}, "steps": [{"click": "y>970:7 Errors"}, {"click": "Missing Test Publishable Key for Stripe Payments"}]},
+  {"capture": "07-barre-du-bas/01-barre/11-manage-environments", "section": "OneSignal", "steps": [{"click": "y>970:Production"}, {"click": "Manage environments"}, {"hover_at": [1600, 1000]}]}
+]

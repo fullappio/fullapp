@@ -658,8 +658,9 @@ mod tests {
         assert!(!crate::file_editor::active(&app));
         let size = [1600.0, 1000.0];
         let errors = crate::diagnostics::of_project(&app.project).iter().filter(|d| d.severity == crate::diagnostics::Severity::Error).count();
-        crate::audit::ui_test::click(&ctx, &mut app, size, &crate::status_rules::issue_label(errors, "Error", "Errors"));
-        crate::audit::ui_test::click(&ctx, &mut app, size, &error.describe());
+        crate::audit::ui_test::click(&ctx, &mut app, size, &crate::bottom_bar::count(errors, "Error", "Errors"));
+        // The Issues panel: the file in bold, the message under it (crate::diagnostics::entry).
+        crate::audit::ui_test::click(&ctx, &mut app, size, &format!("{} ({})", error.message, error.code));
         assert!(crate::file_editor::active(&app));
         assert_eq!(app.file_editor.path.as_deref(), Some(path.as_str()));
         for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]); }

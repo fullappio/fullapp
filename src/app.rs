@@ -26,7 +26,6 @@ fn chrome_icon(name: &str, size: f32) -> RichText {
 // (evidence/original-capture20261112/tools/lucide-*.png) and matched to the
 // icons in the original's builder tour videos.
 pub const LUCIDE_GIT_BRANCH: char = '\u{e0e2}';
-pub const LUCIDE_WRENCH: char = '\u{e1b1}';
 pub const LUCIDE_TERMINAL: char = '\u{e181}';
 pub const LUCIDE_CLOUD: char = '\u{e66e}';
 pub const LUCIDE_CIRCLE_CHECK: char = '\u{e226}';
@@ -34,7 +33,6 @@ pub const LUCIDE_ROTATE_CW: char = '\u{e149}';
 pub const LUCIDE_HEADPHONES: char = '\u{e0f1}';
 pub const LUCIDE_CIRCLE_ALERT: char = '\u{e077}';
 pub const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
-pub const LUCIDE_LIGHTBULB: char = '\u{e1c2}';
 pub const LUCIDE_MESSAGE_SQUARE: char = '\u{e117}';
 pub const LUCIDE_CODE: char = '\u{e093}';
 pub const LUCIDE_EXTERNAL_LINK: char = '\u{e0b9}';
@@ -1388,7 +1386,8 @@ impl FlowApp {
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
         // IN APP PURCHASES: what a service turned on still lacks (crate::payments, the original's messages).
-        for (_, message) in crate::payments::issues(p) { v.push((2, message, None)); }
+        // « Stripe Config: … » : the Issues panel shows the source in bold and opens its page (crate::diagnostics::entry).
+        for (group, message) in crate::payments::issues(p) { v.push((2, format!("{group}: {message}"), None)); }
         for message in crate::dynamic_links_page::issues(p) { v.push((1, message, None)); }
         for (owner, node, error) in crate::inspector::widget_errors(p) { v.push((2, error, Some((owner, node)))); }
         // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widgets::child_slot).
@@ -1559,9 +1558,7 @@ impl FlowApp {
                     }
                 }
             });
-            if pg.root.children.is_empty() {
-                v.push((1, format!("{} is empty", pg.name), Some((pg.id, 0))));
-            }
+            // An empty page is not a problem: FlutterFlow's new blank project (an empty HomePage) shows « No issues ».
         }
         v
     }
@@ -2227,11 +2224,7 @@ impl FlowApp {
 
     fn status_bar(&mut self, ui: &mut Ui) {
         // `issues` and the file and line of an error of Dart's analyzer in the custom code (`code_check`).
-        let issues: Vec<(u8, String, Option<(u64, u64)>, Option<(String, usize)>)> = crate::diagnostics::of_project(&self.project).into_iter()
-            .map(|d| (d.severity as u8, d.message, d.at, d.file)).collect();
-        let errors = issues.iter().filter(|i| i.0 == 2).count();
-        let warnings = issues.iter().filter(|i| i.0 == 1).count();
-        let suggestions = issues.iter().filter(|i| i.0 == 0).count();
+        let diagnostics = crate::diagnostics::of_project(&self.project);
         // Items, icons and zero-count states follow the original's status bar in
         // builder_v2_tour_status_bar_dark.mp4 / ff_studio_showcase_agent_dark.mp4
         // (evidence/original-capture20261112). Tooltips are App strings.
@@ -2248,10 +2241,8 @@ impl FlowApp {
                 self.versions.open = true;
             }
             ui.add_space(6.0);
-            let env = crate::schema::env_name(&self.project.current_env).to_string();
-            if item(ui, LUCIDE_WRENCH, &env, MUTED).on_hover_text("Switch environment").clicked() {
-                self.project.current_env = if env == crate::schema::ENVIRONMENTS[0] { crate::schema::ENVIRONMENTS[1].into() } else { crate::schema::ENVIRONMENTS[0].into() };
-            }
+            // The environments of Settings › Dev Environments, the active one checked (crate::bottom_bar).
+            crate::bottom_bar::environment(self, ui);
             ui.add_space(6.0);
             if item(ui, LUCIDE_TERMINAL, "Logs", MUTED).clicked() {
                 self.show_logs = !self.show_logs;
@@ -2308,50 +2299,8 @@ impl FlowApp {
                 ui.add_space(8.0);
                 item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
                 ui.add_space(6.0);
-                let menu_for = |ui: &mut Ui, glyph: char, label: String, color: Color32, level: u8, this: &mut FlowApp| -> egui::Response {
-                    let r = ui.add(egui::Button::new((lucide(glyph, 14.0).color(color), RichText::new(label).size(12.5).color(color))).frame(false));
-                    // Review aid (`--issues-open errors|warnings`): the list shown open in a screenshot.
-                    let review = ui.ctx().data(|d| d.get_temp::<u8>(egui::Id::new("review_issues_open"))) == Some(level);
-                    let popup = egui::Popup::menu(&r);
-                    let popup = if review { popup.open(true) } else { popup };
-                    popup.show(|ui| {
-                        ui.set_min_width(320.0);
-                        let list: Vec<_> = issues.iter().filter(|i| i.0 == level).collect();
-                        if list.is_empty() {
-                            ui.label("Nothing here.");
-                        }
-                        for (_, msg, loc, file) in list {
-                            if ui.button(msg).clicked() {
-                                if let Some((pg, node)) = loc {
-                                    this.editing = Editing::Page(*pg);
-                                    this.selected = if *node == 0 { None } else { Some(*node) };
-                                } else if let Some((path, line)) = file {
-                                    // The custom code's editor, at the error's line.
-                                    crate::file_editor::open_at(this, path, *line);
-                                }
-                            }
-                        }
-                    });
-                    r
-                };
-                // ProjectErrorsButton::build 0x270be84: no warnings and no errors give
-                // one "No issues" item (Lucide 0xe226); otherwise Warnings in
-                // Color(0xFFFB8C00) and Errors in the error colour, singular for one.
-                use crate::status_rules::issue_label;
-                let [r8, g8, b8] = crate::status_rules::WARNING_COLOR;
-                if errors == 0 && warnings == 0 {
-                    item(ui, LUCIDE_CIRCLE_CHECK, "No issues", MUTED).on_hover_text("Project Issues");
-                } else {
-                    menu_for(ui, LUCIDE_CIRCLE_ALERT, issue_label(errors, "Error", "Errors"), if errors > 0 { RED } else { MUTED }, 2, self)
-                        .on_hover_text("Project Errors");
-                    ui.add_space(6.0);
-                    menu_for(ui, LUCIDE_TRIANGLE_ALERT, issue_label(warnings, "Warning", "Warnings"), if warnings > 0 { Color32::from_rgb(r8, g8, b8) } else { MUTED }, 1, self)
-                        .on_hover_text("Project Warnings");
-                }
-                ui.add_space(6.0);
-                // _ProjectWarningsButtonState::build 0x1d061f8.
-                menu_for(ui, LUCIDE_LIGHTBULB, issue_label(suggestions, "Suggestion", "Suggestions"), MUTED, 0, self)
-                    .on_hover_text("Optimizations & Enhancements");
+                // « No issues » or the warnings and errors, the suggestions, and their panels (crate::bottom_bar).
+                crate::bottom_bar::issues(self, ui, &diagnostics);
                 ui.add_space(6.0);
                 item(ui, LUCIDE_MESSAGE_SQUARE, "Comments", MUTED);
                 let _ = small;
@@ -2383,7 +2332,8 @@ impl FlowApp {
         let path = path.clone();
         let shot = ctx.input(|i| {
             i.raw.events.iter().find_map(|e| match e {
-                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                // Not a capture of crate::backdrop (the window behind a modal).
+                egui::Event::Screenshot { image, user_data, .. } if user_data.data.as_ref().is_none_or(|d| !d.is::<crate::backdrop::Tag>()) => Some(image.clone()),
                 _ => None,
             })
         });
