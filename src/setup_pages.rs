@@ -154,7 +154,7 @@ fn permission_row(p: &mut Project, ui: &mut Ui, key: &str, label: &str) {
         ui.painter().text(name_rect.left_center(), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(14.0), if on { TEXT } else { MUTED });
         if name.clicked() && !required { on = !on; }
         let width = PERMISSION_FIELD_W.min(full - PERMISSION_FIELD_X - 16.0).max(120.0);
-        if ui.add_sized([width, 32.0], egui::TextEdit::singleline(&mut message).hint_text("Enter a permission message")
+        if ui.add_sized([width, 32.0], egui::TextEdit::singleline(&mut message).hint_text(RichText::new("Enter a permission message").color(MUTED))
             .vertical_align(egui::Align::Center)).changed() {
             p.settings.insert(message_key.clone(), message);
         }
@@ -163,6 +163,9 @@ fn permission_row(p: &mut Project, ui: &mut Ui, key: &str, label: &str) {
 }
 
 fn permissions(p: &mut Project, ui: &mut Ui) {
+    let mut custom = rows(p, "perm.custom");
+    let before = custom.clone();
+    let mut remove = None;
     ui.add_space(5.0);
     egui::Frame::new().fill(crate::settings_ui::CARD_FILL).stroke(egui::Stroke::new(1.0, crate::settings_ui::CARD_BORDER))
         .corner_radius(12).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 10 }).show(ui, |ui| {
@@ -182,32 +185,43 @@ fn permissions(p: &mut Project, ui: &mut Ui) {
                     permission_row(p, ui, key, key);
                 }
             }
+            // The custom permissions in the same table, as FlutterFlow 7.2.44 lists them (the user's VocoStar,
+            // evidence/vocostar-panels-20261120/flutterflow/10): « Custom », then its iOS key, Android name and message
+            // as text under their labels, a bin at the right.
+            for (index, row) in custom.iter_mut().enumerate() {
+                row.resize(row.len().max(5), String::new());
+                ui.push_id(("custom-permission", index), |ui| {
+                    ui.add_space(12.0);
+                    let top = ui.cursor().min;
+                    let full = ui.available_width();
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        let (name, _) = ui.allocate_exact_size(vec2(PERMISSION_FIELD_X, 20.0), egui::Sense::hover());
+                        ui.painter().text(name.left_top() + vec2(PERMISSION_NAME_X, 2.0), egui::Align2::LEFT_TOP, "Custom", egui::FontId::new(14.0, crate::render::bold_family()), TEXT);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            let width = PERMISSION_FIELD_W.min(full - PERMISSION_FIELD_X - 60.0).max(120.0);
+                            for (column, label, hint) in [
+                                (1, "iOS Permission Key", "NSSpeechRecognitionUsageDescription"),
+                                (2, "Android Permission Name", "android.permission.RECORD_AUDIO"),
+                                (3, "Permission Message", "Enter a permission message"),
+                            ] {
+                                ui.label(RichText::new(label).size(12.0).color(MUTED));
+                                ui.add_sized([width, 20.0], egui::TextEdit::singleline(&mut row[column]).frame(false).margin(egui::Margin::ZERO).hint_text(RichText::new(hint).color(MUTED)));
+                                ui.add_space(12.0);
+                            }
+                        });
+                    });
+                    let bottom = ui.cursor().min.y;
+                    let bin = egui::Rect::from_center_size(egui::pos2(top.x + PERMISSION_FIELD_X + PERMISSION_FIELD_W.min(full - PERMISSION_FIELD_X - 16.0) - 20.0, (top.y + bottom) / 2.0), vec2(24.0, 24.0));
+                    let hit = ui.interact(bin, ui.id().with("bin"), egui::Sense::click()).on_hover_text("Delete");
+                    ui.painter().text(bin.center(), egui::Align2::CENTER_CENTER, crate::app::LUCIDE_TRASH.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if hit.hovered() { TEXT } else { MUTED });
+                    if hit.clicked() { remove = Some(index); }
+                    ui.add_space(6.0);
+                });
+            }
         });
     ui.add_space(crate::settings_ui::BLOCK_GAP);
-    let mut custom = rows(p, "perm.custom");
-    let before = custom.clone();
-    let mut remove = None;
-    for (index, row) in custom.iter_mut().enumerate() {
-        row.resize(row.len().max(5), String::new());
-        ui.push_id(("custom-permission", index), |ui| {
-            crate::settings_ui::card(ui, &format!("custom-permission-{index}"), "Custom", None, "", |ui| {
-                if ui.small_button("Delete").clicked() { remove = Some(index); }
-            }, |ui| {
-                for (column, label, hint) in [
-                    (1, "iOS Permission Key", "NSSpeechRecognitionUsageDescription"),
-                    (2, "Android Permission Name", "android.permission.RECORD_AUDIO"),
-                    (3, "Permission Message", "Enter a permission message"),
-                ] {
-                    crate::settings_ui::field(ui, PERMISSION_FIELD_W.min(ui.available_width()), label, false, &mut row[column], hint);
-                    ui.add_space(8.0);
-                }
-                if row[1].trim().is_empty() && row[2].trim().is_empty() {
-                    note(ui, "Enter an iOS key or an Android permission name.");
-                }
-                if row[3].trim().is_empty() { note(ui, "Enter a permission message to enable this custom permission."); }
-            });
-        });
-    }
     if let Some(index) = remove { custom.remove(index); }
     if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Permission", 30.0).clicked() {
         custom.push(vec!["Custom".into(), String::new(), String::new(), String::new(), String::new()]);

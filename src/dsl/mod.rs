@@ -1799,7 +1799,8 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
     };
     // The settings an action keeps besides its catalogue params: the index of the list operations, an event's parameters
     // (`param:<key>`), the page of a FlutterFlow library an import's Navigate To named (crate::ff_import_actions).
-    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state" | "update_page_state" | "update_component_state", "index") | ("scroll_to", "position") | ("navigate_to", "library_page"))
+    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state" | "update_page_state" | "update_component_state", "index") | ("scroll_to", "position") | ("navigate_to", "library_page")
+        | ("update_app_state" | "update_page_state" | "update_component_state", "more"))
         || (kind == "firebase_analytics" && k.starts_with("param:"))
         || (kind == "api_call" && crate::online_actions::API_CALL_EXTRA.contains(&k));
     let names: Vec<String> = d.params.iter().map(|p| p.key.to_string()).collect();

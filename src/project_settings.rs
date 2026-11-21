@@ -399,7 +399,8 @@ pub fn permissions(p: &Project) -> Vec<Permission> {
         all.push(Permission {
             name: row[0].clone(),
             ios: (!row[1].trim().is_empty()).then(|| row[1].trim().to_string()),
-            android: (!row[2].trim().is_empty()).then(|| {
+            // « android.permission. » with no name (an import's, as FlutterFlow keeps it) asks for nothing on Android.
+            android: (!row[2].trim().is_empty() && !row[2].trim().ends_with('.')).then(|| {
                 if row[2].contains('.') { row[2].trim().into() }
                 else { format!("android.permission.{}", row[2].trim()) }
             }),

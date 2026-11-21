@@ -48,7 +48,6 @@ const fn a(id: &'static str, label: &'static str, category: &'static str, glyph:
     ActionDef { id, label, category, glyph, params, output }
 }
 
-const OPS: &[&str] = &["Set Value", "Toggle Value", "Increment Value", "Decrement Value", "Reset Value"];
 /// Update App State's operations: those of page and component state, then the list ones (`StateOp::ALL`'s labels,
 /// test `app_state_operations_are_the_model_s`).
 const APP_OPS: &[&str] = &["Set Value", "Toggle Value", "Increment Value", "Decrement Value", "Reset Value",
@@ -812,10 +811,13 @@ pub fn summary(a: &Action, project: &Project) -> String {
                     P::Page => project.page(v.parse().unwrap_or(0)).map(|x| x.name.clone()).unwrap_or("no page".into()),
                     P::Component => project.component(v.parse().unwrap_or(0)).map(|x| x.name.clone()).unwrap_or("no component".into()),
                     P::Widget(_) => crate::app::find_node(project, v.parse().unwrap_or(0)).map(|n| n.display_name()).unwrap_or("all".into()),
-                    _ => v.chars().take(40).collect(),
+                    // A value set from a variable as what it reads (never the binding's JSON).
+                    _ => crate::bindings::shown_value(v).chars().take(40).collect(),
                 }
             });
             let mut s = first.unwrap_or_default();
+            let more = more_fields(c).len();
+            if more > 0 { s = format!("{s} (+{more} field{})", if more == 1 { "" } else { "s" }); }
             if !c.output.is_empty() {
                 s = format!("{s}  → {}", c.output);
             }
@@ -1397,7 +1399,9 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
     } else {
         ident(&c.left)
     };
-    let right = if c.right.trim().parse::<f64>().is_ok() || c.right == "true" || c.right == "false" { c.right.trim().to_string() } else { q(&c.right) };
+    // A text variable compares with text (« '5' »), whatever the value looks like.
+    let text_left = crate::bindings::bound(&c.left).and_then(|b| b.ty).is_some_and(|t| matches!(t, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum));
+    let right = if !text_left && (c.right.trim().parse::<f64>().is_ok() || c.right == "true" || c.right == "false") { c.right.trim().to_string() } else { q(&c.right) };
     match c.op {
         CondOp::Equal => format!("{left} == {right}"),
         CondOp::NotEqual => format!("{left} != {right}"),
@@ -1411,6 +1415,27 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
         CondOp::IsEmpty => format!("({left} == null || '${{{left}}}'.isEmpty)"),
         CondOp::Contains => format!("'${{{left}}}'.contains({right})"),
     }
+}
+
+/// The other fields an Update App / Page / Component State sets after its first (FlutterFlow's one action updating
+/// several fields): `more`, a JSON list of {variable, op, value, index}.
+pub fn more_fields(c: &ActionCall) -> Vec<std::collections::BTreeMap<String, String>> {
+    if !matches!(c.kind.as_str(), "update_app_state" | "update_page_state" | "update_component_state") { return vec![]; }
+    c.params.get("more").and_then(|m| serde_json::from_str(m).ok()).unwrap_or_default()
+}
+
+/// A state update as one call per field it sets: the first, then each of `more_fields` (the export and the preview
+/// run them so, in order).
+pub fn each_field(c: &ActionCall) -> Vec<ActionCall> {
+    let mut first = c.clone();
+    first.params.remove("more");
+    let mut out = vec![first];
+    for f in more_fields(c) {
+        let mut x = ActionCall { kind: c.kind.clone(), disabled: c.disabled, ..Default::default() };
+        x.params = f;
+        out.push(x);
+    }
+    out
 }
 
 /// A value given to a variable (a page's or component's parameter, a state field) in Dart, of its type: a value set
@@ -2133,8 +2158,10 @@ fn glyph(a: &Action) -> &'static str {
 // overlap and the view can be panned and zoomed freely. screen = canvas.min + pan + world * zoom,
 // with the flow's top centre at world (0, 0).
 
-const NODE_W: f32 = 270.0;
-const NODE_H: f32 = 62.0;
+// The cards of FlutterFlow 7.2.44's Action Flow Editor at 100 % (evidence/vocostar-panels-20261120/flutterflow/06b):
+// 235 × 78, « Action 2 », the action's name, its target in orange.
+const NODE_W: f32 = 235.0;
+const NODE_H: f32 = 78.0;
 const GAP: f32 = 46.0;
 const BR_GAP: f32 = 44.0;
 const SPLIT: f32 = 16.0;
@@ -2180,6 +2207,24 @@ struct Canvas<'a> {
     project: &'a Project,
     sel: Option<Sel>,
     picking: Option<Sel>,
+    /// The numbers the cards get in the order they are drawn (« Action 3 », « Conditional Action 2 »).
+    actions_n: usize,
+    conditions_n: usize,
+    /// The number a condition got before its branches were drawn (it is drawn after them).
+    numbered: Vec<usize>,
+}
+
+/// A condition as the original's cards say it: « creditcheck == true », « 2 Conditions (OR) ».
+pub fn cond_short(c: &Condition) -> String {
+    if !c.extra.is_empty() { return format!("{} Conditions ({})", c.extra.len() + 1, if c.any { "OR" } else { "AND" }); }
+    let left = if c.left.trim().is_empty() { "(choose a value)".to_string() } else { crate::bindings::shown_value(&c.left) };
+    let op = match c.op {
+        CondOp::Equal => "==", CondOp::NotEqual => "!=", CondOp::Greater => ">", CondOp::Less => "<", CondOp::GreaterOrEqual => ">=",
+        CondOp::LessOrEqual => "<=", CondOp::IsTrue => return left, CondOp::IsFalse => return format!("!{left}"),
+        CondOp::IsSet => return format!("{left} is set and not empty"), CondOp::IsEmpty => return format!("{left} is empty"),
+        CondOp::Contains => "contains",
+    };
+    format!("{left}  {op}  {}", c.right)
 }
 
 impl<'a> Canvas<'a> {
@@ -2264,37 +2309,37 @@ impl<'a> Canvas<'a> {
         if !r.intersects(self.rect) {
             return;
         }
-        let accent = match a {
-            Action::Conditional { .. } => Color32::from_rgb(0xF2, 0xA6, 0x3B),
-            Action::Loop { .. } => Color32::from_rgb(0x6A, 0x9C, 0xF6),
-            Action::Parallel { .. } => Color32::from_rgb(0xB7, 0x7C, 0xF2),
-            Action::TryCatch { .. } => YELLOW,
-            Action::Terminate | Action::LoopBreak => RED,
-            _ => Color32::from_rgb(0x3C, 0xD6, 0xC0),
+        // FlutterFlow 7.2.44's card (06b): « Action 2 » or « Conditional Action 1 » small and grey, then the action's name
+        // (or the condition, « creditcheck == true ») in bold, then its target in orange; ↑ ↓ ⋮ at the top right.
+        let cr = egui::CornerRadius::same((8.0 * z).min(255.0) as u8);
+        let fill = if hovered { Color32::from_rgb(0x26, 0x28, 0x2E) } else { Color32::from_rgb(0x1C, 0x1D, 0x22) };
+        self.painter.rect(r, cr, fill, Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { Color32::from_rgb(0x8B, 0x84, 0xF7) } else { BORDER }), egui::StrokeKind::Inside);
+        let (label, title, detail) = match a {
+            Action::Conditional { condition, .. } => (format!("Conditional Action {}", self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
+            Action::Loop { condition, .. } => (format!("Loop Action {}", self.numbered.pop().unwrap_or(0)), cond_short(condition), String::new()),
+            _ => {
+                self.actions_n += 1;
+                let t = if disabled { format!("{} (disabled)", a.title()) } else { a.title().to_string() };
+                // Its target, not its output (FlutterFlow's card: « userCreditsCheck »).
+                let detail = if matches!(a, Action::Parallel { .. } | Action::TryCatch { .. }) { String::new() } else { summary(a, self.project) };
+                let detail = detail.split("  → ").next().unwrap_or_default().to_string();
+                (format!("Action {}", self.actions_n), t, detail)
+            }
         };
-        let cr = egui::CornerRadius::same((10.0 * z).min(255.0) as u8);
-        let fill = if disabled {
-            Color32::from_rgb(0x1E, 0x1E, 0x22)
-        } else if hovered {
-            Color32::from_rgb(0x26, 0x28, 0x2E)
-        } else {
-            PANEL2
-        };
-        self.painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: Color32::from_black_alpha(70) }.as_shape(r, cr));
-        self.painter.rect(r, cr, fill, Stroke::new(if selected { 2.0 } else { 1.0 }, if selected { ACCENT_HI } else { BORDER }), egui::StrokeKind::Inside);
-        let stripe = egui::Rect::from_min_size(r.min, vec2(4.0 * z, r.height()));
-        self.painter.rect_filled(stripe, egui::CornerRadius { nw: cr.nw, sw: cr.sw, ne: 0, se: 0 }, if disabled { MUTED } else { accent });
-        let icon_c = r.left_center() + vec2(26.0 * z, 0.0);
-        self.painter.circle_filled(icon_c, 15.0 * z, accent.gamma_multiply(0.18));
-        self.painter.text(icon_c, egui::Align2::CENTER_CENTER, glyph(a), egui::FontId::proportional(15.0 * z), if disabled { MUTED } else { accent });
-        let title = if disabled { format!("{} (disabled)", a.title()) } else { a.title().to_string() };
-        let tx = r.left() + 50.0 * z;
-        let g = self.text_fit(&title, 14.0, true, NODE_W - 82.0, if disabled { MUTED } else { TEXT });
-        self.painter.galley(pos2(tx, r.top() + 12.0 * z), g, TEXT);
-        let s = summary(a, self.project);
-        let g = self.text_fit(if s.is_empty() { " " } else { &s }, 12.0, false, NODE_W - 64.0, MUTED);
-        self.painter.galley(pos2(tx, r.top() + 34.0 * z), g, MUTED);
-        self.painter.text(r.right_top() + vec2(-10.0 * z, 10.0 * z), egui::Align2::RIGHT_TOP, format!("{number}"), egui::FontId::proportional(11.0 * z), MUTED);
+        let _ = number;
+        let tx = r.left() + 12.0 * z;
+        let g = self.text_fit(&label, 11.5, false, NODE_W - 90.0, MUTED);
+        self.painter.galley(pos2(tx, r.top() + 12.0 * z), g, MUTED);
+        let g = self.text_fit(&title, 13.0, true, NODE_W - 24.0, if disabled { MUTED } else { TEXT });
+        self.painter.galley(pos2(tx, r.top() + 30.0 * z), g, TEXT);
+        if !detail.is_empty() {
+            let g = self.text_fit(&detail, 12.5, false, NODE_W - 24.0, Color32::from_rgb(0xF2, 0x8C, 0x38));
+            self.painter.galley(pos2(tx, r.top() + 49.0 * z), g, TEXT);
+        }
+        let icons = egui::FontId::new(12.0 * z, egui::FontFamily::Name("lucide-light".into()));
+        for (k, glyph) in ['\u{e0b7}', '\u{e042}', '\u{e04a}'].iter().enumerate() {
+            self.painter.text(r.right_top() + vec2(-(12.0 + 22.0 * k as f32) * z, 16.0 * z), egui::Align2::CENTER_CENTER, glyph.to_string(), icons.clone(), MUTED);
+        }
     }
 
     /// A list of actions with its top centre at `top`; returns its height.
@@ -2325,6 +2370,8 @@ impl<'a> Canvas<'a> {
             self.card(card_min, a, here, i + 1);
             return size.y;
         }
+        // A condition is numbered before the actions of its branches (FlutterFlow counts in reading order).
+        if matches!(a, Action::Conditional { .. } | Action::Loop { .. }) { self.conditions_n += 1; self.numbered.push(self.conditions_n); }
         let is_loop = matches!(a, Action::Loop { .. });
         let sizes: Vec<egui::Vec2> = branches.iter().map(|b| measure_list(b)).collect();
         let total: f32 = sizes.iter().map(|s| s.x).sum::<f32>() + BR_GAP * (sizes.len().saturating_sub(1)) as f32;
@@ -2407,9 +2454,9 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
     let graph_w = graph.x + 2.0 * LOOP_SIDE + 40.0;
     let graph_h = NODE_H + graph.y + 40.0;
     if ed.fit {
-        // fit the width (readable text); tall flows scroll down
-        ed.zoom = ((rect.width() - 40.0) / graph_w).clamp(0.6, 1.0);
-        ed.pan = vec2(rect.width() / 2.0, 24.0);
+        // At 100 %, the first action at the top (FlutterFlow 7.2.44 opens the flow so: 06b); wide flows scroll.
+        ed.zoom = 1.0;
+        ed.pan = vec2(rect.width() / 2.0, 24.0 - NODE_H);
         ed.fit = false;
     }
     // pan by dragging the background or scrolling, zoom with ⌘/Ctrl + scroll (or pinch) around the pointer
@@ -2452,11 +2499,11 @@ fn flow_canvas(ui: &mut Ui, size: egui::Vec2, list: &[Action], ed: &mut FlowEdit
     }
     let origin = rect.min + ed.pan;
     let picking = ed.picking.as_ref().filter(|p| !p.1).map(|p| p.0.clone());
-    let mut cv = Canvas { ui, painter: painter.clone(), rect, origin, zoom: ed.zoom, ops: vec![], project, sel: ed.sel.clone(), picking };
-    // trigger card
+    let mut cv = Canvas { ui, painter: painter.clone(), rect, origin, zoom: ed.zoom, ops: vec![], project, sel: ed.sel.clone(), picking, actions_n: 0, conditions_n: 0, numbered: vec![] };
+    // The trigger's card, only while the flow is empty: FlutterFlow 7.2.44 starts with the first action (06b).
     let z = cv.zoom;
     let tr = egui::Rect::from_min_size(cv.to_screen(pos2(-NODE_W / 2.0, 0.0)), vec2(NODE_W, NODE_H) * z);
-    if tr.intersects(rect) {
+    if list.is_empty() && tr.intersects(rect) {
         let cr = egui::CornerRadius::same((10.0 * z) as u8);
         painter.rect(tr, cr, Color32::from_rgb(0x26, 0x22, 0x4A), Stroke::new(1.0, Color32::from_rgb(0x3A, 0x33, 0x7A)), egui::StrokeKind::Inside);
         let g = cv.text_fit(&format!("⚡ {trigger_label}"), 14.0, true, NODE_W - 30.0, TEXT);
@@ -2528,7 +2575,66 @@ fn named_values_ui(ui: &mut Ui, c: &mut ActionCall, prefix: &str, names: &[(Stri
     for (name, ty) in names {
         ui.label(RichText::new(format!("{name} ({ty})")).color(MUTED).size(12.5));
         let value = c.params.entry(format!("{prefix}{name}")).or_default();
-        if !bound_value_ui(ui, value) { ui.add(egui::TextEdit::singleline(value).desired_width(240.0)); }
+        if bound_value_ui(ui, value) { continue; }
+        // A Boolean: True / False (never the text « true »).
+        if ty == VarType::Boolean.label() { boolean_value_ui(ui, value); } else { ui.add(egui::TextEdit::singleline(value).desired_width(240.0)); }
+    }
+}
+
+/// The type of the state field a state update sets (app state, else the page's or component's state of that name).
+fn state_field_type(project: &Project, c: &ActionCall, name: &str) -> Option<VarType> {
+    let field = match c.kind.as_str() {
+        "update_app_state" => project.app_state.iter().find(|v| v.name == name),
+        "update_page_state" => project.pages.iter().flat_map(|p| &p.state).find(|v| v.name == name),
+        "update_component_state" => project.components.iter().flat_map(|x| &x.root.inspector.component_state).find(|v| v.name == name),
+        _ => None,
+    }?;
+    (!field.is_list).then_some(field.ty)
+}
+
+/// A Boolean value: True / False, as the original's Boolean values (a switch and its word).
+fn boolean_value_ui(ui: &mut Ui, val: &mut String) {
+    ui.horizontal(|ui| {
+        let mut on = val.trim() == "true";
+        if crate::right::toggle(ui, &mut on).changed() { *val = on.to_string(); }
+        ui.label(RichText::new(if on { "True" } else { "False" }).color(TEXT).size(12.5));
+    });
+}
+
+/// The fields a state update sets after its first (`more_fields`): each « Field n » with its update type and value
+/// (True / False for a Boolean), × to remove it, and « Add Field ».
+fn more_fields_ui(ui: &mut Ui, c: &mut ActionCall, project: &Project) {
+    let mut fields = more_fields(c);
+    let mut changed = false;
+    let mut remove = None;
+    for (i, f) in fields.iter_mut().enumerate() {
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("Field {}", i + 2)).strong().size(12.5));
+            if ui.small_button("×").on_hover_text("Remove this field").clicked() { remove = Some(i); }
+        });
+        let variable = f.entry("variable".into()).or_default();
+        changed |= ui.add(egui::TextEdit::singleline(variable).desired_width(240.0)).changed();
+        let name = variable.clone();
+        let op = f.entry("op".into()).or_insert_with(|| "Set Value".into());
+        egui::ComboBox::from_id_salt(("more_op", i)).selected_text(op.as_str()).width(220.0).show_ui(ui, |ui| {
+            for label in APP_OPS { changed |= ui.selectable_value(op, label.to_string(), *label).changed(); }
+        });
+        if op_of(op).needs_value() {
+            let ty = state_field_type(project, c, &name);
+            let value = f.entry("value".into()).or_default();
+            if bound_value_ui(ui, value) {}
+            else if ty == Some(VarType::Boolean) { let before = value.clone(); boolean_value_ui(ui, value); changed |= *value != before; }
+            else { changed |= ui.add(egui::TextEdit::singleline(value).desired_width(240.0)).changed(); }
+        }
+    }
+    if let Some(i) = remove { fields.remove(i); changed = true; }
+    if ui.button("+ Add Field").clicked() {
+        fields.push(std::collections::BTreeMap::from([("op".to_string(), "Set Value".to_string())]));
+        changed = true;
+    }
+    if changed {
+        if fields.is_empty() { c.params.remove("more"); } else { c.params.insert("more".into(), serde_json::to_string(&fields).unwrap_or_default()); }
     }
 }
 
@@ -2793,7 +2899,75 @@ pub fn inline_audit(ctx: &egui::Context, target: FlowTarget, picker: bool, pendi
 /// AI Selector / Cut / Disable / Delete), the action dropdown with its categorized picker, and the
 /// chosen action's settings. `triggers`: (trigger, label, available here). Returns the trigger to
 /// open in the full Action Flow Editor.
+/// The actions of a flow as the original counts them (« 5 actions »): every action, those inside conditions, loops and
+/// branches too, not the conditions themselves.
+pub fn action_count(list: &[Action]) -> usize {
+    let mut n = 0;
+    walk(list, &mut |a| if !matches!(a, Action::Conditional { .. } | Action::Loop { .. } | Action::Parallel { .. } | Action::TryCatch { .. }) { n += 1 });
+    n
+}
+
+/// « 1 action », « 5 actions ».
+fn actions_label(n: usize) -> String { if n == 1 { "1 action".into() } else { format!("{n} actions") } }
+
+/// The Actions tab once the widget or page has actions, as FlutterFlow 7.2.44 shows it (the user's VocoStar,
+/// evidence/vocostar-panels-20261120/flutterflow 02, 04b, 06, 07b): a card per trigger with its count of actions and a
+/// ⋮ menu, then « Add New Trigger » (the triggers not used yet); a widget whose actions are all its callbacks (a custom
+/// widget's, 05b) shows « Open Action Flow Editor · 5 actions configured » and « Add Action ». The trigger to open in
+/// the Action Flow Editor, or None while the tab has no action (the caller draws its empty state).
+fn trigger_cards(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Option<Trigger>> {
+    let used: Vec<(Trigger, &'static str, usize)> = triggers.iter()
+        .filter_map(|(t, l, _)| { let n = action_count(&load(app, &FlowEditor::new(target, *t)).unwrap_or_default()); (n > 0).then_some((*t, *l, n)) }).collect();
+    if used.is_empty() { return None; }
+    let mut open = None;
+    let lucide = |_: char, size: f32| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+    if used.iter().all(|(t, _, _)| matches!(t, Trigger::Callback(_))) {
+        let total: usize = used.iter().map(|(_, _, n)| n).sum();
+        let card = egui::Frame::new().stroke(Stroke::new(1.0, crate::app::BORDER)).corner_radius(10).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("Open Action Flow Editor").font(egui::FontId::new(13.0, crate::render::bold_family())).color(TEXT));
+            ui.label(RichText::new(if total == 1 { "1 action configured".to_string() } else { format!("{total} actions configured") }).color(MUTED).size(12.0));
+        }).response;
+        ui.painter().text(card.rect.right_center() - egui::vec2(18.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e04d}'.to_string(), lucide('\u{e04d}', 13.0), MUTED);
+        if ui.interact(card.rect, ui.id().with(("open-callback-flow", format!("{target:?}"))), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open = Some(used[0].0); }
+        ui.add_space(12.0);
+        if crate::right::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add Action").clicked() { open = Some(used[0].0); }
+        return Some(open);
+    }
+    let mut delete = None;
+    for (t, label, n) in &used {
+        let label = if *t == PAGE_DISPOSE && matches!(target, FlowTarget::PageLoad(_)) { "On Dispose" } else { *label };
+        // 54 tall as FlutterFlow's (12 above and below, the title, 4, the count), 10 apart.
+        let card = egui::Frame::new().stroke(Stroke::new(1.0, crate::app::BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.label(RichText::new(label).font(egui::FontId::new(13.0, crate::render::bold_family())).color(TEXT));
+            ui.label(RichText::new(actions_label(*n)).color(MUTED).size(12.0));
+        }).response;
+        // ⋮ at the right: open or delete the trigger.
+        let kebab = egui::Rect::from_center_size(card.rect.right_center() - egui::vec2(20.0, 0.0), egui::vec2(24.0, 24.0));
+        let k = ui.interact(kebab, ui.id().with(("trigger-menu", format!("{target:?}"), label)), Sense::click());
+        ui.painter().text(kebab.center(), egui::Align2::CENTER_CENTER, '\u{e0b7}'.to_string(), lucide('\u{e0b7}', 14.0), MUTED);
+        egui::Popup::menu(&k).show(|ui| {
+            if ui.button("Open Action Flow Editor").clicked() { open = Some(*t); }
+            if ui.button("Delete Trigger").clicked() { delete = Some(*t); }
+        });
+        if !k.hovered() && ui.interact(card.rect, ui.id().with(("trigger-card", format!("{target:?}"), label)), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open = Some(*t); }
+        ui.add_space(4.0);
+    }
+    if let Some(t) = delete { store(app, &FlowEditor::new(target, t), vec![]); }
+    // « Add New Trigger »: the triggers this widget has and doesn't use yet.
+    let add = crate::right::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add New Trigger");
+    egui::Popup::menu(&add).width(add.rect.width()).show(|ui| {
+        for (t, label, ok) in triggers.iter().filter(|(t, _, ok)| *ok && !matches!(t, Trigger::Callback(_)) && !used.iter().any(|u| u.0 == *t)) {
+            if ui.add_enabled(*ok, egui::Button::new(*label)).clicked() { open = Some(*t); }
+        }
+    });
+    Some(open)
+}
+
 pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &[(Trigger, &'static str, bool)]) -> Option<Trigger> {
+    if let Some(open) = trigger_cards(app, ui, target, triggers) { return open; }
     let state_id = egui::Id::new(("inline_action", format!("{target:?}")));
     let mut st: InlineState = ui.data(|d| d.get_temp(state_id)).unwrap_or_default();
     let list_for = |app: &FlowApp, trigger: Trigger| -> Vec<Action> { load(app, &FlowEditor::new(target, trigger)).unwrap_or_default() };
@@ -3345,6 +3519,13 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                                 if d.id == "update_app_state" && pd.key == "value" && op_of(c.get("op")).is_list_op() && !op_of(c.get("op")).needs_value() {
                                                     continue;
                                                 }
+                                                // A Boolean field's value: True / False, as the original shows it (never the text « true »).
+                                                if pd.key == "value" && state_field_type(&project, c, c.get("variable")) == Some(VarType::Boolean) && crate::bindings::bound(c.get("value")).is_none() {
+                                                    ui.label(RichText::new(pd.label).color(MUTED).size(12.5));
+                                                    let v = c.params.entry(pd.key.to_string()).or_insert_with(|| "false".into());
+                                                    boolean_value_ui(ui, v);
+                                                    continue;
+                                                }
                                                 let v = c.params.entry(pd.key.to_string()).or_insert_with(|| pd.default.to_string());
                                                 if let Some(idx) = param_ui(ui, pd, v, scoped.as_ref().unwrap_or(&info), (sel.idx, pd.key)) { open_source = Some(idx); }
                                             }
@@ -3352,6 +3533,10 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                             if wants_index(c) {
                                                 let v = c.params.entry(INDEX_PARAM.key.to_string()).or_default();
                                                 if let Some(idx) = param_ui(ui, &INDEX_PARAM, v, scoped.as_ref().unwrap_or(&info), (sel.idx, INDEX_PARAM.key)) { open_source = Some(idx); }
+                                            }
+                                            // The other fields the same update sets (FlutterFlow's « Add Field »), each with its update type and value.
+                                            if matches!(c.kind.as_str(), "update_app_state" | "update_page_state" | "update_component_state") {
+                                                more_fields_ui(ui, c, &project);
                                             }
                                         }
                                         if c.kind == "action_block" {
@@ -3701,7 +3886,6 @@ mod tests {
     #[test]
     fn app_state_operations_are_the_model_s() {
         assert_eq!(APP_OPS, StateOp::ALL.map(StateOp::label));
-        assert_eq!(OPS, &APP_OPS[..5]);
         for op in StateOp::ALL {
             assert_eq!(op_of(op.label()), op);
         }

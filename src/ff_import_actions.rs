@@ -407,11 +407,56 @@ impl<'a> Reader<'a> {
         if v.get("confirmationDialogResponse").is_some() {
             return Condition { left: "confirmDialogResponse".into(), op: CondOp::IsTrue, ..Default::default() };
         }
+        // A check (a value against a typed one), or checks combined: as the editor writes them (« creditcheck == true »,
+        // « 2 Conditions (OR) »).
+        if let Some(c) = self.native_condition(v, owner) { return c; }
         let left = match self.bound(v, owner, Some(VarType::Boolean)) {
             Some(b) => bound_value(&b),
             None => { self.outcome.values_unread += 1; self.note("a condition couldn't be read: it is never true".into()); "false".into() }
         };
         Condition { left, op: CondOp::IsTrue, ..Default::default() }
+    }
+
+    /// A condition the editor's own checks say: a variable (or an earlier action's result) compared with a typed value,
+    /// tested set or empty, true; or several of those combined (AND / OR). None for anything else.
+    fn native_condition(&mut self, v: &Value, owner: Owner) -> Option<Condition> {
+        let var = v.get("variable").unwrap_or(v);
+        let Some(call) = var.get("functionCall").filter(|_| text_of(var, "source").as_deref() == Some("FUNCTION_CALL")) else {
+            // A Boolean variable alone.
+            let left = self.leaf(var, owner)?;
+            return Some(Condition { left, op: CondOp::IsTrue, ..Default::default() });
+        };
+        let values = call.get("values").and_then(Value::as_array).cloned().unwrap_or_default();
+        if let Some(op) = text_of(call, "combineConditions.operator") {
+            let mut parts = values.iter().map(|x| self.native_condition(x, owner)).collect::<Option<Vec<_>>>()?;
+            if parts.is_empty() || parts.iter().any(|p| !p.extra.is_empty()) { return None; }
+            let mut first = parts.remove(0);
+            first.extra = parts;
+            first.any = op == "OR_OP" || op == "OR";
+            return Some(first);
+        }
+        let op = match text_of(call, "condition.relation")?.as_str() {
+            "EQUAL_TO" => CondOp::Equal, "NOT_EQUAL_TO" => CondOp::NotEqual, "GREATER_THAN" => CondOp::Greater, "LESS_THAN" => CondOp::Less,
+            "GREATER_THAN_OR_EQUAL_TO" => CondOp::GreaterOrEqual, "LESS_THAN_OR_EQUAL_TO" => CondOp::LessOrEqual,
+            "EXISTS_AND_NON_EMPTY" => CondOp::IsSet, "DOES_NOT_EXIST_OR_IS_EMPTY" => CondOp::IsEmpty, _ => return None,
+        };
+        let left = self.leaf(values.first()?.get("variable")?, owner)?;
+        let right = if op.unary() { String::new() } else { text_of(values.get(1)?, "inputValue.serializedValue")? };
+        Some(Condition { left, op, right, ..Default::default() })
+    }
+
+    /// A variable without operations, as a condition's left side: an earlier action's result by its name, else the
+    /// variable set from its source (`bindings::bound_value`, typed).
+    fn leaf(&mut self, var: &Value, owner: Owner) -> Option<String> {
+        if var.get("operations").is_some_and(|o| o.as_array().is_some_and(|a| !a.is_empty())) { return None; }
+        if text_of(var, "source").as_deref() == Some("ACTION_OUTPUTS") {
+            let name = text_of(var, "baseVariable.actionOutput.outputVariableIdentifier.name")?;
+            // A name of the app state would read the app state (cond_dart): a code expression then.
+            if self.project.app_state.iter().chain(&self.project.constants).any(|v| v.name == name) { return None; }
+            return Some(ident(&name));
+        }
+        let b = self.source(var, owner)?;
+        Some(bound_value(&b))
     }
 
     // ------------------------------------------------------------ the actions
@@ -658,7 +703,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Update App State / Page State / Component State: one action per field it updates, in order.
+    /// Update App State / Page State / Component State: one action, as FlutterFlow's, its first field in `variable`,
+    /// `op`, `value`, `index` and the others after it in `more` (`actions::more_fields`).
     fn state_update(&mut self, v: &Value, owner: Owner, body: &Value) -> Result<Vec<Action>, String> {
         let kind = match (text_of(v, "stateVariableType").as_deref(), owner) {
             (Some("APP_STATE"), _) => "update_app_state",
@@ -673,7 +719,7 @@ impl<'a> Reader<'a> {
             c.params.insert("scope".into(), scope.into());
             return Ok(vec![Action::Do(c)]);
         }
-        let mut out = vec![];
+        let mut fields: Vec<BTreeMap<String, String>> = vec![];
         for u in &updates {
             let key = text_of(u, "fieldIdentifier.key").unwrap_or_default();
             let name = self.keys.state.get(&key).cloned().or_else(|| text_of(u, "fieldIdentifier.name")).ok_or("a state update without its field")?;
@@ -694,11 +740,15 @@ impl<'a> Reader<'a> {
             c.params.insert("op".into(), op.label().into());
             if let Some(x) = value { c.params.insert("value".into(), self.value(Some(x), owner, None)); }
             if let Some(x) = index { c.params.insert("index".into(), self.value(Some(x), owner, Some(VarType::Integer))); }
-            if flag(body, "disableAction") == Some(true) { c.disabled = true; }
-            out.push(Action::Do(c));
+            fields.push(c.params.into_iter().filter(|(k, _)| matches!(k.as_str(), "variable" | "op" | "value" | "index")).collect());
         }
-        if out.is_empty() { return Err("a state update without fields".into()); }
-        Ok(out)
+        let mut c = crate::actions::new_call(crate::actions::def(kind).ok_or("no state update in the catalogue")?);
+        let mut rest = fields.into_iter();
+        c.params.extend(rest.next().ok_or("a state update without fields")?);
+        let more: Vec<_> = rest.collect();
+        if !more.is_empty() { c.params.insert("more".into(), serde_json::to_string(&more).unwrap_or_default()); }
+        if flag(body, "disableAction") == Some(true) { c.disabled = true; }
+        Ok(vec![Action::Do(c)])
     }
 
     /// An API endpoint's name by its key.
@@ -844,6 +894,20 @@ impl<'a> Reader<'a> {
             _ => return None,
         };
         if b.ty.is_none() && b.source == Source::Global && b.name == "Current Time" { b.ty = Some(VarType::DateTime); }
+        // The variable's own type (a condition compares a text with text, a number with a number).
+        if b.ty.is_none() {
+            let p = self.project;
+            let declared = match b.source {
+                Source::AppState => p.app_state.iter().find(|v| v.name == b.name),
+                Source::Constant => p.constants.iter().find(|v| v.name == b.name),
+                Source::PageState => p.pages.iter().filter(|x| Some(x.id) == b.page).flat_map(|x| &x.state).find(|v| v.name == b.name),
+                Source::PageParameter => p.pages.iter().filter(|x| Some(x.id) == b.page).flat_map(|x| &x.params).find(|v| v.name == b.name),
+                Source::ComponentState => p.components.iter().filter(|x| Some(x.id) == b.page).flat_map(|x| &x.root.inspector.component_state).find(|v| v.name == b.name),
+                Source::ComponentParameter => p.components.iter().filter(|x| Some(x.id) == b.page).flat_map(|x| &x.root.inspector.component_parameters).find(|v| v.name == b.name),
+                _ => None,
+            };
+            if let Some(v) = declared.filter(|v| !v.is_list) { b.ty = Some(v.ty); }
+        }
         Some(b)
     }
 

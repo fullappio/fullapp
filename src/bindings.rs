@@ -89,7 +89,11 @@ pub fn shown_value(value: &str) -> String {
         if let Some(code) = b.args.get("expression") { return format!("[{}]", code.value); }
     }
     let field = b.args.get("field").map(|f| format!(" › {}", f.value)).unwrap_or_default();
-    format!("[{} › {}{field}]", b.source.label(), b.name)
+    // A variable by its name, as the original's conditions and summaries say it (« creditcheck == true »).
+    match b.source {
+        Source::AppState | Source::PageState | Source::ComponentState | Source::PageParameter | Source::ComponentParameter | Source::Constant => b.name,
+        _ => format!("{}{field}", b.name),
+    }
 }
 
 /// The binding of a value set from a variable source (`bound_value`), None for a typed value or `{{name}}`.

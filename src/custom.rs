@@ -698,6 +698,13 @@ pub fn arguments_ui(
                             ui.selectable_value(value, trigger.label().into(), trigger.label());
                         }
                     });
+            } else if p.ty == "bool" && !p.is_list && !value.starts_with("{{") {
+                // A Boolean argument: True / False, as the original shows it (never the text « true »).
+                ui.horizontal(|ui| {
+                    let mut on = value.trim() == "true";
+                    if crate::right::toggle(ui, &mut on).changed() { *value = on.to_string(); }
+                    ui.label(RichText::new(if on { "True" } else { "False" }).color(TEXT).size(12.5));
+                });
             } else if crate::bindings::bound(value).is_some() || value.starts_with("{{block:") {
                 // Set from a variable (an import's value), or an action block given as a callback: what it is, and ×.
                 ui.horizontal(|ui| {

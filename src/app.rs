@@ -1701,6 +1701,11 @@ impl FlowApp {
                     if call.disabled {
                         continue;
                     }
+                    // A state update setting several fields: each in turn (crate::actions::each_field).
+                    if !crate::actions::more_fields(&call).is_empty() {
+                        for each in crate::actions::each_field(&call).into_iter().rev() { pv.queue.push_front(Action::Do(each)); }
+                        continue;
+                    }
                     if let Some(old) = crate::actions::to_legacy(&call) {
                         if call.kind == "navigate_to" {
                             let ms = call.get("duration").trim().parse::<f32>().unwrap_or(crate::actions::TRANSITION_DEFAULT_MS);

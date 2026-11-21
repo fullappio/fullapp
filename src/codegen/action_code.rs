@@ -101,6 +101,11 @@ impl Gen<'_> {
                     self.line(ind + 1, "),");
                     self.line(ind, ");");
                 }
+                // A state update setting several fields: one after the other (crate::actions::each_field).
+                Action::Do(call) if !crate::actions::more_fields(call).is_empty() => {
+                    let each: Vec<Action> = crate::actions::each_field(call).into_iter().map(Action::Do).collect();
+                    self.flow_actions(ind, &each);
+                }
                 Action::Do(call) => {
                     let title = a.title();
                     if call.disabled {

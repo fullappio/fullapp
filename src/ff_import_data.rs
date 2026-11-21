@@ -401,6 +401,20 @@ fn colour_hex(project: &Project, v: Option<&Value>) -> Option<String> {
 pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &Keys, page_ids: &HashMap<String, u64>, asset: &dyn Fn(&str) -> String, notes: &mut Vec<String>) {
     let file = |name: &str| yaml(files, name).unwrap_or(Value::Null);
     let details = file("app-details.yaml");
+    // The app's package name (app-details.yaml › allAppNames, the current environment's, else Production's) and display
+    // name.
+    let env = text_of(&file("environment-settings.yaml"), "currentEnvironment.key").unwrap_or_else(|| "PROD".into());
+    let names = details.pointer(&format!("/allAppNames/appNames/{env}")).or_else(|| details.pointer("/allAppNames/appNames/PROD"));
+    if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { project.package_name = package; }
+    if let Some(display) = names.and_then(|n| text_of(n, "displayName")).filter(|p| !p.is_empty()) { set(project, "app.display_name", display); }
+    // The deep link's URL scheme and host: FlutterFlow's are the project's name (« vocostar :// vocostar.com ») until
+    // set otherwise; the archive keeps only those set otherwise.
+    let scheme: String = text_of(&details, "name").unwrap_or_default().to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    if !scheme.is_empty() {
+        let routing = details.get("routingSettings");
+        set(project, "routing.scheme", routing.and_then(|r| text_of(r, "urlScheme")).unwrap_or_else(|| scheme.clone()));
+        set(project, "routing.host", routing.and_then(|r| text_of(r, "host").or_else(|| text_of(r, "urlHost"))).unwrap_or_else(|| format!("{scheme}.com")));
+    }
     // Routing (app-details.yaml › routingSettings).
     if let Some(r) = details.get("routingSettings") {
         if let Some(on) = flag(r, "enableRouting") { set(project, "app.routing", on); }
@@ -495,24 +509,25 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             notes.push("mobile-deployment.yaml: the App Store Connect private key isn't imported (enter it again in Settings › Mobile Deployment)".into());
         }
     }
-    // Permissions (permissions.yaml): the app's own, with their messages; others named by their Info.plist key go
-    // into Info.plist.
-    let mut plist: Vec<crate::file_editor::FileEntry> = vec![];
+    // Permissions (permissions.yaml): the app's own, with their messages; the others are custom permissions (Settings ›
+    // Permissions › Custom: their iOS key, Android name and message, as FlutterFlow lists them).
+    let mut custom: Vec<Vec<String>> = vec![];
     for p in file("permissions.yaml").get("userDefinedPermissions").and_then(Value::as_array).cloned().unwrap_or_default() {
         let message = text_of(&p, "message.textValue.inputValue").unwrap_or_default();
         let name = match text_of(&p, "type").as_deref() {
             Some("CAMERA") => "Camera", Some("MICROPHONE") => "Microphone", Some("PHOTO_LIBRARY") => "Photo Library", Some("LOCATION") => "Location",
             Some("CONTACTS") => "Contacts", Some("CALENDAR") => "Calendar", Some("BLUETOOTH") => "Bluetooth", Some("NOTIFICATIONS") => "Notifications",
             _ => {
-                if let Some(key) = text_of(&p, "names.iosName").filter(|k| !k.is_empty()) {
-                    plist.push(crate::file_editor::FileEntry { kind: "property".into(), name: key.clone(), value: format!("<key>{key}</key>\n<string>{}</string>", xml_text(&message)) });
-                }
+                let ios = text_of(&p, "names.iosName").unwrap_or_default();
+                let android = text_of(&p, "names.androidName").unwrap_or_default();
+                if !ios.is_empty() || !android.is_empty() { custom.push(vec!["Custom".into(), ios, android, message, String::new()]); }
                 continue;
             }
         };
         set(project, &format!("perm.{name}"), true);
         set(project, &format!("perm.{name}.message"), message);
     }
+    if !custom.is_empty() { crate::settings::set_rows(project, "perm.custom", &custom); }
     // App assets (app-assets.yaml): icon, splash, error image.
     let assets = file("app-assets.yaml");
     for (path, key) in [("appIconPath", "assets.launcher_icon"), ("splashImage.path", "assets.splash_image"), ("errorImagePath", "assets.error_image"),
@@ -585,14 +600,9 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
             if !settings.entries.iter().any(|e| e.kind == entry.kind && e.name == entry.name) { settings.entries.push(entry); }
         }
     }
-    if !plist.is_empty() {
-        let settings = config.files.entry("ios/Runner/Info.plist".to_string()).or_default();
-        for entry in plist { if !settings.entries.iter().any(|e| e.kind == entry.kind && e.name == entry.name) { settings.entries.push(entry); } }
-    }
     if !config.files.is_empty() { crate::file_editor::store(project, &config); }
 }
 
-fn xml_text(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
 
 // ---------------------------------------------------------------- custom functions
 
@@ -843,7 +853,8 @@ mod tests {
         assert!(!project.settings.values().any(|v| v.contains("SECRET")) && notes.len() == 1);
         let c = crate::file_editor::configuration(&project);
         assert_eq!(c.files[crate::file_editor::MAIN].initial_actions, ["initApp"]);
-        assert!(c.files["ios/Runner/Info.plist"].entries.iter().any(|e| e.name == "NSUserTrackingUsageDescription" && e.value.contains("Ads &amp; you.")));
+        // A permission named by its Info.plist key: a custom permission (Settings › Permissions › Custom).
+        assert_eq!(crate::settings::rows(&project, "perm.custom"), [vec!["Custom".to_string(), "NSUserTrackingUsageDescription".into(), String::new(), "Ads & you.".into(), String::new()]]);
         assert_eq!(c.files["ios/Runner/Runner.entitlements"].entries[0].kind, "entitlement");
         assert_eq!(project.env_values[0].values, ["https://api", "https://dev"]);
     }

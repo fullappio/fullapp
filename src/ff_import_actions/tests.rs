@@ -87,11 +87,11 @@ fn chains_with_conditions_and_the_page_triggers_come_over_in_order() {
     let [Action::Do(wait), Action::Conditional { condition, then, else_ifs, otherwise }, Action::Do(rebuild)] = flow.actions.as_slice() else { panic!("{:#?}", flow.actions) };
     assert_eq!((wait.kind.as_str(), wait.get("millis")), ("wait", "300"));
     assert_eq!(rebuild.kind, "rebuild");
-    // The condition reads app state `credits` (a code expression over it), the second case the page's state.
+    // The condition as the editor's own check (« credits  >  10 », app state `credits` typed Integer), the second case
+    // the page's state.
     let b = bound(&condition.left).unwrap();
-    assert_eq!(b.source, Source::CustomExpression);
-    assert!(b.args.values().any(|i| i.variable.as_ref().is_some_and(|v| v.source == Source::AppState && v.name == "credits")), "{b:?}");
-    assert!(b.args["expression"].value.contains("> (num.tryParse(('10').toString()) ?? 0)"), "{}", b.args["expression"].value);
+    assert_eq!((b.source, b.name.as_str(), b.ty, condition.op, condition.right.as_str()), (Source::AppState, "credits", Some(VarType::Integer), CondOp::Greater, "10"));
+    assert_eq!(crate::actions::cond_short(condition), "credits  >  10");
     assert_eq!(calls(then)[0].kind, "navigate_back");
     assert_eq!(else_ifs.len(), 1);
     let second = bound(&else_ifs[0].condition.left).unwrap();
@@ -175,19 +175,24 @@ fn state_updates_custom_code_blocks_events_and_translated_texts_come_over() {
     assert_eq!(flow.trigger, Trigger::OnLongPress);
     let c = calls(&flow.actions);
     let kinds: Vec<(&str, &str)> = c.iter().map(|c| (c.kind.as_str(), c.get("op"))).collect();
-    assert_eq!(kinds, [("update_app_state", "Increment Value"), ("update_app_state", "Reset Value"), ("custom_action", ""), ("action_block", ""), ("trigger_app_event", ""), ("confirm_dialog", "")]);
-    assert_eq!((c[2].get("name"), c[2].output.as_str()), ("save", "saved"));
-    let arg = bound(c[2].get("arg:amount")).unwrap();
+    // One state update setting two fields, as FlutterFlow's (its second in `more`).
+    assert_eq!(kinds, [("update_app_state", "Increment Value"), ("custom_action", ""), ("action_block", ""), ("trigger_app_event", ""), ("confirm_dialog", "")]);
+    let more = crate::actions::more_fields(c[0]);
+    assert_eq!((more.len(), more[0]["variable"].as_str(), more[0]["op"].as_str()), (1, "tags", "Reset Value"));
+    assert_eq!(crate::actions::action_count(&flow.actions), 5);
+    let c = &c[1..];
+    assert_eq!((c[0].get("name"), c[0].output.as_str()), ("save", "saved"));
+    let arg = bound(c[0].get("arg:amount")).unwrap();
     assert!(arg.args["expression"].value.starts_with("functions.twice(vCredits)"), "{arg:?}");
-    assert_eq!(c[3].get("name"), "refresh");
-    assert_eq!((c[4].get("event"), c[4].get("wait")), ("dataChanged", "true"));
+    assert_eq!(c[1].get("name"), "refresh");
+    assert_eq!((c[2].get("event"), c[2].get("wait")), ("dataChanged", "true"));
     // The block and the event exist (the event handled by the block, by its name now), the function too.
     let block = project.action_blocks.iter().find(|b| b.name == "refresh").unwrap();
     assert_eq!(calls(&block.actions)[0].get("variable"), "credits");
     assert_eq!(project.app_events.iter().find(|e| e.name == "dataChanged").map(|e| (e.scope.as_str(), e.handler.as_str())), Some(("GLOBAL", "refresh")));
     assert!(project.custom_code.iter().any(|f| f.category == "Functions" && f.name == "twice" && f.source.contains("return (n ?? 0) * 2;")));
     // The title in the app's languages: French when the app is in French, else English.
-    let title = bound(c[5].get("title")).unwrap();
+    let title = bound(c[3].get("title")).unwrap();
     assert!(title.args["expression"].value.contains("== 'fr' ? 'Supprimer ?' : 'Remove?'"), "{title:?}");
     let code = crate::codegen::page_file(&project, page(&project, "Home")).text;
     assert!(code.contains("final saved = await actions.save(") && code.contains("await action_blocks.refresh(context"), "{code}");

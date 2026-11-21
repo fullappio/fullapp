@@ -1041,6 +1041,11 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                         Ok("apicalls") => app.left = crate::app::LeftTab::ApiCalls,
                         _ => {}
                     }
+                    // FULLAPP_FF_SETTINGS=<section name> (« Permissions », « App Details »…): that section of the settings.
+                    if let Some(i) = std::env::var("FULLAPP_FF_SETTINGS").ok().and_then(|n| crate::settings::SECTIONS.iter().position(|s| s.name == n)) {
+                        app.left = crate::app::LeftTab::Settings;
+                        app.schema.settings_sel = i;
+                    }
                     if let Some(id) = named_component { app.editing = Editing::Component(id); }
                     else if let Some(id) = named_page.or(page) { app.editing = Editing::Page(id); }
                     // The rewrite dialog of the custom code covers the canvas: not in these captures.
@@ -1058,6 +1063,13 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                             if n.name == name || n.kind.label() == name || format!("{:?}", n.kind) == name || component.as_deref() == Some(name.as_str()) { found.push(n.id) }
                         }); }
                         if let Some(id) = found.get(nth) { app.selected = Some(*id); }
+                    }
+                    // FULLAPP_FF_FLOW=1: the selected widget's first flow open in the Action Flow Editor (the page's On Page
+                    // Load with nothing selected).
+                    if std::env::var("FULLAPP_FF_FLOW").is_ok() {
+                        let target = match app.selected { Some(id) => crate::actions::FlowTarget::Widget(id), None => match app.editing { Editing::Page(p) => crate::actions::FlowTarget::PageLoad(p), _ => crate::actions::FlowTarget::Widget(0) } };
+                        let trigger = app.selected.and_then(|id| app.root().and_then(|r| r.find(id)).and_then(|n| n.flows.first().map(|f| f.trigger))).unwrap_or(crate::model::Trigger::OnTap);
+                        app.flow_editor = Some(crate::actions::FlowEditor::new(target, trigger));
                     }
                     if let Ok(tab) = std::env::var("FULLAPP_FF_RIGHT") {
                         app.right = match tab.as_str() { "Actions" => crate::app::RightTab::Actions, "DynamicChildren" => crate::app::RightTab::DynamicChildren,
