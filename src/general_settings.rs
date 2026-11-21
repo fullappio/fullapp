@@ -4,34 +4,10 @@ use crate::{
     app::*,
     model::*,
     settings::{self, get, Field, Section, F},
-    settings_visual::{self, Tour, TourStep},
+    settings_visual,
 };
 use egui::{vec2, RichText, Ui};
 
-const DOCS: &str = "https://docs.flutterflow.io/resources/projects/settings/general-settings/";
-
-fn note(ui: &mut Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).color(MUTED).size(12.0)).wrap());
-}
-fn primary(ui: &mut Ui, label: &str) -> egui::Response {
-    ui.add(
-        egui::Button::new(RichText::new(label).color(egui::Color32::WHITE))
-            .fill(ACCENT)
-            .min_size(vec2(0.0, 34.0)),
-    )
-}
-fn section(ui: &mut Ui, label: &str, content: impl FnOnce(&mut Ui)) {
-    ui.add_space(16.0);
-    ui.separator();
-    egui::CollapsingHeader::new(RichText::new(label).strong().size(17.0))
-        .id_salt(("general-section", label))
-        .default_open(true)
-        .show(ui, |ui| {
-            ui.add_space(10.0);
-            content(ui);
-            ui.add_space(10.0);
-        });
-}
 fn field(
     app: &mut FlowApp,
     ui: &mut Ui,
@@ -94,25 +70,6 @@ fn saved_field(app: &mut FlowApp, ui: &mut Ui, s: &Section, key: &str) {
         ui.add_space(10.0);
     }
 }
-fn toggle(p: &mut Project, ui: &mut Ui, key: &str, label: &str, default: bool) -> bool {
-    let mut value = get(p, key, if default { "true" } else { "false" }) == "true";
-    let before = value;
-    ui.horizontal(|ui| {
-        if ui
-            .add(egui::Label::new(label).sense(egui::Sense::click()))
-            .clicked()
-        {
-            value = !value;
-        }
-        crate::setup_pages::switch(ui, &mut value, label);
-    });
-    if value != before {
-        p.settings.insert(key.into(), value.to_string());
-    }
-    ui.add_space(8.0);
-    value
-}
-
 pub fn page(app: &mut FlowApp, ui: &mut Ui, s: &Section) -> bool {
     let description = match s.name {
         "App Details" => "Edit your package name, initial page, and deep linking settings.",

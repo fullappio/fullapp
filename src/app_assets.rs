@@ -551,6 +551,19 @@ mod export_tests {
     }
 
     #[test]
+    fn app_assets_media_count_as_used() {
+        // Download Unused Project Assets off: the images App Assets names are still exported.
+        let (mut p, file) = project_with_image();
+        let source = file.to_string_lossy().into_owned();
+        p.settings.insert("assets.launcher_icon".into(), source.clone());
+        assert_eq!(crate::settings::get(&p, "download.unused_assets", "false"), "false");
+        assert!(crate::media::export_sources(&p).contains(&source));
+        p.settings.remove("assets.splash_image");
+        p.settings.remove("assets.launcher_icon");
+        assert!(!crate::media::export_sources(&p).contains(&source));
+    }
+
+    #[test]
     fn the_error_image_replaces_the_broken_image_icon() {
         let (mut p, file) = project_with_image();
         assert!(error_image_path(&p).is_none());

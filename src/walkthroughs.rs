@@ -856,7 +856,7 @@ mod export_tests {
         let files = crate::codegen::all_files(&p);
         let file = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{path}"));
         let main = file("lib/main.dart");
-        assert!(main.contains("SplashScreen(child: HomePage())") || main.contains("SplashScreen(child: NavBarPage("), "{main}");
+        assert!(main.contains("builder: (context, child) => SplashScreen(child: child!),"), "{main}");
         assert!(main.contains("Duration(milliseconds: 1500)") && main.contains("fit: BoxFit.contain"), "{main}");
         assert!(main.contains("MainAxisAlignment.spaceEvenly") && main.contains("EdgeInsets.fromLTRB(4.0, 2.0, 4.0, 2.0)") && main.contains("EdgeInsets.all(8.0)"), "{main}");
         assert!(main.contains("responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false)"), "{main}");

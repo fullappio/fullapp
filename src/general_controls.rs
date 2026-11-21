@@ -5,11 +5,11 @@
 //! with its Custom / Theme pop-up.
 use crate::app::FlowApp;
 use crate::settings::get;
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
 /// Colours and sizes shared with App Details (src/app_details.rs), sampled on the captures.
 pub use crate::app_details::{CARD_BORDER, FIELD_BORDER, FOCUS, MUTED, TEXT as BRIGHT, PANEL as PAGE, MENU_HIGHLIGHT as HOVER, TIP_BORDER,
-    BODY, NOTE, SUBTITLE, SECTION, TITLE, TIP};
+    BODY, SUBTITLE, SECTION, TITLE, TIP};
 pub const TRACK: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
 pub const POPUP: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
 pub const POPUP_BORDER: Color32 = Color32::from_rgb(0x1F, 0x23, 0x28);
@@ -32,15 +32,15 @@ pub const INFINITY: char = '\u{e1e7}';
 pub const WARNING: char = '\u{e193}';
 pub const PIPETTE: char = '\u{e13b}';
 pub const INFO: char = '\u{e0f9}';
-pub const ZOOM_IN: char = '\u{e1b6}';
 pub const SEARCH_X: char = '\u{e4ad}';
 pub const GRIP: char = '\u{e0eb}';
 pub const PLUS: char = '\u{e13d}';
 
-pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
-pub fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
-pub fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
-pub fn semibold(size: f32) -> FontId { fullapp_kit::ui::semibold(size) }
+/// The fonts of the settings pages (setup_kit's, shared with App Details and PROJECT SETUP).
+pub fn lucide(size: f32) -> FontId { crate::setup_kit::lucide(size) }
+pub fn bold(size: f32) -> FontId { crate::setup_kit::bold(size) }
+pub fn regular(size: f32) -> FontId { crate::setup_kit::regular(size) }
+pub fn semibold(size: f32) -> FontId { crate::setup_kit::semibold(size) }
 
 pub fn glyph(ui: &Ui, center: egui::Pos2, ch: char, size: f32, color: Color32) {
     ui.painter().text(center, Align2::CENTER_CENTER, ch.to_string(), lucide(size), color);
@@ -109,7 +109,6 @@ pub fn card(ui: &mut Ui, id: &str, title: &str, help: &str, body: impl FnOnce(&m
     let width = ui.available_width();
     let top = ui.cursor().top();
     let left = ui.cursor().left();
-    let rect = egui::Rect::from_min_size(pos2(left, top), vec2(width, 52.0));
     let title_rect = text(ui, pos2(left + 24.0, top + 26.0), Align2::LEFT_CENTER, title, semibold(14.5), BRIGHT);
     glyph(ui, pos2(title_rect.right() + 13.0, top + 26.5), if open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
     let header = ui.interact(Rect::from_min_max(pos2(left + 20.0, top + 14.0), pos2(title_rect.right() + 22.0, top + 38.0)), fold.with("h"), Sense::click());
@@ -136,12 +135,6 @@ pub fn card(ui: &mut Ui, id: &str, title: &str, help: &str, body: impl FnOnce(&m
     ui.painter().rect_stroke(card, 10.0, Stroke::new(1.0, CARD_BORDER), StrokeKind::Inside);
     ui.allocate_rect(card, Sense::hover());
     open
-}
-
-/// A field's label: 13, muted, its centre `dy` below the cursor; the cursor moves `h` down.
-pub fn label(ui: &mut Ui, s: &str, h: f32) -> Rect {
-    let r = space(ui, ui.available_width(), h);
-    text(ui, pos2(r.left(), r.top() + 7.0), Align2::LEFT_CENTER, s, regular(13.0), MUTED)
 }
 
 /// A field's frame: 32 high, 6 rounded, 1-point edge (the accent while focused), the hover fill when `hover`.
@@ -786,7 +779,6 @@ fn hsl(c: Color32) -> (u32, u32, u32) {
     (((h + 360.0) % 360.0).round() as u32, (s * 100.0).round() as u32, (l * 100.0).round() as u32)
 }
 
-pub fn corner(r: f32) -> CornerRadius { CornerRadius::same(r as u8) }
 
 #[cfg(test)]
 mod tests {
