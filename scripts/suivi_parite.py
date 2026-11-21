@@ -158,9 +158,10 @@ for s in DATA["sections"]:
                 gaps = ecarts.get(rub)
             gaps = gaps or []
             caps = pngs(inv.parent)
-            sf = STATES_DIR / f"{key}.json"
+            pre = s.get("etats", "")   # préfixe des fichiers d'états de la section (« explorer- »)
+            sf = STATES_DIR / f"{pre}{key}.json"
             if not sf.exists():
-                sf = STATES_DIR / f"{rub}.json"
+                sf = STATES_DIR / f"{pre}{rub}.json"
             st = {x.get("capture", "").split("/")[-1] for x in load(sf, [])} if sf.exists() else set()
             apres = set(pngs(d / "fullapp" / "apres" / rel))
             data = load(inv, {})
@@ -461,7 +462,7 @@ w('</div></section>')
 w('<section id="fiches"><h2>Fiches de travail (une par section)</h2><div class="mu sm">Tout ce qu\'un agent doit savoir pour avancer sur une section.</div><div class="stack">')
 for r in sorted(work, key=lambda r: r.get("ordre", 0)):
     d = r.get("dossier") or f"evidence/parite/{r['id']}"
-    states = "golden/settings_parity/" + (f"{r['id']}-<page>.json" if not r.get("dossier") else "<rubrique>-<page>.json")
+    states = "golden/settings_parity/" + (f"{r['id']}-<page>.json" if not r.get("dossier") else f"{r.get('etats', '')}<rubrique>-<page>.json")
     c = r["construit"]
     w(f'<details id="f-{r["id"]}"><summary><span class="t">{esc(r["nom"])}</span>'
       f'<span class="sm mu">construit {compte(c, unite(r))} · vérifié {pc(r["verifies"], r["caps"])} % ({r["verifies"]}/{r["caps"]})</span>'
