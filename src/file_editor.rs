@@ -44,15 +44,22 @@ pub struct Folder {
     /// The folder it sits in (a FlutterFlow project's « pages › OnBoard »); empty at the root.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub parent: String,
+    /// The custom code this folder holds of itself (FlutterFlow's « CustomCode › Actions, Functions, Widgets »): every
+    /// file of that category no folder lists; "*" for the folder holding those three. Empty for the person's folders.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub code: String,
 }
 
 impl Configuration {
-    /// The folders in the explorer's order, each with its depth: a folder, then the folders inside it. A folder whose
-    /// parent is gone sits at the root.
+    /// The folders in the explorer's order, each with its depth: a folder, then the folders inside it, by name whatever
+    /// the case as FlutterFlow 7.2.44 lists them (« components, CustomCode, pages », « main, OnBoard, Settings »). A
+    /// folder whose parent is gone sits at the root.
     pub fn folder_tree(&self) -> Vec<(usize, usize)> {
         let mut out = vec![];
         fn visit(c: &Configuration, parent: &str, depth: usize, out: &mut Vec<(usize, usize)>) {
-            for (i, f) in c.folders.iter().enumerate().filter(|(_, f)| f.parent == parent && f.name != parent) {
+            let mut inside: Vec<(usize, &Folder)> = c.folders.iter().enumerate().filter(|(_, f)| f.parent == parent && f.name != parent).collect();
+            inside.sort_by_key(|(_, f)| f.name.to_lowercase());
+            for (i, f) in inside {
                 if out.iter().any(|(j, _)| *j == i) { continue; }
                 out.push((i, depth));
                 visit(c, &f.name, depth + 1, out);
@@ -66,6 +73,13 @@ impl Configuration {
             }
         }
         out
+    }
+
+    /// The folder a custom code file sits in: the one listing it, else the folder holding its category's code.
+    pub fn source_folder(&self, file: &crate::sources::SourceFile) -> Option<usize> {
+        let path = crate::sources::source_path(file);
+        self.folders.iter().position(|f| f.sources.contains(&path))
+            .or_else(|| self.folders.iter().position(|f| !f.code.is_empty() && f.code == file.category))
     }
 
     /// The folders inside `name`, at any depth.

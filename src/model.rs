@@ -2406,6 +2406,10 @@ pub struct AppBar {
     /// The title's theme text style (e.g. "Title Large"); empty = the App Bar settings' title.
     #[serde(default)]
     pub title_style: String,
+    /// The FlutterFlow template the bar was made from (templateType, e.g. BACK_BUTTON_LEFT_TITLE); empty for a bar of
+    /// widgets. The Widget Tree lists a template's bar after the body (VocoStar SettingsUser in FlutterFlow 7.2.44).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub template: String,
 }
 
 fn color_none() -> ColorRef {
@@ -2425,6 +2429,7 @@ impl Default for AppBar {
             toolbar_height: None,
             elevation: 2.0,
             title_style: String::new(),
+            template: String::new(),
         }
     }
 }

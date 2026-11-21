@@ -213,8 +213,9 @@ pub fn backend_query(request: &Value, keys: &Keys, value: &mut dyn FnMut(&Value)
 // ---------------------------------------------------------------- folders, storyboard
 
 /// folders.yaml: the folders of the pages and components, inside one another as in the original (« pages › OnBoard,
-/// main, Settings »), each page and component in its own. FlutterFlow's own custom code folders aren't folders of
-/// the person's (`__ff_custom_code__`): its files stay at the root, as the explorer lists them.
+/// main, Settings »), each page and component in its own. FlutterFlow's own custom code folder (`__ff_custom_code__`
+/// and its Actions, Functions and Widgets) holds the project's custom code: FlutterFlow 7.2.44 lists it as
+/// « CustomCode 44 » among the person's folders (VocoStar's 30 actions, 7 functions and 7 widgets).
 pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids: &HashMap<String, u64>, component_ids: &HashMap<String, u64>) -> usize {
     let Some(v) = yaml(files, "folders.yaml") else { return 0 };
     let mut config = crate::file_editor::configuration(project);
@@ -223,12 +224,19 @@ pub fn folders(files: &BTreeMap<String, String>, project: &mut Project, page_ids
     fn walk(list: &Value, parent: &str, config: &mut crate::file_editor::Configuration, by_key: &mut HashMap<String, String>) {
         for f in list.as_array().cloned().unwrap_or_default() {
             let (Some(key), Some(name)) = (text_of(&f, "key"), text_of(&f, "name")) else { continue };
-            if key.starts_with("__ff_") { continue; }
+            let code = match key.as_str() {
+                "__ff_custom_code__" => "*",
+                "__ff_custom_code_actions__" => "Actions",
+                "__ff_custom_code_functions__" => "Functions",
+                "__ff_custom_code_widgets__" => "Widgets",
+                _ if key.starts_with("__ff_") => continue,
+                _ => "",
+            };
             // Folder names are unique in the explorer: a second « Settings » is « Settings 2 ».
             let mut unique = name.clone();
             let mut n = 2;
             while config.folders.iter().any(|x| x.name.eq_ignore_ascii_case(&unique)) { unique = format!("{name} {n}"); n += 1; }
-            config.folders.push(crate::file_editor::Folder { name: unique.clone(), parent: parent.to_string(), ..Default::default() });
+            config.folders.push(crate::file_editor::Folder { name: unique.clone(), parent: parent.to_string(), code: code.into(), ..Default::default() });
             by_key.insert(key, unique.clone());
             if let Some(children) = f.get("children") { walk(children, &unique, config, by_key); }
         }
@@ -774,16 +782,23 @@ mod tests {
 
     #[test]
     fn folders_nest_and_hold_their_pages_and_components() {
-        let files = archive(&[("folders.yaml", "rootFolders:\n  - key: f1\n    name: pages\n    children:\n      - key: f2\n        name: OnBoard\n  - key: f3\n    name: components\n  - key: __ff_custom_code__\n    name: CustomCode\nwidgetClassKeyToFolderKey:\n  Scaffold_p1: f2\n  Container_c1: f3\n  Scaffold_gone: f2\n")]);
+        let files = archive(&[("folders.yaml", "rootFolders:\n  - key: f1\n    name: pages\n    children:\n      - key: f2\n        name: OnBoard\n      - key: f4\n        name: main\n  - key: f3\n    name: components\n  - key: __ff_custom_code__\n    name: CustomCode\n    children:\n      - key: __ff_custom_code_functions__\n        name: Functions\n      - key: __ff_custom_code_actions__\n        name: Actions\nwidgetClassKeyToFolderKey:\n  Scaffold_p1: f2\n  Container_c1: f3\n  Scaffold_gone: f2\n")]);
         let mut project = Project::blank("A");
         let pages = HashMap::from([("Scaffold_p1".to_string(), 11)]);
         let components = HashMap::from([("Container_c1".to_string(), 22)]);
-        assert_eq!(folders(&files, &mut project, &pages, &components), 3);
+        assert_eq!(folders(&files, &mut project, &pages, &components), 7);
         let c = crate::file_editor::configuration(&project);
         let onboard = c.folders.iter().find(|f| f.name == "OnBoard").unwrap();
         assert_eq!((onboard.parent.as_str(), onboard.pages.as_slice()), ("pages", &[11u64][..]));
         assert_eq!(c.folders.iter().find(|f| f.name == "components").unwrap().components, [22]);
-        assert_eq!(c.folder_tree().iter().map(|(i, d)| (c.folders[*i].name.as_str(), *d)).collect::<Vec<_>>(), [("pages", 0), ("OnBoard", 1), ("components", 0)]);
+        // By name whatever the case, as FlutterFlow 7.2.44 lists them (evidence/vocostar-panels-20261120/flutterflow/01).
+        assert_eq!(c.folder_tree().iter().map(|(i, d)| (c.folders[*i].name.as_str(), *d)).collect::<Vec<_>>(),
+            [("components", 0), ("CustomCode", 0), ("Actions", 1), ("Functions", 1), ("pages", 0), ("main", 1), ("OnBoard", 1)]);
+        // The custom code sits in its category's folder unless a folder lists it.
+        let action = crate::sources::SourceFile { name: "share".into(), category: "Actions".into(), ..Default::default() };
+        assert_eq!(c.source_folder(&action).map(|i| c.folders[i].name.as_str()), Some("Actions"));
+        let widget = crate::sources::SourceFile { name: "TextArea".into(), category: "Widgets".into(), ..Default::default() };
+        assert_eq!(c.source_folder(&widget), None);
     }
 
     #[test]
