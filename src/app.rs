@@ -1415,8 +1415,11 @@ impl FlowApp {
         }
         // Platforms › Advanced Web Settings: a CORS proxy to deploy with Firebase, which FullApp doesn't deploy.
         for (severity, message) in crate::platforms_page::issues(p) { v.push((severity, message, None)); }
-        // INTEGRATIONS (Supabase Setup, SQLite Configuration, …).
+        // Firestore (« Firestore Setup »), then the INTEGRATIONS (Supabase Setup, SQLite Configuration, …), then what the
+        // Firestore collections need from Firebase (« Firebase Setup », « Firestore Rules Setup »), in the original's order.
+        for (severity, message) in crate::firebase_page::firestore_collection_issues(p) { v.push((severity, message, None)); }
         for (severity, message) in crate::integrations::issues(p) { v.push((severity, message, None)); }
+        for (severity, message) in crate::firebase_page::firestore_project_issues(p) { v.push((severity, message, None)); }
         // FlutterFlow's « Environment Values Config » error (7.2.44): a value left empty in an environment.
         for (value, env) in crate::environments_page::missing_values(p) {
             v.push((2, crate::environments_page::missing_value_message(&value, &env), None));

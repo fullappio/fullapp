@@ -46,6 +46,27 @@ struct AddParameter { name: String, ty: Option<usize>, value: String, tried: boo
 #[derive(Clone, Default)]
 struct Wizard { step: u8, name: String, package: String, theme: usize, dark: bool, web: bool, firebase: bool, project_id: String, web_config: String, message: String }
 
+/// The original's Firestore errors before the settings pages' (FlutterFlow 7.2.44, captures
+/// 06-integrations/04-algolia/09, 16, 18, 28): a collection without fields, its name with a capital as the panel shows it.
+pub fn firestore_collection_issues(p: &Project) -> Vec<(u8, String)> {
+    p.collections.iter().filter(|c| c.fields.is_empty()).map(|c| {
+        let mut name = c.name.chars();
+        let name: String = name.next().map(|f| f.to_uppercase().chain(name).collect()).unwrap_or_default();
+        (2, format!("Firestore Setup — Collection \"{name}\" currently has no fields."))
+    }).collect()
+}
+
+/// After the settings pages': a project with Firestore collections needs Firebase's configuration files (error), and
+/// its Firestore rules, which FullApp never deploys (it has no Firebase account: the warning stays, as the
+/// original's until a deployment; capture 06-integrations/04-algolia/10).
+pub fn firestore_project_issues(p: &Project) -> Vec<(u8, String)> {
+    let mut v = vec![];
+    if p.collections.is_empty() { return v; }
+    if !fx::connected(p) { v.push((2, "Firebase Setup — Project uses Firestore but Firebase config files are not uploaded.".to_string())); }
+    v.push((1, "Firestore Rules Setup — Firestore rules not deployed.".to_string()));
+    v
+}
+
 pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "firebase-view");
