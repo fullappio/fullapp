@@ -1,0 +1,5 @@
+[
+  {"capture": "01-general/01-app-details/01-page-haut", "section": "App Details"},
+  {"capture": "01-general/01-app-details/02-page-milieu", "section": "App Details", "steps": [{"scroll": -400}]},
+  {"capture": "01-general/01-app-details/03-page-bas", "section": "App Details", "steps": [{"scroll": -2000}]}
+]

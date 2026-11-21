@@ -10,6 +10,7 @@ mod light_editor;
 mod shader_canvas;
 mod audit;
 mod panel_parity;
+mod settings_parity;
 mod audit_browser;
 mod variable_icons;
 mod integration_pages;
@@ -402,7 +403,18 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     }
+    // --vignettes <width>: stdin lines "source.png<TAB>vignette.jpg" made small JPEGs (scripts/parite_settings.py).
+    if let Some(width) = args.iter().position(|a| a == "--vignettes").and_then(|i| args.get(i + 1)) {
+        if let Err(e) = settings_parity::vignettes(width.parse().unwrap_or(800)) { eprintln!("{e}"); std::process::exit(1); }
+        return Ok(());
+    }
     if let Some(dir) = args.iter().position(|a| a == "--audit").and_then(|i| args.get(i + 1)) {
+        // --settings-parity [--only <motif>]: the Settings states of golden/settings_parity/ (settings_parity.rs).
+        if args.iter().any(|a| a == "--settings-parity") {
+            let only = args.iter().position(|a| a == "--only").and_then(|i| args.get(i + 1)).map(String::as_str);
+            if let Err(e) = settings_parity::run(std::path::Path::new(dir), only) { eprintln!("{e}"); std::process::exit(1); }
+            return Ok(());
+        }
         audit::run(std::path::Path::new(dir)).expect("visual audit failed");
         return Ok(());
     }
