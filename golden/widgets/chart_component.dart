@@ -38,7 +38,7 @@ class _ChartsState extends State<Charts> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
-    final points = context.select<AppState, List<double>>((s) => s.points);
+    final points = context.select<AppState, (List<double>,)>((s) => (s.points,)).$1;
 
     return
     Column(

@@ -62,7 +62,7 @@ class _HomePageState extends State<HomePage> {
     final appValue = context.select<AppState, double>((s) => s.value);
     final appCount = context.select<AppState, int>((s) => s.count);
     final tint = context.select<AppState, Color>((s) => s.tint);
-    final appItems = context.select<AppState, List<String>>((s) => s.items);
+    final appItems = context.select<AppState, (List<String>,)>((s) => (s.items,)).$1;
     final flag = context.select<AppState, bool>((s) => s.flag);
     final name = context.select<AppState, String>((s) => s.name);
 

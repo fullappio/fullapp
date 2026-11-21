@@ -81,8 +81,8 @@ class _UserVocalsState extends State<UserVocals> {
   }
 
   Widget _buildAppcategoryItemNameContainer(BuildContext context) {
-    final appVocals = context.select<AppState, List<dynamic>>((s) => s.appVocals);
-    final userVocals = context.select<AppState, List<String>>((s) => s.userVocals);
+    final appVocals = context.select<AppState, (List<dynamic>,)>((s) => (s.appVocals,)).$1;
+    final userVocals = context.select<AppState, (List<String>,)>((s) => (s.userVocals,)).$1;
 
     return Container(
       width: MediaQuery.sizeOf(context).width * 1.00,
@@ -123,7 +123,7 @@ class _UserVocalsState extends State<UserVocals> {
   }
 
   Widget _buildAppcategoryItemNameRow(BuildContext context) {
-    final appMenu = context.select<AppState, List<dynamic>>((s) => s.appMenu);
+    final appMenu = context.select<AppState, (List<dynamic>,)>((s) => (s.appMenu,)).$1;
 
     return Row(
       mainAxisSize: MainAxisSize.max,

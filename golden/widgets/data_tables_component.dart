@@ -41,7 +41,7 @@ class _TableCardState extends State<TableCard> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
-    final items = context.select<AppState, List<String>>((s) => s.items);
+    final items = context.select<AppState, (List<String>,)>((s) => (s.items,)).$1;
 
     return
     Column(

@@ -57,7 +57,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.select<AppState, List<String>>((s) => s.items);
+    final items = context.select<AppState, (List<String>,)>((s) => (s.items,)).$1;
     final count = context.select<AppState, int>((s) => s.count);
 
     return GestureDetector(

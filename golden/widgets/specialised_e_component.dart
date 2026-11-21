@@ -39,7 +39,7 @@ class _SpecialEState extends State<SpecialE> {
   void initState() { super.initState(); variableServices.addListener(_variableChanged); for (final node in _focus.values) { node.addListener(_variableChanged); } }
   @override
   Widget build(BuildContext context) {
-    final spots = context.select<AppState, List<LatLng>>((s) => s.spots);
+    final spots = context.select<AppState, (List<LatLng>,)>((s) => (s.spots,)).$1;
     final tint = context.select<AppState, Color>((s) => s.tint);
 
     return

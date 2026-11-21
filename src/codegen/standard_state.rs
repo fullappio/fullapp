@@ -201,12 +201,22 @@ fn select_in_body(names: &Names, types: &HashMap<String, String>, taken: &HashSe
     for name in &order {
         let local = &locals[name];
         match types.get(name) {
+            // A list, a map or JSON is selected in a record: Provider compares what `select` returns item by item
+            // (DeepCollectionEquality) on every change of the state, so a long list was walked through at each
+            // change; a record compares it as the same object. The actions write a new list (`.toList()..add(…)`).
+            Some(ty) if is_collection(ty) => selects.push_str(&format!("    final {local} = context.select<{s}, ({ty},)>((s) => (s.{name},)).$1;\n", s = names.app_state)),
             Some(ty) => selects.push_str(&format!("    final {local} = context.select<{s}, {ty}>((s) => s.{name});\n", s = names.app_state)),
             None => selects.push_str(&format!("    final {local} = context.select(({s} s) => s.{name});\n", s = names.app_state)),
         }
     }
     if !selects.is_empty() { selects.push('\n'); }
     format!("{}{selects}{inner}{}", &src[..body.start], &src[body.end..])
+}
+
+/// A Dart type Provider's `select` would compare item by item: a list, a map, a set, or JSON (`dynamic`).
+fn is_collection(ty: &str) -> bool {
+    let ty = ty.trim_end_matches('?');
+    ["List<", "Map<", "Set<", "Iterable<"].iter().any(|p| ty.starts_with(p)) || ty == "dynamic"
 }
 
 /// Dart's reserved words and the names a build's local mustn't hide.
@@ -244,7 +254,7 @@ mod tests {
         let types: HashMap<String, String> = [("count".into(), "int".into()), ("tags".into(), "List<String>".into()), ("value".into(), "String".into())].into();
         let src = "class _S extends State<S> {\n  int other = /*@state count*/;\n  @override\n  Widget build(BuildContext context) {\n    return Column(children: [\n      Text('${/*@state count*/} items'),\n      Text('${/*@state count*/}x'),\n      if (/*@state tags*/.isEmpty) Text(/*@state value*/),\n      TextField(onChanged: (value) { context.read<AppState>().count = 2; }),\n    ]);\n  }\n}\n";
         let out = select_in_builds(n, &types, src);
-        assert_eq!(out, "class _S extends State<S> {\n  int other = AppState.instance.count;\n  @override\n  Widget build(BuildContext context) {\n    final count = context.select<AppState, int>((s) => s.count);\n    final tags = context.select<AppState, List<String>>((s) => s.tags);\n    final appValue = context.select<AppState, String>((s) => s.value);\n\n    return Column(children: [\n      Text('$count items'),\n      Text('${count}x'),\n      if (tags.isEmpty) Text(appValue),\n      TextField(onChanged: (value) { context.read<AppState>().count = 2; }),\n    ]);\n  }\n}\n");
+        assert_eq!(out, "class _S extends State<S> {\n  int other = AppState.instance.count;\n  @override\n  Widget build(BuildContext context) {\n    final count = context.select<AppState, int>((s) => s.count);\n    final tags = context.select<AppState, (List<String>,)>((s) => (s.tags,)).$1;\n    final appValue = context.select<AppState, String>((s) => s.value);\n\n    return Column(children: [\n      Text('$count items'),\n      Text('${count}x'),\n      if (tags.isEmpty) Text(appValue),\n      TextField(onChanged: (value) { context.read<AppState>().count = 2; }),\n    ]);\n  }\n}\n");
     }
 
     /// A local never takes a name the file says (in an interpolation too), the type of a selection, or the name of

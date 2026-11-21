@@ -191,7 +191,7 @@ class _MenuBottomState extends State<MenuBottom> {
   }
 
   Widget _buildContainer2(BuildContext context) {
-    final appVocals = context.select<AppState, List<dynamic>>((s) => s.appVocals);
+    final appVocals = context.select<AppState, (List<dynamic>,)>((s) => (s.appVocals,)).$1;
 
     return Container(
       width: MediaQuery.sizeOf(context).width * 1.00,

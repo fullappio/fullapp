@@ -91,8 +91,8 @@ class _Onboard02State extends State<Onboard02> {
   }
 
   Widget _buildAppQuestionItemPageView(BuildContext context) {
-    final appQuestions = context.select<AppState, List<dynamic>>((s) => s.appQuestions);
-    final appReponse = context.select<AppState, List<dynamic>>((s) => s.appReponse);
+    final appQuestions = context.select<AppState, (List<dynamic>,)>((s) => (s.appQuestions,)).$1;
+    final appReponse = context.select<AppState, (List<dynamic>,)>((s) => (s.appReponse,)).$1;
 
     return SizedBox(
       width: MediaQuery.sizeOf(context).width * 1.00,

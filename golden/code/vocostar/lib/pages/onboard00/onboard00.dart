@@ -81,7 +81,7 @@ class _Onboard00State extends State<Onboard00> {
   }
 
   Widget _buildPageboard(BuildContext context) {
-    final appBoard = context.select<AppState, List<dynamic>>((s) => s.appBoard);
+    final appBoard = context.select<AppState, (List<dynamic>,)>((s) => (s.appBoard,)).$1;
 
     return SizedBox(
       width: MediaQuery.sizeOf(context).width * 1.00,

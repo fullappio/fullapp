@@ -56,7 +56,7 @@ class _HomePageState extends State<HomePage> {
     final flag = context.select<AppState, bool>((s) => s.flag);
     final value = context.select<AppState, double>((s) => s.value);
     final count = context.select<AppState, int>((s) => s.count);
-    final items = context.select<AppState, List<String>>((s) => s.items);
+    final items = context.select<AppState, (List<String>,)>((s) => (s.items,)).$1;
 
     return GestureDetector(
       onTap: () {

@@ -104,7 +104,7 @@ class _UserLibraryState extends State<UserLibrary> {
   }
 
   Widget _buildMenuItemNameContainer(BuildContext context) {
-    final appMenu = context.select<AppState, List<dynamic>>((s) => s.appMenu);
+    final appMenu = context.select<AppState, (List<dynamic>,)>((s) => (s.appMenu,)).$1;
 
     return Container(
       width: MediaQuery.sizeOf(context).width * 1.00,
@@ -150,7 +150,7 @@ class _UserLibraryState extends State<UserLibrary> {
 
   Widget _buildConditionalBuilder(BuildContext context) {
     final userHasMedia = context.select<AppState, bool>((s) => s.userHasMedia);
-    final appUserMedias = context.select<AppState, List<dynamic>>((s) => s.appUserMedias);
+    final appUserMedias = context.select<AppState, (List<dynamic>,)>((s) => (s.appUserMedias,)).$1;
 
     return [
       Visibility(visible: (() { final dynamic vUserHasMedia = userHasMedia; return (((vUserHasMedia).toString() == ('true').toString())); })(), child:

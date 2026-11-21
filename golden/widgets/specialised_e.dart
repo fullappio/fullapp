@@ -56,9 +56,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final spot = context.select<AppState, LatLng>((s) => s.spot);
-    final spots = context.select<AppState, List<LatLng>>((s) => s.spots);
-    final appPlace = context.select<AppState, dynamic>((s) => s.place);
-    final places = context.select<AppState, List<dynamic>>((s) => s.places);
+    final spots = context.select<AppState, (List<LatLng>,)>((s) => (s.spots,)).$1;
+    final appPlace = context.select<AppState, (dynamic,)>((s) => (s.place,)).$1;
+    final places = context.select<AppState, (List<dynamic>,)>((s) => (s.places,)).$1;
     final appValue = context.select<AppState, double>((s) => s.value);
     final count = context.select<AppState, int>((s) => s.count);
     final appFlag = context.select<AppState, bool>((s) => s.flag);

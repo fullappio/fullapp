@@ -578,7 +578,7 @@ class _BienvenueContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rendezVous = context.select<AppState, List<dynamic>>((s) => s.rendezVous);
+    final rendezVous = context.select<AppState, (List<dynamic>,)>((s) => (s.rendezVous,)).$1;
 
     return Container(
       width: double.infinity,

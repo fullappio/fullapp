@@ -54,8 +54,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final points = context.select<AppState, List<double>>((s) => s.points);
-    final counts = context.select<AppState, List<int>>((s) => s.counts);
+    final points = context.select<AppState, (List<double>,)>((s) => (s.points,)).$1;
+    final counts = context.select<AppState, (List<int>,)>((s) => (s.counts,)).$1;
     final appValue = context.select<AppState, double>((s) => s.value);
     final tint = context.select<AppState, Color>((s) => s.tint);
     final flag = context.select<AppState, bool>((s) => s.flag);

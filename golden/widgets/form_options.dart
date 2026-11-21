@@ -56,7 +56,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final names = context.select<AppState, List<String>>((s) => s.names);
+    final names = context.select<AppState, (List<String>,)>((s) => (s.names,)).$1;
     final appValue = context.select<AppState, double>((s) => s.value);
     final name = context.select<AppState, String>((s) => s.name);
     final tint = context.select<AppState, Color>((s) => s.tint);
