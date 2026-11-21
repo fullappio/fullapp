@@ -15,7 +15,7 @@
 //! limit on the number of environments, no « Upgrade ».
 use crate::app::FlowApp;
 use crate::model::{Project, VarType};
-use crate::page_kit::{self as kit, body, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
+use crate::setup_kit::flow::{self as kit, body, bold, Border, ACCENT, CARD_BORDER, ERROR_TEXT, FIELD, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, RULE, TEXT};
 use crate::schema::EnvValue;
 use egui::{pos2, vec2, Align2, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -349,7 +349,7 @@ fn glyph_button(ui: &mut Ui, center: egui::Pos2, glyph: char, size: f32, id: Id,
     resp.clicked()
 }
 
-/// A drop-down whose list opens under it (page_kit's select, its own size), for the Data Type of a value.
+/// A drop-down whose list opens under it (setup_kit::flow's select, its own size), for the Data Type of a value.
 fn type_select(ui: &mut Ui, rect: Rect, id: Id, ty: VarType) -> Option<VarType> {
     let names: Vec<&str> = TYPES.iter().map(|(n, _)| *n).collect();
     let current = TYPES.iter().position(|(_, t)| *t == ty).unwrap_or(2);

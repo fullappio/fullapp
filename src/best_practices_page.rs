@@ -5,7 +5,7 @@
 //! What the levels do is in crate::best_practices_rules.
 use crate::app::FlowApp;
 use crate::best_practices_rules::{self as rules, Custom, Level, Personal};
-use crate::page_kit::{self as kit, body, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
+use crate::setup_kit::flow::{self as kit, body, bold, ACCENT, FIELD_BORDER, MENU_HIGHLIGHT, MUTED, NOTE, PANEL, TEXT, WIDE};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const SUBTITLE: &str = "Pick how closely agents follow each practice in this project. Practices apply to edits made by agents: the FullApp agent panel, the home screen agent, and coding agents using FullApp's tools. Edits you make by hand in the editor are never checked. A team requirement holds for agents that use those tools; an agent that edits the project file directly can skip it, so treat it as strong guidance rather than a lock.";

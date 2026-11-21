@@ -9,7 +9,7 @@ use crate::app::FlowApp;
 use crate::dependencies_model as model;
 use crate::dependencies_page::{show_error, tip_below, tip_below_at, LUCIDE_ARROW_LEFT, LUCIDE_FILES, LUCIDE_FILE_CODE, LUCIDE_INFO,
     LUCIDE_PANEL_BOTTOM, LUCIDE_SEARCH, LUCIDE_TEXT_QUOTE};
-use crate::page_kit::*;
+use crate::setup_kit::flow::*;
 use egui::{pos2, vec2, Align2, Color32, Id, Order, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const DETAILS_TEXT: &str = "The following are imported from the library project and are available for use in this project.";
@@ -410,7 +410,7 @@ fn snippets(ui: &mut Ui, content: &model::LibraryContent, left: f32, right: f32,
         ui.painter().text(copy.center(), Align2::CENTER_CENTER, crate::app::LUCIDE_COPY.to_string(), lucide(13.0), TEXT);
         tip_below(ui, cid, copy, TIP_COPY);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-        if resp.clicked() { ui.ctx().copy_text(s.value.clone()); crate::page_kit::show_toast(ui.ctx(), "Copied to clipboard"); }
+        if resp.clicked() { ui.ctx().copy_text(s.value.clone()); crate::setup_kit::flow::show_toast(ui.ctx(), "Copied to clipboard"); }
         bottom = block.bottom() + 35.0;
         y = block.bottom() + 30.0;
     }

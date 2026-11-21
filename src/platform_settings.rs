@@ -5,7 +5,6 @@ use std::path::Path;
 // Original App data 0x41859f0 gives both bounds explicitly. The Dart
 // function entry remains unresolved. Shared by manifest and action export.
 pub const ANDROID_LEGACY_PHOTO_MAX_API: u32 = 32;
-pub const ANDROID_BROAD_PHOTO_MIN_API: u32 = 33;
 
 pub fn enabled(p: &Project) -> Vec<&'static str> {
     ["android", "ios", "web", "macos", "windows", "linux"].into_iter()
@@ -161,24 +160,6 @@ pub fn web_image_proxy_file(p: &Project) -> Option<String> {
 /// A network image's URL expression in the exported Dart: through `webImageUrl` when a CORS proxy is set.
 pub fn web_image_url(p: &Project, expr: &str) -> String {
     if web_image_proxy_file(p).is_some() { format!("webImageUrl({expr})") } else { expr.to_string() }
-}
-
-/// The values the export replaces (below what Flutter 3.38 builds, or not a version), each in a sentence; the
-/// Platforms page says them under their field (`platforms_page::field_note`).
-pub fn warnings(p: &Project) -> Vec<String> {
-    let mut warnings = vec![];
-    for (key, effective) in [
-        ("android.kotlin", kotlin(p)), ("android.min_sdk", minimum_android(p).to_string()),
-        ("ios.deployment_target", minimum_ios(p)),
-    ] {
-        let value = get(p, key, "");
-        let same = match key { "ios.deployment_target" => version(&value).is_some_and(|v| v[0] >= IOS_MIN_MAJOR), _ => value.trim() == effective };
-        if !value.trim().is_empty() && !same {
-            warnings.push(format!("{value} is below the supported minimum or invalid. Export uses {effective}."));
-        }
-    }
-    if enabled(p).is_empty() { warnings.push("Enable at least one platform before running the app.".into()); }
-    warnings
 }
 
 /// Replace a complete setting value on its line, preserving indentation and trailing syntax.
@@ -450,7 +431,10 @@ mod tests {
         assert_eq!(minimum_android(&project), 24);
         assert_eq!(kotlin(&project), "2.2.20");
         assert_eq!(minimum_ios(&project), "15.0");
-        assert_eq!(warnings(&project).len(), 3);
+        // Each of the three is said under its field on the Platforms page: what the export uses instead, or why it's refused.
+        let said = ["android.kotlin", "android.min_sdk", "ios.deployment_target"].iter()
+            .filter(|k| crate::platforms_page::field_note(&project, k).is_some() || crate::platforms_page::field_error(&project, k, &get(&project, k, "")).is_some()).count();
+        assert_eq!(said, 3);
         assert!(enabled(&project).contains(&"windows"));
         assert!(!enabled(&project).contains(&"web"));
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/platform-rules");

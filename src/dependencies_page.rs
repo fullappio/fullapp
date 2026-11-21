@@ -7,7 +7,7 @@
 use crate::app::FlowApp;
 use crate::dependencies_dialogs as dialogs;
 use crate::dependencies_model as model;
-use crate::page_kit::*;
+use crate::setup_kit::flow::*;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
 pub const SUBTITLE_TEXT: &str = "Projects can depend on Flutter & Dart packages or other FullApp projects.";
@@ -62,10 +62,10 @@ pub fn set_state(ctx: &egui::Context, s: Ui_) { ctx.data_mut(|d| d.insert_temp(I
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    crate::page_kit::page(ui, "dependencies-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::setup_kit::flow::page(ui, "dependencies-scroll", |ui, card, x| content(app, ui, card, x));
     dialogs::show(app, &ctx);
     draw_error_toast(&ctx);
-    crate::page_kit::draw_toast(&ctx);
+    crate::setup_kit::flow::draw_toast(&ctx);
 }
 
 fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {

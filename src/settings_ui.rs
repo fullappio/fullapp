@@ -12,11 +12,7 @@ pub const SWITCH_SIZE: egui::Vec2 = egui::Vec2::new(30.0, 17.0);
 /// Card edge and fill sampled on the Platforms and GitHub captures.
 pub const CARD_BORDER: Color32 = Color32::from_rgb(0x26, 0x2b, 0x34);
 pub const CARD_FILL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1d);
-/// Field fill sampled inside the GitHub "Repository URL" field.
-pub const FIELD_FILL: Color32 = Color32::from_rgb(0x10, 0x14, 0x15);
 pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x25, 0x2a, 0x30);
-/// Columns of the original's two- and three-column rows (Platforms 53 / 380 / 708).
-pub const COLUMN: f32 = 327.0;
 /// Space between two cards (18 on the captures, less egui's 8 item spacing).
 pub const BLOCK_GAP: f32 = 10.0;
 /// Space between a page's subtitle and its first block (11, less the item spacing).
@@ -122,12 +118,6 @@ pub fn field(ui: &mut Ui, width: f32, label: &str, required: bool, value: &mut S
         changed = ui.add_sized([width, 30.0], egui::TextEdit::singleline(value).hint_text(hint).vertical_align(egui::Align::Center)).changed();
     });
     changed
-}
-
-/// A field bound to a project setting.
-pub fn field_setting(p: &mut crate::model::Project, ui: &mut Ui, width: f32, key: &str, label: &str, hint: &str) {
-    let mut value = crate::settings::get(p, key, "");
-    if field(ui, width, label, false, &mut value, hint) { p.settings.insert(key.into(), value); }
 }
 
 /// An outlined chip button with a Lucide glyph ("Tutorial", "Docs", "Add Value").

@@ -860,89 +860,6 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     dependencies.into_values().collect()
 }
 
-/// Scan the current local Flutter directory without traversing generated caches or symlink trees.
-pub fn scan_dependencies(dir: &Path) -> Result<Vec<Vec<String>>, String> {
-    if !dir.join("pubspec.yaml").is_file() {
-        return Err("Choose a Flutter project folder containing pubspec.yaml.".into());
-    }
-    let mut versions = BTreeMap::new();
-    let spec = std::fs::read_to_string(dir.join("pubspec.yaml")).map_err(|e| e.to_string())?;
-    let mut in_deps = false;
-    for line in spec.lines() {
-        if !line.starts_with(' ') && !line.trim().is_empty() {
-            in_deps = line.trim() == "dependencies:";
-            continue;
-        }
-        if in_deps && line.starts_with("  ") && !line.starts_with("   ") {
-            if let Some((name, version)) = line.trim().split_once(':') {
-                let version = version.trim().trim_matches(['\'', '"']);
-                versions.insert(
-                    name.to_string(),
-                    if version.is_empty() {
-                        "any".into()
-                    } else {
-                        version.to_string()
-                    },
-                );
-            }
-        }
-    }
-    let mut out = vec![];
-    fn visit(
-        dir: &Path,
-        root: &Path,
-        versions: &BTreeMap<String, String>,
-        out: &mut Vec<Vec<String>>,
-        depth: usize,
-    ) {
-        if depth > 16 {
-            return;
-        }
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Ok(kind) = entry.file_type() else {
-                continue;
-            };
-            if kind.is_symlink() {
-                continue;
-            }
-            if kind.is_dir() {
-                if !matches!(
-                    entry.file_name().to_str(),
-                    Some("build" | ".dart_tool" | ".git" | "node_modules")
-                ) {
-                    visit(&path, root, versions, out, depth + 1);
-                }
-            } else if path.extension().is_some_and(|s| s == "dart")
-                && entry.metadata().is_ok_and(|m| m.len() < 2_000_000)
-            {
-                if let Ok(source) = std::fs::read_to_string(&path) {
-                    for name in imports(&source) {
-                        out.push(vec![
-                            name.clone(),
-                            versions.get(&name).cloned().unwrap_or("any".into()),
-                            path.strip_prefix(root)
-                                .unwrap_or(&path)
-                                .display()
-                                .to_string(),
-                        ]);
-                    }
-                }
-            }
-        }
-    }
-    visit(&dir.join("lib"), dir, &versions, &mut out, 0);
-    for (name, version) in versions {
-        out.push(vec![name, version, "Current pubspec.yaml".into()]);
-    }
-    out.sort();
-    out.dedup();
-    Ok(out)
-}
-
 pub fn environments(p: &Project) -> Vec<String> {
     let mut names = vec!["Production".into(), "Development".into()];
     for row in rows(p, "env.manage") {
@@ -2285,16 +2202,10 @@ mod tests {
     }
 
     #[test]
-    fn imports_and_current_code_scan_detect_real_packages_without_duplicates() {
+    fn imports_detect_real_packages_and_detected_rows_merge_without_duplicates() {
         let source="// import 'package:fake/a.dart';\n/* export 'package:nope/b.dart'; */\nimport 'package:dio/dio.dart';\nexport 'package:dio/src/a.dart';\nconst s = \"package:bogus/main.dart\";\nimport 'package:collection/collection.dart' if (dart.library.html) 'package:web/web.dart';";
         assert_eq!(imports(source), vec!["dio", "collection", "web"]);
-        let dir = scratch("scan");
-        std::fs::create_dir_all(dir.join("lib")).unwrap();
-        std::fs::write(dir.join("lib/main.dart"), source).unwrap();
-        std::fs::write(dir.join("pubspec.yaml"),"name: sample\ndependencies:\n  dio: ^5.8.0\n  collection: ^1.18.0\ndev_dependencies:\n  fake: any\n").unwrap();
-        let scanned = scan_dependencies(&dir).unwrap();
-        assert!(scanned.iter().any(|r| r[0] == "dio" && r[1] == "^5.8.0"));
-        assert!(!scanned.iter().any(|r| r[0] == "fake"));
+        let scanned = vec![vec!["dio".to_string(), "^5.8.0".to_string()], vec!["collection".to_string(), "^1.18.0".to_string()]];
         let mut p = Project::blank("Scan");
         set_rows(&mut p, "deps.detected", &scanned);
         set_rows(

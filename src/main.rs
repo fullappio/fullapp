@@ -17,7 +17,6 @@ mod collab_page;
 mod firebase_export;
 mod firebase_page;
 mod languages_page;
-mod page_kit;
 mod platforms_page;
 mod permissions_page;
 mod dependencies_page;

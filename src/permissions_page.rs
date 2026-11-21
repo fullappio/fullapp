@@ -13,7 +13,7 @@
 //! message, a message can be emptied (the field stays red with its warning, Issues lists the permission), a custom
 //! permission opens in the same form when clicked, and the bin's deletion is undone by Undo like any change.
 use crate::app::FlowApp;
-use crate::page_kit::*;
+use crate::setup_kit::flow::*;
 use crate::settings::{get, rows, set_rows};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui};
 
@@ -215,7 +215,7 @@ fn info_below(ui: &Ui, center: egui::Pos2, id: Id, tooltip: &str) -> Rect {
     r
 }
 
-/// A guideline link: page_kit's chip, the original's fainter hover; clicked.
+/// A guideline link: setup_kit::flow's chip, the original's fainter hover; clicked.
 fn guideline(ui: &mut Ui, x: f32, cy: f32, label_text: &str, id: Id) -> (Rect, bool) {
     let galley = ui.painter().layout_no_wrap(label_text.to_string(), bold(11.6), TEXT);
     let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
@@ -228,7 +228,7 @@ fn guideline(ui: &mut Ui, x: f32, cy: f32, label_text: &str, id: Id) -> (Rect, b
     (rect, resp.clicked())
 }
 
-/// The header: « Permissions », its two guideline links, the subtitle (page_kit::header's measures).
+/// The header: « Permissions », its two guideline links, the subtitle (setup_kit::flow::header's measures).
 fn header(ui: &mut Ui, x: f32) {
     space(ui, 28.5);
     let r = row(ui, 25.0);
@@ -249,7 +249,7 @@ fn lines_height(ui: &Ui, s: &str, width: f32) -> f32 {
 /// A message field's height: 32, or its lines and 4 above and under.
 fn message_height(ui: &Ui, s: &str, width: f32) -> f32 { (lines_height(ui, s, width) + 8.0).max(FIELD) }
 
-/// The message field: page_kit::edit_with's, its lines 16 apart, a single line centred (the original's
+/// The message field: setup_kit::flow::edit_with's, its lines 16 apart, a single line centred (the original's
 /// TextFormField growing with its text).
 fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -> Edit {
     let draft_id = id.with("draft");
@@ -278,7 +278,7 @@ fn message_field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, border: Border) -
     } else {
         ui.ctx().data_mut(|d| d.remove::<String>(draft_id));
     }
-    Edit { text, changed: resp.changed(), left, enter: false, focused, rect }
+    Edit { text, changed: resp.changed(), left, enter: false, focused }
 }
 
 /// The toast of « Added custom permission! » (the original's: 360 wide at least, its edge green, 16 from the
@@ -314,7 +314,7 @@ fn clear_drafts(ctx: &egui::Context) {
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui) {
-    crate::page_kit::page(ui, "permissions-scroll", |ui, card, x| content(app, ui, card, x));
+    crate::setup_kit::flow::page(ui, "permissions-scroll", |ui, card, x| content(app, ui, card, x));
     draw_toast(ui.ctx());
 }
 

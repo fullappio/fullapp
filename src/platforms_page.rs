@@ -10,7 +10,7 @@
 //! Where the original keeps an invalid value without a word (a version that isn't one, a Compile SDK under the
 //! Minimum SDK, a proxy URL that isn't a URL), FullApp says why under the field and doesn't keep it.
 use crate::app::FlowApp;
-use crate::page_kit::{
+use crate::setup_kit::flow::{
     self as kit, body, bold, lucide, semibold, space, text, Border, BODY, CARD_BORDER, ERROR, FIELD, FOCUS,
     MUTED, NOTE, ORANGE, PANEL, SWITCH_OFF, SWITCH_ON, TEXT, TIP, TIP_BORDER, WIDE,
 };
@@ -24,7 +24,7 @@ const HINT: Color32 = Color32::from_rgb(0x50, 0x52, 0x55);
 /// The « Not deployed » pill's red (its text and dot), and the warning of a value the export replaces.
 const PILL_RED: Color32 = Color32::from_rgb(0xD6, 0x61, 0x53);
 const WARNING: Color32 = Color32::from_rgb(crate::status_rules::WARNING_COLOR[0], crate::status_rules::WARNING_COLOR[1], crate::status_rules::WARNING_COLOR[2]);
-const ERROR_NOTE: Color32 = crate::page_kit::ERROR_TEXT;
+const ERROR_NOTE: Color32 = crate::setup_kit::flow::ERROR_TEXT;
 
 const LUCIDE_X: char = '\u{e1b2}';
 const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
@@ -128,7 +128,7 @@ fn goto(ui: &mut Ui, y: f32) {
     if y > c { ui.add_space(y - c); }
 }
 
-/// The original's tooltip (page_kit::tip) with its lines as given (no wrapping): above the target, centred on it,
+/// The original's tooltip (setup_kit::flow::tip) with its lines as given (no wrapping): above the target, centred on it,
 /// or under it (`below`, a Flutter Tooltip's default: the desktop platforms' warnings).
 fn tip(ui: &Ui, id: Id, target: Rect, tip_text: &str, below: bool) {
     let hovered = ui.rect_contains_pointer(target) && ui.ctx().dragged_id().is_none();
@@ -212,7 +212,7 @@ fn card(ui: &mut Ui, x: f32, title: &str, open_default: bool, content: impl FnOn
 /// What a field did this frame.
 struct Field { text: String, changed: bool, focused: bool }
 
-/// A one-line field (page_kit::edit's, with its hint's own colour and the original's « × » that empties it while it
+/// A one-line field (setup_kit::flow::edit's, with its hint's own colour and the original's « × » that empties it while it
 /// holds text): the draft typed while it has the focus, else `saved`; `allow` filters the characters typed.
 fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: Color32, allow: fn(char) -> bool, border: Border) -> Field {
     let draft_id = id.with("draft");
@@ -226,7 +226,7 @@ fn field(ui: &mut Ui, rect: Rect, id: Id, saved: &str, hint: &str, hint_color: C
             p.rect_stroke(rect, 6, Stroke::new(1.0, FOCUS), StrokeKind::Inside);
             p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
         }
-        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, crate::page_kit::FIELD_BORDER), StrokeKind::Inside); }
+        _ => { p.rect_stroke(rect, 6, Stroke::new(1.0, crate::setup_kit::flow::FIELD_BORDER), StrokeKind::Inside); }
     }
     // The « × » first, so that its click isn't the text edit's.
     let mut cleared = false;
@@ -307,13 +307,13 @@ fn content(app: &mut FlowApp, ui: &mut Ui, _card_rect: Rect, x: f32) {
     // The header as App Details': the title and its Docs chip, the one-line subtitle centred in its row.
     space(ui, 28.5);
     let r = kit::row(ui, 25.0);
-    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Platforms", bold(crate::page_kit::TITLE), TEXT);
-    if kit::chip(ui, t.right() + 10.5, r.center().y, crate::page_kit::LUCIDE_BOOK_OPEN, "Docs", Id::new("platforms-docs")).1 {
+    let t = text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Platforms", bold(crate::setup_kit::flow::TITLE), TEXT);
+    if kit::chip(ui, t.right() + 10.5, r.center().y, crate::setup_kit::flow::LUCIDE_BOOK_OPEN, "Docs", Id::new("platforms-docs")).1 {
         ui.ctx().open_url(egui::OpenUrl::new_tab(DOCS));
     }
     space(ui, 4.0);
     let r = kit::row(ui, 17.0);
-    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Select which platforms to include in your generated project.", body(crate::page_kit::SUBTITLE), MUTED);
+    text(ui, pos2(x, r.center().y), Align2::LEFT_CENTER, "Select which platforms to include in your generated project.", body(crate::setup_kit::flow::SUBTITLE), MUTED);
     // The first card's top 92 under the page card's inside (140.5 on the captures).
     goto(ui, origin + 92.0);
     card(ui, x, "Target Platforms", true, |ui, top| target(app, ui, x, top));
@@ -458,8 +458,8 @@ mod tests {
     #[test]
     fn platforms_settings_survive_the_project_file() {
         let mut p = crate::model::project_from_template("Blank", "mytesta");
-        // A blank project has Web off, as the original's.
-        assert_eq!(ps::enabled(&p), vec!["android", "ios"]);
+        // FullApp's blank project keeps Web on (the original's mytesta had it off: the parity states set it).
+        assert_eq!(ps::enabled(&p), vec!["android", "ios", "web"]);
         for (key, value) in [("platform.web", "true"), ("platform.macos", "true"), ("platform.windows", "true"), ("platform.linux", "true"),
             ("android.kotlin", "2.1.0"), ("android.min_sdk", "26"), ("android.compile_sdk", "35"), ("android.target_sdk", "35"),
             ("android.broad_media", "true"), ("android.edge_to_edge", "true"), ("ios.deployment_target", "16.0.0"), ("ios.ipad", "false"),
@@ -544,6 +544,7 @@ mod tests {
     #[test]
     fn target_platforms_choose_the_exported_folders() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
+        kit::set(&mut p, "platform.web", "false");
         let folders = |p: &Project| { let mut f: Vec<String> = crate::platform_scaffold::files(p).into_iter().map(|(path, _)| path.split('/').next().unwrap().to_string()).collect(); f.sort(); f.dedup(); f };
         assert_eq!(folders(&p), vec!["android", "ios"]);
         assert!(file(&p, "web/index.html").is_none() && file(&p, "web/flutter_bootstrap.js").is_none());
@@ -557,6 +558,7 @@ mod tests {
     #[test]
     fn url_strategy_is_written_in_main_dart() {
         let mut p = crate::model::project_from_template("Blank", "Shop");
+        kit::set(&mut p, "platform.web", "false");
         let main = |p: &Project| file(p, "lib/main.dart").unwrap();
         assert!(!main(&p).contains("UrlStrategy") && !file(&p, "pubspec.yaml").unwrap().contains("flutter_web_plugins"));
         kit::set(&mut p, "platform.web", "true");
