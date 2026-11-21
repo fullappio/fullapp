@@ -1,3 +1,4 @@
+import '../backend/schema/structs/user_struct.dart';
 import 'package:firebase_core/firebase_core.dart';
 // Runtime support for configured Set from Variable bindings.
 import 'dart:convert';
@@ -42,7 +43,7 @@ class VariableServices extends ChangeNotifier {
     authRefreshToken = refreshToken ?? '';
     authTokenExpiry = expiry;
     authUserId = userId ?? '';
-    authUserData = userData;
+    authUserData = userData is UserStruct ? userData.toMap() : userData;
     notifyListeners();
   }
   void signOut() => signIn();

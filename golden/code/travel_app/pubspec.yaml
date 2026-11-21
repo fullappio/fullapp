@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   badges: 2.0.2
   cloud_firestore: any
   firebase_core: 4.15.2

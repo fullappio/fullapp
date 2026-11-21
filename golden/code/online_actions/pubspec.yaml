@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   cloud_firestore: 6.10.2
   cloud_functions: 6.5.1
   fetch_client: 1.1.2

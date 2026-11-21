@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 // Runtime support for configured Set from Variable bindings.
 import 'dart:convert';
 export 'dart:convert' show jsonDecode;
@@ -43,10 +44,37 @@ class VariableServices extends ChangeNotifier {
     authUserId = userId ?? '';
     authUserData = userData;
     notifyListeners();
+    _saveAuthSession();
+  }
+  // Persist Auth Sessions: the session is kept on the device and given back when the app starts.
+  static const _authSessionKey = 'authSession';
+  Future<void> _saveAuthSession() async {
+    try {
+      final value = jsonEncode({'token': authToken, 'refreshToken': authRefreshToken, 'expiry': authTokenExpiry?.millisecondsSinceEpoch, 'userId': authUserId, 'userData': authUserData});
+      await const FlutterSecureStorage().write(key: _authSessionKey, value: value);
+    } catch (error) {
+      debugPrint('Auth session not saved: $error');
+    }
+  }
+  Future<void> _restoreAuthSession() async {
+    try {
+      final value = await const FlutterSecureStorage().read(key: _authSessionKey);
+      if (value == null || value.isEmpty) return;
+      final session = jsonDecode(value) as Map<String, dynamic>;
+      authToken = session['token'] as String? ?? '';
+      authRefreshToken = session['refreshToken'] as String? ?? '';
+      final expiry = session['expiry'] as int?;
+      authTokenExpiry = expiry == null ? null : DateTime.fromMillisecondsSinceEpoch(expiry);
+      authUserId = session['userId'] as String? ?? '';
+      authUserData = session['userData'];
+    } catch (error) {
+      debugPrint('Auth session not restored: $error');
+    }
   }
   void signOut() => signIn();
   bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;
   Future<void> initialize() async {
+    await _restoreAuthSession();
     notifyListeners();
   }
 }

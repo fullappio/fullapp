@@ -1,5 +1,6 @@
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'core/action_utils.dart';
@@ -12,6 +13,7 @@ import '/core/widgets/full_ad_banner.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   adMobInitialize();
+  usePathUrlStrategy();
   await AppLanguage.initialize();
   await variableServices.initialize();
   await AppState.instance.initializePersistedState();
@@ -28,6 +30,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routes = <String, WidgetBuilder>{
+      '/': (context) => const HomePage(),
+      HomePage.routeName: (context) => const HomePage(),
+    };
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
@@ -44,10 +50,8 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      onGenerateRoute: (settings) => pageRoute(settings, {
-        '/': (context) => const HomePage(),
-        HomePage.routeName: (context) => const HomePage(),
-      }),
+      onGenerateRoute: (settings) => pageRoute(settings, routes),
+      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: HomePage.routeName),
       ),
       ),
     );

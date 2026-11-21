@@ -153,33 +153,7 @@ class _GetStartedColumn extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
-            SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
-              onPressed: () async {
-                final appState = context.read<AppState>();
-                // Custom Action userAuthenticate: excluded from compilation, not called
-                dynamic userAuth;
-                if (userAuth == true) {
-                  variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
-                  if ((appState.userBoardingView) == false) {
-                    AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
-                    context.pushNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
-                  } else {
-                    context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.appColors.tertiary,
-                foregroundColor: context.appColors.alternate,
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
-              ),
-              icon: const Icon(Icons.navigate_next_rounded, size: 24.0),
-              label: Text(AppLocalizations.of(context)!.getStarted, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
-            )),
-          ),
+          const _Buttononboardingsignup(),
           Row(
             mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -195,6 +169,49 @@ class _GetStartedColumn extends StatelessWidget {
           ),
         ].divide(const SizedBox(height: 10.0)),
       ),
+    );
+  }
+}
+
+class _Buttononboardingsignup extends StatelessWidget {
+  const _Buttononboardingsignup();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
+      SizedBox(width: double.infinity, height: 60.0, child: ElevatedButton.icon(
+        onPressed: () async {
+          final appState = context.read<AppState>();
+          logFirebaseEvent('ButtonOnboardingSignup_ON_TAP');
+          logFirebaseEvent('ButtonOnboardingSignup_custom_action');
+          // Custom Action userAuthenticate: excluded from compilation, not called
+          dynamic userAuth;
+          logFirebaseEvent('ButtonOnboardingSignup_conditional');
+          if (userAuth == true) {
+            logFirebaseEvent('ButtonOnboardingSignup_custom_auth_login');
+            variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
+            logFirebaseEvent('ButtonOnboardingSignup_conditional');
+            if ((appState.userBoardingView) == false) {
+              logFirebaseEvent('ButtonOnboardingSignup_trigger_app_event');
+              AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+              logFirebaseEvent('ButtonOnboardingSignup_navigate_to');
+              context.pushNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+            } else {
+              logFirebaseEvent('ButtonOnboardingSignup_navigate_to');
+              context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+            }
+          }
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: context.appColors.tertiary,
+          foregroundColor: context.appColors.alternate,
+          elevation: 0.0,
+          padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0), side: const BorderSide(color: Color(0x00000000), width: 1.0)),
+        ),
+        icon: const Icon(Icons.navigate_next_rounded, size: 24.0),
+        label: Text(AppLocalizations.of(context)!.getStarted, style: context.appTextStyles.titleMedium.override(color: context.appColors.alternate, fontWeight: FontWeight.w500)),
+      )),
     );
   }
 }

@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -128,6 +129,8 @@ class _UserLibraryState extends State<UserLibrary> {
                 Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 2.0, 0.0), child:
                   SizedBox(height: 40.0, child: ElevatedButton(
                     onPressed: () async {
+                      logFirebaseEvent('Button_ON_TAP');
+                      logFirebaseEvent('Button_update_page_state');
                       selectMenu = (() { final dynamic computed = (menu as dynamic)?['name']; return computed; })();
                       safeSetState(() {});
                     },

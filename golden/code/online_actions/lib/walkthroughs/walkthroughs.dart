@@ -16,6 +16,8 @@ TutorialCoachMark createIntroWalkthrough(BuildContext context) => TutorialCoachM
         keyTarget: walkthroughKey('9501'),
         shape: ShapeLightFocus.Circle,
         paddingFocus: 8.0,
+        color: const Color(0xFF000000),
+        alignSkip: Alignment.bottomRight,
         contents: [
           TargetContent(
             align: ContentAlign.bottom,

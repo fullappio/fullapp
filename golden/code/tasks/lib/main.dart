@@ -1,5 +1,6 @@
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'core/app_theme.dart';
@@ -10,6 +11,7 @@ import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy();
   await AppLanguage.initialize();
   await variableServices.initialize();
   await AppState.instance.initializePersistedState();
@@ -26,6 +28,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routes = <String, WidgetBuilder>{
+      '/': (context) => const TasksPage(),
+      TasksPage.routeName: (context) => const TasksPage(),
+      Page2.routeName: (context) => const Page2(),
+    };
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
@@ -41,11 +48,8 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: TasksPage.routeName,
-      onGenerateRoute: (settings) => pageRoute(settings, {
-        '/': (context) => const TasksPage(),
-        TasksPage.routeName: (context) => const TasksPage(),
-        Page2.routeName: (context) => const Page2(),
-      }),
+      onGenerateRoute: (settings) => pageRoute(settings, routes),
+      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: TasksPage.routeName),
       ),
       ),
     );

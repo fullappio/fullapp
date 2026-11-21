@@ -1,5 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'core/app_theme.dart';
@@ -31,6 +35,18 @@ import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    if (!kIsWeb) {
+      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
+    }
+  } catch (error) {
+    debugPrint('Firebase initialization failed: $error');
+  }
   await AppLanguage.initialize();
   await variableServices.initialize();
   await AppState.instance.initializePersistedState();
@@ -47,48 +63,83 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routes = <String, WidgetBuilder>{
+      '/': (context) => const Index(),
+      SettingsLanguage.routeName: (context) => const SettingsLanguage(),
+      UserPlayerMedia.routeName: (context) => UserPlayerMedia(mediaID: RouteArguments.string(context, 'mediaID'), mediaType: RouteArguments.string(context, 'mediaType'), vocalID: RouteArguments.string(context, 'vocalID'), mediaIndex: RouteArguments.integer(context, 'mediaIndex'), nameV: RouteArguments.string(context, 'nameV'), imageV: RouteArguments.string(context, 'imageV'), imageUrl: RouteArguments.string(context, 'imageUrl')),
+      Onboard01.routeName: (context) => const Onboard01(),
+      UserVocals.routeName: (context) => const NavBarPage(initialPage: 'UserVocals'),
+      UserLinkAccount.routeName: (context) => const UserLinkAccount(),
+      Onboard05.routeName: (context) => const Onboard05(),
+      PrivacyPolicy.routeName: (context) => const PrivacyPolicy(),
+      UserClone.routeName: (context) => const NavBarPage(initialPage: 'UserClone'),
+      UserRecordAudio.routeName: (context) => UserRecordAudio(vocalName: RouteArguments.string(context, 'vocalName'), vocalImage: RouteArguments.string(context, 'vocalImage'), vocalAuAu: RouteArguments.string(context, 'vocalAuAu'), vocalID: RouteArguments.string(context, 'vocalID'), vocalAuVi: RouteArguments.string(context, 'vocalAuVi'), vocalAuTx: RouteArguments.string(context, 'vocalAuTx'), vocalAuUn: RouteArguments.string(context, 'vocalAuUn'), vocalType: RouteArguments.string(context, 'vocalType')),
+      SettingsUser.routeName: (context) => const SettingsUser(),
+      UserRecordText.routeName: (context) => UserRecordText(vocalName: RouteArguments.string(context, 'vocalName'), vocalImage: RouteArguments.string(context, 'vocalImage'), vocalAuAu: RouteArguments.string(context, 'vocalAuAu'), vocalID: RouteArguments.string(context, 'vocalID'), vocalAuVi: RouteArguments.string(context, 'vocalAuVi'), vocalAuTx: RouteArguments.string(context, 'vocalAuTx'), vocalAuUn: RouteArguments.string(context, 'vocalAuUn'), vocalType: RouteArguments.string(context, 'vocalType')),
+      UserRecordVideo.routeName: (context) => UserRecordVideo(vocalName: RouteArguments.string(context, 'vocalName'), vocalImage: RouteArguments.string(context, 'vocalImage'), vocalAuAu: RouteArguments.string(context, 'vocalAuAu'), vocalID: RouteArguments.string(context, 'vocalID'), vocalAuVi: RouteArguments.string(context, 'vocalAuVi'), vocalAuTx: RouteArguments.string(context, 'vocalAuTx'), vocalAuUn: RouteArguments.string(context, 'vocalAuUn'), vocalType: RouteArguments.string(context, 'vocalType')),
+      Index.routeName: (context) => const Index(),
+      Onboard02.routeName: (context) => const Onboard02(),
+      TermsOfUse.routeName: (context) => const TermsOfUse(),
+      SettingsTicket.routeName: (context) => const SettingsTicket(),
+      UserLibrary.routeName: (context) => const NavBarPage(initialPage: 'UserLibrary'),
+      SettingsSupport.routeName: (context) => const SettingsSupport(),
+      Onboard00.routeName: (context) => const Onboard00(),
+      Onboard03.routeName: (context) => const Onboard03(),
+      UserSignAccount.routeName: (context) => const UserSignAccount(),
+      UserUpload.routeName: (context) => UserUpload(mediaPath: RouteArguments.string(context, 'mediaPath'), mediaType: RouteArguments.string(context, 'mediaType'), mediaCredit: RouteArguments.integer(context, 'mediaCredit'), language: RouteArguments.string(context, 'language'), vocalType: RouteArguments.string(context, 'vocalType'), vocalID: RouteArguments.string(context, 'vocalID')),
+      Onboard04.routeName: (context) => const Onboard04(),
+    };
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
       valueListenable: AppLanguage.localeNotifier,
       builder: (context, locale, _) => MaterialApp(
       locale: locale,
-      navigatorObservers: [routeObserver],
+      navigatorObservers: [routeObserver, FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance)],
       supportedLocales: AppLanguage.supportedLocales,
       localeResolutionCallback: (device, supported) => AppLanguage.parseLocale(AppLanguage.resolveCode(device)),
       localizationsDelegates: const [AppLocalizations.delegate, FallbackMaterialLocalizationsDelegate(), FallbackCupertinoLocalizationsDelegate(), FallbackWidgetsLocalizationsDelegate()],
+      builder: (context, child) => SplashScreen(child: child!),
       title: 'VocoStar',
       themeMode: mode,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      initialRoute: Index.routeName,
-      onGenerateRoute: (settings) => pageRoute(settings, {
-        '/': (context) => const Index(),
-        SettingsLanguage.routeName: (context) => const SettingsLanguage(),
-        UserPlayerMedia.routeName: (context) => UserPlayerMedia(mediaID: RouteArguments.value(context, 'mediaID'), mediaType: RouteArguments.value(context, 'mediaType'), vocalID: RouteArguments.value(context, 'vocalID'), mediaIndex: RouteArguments.value(context, 'mediaIndex'), nameV: RouteArguments.value(context, 'nameV'), imageV: RouteArguments.value(context, 'imageV'), imageUrl: RouteArguments.value(context, 'imageUrl')),
-        Onboard01.routeName: (context) => const Onboard01(),
-        UserVocals.routeName: (context) => const NavBarPage(initialPage: 'UserVocals'),
-        UserLinkAccount.routeName: (context) => const UserLinkAccount(),
-        Onboard05.routeName: (context) => const Onboard05(),
-        PrivacyPolicy.routeName: (context) => const PrivacyPolicy(),
-        UserClone.routeName: (context) => const NavBarPage(initialPage: 'UserClone'),
-        UserRecordAudio.routeName: (context) => UserRecordAudio(vocalName: RouteArguments.value(context, 'vocalName'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn'), vocalType: RouteArguments.value(context, 'vocalType')),
-        SettingsUser.routeName: (context) => const SettingsUser(),
-        UserRecordText.routeName: (context) => UserRecordText(vocalName: RouteArguments.value(context, 'vocalName'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn'), vocalType: RouteArguments.value(context, 'vocalType')),
-        UserRecordVideo.routeName: (context) => UserRecordVideo(vocalName: RouteArguments.value(context, 'vocalName'), vocalImage: RouteArguments.value(context, 'vocalImage'), vocalAuAu: RouteArguments.value(context, 'vocalAuAu'), vocalID: RouteArguments.value(context, 'vocalID'), vocalAuVi: RouteArguments.value(context, 'vocalAuVi'), vocalAuTx: RouteArguments.value(context, 'vocalAuTx'), vocalAuUn: RouteArguments.value(context, 'vocalAuUn'), vocalType: RouteArguments.value(context, 'vocalType')),
-        Index.routeName: (context) => const Index(),
-        Onboard02.routeName: (context) => const Onboard02(),
-        TermsOfUse.routeName: (context) => const TermsOfUse(),
-        SettingsTicket.routeName: (context) => const SettingsTicket(),
-        UserLibrary.routeName: (context) => const NavBarPage(initialPage: 'UserLibrary'),
-        SettingsSupport.routeName: (context) => const SettingsSupport(),
-        Onboard00.routeName: (context) => const Onboard00(),
-        Onboard03.routeName: (context) => const Onboard03(),
-        UserSignAccount.routeName: (context) => const UserSignAccount(),
-        UserUpload.routeName: (context) => UserUpload(mediaPath: RouteArguments.value(context, 'mediaPath'), mediaType: RouteArguments.value(context, 'mediaType'), mediaCredit: RouteArguments.value(context, 'mediaCredit'), language: RouteArguments.value(context, 'language'), vocalType: RouteArguments.value(context, 'vocalType'), vocalID: RouteArguments.value(context, 'vocalID')),
-        Onboard04.routeName: (context) => const Onboard04(),
-      }),
+      initialRoute: variableServices.loggedIn ? UserVocals.routeName : Index.routeName,
+      onGenerateRoute: (settings) => pageRoute(settings, routes),
+      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: Index.routeName),
       ),
+      ),
+    );
+  }
+}
+
+/// The splash (App Assets): shown for 4000 ms at least, then the entry page.
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  bool _showSplashImage = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 4000), () {
+      if (mounted) setState(() => _showSplashImage = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_showSplashImage) return widget.child;
+    return Container(
+      color: const Color(0xFF000000),
+      child: Center(
+        child: Image.asset('assets/images/logo_vocostar_158a2cc9e9d6108d_b9a27e74c2c1058b.png', width: 314.0, fit: BoxFit.cover),
       ),
     );
   }
@@ -116,16 +167,16 @@ class _NavBarPageState extends State<NavBarPage> {
     return Scaffold(
       resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,
       body: tabs[_currentPageName],
-      bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? SafeArea(top: false, child: Container(
+      bottomNavigationBar: SafeArea(top: false, child: Container(
         height: 77.0,
         margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
         decoration: BoxDecoration(color: const Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: const Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: const Offset(0, -0.0))]),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        child: Row(mainAxisAlignment: MainAxisAlignment.start, children: [
 Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
 Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserVocals'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserVocals' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.graphic_eq, size: 26.0, color: (_currentPageName == 'UserVocals' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
 Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserLibrary'), child: AnimatedContainer(duration: const Duration(milliseconds: 50), margin: const EdgeInsets.all(10.0), padding: const EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserLibrary' ? const Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.folder_rounded, size: 26.0, color: (_currentPageName == 'UserLibrary' ? const Color(0xFF000000) : const Color(0xFF000000)))),]))),),
         ]),
-      )) : null,
+      )),
     );
   }
 }

@@ -2,9 +2,8 @@ const functions = require("firebase-functions/v1");
 const braintree = require("braintree");
 
 // Credentials (Settings › Braintree)
-const kMerchantId = "merchant";
-const kPublicKey = "public";
-const kPrivateKey = "private";
+const kSandbox = { merchantId: "merchant", publicKey: "public", privateKey: "private" };
+const kProduction = { merchantId: "", publicKey: "", privateKey: "" };
 
 /**
  * The original's Braintree Cloud Functions (pool 0xb1ae8…0xb1b30).
@@ -29,10 +28,8 @@ exports.processBraintreeTestPayment = functions.https.onCall(
 
 async function processTransaction(amount, paymentNonce, deviceData, isProd) {
   const gateway = new braintree.BraintreeGateway({
-    environment: false ? braintree.Environment.Production : braintree.Environment.Sandbox,
-    merchantId: kMerchantId,
-    publicKey: kPublicKey,
-    privateKey: kPrivateKey,
+    environment: isProd ? braintree.Environment.Production : braintree.Environment.Sandbox,
+    ...(isProd ? kProduction : kSandbox),
   });
   return await gateway.transaction
     .sale({

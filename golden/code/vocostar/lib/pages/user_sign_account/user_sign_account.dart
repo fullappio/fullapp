@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
@@ -63,25 +64,20 @@ class _UserSignAccountState extends State<UserSignAccount> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 const HeaderWidget(menuVIew: false, clean: false),
-                Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
-                  Container(
-                    width: double.infinity,
-                    height: 300.0,
-                    decoration: const BoxDecoration(
-                      color: Colors.transparent,
-                    ),
-                    alignment: const AlignmentDirectional(-1.0, 0.0),
-                    child:
-                      Align(alignment: const AlignmentDirectional(0.0, -1.0), child:
-                        Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
-                          Text(AppLocalizations.of(context)!.signInAccount,
-                            style: context.appTextStyles.displaySmall.override(color: context.appColors.primaryText, fontSize: 32.0),
-                          ),
-                        ),
-                      ),
+                const _Gradient(),
+                Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxWidth: 560.0),
+                  decoration: BoxDecoration(
+                    color: context.appColors.secondaryBackground,
+                    borderRadius: BorderRadius.circular(10.0),
+                    border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
                   ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0),
+                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                  child:
+                    const _ContinueWithAppleColumn(),
                 ),
-                const _ContinueWithAppleContainer(),
               ],
             ),
         ),
@@ -91,69 +87,89 @@ class _UserSignAccountState extends State<UserSignAccount> {
   }
 }
 
-class _ContinueWithAppleContainer extends StatelessWidget {
-  const _ContinueWithAppleContainer();
+class _Gradient extends StatelessWidget {
+  const _Gradient();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 560.0),
-      decoration: BoxDecoration(
-        color: context.appColors.secondaryBackground,
-        borderRadius: BorderRadius.circular(10.0),
-        border: Border.fromBorderSide(BorderSide(color: context.appColors.accent1, width: 2.0)),
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
-      child:
-        Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
-          Padding(padding: const EdgeInsets.all(24.0), child:
-            Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                  SizedBox(width: double.infinity, height: 60.0, child: FullButton(
-                    onPressed: () async {
-                      await actions.signlinkWithApple('signin', variableServices.authToken);
-                      if (!context.mounted) return;
-                      context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.appColors.primary,
-                      foregroundColor: context.appColors.alternate,
-                      elevation: 0.0,
-                      padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
-                    ),
-                    icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
-                    loadingColor: context.appColors.alternate,
-                    child: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
-                  )),
-                ),
-                SizedBox(width: double.infinity, height: 60.0, child: FullButton(
-                  onPressed: () async {
-                    await actions.signlinkWithGoogle('signin', variableServices.authToken);
-                    if (!context.mounted) return;
-                    context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.appColors.primary,
-                    foregroundColor: context.appColors.alternate,
-                    elevation: 0.0,
-                    padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: const BorderSide(color: Color(0xFF000000), width: 1.0)),
-                  ),
-                  icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
-                  loadingColor: context.appColors.alternate,
-                  child: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
-                )),
-              ],
+    return Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
+      Container(
+        width: double.infinity,
+        height: 300.0,
+        decoration: const BoxDecoration(
+          color: Colors.transparent,
+        ),
+        alignment: const AlignmentDirectional(-1.0, 0.0),
+        child:
+          Align(alignment: const AlignmentDirectional(0.0, -1.0), child:
+            Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 70.0, 0.0, 0.0), child:
+              Text(AppLocalizations.of(context)!.signInAccount,
+                style: context.appTextStyles.displaySmall.override(color: context.appColors.primaryText, fontSize: 32.0),
+              ),
             ),
           ),
+      ),
+    );
+  }
+}
+
+class _ContinueWithAppleColumn extends StatelessWidget {
+  const _ContinueWithAppleColumn();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
+      Padding(padding: const EdgeInsets.all(24.0), child:
+        Column(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
+              SizedBox(width: double.infinity, height: 60.0, child: FullButton(
+                onPressed: () async {
+                  logFirebaseEvent('Button_ON_TAP');
+                  logFirebaseEvent('Button_custom_action');
+                  await actions.signlinkWithApple('signin', variableServices.authToken);
+                  logFirebaseEvent('Button_navigate_to');
+                  if (!context.mounted) return;
+                  context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: context.appColors.alternate,
+                  elevation: 0.0,
+                  padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: BorderSide(color: context.appColors.primary, width: 1.0)),
+                ),
+                icon: Icon(FontAwesomeIcons.apple.data, size: 24.0),
+                loadingColor: context.appColors.alternate,
+                child: Text(AppLocalizations.of(context)!.continueWithApple, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+              )),
+            ),
+            SizedBox(width: double.infinity, height: 60.0, child: FullButton(
+              onPressed: () async {
+                logFirebaseEvent('Button_ON_TAP');
+                logFirebaseEvent('Button_custom_action');
+                await actions.signlinkWithGoogle('signin', variableServices.authToken);
+                logFirebaseEvent('Button_navigate_to');
+                if (!context.mounted) return;
+                context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.alternate,
+                elevation: 0.0,
+                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0), side: const BorderSide(color: Color(0xFF000000), width: 1.0)),
+              ),
+              icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
+              loadingColor: context.appColors.alternate,
+              child: Text(AppLocalizations.of(context)!.continueWithGoogle, style: context.appTextStyles.titleSmall.override(color: context.appColors.alternate)),
+            )),
+          ],
         ),
+      ),
     );
   }
 }

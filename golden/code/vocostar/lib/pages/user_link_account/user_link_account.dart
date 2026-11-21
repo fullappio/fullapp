@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
@@ -116,7 +117,10 @@ class _ContinueWithAppleColumn extends StatelessWidget {
             Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
               SizedBox(width: double.infinity, height: 60.0, child: FullButton(
                 onPressed: () async {
+                  logFirebaseEvent('Button_ON_TAP');
+                  logFirebaseEvent('Button_custom_action');
                   await actions.signlinkWithApple('link', variableServices.authToken);
+                  logFirebaseEvent('Button_navigate_to');
                   if (!context.mounted) return;
                   context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                 },
@@ -135,7 +139,10 @@ class _ContinueWithAppleColumn extends StatelessWidget {
             Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
               SizedBox(width: double.infinity, height: 60.0, child: FullButton(
                 onPressed: () async {
+                  logFirebaseEvent('Button_ON_TAP');
+                  logFirebaseEvent('Button_custom_action');
                   await actions.signlinkWithGoogle('link', variableServices.authToken);
+                  logFirebaseEvent('Button_navigate_to');
                   if (!context.mounted) return;
                   context.goNamed(UserVocals.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                 },

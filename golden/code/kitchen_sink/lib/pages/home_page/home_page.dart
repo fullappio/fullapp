@@ -994,7 +994,7 @@ class _HomePageState extends State<HomePage> {
         // ignore: unused_local_variable
         final currentPageLink = (() {
           final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
-          return '${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
+          return 'allwidgets://allwidgets.com${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
         })();
         if (!context.mounted) return;
         await actions.uppercaseMessage(context, 'All widgets');

@@ -145,10 +145,16 @@ class _Onboard00State extends State<Onboard00> {
                                 SizedBox(width: double.infinity, height: 60.0, child: FullButton(
                                   onPressed: () async {
                                     final appState = context.read<AppState>();
+                                    logFirebaseEvent('ButtonOnboardingSignup_ON_TAP');
+                                    logFirebaseEvent('ButtonOnboardingSignup_conditional');
                                     if (((() { final dynamic vAppBoard = appState.appBoard; final dynamic computed = ((appOnBoardIndex).toString() == ((() { final dynamic var1 = (((((vAppBoard) as List? ?? const []).where((e1) => (((((e1 as dynamic)?['space']).toString() == ('onboarding').toString())).toString() == 'true')).toList()) as List? ?? const []).length); return (var1 - 1); })()).toString()); return computed; })()) == true) {
+                                      logFirebaseEvent('ButtonOnboardingSignup_navigate_to');
                                       context.pushNamed(Onboard01.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                                     } else {
+                                      logFirebaseEvent('ButtonOnboardingSignup_update_app_state');
+                                      logFirebaseEvent('ButtonOnboardingSignup_update_app_state');
                                       appState.userBoardingProgress = appState.userBoardingProgress + 5;
+                                      logFirebaseEvent('ButtonOnboardingSignup_page_view');
                                       await _pageControllers['613']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
                                     }
                                   },

@@ -52,7 +52,18 @@ class _HeaderMediaState extends State<HeaderMedia> {
       children: <Widget>[
         _buildHead(context),
         if ((() { final dynamic vHeaderType = (widget.headerType ?? 'recorder'); return (((vHeaderType).toString() == ('recorder').toString())); })())
-        _buildMenu(context),
+        Container(
+          width: MediaQuery.sizeOf(context).width * 0.80,
+          height: 45.0,
+          decoration: BoxDecoration(
+            color: context.appColors.secondaryBackground,
+            borderRadius: BorderRadius.circular(10.0),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
+          alignment: const AlignmentDirectional(-1.0, -1.0),
+          child:
+            _buildVideoRow(context),
+        ),
         _buildImg(context),
       ],
     );
@@ -135,7 +146,11 @@ class _HeaderMediaState extends State<HeaderMedia> {
                 child: InkWell(
                   onTap: () async {
                     final appState = context.read<AppState>();
+                    logFirebaseEvent('ButtonRemoveVocalRecordVideo_ON_TAP');
+                    logFirebaseEvent('ButtonRemoveVocalRecordVideo_update_app_state');
+                    logFirebaseEvent('ButtonRemoveVocalRecordVideo_update_app_state');
                     appState.userVocals = appState.userVocals.toList()..remove((widget.vocalID ?? 'id'));
+                    logFirebaseEvent('ButtonRemoveVocalRecordVideo_custom_action');
                     await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, appState.userVocals, appState.userCategories);
                   },
                   child: const SizedBox(width: 50.0, height: 50.0, child: Center(child: Icon(Icons.person_remove_alt_1, color: Color(0xFFFFFFFF), size: 30.0))),
@@ -148,7 +163,11 @@ class _HeaderMediaState extends State<HeaderMedia> {
                 child: InkWell(
                   onTap: () async {
                     final appState = context.read<AppState>();
+                    logFirebaseEvent('ButtonAddVocalRecordVideo_ON_TAP');
+                    logFirebaseEvent('ButtonAddVocalRecordVideo_update_app_state');
+                    logFirebaseEvent('ButtonAddVocalRecordVideo_update_app_state');
                     appState.userVocals = appState.userVocals.toList()..add((widget.vocalID ?? 'id'));
+                    logFirebaseEvent('ButtonAddVocalRecordVideo_custom_action');
                     await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, appState.userVocals, appState.userCategories);
                   },
                   child: const SizedBox(width: 50.0, height: 50.0, child: Center(child: Icon(Icons.person_add_alt_1, color: Color(0xFFFFFFFF), size: 30.0))),
@@ -160,68 +179,69 @@ class _HeaderMediaState extends State<HeaderMedia> {
     );
   }
 
-  Widget _buildMenu(BuildContext context) {
-    return Container(
-      width: MediaQuery.sizeOf(context).width * 0.80,
-      height: 45.0,
-      decoration: BoxDecoration(
-        color: context.appColors.secondaryBackground,
-        borderRadius: BorderRadius.circular(10.0),
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
-      child:
-        Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            _buildVideo(context),
-            SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
-              onPressed: () async {
-                if (((widget.menu ?? 'video')) == 'audio') {
-                } else {
-                  soundPlayers['playVocal']?.stop();
-                  context.replaceNamed(UserRecordAudio.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.primary : context.appColors.secondaryBackground),
-                foregroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText),
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-              ),
-              child: Text(AppLocalizations.of(context)!.audio, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
-            )),
-            SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
-              onPressed: () async {
-                if (((widget.menu ?? 'video')) == 'text') {
-                } else {
-                  soundPlayers['playVocal']?.stop();
-                  context.replaceNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.primary : context.appColors.secondaryBackground),
-                foregroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText),
-                elevation: 0.0,
-                padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
-              ),
-              child: Text(AppLocalizations.of(context)!.text2, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
-            )),
-          ],
-        ),
+  Widget _buildVideoRow(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        _buildVideo(context),
+        SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
+          onPressed: () async {
+            logFirebaseEvent('Audio_ON_TAP');
+            logFirebaseEvent('Audio_conditional');
+            if (((widget.menu ?? 'video')) == 'audio') {
+            } else {
+              logFirebaseEvent('Audio_stop_sound');
+              soundPlayers['playVocal']?.stop();
+              logFirebaseEvent('Audio_navigate_to');
+              context.replaceNamed(UserRecordAudio.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.primary : context.appColors.secondaryBackground),
+            foregroundColor: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText),
+            elevation: 0.0,
+            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          ),
+          child: Text(AppLocalizations.of(context)!.audio, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
+        )),
+        SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
+          onPressed: () async {
+            logFirebaseEvent('Text_ON_TAP');
+            logFirebaseEvent('Text_conditional');
+            if (((widget.menu ?? 'video')) == 'text') {
+            } else {
+              logFirebaseEvent('Text_stop_sound');
+              soundPlayers['playVocal']?.stop();
+              logFirebaseEvent('Text_navigate_to');
+              context.replaceNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.primary : context.appColors.secondaryBackground),
+            foregroundColor: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText),
+            elevation: 0.0,
+            padding: const EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+          ),
+          child: Text(AppLocalizations.of(context)!.text2, style: context.appTextStyles.titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? context.appColors.alternate : context.appColors.secondaryText), fontSize: 14.0)),
+        )),
+      ],
     );
   }
 
   Widget _buildVideo(BuildContext context) {
     return SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
       onPressed: () async {
+        logFirebaseEvent('Video_ON_TAP');
+        logFirebaseEvent('Video_conditional');
         if (((widget.menu ?? 'video')) == 'video') {
         } else {
+          logFirebaseEvent('Video_stop_sound');
           soundPlayers['playVocal']?.stop();
+          logFirebaseEvent('Video_navigate_to');
           context.replaceNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuVi ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuAu ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
         }
       },
@@ -268,6 +288,8 @@ class _HeaderMediaState extends State<HeaderMedia> {
               ),
               SizedBox(width: 100.0, height: 40.0, child: FullButton(
                 onPressed: () async {
+                  logFirebaseEvent('ButtonStartVocalTalk_ON_TAP');
+                  logFirebaseEvent('ButtonStartVocalTalk_play_sound');
                   soundPlayers['playVocal'] ??= AudioPlayer();
                   if (soundPlayers['playVocal']!.playing) { await soundPlayers['playVocal']!.stop(); }
                   soundPlayers['playVocal']!.setVolume(1);

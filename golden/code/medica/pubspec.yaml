@@ -11,6 +11,14 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_braintree:
+    git:
+      url: https://github.com/adlyyy4/flutter-braintree.git
+      ref: e7a543415b100be98b4ac19c964e6d29b69e5464
+  flutter_secure_storage: any
+  flutter_stripe: 11.5.0
   google_fonts: 6.3.3
   intl: any
   provider: 6.1.5
@@ -19,6 +27,7 @@ dependencies:
 
 dev_dependencies:
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -30,4 +39,12 @@ flutter:
     - assets/images/doctor_lea_1d7c830b55cbb775_35dd1506b5d2d7ff.jpg
     - assets/images/doctor_martin_ec38a7b666397cc0_5cd7e4f0e4fbe494.jpg
     - assets/images/doctor_sarah_647eff7260592840_9c2160524ad59cb5.jpg
-    - assets/images/wellness_a6459cc6770c4c02_96d2e067c54a3e49.jpg
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30_5a39012137f907cf.jpg"
+  web:
+    generate: true
+    image_path: "assets/images/61y_wan_e_ru_r_l_a_c_s_l1500_1c7ebed451841a30_5a39012137f907cf.jpg"

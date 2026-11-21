@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   badges: 2.0.2
   flutter_rating_bar: 4.0.1
   google_fonts: 6.3.3

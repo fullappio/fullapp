@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
@@ -122,10 +123,15 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                         children: [
                           PageView(onPageChanged: (value) async {
     safeSetState(() { _values['304'] = value; });
+    logFirebaseEvent('mediaPlayerSwap_ON_PAGE_SWIPE');
+    logFirebaseEvent('mediaPlayerSwap_update_page_state');
+    logFirebaseEvent('mediaPlayerSwap_update_page_state');
     currentMediaImage = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = ((() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })() as dynamic)?['vocal_image']; return computed; })();
     safeSetState(() {});
+    logFirebaseEvent('mediaPlayerSwap_update_page_state');
     currentMediaName = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = ((() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })() as dynamic)?['vocal_display']; return computed; })();
     safeSetState(() {});
+    logFirebaseEvent('mediaPlayerSwap_update_page_state');
     selectMedia = (() { final dynamic vUserVocalList = (() { final dynamic vUserListVocal = userListVocal; return (vUserListVocal); })(); final dynamic computed = (() { final list = ((vUserVocalList) as List? ?? const []); final i = (num.tryParse((((_pageControllers['304']?.hasClients ?? false) ? (_pageControllers['304']!.page ?? 0).round() : 0)).toString()) ?? 0).toInt(); return i >= 0 && i < list.length ? list[i] : null; })(); return computed; })();
     safeSetState(() {});
     },
@@ -173,18 +179,26 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
               SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
                 custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: player,
                   onPlayStateChanged: (isPlaying) async {
+                    logFirebaseEvent('CustomWidget_CALLBACK_5');
+                    logFirebaseEvent('CustomWidget_update_page_state');
                     player = (() { final dynamic computed = isPlaying; return computed; })();
                     safeSetState(() {});
                   },
                   onProgressUpdate: (progress) async {
+                    logFirebaseEvent('CustomWidget_CALLBACK_4');
+                    logFirebaseEvent('CustomWidget_update_page_state');
                     progressUpdate = (() { final dynamic computed = progress; return computed; })();
                     safeSetState(() {});
                   },
                   onPositionUpdate: (position) async {
+                    logFirebaseEvent('CustomWidget_CALLBACK_1');
+                    logFirebaseEvent('CustomWidget_update_page_state');
                     timePosition = (() { final dynamic computed = position; return computed; })();
                     safeSetState(() {});
                   },
                   onTotalUpdate: (total) async {
+                    logFirebaseEvent('CustomWidget_CALLBACK_2');
+                    logFirebaseEvent('CustomWidget_update_page_state');
                     timeTotal = (() { final dynamic computed = total; return computed; })();
                     safeSetState(() {});
                   },
@@ -378,6 +392,8 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () async {
+            logFirebaseEvent('stop_ON_TAP');
+            logFirebaseEvent('stop_update_page_state');
             player = !player;
             safeSetState(() {});
           },
@@ -390,6 +406,8 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () async {
+            logFirebaseEvent('plaey_ON_TAP');
+            logFirebaseEvent('plaey_update_page_state');
             player = !player;
             safeSetState(() {});
           },

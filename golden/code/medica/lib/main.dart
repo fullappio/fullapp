@@ -1,7 +1,9 @@
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
+import 'backend/stripe/payment_manager.dart';
 import 'core/app_theme.dart';
 import 'core/util.dart';
 import 'pages/home_page/home_page.dart';
@@ -17,6 +19,8 @@ import '/core/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeStripe();
+  usePathUrlStrategy();
   await AppLanguage.initialize();
   await variableServices.initialize();
   await AppState.instance.initializePersistedState();
@@ -33,6 +37,18 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routes = <String, WidgetBuilder>{
+      '/': (context) => const HomePage(),
+      HomePage.routeName: (context) => HomePage(param1: RouteArguments.string(context, 'param1')),
+      DoctorsPage.routeName: (context) => const DoctorsPage(),
+      DoctorDetailPage.routeName: (context) => const DoctorDetailPage(),
+      BookingPage.routeName: (context) => const BookingPage(),
+      ConfirmationPage.routeName: (context) => const ConfirmationPage(),
+      AppointmentsPage.routeName: (context) => const AppointmentsPage(),
+      HealthRecordPage.routeName: (context) => const HealthRecordPage(),
+      MessagesPage.routeName: (context) => const MessagesPage(),
+      ProfilePage.routeName: (context) => const ProfilePage(),
+    };
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
@@ -48,18 +64,8 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       initialRoute: HomePage.routeName,
-      onGenerateRoute: (settings) => pageRoute(settings, {
-        '/': (context) => const HomePage(),
-        HomePage.routeName: (context) => HomePage(param1: RouteArguments.value(context, 'param1')),
-        DoctorsPage.routeName: (context) => const DoctorsPage(),
-        DoctorDetailPage.routeName: (context) => const DoctorDetailPage(),
-        BookingPage.routeName: (context) => const BookingPage(),
-        ConfirmationPage.routeName: (context) => const ConfirmationPage(),
-        AppointmentsPage.routeName: (context) => const AppointmentsPage(),
-        HealthRecordPage.routeName: (context) => const HealthRecordPage(),
-        MessagesPage.routeName: (context) => const MessagesPage(),
-        ProfilePage.routeName: (context) => const ProfilePage(),
-      }),
+      onGenerateRoute: (settings) => pageRoute(settings, routes),
+      onGenerateInitialRoutes: (name) => initialRoutes(name, routes, root: HomePage.routeName),
       ),
       ),
     );

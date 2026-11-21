@@ -1,4 +1,5 @@
 import '/core/app_theme.dart';
+import '/core/widgets.dart';
 import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
 import '/core/widgets/full_button.dart';
@@ -64,6 +65,8 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
           Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
             SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
               onPressed: () async {
+                logFirebaseEvent('Button_ON_TAP');
+                logFirebaseEvent('Button_action_block');
                 await action_blocks.paywallR1(context,);
               },
               style: ElevatedButton.styleFrom(

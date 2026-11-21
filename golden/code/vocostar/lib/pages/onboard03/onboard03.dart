@@ -134,7 +134,10 @@ class _ReadyForAColumn extends StatelessWidget {
             Align(alignment: const AlignmentDirectional(0.0, 1.0), child:
               SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton(
                 onPressed: () async {
+                  logFirebaseEvent('ButtonWelcomeContinue_ON_TAP');
+                  logFirebaseEvent('ButtonWelcomeContinue_firebase_analytics');
                   logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.continueText2, 'question': 'Ready for a custom experience ? ', 'step01': 'Step00', 'type': 'single'});
+                  logFirebaseEvent('ButtonWelcomeContinue_navigate_to');
                   context.pushNamed(Onboard04.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                 },
                 style: ElevatedButton.styleFrom(

@@ -1,11 +1,15 @@
 import '../cloud_functions/cloud_functions.dart';
 
-const _isProd = false;
+const bool _isProd = false;
 
 // The Braintree tokenization key (Settings › Braintree).
 const _kTokenizationKey = 'sandbox_key';
+const _kAppleMerchantId = '';
+const _kGoogleMerchantId = '';
 
 String braintreeClientToken() => _kTokenizationKey;
+String braintreeAppleMerchantId() => _kAppleMerchantId;
+String braintreeGoogleMerchantId() => _kGoogleMerchantId;
 
 class PaymentResponse {
   const PaymentResponse({this.transactionId, this.errorMessage});

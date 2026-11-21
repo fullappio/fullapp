@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   barcode_widget: 2.0.3
   cloud_firestore: any
   firebase_core: 4.15.2
@@ -29,5 +31,3 @@ flutter:
   generate: true
   config:
     enable-swift-package-manager: true
-  assets:
-    - assets/images/zlvlxrae_r_a44y_q_i_k_zg_z_t_bff51bbaec930ebc_67923db1216aefdb.png

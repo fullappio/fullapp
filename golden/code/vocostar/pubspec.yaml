@@ -1,7 +1,7 @@
 name: voco_star
 description: A new Flutter project.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.5+1
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -21,8 +21,9 @@ dependencies:
   expandable: 5.0.1
   file: ^7.0.1
   file_saver: 0.2.14
-  firebase_analytics: 12.6.1
+  firebase_analytics: ^12.0.0
   firebase_core: 4.15.2
+  firebase_crashlytics: 5.4.1
   firebase_messaging: any
   firebase_storage: ^13.6.0
   flutter_animate: 4.5.0
@@ -57,6 +58,7 @@ dependencies:
 
 dev_dependencies:
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -76,3 +78,14 @@ flutter:
     - family: "MyFlutterApp"
       fonts:
         - asset: assets/files/my_flutter_app_2823b23711fb83ea_7ecdce5521a21fd7.ttf
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/logo_icon_58f2609537544d03_3fd0cd669e0f060b.png"
+  adaptive_icon_foreground: "assets/images/logo_icon_58f2609537544d03_3fd0cd669e0f060b.png"
+  adaptive_icon_background: "#FFFFFF"
+  web:
+    generate: true
+    image_path: "assets/images/logo_icon_58f2609537544d03_3fd0cd669e0f060b.png"

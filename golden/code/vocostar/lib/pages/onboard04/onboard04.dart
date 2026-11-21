@@ -130,7 +130,10 @@ class _MaybeLaterColumn extends StatelessWidget {
         children: <Widget>[
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 40.0, child: ElevatedButton(
             onPressed: () async {
+              logFirebaseEvent('ButtonPreferencesContinue_ON_TAP');
+              logFirebaseEvent('ButtonPreferencesContinue_firebase_analytics');
               logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.maybeLater, 'question': 'Notifications ?', 'step03': 'Step00', 'type': 'single'});
+              logFirebaseEvent('ButtonPreferencesContinue_navigate_to');
               context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
             },
             style: ElevatedButton.styleFrom(
@@ -144,8 +147,12 @@ class _MaybeLaterColumn extends StatelessWidget {
           )),
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
             onPressed: () async {
+              logFirebaseEvent('ButtonPreferencesContinue_ON_TAP');
+              logFirebaseEvent('ButtonPreferencesContinue_firebase_analytics');
               logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.enableNotifications, 'question': 'Notifications ?', 'step03': 'Step00', 'type': 'single'});
+              logFirebaseEvent('ButtonPreferencesContinue_custom_action');
               // Custom Action userFCMToken: excluded from compilation, not called
+              logFirebaseEvent('ButtonPreferencesContinue_navigate_to');
               context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             style: ElevatedButton.styleFrom(

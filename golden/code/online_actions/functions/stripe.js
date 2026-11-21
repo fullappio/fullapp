@@ -2,9 +2,10 @@ const functions = require("firebase-functions/v1");
 const stripeModule = require("stripe");
 
 // Credentials (Settings › Stripe)
-const kStripeSecretKey = "sk_test_123";
+const kStripeTestSecretKey = "sk_test_123";
+const kStripeProdSecretKey = "";
 
-const secretKey = () => kStripeSecretKey;
+const secretKey = (isProd) => (isProd ? kStripeProdSecretKey : kStripeTestSecretKey);
 
 /**
  * The original's Stripe Cloud Functions (pool 0xb1ac0…0xb1ae0).

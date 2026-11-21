@@ -154,7 +154,10 @@ class _ContinueColumn extends StatelessWidget {
             SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
               onPressed: () async {
                 final appState = context.read<AppState>();
+                logFirebaseEvent('ButtonWelcomeContinue_ON_TAP');
+                logFirebaseEvent('ButtonWelcomeContinue_custom_action');
                 await actions.userUpdateMe(variableServices.authToken, variableServices.authUserData?['fcmToken'], AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], true, appState.userVocals, appState.userCategories);
+                logFirebaseEvent('ButtonWelcomeContinue_navigate_to');
                 // Navigate To (disabled)
               },
               style: ElevatedButton.styleFrom(

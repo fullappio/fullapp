@@ -118,26 +118,39 @@ class _UserCloneState extends State<UserClone> {
         SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
           custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: isRecordingAudio, isDeleteAudio: isDeleteAudio,
             onRecordComplete: (audioPath, audioCount) async {
+              logFirebaseEvent('CustomWidget_CALLBACK_2');
+              logFirebaseEvent('CustomWidget_update_page_state');
+              logFirebaseEvent('CustomWidget_update_page_state');
               audioCount = (() { final dynamic computed = audioCount; return computed; })();
               safeSetState(() {});
+              logFirebaseEvent('CustomWidget_update_page_state');
               audioPath = (() { final dynamic computed = audioPath; return computed; })();
               safeSetState(() {});
             },
             onAudioAutoStop: null,
             onAudioError: (audioError) async {
+              logFirebaseEvent('CustomWidget_CALLBACK_1');
+              logFirebaseEvent('CustomWidget_update_page_state');
+              logFirebaseEvent('CustomWidget_update_page_state');
               audioError = true;
               safeSetState(() {});
+              logFirebaseEvent('CustomWidget_update_page_state');
               isAudioReady = false;
               safeSetState(() {});
+              logFirebaseEvent('CustomWidget_update_page_state');
               isDeleteAudio = true;
               safeSetState(() {});
+              logFirebaseEvent('CustomWidget_update_page_state');
               isRecordingAudio = false;
               safeSetState(() {});
+              logFirebaseEvent('CustomWidget_conditional');
               if (((() { final dynamic computed = ((audioError).toString() == ('true').toString()); return computed; })()) == true) {
+                logFirebaseEvent('CustomWidget_informational_dialog');
                 await showDialog(
                   context: context,
                   builder: (alertDialogContext) => AlertDialog(title: Text(AppLocalizations.of(context)!.tyString9), content: Text(AppLocalizations.of(context)!.tyString13), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: const Text('OK'))]),
                 );
+                logFirebaseEvent('CustomWidget_update_page_state');
                 audioError = false;
                 safeSetState(() {});
               }
@@ -152,8 +165,12 @@ class _UserCloneState extends State<UserClone> {
       [
         SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
           onPressed: () async {
+            logFirebaseEvent('Button_ON_TAP');
+            logFirebaseEvent('Button_update_page_state');
+            logFirebaseEvent('Button_update_page_state');
             isAudioReady = true;
             safeSetState(() {});
+            logFirebaseEvent('Button_update_page_state');
             isRecordingAudio = true;
             safeSetState(() {});
           },
@@ -176,6 +193,8 @@ class _UserCloneState extends State<UserClone> {
               Expanded(flex: 1, child:
                 SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
                   onPressed: () async {
+                    logFirebaseEvent('Button_ON_TAP');
+                    logFirebaseEvent('Button_update_page_state');
                     isRecordingAudio = false;
                     safeSetState(() {});
                   },
@@ -206,13 +225,21 @@ class _UserCloneState extends State<UserClone> {
       children: <Widget>[
         SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
           onPressed: () async {
+            logFirebaseEvent('Button_ON_TAP');
+            logFirebaseEvent('Button_update_page_state');
             isDeleteAudio = false;
             safeSetState(() {});
+            logFirebaseEvent('Button_wait');
+            logFirebaseEvent('Button_wait');
             await Future.delayed(const Duration(milliseconds: 600));
+            logFirebaseEvent('Button_update_page_state');
+            logFirebaseEvent('Button_update_page_state');
             isRecordingAudio = false;
             safeSetState(() {});
+            logFirebaseEvent('Button_update_page_state');
             isDeleteAudio = true;
             safeSetState(() {});
+            logFirebaseEvent('Button_update_page_state');
             isAudioReady = false;
             safeSetState(() {});
           },
@@ -234,24 +261,37 @@ class _UserCloneState extends State<UserClone> {
   Widget _buildCloneButton(BuildContext context) {
     return SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
       onPressed: () async {
+        logFirebaseEvent('Button_ON_TAP');
+        logFirebaseEvent('Button_conditional');
         if ((hasVocal) == true) {
+          logFirebaseEvent('Button_update_page_state');
           isDeleteAudio = false;
           safeSetState(() {});
+          logFirebaseEvent('Button_wait');
+          logFirebaseEvent('Button_wait');
           await Future.delayed(const Duration(milliseconds: 600));
+          logFirebaseEvent('Button_update_page_state');
+          logFirebaseEvent('Button_update_page_state');
           isRecordingAudio = false;
           safeSetState(() {});
+          logFirebaseEvent('Button_update_page_state');
           isDeleteAudio = true;
           safeSetState(() {});
+          logFirebaseEvent('Button_update_page_state');
           isAudioReady = false;
           safeSetState(() {});
+          logFirebaseEvent('Button_play_sound');
           soundPlayers['Sound_d8y'] ??= AudioPlayer();
           if (soundPlayers['Sound_d8y']!.playing) { await soundPlayers['Sound_d8y']!.stop(); }
           soundPlayers['Sound_d8y']!.setVolume(1);
           soundPlayers['Sound_d8y']!.setUrl((audioUnlock).toString()).then((_) => soundPlayers['Sound_d8y']!.play());
+          logFirebaseEvent('Button_action_block');
           if (!context.mounted) return;
           await action_blocks.paywallR1(context,);
         } else {
+          logFirebaseEvent('Button_action_block');
           await action_blocks.initUp(context,);
+          logFirebaseEvent('Button_navigate_to');
           if (!context.mounted) return;
           context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'mediaType': 'audio', 'mediaCredit': 0, 'language': AppLocalizations.of(context)!.localeName, 'vocalType': 'clone', 'vocalID': 'x'});
         }

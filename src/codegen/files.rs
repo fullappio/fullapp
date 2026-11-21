@@ -152,7 +152,10 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
     // Settings › Google Analytics: logFirebaseEvent for the pages' and components' code.
-    if crate::analytics_page::exported(project) { for file in &mut v { if file.path == util { file.text.insert_str(0, "export '/backend/firebase_analytics/analytics.dart';\n"); } } }
+    // Not when the actions' support library already exports it: a second export makes its imports unnecessary.
+    const ANALYTICS_EXPORT: &str = "export '/backend/firebase_analytics/analytics.dart';";
+    let analytics_exported = v.iter().any(|file| file.path != util && file.text.lines().any(|l| l.trim() == ANALYTICS_EXPORT));
+    if crate::analytics_page::exported(project) && !analytics_exported { for file in &mut v { if file.path == util { file.text.insert_str(0, &format!("{ANALYTICS_EXPORT}\n")); } } }
     v.push(CodeFile { path: format!("lib/{}", names.support("lat_lng.dart")), text: names.apply(crate::widgets::dart_helpers::LAT_LNG_FILE) });
     // The packages the image and icon code uses.
     v.iter_mut().for_each(crate::widgets::support::package_imports);

@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/card_vocal_list.dart';
 import '/components/header_widget.dart';
@@ -151,8 +152,12 @@ class _UserVocalsState extends State<UserVocals> {
                     return [
                       SizedBox(height: 35.0, child: ElevatedButton(
                         onPressed: () async {
+                          logFirebaseEvent('Button_ON_TAP');
+                          logFirebaseEvent('Button_update_page_state');
+                          logFirebaseEvent('Button_update_page_state');
                           selectMenu = (() { final dynamic computed = (appCategory as dynamic)?['name']; return computed; })();
                           safeSetState(() {});
+                          logFirebaseEvent('Button_update_page_state');
                           selectLang = (() { final dynamic computed = (appCategory as dynamic)?['extra']; return computed; })();
                           safeSetState(() {});
                         },

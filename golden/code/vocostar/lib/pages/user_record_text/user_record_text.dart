@@ -116,12 +116,18 @@ class _UserRecordTextState extends State<UserRecordText> {
           SizedBox(width: 100.0, height: 100.0, child:
             custom_widgets.TextArea(width: 100.0, height: 100.0, minLines: 7, maxLines: 8, maxLength: textLength, initialValue: 'Enter the text to transform into speech', fontSize: 14.0, fontColor: null, fillColor: null, borderColor: null, borderWidth: 2.0, borderRadius: 10.0,
               onChange: (value) async {
+                logFirebaseEvent('CustomWidget_CALLBACK_1');
+                logFirebaseEvent('CustomWidget_update_page_state');
                 text = (() { final dynamic computed = value; return computed; })();
                 safeSetState(() {});
               },
               onCountChange: (count) async {
+                logFirebaseEvent('CustomWidget_CALLBACK_2');
+                logFirebaseEvent('CustomWidget_update_page_state');
+                logFirebaseEvent('CustomWidget_update_page_state');
                 textCount = (() { final dynamic computed = count; return computed; })();
                 safeSetState(() {});
+                logFirebaseEvent('CustomWidget_update_page_state');
                 textCredits = (() { final dynamic computed = count; return computed; })();
                 safeSetState(() {});
               },
@@ -197,23 +203,32 @@ class _UserRecordTextState extends State<UserRecordText> {
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 20.0), child:
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
             onPressed: () async {
+              logFirebaseEvent('Button_ON_TAP');
+              logFirebaseEvent('Button_conditional');
               if (((text).isEmpty) || ((textCount) < 50)) {
+                logFirebaseEvent('Button_informational_dialog');
                 await showDialog(
                   context: context,
                   builder: (alertDialogContext) => AlertDialog(title: Text(AppLocalizations.of(context)!.tyString6), content: Text(AppLocalizations.of(context)!.tyString15), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text(((() { final dynamic vLanguage = AppLocalizations.of(context)!.localeName; final dynamic computed = (vLanguage.toString().split('_').first == 'fr' ? 'OK' : (vLanguage.toString().split('_').first == 'es' ? 'OK' : (vLanguage.toString().split('_').first == 'pt' ? 'OK' : (vLanguage.toString().split('_').first == 'de' ? 'OK' : (vLanguage.toString().split('_').first == 'ja' ? 'OK' : (vLanguage.toString().split('_').first == 'ko' ? 'OK' : 'OK')))))); return computed; })()).toString()))]),
                 );
               } else {
+                logFirebaseEvent('Button_custom_action');
                 final creditcheck = await actions.userCreditsCheck(variableServices.authToken, textCount);
+                logFirebaseEvent('Button_conditional');
                 if (creditcheck == true) {
+                  logFirebaseEvent('Button_action_block');
                   if (!context.mounted) return;
                   await action_blocks.initUp(context,);
+                  logFirebaseEvent('Button_navigate_to');
                   if (!context.mounted) return;
                   context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': text, 'mediaType': 'text', 'mediaCredit': textCount, 'language': (() { final dynamic vDropDownValue = ((_values['469'] ?? ''))?.toString() ?? ''; final dynamic computed = vDropDownValue; return computed; })(), 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? '')});
                 } else {
+                  logFirebaseEvent('Button_play_sound');
                   soundPlayers['playUnlockText'] ??= AudioPlayer();
                   if (soundPlayers['playUnlockText']!.playing) { await soundPlayers['playUnlockText']!.stop(); }
                   soundPlayers['playUnlockText']!.setVolume(1);
                   soundPlayers['playUnlockText']!.setUrl(((widget.vocalAuUn ?? '')).toString()).then((_) => soundPlayers['playUnlockText']!.play());
+                  logFirebaseEvent('Button_action_block');
                   if (!context.mounted) return;
                   await action_blocks.paywallR1(context,);
                 }

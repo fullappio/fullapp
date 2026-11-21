@@ -4,6 +4,10 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 // The Razorpay key id (Settings › Razorpay).
 const _kRazorpayKeyId = 'rzp_test_123';
+const _kBusinessName = 'Online Actions';
+const bool _isProd = false;
+
+bool get razorpayLiveMode => _isProd;
 
 /// The original's processRazorpayPayment: Razorpay's checkout, the payment id given to onReceivedResponse.
 Future processRazorpayPayment(
@@ -34,6 +38,7 @@ Future processRazorpayPayment(
   });
   razorpay.open({
     'key': _kRazorpayKeyId,
+    if (_kBusinessName.isNotEmpty) 'name': _kBusinessName,
     'amount': amount.round(),
     'currency': currency,
     if (description != null) 'description': description,

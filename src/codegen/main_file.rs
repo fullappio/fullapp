@@ -183,7 +183,9 @@ pub fn main_file(project: &Project) -> CodeFile {
             }
             None => navigation_bar_code(project, &nav),
         };
-        t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
+        // A bar that is always shown is written as is: `true ? bar : null` is dead code for the analyzer.
+        let shown = crate::general_settings::nav_visibility(project).dart();
+        if shown.trim() == "true" { t.push_str(&bar); } else { t.push_str(&format!("{shown} ? {bar} : null")); }
         t.push_str(",\n    );\n  }\n}\n");
     }
     // IN APP PURCHASES > Stripe: its publishable key and merchant set before the app starts (crate::payments).

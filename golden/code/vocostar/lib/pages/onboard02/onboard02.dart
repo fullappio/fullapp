@@ -209,18 +209,30 @@ class _Onboard02State extends State<Onboard02> {
                                 SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
                                   onPressed: () async {
                                     final appState = context.read<AppState>();
+                                    logFirebaseEvent('ButtonPreferencesContinue_ON_TAP');
+                                    logFirebaseEvent('ButtonPreferencesContinue_conditional');
                                     if (((() { final dynamic vAppQuestions = appState.appQuestions; final dynamic computed = ((appQuestionIndex).toString() == ((() { final dynamic var1 = (((vAppQuestions) as List? ?? const []).length); return (var1 - 1); })()).toString()); return computed; })()) == true) {
+                                      logFirebaseEvent('ButtonPreferencesContinue_firebase_analytics');
                                       logFirebaseEvent('onboarding_answer', parameters: {'answer': (() { final dynamic vSelected = selected; final dynamic computed = functions.parseListString(vSelected); return computed; })(), 'question': (() { final dynamic computed = (appQuestion as dynamic)?['name']; return computed; })(), 'step': (() { final dynamic computed = ['Step02 ', (appQuestion as dynamic)?['index_order']].join(); return computed; })(), 'type': 'multi'});
+                                      logFirebaseEvent('ButtonPreferencesContinue_custom_action');
                                       await actions.userCustomVocals(variableServices.authToken, appState.userCategories);
+                                      logFirebaseEvent('ButtonPreferencesContinue_navigate_to');
                                       if (!context.mounted) return;
                                       context.pushNamed(Onboard03.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                                     } else {
+                                      logFirebaseEvent('ButtonPreferencesContinue_update_app_state');
+                                      logFirebaseEvent('ButtonPreferencesContinue_update_app_state');
                                       appState.userBoardingProgress = appState.userBoardingProgress + 5;
+                                      logFirebaseEvent('ButtonPreferencesContinue_firebase_analytics');
                                       logFirebaseEvent('onboarding_answer', parameters: {'answer': (() { final dynamic vSelected = selected; final dynamic computed = functions.parseListString(vSelected); return computed; })(), 'question': (() { final dynamic computed = (appQuestion as dynamic)?['name']; return computed; })(), 'step': (() { final dynamic computed = ['Step02 ', (appQuestion as dynamic)?['index_order']].join(); return computed; })(), 'type': 'multi'});
+                                      logFirebaseEvent('ButtonPreferencesContinue_update_page_state');
+                                      logFirebaseEvent('ButtonPreferencesContinue_update_page_state');
                                       numtotal = (() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = (((vUserCategories) as List? ?? const []).length); return computed; })();
                                       safeSetState(() {});
+                                      logFirebaseEvent('ButtonPreferencesContinue_update_page_state');
                                       answer = <String>[];
                                       safeSetState(() {});
+                                      logFirebaseEvent('ButtonPreferencesContinue_page_view');
                                       await _pageControllers['539']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
                                     }
                                   },

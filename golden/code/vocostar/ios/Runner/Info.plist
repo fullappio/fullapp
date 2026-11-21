@@ -18,6 +18,21 @@
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>UIApplicationSupportsIndirectInputEvents</key><true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
+        <key>CFBundleURLName</key>
+        <string>vocostar.com</string>
+        <key>CFBundleURLSchemes</key>
+        <array>
+        <string>vocostar</string>
+        </array>
+        </dict>
+    </array>
+    <key>FlutterDeepLinkingEnabled</key>
+    <true/>
 <!-- FULLAPP FILE SETTINGS property -->
 <!-- FirebaseAppDelegateProxy -->
 <key>FirebaseAppDelegateProxyEnabled</key>

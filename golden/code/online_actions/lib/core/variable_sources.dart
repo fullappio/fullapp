@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -39,16 +40,14 @@ class VariableServices extends ChangeNotifier {
   Future<void> initialize() async {
     try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }
     if (Firebase.apps.isNotEmpty) FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());
-    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) {
-      try {
-        final apiKey = defaultTargetPlatform == TargetPlatform.iOS ? 'appl_key' : 'goog_key';
-        if (apiKey.isNotEmpty) {
-          await Purchases.configure(PurchasesConfiguration(apiKey));
-          Purchases.addCustomerInfoUpdateListener(_customer);
-          await refreshRevenue();
-        }
-      } catch (error) { debugPrint('RevenueCat initialization failed: $error'); }
-    }
+    try {
+      final apiKey = kIsWeb ? '' : (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS) ? 'appl_key' : defaultTargetPlatform == TargetPlatform.android ? 'goog_key' : '';
+      if (apiKey.isNotEmpty) {
+        await Purchases.configure(PurchasesConfiguration(apiKey));
+        Purchases.addCustomerInfoUpdateListener(_customer);
+        unawaited(refreshRevenue().catchError((Object error) => debugPrint('RevenueCat data unavailable: $error')));
+      }
+    } catch (error) { debugPrint('RevenueCat initialization failed: $error'); }
     notifyListeners();
   }
   Map<String, dynamic>? _offering(Offering? value) {

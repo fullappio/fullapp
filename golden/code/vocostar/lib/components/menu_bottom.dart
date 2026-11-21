@@ -137,12 +137,20 @@ class _MenuBottomState extends State<MenuBottom> {
     safeSetState(() { _values['242'] = v; });
     if (v == false) {
       final appState = context.read<AppState>();
+      logFirebaseEvent('Switch_ON_TOGGLED_OFF');
+      logFirebaseEvent('Switch_set_dark_mode');
       setDarkModeSetting(context, ThemeMode.dark);
+      logFirebaseEvent('Switch_update_app_state');
+      logFirebaseEvent('Switch_update_app_state');
       appState.lightMode = false;
     }
     if (v == true) {
       final appState = context.read<AppState>();
+      logFirebaseEvent('Switch_ON_TOGGLED_ON');
+      logFirebaseEvent('Switch_set_dark_mode');
       setDarkModeSetting(context, ThemeMode.light);
+      logFirebaseEvent('Switch_update_app_state');
+      logFirebaseEvent('Switch_update_app_state');
       appState.lightMode = true;
     }
     }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
