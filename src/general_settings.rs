@@ -122,6 +122,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, s: &Section) -> bool {
         _ => return false,
     };
     if s.name == "App Details" { crate::app_details::page(app, ui); return true; }
+    if s.name == "App Assets" { crate::app_assets::page(app, ui); return true; }
     crate::settings_ui::page(ui, ("general-settings", s.name), |ui| {
         if s.name == "Walkthroughs" && editing_walkthrough(ui.ctx()) {
             walkthrough_editor(app, ui);

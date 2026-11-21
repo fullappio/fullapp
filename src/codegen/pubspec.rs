@@ -35,6 +35,9 @@ pub fn pubspec(project: &Project) -> CodeFile {
     for row in crate::settings::rows(project,"deps.dev") {if row.len()>=2 && valid_package(&row[0]) && !dev.contains(&format!("  {}:",row[0])) {dev.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // The official lints, as `flutter create` writes them (Flutter 3.38.9), for the `include:` of analysis_options.yaml.
     if !dev.contains("  flutter_lints:") {dev.push_str(&format!("  flutter_lints: {FLUTTER_LINTS}\n"));}
+    // App Assets' launcher icons: `flutter pub run flutter_launcher_icons:main` (the Android Adaptive Icon's help).
+    let launcher_icons = crate::app_assets::launcher_icons_yaml(project);
+    if !launcher_icons.is_empty() && !dev.contains("  flutter_launcher_icons:") {dev.push_str("  flutter_launcher_icons: ^0.14.4\n");}
     let mut overrides=String::new();for row in crate::settings::rows(project,"deps.overrides") {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // internet_file 1.2.0 needs http 0.13.x while the other pins need 1.x: override http.
     if deps.contains("\n  internet_file:") && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
@@ -70,6 +73,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
             text.push_str(&format!("    - family: {}\n      fonts:\n        - asset: {}\n", serde_json::to_string(&family).unwrap(), crate::media::export_path(&file)));
         }
     }
+    text.push_str(&launcher_icons);
     CodeFile { path: "pubspec.yaml".into(), text }
 }
 

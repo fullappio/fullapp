@@ -7,17 +7,12 @@ use crate::app::FlowApp;
 use crate::settings::get;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
-/// Colours sampled on the captures (07-splash-image-choisie, 28-background-color-pastille…).
-pub const BRIGHT: Color32 = Color32::from_rgb(0xF4, 0xF5, 0xF7);
-pub const MUTED: Color32 = Color32::from_rgb(0x92, 0x9B, 0xA4);
-pub const PAGE: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
-pub const CARD_BORDER: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
-pub const FIELD_BORDER: Color32 = Color32::from_rgb(0x2A, 0x2F, 0x35);
-pub const HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
+/// Colours and sizes shared with App Details (src/app_details.rs), sampled on the captures.
+pub use crate::app_details::{CARD_BORDER, FIELD_BORDER, FOCUS, MUTED, TEXT as BRIGHT, PANEL as PAGE, MENU_HIGHLIGHT as HOVER, TIP_BORDER,
+    BODY, NOTE, SUBTITLE, SECTION, TITLE, TIP};
 pub const TRACK: Color32 = Color32::from_rgb(0x23, 0x27, 0x2E);
-pub const FOCUS: Color32 = Color32::from_rgb(0x41, 0x36, 0xE5);
 pub const POPUP: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
-pub const POPUP_BORDER: Color32 = Color32::from_rgb(0x26, 0x2A, 0x30);
+pub const POPUP_BORDER: Color32 = Color32::from_rgb(0x1F, 0x23, 0x28);
 pub const WARN_FILL: Color32 = Color32::from_rgb(0x24, 0x1F, 0x16);
 pub const WARN_BORDER: Color32 = Color32::from_rgb(0x5A, 0x43, 0x1C);
 pub const WARN: Color32 = Color32::from_rgb(0xF0, 0xA5, 0x3B);
@@ -38,10 +33,12 @@ pub const WARNING: char = '\u{e193}';
 pub const PIPETTE: char = '\u{e13b}';
 pub const INFO: char = '\u{e0f9}';
 pub const ZOOM_IN: char = '\u{e1b6}';
+pub const SEARCH_X: char = '\u{e4ad}';
 pub const GRIP: char = '\u{e0eb}';
 pub const PLUS: char = '\u{e13d}';
 
-pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
+pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
+pub fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
 pub fn regular(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
 pub fn semibold(size: f32) -> FontId { fullapp_kit::ui::semibold(size) }
 
@@ -72,27 +69,34 @@ pub fn tip_at(ui: &Ui, response: &Response, s: &str, left: bool) {
     if s.is_empty() || !response.hovered() { return; }
     let still = ui.input(|i| i.pointer.time_since_last_movement());
     if still < 0.35 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let galley = wrapped(ui, s, regular(12.0), BRIGHT, 248.0);
-    let size = galley.size() + vec2(16.0, 12.0);
+    let mut job = egui::text::LayoutJob::simple(s.to_string(), regular(TIP), BRIGHT, 330.0);
+    for sec in &mut job.sections { sec.format.line_height = Some(16.0); }
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    let size = vec2(galley.size().x + 14.0, galley.size().y + 10.0);
     let screen = ui.ctx().content_rect();
     let x = if left { response.rect.left() } else { response.rect.center().x - size.x / 2.0 };
     let x = x.clamp(screen.left() + 4.0, screen.right() - size.x - 4.0);
     let mut y = response.rect.bottom() + 6.0;
-    if y + size.y > screen.bottom() - 4.0 { y = response.rect.top() - 6.0 - size.y; }
-    egui::Area::new(response.id.with("ff_tip")).order(egui::Order::Tooltip).fixed_pos(pos2(x, y)).interactable(false)
-        .show(ui.ctx(), |ui| {
-            let (r, _) = ui.allocate_exact_size(size, Sense::hover());
-            ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
-            ui.painter().galley(r.min + vec2(8.0, 6.0), galley, BRIGHT);
-        });
+    if y + size.y > screen.bottom() - 4.0 { y = response.rect.top() - 7.0 - size.y; }
+    let rect = Rect::from_min_size(pos2(x.round(), y.round()), size);
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, response.id.with("ff_tip")));
+    painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
+    painter.rect(rect, 4, PAGE, Stroke::new(1.0, TIP_BORDER), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, 5.0), galley, BRIGHT);
 }
 
-/// A small icon button (the upload arrow, the bin…): 28 × 28, the hover fill behind the glyph.
+/// A label's tooltip: above it, centred (as App Details shows them).
+pub fn label_tip(ui: &Ui, id: Id, label: Rect, s: &str) { crate::app_details::tip(ui, id, label, s) }
+
+pub const DANGER: Color32 = Color32::from_rgb(0xD5, 0x62, 0x54);
+
+/// A small icon button (the upload arrow, the bin…): 28 × 28, the hover fill behind the glyph (red for the bin).
 pub fn icon_button(ui: &mut Ui, center: egui::Pos2, ch: char, id: Id, tooltip: &str) -> Response {
     let rect = Rect::from_center_size(center, vec2(28.0, 28.0));
     let response = ui.interact(rect, id, Sense::click());
+    let danger = ch == TRASH;
     if response.hovered() { ui.painter().rect_filled(rect, 6.0, HOVER); }
-    glyph(ui, center, ch, 14.0, if response.hovered() { BRIGHT } else { MUTED });
+    glyph(ui, center + vec2(0.0, 0.5), ch, 14.0, match (response.hovered(), danger) { (true, true) => DANGER, (true, false) => BRIGHT, _ => MUTED });
     tip(ui, &response, tooltip);
     response
 }
@@ -106,18 +110,21 @@ pub fn card(ui: &mut Ui, id: &str, title: &str, help: &str, body: impl FnOnce(&m
     let top = ui.cursor().top();
     let left = ui.cursor().left();
     let rect = egui::Rect::from_min_size(pos2(left, top), vec2(width, 52.0));
-    let title_rect = text(ui, pos2(left + 24.0, top + 26.0), Align2::LEFT_CENTER, title, semibold(14.0), BRIGHT);
-    glyph(ui, pos2(title_rect.right() + 13.0, top + 26.0), if open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
-    let header = ui.interact(Rect::from_min_max(rect.min, pos2(title_rect.right() + 22.0, top + 40.0)), fold.with("h"), Sense::click());
+    let title_rect = text(ui, pos2(left + 24.0, top + 26.0), Align2::LEFT_CENTER, title, semibold(14.5), BRIGHT);
+    glyph(ui, pos2(title_rect.right() + 13.0, top + 26.5), if open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
+    let header = ui.interact(Rect::from_min_max(pos2(left + 20.0, top + 14.0), pos2(title_rect.right() + 22.0, top + 38.0)), fold.with("h"), Sense::click());
+    if header.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if header.clicked() { ui.ctx().data_mut(|d| d.insert_persisted(fold, open)); }
     let mut bottom = top + 52.0;
     if open {
-        let mut inner_top = top + 52.0;
+        // The body 33.5 under the title's centre, or 32 under the help's.
+        let mut inner_top = top + 59.5;
         if !help.is_empty() {
-            let galley = wrapped(ui, help, regular(13.0), MUTED, width - 48.0);
+            let galley = wrapped(ui, help, regular(12.95), MUTED, width - 48.0);
+            let line = galley.rows.first().map(|r| r.height()).unwrap_or(16.0);
             let h = galley.size().y;
-            ui.painter().galley(pos2(left + 24.0, top + 49.0 - 8.0), galley, MUTED);
-            inner_top = top + 49.0 - 8.0 + h + 0.0;
+            ui.painter().galley(pos2(left + 24.0, top + 50.0 - line / 2.0), galley, MUTED);
+            inner_top = top + 50.0 - line / 2.0 + h + 32.0 - line / 2.0;
         }
         let body_rect = Rect::from_min_max(pos2(left + 24.0, inner_top), pos2(left + width - 24.0, f32::INFINITY));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body_rect).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -176,37 +183,45 @@ pub struct FieldOut { pub response: Response, pub suffix_clicked: bool, pub chan
 
 pub fn number_field(ui: &mut Ui, project: &mut crate::model::Project, key: &str, rect: Rect, rule: Digits, hint: &str, suffix: Option<(char, &str)>) -> FieldOut {
     let id = Id::new(("ff_number", key));
+    let edit_id = id.with("edit");
+    let was_id = id.with("was");
     let saved = get(project, key, "");
-    let mut buffer = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| saved.clone());
-    let focused_before = ui.memory(|m| m.has_focus(id.with("edit")));
-    if !focused_before { buffer = saved.clone(); }
-    let hovered = ui.rect_contains_pointer(rect);
-    frame(ui, rect, focused_before, false);
+    let was_focused = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
+    let mut buffer = if was_focused { ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| saved.clone()) } else { saved.clone() };
+    let focused_now = ui.memory(|m| m.has_focus(edit_id));
+    frame(ui, rect, focused_now, false);
+    if focused_now { ui.painter().rect_stroke(rect.shrink(1.0), 5.0, Stroke::new(1.0, FOCUS.gamma_multiply(0.45)), StrokeKind::Inside); }
     let inner = Rect::from_min_max(rect.min + vec2(12.0, 1.0), rect.max - vec2(if suffix.is_some() { 30.0 } else { 10.0 }, 1.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    let before = buffer.clone();
-    let edit = egui::TextEdit::singleline(&mut buffer).id(id.with("edit")).frame(false).font(regular(13.0)).text_color(BRIGHT)
-        .hint_text(egui::RichText::new(hint).font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO).desired_width(inner.width());
+    let edit = egui::TextEdit::singleline(&mut buffer).id(edit_id).frame(false).font(regular(13.0)).text_color(BRIGHT)
+        .hint_text(egui::RichText::new(hint).font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center).desired_width(inner.width());
     let response = child.add_sized(inner.size(), edit);
-    if buffer != before { buffer = filter_number(&buffer, rule); }
     let mut changed = false;
+    if response.changed() {
+        buffer = filter_number(&buffer, rule);
+        // The value applies while it is typed (the preview follows), as in the original.
+        project.settings.insert(key.into(), buffer.clone());
+        changed = true;
+    }
     let focused = response.has_focus();
-    if focused { ui.data_mut(|d| d.insert_temp(id, buffer.clone())); }
-    if (focused_before && !focused) || (focused && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+    let enter = focused && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if focused && !enter {
+        ui.data_mut(|d| { d.insert_temp(id, buffer.clone()); d.insert_temp(was_id, true); });
+    } else if was_focused || enter {
+        // Left (or Enter): the value settles (« 200 » → « 200.0 », an integer too large is cleared).
         let settled = settle_number(&buffer, rule);
-        if settled != saved { project.settings.insert(key.into(), settled.clone()); changed = true; }
-        ui.data_mut(|d| d.remove::<String>(id));
-        if focused { ui.memory_mut(|m| m.surrender_focus(id.with("edit"))); }
+        if settled != saved { project.settings.insert(key.into(), settled); changed = true; }
+        ui.data_mut(|d| { d.remove::<String>(id); d.remove::<bool>(was_id); });
+        if focused { ui.memory_mut(|m| m.surrender_focus(edit_id)); }
     }
     let mut suffix_clicked = false;
     if let Some((ch, tooltip)) = suffix {
         let c = pos2(rect.right() - 15.0, rect.center().y);
         let r = ui.interact(Rect::from_center_size(c, vec2(20.0, 20.0)), id.with("suffix"), Sense::click());
-        glyph(ui, c, ch, 14.0, if r.hovered() { BRIGHT } else { MUTED });
+        glyph(ui, c + vec2(0.0, 1.5), ch, 11.5, if r.hovered() { BRIGHT } else { MUTED });
         tip(ui, &r, tooltip);
         if r.clicked() { suffix_clicked = true; }
     }
-    let _ = hovered;
     FieldOut { response, suffix_clicked, changed }
 }
 
@@ -232,7 +247,7 @@ pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, value: &str, hint: &str, choice
     let response = ui.interact(rect, id, Sense::click());
     let open_id = id.with("open");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    frame(ui, rect, false, response.hovered());
+    frame(ui, rect, false, response.hovered() || open);
     let mut x = rect.left() + 12.0;
     if let Some((ch, color)) = lead { glyph(ui, pos2(rect.left() + 18.0, rect.center().y), ch, 14.0, color); x = rect.left() + 33.0; }
     let shown = if value.is_empty() { hint } else { value };
@@ -246,10 +261,12 @@ pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, value: &str, hint: &str, choice
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
             ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
+            let hovered_any = (0..choices.len()).any(|i| ui.rect_contains_pointer(Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 4.0 + 32.0 * i as f32), vec2(r.width() - 8.0, 32.0))));
             for (i, c) in choices.iter().enumerate() {
                 let row = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 4.0 + 32.0 * i as f32), vec2(r.width() - 8.0, 32.0));
                 let rr = ui.interact(row, id.with(("item", i)), Sense::click());
-                if rr.hovered() { ui.painter().rect_filled(row, 4.0, HOVER); }
+                let lit = if hovered_any { rr.hovered() } else { c == value };
+                if lit { ui.painter().rect_filled(row.shrink2(vec2(0.0, 1.0)), 4.0, HOVER); }
                 text(ui, pos2(row.left() + 8.0, row.center().y), Align2::LEFT_CENTER, c, regular(13.0), BRIGHT);
                 if c == value { glyph(ui, pos2(row.right() - 14.0, row.center().y), CHECK, 13.0, BRIGHT); }
                 if rr.clicked() { picked = Some(c.clone()); }
@@ -274,15 +291,15 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect) -> Op
     let response = ui.interact(rect, id, Sense::click());
     let open_id = id.with("open");
     let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
-    frame(ui, rect, false, response.hovered());
+    frame(ui, rect, false, response.hovered() && !open);
     if current.is_empty() {
-        glyph(ui, pos2(rect.left() + 18.0, rect.center().y), IMAGE, 13.0, MUTED);
+        glyph(ui, pos2(rect.left() + 17.5, rect.center().y + 0.5), IMAGE, 14.0, MUTED);
         text(ui, pos2(rect.left() + 33.0, rect.center().y), Align2::LEFT_CENTER, "Select asset", regular(13.0), MUTED);
     } else {
         let thumb = Rect::from_center_size(pos2(rect.left() + 21.0, rect.center().y), vec2(18.0, 18.0));
         crate::media::paint(ui.painter(), &current, thumb, crate::model::ImageFit::Cover, 3.0);
         ui.painter().rect_stroke(thumb, 3.0, Stroke::new(1.0, Color32::from_rgb(0x34, 0x38, 0x3D)), StrokeKind::Outside);
-        text(ui, pos2(rect.left() + 39.0, rect.center().y), Align2::LEFT_CENTER, &crate::media::name(&current), semibold(13.0), BRIGHT);
+        text(ui, pos2(rect.left() + 39.0, rect.center().y - 0.5), Align2::LEFT_CENTER, &crate::media::name(&current), regular(13.0), BRIGHT);
     }
     glyph(ui, pos2(rect.right() - 16.0, rect.center().y), CHEVRON_DOWN, 13.0, MUTED);
     if response.clicked() { open = !open; if open { ui.data_mut(|d| d.insert_temp(id.with("q"), String::new())); } }
@@ -308,36 +325,40 @@ pub fn asset_select(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect) -> Op
                 return;
             }
             let shown: Vec<&String> = sources.iter().filter(|s| crate::media::name(s).to_lowercase().contains(&query.to_lowercase())).collect();
-            let h = if shown.is_empty() { 184.0 } else { 56.0 + 128.0 * shown.len().div_ceil(3) as f32 };
+            let h = if shown.is_empty() { 184.0 } else { 54.0 + 132.0 * shown.len().div_ceil(3) as f32 };
             let (r, _) = ui.allocate_exact_size(vec2(rect.width(), h), Sense::hover());
             ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
             let search = Rect::from_min_size(r.min + vec2(9.0, 8.0), vec2(r.width() - 18.0, 32.0));
             let sid = id.with("search");
             frame(ui, search, true, false);
-            glyph(ui, pos2(search.left() + 16.0, search.center().y), SEARCH, 13.0, MUTED);
-            let inner = Rect::from_min_max(search.min + vec2(33.0, 1.0), search.max - vec2(8.0, 1.0));
+            glyph(ui, pos2(search.left() + 17.0, search.center().y), SEARCH, 14.0, MUTED);
+            let inner = Rect::from_min_max(search.min + vec2(35.0, 1.0), search.max - vec2(8.0, 1.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
             let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(sid).frame(false).font(regular(13.0)).text_color(BRIGHT)
-                .hint_text(egui::RichText::new("Search assets").font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO));
+                .hint_text(egui::RichText::new("Search assets").font(regular(14.5)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
             if !edit.has_focus() && !ui.data(|d| d.get_temp::<bool>(id.with("focused_once")).unwrap_or(false)) {
                 edit.request_focus();
                 ui.data_mut(|d| d.insert_temp(id.with("focused_once"), true));
             }
-            ui.painter().line_segment([pos2(r.left(), r.top() + 48.0), pos2(r.right(), r.top() + 48.0)], Stroke::new(1.0, POPUP_BORDER));
             if shown.is_empty() {
-                glyph(ui, pos2(r.center().x, r.top() + 104.0), ZOOM_IN, 15.0, MUTED);
-                text(ui, pos2(r.center().x, r.top() + 127.0), Align2::CENTER_CENTER, "No matches", semibold(13.0), BRIGHT);
-                text(ui, pos2(r.center().x, r.top() + 149.0), Align2::CENTER_CENTER, &format!("No file names match \"{query}\"."), regular(12.0), MUTED);
+                glyph(ui, pos2(r.center().x, r.top() + 107.0), SEARCH_X, 15.0, MUTED);
+                text(ui, pos2(r.center().x, r.top() + 134.0), Align2::CENTER_CENTER, "No matches", semibold(13.0), BRIGHT);
+                text(ui, pos2(r.center().x, r.top() + 155.0), Align2::CENTER_CENTER, &format!("No file names match \"{query}\"."), regular(12.0), MUTED);
             }
             for (i, source) in shown.iter().enumerate() {
-                let cell = Rect::from_min_size(pos2(r.left() + 7.0 + 102.0 * (i % 3) as f32, r.top() + 55.0 + 128.0 * (i / 3) as f32), vec2(100.0, 122.0));
+                let cell = Rect::from_min_size(pos2(r.left() + 7.0 + 104.0 * (i % 3) as f32, r.top() + 54.0 + 132.0 * (i / 3) as f32), vec2(100.0, 126.0));
                 let cr = ui.interact(cell, id.with(("asset", i)), Sense::click());
                 let on = **source == current;
                 ui.painter().rect(cell, 6.0, if cr.hovered() || on { HOVER } else { POPUP }, Stroke::new(if on { 1.5 } else { 0.0 }, FOCUS), StrokeKind::Inside);
-                let thumb = Rect::from_min_size(cell.min + vec2(8.0, 8.0), vec2(cell.width() - 16.0, 84.0));
-                crate::media::paint(ui.painter(), source, thumb.shrink(4.0), crate::model::ImageFit::Contain, 2.0);
+                // The thumbnail on a dark checkerboard.
+                let thumb = Rect::from_min_size(cell.min + vec2(5.0, 5.0), vec2(cell.width() - 10.0, 91.0));
+                ui.painter().rect_filled(thumb, 4.0, Color32::from_rgb(0x2A, 0x2D, 0x31));
+                for k in 0..(thumb.width() / 6.0) as usize { for j in 0..(thumb.height() / 6.0) as usize { if (k + j) % 2 == 0 {
+                    ui.painter().with_clip_rect(thumb).rect_filled(Rect::from_min_size(pos2(thumb.left() + 6.0 * k as f32, thumb.top() + 6.0 * j as f32), vec2(6.0, 6.0)), 0.0, Color32::from_rgb(0x22, 0x25, 0x29));
+                }}}
+                crate::media::paint(ui.painter(), source, thumb.shrink(5.0), crate::model::ImageFit::Contain, 2.0);
                 if on {
-                    let c = pos2(thumb.right() - 7.0, thumb.top() + 7.0);
+                    let c = pos2(cell.right() - 17.0, cell.top() + 17.0);
                     ui.painter().circle_filled(c, 6.5, ACCENT);
                     glyph(ui, c, CHECK, 9.0, Color32::WHITE);
                 }
@@ -436,6 +457,8 @@ pub fn swatch(ui: &Ui, rect: Rect, color: Option<Color32>, radius: f32) {
     let p = ui.painter();
     match color {
         Some(c) if c.a() == 255 => { p.rect_filled(rect, radius, c); }
+        // Transparent in a field: the empty frame (the pop-up shows the checkerboard).
+        Some(c) if c.a() == 0 && radius < 4.0 => {}
         Some(c) => {
             p.rect_filled(rect, radius, Color32::WHITE);
             let n = 4;
@@ -456,6 +479,7 @@ pub fn project_colors(p: &crate::model::Project) -> Vec<(String, Color32)> {
         "Secondary Background", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Success", "Warning", "Error", "Info"];
     let mut out: Vec<(String, Color32)> = ORDER.iter().filter_map(|n| p.theme.colors.iter().find(|c| c.name == *n))
         .map(|c| (c.name.clone(), Color32::from_rgba_unmultiplied(c.light[0], c.light[1], c.light[2], c.light[3]))).collect();
+    let _ = &mut out;
     for c in &p.theme.colors { if !ORDER.contains(&c.name.as_str()) { out.push((c.name.clone(), Color32::from_rgba_unmultiplied(c.light[0], c.light[1], c.light[2], c.light[3]))); } }
     out
 }
@@ -478,6 +502,12 @@ fn remember(p: &mut crate::model::Project, c: Color32) {
 /// name (a click turns it into a hex field, « #AARRGGBB » selected, whose hex characters are applied on Enter or
 /// when it is left). `unset` is what an empty value shows. `clear` adds a × that empties the value.
 pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, default: &str, unset: &str, clear: bool) {
+    color_field_at(app, ui, key, rect, default, unset, clear, rect.left() - 7.0)
+}
+
+/// The same with the pop-up's right edge at `popup_right` (the original opens it left of the row's first field).
+#[allow(clippy::too_many_arguments)]
+pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, default: &str, unset: &str, clear: bool, popup_right: f32) {
     let id = Id::new(("ff_color", key));
     let value = app.project.settings.get(key).cloned().unwrap_or_else(|| default.to_string());
     let color = color_of(&app.project, &value);
@@ -495,7 +525,7 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, defaul
         let mut buffer = ui.data(|d| d.get_temp::<String>(buf_id)).unwrap_or_default();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(name_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let out = egui::TextEdit::singleline(&mut buffer).id(id.with("hex")).frame(false).font(regular(13.0)).text_color(BRIGHT)
-            .hint_text(egui::RichText::new("Hex value…").font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO)
+            .hint_text(egui::RichText::new("Hex value…").font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center)
             .desired_width(name_rect.width()).show(&mut child);
         let filtered: String = buffer.chars().filter(|c| c.is_ascii_hexdigit() || *c == '#').collect();
         let mut buffer = filtered;
@@ -519,7 +549,7 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, defaul
     } else {
         let shown = color_name(&app.project, &value, unset);
         let clip = ui.painter().with_clip_rect(name_rect);
-        clip.text(pos2(name_rect.left(), rect.center().y), Align2::LEFT_CENTER, &shown, regular(13.0), if value.trim().is_empty() { MUTED } else { BRIGHT });
+        clip.text(pos2(name_rect.left(), rect.center().y - 0.5), Align2::LEFT_CENTER, &shown, regular(13.0), if value.trim().is_empty() { MUTED } else { BRIGHT });
         let name_response = ui.interact(name_rect, id.with("name"), Sense::click());
         if name_response.clicked() {
             let start = color.map(hex8).unwrap_or_else(|| "#00000000".into());
@@ -533,30 +563,51 @@ pub fn color_field(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, defaul
     let popup_id = id.with("popup");
     if swatch_response.clicked() { ui.data_mut(|d| { let open = d.get_temp::<bool>(popup_id).unwrap_or(false); d.insert_temp(popup_id, !open); }); }
     if ui.data(|d| d.get_temp::<bool>(popup_id).unwrap_or(false)) {
-        let open = color_popup(app, ui, key, popup_id, rect, &value);
+        let open = color_popup(app, ui, key, popup_id, rect, &value, popup_right);
         if !open { ui.data_mut(|d| d.remove::<bool>(popup_id)); }
     }
 }
 
+/// The square's and the bars' colours: gamma-space HSV (what is shown is what is picked).
+fn hue_color(h: f32, s: f32, v: f32) -> Color32 { hsv_color(h, s.min(1.0), v.min(1.0), 1.0) }
+
+/// A colour of the square and bars: HSV over the sRGB channels, as Flutter's HSVColor (h, s, v in 0..1).
+fn hsv_color(h: f32, s: f32, v: f32, a: f32) -> Color32 {
+    let h6 = (h.rem_euclid(1.0)) * 6.0;
+    let c = v * s;
+    let x = c * (1.0 - ((h6 % 2.0) - 1.0).abs());
+    let (r, g, b) = match h6 as u32 { 0 => (c, x, 0.0), 1 => (x, c, 0.0), 2 => (0.0, c, x), 3 => (0.0, x, c), 4 => (x, 0.0, c), _ => (c, 0.0, x) };
+    let m = v - c;
+    let q = |f: f32| ((f + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_unmultiplied(q(r), q(g), q(b), (a * 255.0).round().clamp(0.0, 255.0) as u8)
+}
+
 fn hsv_of(c: Color32) -> (f32, f32, f32) {
-    let h = egui::ecolor::Hsva::from_srgba_unmultiplied(c.to_srgba_unmultiplied());
-    (h.h, h.s, h.v)
+    let [r, g, b, _] = c.to_srgba_unmultiplied().map(|x| x as f32 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let d = max - min;
+    let h = (if d == 0.0 { 0.0 } else if max == r { ((g - b) / d).rem_euclid(6.0) } else if max == g { (b - r) / d + 2.0 } else { (r - g) / d + 4.0 }) / 6.0;
+    (h, if max == 0.0 { 0.0 } else { d / max }, max)
 }
 
 /// The colour pop-up, left of the field: Custom (saturation/value square, hue and opacity bars, HEX/HSL/RGB, the
 /// value and its opacity, Recent and Project colors) and Theme (search and the theme's colours). Returns whether it
 /// stays open.
-fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, value: &str) -> bool {
+fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, value: &str, popup_right: f32) -> bool {
     let tab_id = id.with("tab");
     let mut tab = ui.data(|d| d.get_temp::<usize>(tab_id).unwrap_or(0));
     let current = color_of(&app.project, value).unwrap_or(Color32::TRANSPARENT);
     let hsv_id = id.with("hsv");
-    let (mut h, mut s, mut v) = ui.data(|d| d.get_temp::<(f32, f32, f32)>(hsv_id)).unwrap_or_else(|| hsv_of(current));
+    // An Unset colour opens on the last colour picked in a pop-up (the original's picker keeps it).
+    let last_id = Id::new("ff_color_last");
+    let start = if value.trim().is_empty() { ui.data(|d| d.get_temp::<Color32>(last_id)).unwrap_or(current) } else { current };
+    let (mut h, mut s, mut v) = ui.data(|d| d.get_temp::<(f32, f32, f32)>(hsv_id)).unwrap_or_else(|| hsv_of(start));
     let mut alpha = current.a();
     let size = if tab == 0 { vec2(288.0, 506.0) } else { vec2(288.0, 416.0) };
-    let pos = pos2(field.left() - 7.0 - size.x, field.top() - 12.0);
+    let pos = pos2(popup_right - size.x, field.top() - 12.0);
     let mut keep = true;
     let mut chosen: Option<String> = None;
+    let mut dragged = false;
     let area = egui::Area::new(id.with("area")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(size, Sense::hover());
         ui.painter().rect(r, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
@@ -572,12 +623,11 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
         if tab == 0 {
             // Saturation / value.
             let sq = Rect::from_min_size(r.min + vec2(12.0, 48.0), vec2(264.0, 167.0));
-            let hue = Color32::from(egui::ecolor::Hsva::new(h, 1.0, 1.0, 1.0));
             let mut mesh = egui::Mesh::default();
             let n = 16;
             for j in 0..=n { for i in 0..=n {
                 let (fs, fv) = (i as f32 / n as f32, 1.0 - j as f32 / n as f32);
-                let c = Color32::from(egui::ecolor::Hsva::new(h, fs, fv, 1.0));
+                let c = hue_color(h, fs, fv);
                 mesh.colored_vertex(pos2(sq.left() + sq.width() * fs, sq.top() + sq.height() * (1.0 - fv)), c);
             }}
             for j in 0..n { for i in 0..n {
@@ -585,23 +635,25 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
                 mesh.add_triangle(a, a + 1, a + n as u32 + 1);
                 mesh.add_triangle(a + 1, a + n as u32 + 2, a + n as u32 + 1);
             }}
-            let _ = hue;
             ui.painter().add(egui::Shape::mesh(mesh));
+            // Its rounded corners.
+            ui.painter().rect_stroke(sq.expand(3.0), 9.0, Stroke::new(6.0, POPUP), StrokeKind::Middle);
             let sr = ui.interact(sq, id.with("sv"), Sense::click_and_drag());
             if let Some(p) = sr.interact_pointer_pos().filter(|_| sr.dragged() || sr.clicked()) {
                 s = ((p.x - sq.left()) / sq.width()).clamp(0.0, 1.0);
                 v = 1.0 - ((p.y - sq.top()) / sq.height()).clamp(0.0, 1.0);
+                dragged = true;
                 if alpha == 0 { alpha = 255; }
-                chosen = Some(hex8(Color32::from(egui::ecolor::Hsva::new(h, s, v, alpha as f32 / 255.0))));
+                chosen = Some(hex8(hsv_color(h, s, v, alpha as f32 / 255.0)));
             }
             let knob = pos2(sq.left() + sq.width() * s, sq.top() + sq.height() * (1.0 - v));
-            ui.painter().circle_stroke(knob, 6.0, Stroke::new(2.0, Color32::WHITE));
+            ui.painter().with_clip_rect(sq).circle_stroke(knob, 7.0, Stroke::new(2.0, Color32::WHITE));
             // The colour itself, then the hue and opacity bars.
             let sw = Rect::from_min_size(r.min + vec2(13.0, 231.0), vec2(30.0, 30.0));
             swatch(ui, sw, Some(current), 5.0);
             let hue_bar = Rect::from_min_size(r.min + vec2(53.0, 229.0), vec2(223.0, 12.0));
             let mut mesh = egui::Mesh::default();
-            for i in 0..=12 { let f = i as f32 / 12.0; let c = Color32::from(egui::ecolor::Hsva::new(f, 1.0, 1.0, 1.0));
+            for i in 0..=12 { let f = i as f32 / 12.0; let c = hue_color(f, 1.09, 1.1);
                 mesh.colored_vertex(pos2(hue_bar.left() + hue_bar.width() * f, hue_bar.top()), c);
                 mesh.colored_vertex(pos2(hue_bar.left() + hue_bar.width() * f, hue_bar.bottom()), c); }
             for i in 0..12u32 { mesh.add_triangle(2 * i, 2 * i + 1, 2 * i + 2); mesh.add_triangle(2 * i + 1, 2 * i + 3, 2 * i + 2); }
@@ -609,13 +661,17 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             let hr = ui.interact(hue_bar.expand(4.0), id.with("hue"), Sense::click_and_drag());
             if let Some(p) = hr.interact_pointer_pos().filter(|_| hr.dragged() || hr.clicked()) {
                 h = ((p.x - hue_bar.left()) / hue_bar.width()).clamp(0.0, 1.0);
+                dragged = true;
                 if alpha == 0 { alpha = 255; }
-                chosen = Some(hex8(Color32::from(egui::ecolor::Hsva::new(h, s, v, alpha as f32 / 255.0))));
+                chosen = Some(hex8(hsv_color(h, s, v, alpha as f32 / 255.0)));
             }
-            ui.painter().circle(pos2(hue_bar.left() + hue_bar.width() * h, hue_bar.center().y), 6.0, Color32::from(egui::ecolor::Hsva::new(h, 1.0, 1.0, 1.0)), Stroke::new(2.0, Color32::WHITE));
+            ui.painter().circle(pos2(hue_bar.left() + hue_bar.width() * h, hue_bar.center().y), 6.0, hue_color(h, 1.09, 1.1), Stroke::new(2.0, Color32::WHITE));
             let op = Rect::from_min_size(r.min + vec2(53.0, 249.0), vec2(223.0, 12.0));
-            ui.painter().rect_filled(op, 6.0, Color32::from_gray(0xCC));
-            let opaque = Color32::from(egui::ecolor::Hsva::new(h, s, v, 1.0));
+            ui.painter().rect_filled(op, 6.0, Color32::from_gray(0xB4));
+            for k in 0..(op.width() / 6.0) as usize { for j in 0..2 { if (k + j) % 2 == 0 {
+                ui.painter().with_clip_rect(op).rect_filled(Rect::from_min_size(pos2(op.left() + 6.0 * k as f32, op.top() + 6.0 * j as f32), vec2(6.0, 6.0)), 0.0, Color32::from_gray(0xA2));
+            }}}
+            let opaque = hsv_color(h, s, v, 1.0);
             let mut mesh = egui::Mesh::default();
             mesh.colored_vertex(op.left_top(), Color32::TRANSPARENT); mesh.colored_vertex(op.left_bottom(), Color32::TRANSPARENT);
             mesh.colored_vertex(op.right_top(), opaque); mesh.colored_vertex(op.right_bottom(), opaque);
@@ -624,14 +680,15 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             let or = ui.interact(op.expand(4.0), id.with("opacity"), Sense::click_and_drag());
             if let Some(p) = or.interact_pointer_pos().filter(|_| or.dragged() || or.clicked()) {
                 alpha = (((p.x - op.left()) / op.width()).clamp(0.0, 1.0) * 255.0).round() as u8;
+                dragged = true;
                 chosen = Some(hex8(Color32::from_rgba_unmultiplied(opaque.r(), opaque.g(), opaque.b(), alpha)));
             }
-            ui.painter().circle(pos2(op.left() + op.width() * alpha as f32 / 255.0, op.center().y), 6.0, Color32::from_gray(0xE0), Stroke::new(2.0, Color32::WHITE));
+            ui.painter().circle(pos2(op.left() + op.width() * alpha as f32 / 255.0, op.center().y), 6.0, if alpha == 0 { Color32::from_gray(0xC8) } else { opaque }, Stroke::new(2.0, Color32::WHITE));
             // Format, value, opacity.
             let fmt_id = id.with("format");
             let format = ui.data(|d| d.get_temp::<String>(fmt_id)).unwrap_or_else(|| "HEX".into());
             let fr = Rect::from_min_size(r.min + vec2(12.0, 276.0), vec2(72.0, 30.0));
-            if let Some(f) = dropdown(ui, id.with("fmt"), fr, &format, "", &["HEX".into(), "HSL".into(), "RGB".into()], None) { ui.data_mut(|d| d.insert_temp(fmt_id, f)); }
+            if let Some(f) = dropdown(ui, id.with("fmt"), fr, &format, "", &["HEX".into(), "RGB".into(), "HSL".into()], None) { ui.data_mut(|d| d.insert_temp(fmt_id, f)); }
             let vr = Rect::from_min_size(r.min + vec2(91.0, 276.0), vec2(125.0, 30.0));
             frame(ui, vr, false, false);
             let [cr, cg, cb, _] = current.to_srgba_unmultiplied();
@@ -671,10 +728,10 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             let sr = Rect::from_min_size(r.min + vec2(12.0, 48.0), vec2(264.0, 32.0));
             frame(ui, sr, true, false);
             glyph(ui, pos2(sr.left() + 18.0, sr.center().y), SEARCH, 13.0, MUTED);
-            let inner = Rect::from_min_max(sr.min + vec2(33.0, 1.0), sr.max - vec2(8.0, 1.0));
+            let inner = Rect::from_min_max(sr.min + vec2(36.0, 1.0), sr.max - vec2(8.0, 1.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
             let edit = child.add_sized(inner.size(), egui::TextEdit::singleline(&mut query).id(id.with("theme_search")).frame(false).font(regular(13.0))
-                .text_color(BRIGHT).hint_text(egui::RichText::new("Search theme colors").font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO));
+                .text_color(BRIGHT).hint_text(egui::RichText::new("Search theme colors").font(regular(13.0)).color(MUTED)).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
             let focus_once = id.with("theme_focus");
             if !ui.data(|d| d.get_temp::<bool>(focus_once).unwrap_or(false)) { edit.request_focus(); ui.data_mut(|d| d.insert_temp(focus_once, true)); }
             ui.data_mut(|d| d.insert_temp(qid, query.clone()));
@@ -687,18 +744,24 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
                 for (name, c) in colors {
                     let (row, rr) = ui.allocate_exact_size(vec2(list.width() - 8.0, 32.0), Sense::click());
                     if rr.hovered() || name == value { ui.painter().rect_filled(row, 4.0, HOVER); }
-                    swatch(ui, Rect::from_center_size(pos2(row.left() + 20.0, row.center().y), vec2(14.0, 14.0)), Some(c), 3.0);
-                    text(ui, pos2(row.left() + 38.0, row.center().y), Align2::LEFT_CENTER, &name, regular(13.0), BRIGHT);
-                    let [cr, cg, cb, _] = c.to_srgba_unmultiplied();
-                    text(ui, pos2(row.right() - 4.0, row.center().y), Align2::RIGHT_CENTER, &format!("#{cr:02X}{cg:02X}{cb:02X}"), regular(12.0), MUTED);
+                    swatch(ui, Rect::from_center_size(pos2(row.left() + 27.0, row.center().y), vec2(14.0, 14.0)), Some(c), 3.0);
+                    text(ui, pos2(row.left() + 44.0, row.center().y), Align2::LEFT_CENTER, &name, regular(13.0), BRIGHT);
+                    // The theme's own bytes (a translucent colour loses precision through Color32).
+                    let [cr, cg, cb, _] = app.project.theme.colors.iter().find(|t| t.name == name).map(|t| t.light).unwrap_or_else(|| c.to_srgba_unmultiplied());
+                    text(ui, pos2(row.right() - 7.0, row.center().y), Align2::RIGHT_CENTER, &format!("#{cr:02X}{cg:02X}{cb:02X}"), regular(12.0), MUTED);
                     if rr.clicked() { chosen = Some(name.clone()); }
                 }
             });
         }
     });
     ui.data_mut(|d| { d.insert_temp(tab_id, tab); d.insert_temp(hsv_id, (h, s, v)); });
+    // A colour picked from a list (not dragged): the square and bars follow it.
+    if chosen.is_some() && !dragged { ui.data_mut(|d| d.remove::<(f32, f32, f32)>(hsv_id)); }
     if let Some(c) = chosen {
-        if let Some(col) = color_of(&app.project, &c) { if c.starts_with('#') { remember(&mut app.project, col); } }
+        if let Some(col) = color_of(&app.project, &c) {
+            if c.starts_with('#') { remember(&mut app.project, col); }
+            ui.data_mut(|d| d.insert_temp(last_id, col));
+        }
         app.project.settings.insert(key.into(), c);
     }
     let pointer = ui.input(|i| i.pointer.interact_pos());
@@ -749,6 +812,10 @@ mod tests {
         assert_eq!(parse_hex("FF0000"), Some(Color32::from_rgb(255, 0, 0)));
         assert_eq!(parse_hex("12"), None);
         assert_eq!(hex8(Color32::from_rgb(255, 0, 0)), "#FFFF0000");
+        for c in [Color32::from_rgb(0x4B, 0x39, 0xEF), Color32::from_rgb(0xE1, 0x3C, 0x13), Color32::WHITE, Color32::BLACK] {
+            let (h, s, v) = hsv_of(c);
+            assert_eq!(hsv_color(h, s, v, 1.0), c);
+        }
         let order: Vec<String> = project_colors(&p).into_iter().map(|(n, _)| n).collect();
         assert_eq!(&order[12..16], ["Success", "Warning", "Error", "Info"]);
     }

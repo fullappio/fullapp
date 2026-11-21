@@ -462,10 +462,21 @@ fn cached_network(g: &Gen, image: Call, path: &str) -> Call {
 /// errorWidget or an Image's errorBuilder.
 fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: bool) -> Call {
     let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
+    // App Assets › Error Image: the project's placeholder, at the picture's size and fit (crate::app_assets).
+    let builder = match crate::app_assets::error_image_path(g.project) {
+        Some(path) => {
+            let mut a = vec![dart_str(&path)];
+            for name in ["width", "height", "fit"] {
+                if let Some((_, crate::dart::Arg::Code(v))) = image.args.iter().find(|(n, _)| n == name) { a.push(format!("{name}: {v}")); }
+            }
+            format!("(context, error, stackTrace) => Image.asset({})", a.join(", "))
+        }
+        None => ERROR_ICON.to_string(),
+    };
     if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
-        image.arg(arg, format!("({v}) ? {ERROR_ICON} : null"))
+        image.arg(arg, format!("({v}) ? {builder} : null"))
     } else if p.form().error_image {
-        image.arg(arg, ERROR_ICON)
+        image.arg(arg, builder)
     } else {
         image
     }

@@ -116,6 +116,8 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let project = &*merged;
     let files = all_files(project);
     let mut images = crate::media::export_files(project)?;
+    // App Assets' launcher icons and launch screen colour, over the platform folders' defaults.
+    images.extend(crate::app_assets::icon_files(project));
     if crate::inspector_export::uses_sqlite(project) {
         images.push(("assets/database.db".into(),std::fs::read(crate::media::local_path(&crate::settings::get(project,"sqlite.database","")))?));
     }

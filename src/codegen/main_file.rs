@@ -120,7 +120,22 @@ pub fn main_file(project: &Project) -> CodeFile {
     let routes: String = t.split_off(routes_start).lines().map(|l| format!("{}\n", l.strip_prefix("  ").filter(|_| l.starts_with("        ")).unwrap_or(l))).collect();
     let at = t.rfind("    return ValueListenableBuilder<ThemeMode>(").expect("the app's build");
     t.insert_str(at, &routes);
+    // App Assets › Splash: shown over whatever route the app opens on, for its minimum duration
+    // (crate::app_assets::splash_class), through the app's builder.
+    let splash = crate::app_assets::splash_class(project);
+    if splash.is_some() {
+        match t.find("      builder: (context, child) => ") {
+            Some(start) => {
+                let from = start + "      builder: (context, child) => ".len();
+                let end = from + t[from..].find(",\n").unwrap_or(0);
+                let inner = t[from..end].to_string();
+                t.replace_range(from..end, &format!("SplashScreen(child: {inner})"));
+            }
+            None => { let at = t.find("      title: ").unwrap_or(t.len()); t.insert_str(at, "      builder: (context, child) => SplashScreen(child: child!),\n"); }
+        }
+    }
     t.push_str("      ),\n      ),\n    );\n  }\n}\n");
+    if let Some(class) = splash { t.push_str(&class); }
     if observers {
         let found = crate::app_details::navigator_observers(project);
         for (_, path) in &found {
