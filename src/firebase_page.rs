@@ -22,6 +22,9 @@ const HEAD: Color32 = Color32::from_rgb(0xB4, 0xBA, 0xC2);
 const DOCS: &str = "https://docs.flutterflow.io/integrations/firebase/connect-to-firebase/";
 const TUTORIAL: &str = "https://www.youtube.com/watch?v=FcMSWDK9hdA";
 
+/// The setup wizard's step shown, if it is open.
+pub fn wizard_step(ctx: &egui::Context) -> Option<u8> { k::get::<View>(ctx, "firebase-view").wizard.map(|w| w.step) }
+
 fn on(p: &Project, key: &str) -> bool { get(p, key, "false") == "true" }
 fn set(p: &mut Project, key: &str, value: impl Into<String>) { p.settings.insert(key.into(), value.into()); }
 

@@ -411,7 +411,7 @@ mod tests {
         let out=frame(&ctx,&mut app,size,vec![]);
         fn labels(s:&egui::Shape,v:&mut Vec<String>) {match s {egui::Shape::Text(t)=>v.push(t.galley.job.text.clone()),egui::Shape::Vec(ss)=>for s in ss {labels(s,v)},_=>{}}}
         let mut text=vec![];for s in out.shapes {labels(&s.shape,&mut text);}
-        for expected in ["Primary Language","Display Language","App languages","Translations","Fixed","Translate Page","English","French","German"] {assert!(text.iter().any(|s|s==expected),"Missing {expected}");}
+        for expected in ["Primary Language","Display Language","App languages","Translations","PAGES AND COMPONENTS","Translate Page","Afrikaans","English","French","German"] {assert!(text.iter().any(|s|s==expected),"Missing {expected}");}
         for invented in ["Manage translations","Automatic Translation","Translation language","Runtime language","Variable issues","Export translations JSON"] {assert!(!text.iter().any(|s|s==invented),"Invented UI remains: {invented}");}
         assert_eq!(get(&app.project,"lang.translations",""),saved);
         select_language(&mut app.project,"display","fr");

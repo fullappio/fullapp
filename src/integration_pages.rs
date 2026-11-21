@@ -1246,12 +1246,14 @@ mod tests {
         );
         click(&ctx, &mut app, [1600.0, 1400.0], "Add fingerprint");
         assert!(rows(&app.project, "dl.sha256").is_empty());
+        // Firebase (firebase_page): Sign in with Google opens the wizard's Firebase step; Back, then Skip, closes it.
         select_settings(&mut app, "Firebase");
-        click(&ctx, &mut app, [1100.0, 700.0], "Sign in with Google");
-        click(&ctx, &mut app, [1100.0, 700.0], "Cancel");
-        assert!(!ctx
-            .data_mut(|d| d.get_temp::<bool>(egui::Id::new("firebase-create-dialog")))
-            .unwrap());
+        click(&ctx, &mut app, [1600.0, 1000.0], "Sign in with Google");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), Some(2));
+        click(&ctx, &mut app, [1600.0, 1000.0], "Back");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), Some(1));
+        click(&ctx, &mut app, [1600.0, 1000.0], "Skip");
+        assert_eq!(crate::firebase_page::wizard_step(&ctx), None);
     }
 
     #[test]

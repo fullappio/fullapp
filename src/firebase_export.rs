@@ -217,11 +217,12 @@ pub fn main_init(p: &Project) -> Option<(String, String)> {
             (None, false) => debug("WebDebugProvider"),
             (None, true) => String::new(),
         };
-        let android = match get(p, "firebase.android_provider", "Play Integrity").as_str() { "Debug" => debug("AndroidDebugProvider"), _ => "const AndroidPlayIntegrityProvider()".into() };
+        // The Android and Apple debug providers have constant constructors (prefer_const_constructors).
+        let android = match get(p, "firebase.android_provider", "Play Integrity").as_str() { "Debug" => format!("const {}", debug("AndroidDebugProvider")), _ => "const AndroidPlayIntegrityProvider()".into() };
         let apple = match get(p, "firebase.ios_provider", "Device Check").as_str() {
             "Attestation" => "const AppleAppAttestProvider()".to_string(),
             "Attestation with Device Check Fallback" => "const AppleAppAttestWithDeviceCheckFallbackProvider()".to_string(),
-            "Debug" => debug("AppleDebugProvider"),
+            "Debug" => format!("const {}", debug("AppleDebugProvider")),
             _ => "const AppleDeviceCheckProvider()".to_string(),
         };
         // On the web App Check needs a reCAPTCHA key (or the debug token): without one it isn't activated there.
@@ -309,7 +310,7 @@ mod tests {
         let (imports, body) = main_init(&p).unwrap();
         for s in ["firebase_app_check.dart", "firebase_crashlytics.dart", "firebase_performance.dart"] { assert!(imports.contains(s)); }
         for s in ["providerWeb: kDebugMode ? WebDebugProvider(debugToken: 'tok-123') : ReCaptchaV3Provider('6LcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1')",
-            "providerAndroid: AndroidDebugProvider(debugToken: 'tok-123')", "providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider()",
+            "providerAndroid: const AndroidDebugProvider(debugToken: 'tok-123')", "providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider()",
             "FirebaseCrashlytics.instance.recordFlutterFatalError", "setPerformanceCollectionEnabled(true)"] {
             assert!(body.contains(s), "{s}\n{body}");
         }
