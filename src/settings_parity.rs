@@ -107,6 +107,7 @@ pub fn parse_step(v: &Value) -> Result<Step, String> {
         return Ok(Step::Scroll { dy: dy as f32, left: false });
     }
     if let Some(dy) = o.get("scroll_left").and_then(Value::as_f64) { return Ok(Step::Scroll { dy: dy as f32, left: true }); }
+    if let (Some(dy), Some(Target::At(at))) = (o.get("wheel").and_then(Value::as_f64), target(o, "at")) { return Ok(Step::ScrollAt { dy: dy as f32, at }); }
     for (key, count, secondary) in [("click", 1, false), ("click_at", 1, false), ("double_click", 2, false), ("right_click", 1, true)] {
         if let Some(target) = target(o, key) { return Ok(Step::Click { target, count, secondary }); }
     }
@@ -328,6 +329,13 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let mut app = FlowApp::new_with_context(&ctx, Some(dir.join("unused.png")), false);
     app.screenshot = None;
     let mut project = start_project(state.project.get("name").and_then(Value::as_str).unwrap_or("mytesta"));
+    let media = test_media(state, dir)?;
+    for source in media.values() { project.assets.push(source.clone()); }
+    for name in state.project.get("pages").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let mut page = crate::model::page_from_template("Blank", name);
+        crate::settings_visual::apply_app_bar_default(&project, &mut page);
+        project.pages.push(page);
+    }
     // `"project": {"nav_items": true}`: each page has its nav bar item as the original's pages do (« Home » for
     // HomePage, its label among the texts to translate).
     if state.project.get("nav_items").and_then(Value::as_bool) == Some(true) {
@@ -336,7 +344,11 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
             page.nav_item.get_or_insert(crate::model::NavItem { label, icon: "home".into() });
         }
     }
-    for (key, value) in &state.settings { project.settings.insert(key.clone(), value.clone()); }
+    for (key, value) in &state.settings {
+        // "@asset:test-asset.png": the media file the state's project holds under that name.
+        let value = match value.strip_prefix("@asset:") { Some(name) => media.get(name).cloned().unwrap_or_default(), None => value.clone() };
+        project.settings.insert(key.clone(), value);
+    }
     app.open_project(project, None);
     for file in &state.projects {
         let path = states_folder().join(file);
@@ -377,6 +389,21 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
     let txt = txt + &opened.iter().map(|u| format!("open_url\t{u}\n")).collect::<String>() + &errors.iter().map(|e| format!("error\t{e}\n")).collect::<String>();
     std::fs::write(file.with_extension("txt"), txt).map_err(|e| e.to_string())?;
     if errors.is_empty() { Ok(file) } else { Err(errors.join("\n")) }
+}
+
+/// The test images a state's project holds (`"project": {"assets": ["test-asset.png"]}`): 512 × 512 PNGs of the blue the
+/// original's test image shows (0x366ad2), written under `<dir>/_media`, by name → source.
+fn test_media(state: &State, dir: &Path) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for name in state.project.get("assets").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let folder = dir.join("_media");
+        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        let file = folder.join(name);
+        if !file.is_file() { image::RgbaImage::from_pixel(512, 512, image::Rgba([0x36, 0x6A, 0xD2, 0xFF])).save(&file).map_err(|e| e.to_string())?; }
+        let source = std::fs::canonicalize(&file).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+        out.insert(name.to_string(), source);
+    }
+    Ok(out)
 }
 
 /// The folder of the states: `golden/settings_parity` from the working folder, else from the source tree.
@@ -435,6 +462,7 @@ mod tests {
         assert_eq!(s(r#"{"key": "Cmd+A"}"#), Step::Key { key: egui::Key::A, modifiers: Modifiers::COMMAND, times: 1 });
         assert_eq!(s(r#"{"key": "Backspace", "times": 3}"#), Step::Key { key: egui::Key::Backspace, modifiers: Modifiers::NONE, times: 3 });
         assert_eq!(s(r#"{"blur": true}"#), Step::Blur);
+        assert_eq!(s(r#"{"wheel": -300, "at": [670, 600]}"#), Step::ScrollAt { dy: -300.0, at: pos2(670.0, 600.0) });
         assert!(parse_step(&serde_json::json!({"fly": 1})).is_err());
     }
 

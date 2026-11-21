@@ -91,7 +91,28 @@ mod mac {
         let response = ui
             .add_enabled(!waiting, egui::Button::new("Pick").small())
             .on_hover_text("Pick a color from your screen");
-        if response.clicked() {
+        start_if(ui, owner, state, current, response.clicked());
+        result
+    }
+
+    /// The sampling behind a button the caller draws: `clicked` starts it; the colour picked comes back on a later
+    /// frame.
+    pub fn sample(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4], clicked: bool) -> Option<[u8; 4]> {
+        let owner = ui.make_persistent_id(("screen_color", id));
+        let state = ui.ctx().data_mut(|data| {
+            data.get_temp_mut_or_default::<Arc<Mutex<Selection>>>(egui::Id::new("color_sampler_state")).clone()
+        });
+        let (result, waiting) = {
+            let mut selection = state.lock().unwrap();
+            let result = selection.take(owner, current);
+            (result, selection.owner.is_some() && selection.result.is_none())
+        };
+        start_if(ui, owner, state, current, clicked && !waiting);
+        result
+    }
+
+    fn start_if(ui: &egui::Ui, owner: egui::Id, state: Arc<Mutex<Selection>>, current: [u8; 4], clicked: bool) {
+        if clicked {
             *state.lock().unwrap() = Selection {
                 owner: Some(owner),
                 expected: current,
@@ -120,7 +141,6 @@ mod mac {
             // until selection/cancellation and calls it on that same thread.
             unsafe { sampler.showSamplerWithSelectionHandler(&handler) };
         }
-        result
     }
 
     #[cfg(test)]
@@ -168,6 +188,19 @@ pub fn button(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4]) -> 
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (ui, id, current);
+        None
+    }
+}
+
+/// Screen colour sampling behind a button drawn by the caller (`clicked`), macOS only.
+pub fn sample(ui: &mut egui::Ui, id: impl std::hash::Hash, current: [u8; 4], clicked: bool) -> Option<[u8; 4]> {
+    #[cfg(target_os = "macos")]
+    {
+        mac::sample(ui, id, current, clicked)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (ui, id, current, clicked);
         None
     }
 }
