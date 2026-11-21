@@ -1411,6 +1411,9 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
         CondOp::LessOrEqual => format!("{left} <= {right}"),
         CondOp::IsTrue => format!("{left} == true"),
         CondOp::IsFalse => format!("{left} != true"),
+        // A text variable (typed, never null) is tested as a text.
+        CondOp::IsSet if text_left => format!("{left}.isNotEmpty"),
+        CondOp::IsEmpty if text_left => format!("{left}.isEmpty"),
         CondOp::IsSet => format!("({left} != null && '${{{left}}}'.isNotEmpty)"),
         CondOp::IsEmpty => format!("({left} == null || '${{{left}}}'.isEmpty)"),
         CondOp::Contains => format!("'${{{left}}}'.contains({right})"),

@@ -809,6 +809,11 @@ impl<'a> Reader<'a> {
     fn value(&mut self, v: Option<&Value>, owner: Owner, ty: Option<VarType>) -> String {
         let Some(v) = v else { return String::new() };
         if let Some(input) = v.get("inputValue") { return literal(input); }
+        // Text made of typed parts only: that text.
+        let var = v.get("variable").unwrap_or(v);
+        if let Some(Value::Array(parts)) = var.pointer("/functionCall/values").filter(|_| var.pointer("/functionCall/stringInterpolation").is_some()) {
+            if let Some(texts) = parts.iter().map(|p| p.get("inputValue").map(literal)).collect::<Option<Vec<_>>>() { return texts.concat(); }
+        }
         if v.get("variable").is_none() && v.get("source").is_none() {
             // A bare literal (`volume: 1`) or nothing.
             return match v { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), Value::Bool(b) => b.to_string(), _ => String::new() };

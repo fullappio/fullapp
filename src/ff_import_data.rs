@@ -405,7 +405,9 @@ pub fn settings(files: &BTreeMap<String, String>, project: &mut Project, keys: &
     // name.
     let env = text_of(&file("environment-settings.yaml"), "currentEnvironment.key").unwrap_or_else(|| "PROD".into());
     let names = details.pointer(&format!("/allAppNames/appNames/{env}")).or_else(|| details.pointer("/allAppNames/appNames/PROD"));
-    if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { project.package_name = package; }
+    // The application id (App Details › Package Name: `app.package_id`); the Dart package stays the project's name in
+    // snake_case, as FlutterFlow names its pubspec (« voco_star »).
+    if let Some(package) = names.and_then(|n| text_of(n, "packageName")).filter(|p| !p.is_empty()) { set(project, "app.package_id", package); }
     if let Some(display) = names.and_then(|n| text_of(n, "displayName")).filter(|p| !p.is_empty()) { set(project, "app.display_name", display); }
     // The deep link's URL scheme and host: FlutterFlow's are the project's name (« vocostar :// vocostar.com ») until
     // set otherwise; the archive keeps only those set otherwise.
