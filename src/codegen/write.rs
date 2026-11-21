@@ -10,16 +10,43 @@ pub fn write_generated(dir: &std::path::Path, files: &[CodeFile]) -> std::io::Re
     write_generated_bytes(dir,&bytes)
 }
 
-/// Image assets use the same edit protection as source files.
+/// What `dart format` made of the files FullApp wrote (`.fullapp/formatted.json`, path → [hash of the generated
+/// text, hash once formatted]): a file still holding the formatted version of the same generated text is the
+/// builder's, unchanged.
+type Formatted = std::collections::BTreeMap<String, (String, String)>;
+
+fn read_json<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> T {
+    std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn write_json(path: &std::path::Path, value: &impl serde::Serialize) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() { std::fs::create_dir_all(parent)?; }
+    std::fs::write(path, serde_json::to_string_pretty(value).unwrap_or_default())
+}
+
+/// Image assets use the same edit protection as source files. A file that already holds what would be written (or
+/// its formatted version, after Local Run's `dart format`) isn't written again: its date stays, so Flutter doesn't
+/// compile it again (a Run rewrote all of them, and `dart format` then rewrote them a second time).
 pub fn write_generated_bytes(dir: &std::path::Path, files: &[(&str,&[u8])]) -> std::io::Result<(usize, Vec<String>)> {
     let rec_path = dir.join(".fullapp/generated.json");
-    let mut rec: std::collections::BTreeMap<String, String> = std::fs::read_to_string(&rec_path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let formatted_path = dir.join(".fullapp/formatted.json");
+    let mut rec: std::collections::BTreeMap<String, String> = read_json(&rec_path);
+    let mut formatted: Formatted = read_json(&formatted_path);
     let mut kept = vec![];
     let mut written = 0;
     for (relative,bytes) in files {
         let path = dir.join(relative);
-        if let (Ok(cur), Some(last)) = (std::fs::read(&path), rec.get(*relative)) {
-            if &crate::localrun::podfile_hash(&cur) != last && cur != *bytes {
+        let generated = crate::localrun::podfile_hash(bytes);
+        if let Ok(cur) = std::fs::read(&path) {
+            let current = crate::localrun::podfile_hash(&cur);
+            let last = rec.get(*relative);
+            if cur == *bytes {
+                rec.insert(relative.to_string(), current);
+                formatted.remove(*relative);
+                continue;
+            }
+            if last == Some(&current) && formatted.get(*relative) == Some(&(generated.clone(), current.clone())) { continue; }
+            if last.is_some_and(|last| *last != current) {
                 kept.push(relative.to_string());
                 continue;
             }
@@ -28,14 +55,42 @@ pub fn write_generated_bytes(dir: &std::path::Path, files: &[(&str,&[u8])]) -> s
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&path, bytes)?;
-        rec.insert(relative.to_string(), crate::localrun::podfile_hash(bytes));
+        rec.insert(relative.to_string(), generated);
+        formatted.remove(*relative);
         written += 1;
     }
-    if let Some(parent) = rec_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&rec_path, serde_json::to_string_pretty(&rec).unwrap_or_default())?;
+    write_json(&rec_path, &rec)?;
+    write_json(&formatted_path, &formatted)?;
     Ok((written, kept))
+}
+
+/// The generated code FullApp wrote in `dir` and nobody changed since (path, hash of what it wrote), before
+/// `dart format` runs on it (`record_formatted`).
+pub fn unchanged_since_written(dir: &std::path::Path) -> Vec<(String, String)> {
+    let rec: std::collections::BTreeMap<String, String> = read_json(&dir.join(".fullapp/generated.json"));
+    rec.into_iter().filter(|(path, hash)| is_generated_code(path)
+        && std::fs::read(dir.join(path)).is_ok_and(|cur| crate::localrun::podfile_hash(&cur) == *hash)).collect()
+}
+
+/// After `dart format` changed the files `before` held as FullApp wrote them: their formatted version is the
+/// builder's too, so the next export neither takes them for hand edits (it kept them all, 108 errors on VocoStar, and
+/// the app no longer followed the builder) nor writes them again when their generated text didn't change.
+pub fn record_formatted(dir: &std::path::Path, before: &[(String, String)]) -> std::io::Result<()> {
+    let rec_path = dir.join(".fullapp/generated.json");
+    let formatted_path = dir.join(".fullapp/formatted.json");
+    let mut rec: std::collections::BTreeMap<String, String> = read_json(&rec_path);
+    let mut formatted: Formatted = read_json(&formatted_path);
+    for (path, written) in before {
+        let Ok(cur) = std::fs::read(dir.join(path)) else { continue };
+        let now = crate::localrun::podfile_hash(&cur);
+        // Changed by someone else since `before`: still theirs.
+        if rec.get(path) != Some(written) || now == *written { continue; }
+        let generated = formatted.get(path).map(|(generated, _)| generated.clone()).unwrap_or_else(|| written.clone());
+        rec.insert(path.clone(), now.clone());
+        formatted.insert(path.clone(), (generated, now));
+    }
+    write_json(&rec_path, &rec)?;
+    write_json(&formatted_path, &formatted)
 }
 
 /// "Lock" one file someone changed: "Locking will overwrite the file with the version generated by FlutterFlow

@@ -229,6 +229,45 @@ fn edited_files_are_kept() {
     assert_eq!(std::fs::read_to_string(dir.join("lib/a.dart")).unwrap(), "edited by an agent");
 }
 
+/// Local Run formats the exported code (`dart format lib`) once it is written. The next export took every formatted
+/// file for a hand edit (108 errors on VocoStar, and the files kept no longer followed the builder) and an export
+/// wrote every file again, unchanged or not, so Flutter compiled them all again. Now a file holding what would be
+/// written, or its formatted version, is left as it is (its date too); a hand edit after formatting is still kept.
+#[test]
+fn formatted_and_unchanged_files_are_neither_rewritten_nor_taken_for_hand_edits() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/formatted");
+    let _ = std::fs::remove_dir_all(&dir);
+    let file = |text: &str| vec![CodeFile { path: "lib/a.dart".into(), text: text.into() }];
+    let read = || std::fs::read_to_string(dir.join("lib/a.dart")).unwrap();
+    let modified = || std::fs::metadata(dir.join("lib/a.dart")).unwrap().modified().unwrap();
+    let format = |text: &str| {
+        let before = unchanged_since_written(&dir);
+        std::fs::write(dir.join("lib/a.dart"), text).unwrap();
+        record_formatted(&dir, &before).unwrap();
+    };
+    assert_eq!(write_generated(&dir, &file("a  =  1;")).unwrap(), (1, vec![]));
+    // The same text again: not written.
+    let date = modified();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(write_generated(&dir, &file("a  =  1;")).unwrap(), (0, vec![]));
+    assert_eq!(modified(), date);
+    // Formatted, then the same generated text: the formatted file stays, with its date.
+    format("a = 1;\n");
+    let date = modified();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(write_generated(&dir, &file("a  =  1;")).unwrap(), (0, vec![]));
+    assert_eq!((read(), modified()), ("a = 1;\n".to_string(), date));
+    // A new generated text replaces it.
+    assert_eq!(write_generated(&dir, &file("a  =  2;")).unwrap(), (1, vec![]));
+    assert_eq!(read(), "a  =  2;");
+    // Formatted again, then edited by hand: kept, and formatting doesn't make it the builder's.
+    format("a = 2;\n");
+    std::fs::write(dir.join("lib/a.dart"), "a = 2; // mine\n").unwrap();
+    format("a = 2; // mine\n");
+    assert_eq!(write_generated(&dir, &file("a  =  2;")).unwrap(), (0, vec!["lib/a.dart".to_string()]));
+    assert_eq!(read(), "a = 2; // mine\n");
+}
+
 /// A generated Dart file or pubspec.yaml changed by hand is an error saying where custom code goes; a changed
 /// platform file or image isn't (native edits have their own editor).
 #[test]

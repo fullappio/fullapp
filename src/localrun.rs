@@ -1297,7 +1297,14 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
         // fails ("[CLI WARN] Background formatting failed: " 0x427e200, "...error: " 0x4028ed0).
         if code == 0 && format {
             let ft: Shared<Task> = Default::default();
+            // The files still as FullApp wrote them: once formatted, they stay the builder's (codegen::record_formatted).
+            let before = crate::codegen::unchanged_since_written(&dir);
             let fcode = run_into(&ft, &ctx, &dart, &["format".into(), "lib".into()], Some(&dir), &path);
+            if fcode == 0 {
+                if let Err(error) = crate::codegen::record_formatted(&dir, &before) {
+                    task.lock().unwrap().lines.push(format!("[CLI WARN] Couldn't record the formatted files: {error}"));
+                }
+            }
             if fcode != 0 {
                 let last = ft.lock().unwrap().lines.last().cloned().unwrap_or_default();
                 task.lock().unwrap().lines.push(format!("[CLI WARN] Background formatting failed: {last}"));
