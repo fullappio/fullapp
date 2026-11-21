@@ -495,7 +495,7 @@ pub fn dart_lines(c: &ActionCall, g: &crate::codegen::Gen, out: &str) -> Option<
                 return Some(vec![]);
             }
             let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
-            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page))]
+            vec![crate::push_page::with_schedule(p, c, format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page)))]
         }
         _ => return integration_lines(c, p, out),
     })

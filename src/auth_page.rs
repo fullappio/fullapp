@@ -81,23 +81,70 @@ pub fn set_enabled(p: &mut Project, on: bool) {
     }
 }
 
-/// The Entry Page chosen here: the app's entry page (`project.initial_page`) once one is chosen; none while the
-/// key is kept empty (« No page selected »).
-pub fn entry_page(p: &Project) -> Option<u64> {
-    if p.settings.get("auth.entry_page").is_some_and(|v| v.trim().is_empty()) { return None; }
-    p.page(p.initial_page).map(|page| page.id)
+/// A page the lists offer: one of the app's, or one of a library it depends on (Project Dependencies), kept as the
+/// library's id and the page's name since the library's pages get their ids when the export adds them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PageRef { Page(u64), Library(String, String) }
+const LIBRARY_REF: &str = "library:";
+
+/// The pages of the libraries the project depends on, (library id, page name), as their content was kept.
+pub fn library_pages(p: &Project) -> Vec<(String, String)> {
+    crate::dependencies_model::library_deps(p).into_iter()
+        .filter_map(|d| crate::dependencies_model::vendored(p, &d.id).map(|c| (d.id, c)))
+        .flat_map(|(id, c)| c.pages.into_iter().map(move |page| (id.clone(), page.name)))
+        .collect()
 }
-pub fn set_entry_page(p: &mut Project, id: u64) {
-    set(p, "auth.entry_page", id.to_string());
-    p.initial_page = id;
+/// A library page as the original lists it: « waveform_display_qz4b4f.WaveformDemo ».
+pub fn library_label(id: &str, page: &str) -> String { format!("{}.{}", id.replace('-', "_"), page) }
+fn library_ref(p: &Project, value: &str) -> Option<PageRef> {
+    let (id, page) = value.strip_prefix(LIBRARY_REF)?.split_once('/')?;
+    library_pages(p).iter().any(|(i, n)| i == id && n == page).then(|| PageRef::Library(id.into(), page.into()))
+}
+fn ref_value(r: &PageRef) -> String {
+    match r { PageRef::Page(id) => id.to_string(), PageRef::Library(id, page) => format!("{LIBRARY_REF}{id}/{page}") }
 }
 
-/// The Logged In Page (`app.logged_in_page`: a page's id; an older project may keep its name).
-pub fn logged_in_page(p: &Project) -> Option<u64> {
+/// The Entry Page chosen here: a library page, else the app's entry page (`project.initial_page`) once one is
+/// chosen; none while the key is kept empty (« No page selected ») or names a library page no longer there.
+pub fn entry_page(p: &Project) -> Option<PageRef> {
+    let v = p.settings.get("auth.entry_page").map(|v| v.trim().to_string());
+    if let Some(v) = &v {
+        if v.is_empty() { return None; }
+        if v.starts_with(LIBRARY_REF) { return library_ref(p, v); }
+    }
+    p.page(p.initial_page).map(|page| PageRef::Page(page.id))
+}
+/// Choosing an app page makes it the app's entry page too (App Details' Entry Page).
+pub fn set_entry_page(p: &mut Project, r: PageRef) {
+    set(p, "auth.entry_page", ref_value(&r));
+    if let PageRef::Page(id) = r { p.initial_page = id; }
+}
+
+/// The Logged In Page (`app.logged_in_page`: a page's id, a library page's reference; an older project may keep
+/// the page's name).
+pub fn logged_in_page(p: &Project) -> Option<PageRef> {
     let v = get(p, "app.logged_in_page", "");
     let v = v.trim();
     if v.is_empty() { return None; }
-    p.pages.iter().find(|page| page.id.to_string() == v || page.name == v).map(|page| page.id)
+    if v.starts_with(LIBRARY_REF) { return library_ref(p, v); }
+    p.pages.iter().find(|page| page.id.to_string() == v || page.name == v).map(|page| PageRef::Page(page.id))
+}
+pub fn set_logged_in_page(p: &mut Project, r: PageRef) { set(p, "app.logged_in_page", ref_value(&r)); }
+
+/// Once the export has added the libraries' pages (crate::dependencies_model::with_libraries, `merged`), the library
+/// pages chosen here become the app's: the Entry Page its entry page, the Logged In Page its page's id.
+pub fn resolve_library_pages(merged: &mut Project) {
+    let find = |p: &Project, v: &str| -> Option<u64> {
+        let (_, page) = v.strip_prefix(LIBRARY_REF)?.split_once('/')?;
+        p.pages.iter().find(|pg| pg.name == page).map(|pg| pg.id)
+    };
+    if let Some(id) = find(merged, &get(merged, "auth.entry_page", "")) {
+        merged.initial_page = id;
+        set(merged, "auth.entry_page", id.to_string());
+    }
+    if let Some(id) = find(merged, &get(merged, "app.logged_in_page", "")) {
+        set(merged, "app.logged_in_page", id.to_string());
+    }
 }
 
 /// Whether Firebase has been set up (Settings › Firebase: a project), and whether its config files are there.
@@ -363,18 +410,22 @@ fn initial_page(app: &mut FlowApp, ui: &mut Ui, x: f32) {
     space(ui, LABEL_GAP);
     let r = row(ui, FIELD);
     let p = &mut app.project;
-    let names: Vec<String> = p.pages.iter().map(|page| page.name.clone()).collect();
+    // The app's pages, then the pages of the libraries it depends on.
+    let refs: Vec<PageRef> = p.pages.iter().map(|page| PageRef::Page(page.id))
+        .chain(library_pages(p).into_iter().map(|(id, page)| PageRef::Library(id, page))).collect();
+    let names: Vec<String> = refs.iter().map(|r| match r {
+        PageRef::Page(id) => p.page(*id).map(|page| page.name.clone()).unwrap_or_default(),
+        PageRef::Library(id, page) => library_label(id, page),
+    }).collect();
     let options: Vec<&str> = names.iter().map(String::as_str).collect();
     let (entry, logged) = (entry_page(p), logged_in_page(p));
-    let position = |id: Option<u64>| id.and_then(|id| p.pages.iter().position(|page| page.id == id));
-    let (ei, li) = (position(entry), position(logged));
+    let position = |r: &Option<PageRef>| r.as_ref().and_then(|r| refs.iter().position(|o| o == r));
+    let (ei, li) = (position(&entry), position(&logged));
     if let Some(i) = select(ui, Rect::from_min_size(pos2(x, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.entry_page"), ei, &options, "No page selected") {
-        let id = p.pages[i].id;
-        set_entry_page(p, id);
+        set_entry_page(p, refs[i].clone());
     }
     if let Some(i) = select(ui, Rect::from_min_size(pos2(x + CARD_COLUMN + CARD_GAP, r.top()), vec2(CARD_COLUMN, FIELD)), Id::new("auth.logged_in_page"), li, &options, "No page selected") {
-        let id = p.pages[i].id.to_string();
-        set(p, "app.logged_in_page", id);
+        set_logged_in_page(p, refs[i].clone());
     }
     // The banner while both are the same, both unchosen included.
     if entry_page(p) == logged_in_page(p) {
@@ -467,7 +518,7 @@ fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace
 /// signed-in user opens on it, a signed-out one on the Entry Page.
 pub fn main_dart(p: &Project, main: String) -> String {
     if !enabled(p) || auth_type(p) == UNSET { return main; }
-    let Some(logged) = logged_in_page(p).and_then(|id| p.page(id)) else { return main };
+    let Some(logged) = logged_in_page(p).and_then(|r| match r { PageRef::Page(id) => p.page(id), PageRef::Library(..) => None }) else { return main };
     let n = &crate::codegen::Names::STANDARD;
     let entry = p.page(p.initial_page).or(p.pages.first()).map(|page| page.name.as_str()).unwrap_or("HomePage");
     if entry == logged.name { return main; }
@@ -620,7 +671,7 @@ pub(crate) mod tests {
         set_enabled(&mut p, true);
         set(&mut p, "auth.type", kind);
         let (home, second) = (p.pages[0].id, p.pages[1].id);
-        set_entry_page(&mut p, home);
+        set_entry_page(&mut p, PageRef::Page(home));
         set(&mut p, "app.logged_in_page", second.to_string());
         for (k, v) in [("auth.persist", "true"), ("auth.secure_storage", "true"), ("auth.associate_data", "true"), ("auth.user_data_type", "Member"),
             ("auth.facebook_app_name", "Testa"), ("auth.facebook_app_id", "1234567890"), ("auth.facebook_client_token", "abc&def")] {
@@ -638,7 +689,7 @@ pub(crate) mod tests {
             assert_eq!(back.settings.get(k), p.settings.get(k), "{k}");
         }
         assert_eq!(back.initial_page, p.initial_page);
-        assert_eq!((entry_page(&back), logged_in_page(&back)), (Some(p.pages[0].id), Some(p.pages[1].id)));
+        assert_eq!((entry_page(&back), logged_in_page(&back)), (Some(PageRef::Page(p.pages[0].id)), Some(PageRef::Page(p.pages[1].id))));
     }
 
     #[test]
@@ -657,7 +708,7 @@ pub(crate) mod tests {
         let mut old = project_from_template("Blank", "old");
         s(&mut old, "auth.enabled", "true");
         assert_eq!(auth_type(&old), "Firebase Auth");
-        assert_eq!(entry_page(&old), Some(old.initial_page));
+        assert_eq!(entry_page(&old), Some(PageRef::Page(old.initial_page)));
         assert!(crate::online_actions::firebase_auth(&old));
     }
 
@@ -670,7 +721,7 @@ pub(crate) mod tests {
         set(&mut p, "auth.type", "Firebase Auth");
         assert_eq!(issues(&p), vec![(2, ERROR_ENTRY.to_string()), (2, ERROR_LOGGED_IN.to_string()), (2, ERROR_FIREBASE.to_string())]);
         let home = p.pages[0].id;
-        set_entry_page(&mut p, home);
+        set_entry_page(&mut p, PageRef::Page(home));
         set(&mut p, "app.logged_in_page", home.to_string());
         assert_eq!(issues(&p), vec![(2, ERROR_FIREBASE.to_string()), (1, WARNING_SAME.to_string())]);
         for (k, v) in [("firebase.project_id", "demo"), ("firebase.android_config", "/tmp/google-services.json")] { s(&mut p, k, v); }
@@ -717,7 +768,7 @@ pub(crate) mod tests {
         // The entry page chosen here is the app's entry page.
         let mut q = p.clone();
         let second = q.pages[1].id;
-        set_entry_page(&mut q, second);
+        set_entry_page(&mut q, PageRef::Page(second));
         assert_eq!(q.initial_page, second);
     }
 
@@ -742,6 +793,43 @@ pub(crate) mod tests {
         assert!(!crate::project_settings::detected_dependencies(&memory).iter().any(|d| d.name == "flutter_secure_storage"));
         s(&mut memory, "auth.associate_data", "false");
         assert!(text(&memory).contains("    authUserData = userData;\n"));
+    }
+
+    #[test]
+    fn library_pages_are_offered_kept_and_exported() {
+        let lib = project_from_json(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/settings_parity/projects/audio_waveform_display.json")).unwrap()).unwrap();
+        let mut p = sample("Firebase Auth");
+        crate::dependencies_model::add_library(&mut p, &lib).unwrap();
+        let id = "waveform-display-qz4b4f";
+        assert!(library_pages(&p).contains(&(id.to_string(), "WaveformDemo".to_string())));
+        assert_eq!(library_label(id, "WaveformDemo"), "waveform_display_qz4b4f.WaveformDemo");
+        let waveform = PageRef::Library(id.into(), "WaveformDemo".into());
+        let (home, second) = (p.pages[0].id, p.pages[1].id);
+        // Kept as the library and the page's name, read back after saving.
+        set_entry_page(&mut p, waveform.clone());
+        assert_eq!(p.initial_page, home, "the app's own entry page is not a library page");
+        let back = project_from_json(&project_to_json(&p)).unwrap();
+        assert_eq!((entry_page(&back), logged_in_page(&back)), (Some(waveform.clone()), Some(PageRef::Page(second))));
+        assert!(!issues(&back).iter().any(|i| i.1 == ERROR_ENTRY));
+        // The export: the library's page, once added to the app, is the page signed-out users open on.
+        let n = &crate::codegen::Names::STANDARD;
+        let files = crate::codegen::all_files(&back);
+        let main = file(&files, "lib/main.dart");
+        let class = n.page_class("WaveformDemo");
+        assert!(main.contains(&format!("initialRoute: variableServices.loggedIn ? SecondPage.routeName : {class}.routeName,")), "{main}");
+        assert!(main.contains(&format!("'/': (context) => const {class}(),")) && main.contains(&format!("root: {class}.routeName")), "{main}");
+        // As the Logged In Page.
+        set_entry_page(&mut p, PageRef::Page(home));
+        set_logged_in_page(&mut p, waveform.clone());
+        assert_eq!(get(&p, "app.logged_in_page", ""), "library:waveform-display-qz4b4f/WaveformDemo");
+        let main = file(&crate::codegen::all_files(&p), "lib/main.dart").to_string();
+        assert!(main.contains(&format!("initialRoute: variableServices.loggedIn ? {class}.routeName : HomePage.routeName,")), "{main}");
+        // Both the same library page: the warning; a library no longer there: no page selected.
+        set_entry_page(&mut p, waveform.clone());
+        assert!(issues(&p).contains(&(1, WARNING_SAME.to_string())));
+        set(&mut p, "app.logged_in_page", "library:gone-abcdef/Page");
+        assert_eq!(logged_in_page(&p), None);
+        assert!(issues(&p).contains(&(2, ERROR_LOGGED_IN.to_string())));
     }
 
     #[test]
@@ -783,7 +871,12 @@ fn write_authentication_sample() {
     let mut c = crate::actions::new_call(crate::actions::def("trigger_push_notification").unwrap());
     c.params.insert("title".into(), "Hello".into());
     c.params.insert("message".into(), "World".into());
+    c.params.insert("scheduled_time".into(), "2026-12-01T09:30:00".into());
     p.pages[0].on_load.push(crate::model::Action::Do(c));
+    // A library page (Audio Waveform Display) as the Logged In Page.
+    let lib = crate::model::project_from_json(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/golden/settings_parity/projects/audio_waveform_display.json")).unwrap()).unwrap();
+    crate::dependencies_model::add_library(&mut p, &lib).unwrap();
+    set_logged_in_page(&mut p, PageRef::Library("waveform-display-qz4b4f".into(), "WaveformDemo".into()));
     std::fs::write(out, crate::model::project_to_json(&p)).unwrap();
 }
 

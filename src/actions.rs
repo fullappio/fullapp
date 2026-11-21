@@ -503,7 +503,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("start_audio_recording", "Start Audio Recording", "Media", "🎙", &[], None),
     a("stop_audio_recording", "Stop Audio Recording", "Media", "⏹", &[], Some("recordedAudio")),
     // Notifications
-    a("trigger_push_notification", "Trigger Push Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, ""), p("page", "Page to open", P::Page, "")], None),
+    a("trigger_push_notification", "Trigger Push Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, ""), p("page", "Page to open", P::Page, ""), p("scheduled_time", "Scheduled Time", P::Text, "")], None),
     // FFOneSignalAction: Add User (its email and SMS subscriptions) or Delete User (strings "OneSignal action to add
     // user.", "OneSignal action to delete user.").
     a("onesignal", "OneSignal", "Notifications", "🔔", &[p("action", "Action", P::Choice(&["Add User", "Delete User"]), "Add User"), p("email", "Email Address", P::Text, ""), p("phone", "Phone Number", P::Text, "")], None),
@@ -3165,7 +3165,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                 let mut call = c.clone();
                 let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
                 let own = crate::online_actions::editor_ui(ui, &mut call, &app.project, &vars).is_some();
-                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own) {
+                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own).filter(|pd| crate::push_page::param_shown(&app.project, d.id, pd.key)) {
                     let mut v = call.params.get(pd.key).cloned().unwrap_or_else(|| pd.default.to_string());
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
@@ -3507,6 +3507,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                             let animate = c.params.get("animate").map(String::as_str).unwrap_or("true") == "true";
                                             let scoped = (d.id == "scroll_to_index").then(|| Info { widgets: info.widgets.iter().filter(|w| info.index_lists.contains(&w.0)).cloned().collect(), ..info.clone() });
                                             for pd in d.params {
+                                                if !crate::push_page::param_shown(&project, d.id, pd.key) { continue; }
                                                 if d.id == "scroll_to_index" && matches!(pd.key, "duration" | "curve") && !animate {
                                                     continue;
                                                 }

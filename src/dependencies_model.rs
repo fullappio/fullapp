@@ -607,6 +607,7 @@ pub fn with_libraries(project: &Project) -> Cow<'_, Project> {
     }
     set_rows(&mut p, CUSTOM, &rows_custom);
     if config != crate::file_editor::configuration(project) { crate::file_editor::store(&mut p, &config); }
+    crate::auth_page::resolve_library_pages(&mut p);
     Cow::Owned(p)
 }
 

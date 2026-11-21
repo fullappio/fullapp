@@ -73,6 +73,25 @@ pub fn util_dart(p: &Project, util: &str) -> String {
     t
 }
 
+/// Whether the action editor shows a parameter: Trigger Push Notification's Scheduled Time only while Allow
+/// Scheduling is on (crate::actions' editors).
+pub fn param_shown(p: &Project, action: &str, key: &str) -> bool {
+    !(action == "trigger_push_notification" && key == "scheduled_time") || scheduling(p)
+}
+
+/// Trigger Push Notification's call with its Scheduled Time (`scheduledTime:`, read by the util and the Cloud
+/// Functions) when Allow Scheduling is on and a time is given.
+pub fn with_schedule(p: &Project, c: &crate::model::ActionCall, line: String) -> String {
+    let value = c.get("scheduled_time");
+    if !scheduling(p) || value.trim().is_empty() { return line; }
+    let ty = crate::custom::Parameter { name: "scheduled_time".into(), ty: "DateTime".into(), is_list: false, nullable: true };
+    let time = crate::custom::value_dart(value, &ty, p);
+    match line.strip_suffix(");") {
+        Some(head) => format!("{head} scheduledTime: {time},);"),
+        None => line,
+    }
+}
+
 /// functions/push_notifications.js with these settings: with Allow Scheduling, a notification whose time is later
 /// waits for sendScheduledPushNotifications, which runs at the Scheduler Granularity.
 pub fn functions_js(p: &Project, js: String) -> String {
@@ -282,7 +301,20 @@ mod tests {
         assert!(file(&p, "functions/push_notifications.js").contains(".schedule(\"every 1 minutes\")"));
         let util = file(&p, "lib/backend/push_notifications/push_notifications_util.dart");
         assert!(util.contains("  DateTime? scheduledTime,\n") && util.contains("if (scheduledTime != null) 'scheduled_time': Timestamp.fromDate(scheduledTime),"), "{util}");
-        // Off, the granularity kept has no effect.
+        // The action's Scheduled Time (shown only while scheduling is allowed) reaches the call.
+        assert!(param_shown(&p, "trigger_push_notification", "scheduled_time") && param_shown(&p, "trigger_push_notification", "title"));
+        if let Action::Do(c) = &mut p.pages[0].on_load[0] { c.params.insert("scheduled_time".into(), "2026-12-01T09:30:00".into()); }
+        let Action::Do(c) = &p.pages[0].on_load[0] else { panic!() };
+        let line = crate::action_exports::dart_lines(c, &crate::codegen::Gen::new(&p), "out").unwrap().join("\n");
+        assert!(line.contains("scheduledTime: ") && line.ends_with(",);"), "{line}");
+        let page = crate::codegen::all_files(&p).into_iter().find(|f| f.text.contains("triggerPushNotification(")).expect("the page calling it").text;
+        assert!(page.contains("scheduledTime: "), "{page}");
+        // Off, the granularity kept has no effect, the parameter is hidden and not sent.
+        let mut off = p.clone();
+        s(&mut off, "push.scheduling", "false");
+        assert!(!param_shown(&off, "trigger_push_notification", "scheduled_time"));
+        let Action::Do(c) = &off.pages[0].on_load[0] else { panic!() };
+        assert!(!crate::action_exports::dart_lines(c, &crate::codegen::Gen::new(&off), "out").unwrap().join("\n").contains("scheduledTime"));
         s(&mut p, "push.scheduling", "false");
         assert!(!file(&p, "functions/push_notifications.js").contains("sendScheduledPushNotifications"));
     }
