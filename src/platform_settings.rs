@@ -165,6 +165,34 @@ pub fn with_plugin_fixes(source: &str, kotlin_dsl: bool) -> String {
     }
 }
 
+/// Gradle's memory as `flutter create` writes it (assets/platform_scaffold/android/gradle.properties): up to 8 GB,
+/// and the Kotlin daemon, a second JVM, takes the same by default.
+const FLUTTER_CREATE_JVMARGS: &str = "-Xmx8G -XX:MaxMetaspaceSize=4G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError";
+
+/// What the export gives Gradle instead (Android's "Optimize your build speed", Gradle's performance guide, Kotlin's
+/// daemon page): 4 GB with the parallel collector for Gradle and 2 GB for the Kotlin daemon, so that both fit beside
+/// FullApp on a 16 GB Mac; modules built in parallel, and Gradle's build cache.
+const GRADLE_SETTINGS: [(&str, &str); 4] = [
+    ("org.gradle.jvmargs", "-Xmx4G -XX:MaxMetaspaceSize=2G -XX:ReservedCodeCacheSize=512m -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError"),
+    ("kotlin.daemon.jvmargs", "-Xmx2G"),
+    ("org.gradle.parallel", "true"),
+    ("org.gradle.caching", "true"),
+];
+
+/// android/gradle.properties with `GRADLE_SETTINGS`: a setting missing is added; Gradle's memory replaced only while
+/// it is `flutter create`'s (a value someone chose stays).
+pub fn gradle_properties(source: &str) -> String {
+    let value = |key: &str| source.lines().find_map(|l| l.split_once('=').filter(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().to_string()));
+    let mut out: String = source.lines().map(|line| match line.split_once('=') {
+        Some((k, v)) if k.trim() == "org.gradle.jvmargs" && v.trim() == FLUTTER_CREATE_JVMARGS => format!("org.gradle.jvmargs={}\n", GRADLE_SETTINGS[0].1),
+        _ => format!("{line}\n"),
+    }).collect();
+    for (key, setting) in GRADLE_SETTINGS {
+        if value(key).is_none() { out.push_str(&format!("{key}={setting}\n")); }
+    }
+    out
+}
+
 pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     let mut files = Vec::<(String, Vec<u8>)>::new();
     for relative in ["android/app/build.gradle", "android/app/build.gradle.kts"] {
@@ -206,6 +234,9 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     }
     if let Ok(source) = std::fs::read_to_string(dir.join("android/build.gradle.kts")) {
         files.push(("android/build.gradle.kts".into(), with_plugin_fixes(&source, true).into_bytes()));
+    }
+    if let Ok(source) = std::fs::read_to_string(dir.join("android/gradle.properties")) {
+        files.push(("android/gradle.properties".into(), gradle_properties(&source).into_bytes()));
     }
     let ios = minimum_ios(p);
     if let Ok(source) = std::fs::read_to_string(dir.join("ios/Podfile")) {
@@ -326,6 +357,19 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("android/build.gradle.kts")).unwrap(), kts);
         assert!(patch(&project, &dir).unwrap().is_empty());
         assert_eq!(std::fs::read_to_string(dir.join("android/build.gradle.kts")).unwrap(), kts);
+    }
+
+    /// Gradle's settings of an export: `flutter create`'s 8 GB lowered (the Kotlin daemon took as much beside it on a
+    /// 16 GB Mac), parallel modules and the build cache added; a value someone chose is kept, and nothing is added twice.
+    #[test]
+    fn the_export_tunes_gradle_and_keeps_chosen_values() {
+        let scaffold = String::from_utf8(crate::platform_scaffold_files::FILES.iter().find(|(p, _)| *p == "android/gradle.properties").unwrap().1.to_vec()).unwrap();
+        assert!(scaffold.contains(&format!("org.gradle.jvmargs={FLUTTER_CREATE_JVMARGS}")), "{scaffold}");
+        let tuned = gradle_properties(&scaffold);
+        assert_eq!(tuned, "org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:ReservedCodeCacheSize=512m -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError\nandroid.useAndroidX=true\nkotlin.daemon.jvmargs=-Xmx2G\norg.gradle.parallel=true\norg.gradle.caching=true\n");
+        assert_eq!(gradle_properties(&tuned), tuned);
+        let chosen = "org.gradle.jvmargs=-Xmx6144m\norg.gradle.caching=false\n";
+        assert_eq!(gradle_properties(chosen), "org.gradle.jvmargs=-Xmx6144m\norg.gradle.caching=false\nkotlin.daemon.jvmargs=-Xmx2G\norg.gradle.parallel=true\n");
     }
 
     /// A macOS app runs in the App Sandbox: without `network.client`, google_fonts, http calls, network images,
