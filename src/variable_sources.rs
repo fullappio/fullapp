@@ -1595,6 +1595,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
         text.push_str(&format!("  /// The web paywall (Settings › RevenueCat), for the user given.\n  String webPaywallLink(String appUserId) => Uri.parse({}).replace(queryParameters: {{'app_user_id': appUserId}}).toString();\n", crate::codegen::state_literal(VarType::String, &url)));
     }
     text.push_str("}\n");
+    crate::auth_page::session_dart(p, &mut text);
     crate::codegen::CodeFile { path: names.apply("lib/«support_dir»/variable_sources.dart"), text }
 }
 

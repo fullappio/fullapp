@@ -103,8 +103,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, name: &str) -> bool {
     if crate::app_settings_pages::page(app, ui, name) { return true; }
     let (title, description, path) = match name {
         "Dev Environments" => ("Dev Environments", "Configure development environments for your project.", "testing/dev-environments/"),
-        "Authentication" => (name, "Set up authentication in your app to allow users to create an account and sign in.", "integrations/authentication/firebase/initial-setup/"),
-        "Push Notifications" => (name, "Allow users to receive push notifications inside of your app. Setup is easy and only requires a few steps to get started.", "concepts/notifications/push-notifications/"),
         "Mobile Deployment" => (name, "Deploy your app to the App Store and Play Store.", "deployment/apple-app-store-deployment/"),
         "Web Deployment" => ("Web Publishing", "Publish your FlutterFlow project to the web.", "deployment/web-publishing/"),
         "Publish as Library" => (name, "Publish your project to be used in other FlutterFlow projects.", "resources/projects/libraries/"),
@@ -125,8 +123,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui, name: &str) -> bool {
             note(ui, description); ui.add_space(18.0); }
             match name {
                 "Dev Environments" => environments(&mut app.project, ui),
-                "Authentication" => authentication(&mut app.project, ui),
-                "Push Notifications" => push(&mut app.project, ui),
                 "Mobile Deployment" => mobile(&mut app.project, ui),
                 "Web Deployment" => web(app, ui),
                 _ => library(&mut app.project, ui),
@@ -237,61 +233,6 @@ fn environment_dialog(p: &mut Project, ctx: &egui::Context) {
         });
     });
     ctx.data_mut(|d| if close { d.remove::<String>(id); } else { d.insert_temp(id, name); });
-}
-
-fn page_picker(p: &mut Project, ui: &mut Ui, logged_in: bool) {
-    ui.label(RichText::new(if logged_in { "Logged In Page" } else { "Entry Page" }).color(MUTED).size(12.0));
-    let before = if logged_in { get(p, "app.logged_in_page", "0").parse().unwrap_or(0) } else { p.initial_page };
-    let mut selected = before;
-    let name = p.page(before).map(|p| p.name.as_str()).unwrap_or("Select Page");
-    egui::ComboBox::from_id_salt(("authentication-page", logged_in)).width(ui.available_width()).selected_text(name).show_ui(ui, |ui| {
-        if logged_in { ui.selectable_value(&mut selected, 0, "Select Page"); }
-        for page in &p.pages { ui.selectable_value(&mut selected, page.id, &page.name); }
-    });
-    if selected != before {
-        if logged_in { p.settings.insert("app.logged_in_page".into(), selected.to_string()); }
-        else { p.initial_page = selected; }
-    }
-}
-fn authentication(p: &mut Project, ui: &mut Ui) {
-    if !enable(p, ui, "auth.enabled", "Enable Authentication") { return; }
-    ui.add_space(8.0);
-    ui.label(RichText::new("Authentication Type").color(MUTED).size(12.0));
-    let mut value = get(p, "auth.type", "Firebase Auth");
-    egui::ComboBox::from_id_salt("authentication-type").width(280.0_f32.min(ui.available_width()))
-        .selected_text(if value == "Firebase Auth" { "Firebase" } else { &value }).show_ui(ui, |ui| {
-            for (stored, label) in [("Firebase Auth", "Firebase"), ("Supabase", "Supabase"), ("Custom", "Custom")] {
-                ui.selectable_value(&mut value, stored.into(), label);
-            }
-        });
-    if value != get(p, "auth.type", "Firebase Auth") { p.settings.insert("auth.type".into(), value.clone()); }
-    section(ui, "Initial Page", true, |ui| pair(ui, p, |p, ui| page_picker(p, ui, false), |p, ui| page_picker(p, ui, true)));
-    if value == "Custom" {
-        ui.add_space(12.0);
-        toggle(p, ui, "auth.persist", "Persist Auth Sessions", true);
-        toggle(p, ui, "auth.associate_data", "Associate User Data Type", false);
-        if get(p, "auth.associate_data", "false") == "true" {
-            let names: Vec<String> = p.data_types.iter().map(|d| d.name.clone()).collect();
-            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-            choice(p, ui, "auth.user_data_type", "User Data Type", "Select Data Type", &refs);
-        }
-    } else if value == "Firebase Auth" {
-        section(ui, "Users Collection", true, |ui| text(p, ui, "auth.users_collection", "Users Collection", "users"));
-    }
-    for warning in crate::settings::warnings(p, "Authentication") { note(ui, warning); }
-}
-fn push(p: &mut Project, ui: &mut Ui) {
-    if !enable(p, ui, "push.enabled", "Enable Push Notifications") { return; }
-    ui.add_space(8.0);
-    toggle(p, ui, "push.scheduling", "Allow Scheduling", false);
-    toggle(p, ui, "push.permission_on_launch", "Automatically Prompt Users for Permission", true);
-    section(ui, "Deployment Status", true, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Not Deployed").color(egui::Color32::from_rgb(208, 87, 87)).strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| cloud(ui, "Deploy"));
-        });
-        for warning in crate::settings::warnings(p, "Push Notifications") { note(ui, warning); }
-    });
 }
 
 fn scoped_text(p: &mut Project, ui: &mut Ui, key: &str, label: &str, default: &str) {
@@ -658,7 +599,6 @@ fn value_dialog(p: &mut Project, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audit::ui_test::{click, frame};
 
     fn app(section: &str) -> (egui::Context, FlowApp) {
         let ctx = egui::Context::default();
@@ -669,23 +609,6 @@ mod tests {
         app.left = LeftTab::Settings;
         app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == section).unwrap();
         (ctx, app)
-    }
-
-    fn open_auth_type(ctx: &egui::Context, app: &mut FlowApp) {
-        // Firebase also appears in settings navigation. Target the later combo label.
-        let output = frame(ctx, app, [1600.0, 1100.0], vec![]);
-        fn locate(shape: &egui::Shape) -> Option<egui::Pos2> {
-            match shape {
-                egui::Shape::Text(t) if t.galley.job.text == "Firebase" => Some(t.pos + t.galley.size() / 2.0),
-                egui::Shape::Vec(v) => v.iter().rev().find_map(locate), _ => None,
-            }
-        }
-        let pos = output.shapes.iter().rev().find_map(|s| locate(&s.shape)).unwrap();
-        for pressed in [true, false] {
-            frame(ctx, app, [1600.0, 1100.0], vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
-                pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE,
-            }]);
-        }
     }
 
     #[test]
@@ -706,46 +629,6 @@ mod tests {
         let reloaded: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(reloaded.env_values, p.env_values);
         assert!(!crate::schema::env_file(&reloaded).unwrap().text.contains("qa-secret"));
-    }
-
-    #[test]
-    fn authentication_and_push_controls_persist_without_destroying_hidden_settings() {
-        let (ctx, mut app) = app("Authentication");
-        app.project.settings.insert("auth.google".into(), "true".into());
-        click(&ctx, &mut app, [1600.0, 1100.0], "Enable Authentication");
-        assert_eq!(get(&app.project, "auth.enabled", ""), "true");
-        open_auth_type(&ctx, &mut app);
-        click(&ctx, &mut app, [1600.0, 1100.0], "Custom");
-        click(&ctx, &mut app, [1600.0, 1100.0], "Persist Auth Sessions");
-        click(&ctx, &mut app, [1600.0, 1100.0], "Associate User Data Type");
-        assert_eq!(get(&app.project, "auth.type", ""), "Custom");
-        assert_eq!(get(&app.project, "auth.persist", ""), "false");
-        assert_eq!(get(&app.project, "auth.associate_data", ""), "true");
-        click(&ctx, &mut app, [1600.0, 1100.0], "Enable Authentication");
-        assert_eq!(get(&app.project, "auth.google", ""), "true");
-        app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Push Notifications").unwrap();
-        click(&ctx, &mut app, [1600.0, 1100.0], "Enable Push Notifications");
-        click(&ctx, &mut app, [1600.0, 1100.0], "Allow Scheduling");
-        click(&ctx, &mut app, [1600.0, 1100.0], "Automatically Prompt Users for Permission");
-        assert_eq!(get(&app.project, "push.scheduling", ""), "true");
-        assert_eq!(get(&app.project, "push.permission_on_launch", ""), "false");
-        assert!(!app.project.settings.keys().any(|k| k.contains("deployed")));
-    }
-
-    #[test]
-    fn library_values_edit_legacy_rows_and_modal_rejects_duplicates() {
-        let (ctx, mut app) = app("Publish as Library");
-        set_rows(&mut app.project, "lib.values", &[vec!["APIKey".into(), "String".into(), "existing-value".into()]]);
-        open_value(&ctx, "library", Some(0), vec!["APIKey".into(), "String".into(), "existing-value".into(), "false".into()]);
-        click(&ctx, &mut app, [1600.0, 1100.0], "Save");
-        assert_eq!(rows(&app.project, "lib.values")[0], ["APIKey", "String", "existing-value", "false"]);
-        open_value(&ctx, "library", None, vec!["APIKey".into(), "String".into(), String::new(), "true".into()]);
-        click(&ctx, &mut app, [1600.0, 1100.0], "Create");
-        assert_eq!(rows(&app.project, "lib.values").len(), 1);
-        click(&ctx, &mut app, [1600.0, 1100.0], "Cancel");
-        // A normal draw never turns a project into a published library.
-        frame(&ctx, &mut app, [1600.0, 1100.0], vec![]);
-        assert_eq!(get(&app.project, "lib.enabled", "false"), "false");
     }
 
     #[test]

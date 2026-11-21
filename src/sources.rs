@@ -964,6 +964,7 @@ fn firestore_settings(app: &mut FlowApp, ui: &mut Ui) {
         });
         ui.add_space(18.0);
     }
+    crate::auth_page::users_collection_setting(&mut app.project, ui);
 }
 
 pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {

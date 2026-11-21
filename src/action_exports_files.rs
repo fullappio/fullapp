@@ -70,8 +70,8 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     }
     add(uses(p, &["firebase_analytics"]) && firebase(p), "lib/backend/firebase_analytics/analytics.dart", ANALYTICS.into());
     if uses(p, &["trigger_push_notification"]) && firebase(p) {
-        add(true, "lib/backend/push_notifications/push_notifications_util.dart", PUSH_UTIL.into());
-        add(true, "functions/push_notifications.js", PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(get(p, "auth.users_collection", "users").trim())));
+        add(true, "lib/backend/push_notifications/push_notifications_util.dart", crate::push_page::util_dart(p, PUSH_UTIL));
+        add(true, "functions/push_notifications.js", crate::push_page::functions_js(p, PUSH_FUNCTIONS.replace("USERS_COLLECTION", &dart_str(get(p, "auth.users_collection", "users").trim()))));
     }
     // The payment services' files, with the keys of the mode chosen (crate::payments). Stripe's is there as soon as
     // Stripe is on: main() calls its initializeStripe().
