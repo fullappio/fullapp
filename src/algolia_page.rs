@@ -66,13 +66,13 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
             let mut rows = crate::settings::rows(p, "algolia.indexes");
             let before = rows.clone();
             for (i, name) in names.iter().enumerate() {
-                let cy = top + 96.5 + i as f32 * 30.0;
+                let cy = top + 98.5 + i as f32 * 30.0;
                 let checked = rows.iter().any(|r| r.first() == Some(name));
                 // The row lights under the pointer, as the original's.
                 let w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), body(BODY), TEXT)).size().x;
                 let hit = Rect::from_min_max(pos2(x + 31.0, cy - 16.0), pos2(x + 31.0 + 31.0 + w + 9.0, cy + 16.0));
                 if ui.rect_contains_pointer(hit) { ui.painter().rect_filled(hit, 6, kit::MENU_HIGHLIGHT); }
-                if let (_, Some(nv)) = kit::checkbox(ui, x + 32.0, cy, Id::new(("algolia-index", name.as_str())), name, body(BODY), TEXT, checked) {
+                if let (_, Some(nv)) = kit::checkbox(ui, x + 35.0, cy, Id::new(("algolia-index", name.as_str())), name, body(BODY), TEXT, checked) {
                     if nv { rows.push(vec![name.clone(), name.clone()]); } else { rows.retain(|r| r.first() != Some(name)); }
                 }
             }

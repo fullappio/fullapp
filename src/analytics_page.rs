@@ -47,7 +47,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
                 if let Some(nv) = nv { kit::set(p, key, nv.to_string()); }
                 let info = pos2(l.right() + 13.0, cy + 0.5);
                 text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), kit::lucide(12.5), MUTED);
-                kit::tip_below_wrap(ui, Id::new(("ga-tip", *key)), Rect::from_center_size(info, vec2(14.0, 14.0)), tip, 365.0);
+                kit::tip_below_wrap(ui, Id::new(("ga-tip", *key)), Rect::from_center_size(info, vec2(14.0, 14.0)).translate(vec2(0.0, 2.0)), tip, 365.0);
             }
             kit::goto(ui, top + 211.5);
         });

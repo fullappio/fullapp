@@ -33,7 +33,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         let right = x + crate::setup_kit::flow::WIDE;
         let p = &mut app.project;
         kit::fold_card(ui, Id::new("github-repository"), x, right, "Repository", None, |ui, top| {
-            text(ui, pos2(x + 24.0, top + 66.5), Align2::LEFT_CENTER, "Repository URL", body(BODY), MUTED);
+            text(ui, pos2(x + 24.0, top + 67.0), Align2::LEFT_CENTER, "Repository URL", body(NOTE), MUTED);
             let field = Rect::from_min_max(pos2(x + 24.0, top + 77.0), pos2(right - 139.0, top + 108.5));
             let id = Id::new("github-url");
             // The URL typed is kept while the page is open, not in the project, until Connect.
@@ -58,7 +58,7 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         space(ui, 16.5);
         kit::fold_card(ui, Id::new("github-advanced"), x, right, "Advanced Settings", None, |ui, top| {
             let on = kit::on(p, "github.dart_fix", true);
-            let (l, nv) = kit::switch_label(ui, x + 24.0, top + 72.5, Id::new("github-dart-fix"), "Run \"dart fix\"", on, 36.0);
+            let (l, nv) = kit::switch_label(ui, x + 24.0, top + 71.5, Id::new("github-dart-fix"), "Run \"dart fix\"", on, 38.0);
             if let Some(nv) = nv { kit::set(p, "github.dart_fix", nv.to_string()); }
             let info = pos2(l.right() + 9.5, top + 73.0);
             text(ui, info, Align2::CENTER_CENTER, &glyph::INFO.to_string(), kit::lucide(12.5), MUTED);

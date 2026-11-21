@@ -1069,7 +1069,8 @@ pub mod flow {
             egui::TextEdit::multiline(&mut value).desired_rows(1).desired_width(edit_rect.width() - 14.0)
                 .margin(egui::Margin { left: 10, right: 4, top: 8, bottom: 8 })
         } else {
-            egui::TextEdit::singleline(&mut value).margin(egui::Margin { left: 10, right: 4, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
+            // A filled field (GitHub's) sets its text 3 further in.
+            egui::TextEdit::singleline(&mut value).margin(egui::Margin { left: if opts.filled { 13 } else { 10 }, right: 4, top: 0, bottom: 0 }).vertical_align(egui::Align::Center)
         };
         let te = te.id(id).frame(false).font(body(BODY)).text_color(TEXT)
             .password(opts.secret && !shown)

@@ -5069,7 +5069,9 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(specialised_g_project(), None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
-        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::integrations).
+        let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         assert_eq!(got, [] as [String; 0], "\n{got:#?}");
         let mut p = specialised_g_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
