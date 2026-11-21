@@ -149,243 +149,243 @@ text 1461.5 1095.5 969aa1ff "\u{e06d}"
 text 1255.1 1095.5 dd976dff "\u{e986}"
 text 1149 1125.5 e6e7eaff "Option 1"
 text 1202.3 1125.5 dd976dff "\u{e986}"
-text 1149 1151 e6e7eaff "App State · value"
-rect 1261.6 1155 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1155 b4b4b4ff "×"
+rect 1149 1151 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1160 a0a6adff "\u{e198}"
+text 1182 1159 df8959ff "value"
 text 1458.5 1124 969aa1ff "\u{e67b}"
-text 1149 1185.5 e6e7eaff "Option 2"
-text 1204.1 1185.5 dd976dff "\u{e986}"
-rect 1149 1211 328 32 fill 00000000 stroke 1 252a30ff
+text 1149 1193.5 e6e7eaff "Option 2"
+text 1204.1 1193.5 dd976dff "\u{e986}"
+rect 1149 1219 328 32 fill 00000000 stroke 1 252a30ff
 shape inf inf -inf -inf
-text 1162 1219 e6e7eaff "Option 2"
-rect 1454 1215 13 24 fill 00000000 stroke 0 00000000
-text 1454 1220.5 b4b4b4ff "\u{e1b2}"
-text 1458.5 1184 969aa1ff "\u{e67b}"
-text 1149 1253.5 e6e7eaff "Option 3"
-text 1204.5 1253.5 dd976dff "\u{e986}"
-rect 1149 1279 328 32 fill 00000000 stroke 1 252a30ff
+text 1162 1227 e6e7eaff "Option 2"
+rect 1454 1223 13 24 fill 00000000 stroke 0 00000000
+text 1454 1228.5 b4b4b4ff "\u{e1b2}"
+text 1458.5 1192 969aa1ff "\u{e67b}"
+text 1149 1261.5 e6e7eaff "Option 3"
+text 1204.5 1261.5 dd976dff "\u{e986}"
+rect 1149 1287 328 32 fill 00000000 stroke 1 252a30ff
 shape inf inf -inf -inf
-text 1162 1287 e6e7eaff "Option 3"
-rect 1454 1283 13 24 fill 00000000 stroke 0 00000000
-text 1454 1288.5 b4b4b4ff "\u{e1b2}"
-text 1458.5 1252 969aa1ff "\u{e67b}"
-text 1149 1317 b4b4b4ff "Add Option"
-text 1149 1348.5 e6e7eaff "Add Option Labels"
-rect 1443 1346 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1356 7 ffffffff
-line 1149 1384 1477 1384 1 2a2c31ff
-text 1149 1401 e6e7eaff "Initial Configuration"
-text 1461.5 1401.5 969aa1ff "\u{e06d}"
-text 1149 1431.5 e6e7eaff "Initial Option Value"
-text 1263.8 1431.5 dd976dff "\u{e986}"
-text 1149 1457 e6e7eaff "App State · value"
-rect 1261.6 1461 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1461 b4b4b4ff "×"
-text 1458.5 1430 969aa1ff "\u{e67b}"
-text 1149 1491.5 e6e7eaff "Hint Text"
-text 1207 1491.5 dd976dff "\u{e986}"
-text 1149 1517 e6e7eaff "App State · value"
-rect 1261.6 1521 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1521 b4b4b4ff "×"
-text 1458.5 1490 969aa1ff "\u{e67b}"
-line 1149 1552 1477 1552 1 2a2c31ff
-text 1149 1570 e6e7eaff "Disable Dropdown"
-rect 1443 1568 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1578 7 ffffffff
-line 1149 1606 1477 1606 1 2a2c31ff
-text 1149 1623 e6e7eaff "DropDown Multi Select"
-text 1461.5 1623.5 969aa1ff "\u{e06d}"
-text 1149 1658.5 e6e7eaff "Allow Multi Select"
-rect 1443 1656 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1666 7 ffffffff
-line 1149 1694 1477 1694 1 2a2c31ff
-text 1149 1711 e6e7eaff "DropDown Search"
-text 1461.5 1711.5 969aa1ff "\u{e06d}"
-text 1149 1746.5 e6e7eaff "Is Searchable"
-rect 1443 1744 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1754 7 ffffffff
-text 1149 1781.5 e6e7eaff "Search Hint Text"
-text 1252 1781.5 dd976dff "\u{e986}"
-text 1149 1807 e6e7eaff "App State · value"
-rect 1261.6 1811 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1811 b4b4b4ff "×"
-line 1149 1842 1477 1842 1 2a2c31ff
-text 1149 1859 e6e7eaff "DropDown Text Style"
-text 1461.5 1859.5 969aa1ff "\u{e06d}"
-text 1149 1885 e6e7eaff "Theme Text Style"
-rect 1149 1906 328 32 fill 00000000 stroke 1 252a30ff
-rect 1159 1916 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1179 1914 e6e7eaff "Body Medium"
-text 1365.8 1915 969aa1ff "Normal, 14.0px"
-text 1456.5 1915.5 969aa1ff "\u{e06d}"
-text 1149 1944 e6e7eaff "Font Family"
-rect 1149 1965 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1973 e6e7eaff "Secondary Family"
-text 1454 1974 969aa1ff "\u{e06d}"
-text 1149 2003 e6e7eaff "Font Weight"
-rect 1149 2024 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 2032 e6e7eaff "400 - Normal"
-text 1454 2033 969aa1ff "\u{e06d}"
-text 1149 2066.5 e6e7eaff "Font Size"
-text 1207.8 2066.5 dd976dff "\u{e986}"
-text 1149 2092 e6e7eaff "App State · value"
-rect 1261.6 2096 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2096 b4b4b4ff "×"
-text 1317 2066.5 e6e7eaff "Text Color"
-text 1383.2 2066.5 dd976dff "\u{e986}"
-text 1317 2092 e6e7eaff "App State · value"
-rect 1429.6 2096 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2096 b4b4b4ff "×"
-text 1149 2126.5 e6e7eaff "Line Height"
-text 1220 2126.5 dd976dff "\u{e986}"
-text 1149 2152 e6e7eaff "App State · value"
-rect 1261.6 2156 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2156 b4b4b4ff "×"
-text 1317 2126.5 e6e7eaff "Letter Spacing"
-text 1407.1 2126.5 dd976dff "\u{e986}"
-text 1317 2152 e6e7eaff "App State · value"
-rect 1429.6 2156 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2156 b4b4b4ff "×"
-text 1149 2182 e6e7eaff "Shadows"
-rect 1149 2204 119.6 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 2212.5 e6e7eaff "\u{e13d}"
-text 1179 2211 e6e7eaff "Add Shadow"
-text 1149 2240 e6e7eaff "Text Overflow Replacement"
-rect 1149 2261 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 2269 e6e7eaff "Unspecified"
-text 1454 2270 969aa1ff "\u{e06d}"
-line 1149 2304 1477 2304 1 2a2c31ff
-text 1149 2321 e6e7eaff "DropDown Properties"
-text 1461.5 2321.5 969aa1ff "\u{e06d}"
-text 1149 2351.5 e6e7eaff "Width"
-text 1195.4 2351.5 dd976dff "\u{e986}"
-rect 1257 2347 52 21 fill 1e2024ff stroke 0 00000000
-rect 1259 2349 24 17 fill 2c2e34ff stroke 0 00000000
-text 1264.3 2351 e6e7eaff "PX"
-text 1290.5 2351 969aa1ff "%"
-rect 1149 2377 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 1295 e6e7eaff "Option 3"
+rect 1454 1291 13 24 fill 00000000 stroke 0 00000000
+text 1454 1296.5 b4b4b4ff "\u{e1b2}"
+text 1458.5 1260 969aa1ff "\u{e67b}"
+text 1149 1325 b4b4b4ff "Add Option"
+text 1149 1356.5 e6e7eaff "Add Option Labels"
+rect 1443 1354 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1364 7 ffffffff
+line 1149 1392 1477 1392 1 2a2c31ff
+text 1149 1409 e6e7eaff "Initial Configuration"
+text 1461.5 1409.5 969aa1ff "\u{e06d}"
+text 1149 1439.5 e6e7eaff "Initial Option Value"
+text 1263.8 1439.5 dd976dff "\u{e986}"
+rect 1149 1465 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1474 a0a6adff "\u{e198}"
+text 1182 1473 df8959ff "value"
+text 1458.5 1438 969aa1ff "\u{e67b}"
+text 1149 1507.5 e6e7eaff "Hint Text"
+text 1207 1507.5 dd976dff "\u{e986}"
+rect 1149 1533 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1542 a0a6adff "\u{e198}"
+text 1182 1541 df8959ff "value"
+text 1458.5 1506 969aa1ff "\u{e67b}"
+line 1149 1576 1477 1576 1 2a2c31ff
+text 1149 1594 e6e7eaff "Disable Dropdown"
+rect 1443 1592 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1602 7 ffffffff
+line 1149 1630 1477 1630 1 2a2c31ff
+text 1149 1647 e6e7eaff "DropDown Multi Select"
+text 1461.5 1647.5 969aa1ff "\u{e06d}"
+text 1149 1682.5 e6e7eaff "Allow Multi Select"
+rect 1443 1680 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1690 7 ffffffff
+line 1149 1718 1477 1718 1 2a2c31ff
+text 1149 1735 e6e7eaff "DropDown Search"
+text 1461.5 1735.5 969aa1ff "\u{e06d}"
+text 1149 1770.5 e6e7eaff "Is Searchable"
+rect 1443 1768 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1778 7 ffffffff
+text 1149 1805.5 e6e7eaff "Search Hint Text"
+text 1252 1805.5 dd976dff "\u{e986}"
+rect 1149 1831 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1840 a0a6adff "\u{e198}"
+text 1182 1839 df8959ff "value"
+line 1149 1874 1477 1874 1 2a2c31ff
+text 1149 1891 e6e7eaff "DropDown Text Style"
+text 1461.5 1891.5 969aa1ff "\u{e06d}"
+text 1149 1917 e6e7eaff "Theme Text Style"
+rect 1149 1938 328 32 fill 00000000 stroke 1 252a30ff
+rect 1159 1948 12 12 fill 14181bff stroke 1 5a5a5aff
+text 1179 1946 e6e7eaff "Body Medium"
+text 1365.8 1947 969aa1ff "Normal, 14.0px"
+text 1456.5 1947.5 969aa1ff "\u{e06d}"
+text 1149 1976 e6e7eaff "Font Family"
+rect 1149 1997 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2005 e6e7eaff "Secondary Family"
+text 1454 2006 969aa1ff "\u{e06d}"
+text 1149 2035 e6e7eaff "Font Weight"
+rect 1149 2056 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2064 e6e7eaff "400 - Normal"
+text 1454 2065 969aa1ff "\u{e06d}"
+text 1149 2098.5 e6e7eaff "Font Size"
+text 1207.8 2098.5 dd976dff "\u{e986}"
+rect 1149 2124 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2133 a0a6adff "\u{e132}"
+text 1182 2132 df8959ff "value"
+text 1317 2098.5 e6e7eaff "Text Color"
+text 1383.2 2098.5 dd976dff "\u{e986}"
+rect 1317 2124 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2133 a0a6adff "\u{e1dd}"
+text 1350 2132 df8959ff "value"
+text 1149 2166.5 e6e7eaff "Line Height"
+text 1220 2166.5 dd976dff "\u{e986}"
+rect 1149 2192 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2201 a0a6adff "\u{e132}"
+text 1182 2200 df8959ff "value"
+text 1317 2166.5 e6e7eaff "Letter Spacing"
+text 1407.1 2166.5 dd976dff "\u{e986}"
+rect 1317 2192 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2201 a0a6adff "\u{e132}"
+text 1350 2200 df8959ff "value"
+text 1149 2230 e6e7eaff "Shadows"
+rect 1149 2252 119.6 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 2260.5 e6e7eaff "\u{e13d}"
+text 1179 2259 e6e7eaff "Add Shadow"
+text 1149 2288 e6e7eaff "Text Overflow Replacement"
+rect 1149 2309 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2317 e6e7eaff "Unspecified"
+text 1454 2318 969aa1ff "\u{e06d}"
+line 1149 2352 1477 2352 1 2a2c31ff
+text 1149 2369 e6e7eaff "DropDown Properties"
+text 1461.5 2369.5 969aa1ff "\u{e06d}"
+text 1149 2399.5 e6e7eaff "Width"
+text 1195.4 2399.5 dd976dff "\u{e986}"
+rect 1257 2395 52 21 fill 1e2024ff stroke 0 00000000
+rect 1259 2397 24 17 fill 2c2e34ff stroke 0 00000000
+text 1264.3 2399 e6e7eaff "PX"
+text 1290.5 2399 969aa1ff "%"
+rect 1149 2425 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 2385 e6e7eaff "200.0"
-rect 1286 2381 14 24 fill 00000000 stroke 0 00000000
-text 1286 2384 b4b4b4ff "∞"
-text 1317 2351.5 e6e7eaff "Height"
-text 1367.5 2351.5 dd976dff "\u{e986}"
-rect 1425 2347 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 2349 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 2351 e6e7eaff "PX"
-text 1458.5 2351 969aa1ff "%"
-rect 1317 2377 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 2433 e6e7eaff "200.0"
+rect 1286 2429 14 24 fill 00000000 stroke 0 00000000
+text 1286 2432 b4b4b4ff "∞"
+text 1317 2399.5 e6e7eaff "Height"
+text 1367.5 2399.5 dd976dff "\u{e986}"
+rect 1425 2395 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 2397 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 2399 e6e7eaff "PX"
+text 1458.5 2399 969aa1ff "%"
+rect 1317 2425 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1330 2385 e6e7eaff ""
-rect 1454 2381 14 24 fill 00000000 stroke 0 00000000
-text 1454 2384 b4b4b4ff "∞"
-text 1149 2419.5 e6e7eaff "Max Height"
-text 1228.5 2419.5 dd976dff "\u{e986}"
-rect 1425 2415 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 2417 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 2419 e6e7eaff "PX"
-text 1458.5 2419 969aa1ff "%"
-rect 1149 2445 328 32 fill 00000000 stroke 1 2a2c31ff
+text 1330 2433 e6e7eaff ""
+rect 1454 2429 14 24 fill 00000000 stroke 0 00000000
+text 1454 2432 b4b4b4ff "∞"
+text 1149 2467.5 e6e7eaff "Max Height"
+text 1228.5 2467.5 dd976dff "\u{e986}"
+rect 1425 2463 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 2465 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 2467 e6e7eaff "PX"
+text 1458.5 2467 969aa1ff "%"
+rect 1149 2493 328 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 2453 e6e7eaff ""
-rect 1454 2449 14 24 fill 00000000 stroke 0 00000000
-text 1454 2452 b4b4b4ff "∞"
-text 1149 2492.5 e6e7eaff "Margin"
-rect 1197.3 2483 78 34 fill 1e2024ff stroke 0 00000000
-rect 1199.3 2488 36 24 fill 141518ff stroke 0 00000000
-text 1210.8 2493.5 e6e7eaff "\u{e257}"
-text 1248.8 2493.5 969aa1ff "\u{e167}"
-rect 1464 2488 13 24 fill 00000000 stroke 0 00000000
-text 1464 2493.5 b4b4b4ff "\u{e148}"
-rect 1443 2488 13 24 fill 00000000 stroke 0 00000000
-text 1443 2493.5 b4b4b4ff "\u{e0f3}"
-rect 1422 2488 13 24 fill 00000000 stroke 0 00000000
-text 1422 2493.5 b4b4b4ff "\u{e09e}"
-rect 1149 2523 328 127 fill 00000000 stroke 1 252a30ff
-line 1307 2529 1319 2529 2 969aa1ff
-line 1307 2644 1319 2644 2 969aa1ff
-line 1155 2580.5 1155 2592.5 2 969aa1ff
-line 1471 2580.5 1471 2592.5 2 969aa1ff
+text 1162 2501 e6e7eaff ""
+rect 1454 2497 14 24 fill 00000000 stroke 0 00000000
+text 1454 2500 b4b4b4ff "∞"
+text 1149 2540.5 e6e7eaff "Margin"
+rect 1197.3 2531 78 34 fill 1e2024ff stroke 0 00000000
+rect 1199.3 2536 36 24 fill 141518ff stroke 0 00000000
+text 1210.8 2541.5 e6e7eaff "\u{e257}"
+text 1248.8 2541.5 969aa1ff "\u{e167}"
+rect 1464 2536 13 24 fill 00000000 stroke 0 00000000
+text 1464 2541.5 b4b4b4ff "\u{e148}"
+rect 1443 2536 13 24 fill 00000000 stroke 0 00000000
+text 1443 2541.5 b4b4b4ff "\u{e0f3}"
+rect 1422 2536 13 24 fill 00000000 stroke 0 00000000
+text 1422 2541.5 b4b4b4ff "\u{e09e}"
+rect 1149 2571 328 127 fill 00000000 stroke 1 252a30ff
+line 1307 2577 1319 2577 2 969aa1ff
+line 1307 2692 1319 2692 2 969aa1ff
+line 1155 2628.5 1155 2640.5 2 969aa1ff
+line 1471 2628.5 1471 2640.5 2 969aa1ff
 shape inf inf -inf -inf
-text 1308.8 2543 8a8b8c99 "T"
-text 1313 2543 e6e7eaff ""
+text 1308.8 2591 8a8b8c99 "T"
+text 1313 2591 e6e7eaff ""
 shape inf inf -inf -inf
-text 1172.4 2576.5 e6e7eaff "12.0"
+text 1172.4 2624.5 e6e7eaff "12.0"
 shape inf inf -inf -inf
-text 1428.4 2576.5 e6e7eaff "12.0"
+text 1428.4 2624.5 e6e7eaff "12.0"
 shape inf inf -inf -inf
-text 1308.8 2610 8a8b8c99 "B"
-text 1313 2610 e6e7eaff ""
-line 1149 2661 1477 2661 1 2a2c31ff
-text 1149 2678 e6e7eaff "DropDown Style"
-text 1461.5 2678.5 969aa1ff "\u{e06d}"
-text 1149 2708.5 e6e7eaff "Fill Color"
-text 1204.2 2708.5 dd976dff "\u{e986}"
-text 1149 2734 e6e7eaff "App State · value"
-rect 1261.6 2738 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2738 b4b4b4ff "×"
-text 1317 2708.5 e6e7eaff "Menu Elevation"
-text 1411.8 2708.5 dd976dff "\u{e986}"
-text 1317 2734 e6e7eaff "App State · value"
-rect 1429.6 2738 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2738 b4b4b4ff "×"
-text 1149 2768.5 e6e7eaff "Border Color"
-text 1228.2 2768.5 dd976dff "\u{e986}"
-text 1149 2794 e6e7eaff "App State · value"
-rect 1261.6 2798 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2798 b4b4b4ff "×"
-text 1317 2768.5 e6e7eaff "Border Width"
-text 1398.9 2768.5 dd976dff "\u{e986}"
-text 1317 2794 e6e7eaff "App State · value"
-rect 1429.6 2798 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2798 b4b4b4ff "×"
-text 1149 2828.5 e6e7eaff "Border Radius"
-text 1236 2828.5 dd976dff "\u{e986}"
-text 1149 2854 e6e7eaff "App State · value"
-rect 1261.6 2858 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2858 b4b4b4ff "×"
-text 1317 2828.5 e6e7eaff "Focus Border Color"
-text 1435.2 2828.5 dd976dff "\u{e986}"
-text 1317 2854 e6e7eaff "App State · value"
-rect 1429.6 2858 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2858 b4b4b4ff "×"
-text 1149 2888.5 e6e7eaff "Hides Underline"
-text 1254.3 2888.5 dd976dff "\u{e986}"
-rect 1443 2886 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2896 7 ffffffff
-text 1149 2923.5 e6e7eaff "Fix Position"
-rect 1443 2921 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2931 7 ffffffff
-text 1149 2958.5 e6e7eaff "Menu Offset"
-rect 1229.5 2954 13 24 fill 00000000 stroke 0 00000000
-text 1229.5 2959.5 b4b4b4ff "\u{e148}"
-text 1149 2988.5 e6e7eaff "Horizontal"
-text 1215 2988.5 dd976dff "\u{e986}"
-rect 1149 3014 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 3021 e6e7eaff ""
-text 1317 2988.5 e6e7eaff "Vertical"
-text 1368 2988.5 dd976dff "\u{e986}"
-rect 1317 3014 160 30 fill 16191dff stroke 1 333c43ff
-text 1321 3021 e6e7eaff ""
-line 1149 3055 1477 3055 1 2a2c31ff
-text 1149 3072 e6e7eaff "Icon Properties"
-text 1461.5 3072.5 969aa1ff "\u{e06d}"
-text 1149 3102.5 e6e7eaff "Icon"
-text 1179.3 3102.5 dd976dff "\u{e986}"
-rect 1149 3128 132 30 fill 00000000 stroke 1 252a30ff
-text 1159 3135 e6e7eaff "\u{f82b}"
-text 1184 3135 e6e7eaff "Keyboard Arrow Down Rounded"
-text 1149 3168.5 e6e7eaff "Icon Size"
-text 1206.8 3168.5 dd976dff "\u{e986}"
-text 1149 3194 e6e7eaff "App State · value"
-rect 1261.6 3198 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 3198 b4b4b4ff "×"
-text 1317 3168.5 e6e7eaff "Icon Color"
-text 1381.2 3168.5 dd976dff "\u{e986}"
-text 1317 3194 e6e7eaff "App State · value"
-rect 1429.6 3198 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 3198 b4b4b4ff "×"
-line 1149 3229 1477 3229 1 2a2c31ff
+text 1308.8 2658 8a8b8c99 "B"
+text 1313 2658 e6e7eaff ""
+line 1149 2709 1477 2709 1 2a2c31ff
+text 1149 2726 e6e7eaff "DropDown Style"
+text 1461.5 2726.5 969aa1ff "\u{e06d}"
+text 1149 2756.5 e6e7eaff "Fill Color"
+text 1204.2 2756.5 dd976dff "\u{e986}"
+rect 1149 2782 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2791 a0a6adff "\u{e1dd}"
+text 1182 2790 df8959ff "value"
+text 1317 2756.5 e6e7eaff "Menu Elevation"
+text 1411.8 2756.5 dd976dff "\u{e986}"
+rect 1317 2782 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2791 a0a6adff "\u{e132}"
+text 1350 2790 df8959ff "value"
+text 1149 2824.5 e6e7eaff "Border Color"
+text 1228.2 2824.5 dd976dff "\u{e986}"
+rect 1149 2850 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2859 a0a6adff "\u{e1dd}"
+text 1182 2858 df8959ff "value"
+text 1317 2824.5 e6e7eaff "Border Width"
+text 1398.9 2824.5 dd976dff "\u{e986}"
+rect 1317 2850 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2859 a0a6adff "\u{e132}"
+text 1350 2858 df8959ff "value"
+text 1149 2892.5 e6e7eaff "Border Radius"
+text 1236 2892.5 dd976dff "\u{e986}"
+rect 1149 2918 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2927 a0a6adff "\u{e132}"
+text 1182 2926 df8959ff "value"
+text 1317 2892.5 e6e7eaff "Focus Border Color"
+text 1435.2 2892.5 dd976dff "\u{e986}"
+rect 1317 2918 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2927 a0a6adff "\u{e1dd}"
+text 1350 2926 df8959ff "value"
+text 1149 2960.5 e6e7eaff "Hides Underline"
+text 1254.3 2960.5 dd976dff "\u{e986}"
+rect 1443 2958 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2968 7 ffffffff
+text 1149 2995.5 e6e7eaff "Fix Position"
+rect 1443 2993 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 3003 7 ffffffff
+text 1149 3030.5 e6e7eaff "Menu Offset"
+rect 1229.5 3026 13 24 fill 00000000 stroke 0 00000000
+text 1229.5 3031.5 b4b4b4ff "\u{e148}"
+text 1149 3060.5 e6e7eaff "Horizontal"
+text 1215 3060.5 dd976dff "\u{e986}"
+rect 1149 3086 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 3093 e6e7eaff ""
+text 1317 3060.5 e6e7eaff "Vertical"
+text 1368 3060.5 dd976dff "\u{e986}"
+rect 1317 3086 160 30 fill 16191dff stroke 1 333c43ff
+text 1321 3093 e6e7eaff ""
+line 1149 3127 1477 3127 1 2a2c31ff
+text 1149 3144 e6e7eaff "Icon Properties"
+text 1461.5 3144.5 969aa1ff "\u{e06d}"
+text 1149 3174.5 e6e7eaff "Icon"
+text 1179.3 3174.5 dd976dff "\u{e986}"
+rect 1149 3200 132 30 fill 00000000 stroke 1 252a30ff
+text 1159 3207 e6e7eaff "\u{f82b}"
+text 1184 3207 e6e7eaff "Keyboard Arrow Down Rounded"
+text 1149 3240.5 e6e7eaff "Icon Size"
+text 1206.8 3240.5 dd976dff "\u{e986}"
+rect 1149 3266 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 3275 a0a6adff "\u{e132}"
+text 1182 3274 df8959ff "value"
+text 1317 3240.5 e6e7eaff "Icon Color"
+text 1381.2 3240.5 dd976dff "\u{e986}"
+rect 1317 3266 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 3275 a0a6adff "\u{e1dd}"
+text 1350 3274 df8959ff "value"
+line 1149 3309 1477 3309 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

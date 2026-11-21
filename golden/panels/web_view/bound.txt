@@ -161,33 +161,33 @@ shape inf inf -inf -inf
 text 1330 1077 e6e7eaff "500.0"
 text 1149 1111.5 e6e7eaff "Webview URL"
 text 1235.5 1111.5 dd976dff "\u{e986}"
-text 1149 1137 e6e7eaff "App State · value"
-rect 1261.6 1141 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1141 b4b4b4ff "×"
-text 1149 1176.5 e6e7eaff "Load content from HTML"
-rect 1443 1174 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1184 7 ffffffff
-text 1149 1211.5 e6e7eaff "HTML"
-text 1188.5 1211.5 dd976dff "\u{e986}"
-text 1149 1237 e6e7eaff "App State · value"
-rect 1261.6 1241 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1241 b4b4b4ff "×"
-text 1149 1271.5 e6e7eaff "Bypass Domain Restrictions"
-text 1317 1271.5 dd976dff "\u{e986}"
-text 1149 1297 e6e7eaff "App State · value"
-rect 1261.6 1301 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1301 b4b4b4ff "×"
-text 1149 1331.5 e6e7eaff "Force Allow Vertical Scrolling"
-text 1325.1 1331.5 dd976dff "\u{e986}"
-text 1149 1357 e6e7eaff "App State · value"
-rect 1261.6 1361 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1361 b4b4b4ff "×"
-text 1149 1391.5 e6e7eaff "Force Allow Horizontal Scrolling"
-text 1341.1 1391.5 dd976dff "\u{e986}"
-text 1149 1417 e6e7eaff "App State · value"
-rect 1261.6 1421 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1421 b4b4b4ff "×"
-line 1149 1452 1477 1452 1 2a2c31ff
+rect 1149 1137 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1146 a0a6adff "\u{e198}"
+text 1182 1145 df8959ff "value"
+text 1149 1184.5 e6e7eaff "Load content from HTML"
+rect 1443 1182 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1192 7 ffffffff
+text 1149 1219.5 e6e7eaff "HTML"
+text 1188.5 1219.5 dd976dff "\u{e986}"
+rect 1149 1245 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1254 a0a6adff "\u{e198}"
+text 1182 1253 df8959ff "value"
+text 1149 1287.5 e6e7eaff "Bypass Domain Restrictions"
+text 1317 1287.5 dd976dff "\u{e986}"
+rect 1149 1313 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1322 a0a6adff "\u{e18b}"
+text 1182 1321 df8959ff "value"
+text 1149 1355.5 e6e7eaff "Force Allow Vertical Scrolling"
+text 1325.1 1355.5 dd976dff "\u{e986}"
+rect 1149 1381 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1390 a0a6adff "\u{e18b}"
+text 1182 1389 df8959ff "value"
+text 1149 1423.5 e6e7eaff "Force Allow Horizontal Scrolling"
+text 1341.1 1423.5 dd976dff "\u{e986}"
+rect 1149 1449 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1458 a0a6adff "\u{e18b}"
+text 1182 1457 df8959ff "value"
+line 1149 1492 1477 1492 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

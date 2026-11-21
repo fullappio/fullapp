@@ -145,13 +145,13 @@ rect 1149 1039 328 116 fill 16191dff stroke 1 333c43ff
 text 1153 1041 e6e7eaff "# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**"
 text 1149 1165.5 e6e7eaff "Selectable"
 text 1222.3 1165.5 dd976dff "\u{e986}"
-text 1249.3 1165 e6e7eaff "App State · value"
-rect 1361.8 1165 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1369.8 1165 b4b4b4ff "×"
-line 1149 1196 1477 1196 1 2a2c31ff
-text 1149 1215 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1215.5 969aa1ff "\u{e06f}"
-line 1149 1246 1477 1246 1 2a2c31ff
+rect 1149 1191 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1200 a0a6adff "\u{e18b}"
+text 1182 1199 df8959ff "value"
+line 1149 1234 1477 1234 1 2a2c31ff
+text 1149 1253 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1253.5 969aa1ff "\u{e06f}"
+line 1149 1284 1477 1284 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

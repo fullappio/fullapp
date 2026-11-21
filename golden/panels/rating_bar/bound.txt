@@ -148,72 +148,72 @@ text 1149 1095 e6e7eaff "Rating Bar Properties"
 text 1461.5 1095.5 969aa1ff "\u{e06d}"
 text 1149 1125.5 e6e7eaff "Initial Rating"
 text 1225.1 1125.5 dd976dff "\u{e986}"
-text 1149 1151 e6e7eaff "App State · value"
-rect 1261.6 1155 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1155 b4b4b4ff "×"
-text 1149 1190.5 e6e7eaff "Interactive"
-rect 1443 1188 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1198 7 ffffffff
-text 1149 1225.5 e6e7eaff "Icon Count"
-text 1217 1225.5 dd976dff "\u{e986}"
-text 1149 1251 e6e7eaff "App State · value"
-rect 1261.6 1255 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1255 b4b4b4ff "×"
-text 1317 1225.5 e6e7eaff "Icon Size"
-text 1374.8 1225.5 dd976dff "\u{e986}"
-text 1317 1251 e6e7eaff "App State · value"
-rect 1429.6 1255 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1255 b4b4b4ff "×"
-text 1149 1281 e6e7eaff "Icon Selector"
-rect 1149 1302 132 30 fill 00000000 stroke 1 252a30ff
-text 1159 1309 e6e7eaff "\u{f01d4}"
-text 1184 1309 e6e7eaff "Star Rounded"
-text 1149 1342.5 e6e7eaff "Rated Color"
-text 1223.2 1342.5 dd976dff "\u{e986}"
-text 1149 1368 e6e7eaff "App State · value"
-rect 1261.6 1372 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1372 b4b4b4ff "×"
-text 1317 1342.5 e6e7eaff "Unrated Color"
-text 1404.2 1342.5 dd976dff "\u{e986}"
-text 1317 1368 e6e7eaff "App State · value"
-rect 1429.6 1372 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1372 b4b4b4ff "×"
-text 1149 1400 e6e7eaff "Icon\nPadding"
-rect 1204.6 1398 78 34 fill 1e2024ff stroke 0 00000000
-rect 1206.6 1403 36 24 fill 141518ff stroke 0 00000000
-text 1218.1 1408.5 e6e7eaff "\u{e257}"
-text 1256.1 1408.5 969aa1ff "\u{e167}"
-rect 1464 1403 13 24 fill 00000000 stroke 0 00000000
-text 1464 1408.5 b4b4b4ff "\u{e148}"
-rect 1443 1403 13 24 fill 00000000 stroke 0 00000000
-text 1443 1408.5 b4b4b4ff "\u{e0f3}"
-rect 1422 1403 13 24 fill 00000000 stroke 0 00000000
-text 1422 1408.5 b4b4b4ff "\u{e09e}"
-rect 1149 1438 328 127 fill 00000000 stroke 1 252a30ff
-line 1307 1444 1319 1444 2 969aa1ff
-line 1307 1559 1319 1559 2 969aa1ff
-line 1155 1495.5 1155 1507.5 2 969aa1ff
-line 1471 1495.5 1471 1507.5 2 969aa1ff
+rect 1149 1151 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1160 a0a6adff "\u{e132}"
+text 1182 1159 df8959ff "value"
+text 1149 1198.5 e6e7eaff "Interactive"
+rect 1443 1196 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1206 7 ffffffff
+text 1149 1233.5 e6e7eaff "Icon Count"
+text 1217 1233.5 dd976dff "\u{e986}"
+rect 1149 1259 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1268 a0a6adff "\u{e0ef}"
+text 1182 1267 df8959ff "value"
+text 1317 1233.5 e6e7eaff "Icon Size"
+text 1374.8 1233.5 dd976dff "\u{e986}"
+rect 1317 1259 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1268 a0a6adff "\u{e132}"
+text 1350 1267 df8959ff "value"
+text 1149 1297 e6e7eaff "Icon Selector"
+rect 1149 1318 132 30 fill 00000000 stroke 1 252a30ff
+text 1159 1325 e6e7eaff "\u{f01d4}"
+text 1184 1325 e6e7eaff "Star Rounded"
+text 1149 1358.5 e6e7eaff "Rated Color"
+text 1223.2 1358.5 dd976dff "\u{e986}"
+rect 1149 1384 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1393 a0a6adff "\u{e1dd}"
+text 1182 1392 df8959ff "value"
+text 1317 1358.5 e6e7eaff "Unrated Color"
+text 1404.2 1358.5 dd976dff "\u{e986}"
+rect 1317 1384 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1393 a0a6adff "\u{e1dd}"
+text 1350 1392 df8959ff "value"
+text 1149 1424 e6e7eaff "Icon\nPadding"
+rect 1204.6 1422 78 34 fill 1e2024ff stroke 0 00000000
+rect 1206.6 1427 36 24 fill 141518ff stroke 0 00000000
+text 1218.1 1432.5 e6e7eaff "\u{e257}"
+text 1256.1 1432.5 969aa1ff "\u{e167}"
+rect 1464 1427 13 24 fill 00000000 stroke 0 00000000
+text 1464 1432.5 b4b4b4ff "\u{e148}"
+rect 1443 1427 13 24 fill 00000000 stroke 0 00000000
+text 1443 1432.5 b4b4b4ff "\u{e0f3}"
+rect 1422 1427 13 24 fill 00000000 stroke 0 00000000
+text 1422 1432.5 b4b4b4ff "\u{e09e}"
+rect 1149 1462 328 127 fill 00000000 stroke 1 252a30ff
+line 1307 1468 1319 1468 2 969aa1ff
+line 1307 1583 1319 1583 2 969aa1ff
+line 1155 1519.5 1155 1531.5 2 969aa1ff
+line 1471 1519.5 1471 1531.5 2 969aa1ff
 shape inf inf -inf -inf
-text 1308.8 1458 8a8b8c99 "T"
-text 1313 1458 e6e7eaff ""
+text 1308.8 1482 8a8b8c99 "T"
+text 1313 1482 e6e7eaff ""
 shape inf inf -inf -inf
-text 1181.3 1491.5 8a8b8c99 "L"
-text 1185 1491.5 e6e7eaff ""
+text 1181.3 1515.5 8a8b8c99 "L"
+text 1185 1515.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1436.8 1491.5 8a8b8c99 "R"
-text 1441 1491.5 e6e7eaff ""
+text 1436.8 1515.5 8a8b8c99 "R"
+text 1441 1515.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1308.8 1525 8a8b8c99 "B"
-text 1313 1525 e6e7eaff ""
-text 1149 1571 e6e7eaff "Axis"
-rect 1149 1592 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1600 e6e7eaff "Horizontal"
-text 1454 1601 969aa1ff "\u{e06d}"
-line 1149 1635 1477 1635 1 2a2c31ff
-text 1149 1654 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1654.5 969aa1ff "\u{e06f}"
-line 1149 1685 1477 1685 1 2a2c31ff
+text 1308.8 1549 8a8b8c99 "B"
+text 1313 1549 e6e7eaff ""
+text 1149 1595 e6e7eaff "Axis"
+rect 1149 1616 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1624 e6e7eaff "Horizontal"
+text 1454 1625 969aa1ff "\u{e06d}"
+line 1149 1659 1477 1659 1 2a2c31ff
+text 1149 1678 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1678.5 969aa1ff "\u{e06f}"
+line 1149 1709 1477 1709 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

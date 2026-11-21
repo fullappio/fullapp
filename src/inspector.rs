@@ -418,8 +418,39 @@ pub fn component_parameter_title(variable: &Variable) -> String {
     format!("{}  [{}]", variable.name, ty)
 }
 
-/// A component instance's parameter: its input, else the value an import left (`imported`, the one exported), else the
-/// parameter's default.
+/// A parameter's title as FlutterFlow's instance panel writes it (04-…-rightpanel.png): « mediaID  [String] », a red *
+/// when it is required, then the orange ⚙ whose menu sets it from a variable (`choices` of its type).
+pub fn parameter_title(ui: &mut Ui, salt: &str, variable: &Variable, input: &mut Input, choices: &[Choice]) {
+    let ty = if variable.ty == VarType::ImagePath { "Image Path".to_string() } else if variable.ty == VarType::Json { "Json".to_string() } else { variable.ty.label().to_string() };
+    let ty = if variable.is_list { format!("List < {ty} >") } else { ty };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let mut job = egui::text::LayoutJob::default();
+        let font = egui::FontId::proportional(12.5);
+        job.append(&variable.name, 0.0, egui::TextFormat { font_id: font.clone(), color: MUTED, ..Default::default() });
+        job.append(&format!("  [{ty}]"), 0.0, egui::TextFormat { font_id: font.clone(), color: MUTED, ..Default::default() });
+        if variable.required { job.append(" *", 0.0, egui::TextFormat { font_id: font, color: crate::app::RED, ..Default::default() }); }
+        ui.label(job);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(22.0, 20.0), egui::Sense::hover());
+        let response = ui.interact(rect, ui.id().with(("parameter_variable", salt)), egui::Sense::click());
+        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}", egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(221, 151, 109));
+        let response = response.on_hover_text("Set from variable");
+        egui::Popup::menu(&response).show(|ui| {
+            let matching: Vec<_> = choices.iter().filter(|choice| choice.is_list == variable.is_list && choice.available &&
+                (choice.ty == variable.ty || matches!((choice.ty, variable.ty), (VarType::Integer, VarType::Double)))).collect();
+            if matching.is_empty() { ui.label("No compatible variables in this scope."); }
+            for choice in matching {
+                if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() {
+                    input.variable = Some(Box::new(choice.binding.clone())); ui.close();
+                }
+            }
+        });
+    });
+}
+
+/// A component instance's parameter: its title (`parameter_title`), then its value: a variable as FlutterFlow's chip
+/// (its type's icon, « getUserMedia item → id », × while hovered), a Boolean as a switch, anything else typed. The value
+/// is its input, else the one an import left (`imported`, the one exported), else the parameter's default.
 pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut BTreeMap<String, Input>, choices: &[Choice], imported: Option<&str>) {
     let mut input = arguments.get(&variable.name).cloned()
         .unwrap_or_else(|| Input::literal(variable.ty, imported.unwrap_or(&variable.default)));
@@ -428,7 +459,21 @@ pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut 
     // 0x24b8010: presence and string length are separate checks. An empty
     // literal remains a supplied value; clearing it removes its presence.
     let hint = if !literal_string { "" } else if arguments.contains_key(&variable.name) { "[Empty String]" } else { "Unset" };
-    input_ui_list_named(ui, &variable.name, &component_parameter_title(variable), &mut input, choices, variable.is_list, hint);
+    ui.push_id(("component_parameter", variable.name.as_str()), |ui| {
+        // The title close over its value (04-…: rows 58 apart).
+        ui.spacing_mut().item_spacing.y = 3.0;
+        parameter_title(ui, &variable.name, variable, &mut input, choices);
+        if let Some(binding) = input.variable.clone() {
+            let chip = crate::bindings::chip(ui, "value", crate::bindings::type_glyph(variable.ty, variable.is_list), &crate::bindings::describe(&binding), false);
+            if chip.removed { input.variable = None; }
+        } else if input.ty == VarType::Boolean && !variable.is_list {
+            let mut value = input.value == "true";
+            if toggle_response(ui, &mut value) { input.value = value.to_string(); }
+        } else {
+            let response = ui.add(egui::TextEdit::singleline(&mut input.value).hint_text(hint).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center));
+            ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("inspector_input_rect",variable.name.as_str())),response.rect));
+        }
+    });
     if input != before { arguments.insert(variable.name.clone(), input); }
     if literal_string && arguments.contains_key(&variable.name) {
         let clear = ui.push_id(("component_parameter_clear", &variable.name), |ui| ui.small_button("Clear value")).inner;
@@ -1033,56 +1078,75 @@ pub fn dynamic_panel(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn dynamic_settings(app: &mut FlowApp, ui: &mut Ui) {
-    heading(ui, "Generate Dynamic Children", "Repeat the first child for each item in a list variable.");
     let choices = scoped_choices(app);
     let Some(node) = app.selected_node_mut() else { return };
     if !dynamic_configurable(node) { return; }
     if node.inspector.dynamic.is_none() {
+        heading(ui, "Generate Dynamic Children", "Repeat the first child for each item in a list variable.");
         if ui.add_sized([ui.available_width(), 34.0], egui::Button::new("+ Generate Dynamic Children").fill(ACCENT)).clicked() {
             node.inspector.dynamic = Some(DynamicChildren::default());
         }
+        if node.children.is_empty() { ui.colored_label(YELLOW, "Add a child widget to use as the template."); }
+        ui.hyperlink_to("Generate Dynamic Children documentation", "https://docs.flutterflow.io/resources/ui/widgets/composing-widgets/generate-dynamic-children/");
         return;
     }
+    // FlutterFlow's tab once set (03b-…-generate-dynamic-children.png): the orange title, Variable Name, Max Items, the
+    // list as its chip (its description, a pencil), an orange Remove.
+    ui.label(RichText::new("Generating Children from Variable").font(egui::FontId::new(13.5, crate::render::bold_family())).color(crate::bindings::CHIP_ORANGE));
+    ui.add_space(8.0);
     let max_id = egui::Id::new(("dynamic_max_items", node.id));
     let name_id = egui::Id::new(("dynamic_variable_name", node.id));
+    let template_missing = node.children.is_empty();
     let dynamic = node.inspector.dynamic.as_mut().unwrap();
-    field(ui, "Variable Name", |ui| {
-        if ui.add(egui::TextEdit::singleline(&mut dynamic.variable).id(name_id).desired_width(f32::INFINITY)).changed() {
-            // Original generator build 0x1f93640: allow [a-zA-Z0-9_].
-            dynamic.variable.retain(|c| c.is_ascii_alphanumeric() || c == '_');
-        }
-    });
+    let label = |ui: &mut Ui, text: &str| { ui.label(RichText::new(text).color(MUTED).size(12.5)); };
+    label(ui, "Variable Name");
+    if ui.add(egui::TextEdit::singleline(&mut dynamic.variable).id(name_id).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)).changed() {
+        // Original generator build 0x1f93640: allow [a-zA-Z0-9_].
+        dynamic.variable.retain(|c| c.is_ascii_alphanumeric() || c == '_');
+    }
     if let Some(error) = dynamic_name_error(&dynamic.variable) { ui.colored_label(YELLOW, error); }
-    field(ui, "Value · Set from Variable", |ui| {
-        let label = dynamic.value.as_ref().map(|v| format!("{} · {}", v.source.label(), v.name)).unwrap_or_else(|| "Select a List variable…".into());
-        egui::ComboBox::from_id_salt("dynamic_list_source").width(ui.available_width() - 8.0).selected_text(label).show_ui(ui, |ui| {
-            for choice in choices.iter().filter(|c| c.is_list && c.available) {
-                ui.selectable_value(&mut dynamic.value, Some(choice.binding.clone()), format!("{} · {}", choice.binding.source.label(), choice.label));
-            }
-        });
-    });
+    ui.add_space(6.0);
+    label(ui, "Max Items");
+    // Keep incomplete signed input (e.g. "-") while editing; normalize
+    // only after focus leaves. The buffer belongs to this selected node.
+    let (stored, mut value) = ui.ctx().data_mut(|data| data.get_temp::<(i64, String)>(max_id))
+        .unwrap_or_else(|| (dynamic.max_items, dynamic.max_items_text()));
+    if stored != dynamic.max_items { value = dynamic.max_items_text(); }
+    let response = ui.add(egui::TextEdit::singleline(&mut value).id(max_id).hint_text("Leave empty for no limit...")
+        .desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center));
+    if response.changed() { dynamic.set_max_items_text(&value); }
+    if response.lost_focus() { value = dynamic.max_items_text(); }
+    ui.ctx().data_mut(|data| data.insert_temp(max_id, (dynamic.max_items, value)));
+    ui.add_space(6.0);
+    label(ui, "Value");
+    let lists: Vec<&Choice> = choices.iter().filter(|c| c.is_list && c.available).collect();
+    let pick = |ui: &mut Ui, value: &mut Option<Binding>| {
+        if lists.is_empty() { ui.label(RichText::new("Create a List field in App State, Local State or Page Parameters, or add a list backend query.").color(MUTED)); }
+        for choice in &lists {
+            if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() { *value = Some(choice.binding.clone()); ui.close(); }
+        }
+    };
+    match dynamic.value.clone() {
+        Some(binding) => {
+            let chip = crate::bindings::chip(ui, "dynamic_value", crate::bindings::type_glyph(VarType::Json, true), &crate::bindings::describe(&binding), true);
+            let response = ui.interact(chip.rect, ui.id().with("dynamic_value_menu"), egui::Sense::click());
+            egui::Popup::menu(&response).show(|ui| pick(ui, &mut dynamic.value));
+        }
+        None => {
+            let response = ui.add_sized([ui.available_width(), 32.0], egui::Button::new(RichText::new("Set from Variable").color(crate::bindings::CHIP_ORANGE)));
+            egui::Popup::menu(&response).show(|ui| pick(ui, &mut dynamic.value));
+        }
+    }
     if let Some(binding) = dynamic.value.as_mut() {
         if binding.source == Source::BackendQuery {
             input_ui(ui, "JSON Path", binding.args.entry("path".into()).or_insert_with(|| Input::literal(VarType::String, "$")), &[]);
         }
     }
-    field(ui, "Max Items", |ui| {
-        // Keep incomplete signed input (e.g. "-") while editing; normalize
-        // only after focus leaves. The buffer belongs to this selected node.
-        let (stored, mut value) = ui.ctx().data_mut(|data| data.get_temp::<(i64, String)>(max_id))
-            .unwrap_or_else(|| (dynamic.max_items, dynamic.max_items_text()));
-        if stored != dynamic.max_items { value = dynamic.max_items_text(); }
-        let response = ui.add(egui::TextEdit::singleline(&mut value)
-            .id(max_id).hint_text("Leave empty for no limit...").desired_width(f32::INFINITY));
-        if response.changed() { dynamic.set_max_items_text(&value); }
-        if response.lost_focus() { value = dynamic.max_items_text(); }
-        ui.ctx().data_mut(|data| data.insert_temp(max_id, (dynamic.max_items, value)));
-    });
-    if !choices.iter().any(|c| c.is_list && c.available) { ui.label(RichText::new("Create a List field in App State, Local State or Page Parameters, or add a list backend query.").color(MUTED)); }
-    if node.children.is_empty() { ui.colored_label(YELLOW, "Add a child widget to use as the template."); }
-    else { ui.label(RichText::new(format!("Template: {}. Edit this child to update every generated item.", node.children[0].display_name())).color(MUTED)); }
-    ui.hyperlink_to("Generate Dynamic Children documentation", "https://docs.flutterflow.io/resources/ui/widgets/composing-widgets/generate-dynamic-children/");
-    if ui.button("Remove Dynamic Children").clicked() { node.inspector.dynamic = None; }
+    if template_missing { ui.colored_label(YELLOW, "Add a child widget to use as the template."); }
+    ui.add_space(22.0);
+    let remove = ui.add(egui::Button::new(RichText::new("Remove").color(RED).size(13.0)).fill(egui::Color32::TRANSPARENT)
+        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(58, 44, 40))).corner_radius(6.0).min_size(egui::vec2(88.0, 32.0)));
+    if remove.clicked() { node.inspector.dynamic = None; }
 }
 
 pub fn valid_identifier(name: &str) -> bool {
@@ -2171,7 +2235,7 @@ mod tests {
         assert!(app.selected_node().unwrap().inspector.dynamic.is_some());
         assert_eq!(app.root().unwrap().find(configured).unwrap().inspector.dynamic,
             original.pages[0].root.children[1].inspector.dynamic);
-        click(&ctx,&mut app,"Remove Dynamic Children");
+        click(&ctx,&mut app,"Remove");
         assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         app.selected=Some(configured);
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().variable,"category");

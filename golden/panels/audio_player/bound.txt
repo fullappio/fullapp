@@ -148,127 +148,127 @@ text 1149 1097 e6e7eaff "Audio Options"
 text 1461.5 1097.5 969aa1ff "\u{e06d}"
 text 1149 1127.5 e6e7eaff "Title"
 text 1178.8 1127.5 dd976dff "\u{e986}"
-text 1149 1153 e6e7eaff "App State · value"
-rect 1261.6 1157 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1157 b4b4b4ff "×"
-text 1149 1187.5 e6e7eaff "Audio Type"
-rect 1149 1213 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1221 e6e7eaff "Network"
-text 1454 1222 969aa1ff "\u{e06d}"
-text 1149 1255.5 e6e7eaff "Path"
-text 1179.9 1255.5 dd976dff "\u{e986}"
-text 1149 1281 e6e7eaff "App State · value"
-rect 1261.6 1285 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1285 b4b4b4ff "×"
-text 1149 1315.5 e6e7eaff "Pause on Forward Navigation"
-text 1326.8 1315.5 dd976dff "\u{e986}"
-text 1149 1341 e6e7eaff "App State · value"
-rect 1261.6 1345 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1345 b4b4b4ff "×"
-text 1149 1375.5 e6e7eaff "Play in Background"
-rect 1149 1401 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1409 e6e7eaff "Disabled, restore on foreground"
-text 1454 1410 969aa1ff "\u{e06d}"
-line 1149 1444 1477 1444 1 2a2c31ff
-text 1149 1461 e6e7eaff "Audio Player Properties"
-text 1461.5 1461.5 969aa1ff "\u{e06d}"
-text 1149 1491.5 e6e7eaff "Fill Color"
-text 1204.2 1491.5 dd976dff "\u{e986}"
-text 1149 1517 e6e7eaff "App State · value"
-rect 1261.6 1521 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1521 b4b4b4ff "×"
-text 1317 1491.5 e6e7eaff "Playback Button Color"
-text 1452.2 1491.5 dd976dff "\u{e986}"
-text 1317 1517 e6e7eaff "App State · value"
-rect 1429.6 1521 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1521 b4b4b4ff "×"
-text 1149 1551.5 e6e7eaff "Active Track Color"
-text 1262.2 1551.5 dd976dff "\u{e986}"
-text 1149 1577 e6e7eaff "App State · value"
-rect 1261.6 1581 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1581 b4b4b4ff "×"
-text 1317 1551.5 e6e7eaff "Inactive Track Color"
-text 1440.2 1551.5 dd976dff "\u{e986}"
-text 1317 1577 e6e7eaff "App State · value"
-rect 1429.6 1581 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1581 b4b4b4ff "×"
-text 1149 1611.5 e6e7eaff "Elevation"
-text 1206.8 1611.5 dd976dff "\u{e986}"
-text 1149 1637 e6e7eaff "App State · value"
-rect 1261.6 1641 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1641 b4b4b4ff "×"
-line 1149 1672 1477 1672 1 2a2c31ff
-text 1149 1689 e6e7eaff "Title Text Style"
-text 1461.5 1689.5 969aa1ff "\u{e06d}"
-text 1149 1715 e6e7eaff "Theme Text Style"
-rect 1149 1736 328 32 fill 00000000 stroke 1 252a30ff
-rect 1159 1746 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1179 1744 e6e7eaff "Title Large"
-text 1348.8 1745 969aa1ff "Semi Bold, 20.0px"
-text 1456.5 1745.5 969aa1ff "\u{e06d}"
-text 1149 1774 e6e7eaff "Font Family"
-rect 1149 1795 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1803 e6e7eaff "Primary Family"
-text 1454 1804 969aa1ff "\u{e06d}"
-text 1149 1833 e6e7eaff "Font Weight"
-rect 1149 1854 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1862 e6e7eaff "600 - Semi Bold"
-text 1454 1863 969aa1ff "\u{e06d}"
-text 1149 1896.5 e6e7eaff "Font Size"
-text 1207.8 1896.5 dd976dff "\u{e986}"
-text 1149 1922 e6e7eaff "App State · value"
-rect 1261.6 1926 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1926 b4b4b4ff "×"
-text 1317 1896.5 e6e7eaff "Text Color"
-text 1383.2 1896.5 dd976dff "\u{e986}"
-text 1317 1922 e6e7eaff "App State · value"
-rect 1429.6 1926 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1926 b4b4b4ff "×"
-text 1149 1956.5 e6e7eaff "Line Height"
-text 1220 1956.5 dd976dff "\u{e986}"
-text 1149 1982 e6e7eaff "App State · value"
-rect 1261.6 1986 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1986 b4b4b4ff "×"
-text 1317 1956.5 e6e7eaff "Letter Spacing"
-text 1407.1 1956.5 dd976dff "\u{e986}"
-text 1317 1982 e6e7eaff "App State · value"
-rect 1429.6 1986 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1986 b4b4b4ff "×"
-text 1149 2012 e6e7eaff "Text Align"
-rect 1149 2033 132 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 2036 31.5 26 fill 111215ff stroke 1 22272dff
-text 1160.8 2042 e6e7eaff "\u{e185}"
-text 1192.3 2042 969aa1ff "\u{e182}"
-text 1223.8 2042 969aa1ff "\u{e183}"
-text 1255.3 2042 969aa1ff "\u{e184}"
-text 1149 2079 e6e7eaff "Shadows"
-rect 1149 2101 119.6 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 2109.5 e6e7eaff "\u{e13d}"
-text 1179 2108 e6e7eaff "Add Shadow"
-text 1149 2145 e6e7eaff "Text Overflow Replacement"
-rect 1149 2166 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 2174 e6e7eaff "Unspecified"
-text 1454 2175 969aa1ff "\u{e06d}"
-line 1149 2209 1477 2209 1 2a2c31ff
-text 1149 2226 e6e7eaff "Playback Duration Text Style"
-text 1461.5 2226.5 969aa1ff "\u{e06d}"
-text 1149 2256.5 e6e7eaff "Theme Text Style"
-rect 1149 2282 328 32 fill 00000000 stroke 1 252a30ff
-rect 1159 2292 12 12 fill 57636cff stroke 1 5a5a5aff
-text 1179 2290 e6e7eaff "Label Medium"
-text 1365.8 2291 969aa1ff "Normal, 14.0px"
-text 1456.5 2291.5 969aa1ff "\u{e06d}"
-text 1149 2324.5 e6e7eaff "Font Size"
-text 1207.8 2324.5 dd976dff "\u{e986}"
-text 1149 2350 e6e7eaff "App State · value"
-rect 1261.6 2354 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 2354 b4b4b4ff "×"
-text 1317 2324.5 e6e7eaff "Text Color"
-text 1383.2 2324.5 dd976dff "\u{e986}"
-text 1317 2350 e6e7eaff "App State · value"
-rect 1429.6 2354 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 2354 b4b4b4ff "×"
-line 1149 2385 1477 2385 1 2a2c31ff
+rect 1149 1153 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1162 a0a6adff "\u{e198}"
+text 1182 1161 df8959ff "value"
+text 1149 1195.5 e6e7eaff "Audio Type"
+rect 1149 1221 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1229 e6e7eaff "Network"
+text 1454 1230 969aa1ff "\u{e06d}"
+text 1149 1263.5 e6e7eaff "Path"
+text 1179.9 1263.5 dd976dff "\u{e986}"
+rect 1149 1289 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1298 a0a6adff "\u{e198}"
+text 1182 1297 df8959ff "value"
+text 1149 1331.5 e6e7eaff "Pause on Forward Navigation"
+text 1326.8 1331.5 dd976dff "\u{e986}"
+rect 1149 1357 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1366 a0a6adff "\u{e18b}"
+text 1182 1365 df8959ff "value"
+text 1149 1399.5 e6e7eaff "Play in Background"
+rect 1149 1425 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1433 e6e7eaff "Disabled, restore on foreground"
+text 1454 1434 969aa1ff "\u{e06d}"
+line 1149 1468 1477 1468 1 2a2c31ff
+text 1149 1485 e6e7eaff "Audio Player Properties"
+text 1461.5 1485.5 969aa1ff "\u{e06d}"
+text 1149 1515.5 e6e7eaff "Fill Color"
+text 1204.2 1515.5 dd976dff "\u{e986}"
+rect 1149 1541 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1550 a0a6adff "\u{e1dd}"
+text 1182 1549 df8959ff "value"
+text 1317 1515.5 e6e7eaff "Playback Button Color"
+text 1452.2 1515.5 dd976dff "\u{e986}"
+rect 1317 1541 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1550 a0a6adff "\u{e1dd}"
+text 1350 1549 df8959ff "value"
+text 1149 1583.5 e6e7eaff "Active Track Color"
+text 1262.2 1583.5 dd976dff "\u{e986}"
+rect 1149 1609 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1618 a0a6adff "\u{e1dd}"
+text 1182 1617 df8959ff "value"
+text 1317 1583.5 e6e7eaff "Inactive Track Color"
+text 1440.2 1583.5 dd976dff "\u{e986}"
+rect 1317 1609 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1618 a0a6adff "\u{e1dd}"
+text 1350 1617 df8959ff "value"
+text 1149 1651.5 e6e7eaff "Elevation"
+text 1206.8 1651.5 dd976dff "\u{e986}"
+rect 1149 1677 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1686 a0a6adff "\u{e132}"
+text 1182 1685 df8959ff "value"
+line 1149 1720 1477 1720 1 2a2c31ff
+text 1149 1737 e6e7eaff "Title Text Style"
+text 1461.5 1737.5 969aa1ff "\u{e06d}"
+text 1149 1763 e6e7eaff "Theme Text Style"
+rect 1149 1784 328 32 fill 00000000 stroke 1 252a30ff
+rect 1159 1794 12 12 fill 14181bff stroke 1 5a5a5aff
+text 1179 1792 e6e7eaff "Title Large"
+text 1348.8 1793 969aa1ff "Semi Bold, 20.0px"
+text 1456.5 1793.5 969aa1ff "\u{e06d}"
+text 1149 1822 e6e7eaff "Font Family"
+rect 1149 1843 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1851 e6e7eaff "Primary Family"
+text 1454 1852 969aa1ff "\u{e06d}"
+text 1149 1881 e6e7eaff "Font Weight"
+rect 1149 1902 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1910 e6e7eaff "600 - Semi Bold"
+text 1454 1911 969aa1ff "\u{e06d}"
+text 1149 1944.5 e6e7eaff "Font Size"
+text 1207.8 1944.5 dd976dff "\u{e986}"
+rect 1149 1970 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1979 a0a6adff "\u{e132}"
+text 1182 1978 df8959ff "value"
+text 1317 1944.5 e6e7eaff "Text Color"
+text 1383.2 1944.5 dd976dff "\u{e986}"
+rect 1317 1970 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1979 a0a6adff "\u{e1dd}"
+text 1350 1978 df8959ff "value"
+text 1149 2012.5 e6e7eaff "Line Height"
+text 1220 2012.5 dd976dff "\u{e986}"
+rect 1149 2038 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2047 a0a6adff "\u{e132}"
+text 1182 2046 df8959ff "value"
+text 1317 2012.5 e6e7eaff "Letter Spacing"
+text 1407.1 2012.5 dd976dff "\u{e986}"
+rect 1317 2038 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2047 a0a6adff "\u{e132}"
+text 1350 2046 df8959ff "value"
+text 1149 2076 e6e7eaff "Text Align"
+rect 1149 2097 132 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 2100 31.5 26 fill 111215ff stroke 1 22272dff
+text 1160.8 2106 e6e7eaff "\u{e185}"
+text 1192.3 2106 969aa1ff "\u{e182}"
+text 1223.8 2106 969aa1ff "\u{e183}"
+text 1255.3 2106 969aa1ff "\u{e184}"
+text 1149 2143 e6e7eaff "Shadows"
+rect 1149 2165 119.6 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 2173.5 e6e7eaff "\u{e13d}"
+text 1179 2172 e6e7eaff "Add Shadow"
+text 1149 2209 e6e7eaff "Text Overflow Replacement"
+rect 1149 2230 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2238 e6e7eaff "Unspecified"
+text 1454 2239 969aa1ff "\u{e06d}"
+line 1149 2273 1477 2273 1 2a2c31ff
+text 1149 2290 e6e7eaff "Playback Duration Text Style"
+text 1461.5 2290.5 969aa1ff "\u{e06d}"
+text 1149 2320.5 e6e7eaff "Theme Text Style"
+rect 1149 2346 328 32 fill 00000000 stroke 1 252a30ff
+rect 1159 2356 12 12 fill 57636cff stroke 1 5a5a5aff
+text 1179 2354 e6e7eaff "Label Medium"
+text 1365.8 2355 969aa1ff "Normal, 14.0px"
+text 1456.5 2355.5 969aa1ff "\u{e06d}"
+text 1149 2388.5 e6e7eaff "Font Size"
+text 1207.8 2388.5 dd976dff "\u{e986}"
+rect 1149 2414 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 2423 a0a6adff "\u{e132}"
+text 1182 2422 df8959ff "value"
+text 1317 2388.5 e6e7eaff "Text Color"
+text 1383.2 2388.5 dd976dff "\u{e986}"
+rect 1317 2414 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 2423 a0a6adff "\u{e1dd}"
+text 1350 2422 df8959ff "value"
+line 1149 2457 1477 2457 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

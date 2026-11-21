@@ -170,26 +170,26 @@ rect 1454 1155 14 24 fill 00000000 stroke 0 00000000
 text 1454 1158 b4b4b4ff "∞"
 text 1149 1193.5 e6e7eaff "Pen Color"
 text 1211.2 1193.5 dd976dff "\u{e986}"
-text 1149 1219 e6e7eaff "App State · value"
-rect 1261.6 1223 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1223 b4b4b4ff "×"
+rect 1149 1219 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1228 a0a6adff "\u{e1dd}"
+text 1182 1227 df8959ff "value"
 text 1317 1189 e6e7eaff "Pen Stroke Width"
 rect 1317 1210 160 30 fill 16191dff stroke 1 333c43ff
 text 1321 1217 e6e7eaff "2.0"
-text 1149 1253.5 e6e7eaff "Background Color"
-text 1259.2 1253.5 dd976dff "\u{e986}"
-text 1149 1279 e6e7eaff "App State · value"
-rect 1261.6 1283 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1283 b4b4b4ff "×"
-text 1149 1309 e6e7eaff "Export Background Color"
-rect 1149 1330 160 30 fill 00000000 stroke 1 252a30ff
-rect 1158.5 1337.5 15 15 fill ffffffff stroke 1 2a2c31ff
-text 1182 1337 e6e7eaff "White"
-text 1287.5 1338.5 969aa1ff "\u{e1b2}"
-line 1149 1371 1477 1371 1 2a2c31ff
-text 1149 1390 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1390.5 969aa1ff "\u{e06f}"
-line 1149 1421 1477 1421 1 2a2c31ff
+text 1149 1261.5 e6e7eaff "Background Color"
+text 1259.2 1261.5 dd976dff "\u{e986}"
+rect 1149 1287 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1296 a0a6adff "\u{e1dd}"
+text 1182 1295 df8959ff "value"
+text 1149 1325 e6e7eaff "Export Background Color"
+rect 1149 1346 160 30 fill 00000000 stroke 1 252a30ff
+rect 1158.5 1353.5 15 15 fill ffffffff stroke 1 2a2c31ff
+text 1182 1353 e6e7eaff "White"
+text 1287.5 1354.5 969aa1ff "\u{e1b2}"
+line 1149 1387 1477 1387 1 2a2c31ff
+text 1149 1406 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1406.5 969aa1ff "\u{e06f}"
+line 1149 1437 1477 1437 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

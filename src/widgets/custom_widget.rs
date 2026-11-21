@@ -14,7 +14,7 @@ use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::app::{MUTED, RED};
 use crate::codegen::{pascal, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Project, SizeMode, Trigger};
+use crate::model::{Kind, Node, Project, SizeMode, Trigger, VarType};
 use egui::{RichText, Ui};
 use serde_json::json;
 
@@ -46,36 +46,129 @@ static PROPS: [PropSpec; 3] = [
         set: |p, v| { *p.enforce_custom_widget_dimensions_mut() = from("enforceWidthAndHeight", v)?; Ok(()) } },
 ];
 
-/// The Custom Widget Properties section: the widget, its code, its parameters and callbacks.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+/// The Custom Widget Properties section (05-…-camerarecord-properties-rightpanel.png): Width | Height, each parameter
+/// « name [Type] * ⚙ » with its value (a variable as its chip, a Boolean as a switch, a colour as its chip, else typed),
+/// each callback under its name as « Open Action Flow Editor · N actions configured », then Enforce Width and Height.
+static PANEL: [Row; 3] = [Row::Editor(Editor::Size), Row::Editor(Editor::Custom(panel)), Row::Editor(Editor::Custom(enforce))];
 
-/// "Custom Widget": the Width | Height pair and Enforce Width and Height (the original has no Dimensions section).
-static SECTIONS: [Section; 1] = [Section::Titled("Custom Widget", "width height size", &SIZE)];
+static SECTIONS: [Section; 0] = [];
 
-static SIZE: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Custom(enforce))];
+/// The value's type for its chip's icon.
+fn var_type(arg: &crate::custom::Parameter) -> VarType {
+    match arg.ty.as_str() {
+        "double" => VarType::Double, "int" => VarType::Integer, "bool" => VarType::Boolean, "Color" => VarType::Color, "DateTime" => VarType::DateTime,
+        "ImagePath" => VarType::ImagePath, "JSON" | "dynamic" => VarType::Json, _ => VarType::String,
+    }
+}
 
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, sources) = (ctx.id, ctx.custom_code);
-    let p = &mut *ctx.props;
-    egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(p.custom_name()).show_ui(ui, |ui| {
-        for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(p.custom_name_mut(), file.name.clone(), &file.name); }
-    });
-    if let Some((idx, file)) = sources.iter().enumerate().find(|(_, f)| f.category == "Widgets" && f.name == *p.custom_name()) {
-        if ui.button("</> Open custom widget code").clicked() { ctx.open_custom = Some(idx); }
-        let var_names: Vec<_> = ctx.vars.iter().map(|(n, _)| n.clone()).collect();
-        crate::custom::arguments_ui(ui, file, p.custom_args_mut(), "", &var_names);
-        for arg in file.parameters.iter().filter(|arg| arg.ty == "Action") {
-            if let Some(trigger) = p.custom_args().get(&arg.name).and_then(|v| Trigger::from_label(v)) {
-                if ui.button(format!("⚡ Edit {} flow", arg.name)).clicked() { ctx.open_flow = Some(trigger); }
+    let Some(file) = sources.iter().find(|f| f.category == "Widgets" && f.name == *ctx.props.custom_name()) else {
+        // No definition: choose one (the original names it only by its definition).
+        let p = &mut *ctx.props;
+        egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(p.custom_name()).show_ui(ui, |ui| {
+            for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(p.custom_name_mut(), file.name.clone(), &file.name); }
+        });
+        ui.colored_label(RED, "Missing custom widget definition");
+        return;
+    };
+    let choices = ctx.choices;
+    for arg in file.parameters.iter().filter(|arg| arg.ty != "Action") {
+        ui.push_id(("custom_widget_parameter", arg.name.as_str()), |ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            let variable = crate::model::Variable { required: !arg.nullable, is_list: arg.is_list, ..crate::model::Variable::new(&arg.name, var_type(arg), "") };
+            let stored = ctx.props.custom_args().get(&arg.name).cloned();
+            let mut value = stored.clone().unwrap_or_default();
+            // The ⚙ menu sets it from a variable (stored as `bindings::bound_value`).
+            let mut input = crate::bindings::Input { ty: variable.ty, value: String::new(), variable: crate::bindings::bound(&value).map(Box::new) };
+            let before = input.variable.clone();
+            crate::inspector::parameter_title(ui, &arg.name, &variable, &mut input, choices);
+            if input.variable != before { if let Some(b) = &input.variable { value = crate::bindings::bound_value(b); } }
+            let bound = crate::bindings::bound(&value);
+            let named = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")).filter(|v| !v.starts_with("var:")).map(str::to_string);
+            if let Some(binding) = bound {
+                let chip = crate::bindings::chip(ui, "value", crate::bindings::type_glyph(variable.ty, arg.is_list), &crate::bindings::describe(&binding), false);
+                if chip.removed { value.clear(); }
+            } else if let Some(name) = named {
+                let chip = crate::bindings::chip(ui, "value", crate::bindings::type_glyph(variable.ty, arg.is_list), &name, false);
+                if chip.removed { value.clear(); }
+            } else if arg.ty == "bool" && !arg.is_list {
+                let mut on = value == "true";
+                if crate::right::toggle(ui, &mut on).changed() { value = on.to_string(); }
+            } else if arg.ty == "Color" && !arg.is_list {
+                let hex: String = value.trim_start_matches('#').chars().filter(|c| c.is_ascii_hexdigit()).collect();
+                let argb = u32::from_str_radix(&hex, 16).ok().filter(|_| hex.len() == 8).or_else(|| u32::from_str_radix(&hex, 16).ok().filter(|_| hex.len() == 6).map(|v| v | 0xFF00_0000));
+                let mut colour = argb.map(|v| crate::model::ColorRef::Custom([(v >> 16) as u8, (v >> 8) as u8, v as u8, (v >> 24) as u8])).unwrap_or(crate::model::ColorRef::None);
+                let was = colour.clone();
+                crate::right::color_chip(ui, ("custom_widget_colour", id, arg.name.as_str()), &mut colour, ctx.theme, crate::model::ColorRef::None);
+                if colour != was {
+                    let rgba = match &colour { crate::model::ColorRef::Custom(c) => Some(*c), crate::model::ColorRef::Theme(name) => Some(ctx.theme.color(name, false)), crate::model::ColorRef::None => None };
+                    value = rgba.map(|c| format!("#{:02X}{:02X}{:02X}{:02X}", c[3], c[0], c[1], c[2])).unwrap_or_default();
+                }
+            } else {
+                ui.add(egui::TextEdit::singleline(&mut value).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)
+                    .hint_text(if arg.nullable { "Optional" } else { "" }));
             }
+            // Drawing changes nothing: a value is stored once edited.
+            if stored.as_ref() != Some(&value) && !(stored.is_none() && value.is_empty()) { ctx.props.custom_args_mut().insert(arg.name.clone(), value); }
+        });
+    }
+    // The callbacks: each under its name, the flow its trigger runs (an import connects each to its own, « Callback 1 »…).
+    let callbacks: Vec<_> = file.parameters.iter().filter(|arg| arg.ty == "Action").collect();
+    let count = callbacks.len();
+    for (i, arg) in callbacks.into_iter().enumerate() {
+        ui.add_space(2.0);
+        ui.label(RichText::new(&arg.name).font(egui::FontId::new(13.5, crate::render::bold_family())).color(crate::app::TEXT));
+        ui.add_space(4.0);
+        let trigger = ctx.props.custom_args().get(&arg.name).and_then(|v| Trigger::from_label(v));
+        // Its flow's actions as FlutterFlow counts them (`configured`).
+        let actions = trigger.and_then(|t| ctx.flows.iter().find(|f| f.trigger == t)).map(|f| configured(&f.actions)).unwrap_or(0);
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 52.0), egui::Sense::click());
+        let painter = ui.painter();
+        painter.rect(rect, 8, if response.hovered() { crate::app::PANEL2 } else { egui::Color32::TRANSPARENT }, egui::Stroke::new(1.0, egui::Color32::from_rgb(46, 51, 58)), egui::StrokeKind::Inside);
+        painter.text(rect.left_top() + egui::vec2(12.0, 17.0), egui::Align2::LEFT_CENTER, "Open Action Flow Editor", egui::FontId::new(13.0, crate::render::bold_family()), crate::app::TEXT);
+        let configured = match actions { 0 => "No actions configured".to_string(), 1 => "1 action configured".to_string(), n => format!("{n} actions configured") };
+        painter.text(rect.left_top() + egui::vec2(12.0, 36.0), egui::Align2::LEFT_CENTER, configured, egui::FontId::proportional(11.5), MUTED);
+        painter.text(egui::pos2(rect.right() - 18.0, rect.center().y), egui::Align2::CENTER_CENTER, "\u{e04d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        if response.clicked() {
+            // Not connected yet: its own callback trigger, as an import connects them.
+            let trigger = trigger.unwrap_or_else(|| { let t = Trigger::callbacks(count).nth(i).unwrap_or(Trigger::OnTap); ctx.props.custom_args_mut().insert(arg.name.clone(), t.label().to_string()); t });
+            ctx.open_flow = Some(trigger);
         }
-    } else { ui.colored_label(RED, "Missing custom widget definition"); }
-    ui.label(RichText::new("Use the Actions tab to connect this widget to an action flow. Local Run renders its Dart code.").color(MUTED).size(12.0));
+        ui.add_space(6.0);
+    }
+}
+
+/// The actions a flow has as FlutterFlow counts them (« 3 actions configured »): those in the branches of a condition
+/// too, not the condition itself; the fields one Update State sets in a row are one action (FlutterFlow's single
+/// « Update Page State » with its fields, made one step per field).
+fn configured(list: &[crate::model::Action]) -> usize {
+    use crate::model::Action;
+    let state = |a: &Action| match a { Action::Do(call) if call.kind.starts_with("update_") && call.kind.ends_with("_state") => Some(call.kind.clone()), _ => None };
+    let mut n = 0;
+    let mut previous: Option<String> = None;
+    for a in list {
+        if matches!(a, Action::Conditional { .. }) {
+            previous = None;
+        } else {
+            let kind = state(a);
+            if kind.is_none() || kind != previous { n += 1; }
+            previous = kind;
+        }
+        n += a.branches().into_iter().map(|b| configured(b)).sum::<usize>();
+    }
+    n
 }
 
 fn enforce(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.checkbox(ctx.props.enforce_custom_widget_dimensions_mut(), "Enforce Width and Height")
-        .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
+    ui.add_space(2.0);
+    let row = ui.horizontal(|ui| {
+        crate::right::square_check(ui, ctx.props.enforce_custom_widget_dimensions_mut(), "Enforce Width and Height", crate::app::TEXT);
+        let (r, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e0f9}'.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+        ui.interact(r, ui.id().with("enforce_info"), egui::Sense::hover())
+    });
+    row.inner.on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
 }
 
 /// The import every page and component file has.

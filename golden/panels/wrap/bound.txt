@@ -144,40 +144,40 @@ text 1149 1013 e6e7eaff "Wrap Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Spacing"
 text 1201.1 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
+rect 1149 1069 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e132}"
+text 1182 1077 df8959ff "value"
 text 1317 1039 e6e7eaff "Run Spacing"
 rect 1317 1060 160 30 fill 16191dff stroke 1 333c43ff
 text 1321 1067 e6e7eaff "0.0"
-text 1149 1099 e6e7eaff "Direction"
-rect 1149 1120 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1128 e6e7eaff "Horizontal"
-text 1454 1129 969aa1ff "\u{e06d}"
-text 1149 1158 e6e7eaff "Alignment"
-rect 1149 1179 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1187 e6e7eaff "Start"
-text 1454 1188 969aa1ff "\u{e06d}"
-text 1149 1217 e6e7eaff "Run Alignment"
-rect 1149 1238 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1246 e6e7eaff "Start"
-text 1454 1247 969aa1ff "\u{e06d}"
-text 1149 1276 e6e7eaff "Cross Axis Alignment"
-rect 1149 1297 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1305 e6e7eaff "Start"
-text 1454 1306 969aa1ff "\u{e06d}"
-text 1149 1335 e6e7eaff "Vertical Direction"
-rect 1149 1356 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1364 e6e7eaff "Down"
-text 1454 1365 969aa1ff "\u{e06d}"
-text 1149 1394 e6e7eaff "Clip Behavior"
-rect 1149 1415 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1423 e6e7eaff "No clip"
-text 1454 1424 969aa1ff "\u{e06d}"
-line 1149 1458 1477 1458 1 2a2c31ff
-text 1149 1477 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1477.5 969aa1ff "\u{e06f}"
-line 1149 1508 1477 1508 1 2a2c31ff
+text 1149 1107 e6e7eaff "Direction"
+rect 1149 1128 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1136 e6e7eaff "Horizontal"
+text 1454 1137 969aa1ff "\u{e06d}"
+text 1149 1166 e6e7eaff "Alignment"
+rect 1149 1187 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1195 e6e7eaff "Start"
+text 1454 1196 969aa1ff "\u{e06d}"
+text 1149 1225 e6e7eaff "Run Alignment"
+rect 1149 1246 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1254 e6e7eaff "Start"
+text 1454 1255 969aa1ff "\u{e06d}"
+text 1149 1284 e6e7eaff "Cross Axis Alignment"
+rect 1149 1305 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1313 e6e7eaff "Start"
+text 1454 1314 969aa1ff "\u{e06d}"
+text 1149 1343 e6e7eaff "Vertical Direction"
+rect 1149 1364 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1372 e6e7eaff "Down"
+text 1454 1373 969aa1ff "\u{e06d}"
+text 1149 1402 e6e7eaff "Clip Behavior"
+rect 1149 1423 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1431 e6e7eaff "No clip"
+text 1454 1432 969aa1ff "\u{e06d}"
+line 1149 1466 1477 1466 1 2a2c31ff
+text 1149 1485 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1485.5 969aa1ff "\u{e06f}"
+line 1149 1516 1477 1516 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

@@ -65,11 +65,112 @@ pub struct Binding {
     pub ty: Option<VarType>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub operation: String,
+    /// How FlutterFlow describes the value, kept by an import when the binding computes it otherwise (a list filtered
+    /// and sorted, made a code expression: « Sorted appMenu → List Contains Item by Item in List → menu_index »). The
+    /// panel shows it (`describe`); the code never reads it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub shown: String,
 }
 impl Binding {
     pub fn new(source: Source, name: impl Into<String>) -> Self {
-        Self { source, name: name.into(), page: None, args: BTreeMap::new(), ty: None, operation: String::new() }
+        Self { source, name: name.into(), page: None, args: BTreeMap::new(), ty: None, operation: String::new(), shown: String::new() }
     }
+}
+
+/// The orange of a value set from a variable in FlutterFlow's panel (its chip's text, 04-…-rightpanel.png).
+pub const CHIP_ORANGE: egui::Color32 = egui::Color32::from_rgb(223, 137, 89);
+
+/// A value set from a variable as FlutterFlow's panel names it: an item of a generated list « getUserMedia item → id »,
+/// a custom function « parseJson(a) » (its arguments a, b…), « Text Combination », a comparison « type == 'home' », a
+/// variable by its name; the import's description when it kept one (`shown`).
+pub fn describe(b: &Binding) -> String {
+    if !b.shown.is_empty() { return b.shown.clone(); }
+    let value = |input: &Input| match &input.variable {
+        Some(inner) => describe(inner),
+        None if input.ty == VarType::String => format!("'{}'", input.value),
+        None => input.value.clone(),
+    };
+    let base = match b.source {
+        Source::DynamicItem => match b.name.split_once('.') {
+            Some((list, fields)) => format!("{list} item → {}", fields.replace('.', " → ")),
+            None => format!("{} item", b.name),
+        },
+        Source::CustomFunction => {
+            let letters: Vec<String> = (0..b.args.len()).map(|i| ((b'a' + (i % 26) as u8) as char).to_string()).collect();
+            format!("{}({})", b.name, letters.join(", "))
+        }
+        Source::CombineText => "Text Combination".into(),
+        Source::Conditional => "Conditional Value".into(),
+        Source::CustomExpression if b.name == "__comparison" => {
+            let side = |key: &str| b.args.get(key).map(value).unwrap_or_default();
+            let operator = b.args.get("operator").map(|o| o.value.clone()).unwrap_or_else(|| "==".into());
+            format!("{} {operator} {}", side("left"), side("right"))
+        }
+        Source::CustomExpression | Source::InlineFunction => "Code Expression".into(),
+        Source::DesignToken => b.name.split_once(':').map(|(_, n)| n.to_string()).unwrap_or_else(|| b.name.clone()),
+        _ => b.name.clone(),
+    };
+    let field = b.args.get("field").map(|f| format!(" → {}", f.value)).unwrap_or_default();
+    let operation = if b.operation.is_empty() { String::new() } else { format!(" → {}", b.operation) };
+    format!("{base}{field}{operation}")
+}
+
+/// The icon of a value's type in its chip (T a text, { } JSON, a clock a date, a toggle a Boolean, % a number, a picture
+/// an image path…), as the custom code menus show the types.
+pub fn type_glyph(ty: VarType, list: bool) -> char {
+    if list { return '\u{e36a}'; }
+    match ty {
+        VarType::Integer => '\u{e0ef}', VarType::Double => '\u{e132}', VarType::Boolean => '\u{e18b}', VarType::String => '\u{e198}',
+        VarType::ImagePath => '\u{e0f6}', VarType::VideoPath => '\u{e1a5}', VarType::AudioPath => '\u{e55a}', VarType::Color => '\u{e1dd}',
+        VarType::Json | VarType::DataType => '\u{e36a}', VarType::DateTime => '\u{e24e}', VarType::LatLng => '\u{e111}',
+        VarType::Action => crate::app::LUCIDE_ZAP,
+        _ => '\u{e36a}',
+    }
+}
+
+/// What a chip reports: its box clicked (edit the value), or its × (take the variable out).
+pub struct ChipResponse { pub clicked: bool, pub removed: bool, pub rect: egui::Rect }
+
+/// A value set from a variable as FlutterFlow's panel shows it: a box the field's width, 32 high, its type's icon, its
+/// description in orange; a pencil at its end (`pencil`), else a × while hovered to take the variable out.
+pub fn chip(ui: &mut egui::Ui, salt: impl std::hash::Hash, glyph: char, text: &str, pencil: bool) -> ChipResponse {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
+    let response = ui.interact(rect, ui.id().with(("value_chip", salt)), egui::Sense::click()).union(response);
+    let painter = ui.painter_at(rect.expand(1.0));
+    painter.rect(rect, 8, egui::Color32::TRANSPARENT, egui::Stroke::new(1.0, egui::Color32::from_rgb(46, 51, 58)), egui::StrokeKind::Inside);
+    let lucide = egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into()));
+    painter.text(egui::pos2(rect.left() + 17.0, rect.center().y), egui::Align2::CENTER_CENTER, glyph.to_string(), lucide.clone(), egui::Color32::from_rgb(160, 166, 173));
+    let end = if pencil || response.hovered() { 28.0 } else { 8.0 };
+    // A long one wraps on two smaller lines (03b-…: « Sorted appMenu → List Contains / Item by Item in List → menu_index »).
+    let wrap = rect.width() - 33.0 - end;
+    // A comparison's operator in white (07-…-switch: « type == 'home' »).
+    let job = |size: f32| {
+        let mut job = egui::text::LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
+        let format = |color| egui::TextFormat { font_id: egui::FontId::new(size, crate::render::bold_family()), color, ..Default::default() };
+        let operators = ["==", "!=", "<=", ">=", "<", ">", "AND", "OR"];
+        for (i, word) in text.split(' ').enumerate() {
+            let sep = if i == 0 { "" } else { " " };
+            let color = if operators.contains(&word) { egui::Color32::from_rgb(0xE6, 0xE7, 0xEA) } else { CHIP_ORANGE };
+            job.append(&format!("{sep}{word}"), 0.0, format(color));
+        }
+        job
+    };
+    let mut galley = painter.layout_job(job(13.0));
+    if galley.rows.len() > 1 { galley = painter.layout_job(job(11.5)); }
+    let top = rect.center().y - galley.size().y / 2.0;
+    painter.with_clip_rect(egui::Rect::from_min_max(rect.min, egui::pos2(rect.right() - end, rect.bottom()))).galley(egui::pos2(rect.left() + 33.0, top), galley, CHIP_ORANGE);
+    let mut out = ChipResponse { rect, clicked: false, removed: false };
+    let action = egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(22.0, 22.0));
+    if pencil {
+        painter.text(action.center(), egui::Align2::CENTER_CENTER, crate::app::LUCIDE_PENCIL.to_string(), lucide, egui::Color32::from_rgb(160, 166, 173));
+    } else if response.hovered() {
+        painter.text(action.center(), egui::Align2::CENTER_CENTER, crate::app::LUCIDE_X.to_string(), lucide, egui::Color32::from_rgb(160, 166, 173));
+        if response.clicked() && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| action.contains(p)) { out.removed = true; return out; }
+    }
+    out.clicked = response.clicked();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+    out
 }
 pub type Bindings = BTreeMap<String, Binding>;
 
@@ -306,13 +407,15 @@ pub fn row_inline(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, ex
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(label).color(MUTED).size(12.5));
             variable_button(ui, label, id, key, expected, bindings, choices);
-            if let Some(binding) = bindings.get(key).cloned() {
-                ui.label(egui::RichText::new(format!("{} · {}", binding.source.label(), binding.name)).color(crate::app::ACCENT_HI));
-                if ui.small_button("×").on_hover_text("Remove Variable").clicked() { bindings.remove(key); }
-            } else {
+            if !bindings.contains_key(key) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
             }
         });
+        // Set from a variable: FlutterFlow's chip under the label, in place of the switch.
+        if let Some(binding) = bindings.get(key).cloned() {
+            let chip = chip(ui, key, type_glyph(binding.ty.unwrap_or(expected), false), &describe(&binding), false);
+            if chip.removed { bindings.remove(key); }
+        }
     });
 }
 
@@ -387,10 +490,9 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
                 });
             });
             if let Some(binding) = bindings.get(key).cloned() {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(egui::RichText::new(format!("{} · {}", binding.source.label(), binding.name)).color(crate::app::ACCENT_HI));
-                    if ui.small_button("×").on_hover_text("Remove Variable").clicked() { bindings.remove(key); }
-                });
+                // FlutterFlow's chip: the value's type, its description (07-…-switch: « Is Light Mode »).
+                let chip = chip(ui, key, type_glyph(binding.ty.unwrap_or(expected), false), &describe(&binding), false);
+                if chip.removed { bindings.remove(key); }
             } else { ui.horizontal_wrapped(add); }
         });
     });
@@ -577,7 +679,11 @@ mod tests {
         assert_eq!(restored.pages[0].root.children[0].props.bindings, app.selected_node().unwrap().props.bindings);
         let dart = crate::codegen::page_file(&restored, &restored.pages[0]).text;
         assert!(dart.contains("child: Text(buttonCaption"), "{dart}");
-        click(&ctx, &mut app, size, "×");
+        // The variable shows as FlutterFlow's chip, its × while hovered takes it out.
+        let output = frame(&ctx, &mut app, size, vec![]);
+        let chip = output.shapes.iter().find_map(|s| match &s.shape { egui::Shape::Text(t) if t.galley.job.text == "buttonCaption" => Some(t.pos + t.galley.size() / 2.0), _ => None }).expect("the chip");
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(chip)]);
+        click(&ctx, &mut app, size, "\u{e1b2}");
         assert!(app.selected_node().unwrap().props.bindings.is_empty());
     }
 

@@ -25,7 +25,7 @@ text 1187.8 8978.5 b4b4b4ff "Comments"
 shape inf inf -inf -inf
 shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
-rect 1136 45 369.7 8921 fill 17181cff stroke 1 2a2c31ff
+rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
 text 1149 58 e6e7eaff "\u{e9d8}  Carousel"
 rect 1149 82 252 32 fill 111215ff stroke 1 262c32ff
 shape inf inf -inf -inf
@@ -181,44 +181,44 @@ rect 1443 1303 34 20 fill 4b39efff stroke 0 00000000
 circle 1467 1313 7 ffffffff
 text 1149 1335.5 e6e7eaff "Wrap items in Center widget"
 text 1328.5 1335.5 dd976dff "\u{e986}"
-text 1355.5 1335 e6e7eaff "App State · value"
-rect 1468.1 1335 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1476.1 1335 b4b4b4ff "×"
-text 1149 1365.5 e6e7eaff "Viewport fraction"
-text 1254.8 1365.5 dd976dff "\u{e986}"
-text 1149 1391 e6e7eaff "App State · value"
-rect 1261.6 1395 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1395 b4b4b4ff "×"
-text 1324.8 1365.5 e6e7eaff "Shrink factor"
-text 1405 1365.5 dd976dff "\u{e986}"
-text 1324.8 1391 e6e7eaff "App State · value"
-rect 1437.4 1395 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1445.4 1395 b4b4b4ff "×"
-text 1149 1425 e6e7eaff "Auto Play Properties"
-text 1477.2 1425.5 969aa1ff "\u{e06d}"
-text 1149 1455.5 e6e7eaff "Enable auto play"
-text 1250.5 1455.5 dd976dff "\u{e986}"
-text 1149 1481 e6e7eaff "App State · value"
-rect 1261.6 1485 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1485 b4b4b4ff "×"
-text 1149 1511 e6e7eaff "Animation Settings"
-text 1149 1536.5 e6e7eaff "Duration"
-text 1203.8 1536.5 dd976dff "\u{e986}"
-text 1149 1562 e6e7eaff "App State · value"
-rect 1261.6 1566 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1566 b4b4b4ff "×"
-text 1324.8 1536.5 e6e7eaff "Delay"
-text 1362.3 1536.5 dd976dff "\u{e986}"
-text 1324.8 1562 e6e7eaff "App State · value"
-rect 1437.4 1566 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1445.4 1566 b4b4b4ff "×"
-rect 1149 1592 142.9 24 fill 00000000 stroke 0 00000000
-text 1167 1596.5 b4b4b4ff "Replay after last item"
-rect 1149 1597 14 14 fill 1e2024ff stroke 1 333c43ff
-line 1149 1627 1492.7 1627 1 2a2c31ff
-text 1149 1646 e6e7eaff "Additional Flutter Properties"
-text 1477.2 1646.5 969aa1ff "\u{e06f}"
-line 1149 1677 1492.7 1677 1 2a2c31ff
+rect 1149 1361 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1370 a0a6adff "\u{e18b}"
+text 1182 1369 df8959ff "value"
+text 1149 1403.5 e6e7eaff "Viewport fraction"
+text 1254.8 1403.5 dd976dff "\u{e986}"
+rect 1149 1429 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1438 a0a6adff "\u{e132}"
+text 1182 1437 df8959ff "value"
+text 1317 1403.5 e6e7eaff "Shrink factor"
+text 1397.2 1403.5 dd976dff "\u{e986}"
+rect 1317 1429 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1438 a0a6adff "\u{e132}"
+text 1350 1437 df8959ff "value"
+text 1149 1471 e6e7eaff "Auto Play Properties"
+text 1461.5 1471.5 969aa1ff "\u{e06d}"
+text 1149 1501.5 e6e7eaff "Enable auto play"
+text 1250.5 1501.5 dd976dff "\u{e986}"
+rect 1149 1527 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1536 a0a6adff "\u{e18b}"
+text 1182 1535 df8959ff "value"
+text 1149 1565 e6e7eaff "Animation Settings"
+text 1149 1590.5 e6e7eaff "Duration"
+text 1203.8 1590.5 dd976dff "\u{e986}"
+rect 1149 1616 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1625 a0a6adff "\u{e0ef}"
+text 1182 1624 df8959ff "value"
+text 1317 1590.5 e6e7eaff "Delay"
+text 1354.5 1590.5 dd976dff "\u{e986}"
+rect 1317 1616 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1625 a0a6adff "\u{e0ef}"
+text 1350 1624 df8959ff "value"
+rect 1149 1654 142.9 24 fill 00000000 stroke 0 00000000
+text 1167 1658.5 b4b4b4ff "Replay after last item"
+rect 1149 1659 14 14 fill 1e2024ff stroke 1 333c43ff
+line 1149 1689 1477 1689 1 2a2c31ff
+text 1149 1708 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1708.5 969aa1ff "\u{e06f}"
+line 1149 1739 1477 1739 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

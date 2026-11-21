@@ -144,57 +144,57 @@ text 1149 1013 e6e7eaff "GridView Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Is Horizontal"
 text 1234 1043.5 dd976dff "\u{e986}"
-text 1261 1043 e6e7eaff "App State · value"
-rect 1373.5 1043 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1381.5 1043 b4b4b4ff "×"
-text 1149 1073.5 e6e7eaff "Cross Axis Count"
-text 1255 1073.5 dd976dff "\u{e986}"
-text 1149 1099 e6e7eaff "App State · value"
-rect 1261.6 1103 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1103 b4b4b4ff "×"
-text 1317 1073.5 e6e7eaff "Cross Axis Spacing"
-text 1435.1 1073.5 dd976dff "\u{e986}"
-text 1317 1099 e6e7eaff "App State · value"
-rect 1429.6 1103 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1103 b4b4b4ff "×"
-text 1149 1133.5 e6e7eaff "Main Axis Spacing"
-text 1261.1 1133.5 dd976dff "\u{e986}"
-text 1149 1159 e6e7eaff "App State · value"
-rect 1261.6 1163 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1163 b4b4b4ff "×"
-text 1317 1133.5 e6e7eaff "Child Aspect Ratio"
-text 1430 1133.5 dd976dff "\u{e986}"
-text 1317 1159 e6e7eaff "App State · value"
-rect 1429.6 1163 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1163 b4b4b4ff "×"
-text 1149 1193.5 e6e7eaff "Start Spacing"
-text 1233.1 1193.5 dd976dff "\u{e986}"
-text 1149 1219 e6e7eaff "App State · value"
-rect 1261.6 1223 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1223 b4b4b4ff "×"
-text 1317 1193.5 e6e7eaff "End Spacing"
-text 1395.1 1193.5 dd976dff "\u{e986}"
-text 1317 1219 e6e7eaff "App State · value"
-rect 1429.6 1223 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1223 b4b4b4ff "×"
-text 1149 1253.5 e6e7eaff "Shrink Wrap"
-text 1232.6 1253.5 dd976dff "\u{e986}"
-text 1259.6 1253 e6e7eaff "App State · value"
-rect 1372.2 1253 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1380.2 1253 b4b4b4ff "×"
-text 1149 1283.5 e6e7eaff "Primary"
-text 1206 1283.5 dd976dff "\u{e986}"
-text 1233 1283 e6e7eaff "App State · value"
-rect 1345.5 1283 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1353.5 1283 b4b4b4ff "×"
-text 1149 1309 e6e7eaff "Scroll Physics"
-rect 1149 1330 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1338 e6e7eaff "Default"
-text 1454 1339 969aa1ff "\u{e06d}"
-line 1149 1373 1477 1373 1 2a2c31ff
-text 1149 1392 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1392.5 969aa1ff "\u{e06f}"
-line 1149 1423 1477 1423 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e18b}"
+text 1182 1077 df8959ff "value"
+text 1149 1111.5 e6e7eaff "Cross Axis Count"
+text 1255 1111.5 dd976dff "\u{e986}"
+rect 1149 1137 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1146 a0a6adff "\u{e0ef}"
+text 1182 1145 df8959ff "value"
+text 1317 1111.5 e6e7eaff "Cross Axis Spacing"
+text 1435.1 1111.5 dd976dff "\u{e986}"
+rect 1317 1137 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1146 a0a6adff "\u{e132}"
+text 1350 1145 df8959ff "value"
+text 1149 1179.5 e6e7eaff "Main Axis Spacing"
+text 1261.1 1179.5 dd976dff "\u{e986}"
+rect 1149 1205 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1214 a0a6adff "\u{e132}"
+text 1182 1213 df8959ff "value"
+text 1317 1179.5 e6e7eaff "Child Aspect Ratio"
+text 1430 1179.5 dd976dff "\u{e986}"
+rect 1317 1205 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1214 a0a6adff "\u{e132}"
+text 1350 1213 df8959ff "value"
+text 1149 1247.5 e6e7eaff "Start Spacing"
+text 1233.1 1247.5 dd976dff "\u{e986}"
+rect 1149 1273 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1282 a0a6adff "\u{e132}"
+text 1182 1281 df8959ff "value"
+text 1317 1247.5 e6e7eaff "End Spacing"
+text 1395.1 1247.5 dd976dff "\u{e986}"
+rect 1317 1273 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1282 a0a6adff "\u{e132}"
+text 1350 1281 df8959ff "value"
+text 1149 1315.5 e6e7eaff "Shrink Wrap"
+text 1232.6 1315.5 dd976dff "\u{e986}"
+rect 1149 1341 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1350 a0a6adff "\u{e18b}"
+text 1182 1349 df8959ff "value"
+text 1149 1383.5 e6e7eaff "Primary"
+text 1206 1383.5 dd976dff "\u{e986}"
+rect 1149 1409 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1418 a0a6adff "\u{e18b}"
+text 1182 1417 df8959ff "value"
+text 1149 1447 e6e7eaff "Scroll Physics"
+rect 1149 1468 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1476 e6e7eaff "Default"
+text 1454 1477 969aa1ff "\u{e06d}"
+line 1149 1511 1477 1511 1 2a2c31ff
+text 1149 1530 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1530.5 969aa1ff "\u{e06f}"
+line 1149 1561 1477 1561 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

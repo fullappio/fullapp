@@ -17,6 +17,22 @@ pub fn to_json(text: &str) -> Result<serde_json::Value, String> {
     docs.first().map(yaml_json).ok_or_else(|| "The input is empty. Make sure it is valid YAML or JSON.".into())
 }
 
+/// The keys of the mapping at `path` (dotted) of a YAML document, in the order the text writes them: `to_json` sorts
+/// them (serde_json's map), and FlutterFlow lists a component's parameters in their declaration order.
+pub fn key_order(text: &str, path: &str) -> Vec<String> {
+    let Ok(docs) = YamlLoader::load_from_str(text) else { return vec![] };
+    let Some(mut y) = docs.into_iter().next() else { return vec![] };
+    for key in path.split('.').filter(|k| !k.is_empty()) {
+        let Yaml::Hash(mut h) = y else { return vec![] };
+        let Some(next) = h.remove(&Yaml::String(key.to_string())) else { return vec![] };
+        y = next;
+    }
+    match y {
+        Yaml::Hash(h) => h.keys().filter_map(|k| match k { Yaml::String(s) => Some(s.clone()), Yaml::Integer(i) => Some(i.to_string()), Yaml::Real(r) => Some(r.clone()), _ => None }).collect(),
+        _ => vec![],
+    }
+}
+
 fn yaml_json(y: &Yaml) -> serde_json::Value {
     use serde_json::Value;
     match y {

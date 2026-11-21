@@ -122,7 +122,9 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
 
 /// The inspector uses the same style application as the editor's Save action.
 pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
-    if !supports(node.kind) { return; }
+    // A component's or a custom widget's instance shows it too, unset (04-, 05-…-rightpanel.png), without the head's
+    // Save As Theme Widget.
+    if !supports(node.kind) && !matches!(node.kind, Kind::ComponentRef | Kind::CustomWidget) { return; }
     let name = themes.iter().find(|s| s.id == node.props.widget_theme).map(|s| s.name.as_str()).unwrap_or("Theme Style Unset");
     let mut chosen = node.props.widget_theme;
     // "Widget Styling" over a full-width outlined button (live captures).

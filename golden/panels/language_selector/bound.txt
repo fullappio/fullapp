@@ -170,97 +170,97 @@ rect 1454 1155 14 24 fill 00000000 stroke 0 00000000
 text 1454 1158 b4b4b4ff "∞"
 text 1149 1193.5 e6e7eaff "Background Color"
 text 1259.2 1193.5 dd976dff "\u{e986}"
-text 1149 1219 e6e7eaff "App State · value"
-rect 1261.6 1223 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1223 b4b4b4ff "×"
+rect 1149 1219 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1228 a0a6adff "\u{e1dd}"
+text 1182 1227 df8959ff "value"
 text 1317 1193.5 e6e7eaff "Border Radius"
 text 1404 1193.5 dd976dff "\u{e986}"
-text 1317 1219 e6e7eaff "App State · value"
-rect 1429.6 1223 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1223 b4b4b4ff "×"
-text 1149 1253.5 e6e7eaff "Border Color"
-text 1228.2 1253.5 dd976dff "\u{e986}"
-text 1149 1279 e6e7eaff "App State · value"
-rect 1261.6 1283 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1283 b4b4b4ff "×"
-text 1317 1253.5 e6e7eaff "Dropdown Items Color"
-text 1454.2 1253.5 dd976dff "\u{e986}"
-text 1317 1279 e6e7eaff "App State · value"
-rect 1429.6 1283 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1283 b4b4b4ff "×"
-text 1149 1313.5 e6e7eaff "Dropdown Icon Color"
-text 1278.2 1313.5 dd976dff "\u{e986}"
-text 1149 1339 e6e7eaff "App State · value"
-rect 1261.6 1343 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1343 b4b4b4ff "×"
-text 1317 1313.5 e6e7eaff "Flag Size"
-text 1374.8 1313.5 dd976dff "\u{e986}"
-text 1317 1339 e6e7eaff "App State · value"
-rect 1429.6 1343 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1343 b4b4b4ff "×"
-text 1149 1373.5 e6e7eaff "Flag & Text Gap"
-text 1247.1 1373.5 dd976dff "\u{e986}"
-text 1149 1399 e6e7eaff "App State · value"
-rect 1261.6 1403 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1403 b4b4b4ff "×"
-text 1149 1433.5 e6e7eaff "Hide Flags"
-text 1215 1433.5 dd976dff "\u{e986}"
-text 1149 1459 e6e7eaff "App State · value"
-rect 1261.6 1463 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1463 b4b4b4ff "×"
-line 1149 1494 1477 1494 1 2a2c31ff
-text 1149 1511 e6e7eaff "Text Style"
-text 1461.5 1511.5 969aa1ff "\u{e06d}"
-text 1149 1537 e6e7eaff "Theme Text Style"
-rect 1149 1558 328 32 fill 00000000 stroke 1 252a30ff
-rect 1159 1568 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1179 1566 e6e7eaff "Body Medium"
-text 1365.8 1567 969aa1ff "Normal, 14.0px"
-text 1456.5 1567.5 969aa1ff "\u{e06d}"
-text 1149 1596 e6e7eaff "Font Family"
-rect 1149 1617 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1625 e6e7eaff "Primary Family"
-text 1454 1626 969aa1ff "\u{e06d}"
-text 1149 1655 e6e7eaff "Font Weight"
-rect 1149 1676 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1684 e6e7eaff "400 - Normal"
-text 1454 1685 969aa1ff "\u{e06d}"
-text 1149 1718.5 e6e7eaff "Font Size"
-text 1207.8 1718.5 dd976dff "\u{e986}"
-text 1149 1744 e6e7eaff "App State · value"
-rect 1261.6 1748 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1748 b4b4b4ff "×"
-text 1317 1718.5 e6e7eaff "Text Color"
-text 1383.2 1718.5 dd976dff "\u{e986}"
-text 1317 1744 e6e7eaff "App State · value"
-rect 1429.6 1748 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1748 b4b4b4ff "×"
-text 1149 1778.5 e6e7eaff "Line Height"
-text 1220 1778.5 dd976dff "\u{e986}"
-text 1149 1804 e6e7eaff "App State · value"
-rect 1261.6 1808 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1808 b4b4b4ff "×"
-text 1317 1778.5 e6e7eaff "Letter Spacing"
-text 1407.1 1778.5 dd976dff "\u{e986}"
-text 1317 1804 e6e7eaff "App State · value"
-rect 1429.6 1808 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1808 b4b4b4ff "×"
-text 1149 1834 e6e7eaff "Text Align"
-rect 1149 1855 132 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 1858 31.5 26 fill 111215ff stroke 1 22272dff
-text 1160.8 1864 e6e7eaff "\u{e185}"
-text 1192.3 1864 969aa1ff "\u{e182}"
-text 1223.8 1864 969aa1ff "\u{e183}"
-text 1255.3 1864 969aa1ff "\u{e184}"
-text 1149 1901 e6e7eaff "Shadows"
-rect 1149 1923 119.6 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 1931.5 e6e7eaff "\u{e13d}"
-text 1179 1930 e6e7eaff "Add Shadow"
-text 1149 1967 e6e7eaff "Text Overflow Replacement"
-rect 1149 1988 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1996 e6e7eaff "Unspecified"
-text 1454 1997 969aa1ff "\u{e06d}"
-line 1149 2031 1477 2031 1 2a2c31ff
+rect 1317 1219 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1228 a0a6adff "\u{e132}"
+text 1350 1227 df8959ff "value"
+text 1149 1261.5 e6e7eaff "Border Color"
+text 1228.2 1261.5 dd976dff "\u{e986}"
+rect 1149 1287 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1296 a0a6adff "\u{e1dd}"
+text 1182 1295 df8959ff "value"
+text 1317 1261.5 e6e7eaff "Dropdown Items Color"
+text 1454.2 1261.5 dd976dff "\u{e986}"
+rect 1317 1287 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1296 a0a6adff "\u{e1dd}"
+text 1350 1295 df8959ff "value"
+text 1149 1329.5 e6e7eaff "Dropdown Icon Color"
+text 1278.2 1329.5 dd976dff "\u{e986}"
+rect 1149 1355 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1364 a0a6adff "\u{e1dd}"
+text 1182 1363 df8959ff "value"
+text 1317 1329.5 e6e7eaff "Flag Size"
+text 1374.8 1329.5 dd976dff "\u{e986}"
+rect 1317 1355 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1364 a0a6adff "\u{e132}"
+text 1350 1363 df8959ff "value"
+text 1149 1397.5 e6e7eaff "Flag & Text Gap"
+text 1247.1 1397.5 dd976dff "\u{e986}"
+rect 1149 1423 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1432 a0a6adff "\u{e132}"
+text 1182 1431 df8959ff "value"
+text 1149 1465.5 e6e7eaff "Hide Flags"
+text 1215 1465.5 dd976dff "\u{e986}"
+rect 1149 1491 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1500 a0a6adff "\u{e18b}"
+text 1182 1499 df8959ff "value"
+line 1149 1534 1477 1534 1 2a2c31ff
+text 1149 1551 e6e7eaff "Text Style"
+text 1461.5 1551.5 969aa1ff "\u{e06d}"
+text 1149 1577 e6e7eaff "Theme Text Style"
+rect 1149 1598 328 32 fill 00000000 stroke 1 252a30ff
+rect 1159 1608 12 12 fill 14181bff stroke 1 5a5a5aff
+text 1179 1606 e6e7eaff "Body Medium"
+text 1365.8 1607 969aa1ff "Normal, 14.0px"
+text 1456.5 1607.5 969aa1ff "\u{e06d}"
+text 1149 1636 e6e7eaff "Font Family"
+rect 1149 1657 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1665 e6e7eaff "Primary Family"
+text 1454 1666 969aa1ff "\u{e06d}"
+text 1149 1695 e6e7eaff "Font Weight"
+rect 1149 1716 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1724 e6e7eaff "400 - Normal"
+text 1454 1725 969aa1ff "\u{e06d}"
+text 1149 1758.5 e6e7eaff "Font Size"
+text 1207.8 1758.5 dd976dff "\u{e986}"
+rect 1149 1784 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1793 a0a6adff "\u{e132}"
+text 1182 1792 df8959ff "value"
+text 1317 1758.5 e6e7eaff "Text Color"
+text 1383.2 1758.5 dd976dff "\u{e986}"
+rect 1317 1784 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1793 a0a6adff "\u{e1dd}"
+text 1350 1792 df8959ff "value"
+text 1149 1826.5 e6e7eaff "Line Height"
+text 1220 1826.5 dd976dff "\u{e986}"
+rect 1149 1852 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1861 a0a6adff "\u{e132}"
+text 1182 1860 df8959ff "value"
+text 1317 1826.5 e6e7eaff "Letter Spacing"
+text 1407.1 1826.5 dd976dff "\u{e986}"
+rect 1317 1852 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1861 a0a6adff "\u{e132}"
+text 1350 1860 df8959ff "value"
+text 1149 1890 e6e7eaff "Text Align"
+rect 1149 1911 132 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 1914 31.5 26 fill 111215ff stroke 1 22272dff
+text 1160.8 1920 e6e7eaff "\u{e185}"
+text 1192.3 1920 969aa1ff "\u{e182}"
+text 1223.8 1920 969aa1ff "\u{e183}"
+text 1255.3 1920 969aa1ff "\u{e184}"
+text 1149 1957 e6e7eaff "Shadows"
+rect 1149 1979 119.6 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 1987.5 e6e7eaff "\u{e13d}"
+text 1179 1986 e6e7eaff "Add Shadow"
+text 1149 2023 e6e7eaff "Text Overflow Replacement"
+rect 1149 2044 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2052 e6e7eaff "Unspecified"
+text 1454 2053 969aa1ff "\u{e06d}"
+line 1149 2087 1477 2087 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

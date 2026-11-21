@@ -355,14 +355,44 @@ fn item_binding(var: &Value, ty: VarType) -> Option<Binding> {
     Some(b)
 }
 
-/// A component's or page's parameters (`params:` with identifier, default and data type).
-fn parameters(meta: &Value) -> Vec<Variable> {
+/// A binding and the variables of its arguments, deep (a custom function's arguments).
+fn each_binding(b: &mut Binding, f: &mut dyn FnMut(&mut Binding)) {
+    f(b);
+    for input in b.args.values_mut() {
+        if let Some(inner) = input.variable.as_deref_mut() { each_binding(inner, f); }
+    }
+}
+
+/// A global property (FlutterFlow's `globalProperties.property`) by the name the variable sources give it.
+fn global_property(property: &str) -> Option<&'static str> {
+    Some(match property {
+        "CURRENT_TIMESTAMP" | "CURRENT_TIME" => "Current Time",
+        "IS_ANDROID" => "Is Android",
+        "IS_IOS" => "Is iOS",
+        "IS_WEB" => "Is Web",
+        "IS_DARK_MODE" | "DARK_MODE" => "Is Dark Mode",
+        "IS_LIGHT_MODE" | "LIGHT_MODE" => "Is Light Mode",
+        "SCREEN_WIDTH" => "Screen Width",
+        "SCREEN_HEIGHT" => "Screen Height",
+        "IS_KEYBOARD_VISIBLE" => "Is On-Screen Keyboard Visible",
+        _ => return None,
+    })
+}
+
+/// A component's or page's parameters (`params:` with identifier, default and data type), in the order the file
+/// declares them (`text`, the file's YAML: FlutterFlow lists them so in the instance's panel and its generated class; the
+/// parsed map is sorted by key). A parameter is required when its type is non-nullable (the panel's red *).
+fn parameters(meta: &Value, text: Option<&str>) -> Vec<Variable> {
     let Some(Value::Object(params)) = meta.get("params") else { return vec![] };
-    params.values().filter_map(|v| {
+    let order = text.map(|t| crate::yaml_edit::key_order(t, "params")).unwrap_or_default();
+    let mut entries: Vec<(&String, &Value)> = params.iter().collect();
+    entries.sort_by_key(|(k, _)| order.iter().position(|o| o == *k).unwrap_or(usize::MAX));
+    entries.into_iter().map(|(_, v)| v).filter_map(|v| {
         let name = text_of(v, "identifier.name")?;
         let ty = var_type(&text_of(v, "dataType.scalarType").unwrap_or_default());
         let mut var = Variable::new(&name, ty, &text_of(v, "defaultValue.serializedValue").unwrap_or_default());
         var.is_list = at(v, "dataType.listType").is_some();
+        var.required = flag(v, "dataType.nonNullable").unwrap_or(false);
         Some(var)
     }).collect()
 }
@@ -400,6 +430,9 @@ struct Reader<'a> {
     page_ids: HashMap<String, u64>,
     /// App state fields' names by key (localStateUpdate names them by key).
     state_keys: HashMap<String, String>,
+    /// App, page and component state fields' types by name (a comparison with FlutterFlow's empty value, `{}`, is one
+    /// with the type's default: `userPremium == false`).
+    state_types: HashMap<String, VarType>,
     /// Each widget's id by its key: its actions are read once the whole project is (`ff_import_actions`).
     widget_keys: HashMap<String, u64>,
     report: Report,
@@ -491,6 +524,56 @@ impl Reader<'_> {
             .or_else(|| text_of(var, "baseVariable.localState.fieldIdentifier.name"))
     }
 
+    /// A custom widget's parameters (key, name) in their order, from its definition (`custom-widgets/id-*.yaml`).
+    fn custom_widget_parameters(&self, name: &str) -> Vec<(String, String)> {
+        self.files.iter().filter(|(path, _)| path.starts_with("custom-widgets/id-") && path.ends_with(".yaml") && !path["custom-widgets/".len()..].contains('/'))
+            .filter_map(|(path, _)| yaml(self.files, path)).find(|f| text_of(f, "identifier.name").as_deref() == Some(name))
+            .and_then(|f| f.get("parameters").and_then(Value::as_array).cloned())
+            .unwrap_or_default().iter()
+            .filter_map(|p| Some((text_of(p, "identifier.key").unwrap_or_default(), text_of(p, "identifier.name")?))).collect()
+    }
+
+    /// A value as FlutterFlow's panel describes it (03b-…-generate-dynamic-children.png: « Sorted appMenu → List
+    /// Contains Item by Item in List → menu_index »): the variable's name (an app state field by its current name, the
+    /// item of a list « <list> item », « Item in List » inside a filter or a sort), then its operations: a field « →
+    /// name », a filter by its condition's last step, « Sorted … by <key> ».
+    fn describe_variable(&self, v: &Value) -> Option<String> {
+        let v = v.get("variable").unwrap_or(v);
+        if let Some(input) = v.get("inputValue") { return Some(format!("'{}'", text_of(input, "serializedValue").unwrap_or_default())); }
+        let mut text = match text_of(v, "source")?.as_str() {
+            "LOCAL_STATE" => self.local_name(v)?,
+            "WIDGET_CLASS_PARAMETER" => text_of(v, "baseVariable.widgetClass.paramIdentifier.name")?,
+            "LIST_MAP" => "Item in List".into(),
+            "GENERATOR_VARIABLE" => format!("{} item", text_of(v, "nodeKeyRef.key").and_then(|k| self.generator_name(&k)).unwrap_or_else(|| "List".into())),
+            "API_CALL" => "API Response".into(),
+            "FUNCTION_CALL" => match text_of(v, "functionCall.customFunction.name") { Some(name) => format!("{name}(a)"), None => "Code Expression".into() },
+            other => words(other),
+        };
+        let mut sorted = None;
+        for op in v.get("operations").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let Some(field) = text_of(&op, "accessDataStructField.fieldIdentifier.name") { text = format!("{text} → {field}"); }
+            else if op.get("listContains").is_some() { text = format!("{text} → List Contains Item"); }
+            else if let Some(condition) = at(&op, "listWhereOperation.conditionVariable") {
+                // The filter by what its condition ends with (« List Contains Item »).
+                let shown = self.describe_variable(condition).unwrap_or_default();
+                text = format!("{text} → {}", shown.rsplit(" → ").next().unwrap_or("Filtered"));
+            } else if let Some(key) = at(&op, "listSortOperation.sortKey") {
+                sorted = self.describe_variable(key);
+            } else if let Some(o) = op.as_object().and_then(|o| o.keys().next().cloned()) {
+                text = format!("{text} → {}", words(&o.chars().flat_map(|c| if c.is_uppercase() { vec!['_', c] } else { c.to_uppercase().collect() }).collect::<String>()));
+            }
+        }
+        Some(match sorted { Some(key) => format!("Sorted {text} by {key}"), None => text })
+    }
+
+    /// A custom function's arguments' names in their order, from its definition (`custom-functions/id-*.yaml`).
+    fn custom_function_arguments(&self, name: &str) -> Vec<String> {
+        self.files.iter().filter(|(path, _)| path.starts_with("custom-functions/id-") && path.ends_with(".yaml") && !path["custom-functions/".len()..].contains('/'))
+            .filter_map(|(path, _)| yaml(self.files, path)).find(|f| text_of(f, "identifier.name").as_deref() == Some(name))
+            .and_then(|f| f.get("arguments").and_then(Value::as_array).cloned())
+            .unwrap_or_default().iter().filter_map(|a| text_of(a, "identifier.name")).collect()
+    }
+
     /// The name a widget gives its generated children ("generatorVariable.identifier.name").
     fn generator_name(&self, key: &str) -> Option<String> {
         let suffix = format!("/id-{key}.yaml");
@@ -557,7 +640,17 @@ impl Reader<'_> {
                     let parts: Option<Vec<String>> = call.get("values")?.as_array()?.iter().map(|part| self.code_of(part, owner, lambda, args)).collect();
                     format!("({})", parts?.join(if op == "OR_OP" { " || " } else { " && " }))
                 } else {
-                    let values: Option<Vec<String>> = call.get("values")?.as_array()?.iter().map(|part| self.code_of(part, owner, lambda, args)).collect();
+                    // FlutterFlow's empty value (`inputValue: {}`) is the default of the other side's type (VocoStar
+                    // MenuBottom's « userPremium == false »).
+                    let parts = call.get("values")?.as_array()?.clone();
+                    let empty = |x: &Value| x.get("inputValue").and_then(Value::as_object).is_some_and(|o| o.is_empty());
+                    let default = parts.first().and_then(|first| self.type_of(first, owner)).map(|ty| match ty {
+                        VarType::Boolean => "false", VarType::Integer | VarType::Double => "0", _ => "''",
+                    });
+                    let values: Option<Vec<String>> = parts.iter().map(|part| match default {
+                        Some(d) if empty(part) => Some(d.to_string()),
+                        _ => self.code_of(part, owner, lambda, args),
+                    }).collect();
                     let values = values?;
                     let (a, b) = (values.first()?, values.get(1));
                     match (text_of(call, "condition.relation")?.as_str(), b) {
@@ -598,6 +691,17 @@ impl Reader<'_> {
             }
         }
         Some(code)
+    }
+
+    /// The type of a variable a value reads without operations: a state field's, a component parameter's.
+    fn type_of(&self, v: &Value, owner: Option<u64>) -> Option<VarType> {
+        let var = v.get("variable").unwrap_or(v);
+        if var.get("operations").and_then(Value::as_array).is_some_and(|o| !o.is_empty()) { return None; }
+        match text_of(var, "source")?.as_str() {
+            "LOCAL_STATE" => self.state_types.get(&self.local_name(var)?).copied(),
+            "WIDGET_CLASS_PARAMETER" => self.parameter_of(var, owner).map(|(_, ty)| ty),
+            _ => None,
+        }
     }
 
     /// The component parameter a variable points at, by its key (else its name), with its type.
@@ -659,6 +763,29 @@ impl Reader<'_> {
             let shown = text_of(var, "uiBuilderValue.serializedValue").filter(|v| !v.trim().is_empty()).unwrap_or_default();
             return Some(Input { ty, value: shown, variable: Some(Box::new(b)) });
         }
+        // A global property (the Switch of VocoStar's MenuBottom starts on « Is Light Mode »).
+        if source == "GLOBAL_PROPERTIES" {
+            let mut b = Binding::new(Source::Global, global_property(&text_of(var, "baseVariable.globalProperties.property")?)?);
+            b.ty = Some(ty);
+            return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
+        }
+        // A custom function called on values (VocoStar UserLibrary's media cards: output parseJson(item → output),
+        // createdAt parseDate(item → created_at)), its arguments by the names the function declares.
+        if source == "FUNCTION_CALL" {
+            let call = var.get("functionCall")?;
+            let function = text_of(call, "customFunction.name")?;
+            let arguments = self.custom_function_arguments(&function);
+            let mut b = Binding::new(Source::CustomFunction, &function);
+            b.ty = Some(ty);
+            for (argument, value) in arguments.iter().zip(call.get("values").and_then(Value::as_array).cloned().unwrap_or_default()) {
+                let input = match value.get("variable") {
+                    Some(v) => self.passed_variable(v, owner, VarType::String)?,
+                    None => Input::literal(VarType::String, text_of(&value, "inputValue.serializedValue").unwrap_or_default()),
+                };
+                b.args.insert(argument.clone(), input);
+            }
+            return Some(Input { ty, value: String::new(), variable: Some(Box::new(b)) });
+        }
         let name = text_of(var, "baseVariable.widgetClass.paramIdentifier.name").or_else(|| self.local_name(var))
             .or_else(|| text_of(var, "operations.0.accessDataStructField.fieldIdentifier.name"))?;
         let plain = var.get("operations").is_none_or(|o| o.as_array().is_some_and(|a| a.is_empty()));
@@ -669,6 +796,11 @@ impl Reader<'_> {
                 _ => None,
             },
             "LOCAL_STATE" if text_of(var, "baseVariable.localState.stateVariableType").as_deref() == Some("APP_STATE") => Some(Binding::new(Source::AppState, &name)),
+            // The page's or the component's own state (VocoStar UserRecordVideo's isRecordingVideo, given to CameraRecord).
+            "LOCAL_STATE" if text_of(var, "baseVariable.localState.stateVariableType").as_deref() == Some("WIDGET_CLASS_STATE") => Some(match owner {
+                Some(component) => { let mut b = Binding::new(Source::ComponentState, &name); b.page = Some(component); b }
+                None => Binding::new(Source::PageState, &name),
+            }),
             _ => None,
         }.filter(|_| plain).map(|mut b| { b.ty = Some(ty); Box::new(b) });
         let shown = text_of(var, "uiBuilderValue.serializedValue").filter(|v| !v.trim().is_empty()).unwrap_or_else(|| format!("[{name}]"));
@@ -812,13 +944,34 @@ impl Reader<'_> {
             let mut n = Node::new(Kind::CustomWidget);
             *n.props.custom_name_mut() = name;
             self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
+            self.visibility(&mut n.props, file.get("props").unwrap_or(&Value::Null), owner);
             if let Some(Value::Object(passes)) = at(&file, "parameterValues.parameterPasses") {
-                if let Some(pass) = passes.values().find(|pass| at(pass, "widgetProperty.dimensions").is_some()) { dimensions(&mut n.props, pass, "widgetProperty.dimensions"); }
-                // The values typed for its parameters (texts, numbers, switches).
+                // The pass of each parameter the widget declares, by the parameter's key: a widget whose parameters
+                // were made again keeps the passes of the old ones under their old keys (VocoStar's CameraRecord:
+                // timerFontSize 16 under « pdpnj7 », 24 under its key « 9i7j6f », as FlutterFlow shows it).
+                let declared = self.custom_widget_parameters(n.props.custom_name());
+                let pass_of = |param: &str| -> Option<&Value> {
+                    declared.iter().find(|(_, name)| name == param).and_then(|(key, _)| passes.get(key))
+                        .or_else(|| passes.values().filter(|pass| text_of(pass, "paramIdentifier.name").as_deref() == Some(param)).last())
+                };
+                if let Some(pass) = pass_of("dimensions").filter(|pass| at(pass, "widgetProperty.dimensions").is_some())
+                    .or_else(|| passes.values().find(|pass| at(pass, "widgetProperty.dimensions").is_some())) { dimensions(&mut n.props, pass, "widgetProperty.dimensions"); }
+                // The values given to its parameters: texts, numbers, switches, colours (#AARRGGBB), variables
+                // (`bindings::bound_value`).
+                let mut names: Vec<String> = declared.iter().map(|(_, name)| name.clone()).collect();
                 for pass in passes.values() {
-                    let Some(param) = text_of(pass, "paramIdentifier.name") else { continue };
+                    if let Some(name) = text_of(pass, "paramIdentifier.name").filter(|name| !names.contains(name)) { names.push(name); }
+                }
+                for param in names {
+                    let Some(pass) = pass_of(&param) else { continue };
                     let value = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.translatableText.textValue.inputValue"))
-                        .or_else(|| text_of(pass, "inputValue.textValue.inputValue"));
+                        .or_else(|| text_of(pass, "inputValue.textValue.inputValue"))
+                        .or_else(|| text_of(pass, "inputValue.color.value").and_then(|v| v.trim().parse::<u64>().ok()).map(|v| format!("#{:08X}", v as u32)));
+                    let value = value.or_else(|| {
+                        let var = pass.get("variable")?;
+                        let input = self.passed_variable(var, owner, VarType::String)?;
+                        input.variable.map(|b| crate::bindings::bound_value(&b))
+                    });
                     if let Some(value) = value { n.props.custom_args_mut().insert(param, value); }
                 }
             }
@@ -851,6 +1004,29 @@ impl Reader<'_> {
                     }
                 }
                 self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
+            }
+            self.visibility(&mut n.props, file.get("props").unwrap_or(&Value::Null), owner);
+            // Its Unique Key (« dynamicComponentKey »: VocoStar's media cards, the text combination « listall »).
+            if let Some(key) = at(&file, "dynamicComponentKey.uniqueKey") {
+                let input = match key.get("functionCall").filter(|call| call.get("stringInterpolation").is_some()) {
+                    Some(call) => {
+                        let mut b = Binding::new(Source::CombineText, "Text Combination");
+                        b.ty = Some(VarType::String);
+                        for (i, part) in call.get("values").and_then(Value::as_array).cloned().unwrap_or_default().iter().enumerate() {
+                            let input = match part.get("variable") {
+                                Some(v) => self.passed_variable(v, owner, VarType::String),
+                                None => Some(Input::literal(VarType::String, text_of(part, "inputValue.serializedValue").unwrap_or_default())),
+                            };
+                            if let Some(input) = input { b.args.insert(format!("text{i}"), input); }
+                        }
+                        Some(Input { ty: VarType::String, value: String::new(), variable: Some(Box::new(b)) })
+                    }
+                    None => match key.get("variable") {
+                        Some(v) => self.passed_variable(v, owner, VarType::String),
+                        None => text_of(key, "inputValue.serializedValue").map(|v| Input::literal(VarType::String, v)),
+                    },
+                };
+                if let Some(input) = input { n.inspector.widget_fields.insert(crate::widgets::component_ref::UNIQUE_KEY.into(), input); }
             }
             n.children = kids.into_iter().filter(|c| c.kind == Kind::PlaceholderWidget).collect();
             // Its own actions (VocoStar's language rows: Set App Language, then userUpdateMe): they were left out with
@@ -981,6 +1157,8 @@ impl Reader<'_> {
                     let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
                     b.args = args;
                     b.ty = Some(VarType::Json);
+                    // What the panel shows: FlutterFlow's description of the list and its operations.
+                    b.shown = self.describe_variable(&var).unwrap_or_default();
                     n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: name.clone(), value: Some(b), max_items: 0 });
                 }
             }
@@ -1005,15 +1183,18 @@ impl Reader<'_> {
                         // A list the rebuild can't generate leaves its fields as their labels: no item variable exists in
                         // the generated code.
                         let ours = |b: &Binding| b.source == Source::DynamicItem && (b.name.strip_prefix(&prefix).is_some_and(|r| r.is_empty() || r.starts_with('.')) || (b.page.is_none() && b.name.starts_with("item.")));
-                        c.props.bindings.retain(|_, b| !ours(b));
+                        c.props.bindings.retain(|_, b| { let mut uses = false; each_binding(b, &mut |b| uses |= ours(b)); !uses });
                         for input in c.inspector.component_arguments.values_mut() {
-                            if input.variable.as_deref().is_some_and(ours) { input.variable = None; }
+                            let mut uses = false;
+                            if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| uses |= ours(b)); }
+                            if uses { input.variable = None; }
                         }
                         return;
                     }
-                    for b in c.props.bindings.values_mut() { bind(b); }
+                    for b in c.props.bindings.values_mut() { each_binding(b, &mut |b| bind(b)); }
+                    // With the values a custom function is given (`passed_variable`).
                     for input in c.inspector.component_arguments.values_mut() {
-                        if let Some(b) = input.variable.as_deref_mut() { bind(b); }
+                        if let Some(b) = input.variable.as_deref_mut() { each_binding(b, &mut |b| bind(b)); }
                     }
                     if let Some(d) = c.inspector.dynamic.as_mut().and_then(|d| d.value.as_mut()) {
                         for input in d.args.values_mut() {
@@ -1063,11 +1244,53 @@ impl Reader<'_> {
         }
     }
 
+    /// Conditional visibility (« visibility.visibleValue.variable »): the condition as FlutterFlow computes it, a code
+    /// expression over the variables it reads bound to « visible » (VocoStar MenuBottom's switch: shown when the
+    /// component's type is 'home', `if (widget.type == 'home')` in its code), with FlutterFlow's description
+    /// (« type == 'home' »). Show in UI Builder is its most recent value: a false one hides it in the builder (VocoStar
+    /// CardCloneList's Lottie). A condition the rebuild can't compute keeps `common`'s.
+    fn visibility(&mut self, p: &mut WidgetProps, v: &Value, owner: Option<u64>) {
+        let Some(value) = at(v, "visibility.visibleValue").filter(|value| value.get("variable").is_some()) else { return };
+        let mut args = BTreeMap::new();
+        let Some(code) = self.code_of(value, owner, None, &mut args) else { return };
+        args.insert("expression".into(), Input { ty: VarType::String, value: code, variable: None });
+        let mut b = Binding::new(Source::CustomExpression, crate::variable_sources::CODE);
+        b.args = args;
+        b.ty = Some(VarType::Boolean);
+        b.shown = self.describe_condition(value).unwrap_or_default();
+        p.bindings.insert("visible".into(), b);
+        p.visible_if.clear();
+        p.show_in_builder = value.get("mostRecentInputValue").and_then(Value::as_bool) != Some(false);
+    }
+
+    /// A condition as FlutterFlow's chip writes it: « type == 'home' », « job is true », else the value's description.
+    fn describe_condition(&self, value: &Value) -> Option<String> {
+        let var = value.get("variable").unwrap_or(value);
+        let Some(call) = var.get("functionCall").filter(|_| text_of(var, "source").as_deref() == Some("FUNCTION_CALL")) else { return self.describe_variable(var) };
+        let values = call.get("values").and_then(Value::as_array).cloned().unwrap_or_default();
+        if let Some(op) = text_of(call, "combineConditions.operator") {
+            let parts: Vec<String> = values.iter().filter_map(|x| self.describe_condition(x)).collect();
+            return Some(parts.join(if op == "OR_OP" || op == "OR" { " OR " } else { " AND " }));
+        }
+        let relation = text_of(call, "condition.relation")?;
+        let a = values.first().and_then(|x| self.describe_variable(x)).unwrap_or_default();
+        let b = values.get(1).and_then(|x| self.describe_variable(x)).unwrap_or_default();
+        Some(match relation.as_str() {
+            "EQUAL_TO" => format!("{a} == {b}"), "NOT_EQUAL_TO" => format!("{a} != {b}"),
+            "LESS_THAN" => format!("{a} < {b}"), "LESS_THAN_OR_EQUAL_TO" => format!("{a} <= {b}"),
+            "GREATER_THAN" => format!("{a} > {b}"), "GREATER_THAN_OR_EQUAL_TO" => format!("{a} >= {b}"),
+            "EXISTS_AND_NON_EMPTY" => format!("{a} is set and not empty"), "DOES_NOT_EXIST_OR_IS_EMPTY" => format!("{a} is not set or empty"),
+            "IS_TRUE" => format!("{a} is true"), "IS_FALSE" => format!("{a} is false"),
+            other => format!("{a} {} {b}", words(other).to_lowercase()),
+        })
+    }
+
     /// The settings of a widget's `props`.
     fn apply(&mut self, n: &mut Node, v: &Value, owner: Option<u64>) {
         let kind = n.kind;
         let p = &mut n.props;
         self.common(p, v);
+        self.visibility(p, v, owner);
         match kind {
             Kind::Text => {
                 let t = v.get("text").cloned().unwrap_or(Value::Null);
@@ -1240,6 +1463,11 @@ impl Reader<'_> {
                 if text_of(&l, "axis").as_deref() == Some("FF_AXIS_HORIZONTAL") {
                     n.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
                 }
+                // Shrink Wrap, Primary, Reverse as FlutterFlow keeps them (VocoStar UserLibrary's menu: Shrink Wrap off,
+                // `primary: false` in its code).
+                for (key, path) in [("shrinkWrap", "shrinkWrapValue.inputValue"), ("primary", "primary"), ("reverse", "reverseValue.inputValue")] {
+                    if let Some(on) = flag(&l, path) { n.inspector.widget_fields.insert(key.into(), Input::literal(VarType::Boolean, on.to_string())); }
+                }
             }
             Kind::GridView => {
                 let g = v.get("gridView").cloned().unwrap_or(Value::Null);
@@ -1309,6 +1537,10 @@ impl Reader<'_> {
             Kind::Switch => {
                 let s = v.get("switchWidget").cloned().unwrap_or(Value::Null);
                 if let Some(on) = flag(&s, "initialValueValue.inputValue") { *p.checked_mut() = on; }
+                // Set from a variable (VocoStar MenuBottom's switch starts on Is Light Mode).
+                if let Some(b) = at(&s, "initialValueValue.variable").and_then(|var| self.passed_variable(var, owner, VarType::Boolean)).and_then(|input| input.variable) {
+                    p.bindings.insert("checked".into(), *b);
+                }
                 if let Some(c) = colour(&s, "activeColorValue") { *p.color_mut() = c; }
             }
             Kind::ProgressBar => {
@@ -1481,7 +1713,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);
     let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
+        assets: asset_index(archive), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report { app_name: name.clone(), ..Default::default() },
         data_keys: crate::ff_import_data::keys(&files), queries: 0 };
     // The project's uploaded files (pictures, animations, fonts): fetched, then known by name too
     // (fonts and icon fonts are looked up by file name), and listed in its Media.
@@ -1567,6 +1799,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             var.is_list = list;
             var.persisted = flag(f, "persisted").unwrap_or(false);
             if let Some(key) = text_of(f, "parameter.identifier.key") { reader.state_keys.insert(key, name.clone()); }
+            if !list { reader.state_types.insert(name.clone(), ty); }
             if !project.app_state.iter().any(|v| v.name == name) { project.app_state.push(var); }
         }
     }
@@ -1576,7 +1809,11 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let Ok(meta) = crate::yaml_edit::to_json(text) else { continue };
         let _ = path;
         for f in at(&meta, "classModel.stateFields").and_then(Value::as_array).cloned().unwrap_or_default() {
-            if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) { reader.state_keys.entry(key).or_insert(name); }
+            if let (Some(key), Some(name)) = (text_of(&f, "parameter.identifier.key"), text_of(&f, "parameter.identifier.name")) {
+                let (ty, _, list) = declared_type(at(&f, "parameter.dataType").unwrap_or(&Value::Null));
+                if !list { reader.state_types.entry(name.clone()).or_insert(ty); }
+                reader.state_keys.entry(key).or_insert(name);
+            }
         }
     }
 
@@ -1608,7 +1845,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let id = new_id();
         reader.components.insert(key.clone(), id);
         let meta = yaml(&files, &format!("component/id-{key}.yaml")).unwrap_or(Value::Null);
-        reader.parameters.insert(id, parameters(&meta));
+        reader.parameters.insert(id, parameters(&meta, files.get(&format!("component/id-{key}.yaml")).map(String::as_str)));
         if let Some(Value::Object(params)) = meta.get("params") {
             let by_key = params.iter().filter_map(|(k, v)| {
                 let name = text_of(v, "identifier.name")?;
@@ -1633,7 +1870,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
             root = root.children.remove(0);
             if root.name.is_empty() { root.name = name; }
         }
-        root.inspector.component_parameters = parameters(&meta);
+        root.inspector.component_parameters = parameters(&meta, files.get(&format!("component/id-{key}.yaml")).map(String::as_str));
         root.inspector.component_state = state_fields(&meta);
         if let Some(d) = text_of(&meta, "description") { root.inspector.description = d; }
         components.push(Component { id, name: text_of(&meta, "name").unwrap_or_else(|| key.clone()), root });
@@ -1653,7 +1890,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
         let page_name = text_of(&meta, "name").unwrap_or_else(|| key.clone());
         let mut page = Page::new(&page_name);
         page.description = text_of(&meta, "description").unwrap_or_default();
-        page.params = parameters(&meta);
+        page.params = parameters(&meta, files.get(&format!("page/id-{key}.yaml")).map(String::as_str));
         page.state = state_fields(&meta);
         let scaffold = outline.get("node").cloned().unwrap_or(Value::Null);
         let scaffold_props = yaml(&files, &format!("{dir}/id-{key}.yaml")).and_then(|f| f.get("props").cloned()).unwrap_or(Value::Null);
@@ -1666,6 +1903,25 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 label: text_of(&item, "label.textValue.inputValue").unwrap_or_else(|| page_name.clone()),
                 icon: text_of(&item, "navIcon.iconDataValue.inputValue.name").unwrap_or_else(|| "home".into()),
             });
+            page.nav_style = crate::model::NavItemStyle {
+                always_show: flag(&item, "alwaysShowNavBar").unwrap_or(false),
+                icon_size: num(&item, "navIcon.sizeValue.inputValue"),
+                different_active_icon: flag(&item, "differentActiveIcon").unwrap_or(false),
+                active_icon: text_of(&item, "navActiveIcon.iconDataValue.inputValue.name").unwrap_or_default(),
+                active_icon_size: num(&item, "navActiveIcon.sizeValue.inputValue"),
+                custom_text_style: flag(&item, "floatingNavBarItem.customTextStyle").unwrap_or(false),
+            };
+        }
+        // The Scaffold's switches (FlutterFlow writes those that are on): VocoStar's UserLibrary disables the Android
+        // back button (PopScope in its code), SettingsLanguage doesn't hide the keyboard on tap, UserRecordVideo has no
+        // safe area.
+        let scaffold_flag = |key: &str| flag(&scaffold_props, &format!("scaffold.{key}")).unwrap_or(false);
+        if at(&scaffold_props, "scaffold").is_some() {
+            page.hide_keyboard_on_tap = scaffold_flag("hideKeyboardOnTap");
+            page.disable_android_back_button = scaffold_flag("disableAndroidBackButton");
+            page.disable_resize_to_avoid_bottom_inset = scaffold_flag("disableResizeToAvoidBottomInset");
+            page.exclude_background_dismiss_from_accessibility = scaffold_flag("excludeBackgroundDismissFromAccessibility");
+            page.set_safe_area_enabled(scaffold_flag("safeArea"));
         }
         page.app_bar = match scaffold.get("appBar").and_then(|a| text_of(a, "key")) {
             Some(bar_key) => {
@@ -2055,6 +2311,59 @@ mod tests {
     /// Font Awesome and custom icons keep their font, a parameter is found by its key.
     /// A Wrap keeps what FlutterFlow's YAML says of it: spacing, run spacing, both alignments, cross alignment,
     /// direction, vertical direction and clip (FFWrap's fields and enum names).
+    /// What the right panel shows of VocoStar comes over (vocostar-panels-20261120): a component's parameters in their
+    /// declaration order, required when non-nullable; an instance's custom function values and Unique Key; a custom
+    /// widget's values by its parameters' keys (not the stale passes), a colour and a page state; the Scaffold's
+    /// switches; a switch set from a global property and shown under a condition; a computed list's description.
+    #[test]
+    fn the_right_panel_values_come_over_as_flutterflow_shows_them() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("app-state.yaml", "fields:\n  - parameter:\n      identifier:\n        name: appMenu\n        key: s1\n      dataType:\n        listType:\n          scalarType: DataStruct\n        subType:\n          dataStructIdentifier:\n            name: menu\n");
+        put("custom-functions/id-f1.yaml", "identifier:\n  name: parseJson\n  key: f1\narguments:\n  - identifier:\n      name: textString\n      key: a1\n    dataType:\n      scalarType: String\nreturnParameter:\n  dataType:\n    scalarType: JSON\n");
+        put("custom-widgets/id-w1.yaml", "identifier:\n  name: Camera\n  key: w1\nparameters:\n  - identifier:\n      name: dimensions\n      key: d2\n    dataType:\n      scalarType: WidgetProperty\n  - identifier:\n      name: fontSize\n      key: n2\n    dataType:\n      scalarType: Double\n  - identifier:\n      name: colour\n      key: c2\n    dataType:\n      scalarType: Color\n  - identifier:\n      name: recording\n      key: r2\n    dataType:\n      scalarType: Boolean\n");
+        put("component/id-Container_c1.yaml", "name: Card\nparams:\n  zz1:\n    identifier:\n      name: mediaID\n      key: zz1\n    dataType:\n      scalarType: String\n      nonNullable: true\n  aa2:\n    identifier:\n      name: output\n      key: aa2\n    dataType:\n      scalarType: JSON\n  mm3:\n    identifier:\n      name: type\n      key: mm3\n    dataType:\n      scalarType: String\n      nonNullable: true\n");
+        put("component/id-Container_c1/component-widget-tree-outline.yaml", "node:\n  key: Container_c1\n  children:\n    - key: Switch_s1\n");
+        put("component/id-Container_c1/component-widget-tree-outline/node/id-Container_c1.yaml", "key: Container_c1\ntype: Container\nname: Card\nisDummyRoot: true\n");
+        put("component/id-Container_c1/component-widget-tree-outline/node/id-Switch_s1.yaml",
+            "key: Switch_s1\ntype: Switch\nprops:\n  visibility:\n    visibleValue:\n      variable:\n        source: FUNCTION_CALL\n        functionCall:\n          values:\n            - variable:\n                source: WIDGET_CLASS_PARAMETER\n                baseVariable:\n                  widgetClass:\n                    paramIdentifier:\n                      name: type\n                      key: mm3\n            - inputValue:\n                serializedValue: home\n          condition:\n            relation: EQUAL_TO\n      mostRecentInputValue: true\n  switchWidget:\n    initialValueValue:\n      variable:\n        source: GLOBAL_PROPERTIES\n        baseVariable:\n          globalProperties:\n            property: IS_LIGHT_MODE\n");
+        put("page/id-Scaffold_p1.yaml", "name: Library\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: Column_b1\n    children:\n      - key: ListView_l1\n        children:\n          - key: Container_i1\n      - key: Container_w1\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\nprops:\n  scaffold:\n    safeArea: true\n    disableAndroidBackButton: true\n    navBarItem:\n      show: true\n      alwaysShowNavBar: true\n      navIcon:\n        sizeValue:\n          inputValue: 26\n        iconDataValue:\n          inputValue:\n            name: folder_rounded\n      label:\n        textValue:\n          inputValue: Library\n");
+        put(&format!("{dir}/id-ListView_l1.yaml"), "key: ListView_l1\ntype: ListView\ngeneratorVariable:\n  identifier:\n    name: menu\n  variable:\n    source: LOCAL_STATE\n    baseVariable:\n      localState:\n        fieldIdentifier:\n          name: appCategory\n          key: s1\n        stateVariableType: APP_STATE\n    operations:\n      - listWhereOperation:\n          conditionVariable:\n            source: LIST_MAP\n            baseVariable:\n              listMap: {}\n            operations:\n              - accessDataStructField:\n                  fieldIdentifier:\n                    name: app_page\n              - listContains:\n                  element:\n                    inputValue:\n                      serializedValue: library\n      - listSortOperation:\n          sortKey:\n            source: LIST_MAP\n            baseVariable:\n              listMap: {}\n            operations:\n              - accessDataStructField:\n                  fieldIdentifier:\n                    name: menu_index\n");
+        put(&format!("{dir}/id-Container_i1.yaml"), "key: Container_i1\ntype: Container\ncomponentClassKeyRef:\n  key: Container_c1\nparameterValues:\n  parameterPasses:\n    zz1:\n      paramIdentifier:\n        name: mediaID\n        key: zz1\n      variable:\n        source: GENERATOR_VARIABLE\n        baseVariable:\n          generatorVariable: {}\n        operations:\n          - accessDataStructField:\n              fieldIdentifier:\n                name: id\n        nodeKeyRef:\n          key: ListView_l1\n    aa2:\n      paramIdentifier:\n        name: output\n        key: aa2\n      variable:\n        source: FUNCTION_CALL\n        functionCall:\n          values:\n            - variable:\n                source: GENERATOR_VARIABLE\n                baseVariable:\n                  generatorVariable: {}\n                operations:\n                  - accessDataStructField:\n                      fieldIdentifier:\n                        name: output\n                nodeKeyRef:\n                  key: ListView_l1\n          customFunction:\n            name: parseJson\n            key: f1\ndynamicComponentKey:\n  uniqueKey:\n    source: FUNCTION_CALL\n    functionCall:\n      stringInterpolation: {}\n      values:\n        - inputValue:\n            serializedValue: listall\n");
+        put(&format!("{dir}/id-Container_w1.yaml"), "key: Container_w1\ntype: Container\nparameterValues:\n  parameterPasses:\n    d1:\n      paramIdentifier:\n        name: dimensions\n        key: d1\n      widgetProperty:\n        dimensions:\n          width:\n            percentOfScreenSizeValue:\n              inputValue: 100\n          height:\n            percentOfScreenSizeValue:\n              inputValue: 100\n    d2:\n      paramIdentifier:\n        name: dimensions\n        key: d2\n      widgetProperty:\n        dimensions:\n          width:\n            percentOfScreenSizeValue:\n              inputValue: 100\n          height:\n            percentOfScreenSizeValue:\n              inputValue: 95\n    a1:\n      paramIdentifier:\n        name: fontSize\n        key: a1\n      inputValue:\n        serializedValue: \"16.0\"\n    n2:\n      paramIdentifier:\n        name: fontSize\n        key: n2\n      inputValue:\n        serializedValue: \"24.0\"\n    c2:\n      paramIdentifier:\n        name: colour\n        key: c2\n      inputValue:\n        color:\n          value: \"4294967295\"\n    r2:\n      paramIdentifier:\n        name: recording\n        key: r2\n      variable:\n        source: LOCAL_STATE\n        baseVariable:\n          localState:\n            fieldIdentifier:\n              name: isRecording\n            stateVariableType: WIDGET_CLASS_STATE\n  customWidgetIdentifier:\n    name: Camera\n    key: w1\n");
+        let (project, _) = project_from(&files).unwrap();
+        let card = project.components.iter().find(|c| c.name == "Card").unwrap();
+        let params: Vec<(&str, bool)> = card.root.inspector.component_parameters.iter().map(|v| (v.name.as_str(), v.required)).collect();
+        assert_eq!(params, [("mediaID", true), ("output", false), ("type", true)]);
+        // The switch: Is Light Mode, shown when type == 'home' (and in the builder).
+        let switch = &card.root;
+        assert_eq!(switch.kind, Kind::Switch);
+        assert_eq!(switch.props.bindings.get("checked").map(|b| (b.source, b.name.as_str())), Some((Source::Global, "Is Light Mode")));
+        let visible = switch.props.bindings.get("visible").unwrap();
+        assert_eq!((crate::bindings::describe(visible).as_str(), switch.props.show_in_builder), ("type == 'home'", true));
+        assert!(crate::codegen::component_file(&project, card).text.contains("'home'"), "the condition is exported");
+        let page = project.pages.iter().find(|p| p.name == "Library").unwrap();
+        assert!(page.disable_android_back_button && page.safe_area && !page.hide_keyboard_on_tap);
+        assert!(page.nav_style.always_show && page.nav_style.icon_size == Some(26.0));
+        let list = &page.root.children[0];
+        let value = list.inspector.dynamic.as_ref().and_then(|d| d.value.as_ref()).unwrap();
+        assert_eq!(crate::bindings::describe(value), "Sorted appMenu → List Contains Item by Item in List → menu_index");
+        let instance = &list.children[0];
+        let shown = |name: &str| instance.inspector.component_arguments.get(name).and_then(|i| i.variable.as_deref()).map(crate::bindings::describe);
+        assert_eq!((shown("mediaID").as_deref(), shown("output").as_deref()), (Some("menu item → id"), Some("parseJson(a)")));
+        let output = instance.inspector.component_arguments["output"].variable.as_deref().unwrap();
+        assert_eq!(output.args["textString"].variable.as_deref().map(|b| (b.source, b.name.as_str(), b.page)), Some((Source::DynamicItem, "menu.output", Some(list.id))));
+        assert_eq!(instance.inspector.widget_fields.get(crate::widgets::component_ref::UNIQUE_KEY).and_then(|i| i.variable.as_deref()).map(crate::bindings::describe).as_deref(), Some("Text Combination"));
+        let camera = &page.root.children[1];
+        let args = camera.props.custom_args();
+        assert_eq!((args["fontSize"].as_str(), args["colour"].as_str(), camera.props.height), ("24.0", "#FFFFFFFF", 95.0));
+        assert_eq!(crate::bindings::bound(&args["recording"]).map(|b| (b.source, b.name)), Some((Source::PageState, "isRecording".to_string())));
+    }
+
     #[test]
     fn a_wrap_reads_all_its_settings() {
         let mut files = BTreeMap::new();
@@ -2220,7 +2529,7 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
         let files = BTreeMap::new();
         let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
-            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), state_types: HashMap::new(), widget_keys: HashMap::new(), report: Report::default(),
             data_keys: Default::default(), queries: 0 };
         reader.common(&mut p, &v);
         assert_eq!((p.flex, p.flexible), (1, true));

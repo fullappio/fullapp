@@ -322,7 +322,8 @@ mod tests {
     fn a_bound_span_shows_its_variables() {
         let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
         let shapes = fingerprint_selected(node, id, &[]);
-        let shown = shapes.lines().filter(|l| l.contains(" · ")).count();
+        // Each as FlutterFlow's chip, its description in orange.
+        let shown = shapes.lines().filter(|l| l.starts_with("text") && l.contains("df8959ff")).count();
         assert_eq!(shown, 3, "{shapes}");
     }
 
@@ -3114,7 +3115,6 @@ mod tests {
                 p.height_mode = SizeMode::Auto;
                 bind(p, "height", "Double");
             }), &[]),
-            ("trigger_menu", widget("RatingCard", |_| {}), &["Not connected"]),
         ];
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
@@ -3739,7 +3739,7 @@ mod tests {
             let n = paged(kind, |n| bind(&mut n.props, key, ty));
             let id = n.id;
             let print = fingerprint_selected(n, id, &[]);
-            assert!(print.contains("App State · value"), "{kind:?} {key}");
+            assert!(print.contains("df8959ff \"value\""), "{kind:?} {key}");
         }
     }
 

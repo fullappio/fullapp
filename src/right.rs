@@ -200,8 +200,19 @@ fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> egui::Respo
     })
 }
 
+/// The name an instance goes by while it has none of its own: its component's (CardMediaList), its custom widget's
+/// (CameraRecord), as FlutterFlow's panel heads it (04-, 05-…-rightpanel.png); else its kind's.
+fn default_name(project: &Project, n: &Node) -> String {
+    match n.kind {
+        Kind::ComponentRef => project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or_else(|| n.kind.label().to_string()),
+        Kind::CustomWidget if !n.props.custom_name().is_empty() => n.props.custom_name().clone(),
+        _ => n.kind.label().to_string(),
+    }
+}
+
 fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     let (glyph, kind) = match app.selected_node() {
+        Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&app.project, n)),
         Some(n) => (n.kind.icon(), n.kind.label().to_string()),
         None => match app.editing {
             Editing::Page(_) => (crate::widget_icons::SCAFFOLD, "Scaffold".to_string()),
@@ -221,15 +232,17 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             // [name] gem · layout-template · swatch-book, 38 apart (i-0.png); two buttons on widgets
             // without theme widgets, none on Divider, Spacer, VerticalDivider (head_buttons.json).
             let kind = app.selected_node().map(|n| n.kind);
-            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider));
+            // A component's or a custom widget's instance has no buttons (04-, 05-…-rightpanel.png).
+            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget));
             let themed = kind.is_some_and(crate::theme_widgets::supports);
             let buttons = if bare { 0.0 } else if themed { 3.0 } else { 2.0 };
             let w = (ui.available_width() - buttons * 38.0).max(80.0);
-            let mut name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
+            let default = app.selected_node().map(|n| default_name(&app.project, n)).unwrap_or_default();
+            let mut name = app.selected_node().map(|n| if n.name.is_empty() { default.clone() } else { n.name.clone() }).unwrap_or_default();
             let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
             if r.changed() {
                 if let Some(n) = app.selected_node_mut() {
-                    n.name = if name == n.kind.label() { String::new() } else { name };
+                    n.name = if name == n.kind.label() || name == default { String::new() } else { name };
                 }
             }
             if !bare && head_button(ui, '\u{e242}', "Convert to Component", "Convert to reusable custom component.").clicked() {
@@ -611,11 +624,16 @@ pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, bind
             let mut value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
             let unit_key = format!("{key}_unit");
             let mut percent = p.spec.get(&unit_key).is_some_and(|u| u == "%");
-            let button = |ui: &mut Ui| if let Some((bkey, expected)) = crate::bindings::field(k, label) {
+            // A custom widget's size is required, without a variable nor ∞ (05-…-camerarecord: « Width * »).
+            let custom = k == Kind::CustomWidget;
+            let button = |ui: &mut Ui| if custom {
+                ui.add_space(-4.0);
+                ui.label(RichText::new("*").color(RED).size(12.5));
+            } else if let Some((bkey, expected)) = crate::bindings::field(k, label) {
                 crate::bindings::variable_button(ui, label, id, bkey, expected, bindings, choices);
             };
             // A WebView's size has no ∞ (right/strips/webview).
-            if size_cell_with(ui, ("size-pair", id, key), label, &mut value, &mut percent, button, k != Kind::WebView) {
+            if size_cell_with(ui, ("size-pair", id, key), label, &mut value, &mut percent, button, k != Kind::WebView && !custom) {
                 let (m, val) = match value { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
                 if col == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
                 if percent { p.spec.insert(unit_key, "%".into()); } else { p.spec.remove(&unit_key); }
@@ -1738,20 +1756,27 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
         // Conditional ⟶ Responsive ⟶ Opacity, as the live capture.
         let cond_id = ui.make_persistent_id(("conditional-visibility", id));
-        let mut conditional = ui.data(|d| d.get_temp::<bool>(cond_id)).unwrap_or(!p.visible_if.is_empty());
+        let mut conditional = ui.data(|d| d.get_temp::<bool>(cond_id)).unwrap_or(!p.visible_if.is_empty() || bindings.contains_key("visible"));
         ui.horizontal(|ui| {
             let label = ui.add(egui::Label::new(RichText::new("Conditional").color(MUTED).size(12.5)).sense(Sense::click()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let changed = toggle(ui, &mut conditional).changed();
                 if label.clicked() { conditional = !conditional; }
-                if (changed || label.clicked()) && !conditional { p.visible_if.clear(); }
+                if (changed || label.clicked()) && !conditional { p.visible_if.clear(); bindings.remove("visible"); }
             });
         });
         ui.data_mut(|d| d.insert_temp(cond_id, conditional));
         // Measured on right/live/*-0: "Conditional" to "Responsive" 37 px, "Responsive" to
         // "Opacity" 32 px.
         ui.add_space(7.0);
-        if conditional {
+        if let Some(condition) = bindings.get("visible").cloned().filter(|_| conditional) {
+            // The condition as FlutterFlow's chip (07-…-switch: « type == 'home' »), then Show in UI Builder.
+            let chip = crate::bindings::chip(ui, ("visible", id), crate::bindings::type_glyph(VarType::Boolean, false), &crate::bindings::describe(&condition), false);
+            if chip.removed { bindings.remove("visible"); }
+            ui.add_space(2.0);
+            square_check(ui, &mut p.show_in_builder, "Show in UI Builder", TEXT);
+            ui.add_space(4.0);
+        } else if conditional {
             property_row!(ui, "Show only if", |ui| {
                 let shown = if p.visible_if.is_empty() { "Always".to_string() } else { p.visible_if.clone() };
                 egui::ComboBox::from_id_salt(("vis", id)).selected_text(shown).show_ui(ui, |ui| {
@@ -1860,7 +1885,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
-            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
@@ -1870,13 +1895,15 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
-            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
     let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
-    if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
+    // A custom widget's section holds its size and parameters (« Custom Widget Properties », 05-…-camerarecord).
+    let words = if k == Kind::CustomWidget { "width height size enforce parameters callbacks text style color icon value options" } else { "text style color icon value options" };
+    if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, words, |ui| match k {
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
@@ -1895,7 +1922,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
-            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -1918,7 +1945,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
             components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
-            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None, flows: &n.flows };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
@@ -2052,16 +2079,42 @@ fn page_props(app: &mut FlowApp, ui: &mut Ui) {
         page_toggle(ui, "Disable Android Back Button", &mut pg.disable_android_back_button);
         page_toggle(ui, "Disable Resize To Avoid Bottom Inset", &mut pg.disable_resize_to_avoid_bottom_inset);
     });
-    section(ui, &q, "Nav Bar Item Properties", "nav bar", |ui| {
+    // 01-userlibrary-nothing-selected.png: Show on Nav Bar, Always Show Nav Bar on Page, the Label (translatable), the
+    // Nav Bar Icon (its icon, Icon Size, Different Active Icon), Custom Nav Bar Text Style.
+    section(ui, &q, "Nav Bar Item Properties", "nav bar icon label always show active text style", |ui| {
         let mut on = pg.nav_item.is_some();
         if page_toggle(ui, "Show on Nav Bar", &mut on).changed() {
             pg.nav_item = if on { Some(NavItem { label: pg.name.clone(), icon: "home".into() }) } else { None };
         }
+        let page_id = pg.id;
+        let style = &mut pg.nav_style;
         if let Some(it) = pg.nav_item.as_mut() {
-            row(ui, "Label", |ui| {
-                ui.text_edit_singleline(&mut it.label);
-            });
-            row(ui, "Icon", |ui| icon_combo(ui, "navico", &mut it.icon));
+            ui.add_space(6.0);
+            page_toggle(ui, "Always Show Nav Bar on Page", &mut style.always_show);
+            ui.add_space(6.0);
+            let top = ui.cursor().min;
+            let width = ui.available_width();
+            ui.label(RichText::new("Label").color(MUTED).size(12.5));
+            let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 18.0));
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
+            ui.interact(r, ui.make_persistent_id(("nav-label-translate", page_id)), Sense::hover()).on_hover_text("Translate");
+            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut it.label).vertical_align(egui::Align::Center));
+            ui.add_space(4.0);
+            if sub_section(ui, &q, "Nav Bar Icon") {
+                crate::icon_picker::button(ui, ("navico", page_id), &mut it.icon, &[]);
+                ui.label(RichText::new("Icon Size").color(MUTED).size(12.5));
+                let mut size = style.icon_size.unwrap_or(24.0);
+                ui.allocate_ui(vec2(132.0_f32.min(ui.available_width()), 30.0), |ui| if value_box(ui, ("nav-icon-size", page_id), &mut size) { style.icon_size = Some(size); });
+                ui.add_space(4.0);
+                page_toggle(ui, "Different Active Icon", &mut style.different_active_icon);
+                if style.different_active_icon {
+                    ui.label(RichText::new("Active Icon").color(MUTED).size(12.5));
+                    crate::icon_picker::button(ui, ("navactive", page_id), &mut style.active_icon, &[]);
+                }
+            }
+            ui.add_space(4.0);
+            ui.separator();
+            page_toggle(ui, "Custom Nav Bar Text Style", &mut style.custom_text_style);
             let _ = show_nav;
         }
     });
@@ -2173,7 +2226,9 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
 }
 
 fn page_toggle(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
+    // Rows 40 apart, as FlutterFlow's Scaffold switches (01-userlibrary-nothing-selected.png).
     ui.horizontal(|ui| {
+        ui.set_min_height(32.0);
         let width = (ui.available_width() - 34.0 - ui.spacing().item_spacing.x).max(1.0);
         let text = ui.allocate_ui_with_layout(vec2(width, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(width);

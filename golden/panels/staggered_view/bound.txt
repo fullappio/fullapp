@@ -144,41 +144,41 @@ text 1149 1013 e6e7eaff "StaggeredView Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Cross Axis Count"
 text 1255 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
+rect 1149 1069 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e0ef}"
+text 1182 1077 df8959ff "value"
 text 1317 1043.5 e6e7eaff "Cross Axis Spacing"
 text 1435.1 1043.5 dd976dff "\u{e986}"
-text 1317 1069 e6e7eaff "App State · value"
-rect 1429.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1073 b4b4b4ff "×"
-text 1149 1103.5 e6e7eaff "Main Axis Spacing"
-text 1261.1 1103.5 dd976dff "\u{e986}"
-text 1149 1129 e6e7eaff "App State · value"
-rect 1261.6 1133 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1133 b4b4b4ff "×"
-text 1149 1163.5 e6e7eaff "Start Spacing"
-text 1233.1 1163.5 dd976dff "\u{e986}"
-text 1149 1189 e6e7eaff "App State · value"
-rect 1261.6 1193 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1193 b4b4b4ff "×"
-text 1317 1163.5 e6e7eaff "End Spacing"
-text 1395.1 1163.5 dd976dff "\u{e986}"
-text 1317 1189 e6e7eaff "App State · value"
-rect 1429.6 1193 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1193 b4b4b4ff "×"
-text 1149 1228.5 e6e7eaff "Shrink Wrap"
-rect 1443 1226 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1236 7 ffffffff
-text 1149 1259 e6e7eaff "Scrollable"
-rect 1149 1280 328 32 fill 1c2026ff stroke 1 262c32ff
-text 1225.5 1289 969aa1ff "\u{e1b7}"
-rect 1313 1283 161 26 fill 111215ff stroke 1 22272dff
-text 1386.5 1289 e6e7eaff "\u{e1c7}"
-line 1149 1323 1477 1323 1 2a2c31ff
-text 1149 1342 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1342.5 969aa1ff "\u{e06f}"
-line 1149 1373 1477 1373 1 2a2c31ff
+rect 1317 1069 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1078 a0a6adff "\u{e132}"
+text 1350 1077 df8959ff "value"
+text 1149 1111.5 e6e7eaff "Main Axis Spacing"
+text 1261.1 1111.5 dd976dff "\u{e986}"
+rect 1149 1137 164 32 fill 00000000 stroke 1 2e333aff
+text 1159 1146 a0a6adff "\u{e132}"
+text 1182 1145 df8959ff "value"
+text 1149 1179.5 e6e7eaff "Start Spacing"
+text 1233.1 1179.5 dd976dff "\u{e986}"
+rect 1149 1205 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1214 a0a6adff "\u{e132}"
+text 1182 1213 df8959ff "value"
+text 1317 1179.5 e6e7eaff "End Spacing"
+text 1395.1 1179.5 dd976dff "\u{e986}"
+rect 1317 1205 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1214 a0a6adff "\u{e132}"
+text 1350 1213 df8959ff "value"
+text 1149 1252.5 e6e7eaff "Shrink Wrap"
+rect 1443 1250 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1260 7 ffffffff
+text 1149 1283 e6e7eaff "Scrollable"
+rect 1149 1304 328 32 fill 1c2026ff stroke 1 262c32ff
+text 1225.5 1313 969aa1ff "\u{e1b7}"
+rect 1313 1307 161 26 fill 111215ff stroke 1 22272dff
+text 1386.5 1313 e6e7eaff "\u{e1c7}"
+line 1149 1347 1477 1347 1 2a2c31ff
+text 1149 1366 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1366.5 969aa1ff "\u{e06f}"
+line 1149 1397 1477 1397 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

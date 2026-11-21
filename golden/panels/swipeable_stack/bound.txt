@@ -149,73 +149,73 @@ text 1149 1091 e6e7eaff "SwipeableStack Properties"
 text 1461.5 1091.5 969aa1ff "\u{e06d}"
 text 1149 1121.5 e6e7eaff "Loop"
 text 1183.1 1121.5 dd976dff "\u{e986}"
-text 1149 1147 e6e7eaff "App State · value"
-rect 1261.6 1151 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1151 b4b4b4ff "×"
-text 1149 1181.5 e6e7eaff "Allowed Swipe Direction"
-rect 1149 1207 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1215 e6e7eaff "All"
-text 1454 1216 969aa1ff "\u{e06d}"
-text 1149 1249.5 e6e7eaff "Card Display Count"
-text 1267 1249.5 dd976dff "\u{e986}"
-text 1149 1275 e6e7eaff "App State · value"
-rect 1261.6 1279 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1279 b4b4b4ff "×"
-text 1317 1249.5 e6e7eaff "Next Card Scale"
-text 1416.8 1249.5 dd976dff "\u{e986}"
-text 1317 1275 e6e7eaff "App State · value"
-rect 1429.6 1279 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1279 b4b4b4ff "×"
-text 1149 1309.5 e6e7eaff "Swipe Threshold"
-text 1252.3 1309.5 dd976dff "\u{e986}"
-text 1149 1335 e6e7eaff "App State · value"
-rect 1261.6 1339 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1339 b4b4b4ff "×"
-text 1317 1309.5 e6e7eaff "Max Angle"
-text 1382.8 1309.5 dd976dff "\u{e986}"
-text 1317 1335 e6e7eaff "App State · value"
-rect 1429.6 1339 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1339 b4b4b4ff "×"
-text 1149 1365 e6e7eaff "Back Card Offset"
-text 1149 1389.5 e6e7eaff "Horizontal"
-text 1213.5 1389.5 dd976dff "\u{e986}"
-text 1149 1415 e6e7eaff "App State · value"
-rect 1261.6 1419 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1419 b4b4b4ff "×"
-text 1317 1389.5 e6e7eaff "Vertical"
-text 1366.5 1389.5 dd976dff "\u{e986}"
-text 1317 1415 e6e7eaff "App State · value"
-rect 1429.6 1419 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1419 b4b4b4ff "×"
-text 1149 1447 e6e7eaff "Card\nPadding"
-rect 1204.6 1445 78 34 fill 1e2024ff stroke 0 00000000
-rect 1206.6 1450 36 24 fill 141518ff stroke 0 00000000
-text 1218.1 1455.5 e6e7eaff "\u{e257}"
-text 1256.1 1455.5 969aa1ff "\u{e167}"
-rect 1464 1450 13 24 fill 00000000 stroke 0 00000000
-text 1464 1455.5 b4b4b4ff "\u{e148}"
-rect 1443 1450 13 24 fill 00000000 stroke 0 00000000
-text 1443 1455.5 b4b4b4ff "\u{e0f3}"
-rect 1422 1450 13 24 fill 00000000 stroke 0 00000000
-text 1422 1455.5 b4b4b4ff "\u{e09e}"
-rect 1149 1485 328 127 fill 00000000 stroke 1 252a30ff
-line 1307 1491 1319 1491 2 969aa1ff
-line 1307 1606 1319 1606 2 969aa1ff
-line 1155 1542.5 1155 1554.5 2 969aa1ff
-line 1471 1542.5 1471 1554.5 2 969aa1ff
+rect 1149 1147 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1156 a0a6adff "\u{e18b}"
+text 1182 1155 df8959ff "value"
+text 1149 1189.5 e6e7eaff "Allowed Swipe Direction"
+rect 1149 1215 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1223 e6e7eaff "All"
+text 1454 1224 969aa1ff "\u{e06d}"
+text 1149 1257.5 e6e7eaff "Card Display Count"
+text 1267 1257.5 dd976dff "\u{e986}"
+rect 1149 1283 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1292 a0a6adff "\u{e0ef}"
+text 1182 1291 df8959ff "value"
+text 1317 1257.5 e6e7eaff "Next Card Scale"
+text 1416.8 1257.5 dd976dff "\u{e986}"
+rect 1317 1283 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1292 a0a6adff "\u{e132}"
+text 1350 1291 df8959ff "value"
+text 1149 1325.5 e6e7eaff "Swipe Threshold"
+text 1252.3 1325.5 dd976dff "\u{e986}"
+rect 1149 1351 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1360 a0a6adff "\u{e132}"
+text 1182 1359 df8959ff "value"
+text 1317 1325.5 e6e7eaff "Max Angle"
+text 1382.8 1325.5 dd976dff "\u{e986}"
+rect 1317 1351 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1360 a0a6adff "\u{e132}"
+text 1350 1359 df8959ff "value"
+text 1149 1389 e6e7eaff "Back Card Offset"
+text 1149 1413.5 e6e7eaff "Horizontal"
+text 1213.5 1413.5 dd976dff "\u{e986}"
+rect 1149 1439 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1448 a0a6adff "\u{e132}"
+text 1182 1447 df8959ff "value"
+text 1317 1413.5 e6e7eaff "Vertical"
+text 1366.5 1413.5 dd976dff "\u{e986}"
+rect 1317 1439 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1448 a0a6adff "\u{e132}"
+text 1350 1447 df8959ff "value"
+text 1149 1479 e6e7eaff "Card\nPadding"
+rect 1204.6 1477 78 34 fill 1e2024ff stroke 0 00000000
+rect 1206.6 1482 36 24 fill 141518ff stroke 0 00000000
+text 1218.1 1487.5 e6e7eaff "\u{e257}"
+text 1256.1 1487.5 969aa1ff "\u{e167}"
+rect 1464 1482 13 24 fill 00000000 stroke 0 00000000
+text 1464 1487.5 b4b4b4ff "\u{e148}"
+rect 1443 1482 13 24 fill 00000000 stroke 0 00000000
+text 1443 1487.5 b4b4b4ff "\u{e0f3}"
+rect 1422 1482 13 24 fill 00000000 stroke 0 00000000
+text 1422 1487.5 b4b4b4ff "\u{e09e}"
+rect 1149 1517 328 127 fill 00000000 stroke 1 252a30ff
+line 1307 1523 1319 1523 2 969aa1ff
+line 1307 1638 1319 1638 2 969aa1ff
+line 1155 1574.5 1155 1586.5 2 969aa1ff
+line 1471 1574.5 1471 1586.5 2 969aa1ff
 shape inf inf -inf -inf
-text 1308.8 1505 8a8b8c99 "T"
-text 1313 1505 e6e7eaff ""
+text 1308.8 1537 8a8b8c99 "T"
+text 1313 1537 e6e7eaff ""
 shape inf inf -inf -inf
-text 1181.3 1538.5 8a8b8c99 "L"
-text 1185 1538.5 e6e7eaff ""
+text 1181.3 1570.5 8a8b8c99 "L"
+text 1185 1570.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1436.8 1538.5 8a8b8c99 "R"
-text 1441 1538.5 e6e7eaff ""
+text 1436.8 1570.5 8a8b8c99 "R"
+text 1441 1570.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1308.8 1572 8a8b8c99 "B"
-text 1313 1572 e6e7eaff ""
-line 1149 1623 1477 1623 1 2a2c31ff
+text 1308.8 1604 8a8b8c99 "B"
+text 1313 1604 e6e7eaff ""
+line 1149 1655 1477 1655 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

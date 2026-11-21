@@ -86,27 +86,27 @@ text 1182 644 e6e7eaff "Alternate"
 text 1287.5 645.5 969aa1ff "\u{e1b2}"
 text 1317 611.5 e6e7eaff "Thickness"
 text 1381 611.5 dd976dff "\u{e986}"
-text 1317 637 e6e7eaff "App State · value"
-rect 1429.6 641 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 641 b4b4b4ff "×"
-text 1149 673 e6e7eaff "Width"
-rect 1149 694 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 701 e6e7eaff ""
-text 1317 677.5 e6e7eaff "Height"
-text 1360 677.5 dd976dff "\u{e986}"
-text 1317 703 e6e7eaff "App State · value"
-rect 1429.6 707 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 707 b4b4b4ff "×"
-text 1149 733 e6e7eaff "Indent"
-rect 1149 754 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 761 e6e7eaff ""
-text 1317 733 e6e7eaff "End-Indent"
-rect 1317 754 160 30 fill 16191dff stroke 1 333c43ff
-text 1321 761 e6e7eaff ""
-line 1149 795 1477 795 1 2a2c31ff
-text 1149 814 e6e7eaff "Additional Flutter Properties"
-text 1461.5 814.5 969aa1ff "\u{e06f}"
-line 1149 845 1477 845 1 2a2c31ff
+rect 1317 637 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 646 a0a6adff "\u{e132}"
+text 1350 645 df8959ff "value"
+text 1149 675 e6e7eaff "Width"
+rect 1149 696 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 703 e6e7eaff ""
+text 1317 679.5 e6e7eaff "Height"
+text 1360 679.5 dd976dff "\u{e986}"
+rect 1317 705 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 714 a0a6adff "\u{e132}"
+text 1350 713 df8959ff "value"
+text 1149 743 e6e7eaff "Indent"
+rect 1149 764 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 771 e6e7eaff ""
+text 1317 743 e6e7eaff "End-Indent"
+rect 1317 764 160 30 fill 16191dff stroke 1 333c43ff
+text 1321 771 e6e7eaff ""
+line 1149 805 1477 805 1 2a2c31ff
+text 1149 824 e6e7eaff "Additional Flutter Properties"
+text 1461.5 824.5 969aa1ff "\u{e06f}"
+line 1149 855 1477 855 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

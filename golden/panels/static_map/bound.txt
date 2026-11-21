@@ -143,94 +143,94 @@ text 1149 1013 e6e7eaff "Static Map"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
 text 1149 1043.5 e6e7eaff "Mapbox API Key"
 text 1250.5 1043.5 dd976dff "\u{e986}"
-text 1149 1069 e6e7eaff "App State · value"
-rect 1261.6 1073 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1073 b4b4b4ff "×"
-text 1149 1099 e6e7eaff "Get it from mapbox.com"
-text 1149 1123.5 e6e7eaff "Location (Lat, Lng)"
-text 1264 1123.5 dd976dff "\u{e986}"
-text 1149 1149 e6e7eaff "App State · value"
-rect 1261.6 1153 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1153 b4b4b4ff "×"
-text 1317 1123.5 e6e7eaff " "
-text 1325 1123.5 dd976dff "\u{e986}"
-text 1317 1149 e6e7eaff "App State · value"
-rect 1429.6 1153 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1153 b4b4b4ff "×"
-text 1149 1183.5 e6e7eaff "Map Style"
-rect 1149 1209 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1217 e6e7eaff "Light"
-text 1454 1218 969aa1ff "\u{e06d}"
-text 1149 1251.5 e6e7eaff "Map Zoom"
-text 1216.4 1251.5 dd976dff "\u{e986}"
-text 1149 1277 e6e7eaff "App State · value"
-rect 1261.6 1281 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1281 b4b4b4ff "×"
-text 1317 1251.5 e6e7eaff "Map Tilt"
-text 1369 1251.5 dd976dff "\u{e986}"
-text 1317 1277 e6e7eaff "App State · value"
-rect 1429.6 1281 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1281 b4b4b4ff "×"
-text 1149 1311.5 e6e7eaff "Map Rotation"
-text 1231.8 1311.5 dd976dff "\u{e986}"
-text 1149 1337 e6e7eaff "App State · value"
-rect 1261.6 1341 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1341 b4b4b4ff "×"
-text 1317 1311.5 e6e7eaff "Map Marker Color"
-text 1427.2 1311.5 dd976dff "\u{e986}"
-text 1317 1337 e6e7eaff "App State · value"
-rect 1429.6 1341 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1437.6 1341 b4b4b4ff "×"
-text 1149 1371.5 e6e7eaff "Map Marker URL"
-text 1251.5 1371.5 dd976dff "\u{e986}"
-text 1149 1397 e6e7eaff "App State · value"
-rect 1261.6 1401 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1401 b4b4b4ff "×"
-text 1149 1427 e6e7eaff "Marker will not be resized from URL"
-line 1149 1452 1477 1452 1 2a2c31ff
-text 1149 1469 e6e7eaff "Static Map Image"
-text 1461.5 1469.5 969aa1ff "\u{e06d}"
-text 1149 1499.5 e6e7eaff "Width"
-text 1195.4 1499.5 dd976dff "\u{e986}"
-rect 1257 1495 52 21 fill 1e2024ff stroke 0 00000000
-rect 1259 1497 24 17 fill 2c2e34ff stroke 0 00000000
-text 1264.3 1499 e6e7eaff "PX"
-text 1290.5 1499 969aa1ff "%"
-rect 1149 1525 160 32 fill 00000000 stroke 1 2a2c31ff
+rect 1149 1069 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1078 a0a6adff "\u{e198}"
+text 1182 1077 df8959ff "value"
+text 1149 1107 e6e7eaff "Get it from mapbox.com"
+text 1149 1131.5 e6e7eaff "Location (Lat, Lng)"
+text 1264 1131.5 dd976dff "\u{e986}"
+rect 1149 1157 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1166 a0a6adff "\u{e132}"
+text 1182 1165 df8959ff "value"
+text 1317 1131.5 e6e7eaff " "
+text 1325 1131.5 dd976dff "\u{e986}"
+rect 1317 1157 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1166 a0a6adff "\u{e132}"
+text 1350 1165 df8959ff "value"
+text 1149 1199.5 e6e7eaff "Map Style"
+rect 1149 1225 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1233 e6e7eaff "Light"
+text 1454 1234 969aa1ff "\u{e06d}"
+text 1149 1267.5 e6e7eaff "Map Zoom"
+text 1216.4 1267.5 dd976dff "\u{e986}"
+rect 1149 1293 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1302 a0a6adff "\u{e0ef}"
+text 1182 1301 df8959ff "value"
+text 1317 1267.5 e6e7eaff "Map Tilt"
+text 1369 1267.5 dd976dff "\u{e986}"
+rect 1317 1293 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1302 a0a6adff "\u{e132}"
+text 1350 1301 df8959ff "value"
+text 1149 1335.5 e6e7eaff "Map Rotation"
+text 1231.8 1335.5 dd976dff "\u{e986}"
+rect 1149 1361 160 32 fill 00000000 stroke 1 2e333aff
+text 1159 1370 a0a6adff "\u{e132}"
+text 1182 1369 df8959ff "value"
+text 1317 1335.5 e6e7eaff "Map Marker Color"
+text 1427.2 1335.5 dd976dff "\u{e986}"
+rect 1317 1361 160 32 fill 00000000 stroke 1 2e333aff
+text 1327 1370 a0a6adff "\u{e1dd}"
+text 1350 1369 df8959ff "value"
+text 1149 1403.5 e6e7eaff "Map Marker URL"
+text 1251.5 1403.5 dd976dff "\u{e986}"
+rect 1149 1429 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1438 a0a6adff "\u{e198}"
+text 1182 1437 df8959ff "value"
+text 1149 1467 e6e7eaff "Marker will not be resized from URL"
+line 1149 1492 1477 1492 1 2a2c31ff
+text 1149 1509 e6e7eaff "Static Map Image"
+text 1461.5 1509.5 969aa1ff "\u{e06d}"
+text 1149 1539.5 e6e7eaff "Width"
+text 1195.4 1539.5 dd976dff "\u{e986}"
+rect 1257 1535 52 21 fill 1e2024ff stroke 0 00000000
+rect 1259 1537 24 17 fill 2c2e34ff stroke 0 00000000
+text 1264.3 1539 e6e7eaff "PX"
+text 1290.5 1539 969aa1ff "%"
+rect 1149 1565 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 1533 e6e7eaff "300.0"
-rect 1286 1529 14 24 fill 00000000 stroke 0 00000000
-text 1286 1532 b4b4b4ff "∞"
-text 1317 1499.5 e6e7eaff "Height"
-text 1367.5 1499.5 dd976dff "\u{e986}"
-rect 1425 1495 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 1497 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 1499 e6e7eaff "PX"
-text 1458.5 1499 969aa1ff "%"
-rect 1317 1525 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 1573 e6e7eaff "300.0"
+rect 1286 1569 14 24 fill 00000000 stroke 0 00000000
+text 1286 1572 b4b4b4ff "∞"
+text 1317 1539.5 e6e7eaff "Height"
+text 1367.5 1539.5 dd976dff "\u{e986}"
+rect 1425 1535 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 1537 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 1539 e6e7eaff "PX"
+text 1458.5 1539 969aa1ff "%"
+rect 1317 1565 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1330 1533 e6e7eaff "300.0"
-rect 1454 1529 14 24 fill 00000000 stroke 0 00000000
-text 1454 1532 b4b4b4ff "∞"
-text 1149 1567.5 e6e7eaff "Border Radius"
-text 1236 1567.5 dd976dff "\u{e986}"
-text 1149 1593 e6e7eaff "App State · value"
-rect 1261.6 1597 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1597 b4b4b4ff "×"
-text 1149 1632.5 e6e7eaff "Cached"
-rect 1443 1630 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 1640 7 ffffffff
-text 1149 1667.5 e6e7eaff "Box Fit"
-rect 1149 1693 214 32 fill 1c2026ff stroke 1 262c32ff
-text 1159.9 1702 969aa1ff "\u{e121}"
-text 1189.6 1702 969aa1ff "\u{e167}"
-rect 1211.4 1696 29.7 26 fill 111215ff stroke 1 22272dff
-text 1219.3 1702 e6e7eaff "\u{e257}"
-text 1249 1702 969aa1ff "\u{e1c6}"
-text 1278.7 1702 969aa1ff "\u{e1c7}"
-text 1308.4 1702 969aa1ff "\u{e1b2}"
-text 1338.1 1702 969aa1ff "\u{e220}"
-line 1149 1736 1477 1736 1 2a2c31ff
+text 1330 1573 e6e7eaff "300.0"
+rect 1454 1569 14 24 fill 00000000 stroke 0 00000000
+text 1454 1572 b4b4b4ff "∞"
+text 1149 1607.5 e6e7eaff "Border Radius"
+text 1236 1607.5 dd976dff "\u{e986}"
+rect 1149 1633 328 32 fill 00000000 stroke 1 2e333aff
+text 1159 1642 a0a6adff "\u{e132}"
+text 1182 1641 df8959ff "value"
+text 1149 1680.5 e6e7eaff "Cached"
+rect 1443 1678 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1688 7 ffffffff
+text 1149 1715.5 e6e7eaff "Box Fit"
+rect 1149 1741 214 32 fill 1c2026ff stroke 1 262c32ff
+text 1159.9 1750 969aa1ff "\u{e121}"
+text 1189.6 1750 969aa1ff "\u{e167}"
+rect 1211.4 1744 29.7 26 fill 111215ff stroke 1 22272dff
+text 1219.3 1750 e6e7eaff "\u{e257}"
+text 1249 1750 969aa1ff "\u{e1c6}"
+text 1278.7 1750 969aa1ff "\u{e1c7}"
+text 1308.4 1750 969aa1ff "\u{e1b2}"
+text 1338.1 1750 969aa1ff "\u{e220}"
+line 1149 1784 1477 1784 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
