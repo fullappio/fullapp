@@ -1940,6 +1940,9 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 if let Some(e) = num(&bar, "appBar.elevationValue.inputValue") { app_bar.elevation = e; }
                 if let Some(c) = colour(&bar, "appBar.backButtonColorValue") { app_bar.button_color = c; }
                 app_bar.template = text_of(&bar, "appBar.templateType").unwrap_or_default();
+                // The outline's order is the Widget Tree's: a bar written after the body is listed after it.
+                let outline_text = files.get(&format!("page/id-{key}/page-widget-tree-outline.yaml")).map(String::as_str).unwrap_or("");
+                app_bar.after_body = matches!((outline_text.find("\n  body:"), outline_text.find("\n  appBar:")), (Some(b), Some(a)) if b < a);
                 // The title: the first text of the bar's own widgets, with its style and colour
                 // (AppointmentDetailPage in the original: Title Large in Primary Text).
                 if let Some(title) = scaffold.get("appBar").and_then(|a| reader.node(a, &dir, None)).and_then(|n| first_text_node(&n).cloned()) {
@@ -2400,7 +2403,12 @@ mod tests {
         put("page/id-Scaffold_p1/page-widget-tree-outline/node/id-Image_i1.yaml", "key: Image_i1\ntype: Image\nprops:\n  image:\n    dimensions:\n      width:\n        pixelsValue:\n          inputValue: 175\n");
         put("page/id-Scaffold_p1/page-widget-tree-outline/node/id-Icon_f1.yaml", "key: Icon_f1\ntype: Icon\nprops:\n  icon:\n    iconDataValue:\n      inputValue:\n        codePoint: 62000\n        family: FontAwesomeSolid\n        package: font_awesome_flutter\n        packageIcon:\n          fontAwesome: redoAlt\n");
         put("page/id-Scaffold_p1/page-widget-tree-outline/node/id-Icon_g1.yaml", "key: Icon_g1\ntype: Icon\nprops:\n  icon:\n    iconDataValue:\n      inputValue:\n        codePoint: 59393\n        family: MyFlutterApp\n        isCustom: true\n        name: crownn\n");
+        let mut body_first = files.clone();
+        body_first.insert("page/id-Scaffold_p1/page-widget-tree-outline.yaml".into(), "node:\n  key: Scaffold_p1\n  body:\n    key: Column_b1\n  appBar:\n    key: AppBar_a1\n".into());
         let (project, _) = project_from(&files).unwrap();
+        // The Widget Tree lists the bar where the outline writes it: first here, after the body in a page made blank.
+        assert!(!project.pages[0].app_bar.as_ref().unwrap().after_body);
+        assert!(project_from(&body_first).unwrap().0.pages[0].app_bar.as_ref().unwrap().after_body);
         let card = &project.components[0];
         assert_eq!(card.root.kind, Kind::Text, "the dummy root is gone");
         assert_eq!(card.root.props.bindings.get("text").map(|b| b.name.as_str()), Some("title"), "found by key");

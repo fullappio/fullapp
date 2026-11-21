@@ -661,7 +661,7 @@ pub fn command_palette(app: &mut FlowApp, ctx: &egui::Context) {
             Cmd::Code => app.show_code = true,
             Cmd::Download => app.download_code(),
             Cmd::NewPage => app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None }),
-            Cmd::ViewAllPages => app.page_overview.open = true,
+            Cmd::ViewAllPages => { app.left = LeftTab::Pages; crate::page_overview::open(app, ctx, false) },
             Cmd::Undo => app.do_undo(),
             Cmd::Redo => app.do_redo(),
             Cmd::Dark => app.canvas_dark = !app.canvas_dark,

@@ -503,7 +503,8 @@ mod editor_interaction_tests {
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("widget_tree_query"), "CanvasButton".to_string()));
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let out = frame(&ctx, &mut app, size, vec![]);
-        assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t)
+        // The original says it in the Widget Tree title's tooltip only, not under the search (02-arbre/28).
+        assert!(!out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t)
             if t.galley.job.text == "Drag and drop is disabled when searching for widgets.")));
         let start = out.shapes.iter().find_map(|s| match &s.shape {
             egui::Shape::Text(t) if t.galley.job.text == "CanvasButton" => Some(t.pos + t.galley.size() / 2.0), _ => None,

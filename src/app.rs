@@ -1832,15 +1832,19 @@ impl FlowApp {
         if self.view != View::Editor || self.preview.is_some() {
             return;
         }
-        if let Some(tab) = ctx.input(|input| {
+        // Tab+1, Tab+2, Tab+3: the palette, the File Explorer & Widget Tree (the File Explorer when the views are
+        // separate, the Widget Tree on Tab+3 then), Search.
+        let separated = crate::left::explorer_separated(ctx);
+        if let Some((tab, tree)) = ctx.input(|input| {
             if !input.key_down(egui::Key::Tab) { return None; }
-            [(egui::Key::Num1, LeftTab::Palette), (egui::Key::Num2, LeftTab::Pages),
-                (egui::Key::Num3, LeftTab::Search)].into_iter()
+            [(egui::Key::Num1, (LeftTab::Palette, false)), (egui::Key::Num2, (LeftTab::Pages, false)),
+                (egui::Key::Num3, if separated { (LeftTab::Pages, true) } else { (LeftTab::Search, false) })].into_iter()
                 .find_map(|(key, tab)| input.key_pressed(key).then_some(tab))
         }) {
             self.left = tab;
+            if tab != LeftTab::Pages { crate::file_editor::close(self); }
             if tab == LeftTab::Pages {
-                ctx.data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), false));
+                ctx.data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), tree));
             }
         }
         if p {
@@ -2701,7 +2705,12 @@ impl FlowApp {
             // edge at 373 instead of 421).
             let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
                 .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
-            egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { crate::left::panel_width(ctx.content_rect().width()) }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+            // The File Explorer & Widget Tree column is narrower than the palette's (card 52-372 in a 1600 window).
+            let explorer = self.left == LeftTab::Pages && !code_open;
+            // Separate views: 2 wider (card 52-374, 03-vue-separee).
+            let split = explorer && crate::left::explorer_separated(ctx);
+            let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } } else { crate::left::panel_width(ctx.content_rect().width()) };
+            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);
@@ -2718,7 +2727,12 @@ impl FlowApp {
                 crate::right::panel(self, &mut content);
                 ui.allocate_rect(bounds, egui::Sense::hover());
             });
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
+            // View All Pages takes the canvas's place, the panels on both sides staying (04-vue-toutes-pages).
+            if self.page_overview.open && self.left == LeftTab::Pages {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })).show(ctx, |ui| crate::page_overview::panel(self, ui));
+            } else {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
+            }
             }
             }
         }
@@ -2731,7 +2745,7 @@ impl FlowApp {
         crate::left::widget_picker_dialog(self, ctx);
         crate::left::request_widget_dialog(ctx);
         crate::left::floating_palette(self, ctx);
-        crate::page_overview::show(self, ctx);
+        crate::left::tree_add_popover(self, ctx);
         crate::dialogs::rename_project(self, ctx);
         crate::dialogs::logs(self, ctx);
         crate::theme::editor(self, ctx);

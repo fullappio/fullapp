@@ -47,8 +47,10 @@ validations et sa capture.
   reproduisent le même moment (voir `OUTIL.md` : `click`, `hover`, `scroll`, `type`, `key`, `project`…).
 - Si la section n'est pas une page de réglages (palette, arbre, canevas, panneau de droite…), étendre d'abord l'outil
   (`src/settings_parity.rs`) pour qu'un état puisse ouvrir cette vue ; l'audit sait déjà ouvrir ces vues
-  (`src/audit.rs`, `src/panel_parity.rs`).
-- Rendu « avant » (code de départ) : `fullapp --audit evidence/parite/<id>/fullapp/avant --settings-parity --only <id>`.
+  (`src/audit.rs`, `src/panel_parity.rs`). Déjà fait : `"panel": "explorer"` (l'éditeur sur une page, File Explorer &
+  Widget Tree ouvert) avec `project.page_title`, `project.folders`, `project.open`, `project.children` (voir `OUTIL.md`).
+- `--only` compare aussi le nom du fichier d'états : `--only explorer-` rend toute une section.
+- Rendu « avant » (code de départ) : `fullapp --audit evidence/parite/<id>/fullapp/avant --settings-parity --only <id>-`.
 
 ## Étape 4 — Relever les écarts
 

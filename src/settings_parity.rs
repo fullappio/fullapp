@@ -19,6 +19,11 @@
 //! images (`"assets": ["test-asset.png"]`, cited by a setting as `"@asset:test-asset.png"`); `"projects"` lists other
 //! local projects (files under the states folder).
 //! A text may be bounded like panel_parity's: `"x>380,y<500:Docs"` (the first match whose centre fits).
+//!
+//! `"panel": "explorer"` opens the editor on a page with the File Explorer & Widget Tree panel instead of a settings
+//! page. The project is then prepared as the original's: `"project": {"pages": ["SecondPage"], "page_title":
+//! "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage",
+//! "children": {"Column": ["Text"]}}` (see OUTIL-EXPLORER.md next to the section's evidence).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -37,7 +42,11 @@ pub fn rendering() -> bool { RENDERING.load(std::sync::atomic::Ordering::Relaxed
 #[derive(Debug, Clone)]
 pub struct State {
     pub capture: String,
+    /// The states file it comes from, without `.json` (`explorer-01-pages`): `--only` matches it too.
+    pub file: String,
     pub section: String,
+    /// The editor's left panel the state opens instead of a settings page: `"explorer"` (File Explorer & Widget Tree).
+    pub panel: Option<String>,
     pub settings: Vec<(String, String)>,
     pub project: serde_json::Map<String, Value>,
     pub steps: Vec<Step>,
@@ -139,6 +148,8 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
     let size = o.get("size").and_then(Value::as_array).and_then(|a| Some([a.first()?.as_u64()? as u32, a.get(1)?.as_u64()? as u32])).unwrap_or([1600, 1000]);
     Ok(State {
         section: o.get("section").and_then(Value::as_str).unwrap_or("App Details").to_string(),
+        panel: o.get("panel").and_then(Value::as_str).map(String::from),
+        file: String::new(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
         projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
         capture, settings, steps, size,
@@ -154,8 +165,14 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
     for file in files {
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         for s in v.as_array().ok_or_else(|| format!("{}: a list of states", file.display()))? {
-            out.push(parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?);
+            let mut state = parse_state(s).map_err(|e| format!("{}: {e}", file.display()))?;
+            state.file = stem.clone();
+            if let Some(panel) = &state.panel {
+                if panel != "explorer" { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
+            }
+            out.push(state);
         }
     }
     Ok(out)
@@ -386,6 +403,7 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
             project.collections.push(crate::model::DataType { name: name.to_string(), fields: vec![], folder: String::new() });
         }
     }
+    prepare_pages(&mut project, &state.project)?;
     for (key, value) in &state.settings {
         // "@asset:test-asset.png": the media file the state's project holds under that name; "@page:SecondPage": the id
         // of the state's page of that name (a page chosen in a list).
@@ -402,13 +420,67 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
         app.projects.push(crate::app::ProjectEntry { path, project });
     }
     app.view = View::Editor;
-    app.left = LeftTab::Settings;
-    let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
-    app.schema.settings_sel = section;
+    if state.panel.is_some() {
+        // The File Explorer & Widget Tree, on the page the state opens (else the entry page) and its folders folded or
+        // not as the original's.
+        app.left = LeftTab::Pages;
+        if let Some(name) = state.project.get("open").and_then(Value::as_str) {
+            let id = app.project.pages.iter().find(|p| p.name == name).map(|p| p.id).ok_or_else(|| format!("{}: no page {name}", state.capture))?;
+            app.editing = crate::app::Editing::Page(id);
+        }
+        for folder in state.project.get("folders").and_then(Value::as_array).into_iter().flatten() {
+            if let (Some(name), Some(open)) = (folder.get("name").and_then(Value::as_str), folder.get("open").and_then(Value::as_bool)) {
+                crate::left::set_folder_open(&ctx, name, open);
+            }
+        }
+    } else {
+        app.left = LeftTab::Settings;
+        let section = section_index(&state.section).ok_or_else(|| format!("{}: no settings section {:?}", state.capture, state.section))?;
+        app.schema.settings_sel = section;
+    }
     let size = [state.size[0] as f32, state.size[1] as f32];
     let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };
     player.idle(30)?;
     Ok(player)
+}
+
+/// `"project"`'s pages as the original's project holds them: `"page_title"` (every app bar's title, « Page Title » for a
+/// page made blank), `"folders"` (`[{"name": "pages", "pages": ["HomePage"]}]`, the explorer's folders and the pages
+/// they hold) and `"children"` (`{"Column": ["Text"]}`: widgets added, as the palette adds them, to the first widget
+/// of that kind on every page).
+pub fn prepare_pages(project: &mut crate::model::Project, spec: &serde_json::Map<String, Value>) -> Result<(), String> {
+    if let Some(title) = spec.get("page_title").and_then(Value::as_str) {
+        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.title = title.to_string(); } }
+    }
+    if let Some(folders) = spec.get("folders").and_then(Value::as_array) {
+        let mut config = crate::file_editor::configuration(project);
+        for folder in folders {
+            let name = folder.get("name").and_then(Value::as_str).ok_or("a folder needs its name")?;
+            let mut pages = vec![];
+            for page in folder.get("pages").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+                pages.push(project.pages.iter().find(|p| p.name == page).map(|p| p.id).ok_or_else(|| format!("no page {page}"))?);
+            }
+            config.folders.push(crate::file_editor::Folder { name: name.to_string(), pages, ..Default::default() });
+        }
+        crate::file_editor::store(project, &config);
+    }
+    if let Some(children) = spec.get("children").and_then(Value::as_object) {
+        let kinds: Vec<crate::model::Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
+        let kind = |label: &str| kinds.iter().copied().find(|k| k.label() == label).ok_or_else(|| format!("no widget {label}"));
+        for (parent, added) in children {
+            let parent = kind(parent)?;
+            for page in &mut project.pages {
+                let mut found = None;
+                page.root.walk(&mut |n| if found.is_none() && n.kind == parent { found = Some(n.id) });
+                let Some(id) = found else { continue };
+                for child in added.as_array().into_iter().flatten().filter_map(Value::as_str) {
+                    let node = crate::model::Node::new(kind(child)?);
+                    if let Some(n) = page.root.find_mut(id) { n.children.push(node); }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The image and the texts of the last frame.
@@ -458,7 +530,8 @@ pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     RENDERING.store(true, std::sync::atomic::Ordering::Relaxed);
     let states = load(&states_folder())?;
-    let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o))).collect();
+    // The motif matches the capture's name or the states file's (`--only explorer-` : every state of that section).
+    let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o) || s.file.contains(o))).collect();
     if chosen.is_empty() { return Err(format!("no state matches {:?}", only.unwrap_or(""))); }
     let mut failed = 0;
     for state in &chosen {
@@ -514,7 +587,7 @@ mod tests {
         let states = load(&states_folder()).unwrap();
         let mut seen = std::collections::HashSet::new();
         for s in &states {
-            assert!(section_index(&s.section).is_some(), "{}: section {:?}", s.capture, s.section);
+            assert!(s.panel.is_some() || section_index(&s.section).is_some(), "{}: section {:?}", s.capture, s.section);
             assert!(seen.insert(s.capture.clone()), "{} twice", s.capture);
         }
     }
@@ -564,5 +637,192 @@ mod tests {
         assert!(edges(&b) < 25, "{}", edges(&b));
         assert!(mean(&a).abs_diff(mean(&b)) <= 3, "{} {}", mean(&a), mean(&b));
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod explorer_tests {
+    //! The File Explorer & Widget Tree (section « Pages et arbre des widgets »), driven as the parity states drive it.
+    use super::*;
+    use crate::model::Kind;
+
+    const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":true}],"open":"HomePage"}"#;
+
+    fn play(steps: &str) -> (Player<'static>, String) {
+        let json = format!(r#"{{"capture": "x/explorer-test", "panel": "explorer", "project": {PROJECT}, "steps": {steps}}}"#);
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(&json).unwrap()).unwrap()));
+        let dir = std::env::temp_dir().join("fullapp-explorer-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        let shown: String = texts(player.shapes()).into_iter().map(|(r, t)| format!("{}:{}:{t}\n", r.center().x as i32, r.center().y as i32)).collect();
+        (player, shown)
+    }
+    /// The texts drawn in the explorer card (x < 380, above the Widget Tree).
+    fn explorer(player: &Player) -> Vec<String> {
+        texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x < 380.0 && r.center().x > 52.0 && r.center().y > 100.0 && r.center().y < 500.0).map(|(_, t)| t).collect()
+    }
+
+    #[test]
+    fn the_start_project_is_mytesta_with_its_pages_folder_and_page_title() {
+        let (player, _) = play("[]");
+        let app = &player.app;
+        assert_eq!(app.project.pages.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["HomePage", "SecondPage"]);
+        assert!(app.project.pages.iter().all(|p| p.app_bar.as_ref().unwrap().title == "Page Title"));
+        let config = crate::file_editor::configuration(&app.project);
+        assert_eq!(config.folders[0].name, "pages");
+        assert_eq!(config.folders[0].pages, vec![app.project.pages[0].id]);
+        assert_eq!(app.editing, crate::app::Editing::Page(app.project.pages[0].id));
+        let shown = explorer(&player);
+        for row in ["pages", "HomePage", "SecondPage", "Flutter", "Android", "iOS"] { assert!(shown.iter().any(|t| t == row), "{row}: {shown:?}"); }
+    }
+
+    #[test]
+    fn prepare_pages_adds_folders_titles_and_children() {
+        let mut project = start_project("mytesta");
+        project.pages.push(crate::model::page_from_template("Blank", "SecondPage"));
+        let spec: serde_json::Map<String, Value> = serde_json::from_str(r#"{"page_title": "T", "folders": [{"name": "f", "pages": ["SecondPage"]}], "children": {"Column": ["Text", "Button"]}}"#).unwrap();
+        prepare_pages(&mut project, &spec).unwrap();
+        assert!(project.pages.iter().all(|p| p.app_bar.as_ref().unwrap().title == "T"));
+        assert_eq!(crate::file_editor::configuration(&project).folders[0].pages, vec![project.pages[1].id]);
+        assert!(project.pages.iter().all(|p| p.root.children.iter().map(|c| c.kind).collect::<Vec<_>>() == [Kind::Text, Kind::Button]));
+        let bad: serde_json::Map<String, Value> = serde_json::from_str(r#"{"folders": [{"name": "f", "pages": ["Nope"]}]}"#).unwrap();
+        assert!(prepare_pages(&mut project, &bad).is_err());
+    }
+
+    #[test]
+    fn the_explorer_search_ignores_case_and_leaves_the_native_folders_folded() {
+        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}]"#);
+        let shown = explorer(&player);
+        assert!(shown.contains(&"SecondPage".to_string()) && !shown.contains(&"HomePage".to_string()), "{shown:?}");
+        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "dart"}]"#);
+        let shown = explorer(&player);
+        assert!(shown.contains(&"Flutter".to_string()) && !shown.contains(&"main.dart".to_string()), "{shown:?}");
+        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "zzz"}]"#);
+        let shown: Vec<_> = explorer(&player).into_iter().filter(|t| !t.chars().all(|c| c.is_ascii_digit()) && t != "zzz").collect();
+        assert!(["Flutter", "Android", "iOS"].iter().all(|g| shown.contains(&g.to_string())));
+        assert!(!shown.contains(&"pages".to_string()), "{shown:?}");
+    }
+
+    #[test]
+    fn escape_clears_the_explorer_search_and_the_cross_keeps_the_focus() {
+        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"key": "Escape"}]"#);
+        assert!(player.app.tree_query.is_empty());
+        assert!(!player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
+        let (player, _) = play(r#"[{"click_at": [210, 119]}, {"type": "second"}, {"click_at": [338, 119]}]"#);
+        assert!(player.app.tree_query.is_empty());
+        assert!(player.ctx.memory(|m| m.has_focus(egui::Id::new("explorer_search"))));
+    }
+
+    #[test]
+    fn folders_fold_and_files_open_hiding_the_widget_tree() {
+        let (player, _) = play(r#"[{"click": "x<380:pages"}]"#);
+        assert!(!explorer(&player).contains(&"HomePage".to_string()));
+        let (player, shown) = play(r#"[{"click": "Flutter"}, {"click": "x<380:main.dart"}]"#);
+        assert_eq!(player.app.file_editor.path.as_deref(), Some(crate::file_editor::MAIN));
+        assert!(!shown.contains(":Widget Tree\n"), "the Widget Tree hides while a file is open");
+        let (player, shown) = play(r#"[{"click": "Flutter"}, {"click": "x<380:main.dart"}, {"click": "x<380:HomePage"}]"#);
+        assert!(player.app.file_editor.path.is_none());
+        assert!(shown.contains(":Widget Tree\n"));
+    }
+
+    #[test]
+    fn scopes_follow_their_tabs_and_alt_shortcuts() {
+        let (player, _) = play(r#"[{"click_at": [205, 75]}]"#);
+        let shown = explorer(&player);
+        assert!(shown.contains(&"Flutter".to_string()) && !shown.contains(&"pages".to_string()));
+        let (player, _) = play(r#"[{"key": "Alt+2"}]"#);
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<usize>(egui::Id::new("file_explorer_scope"))), Some(1));
+        assert!(!explorer(&player).contains(&"Flutter".to_string()));
+        let (_, shown) = play(r#"[{"click_at": [165, 75]}, {"hover_at": [307, 75]}]"#);
+        assert!(shown.contains(":View All Components\n"), "{shown}");
+    }
+
+    #[test]
+    fn pins_put_a_page_on_top() {
+        let (player, _) = play(r#"[{"hover": "x<380,y>190:SecondPage"}, {"click_at": [355, 208]}]"#);
+        let pinned = player.ctx.data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(egui::Id::new("explorer_pinned")).unwrap_or_default());
+        assert_eq!(pinned, vec![("page".to_string(), player.app.project.pages[1].id)]);
+    }
+
+    #[test]
+    fn the_tree_lists_the_body_before_the_app_bar_and_selects_one_row_at_a_time() {
+        let (player, shown) = play("[]");
+        let y = |name: &str| shown.lines().filter(|l| l.ends_with(&format!(":{name}"))).filter_map(|l| { let mut p = l.split(':'); let x: i32 = p.next()?.parse().ok()?; let y: i32 = p.next()?.parse().ok()?; (x < 380 && y > 600).then_some(y) }).min();
+        assert!(y("Column").unwrap() < y("AppBar").unwrap(), "{shown}");
+        assert!(player.app.selected.is_none());
+        let (player, _) = play(r#"[{"click": "x<380,y>600:Column"}]"#);
+        assert_eq!(player.app.selected, Some(player.app.project.pages[0].root.id));
+        let (player, _) = play(r#"[{"click": "x<380,y>600:AppBar"}]"#);
+        let page = player.app.project.pages[0].id;
+        assert_eq!(crate::right::page_element(&player.ctx, page).as_deref(), Some("AppBar"));
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_title", page)))), Some(false));
+        let (player, shown) = play(r#"[{"click": "x<380,y>700:Text"}]"#);
+        let page = player.app.project.pages[0].id;
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_title", page)))), Some(true), "{shown}");
+    }
+
+    #[test]
+    fn collapsed_view_folds_the_app_bar_and_names_the_view_shown() {
+        let (_, shown) = play(r#"[{"hover_at": [343, 539]}]"#);
+        assert!(shown.contains(":Expanded View\n"));
+        let (player, shown) = play(r#"[{"click_at": [343, 539]}, {"hover_at": [1150, 300]}, {"hover_at": [343, 539]}]"#);
+        assert!(shown.contains(":Collapsed View\n"));
+        assert!(!shown.lines().any(|l| l.ends_with(":Text") && l.split(':').nth(1).and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| y > 600)), "the AppBar's Text is folded");
+        assert!(tree_collapsed_view_of(&player));
+        let (player, _) = play(r#"[{"click_at": [343, 539]}, {"click_at": [343, 539]}]"#);
+        assert!(!tree_collapsed_view_of(&player));
+    }
+    fn tree_collapsed_view_of(player: &Player) -> bool { crate::left::tree_collapsed_view(&player.ctx) }
+
+    #[test]
+    fn the_tree_search_finds_widgets_and_says_when_none_match() {
+        let (_, shown) = play(r#"[{"click_at": [210, 582]}, {"type": "COL"}]"#);
+        assert!(shown.contains(":Column\n") && !shown.contains(":AppBar\n"));
+        let (_, shown) = play(r#"[{"click_at": [210, 582]}, {"type": "zzz"}]"#);
+        assert!(shown.contains(":No Results\n") && shown.contains("No match for this widget name or"));
+        let (player, _) = play(r#"[{"click_at": [210, 582]}, {"type": "col"}, {"key": "Escape"}]"#);
+        assert_eq!(player.ctx.data_mut(|d| d.get_temp::<String>(egui::Id::new("widget_tree_query"))).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn add_a_child_opens_the_palette_and_a_click_adds_the_widget() {
+        let (player, shown) = play(r#"[{"click_at": [331, 658]}]"#);
+        let column = player.app.project.pages[0].root.id;
+        assert_eq!(player.app.selected, Some(column));
+        assert!(shown.contains(":FREQUENTLY USED ELEMENTS") || shown.contains("Search widget..."), "{shown}");
+        let (player, _) = play(r#"[{"click_at": [331, 658]}, {"click": "x>364,y>560,y<700:Text"}]"#);
+        let root = &player.app.project.pages[0].root;
+        assert_eq!(root.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Text]);
+        assert_eq!(player.app.selected, Some(root.children[0].id));
+        assert!(player.ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_popover"))).is_none(), "the palette closes");
+    }
+
+    #[test]
+    fn separate_views_have_their_rail_icons_and_tab_shortcuts() {
+        let (player, shown) = play(r#"[{"click_at": [307, 539]}, {"hover_at": [26, 142]}]"#);
+        assert!(crate::left::explorer_separated(&player.ctx));
+        assert!(shown.contains(":Widget Tree (Tab+3)\n"), "{shown}");
+        let (_, shown) = play(r#"[{"click_at": [307, 539]}, {"click_at": [26, 105]}]"#);
+        assert!(shown.contains(":Flutter\n") && !shown.contains(":Search for widget...\n"));
+        let (player, _) = play(r#"[{"click_at": [307, 539]}, {"click_at": [307, 75]}]"#);
+        assert!(!crate::left::explorer_separated(&player.ctx));
+    }
+
+    #[test]
+    fn view_all_pages_opens_in_the_canvas_place_and_escape_closes_it() {
+        let (player, shown) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}]"#);
+        assert!(player.app.page_overview.open && !player.app.page_overview.components);
+        assert!(shown.contains(":New page\n") && shown.contains(":Open\n") && shown.contains(":HomePage\n"));
+        assert!(player.ctx.memory(|m| m.has_focus(egui::Id::new(crate::page_overview::SEARCH_ID))));
+        let (_, shown) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"type": "zzz"}]"#);
+        assert!(shown.contains(":No pages match your search\n"));
+        let (player, _) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"type": "sec"}, {"key": "Enter"}]"#);
+        assert!(!player.app.page_overview.open);
+        assert_eq!(player.app.editing, crate::app::Editing::Page(player.app.project.pages[1].id));
+        let (player, _) = play(r#"[{"click_at": [125, 75]}, {"click_at": [307, 75]}, {"key": "Escape"}]"#);
+        assert!(!player.app.page_overview.open);
+        let (player, shown) = play(r#"[{"click_at": [165, 75]}, {"click_at": [307, 75]}]"#);
+        assert!(player.app.page_overview.components && shown.contains(":No components yet\n"));
     }
 }

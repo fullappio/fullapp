@@ -2410,6 +2410,10 @@ pub struct AppBar {
     /// widgets. The Widget Tree lists a template's bar after the body (VocoStar SettingsUser in FlutterFlow 7.2.44).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub template: String,
+    /// The Widget Tree lists the bar after the page's body, as FlutterFlow 7.2.44 does for a page made blank (mytesta:
+    /// Column, then AppBar); a project whose outline names the bar first (VocoStar's UserLibrary) keeps it first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_body: bool,
 }
 
 fn color_none() -> ColorRef {
@@ -2430,6 +2434,7 @@ impl Default for AppBar {
             elevation: 2.0,
             title_style: String::new(),
             template: String::new(),
+            after_body: false,
         }
     }
 }
@@ -3118,7 +3123,7 @@ pub struct ActionBlock {
 impl Project {
     pub fn blank(name: &str) -> Project {
         let mut home = Page::new("HomePage");
-        home.app_bar = Some(AppBar::default());
+        home.app_bar = Some(AppBar { after_body: true, ..AppBar::default() });
         Project {
             format_version: PROJECT_FORMAT,
             name: name.into(),
@@ -3290,7 +3295,7 @@ fn tile(title: &str, sub: &str, icon: &str) -> Node {
 /// Builds a page from one of the page templates (sample copy is ours, short and neutral).
 pub fn page_from_template(template: &str, name: &str) -> Page {
     let mut page = Page::new(name);
-    page.app_bar = Some(AppBar { title: name.into(), ..AppBar::default() });
+    page.app_bar = Some(AppBar { title: name.into(), after_body: true, ..AppBar::default() });
     let body = match template {
         "Sign In" => {
             page.app_bar = None;

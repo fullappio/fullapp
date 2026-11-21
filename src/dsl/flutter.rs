@@ -3527,7 +3527,8 @@ fn app_bar_code(bar: &Value) -> Option<String> {
     let mut read = serde_json::to_value(crate::model::AppBar::default()).ok()?;
     read["back_button"] = json!(true);
     let o = bar.as_object()?;
-    if o.keys().any(|k| read.get(k).is_none()) {
+    // `after_body` is the Widget Tree's order (the builder's), not something the AppBar says.
+    if o.keys().any(|k| read.get(k).is_none() && k != "after_body") {
         return None;
     }
     let get = |k: &str| o.get(k).unwrap_or(&read[k]).clone();

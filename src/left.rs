@@ -6,6 +6,7 @@ use crate::render::{icon_glyph, ICON_NAMES};
 use egui::{vec2, Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, Ui};
 
 // Original icon fonts, with the main menu glyphs matched to editor captures.
+const RAIL_EDGE: Color32 = Color32::from_rgb(0x2B, 0x2E, 0x31);
 const RAIL: &[(LeftTab, &str, char, &str)] = &[
     (LeftTab::Palette, "flutterflow-icons", '\u{e959}', "Widget Palette (Tab+1)"),
     (LeftTab::Pages, "flutterflow-icons", '\u{e919}', "File Explorer & Widget Tree (Tab+2)"),
@@ -25,24 +26,33 @@ const RAIL: &[(LeftTab, &str, char, &str)] = &[
 ];
 
 pub fn rail(app: &mut FlowApp, ui: &mut Ui) {
-    ui.add_space(2.0);
+    // The first icon 23 below the bar (68 in a 1600 × 1000 window, 37 to the next), as the original's.
+    ui.add_space(7.0);
     ui.vertical_centered(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         egui::ScrollArea::vertical().id_salt("rail_scroll").max_height((ui.available_height() - 112.0).max(100.0)).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            let separated = explorer_separated(ui.ctx());
             for (tab, font, glyph, tip) in RAIL {
+                // Separate views: File Explorer and Widget Tree each have their icon (03-vue-separee/02, 03).
+                if *tab == LeftTab::Pages && separated {
+                    rail_button(app, ui, *tab, font, '\u{e914}', "File Explorer (Tab+2)");
+                    rail_button(app, ui, *tab, font, *glyph, "Widget Tree (Tab+3)");
+                    continue;
+                }
                 rail_button(app, ui, *tab, font, *glyph, tip);
                 if *tab == LeftTab::Search { ui.add_space(6.0); ui.separator(); ui.add_space(6.0); }
             }
         });
-        let rest = ui.available_height() - 112.0;
+        // Theme, Settings and the account 128, 90 and 55 above the column's end (872, 910, 945 in a 1000 window).
+        let rest = ui.available_height() - 116.0;
         ui.add_space(rest.max(0.0));
         rail_button(app, ui, LeftTab::Theme, "material", '\u{f24f}', "Theme Settings");
         rail_button(app, ui, LeftTab::Settings, "flutterflow-icons", '\u{e903}', "Settings and Integrations");
         let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
         ui.painter().circle_filled(r.center(), 14.0, Color32::from_rgb(15, 16, 17));
         ui.painter().text(r.center(), Align2::CENTER_CENTER, "CR",
-            FontId::new(14.0, egui::FontFamily::Name("storyboard-bold".into())), Color32::WHITE);
+            FontId::new(15.0, egui::FontFamily::Name("storyboard-bold".into())), Color32::WHITE);
     });
 }
 
@@ -51,19 +61,23 @@ fn rail_button(app: &mut FlowApp, ui: &mut Ui, tab: LeftTab, font: &str, glyph: 
     ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("rail_control",tip)),r));
     let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
     let active = app.left == tab || (tab == LeftTab::Palette && app.left == LeftTab::Components);
-    let on = active && (tab != LeftTab::Pages || tree_only == (tip == "Widget Tree"));
+    let separated = explorer_separated(ui.ctx());
+    let on = active && (tab != LeftTab::Pages || !separated || tree_only == tip.starts_with("Widget Tree"));
+    // The open tab: the cards' fill and a 2b2e31 edge (FlutterFlow 7.2.44, 01-pages/01).
     if on {
-        ui.painter().rect(r, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        ui.painter().rect(r, CornerRadius::same(8), CARD_FILL, Stroke::new(1.0, RAIL_EDGE), StrokeKind::Inside);
     } else if resp.hovered() {
-        ui.painter().rect_filled(r, CornerRadius::same(8), PANEL2);
+        ui.painter().rect_filled(r, CornerRadius::same(8), CARD_FILL);
     }
     let col = if on { Color32::WHITE } else if resp.hovered() { TEXT } else { MUTED };
     ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, FontId::new(18.0, egui::FontFamily::Name(font.into())), col);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tip));
-    if resp.on_hover_text(tip).clicked() {
+    // Right of the icon, centred on it (01-pages/02, 03-vue-separee/02-03).
+    tip_at(ui, &resp, tip, egui::pos2(r.right() + 8.0, r.center().y), Align2::LEFT_CENTER, 365.0);
+    if resp.clicked() {
         app.left = tab;
         if tab != LeftTab::Pages { crate::file_editor::close(app); }
-        if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), tip == "Widget Tree")); }
+        if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), separated && tip.starts_with("Widget Tree"))); }
     }
     // 37 points from one tab to the next (68, 105, 142… in the original's captures).
     ui.add_space(5.0);
@@ -266,7 +280,7 @@ mod rail_tests {
     }
 
     #[test]
-    fn explorer_search_reveals_collapsed_folders_and_restores_them_when_cleared() {
+    fn explorer_search_keeps_native_folders_folded_and_pages_found() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
             let ctx = egui::Context::default();
             let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
@@ -285,10 +299,12 @@ mod rail_tests {
             for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
             assert!(visible(&frame(&ctx, &mut app, size, vec![]), &page_name));
             app.tree_query.clear();
-            // Android starts folded; a search still reveals its files.
+            // Android starts folded and a search leaves it so, its row still listed (FlutterFlow 7.2.44,
+            // 01-pages/39: « dart » leaves main.dart folded).
             app.tree_query = "androidmanifest".into();
             for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
-            assert!(visible(&frame(&ctx, &mut app, size, vec![]), "AndroidManifest.xml"));
+            let output = frame(&ctx, &mut app, size, vec![]);
+            assert!(!visible(&output, "AndroidManifest.xml") && visible(&output, "Android"));
             app.tree_query.clear();
             assert!(!visible(&frame(&ctx, &mut app, size, vec![]), "AndroidManifest.xml"));
         }
@@ -446,6 +462,12 @@ pub fn search_box(ui: &mut Ui, text: &mut String, hint: &str) {
     ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("search_box_rect", hint)), response.rect));
     if hint == "Search variables" && ui.ctx().data_mut(|data|data.remove_temp::<bool>(egui::Id::new("variable_search_autofocus"))).unwrap_or(false) {
         response.request_focus();
+    }
+    // A field asked to take the focus as it opens (the palette « Add a child to this widget » opens).
+    // (Kept until the field has it: a new popup's first frame only measures it.)
+    let autofocus = egui::Id::new(("search_autofocus", hint));
+    if ui.ctx().data_mut(|data| data.get_temp::<bool>(autofocus)).unwrap_or(false) {
+        if response.has_focus() { ui.ctx().data_mut(|data| data.remove::<bool>(autofocus)); } else { response.request_focus(); }
     }
     if hint == "Search variables" && response.has_focus() {
         ui.painter().rect_stroke(field.response.rect, 8, Stroke::new(1.0, ACCENT_HI), StrokeKind::Inside);
@@ -896,8 +918,19 @@ fn palette_tile(app: &mut FlowApp, ui: &mut Ui, kind: Kind, width: f32) {
     job.wrap.max_rows = 1;
     let label = ui.painter().layout_job(job);
     ui.painter().galley(egui::pos2(rect.center().x - label.size().x / 2.0, rect.center().y + 10.0), label, ink);
-    // The original's tiles have no tooltip and a click or double click adds nothing (steps 06, 19, 20).
+    // The original's tiles have no tooltip and a click or double click adds nothing (steps 06, 19, 20), except in the
+    // palette « Add a child to this widget » opens, where the click adds it there (02-arbre/33).
+    if response.clicked() { add_to_target(app, ui, kind); }
     start_drag(app, ui, &response, DragItem::New(kind));
+}
+
+/// A palette click while « Add a child to this widget » is open: the widget becomes the target's last child, selected.
+fn add_to_target(app: &mut FlowApp, ui: &Ui, kind: Kind) {
+    let Some(target) = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target"))) else { return };
+    let index = app.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
+    app.add_kind(kind, Some((target, index)));
+    app.collapsed.remove(&target);
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
 }
 
 fn palette_row(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
@@ -906,6 +939,7 @@ fn palette_row(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
     kind.icon().paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 18.0, MUTED);
     ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER,
         palette_label(kind), FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+    if response.clicked() { add_to_target(app, ui, kind); }
     start_drag(app, ui, &response, DragItem::New(kind));
 }
 
@@ -987,45 +1021,75 @@ pub fn panel_width(window: f32) -> f32 {
     (380.0 - (1500.0 - window).max(0.0) * 50.0 / 158.0).max(260.0)
 }
 
-/// The explorer card takes half the left column, the Widget Tree card the other half (panels/02-explorer/00-page: the
-/// explorer card ends at 673 of a 48-1310 column; VocoStar capture 01: 45-671 and 680-1305).
+/// The File Explorer and Widget Tree cards as FlutterFlow Studio 7.2.44 draws them (evidence/parite/explorer, project
+/// mytesta, 1600 × 1000): two cards 8 apart sharing the column (45-501 and 509-966), 16181b with a 2e333a edge, 12 round.
+pub const CARD_FILL: Color32 = crate::app_details::PANEL;
+pub const CARD_EDGE: Color32 = crate::setup_kit::POPUP_EDGE;
 const EXPLORER_CARD_GAP: f32 = 8.0;
-const EXPLORER_CARD_MIN: f32 = 300.0;
+/// The explorer card's width in a 1600-point window (card 52-372): the left column's width for this tab.
+pub const EXPLORER_PANEL_WIDTH: f32 = 330.0;
+/// The segmented scopes' well, the search field's edge and its edge with the focus or a query.
+const SCOPE_WELL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+const SEARCH_EDGE: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
+const SEARCH_FOCUS: Color32 = Color32::from_rgb(0x60, 0x54, 0xF0);
+const BUTTON_HOVER: Color32 = Color32::from_rgb(0x23, 0x28, 0x2E);
+const PLUS_GLYPH: Color32 = Color32::from_rgb(0x8B, 0x95, 0x9D);
+const GRID_GLYPH: Color32 = Color32::from_rgb(0x56, 0x5D, 0x64);
+const GRID_GLYPH_HOVER: Color32 = Color32::from_rgb(0x90, 0x95, 0x99);
+const LUCIDE_SEARCH: char = '\u{e151}';
+const LUCIDE_X: char = '\u{e1b2}';
+const LUCIDE_PLUS: char = '\u{e13d}';
+const LUCIDE_LAYOUT_GRID: char = '\u{e0ff}';
+const LUCIDE_PIN: char = '\u{e259}';
+
+/// Whether the explorer and the Widget Tree are separate views (rail: File Explorer, Widget Tree), and in that case
+/// whether the Widget Tree is the one shown.
+pub fn explorer_separated(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new("explorer_separated")).unwrap_or(false))
+}
+pub fn set_explorer_separated(ctx: &egui::Context, separated: bool) {
+    ctx.data_mut(|d| { d.insert_temp(egui::Id::new("explorer_separated"), separated); d.insert_temp(egui::Id::new("widget_tree_only"), separated); });
+}
+fn widget_tree_only(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false))
+}
+
+/// A tooltip shown after the pointer rests on `response`, its box placed with `align` at `at` (the original places
+/// each of this panel's tooltips its own way: under a tab, 13 under a button, right of a rail icon).
+pub fn tip_at(ui: &Ui, response: &egui::Response, tip: &str, at: egui::Pos2, align: Align2, wrap: f32) {
+    let since_id = response.id.with("tip-since");
+    if !response.hovered() || tip.is_empty() || ui.input(|i| i.pointer.any_down()) { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
+    let now = ui.input(|i| i.time);
+    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
+    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
+    crate::setup_kit::tooltip_rich(ui.ctx(), at, align, response.id, &[(tip, crate::setup_kit::TEXT)], wrap);
+}
+
+fn lucide(size: f32) -> FontId { crate::setup_kit::lucide(size) }
+
+/// A card of the column: its fill, edge and corners, and a child Ui on its inside (10 in).
+fn panel_card(ui: &mut Ui, rect: egui::Rect, id: &str, add: impl FnOnce(&mut Ui, egui::Rect)) {
+    ui.painter().rect(rect, 12, CARD_FILL, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(rect.shrink(10.0)).layout(egui::Layout::top_down(egui::Align::Min)));
+    child.set_clip_rect(rect.shrink(1.0).intersect(ui.clip_rect()));
+    add(&mut child, rect);
+}
 
 fn pages_and_tree(app: &mut FlowApp, ui: &mut Ui) {
-    let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
-    let card = || egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(10));
-    if tree_only {
-        card().show(ui, |ui| {
-            ui.set_min_height(ui.available_height());
-            widget_tree(app, ui);
-        });
-        return;
+    let ctx = ui.ctx().clone();
+    let separated = explorer_separated(&ctx);
+    let area = ui.available_rect_before_wrap();
+    // A file open (main.dart…) hides the Widget Tree: the explorer takes the whole column (captures 27-35).
+    let (show_explorer, show_tree) = if separated { (!widget_tree_only(&ctx), widget_tree_only(&ctx)) } else { (true, !crate::file_editor::active(app)) };
+    let split = if show_explorer && show_tree { (area.top() + (area.height() - EXPLORER_CARD_GAP) / 2.0).floor() } else { area.bottom() };
+    if show_explorer {
+        panel_card(ui, egui::Rect::from_min_max(area.min, egui::pos2(area.right(), split)), "explorer_card", |ui, card| file_explorer(app, ui, card));
     }
-    // The original shows the explorer and the Widget Tree as two separate cards,
-    // the explorer taking about a third of the height (builder tour videos).
-    let scope = ui.ctx().data_mut(|d| d.get_temp::<usize>(egui::Id::new("file_explorer_scope")).unwrap_or(0));
-    let show_tree = !crate::file_editor::active(app) && scope != 3;
-    let total = ui.available_height();
-    // Two cards of the same height 8 px apart (VocoStar capture 01: 45-671 and 680-1305).
-    let explorer_h = if show_tree { ((total - EXPLORER_CARD_GAP) / 2.0).ceil().max(EXPLORER_CARD_MIN).min(total - 160.0) } else { total };
-    card().show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.set_min_height(explorer_h - 22.0);
-        ui.set_max_height(explorer_h - 22.0);
-        let bottom = ui.min_rect().top() + explorer_h - 22.0;
-        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("explorer_card_bottom"), bottom));
-        file_explorer(app, ui);
-        ui.ctx().data_mut(|d| d.remove::<f32>(egui::Id::new("explorer_card_bottom")));
-    });
     if show_tree {
-        ui.add_space(EXPLORER_CARD_GAP - ui.spacing().item_spacing.y);
-        card().show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.set_min_height(ui.available_height() - 2.0);
-            widget_tree(app, ui);
-        });
+        let top = if show_explorer { split + EXPLORER_CARD_GAP } else { area.top() };
+        panel_card(ui, egui::Rect::from_min_max(egui::pos2(area.left(), top), area.max), "tree_card", |ui, card| widget_tree(app, ui, card));
     }
+    ui.allocate_rect(area, Sense::hover());
 }
 
 /// A row of the "+" menu's submenus: a Lucide glyph, the label, a crown for paid features.
@@ -1106,61 +1170,98 @@ pub fn add_menu_body(app: &mut FlowApp, ui: &mut Ui) {
     if explorer_command(ui, "Add Folder", '\u{f091}', false).clicked() { app.file_editor.new_folder = Some((String::new(), false)); ui.close(); }
 }
 
-fn file_explorer(app: &mut FlowApp, ui: &mut Ui) {
+/// The explorer's search field (the Widget Tree's too): 33 high, the Lucide search glyph 16 in, the text 31 in, an ×
+/// that clears it once it holds a query (the focus stays), Escape clears it and leaves it. `focus_edge`: the edge turns
+/// violet with the focus (the explorer's), else only once a query is typed (the Widget Tree's, captures 27-28).
+pub fn explorer_search(ui: &mut Ui, rect: egui::Rect, text: &mut String, hint: &str, id: egui::Id, focus_edge: bool) -> egui::Response {
+    let focused = ui.memory(|m| m.has_focus(id));
+    if focused && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        text.clear();
+        ui.memory_mut(|m| m.surrender_focus(id));
+    }
+    let lit = !text.is_empty() || (focus_edge && focused);
+    ui.painter().rect(rect, 8, CARD_FILL, Stroke::new(1.0, if lit { SEARCH_FOCUS } else { SEARCH_EDGE }), StrokeKind::Inside);
+    ui.painter().text(egui::pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, LUCIDE_SEARCH.to_string(), lucide(14.0), ROW_TEXT);
+    let clear = !text.is_empty();
+    let text_rect = egui::Rect::from_min_max(egui::pos2(rect.left() + 31.0, rect.top() + 1.0), egui::pos2(rect.right() - if clear { 34.0 } else { 8.0 }, rect.bottom() - 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let font = FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    let edit = egui::TextEdit::singleline(text).id(id).frame(false).font(font.clone()).text_color(ROW_SELECTED_TEXT)
+        .hint_text(RichText::new(hint).font(font).color(ROW_TEXT)).margin(egui::Margin::ZERO)
+        .vertical_align(egui::Align::Center).desired_width(text_rect.width());
+    let response = child.add_sized(text_rect.size(), edit);
+    // Escape clears the query and leaves the field (01-pages/43, 02-arbre/31), even when the field took it first.
+    if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) { text.clear(); }
+    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("search_box_rect", hint)), rect));
+    if !text.is_empty() {
+        let x = egui::Rect::from_center_size(egui::pos2(rect.right() - 21.0, rect.center().y), vec2(20.0, 20.0));
+        let hit = ui.interact(x, id.with("clear"), Sense::click());
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), lucide(13.0), ROW_TEXT);
+        if hit.clicked() {
+            text.clear();
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+    }
+    response
+}
+
+/// The explorer card: the scopes (All, Pages, Components, Custom Code) in a well, View All Pages outside All, the « + »
+/// menu, the search, then the list (FlutterFlow 7.2.44, evidence/parite/explorer/flutterflow/01-pages).
+fn file_explorer(app: &mut FlowApp, ui: &mut Ui, card: egui::Rect) {
     let id = egui::Id::new("file_explorer_scope");
     let mut scope = ui.ctx().data_mut(|data| data.get_temp::<usize>(id).unwrap_or(0));
-    ui.add_space(2.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        // The scopes as one segmented control, the chosen one sunk into it (FlutterFlow 7.2.44, VocoStar capture 01);
-        // panels/02-explorer/hover-s-*: each with its ⌥ shortcut.
-        ui.add_space(3.0);
-        let (group, _) = ui.allocate_exact_size(vec2(160.0, 32.0), Sense::hover());
-        ui.painter().rect_filled(group, 8, Color32::from_rgb(0x1B, 0x1E, 0x22));
-        for (index, (glyph, label)) in [('\u{e92e}', "All (⌥+1)"), ('\u{e914}', "Pages (⌥+2)"),
-            ('\u{e915}', "Components (⌥+3)"), ('\u{e92f}', "Custom Code (⌥+4)")].into_iter().enumerate() {
-            let cell = egui::Rect::from_min_size(group.min + vec2(1.0 + 40.0 * index as f32, 1.0), vec2(38.0, 30.0));
-            let response = ui.interact(cell, ui.id().with(("explorer_scope", index)), Sense::click());
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", label)), cell));
-            let on = scope == index;
-            if on || response.hovered() { ui.painter().rect_filled(cell, 7, if on { Color32::from_rgb(0x15, 0x19, 0x1C) } else { Color32::from_rgb(0x22, 0x26, 0x2A) }); }
-            paint_icon(ui, cell.center(), glyph, 16.0, if on { ROW_SELECTED_TEXT } else { ROW_TEXT });
-            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label));
-            if response.on_hover_text(label).clicked() { scope = index; }
+    // ⌥1-4 choose the scope when no field has the focus.
+    if ui.memory(|m| m.focused().is_none()) {
+        for (index, key) in [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4].into_iter().enumerate() {
+            if ui.input(|i| i.modifiers.alt && !i.modifiers.command && i.key_pressed(key)) { scope = index; }
         }
-        if ui.memory(|m| m.focused().is_none()) {
-            for (index, key) in [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4].into_iter().enumerate() {
-                if ui.input(|i| i.modifiers.alt && !i.modifiers.command && i.key_pressed(key)) { scope = index; }
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
-            let add = icon_button(ui, '\u{e933}', "Add Page, Component, Custom Code, or Flow", false);
-            egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
-            // "View All Pages" outside the All scope (panels/02-explorer/17, 18, hover-pages-grid).
-            if scope != 0 && icon_button(ui, '\u{e90b}', "View All Pages", false).clicked() {
-                app.page_overview.open = true;
-            }
-        });
-    });
+    }
+    let well = egui::Rect::from_min_size(card.min + vec2(14.0, 14.0), vec2(159.0, 32.0));
+    ui.painter().rect_filled(well, 8, SCOPE_WELL);
+    for (index, (glyph, label)) in [('\u{e92e}', "All (⌥+1)"), ('\u{e914}', "Pages (⌥+2)"),
+        ('\u{e915}', "Components (⌥+3)"), ('\u{e92f}', "Custom Code (⌥+4)")].into_iter().enumerate() {
+        let cell = egui::Rect::from_min_size(egui::pos2(well.left() + 1.0 + 40.0 * index as f32, well.top() + 2.0), vec2(36.0, 28.0));
+        let response = ui.interact(cell, ui.id().with(("explorer_scope", index)), Sense::click());
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", label)), cell));
+        let on = scope == index;
+        if on { ui.painter().rect_filled(cell, 6, CARD_FILL); }
+        paint_icon(ui, egui::pos2(well.left() + 19.0 + 40.0 * index as f32, well.center().y), glyph, 16.0, if on || response.hovered() { ROW_SELECTED_TEXT } else { ROW_TEXT });
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label));
+        tip_at(ui, &response, label, egui::pos2(cell.center().x, cell.bottom() - 1.0), Align2::CENTER_TOP, 365.0);
+        if response.clicked() { scope = index; }
+    }
     ui.ctx().data_mut(|data| data.insert_temp(id, scope));
-    ui.add_space(7.0);
-    search_box(ui, &mut app.tree_query, "Search pages, components, or custom ...");
-    ui.add_space(1.0);
+    // « + »: 32 square, outlined; its menu (the dialogues section) under it.
+    let plus = egui::Rect::from_min_size(egui::pos2(card.right() - 45.0, card.top() + 13.5), vec2(32.0, 32.0));
+    let add = ui.interact(plus, ui.id().with("explorer_add"), Sense::click());
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "Add Page, Component, Custom Code, or Flow")), plus));
+    ui.painter().rect(plus, 8, if add.hovered() { BUTTON_HOVER } else { CARD_FILL }, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+    ui.painter().text(plus.center(), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), lucide(17.0), if add.hovered() { ROW_SELECTED_TEXT } else { PLUS_GLYPH });
+    add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Add Page, Component, Custom Code, or Flow"));
+    tip_at(ui, &add, "Add Page, Component, Custom Code, or Flow", egui::pos2(plus.center().x, plus.bottom() + 13.0), Align2::CENTER_TOP, 365.0);
+    egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
+    // View All Pages (View All Components on the Components scope) outside All (captures 12-14).
+    if scope != 0 {
+        let grid = egui::Rect::from_min_size(egui::pos2(card.right() - 81.0, card.top() + 14.0), vec2(32.0, 32.0));
+        let tip = if scope == 2 { "View All Components" } else { "View All Pages" };
+        let response = ui.interact(grid, ui.id().with("explorer_grid"), Sense::click());
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", "View All Pages")), grid));
+        if response.hovered() { ui.painter().rect_filled(grid, 8, BUTTON_HOVER); }
+        ui.painter().text(grid.center(), Align2::CENTER_CENTER, LUCIDE_LAYOUT_GRID.to_string(), lucide(16.0), if response.hovered() { GRID_GLYPH_HOVER } else { GRID_GLYPH });
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
+        tip_at(ui, &response, tip, egui::pos2(grid.center().x, grid.bottom() + 13.0), Align2::CENTER_TOP, 365.0);
+        if response.clicked() { crate::page_overview::open(app, ui.ctx(), scope == 2); }
+    }
+    let field = egui::Rect::from_min_max(egui::pos2(card.left() + 13.0, card.top() + 58.0), egui::pos2(card.right() - 13.0, card.top() + 91.0));
+    explorer_search(ui, field, &mut app.tree_query, "Search pages, components, or custom ...", egui::Id::new("explorer_search"), true);
     let query = app.tree_query.trim().to_lowercase();
-    let show_overview = scope == 0 || scope == 1;
-    let show_tree = !crate::file_editor::active(app) && scope != 3;
-    let file_height = ui.ctx().data_mut(|d| d.get_temp::<f32>(egui::Id::new("explorer_card_bottom")))
-        .map(|bottom| bottom - ui.cursor().min.y).unwrap_or_else(|| ui.available_height());
-    let _ = show_overview;
-    let _ = show_tree;
-    egui::ScrollArea::vertical().id_salt("file_explorer_scroll").auto_shrink([false, false])
-        .max_height(file_height.max(0.0)).show(ui, |ui| {
+    let list = egui::Rect::from_min_max(egui::pos2(card.left() + 10.0, card.top() + 98.0), egui::pos2(card.right() - 10.0, card.bottom() - 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt("explorer_list").max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
+    child.set_clip_rect(list.expand2(vec2(10.0, 0.0)).intersect(ui.clip_rect()));
+    egui::ScrollArea::vertical().id_salt("file_explorer_scroll").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).max_height(list.height()).show(&mut child, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         page_selector(app, ui, &query, scope);
     });
-    // View All Pages is reached from the command palette (viewAllPages 0x13e7204);
-    // the original explorer card has no button for it (builder tour videos).
 }
 
 // ---------------------------------------------------------------- page selector rows
@@ -1171,7 +1272,11 @@ const ROW_TEXT: Color32 = Color32::from_rgb(0x92, 0x9B, 0xA4);
 const ROW_COUNT: Color32 = Color32::from_rgb(0x5B, 0x62, 0x69);
 const ROW_SELECTED_TEXT: Color32 = Color32::from_rgb(0xF3, 0xF5, 0xF8);
 const ROW_SELECTED: Color32 = Color32::from_rgb(0x28, 0x2D, 0x32);
-const ROW_HOVERED: Color32 = Color32::from_rgb(0x1C, 0x1E, 0x23);
+const ROW_HOVERED: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+/// The rows a folder under the pointer holds (capture 17).
+const ROW_LIT: Color32 = Color32::from_rgb(0x17, 0x19, 0x1D);
+/// A row's pin while the pointer is on the row.
+const ROW_PIN: Color32 = Color32::from_rgb(0x89, 0x92, 0x9A);
 const ROW_GUIDE: Color32 = Color32::from_rgb(0x49, 0x4F, 0x55);
 const ROW_CHEVRON: Color32 = Color32::from_rgb(0x80, 0x88, 0x91);
 /// Page selector: 26 px rows, 18 px a level; the icon 6 px in, the name 13 px after the icon's centre.
@@ -1245,6 +1350,11 @@ fn folder_open(ui: &Ui, name: &str, default_open: bool) -> (egui::Id, bool) {
     (id, ui.ctx().data_mut(|data| data.get_persisted::<bool>(id).unwrap_or(default_open)))
 }
 
+/// Opens or folds a folder row of the explorer (kept by the folder's name, as a click does).
+pub fn set_folder_open(ctx: &egui::Context, name: &str, open: bool) {
+    ctx.data_mut(|data| data.insert_persisted(egui::Id::new(("explorer_folder", name)), open));
+}
+
 /// The page selector under the search: the folders by name (subfolders first, then the pages and components together
 /// by name), each with all it holds below it; the pages and components outside folders; Flutter, Android and iOS.
 fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
@@ -1299,21 +1409,33 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
     let pinned = ui.ctx().data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(egui::Id::new(PINNED)).unwrap_or_default());
     root.sort_by_key(|(kind, id, _, _)| pinned.iter().position(|(k, p)| k == kind && p == id).unwrap_or(usize::MAX));
     rows.extend(root.into_iter().map(|(kind, id, name, path)| (0, Pick::Doc(kind, id, name, path))));
+    // Flutter, Android and iOS: always listed on All and Custom Code, folded unless opened, whatever the search (« dart »
+    // leaves main.dart folded, « zzz » leaves the three: captures 39, 40).
+    let code_start = rows.len();
     if scope == 0 || scope == 3 {
-        for (name, glyph) in [("Flutter", '\u{e91a}'), ("Android", '\u{e91b}'), ("iOS", '\u{f04be}')] {
-            let files: Vec<_> = crate::file_editor::FILES.iter().filter(|f| f.0 == name && (matches(f.1) || matches(name))).collect();
-            if files.is_empty() { continue; }
+        for (name, glyph) in [("Flutter", '\u{e91a}'), ("Android", ANDROID_GLYPH), ("iOS", '\u{f04be}')] {
+            let files: Vec<_> = crate::file_editor::FILES.iter().filter(|f| f.0 == name).collect();
             let reveal = ui.ctx().data_mut(|d| d.get_temp::<String>(egui::Id::new("reveal_explorer_row")));
             let (id, open) = folder_open(ui, name, false);
             if reveal.as_deref().is_some_and(|r| files.iter().any(|f| f.1 == r)) { ui.ctx().data_mut(|d| d.insert_persisted(id, true)); }
             rows.push((0, Pick::Group(name, glyph, files.len())));
-            if open || searching || reveal.as_deref().is_some_and(|r| files.iter().any(|f| f.1 == r)) {
+            if open || reveal.as_deref().is_some_and(|r| files.iter().any(|f| f.1 == r)) {
                 rows.extend(files.into_iter().map(|f| (1, Pick::File(f.1, f.2))));
             }
         }
     }
     let lines = guide_lines(&rows.iter().map(|(d, _)| *d).collect::<Vec<_>>());
-    for ((depth, pick), lines) in rows.into_iter().zip(lines) {
+    // A folder under the pointer lights what it holds, faintly (capture 17).
+    let lit_folder = ui.ctx().data_mut(|d| d.get_temp::<usize>(egui::Id::new("explorer_hovered_folder")));
+    let mut lit_until: Option<usize> = None;
+    let mut hovered_folder = None;
+    for (index, ((depth, pick), lines)) in rows.into_iter().zip(lines).enumerate() {
+        // The project's own files sit 4 below the pages (capture 01: SecondPage 169-195, Flutter 199-225).
+        if index == code_start && index > 0 { ui.add_space(4.0); }
+        if index == code_start && index == 0 { ui.add_space(4.0); }
+        if lit_until.is_some_and(|d| depth <= d) { lit_until = None; }
+        let lit = lit_until.is_some();
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("explorer_row_lit"), lit));
         match pick {
             Pick::Folder(index, count) => {
                 let folder = &config.folders[index];
@@ -1322,7 +1444,13 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
                 // Lucide folder and folder-open, as the original draws them.
                 let icon = if folder.flow { panel_icon('\u{e9b7}') } else { crate::widget_icons::WidgetIcon::new("lucide-light", if open || searching { '\u{e247}' } else { '\u{e0d7}' }) };
                 let response = pick_row(ui, depth, &lines, (icon, 15.0), &folder.name, Some(count), Some(open || searching), false);
-                if response.clicked() { ui.ctx().data_mut(|data| data.insert_persisted(id, !open)); }
+                // « Pin to top », left of the chevron while the pointer is on the row (capture 18).
+                let pinned_folders = ui.ctx().data_mut(|d| d.get_persisted::<Vec<String>>(egui::Id::new("explorer_pinned_folders")).unwrap_or_default());
+                let pin_hit = row_pin(ui, &response, response.rect.right() - 27.0, pinned_folders.contains(&folder.name), Some("Pin to top"));
+                if pin_hit { toggle_folder_pin(ui, &folder.name); }
+                else if response.clicked() { ui.ctx().data_mut(|data| data.insert_persisted(id, !open)); }
+                if response.hovered() { hovered_folder = Some(index); }
+                if lit_folder == Some(index) && (open || searching) { lit_until = Some(depth); }
                 let name = folder.name.clone();
                 response.context_menu(|ui| folder_menu(app, ui, Some(&name)));
             }
@@ -1340,7 +1468,10 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
                 let editing = if kind == "page" { Editing::Page(id) } else { Editing::Component(id) };
                 let selected = if kind == "source" { app.file_editor.path.as_deref() == Some(path.as_str()) } else { !crate::file_editor::active(app) && app.editing == editing };
                 let response = pick_row(ui, depth, &lines, (icon, 14.0), &name, None, None, selected);
-                if response.clicked() {
+                // A page's or component's pin at the row's end, without a tooltip (captures 19-22).
+                let pinned = ui.ctx().data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(egui::Id::new(PINNED)).unwrap_or_default());
+                if kind != "source" && row_pin(ui, &response, response.rect.right() - 5.0, pinned.iter().any(|(k, p)| k == kind && *p == id), None) { toggle_pin(ui, kind, id); }
+                else if response.clicked() {
                     if kind == "source" { crate::file_editor::open(app, &path); }
                     else { crate::file_editor::close(app); app.editing = editing; app.selected = None; }
                 }
@@ -1349,7 +1480,7 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
             Pick::Group(name, glyph, count) => {
                 let (id, open) = folder_open(ui, name, false);
                 // The platforms' logos, larger than the folders' (capture 13).
-                let response = pick_row(ui, depth, &lines, (panel_icon(glyph), 17.0), name, Some(count), Some(open || searching), false);
+                let response = pick_row(ui, depth, &lines, (panel_icon(glyph), 17.0), name, Some(count), Some(open), false);
                 if response.clicked() { ui.ctx().data_mut(|data| data.insert_persisted(id, !open)); }
             }
             Pick::File(label, path) => {
@@ -1359,8 +1490,25 @@ fn page_selector(app: &mut FlowApp, ui: &mut Ui, query: &str, scope: usize) {
             }
         }
     }
-    // The list scrolls past its last row (capture 13: iOS 70 px above the card's end once scrolled down).
-    ui.add_space(60.0);
+    ui.ctx().data_mut(|d| match hovered_folder { Some(i) => d.insert_temp(egui::Id::new("explorer_hovered_folder"), i), None => d.remove::<usize>(egui::Id::new("explorer_hovered_folder")) });
+    ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new("explorer_row_lit")));
+}
+
+/// Android's head, as the original's (no « APK » under it).
+const ANDROID_GLYPH: char = '\u{e91b}';
+/// How far down the Android glyph is drawn so that its head sits on the row's centre.
+const ANDROID_SHIFT: f32 = 3.0;
+
+/// A row's pin at `x` while the pointer is on the row (always once pinned); whether it was clicked.
+fn row_pin(ui: &Ui, row: &egui::Response, x: f32, pinned: bool, tip: Option<&str>) -> bool {
+    let hovered = ui.rect_contains_pointer(row.rect);
+    if !hovered && !pinned { return false; }
+    let rect = egui::Rect::from_center_size(egui::pos2(x, row.rect.center().y), vec2(18.0, 18.0));
+    let response = ui.interact(rect, row.id.with("pin"), Sense::click());
+    let painter = ui.painter().with_clip_rect(ui.clip_rect().expand2(vec2(10.0, 0.0)));
+    painter.text(rect.center(), Align2::CENTER_CENTER, LUCIDE_PIN.to_string(), lucide(13.0), if response.hovered() || pinned { ROW_SELECTED_TEXT } else { ROW_PIN });
+    if let Some(tip) = tip { tip_at(ui, &response, tip, egui::pos2(rect.center().x, row.rect.bottom() + 14.0), Align2::CENTER_TOP, 365.0); }
+    response.clicked()
 }
 
 /// One row of the page selector: its guides, icon and name (a folder's in semibold with its count and chevron), the
@@ -1379,11 +1527,18 @@ fn pick_row(ui: &mut Ui, depth: usize, lines: &[bool], (icon, size): (crate::wid
     }
     // The card's whole width, beyond its 10 px margin.
     let painter = ui.painter().with_clip_rect(ui.clip_rect().expand2(vec2(10.0, 0.0)));
-    if selected || response.hovered() { painter.rect_filled(rect.expand2(vec2(10.0, 0.0)), 0, if selected { ROW_SELECTED } else { ROW_HOVERED }); }
+    let lit = ui.ctx().data_mut(|d| d.get_temp::<bool>(egui::Id::new("explorer_row_lit"))).unwrap_or(false);
+    if selected || response.hovered() || lit { painter.rect_filled(rect.expand2(vec2(10.0, 0.0)), 0, if selected { ROW_SELECTED } else if response.hovered() { ROW_HOVERED } else { ROW_LIT }); }
     let icon_x = rect.left() + 6.0 + PICK_STEP * depth as f32;
     paint_guides(&painter, rect, lines, |level| rect.left() + 8.0 + PICK_STEP * (level - 1) as f32, icon_x);
     let color = if selected { ROW_SELECTED_TEXT } else { ROW_TEXT };
-    icon.paint(&painter, egui::pos2(icon_x, rect.center().y), size, color);
+    if icon.glyph == ANDROID_GLYPH {
+        // FlutterFlow's Android head without the « APK » the icon font writes under it.
+        let center = egui::pos2(icon_x, rect.center().y + ANDROID_SHIFT);
+        icon.paint(&painter.with_clip_rect(painter.clip_rect().intersect(egui::Rect::everything_above(rect.center().y + 5.0))), center, size, color);
+    } else {
+        icon.paint(&painter, egui::pos2(icon_x, rect.center().y), size, color);
+    }
     let family = if selected || count.is_some() { "storyboard-bold" } else { "storyboard" };
     let font = FontId::new(12.0, egui::FontFamily::Name(family.into()));
     let text = painter.with_clip_rect(rect.shrink2(vec2(1.0, 0.0)).intersect(ui.clip_rect())).text(egui::pos2(icon_x + 13.0, rect.center().y), Align2::LEFT_CENTER, name, font, color);
@@ -1409,7 +1564,7 @@ fn menu_row(ui: &mut Ui, glyph: char, label: &str, color: Color32, submenu: bool
 }
 
 /// A page's or component's right-click menu (panels/02-explorer/10, 14, 36, 41).
-fn document_menu(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, path: &str) {
+pub(crate) fn document_menu(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, path: &str) {
     ui.set_width(210.0);
     ui.spacing_mut().item_spacing.y = 0.0;
     if kind == "source" { move_to_folder(app, ui, kind, id, path); return; }
@@ -1624,84 +1779,106 @@ fn move_to_folder(app:&mut FlowApp,ui:&mut Ui,kind:&str,id:u64,path:&str) {
     });
 }
 
-const TREE_SEARCH_DRAG_MESSAGE: &str = "Drag and drop is disabled when searching for widgets.";
 
 pub fn tree_scroll_locked(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| data.get_persisted::<bool>(egui::Id::new("lock_widget_tree_scroll_position")).unwrap_or(false))
 }
 
-/// A header button drawn with a Lucide glyph (the Widget Tree header's icons are Lucide).
-fn lucide_button(ui: &mut Ui, glyph: char, tip: &str, selected: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
-    if selected || response.hovered() {
-        ui.painter().rect_filled(rect, 6, PANEL2);
-    }
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(),
-        FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), if selected || response.hovered() { TEXT } else { MUTED });
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, tip));
-    response.on_hover_text(tip)
+/// A Widget Tree header button: 28 square, lit while the pointer is on it (the glyph white).
+fn lucide_button(ui: &mut Ui, center: egui::Pos2, glyph: char, tip: &str, id: &str) -> egui::Response {
+    let rect = egui::Rect::from_center_size(center, vec2(28.0, 28.0));
+    let response = ui.interact(rect, ui.id().with(("tree_header", id)), Sense::click());
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("explorer_control", id)), rect));
+    if response.hovered() { ui.painter().rect_filled(rect, 6, BUTTON_HOVER); }
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(16.0), if response.hovered() { ROW_SELECTED_TEXT } else { ROW_TEXT });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
+    tip_at(ui, &response, tip, egui::pos2(rect.center().x, rect.bottom() + 10.0), Align2::CENTER_TOP, 365.0);
+    response
 }
 
-fn widget_tree(app: &mut FlowApp, ui: &mut Ui) {
-    // Spaced as the original's card (VocoStar capture 01: header 28 px, search 57 px, first row 100 px from its top).
-    ui.add_space(5.0);
-    ui.horizontal(|ui| {
-        paint_icon(ui, ui.cursor().min + vec2(8.0, 15.0), '\u{e904}', 18.0, MUTED);
-        ui.add_space(24.0);
-        ui.label(RichText::new("Widget Tree").size(13.0).color(MUTED));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // Left to right as in the original: lock, separate / stack, collapsed / expanded.
-            // Collapsed / Expanded View: folds or unfolds every widget with children.
-            // Lucide list-chevrons-up-down while all is unfolded, as the original's (capture 01).
-            let (glyph, fold_tip) = if app.collapsed.is_empty() { ('\u{e696}', "Collapsed View") } else { ('\u{e694}', "Expanded View") };
-            if lucide_button(ui, glyph, fold_tip, false).clicked() {
-                if app.collapsed.is_empty() {
-                    if let Some(root) = app.root() {
-                        let mut ids = vec![];
-                        root.walk(&mut |node| { if !node.children.is_empty() { ids.push(node.id); } });
-                        app.collapsed.extend(ids);
-                    }
-                } else { app.collapsed.clear(); }
-            }
-            // Stacked (explorer above the tree) or separate views.
-            let separate = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
-            let (glyph, view_tip) = if separate { ('\u{e439}', "Stack Pages and Widget Tree Views") } else { ('\u{e3b7}', "Separate Pages and Widget Tree Views") };
-            if lucide_button(ui, glyph, view_tip, false).clicked() {
-                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), !separate));
-            }
-            let locked = tree_scroll_locked(ui.ctx());
-            let tip = if locked {
-                "Tap to allow the widget tree to scroll to the relevant position\nwhen you select elements on the canvas."
-            } else {
-                "Tap to prevent the widget tree from scrolling to the relevant\nposition when you select elements on the canvas."
-            };
-            let response = lucide_button(ui, if locked { '\u{e10b}' } else { '\u{e10c}' }, tip, locked);
-            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, locked, "Lock Widget Tree scrolling"));
-            if response.clicked() {
-                // Original callback 0x14ad87c toggles and saves the user preference.
-                ui.ctx().data_mut(|data| {
-                    data.insert_persisted(egui::Id::new("lock_widget_tree_scroll_position"), !locked);
-                    data.remove::<u64>(egui::Id::new("reveal_widget"));
-                });
-            }
+/// The Widget Tree title's tooltip (capture 02-hover-titre).
+const TREE_TITLE_TIP: &str = "When dragging and dropping, the color of the bar indicates how the widget will be added:\n\n• Orange: Add as child\n• Purple: Add as sibling (below it, sharing the same parent)\n\nYou can switch from the initially displayed color by holding and waiting.\n\nDrag and drop is disabled when searching for widgets.";
 
+/// Whether the Widget Tree shows its Collapsed View (every widget with children folded, the page open).
+pub fn tree_collapsed_view(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new("tree_collapsed_view")).unwrap_or(false))
+}
+
+fn widget_tree(app: &mut FlowApp, ui: &mut Ui, card: egui::Rect) {
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_card_rect"), card));
+    // The header (FlutterFlow 7.2.44, capture 02-arbre/01): the list glyph, « Widget Tree », then lock, separate /
+    // stack and the view's fold, 37 apart.
+    let y = card.top() + 30.0;
+    paint_icon(ui, egui::pos2(card.left() + 22.0, y), '\u{e904}', 18.0, ROW_TEXT);
+    ui.painter().text(egui::pos2(card.left() + 39.0, y), Align2::LEFT_CENTER, "Widget Tree", FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), ROW_TEXT);
+    let title = ui.interact(egui::Rect::from_min_max(egui::pos2(card.left() + 13.0, y - 14.0), egui::pos2(card.left() + 125.0, y + 14.0)), ui.id().with("tree_title"), Sense::hover());
+    tip_at(ui, &title, TREE_TITLE_TIP, egui::pos2(card.left() + 111.0, card.top() + 45.0), Align2::CENTER_TOP, 300.0);
+    let locked = tree_scroll_locked(ui.ctx());
+    let tip = if locked {
+        "Tap to allow the widget tree to scroll to the relevant position\nwhen you select elements on the canvas."
+    } else {
+        "Tap to prevent the widget tree from scrolling to the relevant\nposition when you select elements on the canvas."
+    };
+    let response = lucide_button(ui, egui::pos2(card.right() - 101.5, y), if locked { '\u{e10b}' } else { '\u{e10c}' }, tip, "lock");
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, locked, "Lock Widget Tree scrolling"));
+    if response.clicked() {
+        // Original callback 0x14ad87c toggles and saves the user preference.
+        ui.ctx().data_mut(|data| {
+            data.insert_persisted(egui::Id::new("lock_widget_tree_scroll_position"), !locked);
+            data.remove::<u64>(egui::Id::new("reveal_widget"));
         });
-    });
+    }
+    // Stacked (explorer above the tree) or separate views.
+    let separate = explorer_separated(ui.ctx());
+    let (glyph, view_tip) = if separate { ('\u{e439}', "Stack Pages and Widget Tree Views") } else { ('\u{e3b7}', "Separate Pages and Widget Tree Views") };
+    if lucide_button(ui, egui::pos2(card.right() - 64.5, y), glyph, view_tip, "separate").clicked() {
+        set_explorer_separated(ui.ctx(), !separate);
+    }
+    // Expanded / Collapsed View: the tooltip names the view shown (captures 05, 25); folding it folds every widget
+    // with children, the AppBar too, the page staying open.
+    let collapsed_view = tree_collapsed_view(ui.ctx());
+    let (glyph, fold_tip) = if collapsed_view { ('\u{e694}', "Collapsed View") } else { ('\u{e696}', "Expanded View") };
+    if lucide_button(ui, egui::pos2(card.right() - 28.5, y), glyph, fold_tip, "fold").clicked() {
+        let page = match app.editing { Editing::Page(id) => Some(id), _ => None };
+        if collapsed_view {
+            app.collapsed.clear();
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_folded", page)), false));
+        } else if let Some(root) = app.root() {
+            let mut ids = vec![];
+            root.walk(&mut |node| { if !node.children.is_empty() { ids.push(node.id); } });
+            app.collapsed.extend(ids);
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_folded", page)), true));
+        }
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_collapsed_view"), !collapsed_view));
+    }
     let id = egui::Id::new("widget_tree_query");
     let mut query = ui.ctx().data_mut(|data| data.get_temp::<String>(id).unwrap_or_default());
-    ui.add_space(7.0);
-    search_box(ui, &mut query, "Search for widget...");
-    ui.add_space(3.0);
-    if !query.trim().is_empty() {
-        ui.label(RichText::new(TREE_SEARCH_DRAG_MESSAGE).size(11.0).color(MUTED));
+    let field = egui::Rect::from_min_max(egui::pos2(card.left() + 13.0, card.top() + 57.0), egui::pos2(card.right() - 13.0, card.top() + 90.0));
+    explorer_search(ui, field, &mut query, "Search for widget...", egui::Id::new("widget_tree_search"), false);
+    ui.ctx().data_mut(|data| data.insert_temp(id, query.clone()));
+    let query = query.trim().to_lowercase();
+    let list = egui::Rect::from_min_max(egui::pos2(card.left() + 10.0, card.top() + 101.0), egui::pos2(card.right() - 10.0, card.bottom() - 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt("tree_list").max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
+    child.set_clip_rect(list.expand2(vec2(10.0, 0.0)).intersect(ui.clip_rect()));
+    let ui = &mut child;
+    // The click mark (see tree_row_paint): set by a click in the list, dropped once the pointer moves.
+    let pointer = ui.input(|i| i.pointer.hover_pos());
+    let mark_id = egui::Id::new("tree_click_mark");
+    if let Some((at, _)) = ui.ctx().data_mut(|d| d.get_temp::<(egui::Pos2, bool)>(mark_id)) {
+        if pointer != Some(at) { ui.ctx().data_mut(|d| d.remove::<(egui::Pos2, bool)>(mark_id)); }
     }
-    ui.ctx().data_mut(|data| data.insert_temp(id, query));
-    egui::ScrollArea::vertical().id_salt("tree").auto_shrink([false, false]).show(ui, |ui| {
+    if let Some(at) = ui.input(|i| if i.pointer.primary_released() { i.pointer.interact_pos() } else { None }).filter(|p| list.contains(*p)) {
+        ui.ctx().data_mut(|d| d.insert_temp(mark_id, (at, at.x > list.right() - 12.0)));
+    }
+    let Some(root) = app.root().cloned() else { return };
+    let page = match app.editing { Editing::Page(id) => app.project.pages.iter().find(|p| p.id == id).cloned(), _ => None };
+    let rows = tree_rows(app, ui.ctx(), &root, page.as_ref(), &query);
+    if !query.is_empty() && rows.len() <= 1 && !tree_root_matches(app, &query) {
+        no_tree_results(ui, list);
+        return;
+    }
+    egui::ScrollArea::vertical().id_salt("tree").auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).max_height(list.height()).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        let Some(root) = app.root().cloned() else { return };
-        let page = match app.editing { Editing::Page(id) => app.project.pages.iter().find(|p| p.id == id).cloned(), _ => None };
-        let query = ui.ctx().data_mut(|data| data.get_temp::<String>(egui::Id::new("widget_tree_query")).unwrap_or_default()).trim().to_lowercase();
-        let rows = tree_rows(app, ui.ctx(), &root, page.as_ref(), &query);
         let lines = guide_lines(&rows.iter().map(|(d, _)| *d).collect::<Vec<_>>());
         // The selected widget's parent and all it holds are faintly lit, unless that parent is the page's body
         // (captures 03, 04, 06, 07; not in 05, where it is).
@@ -1710,24 +1887,81 @@ fn widget_tree(app: &mut FlowApp, ui: &mut Ui) {
             if let Some(parent) = root.find(parent) { parent.walk(&mut |n| { group.insert(n.id); }); }
         }
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_selection_group"), std::sync::Arc::new(group)));
+        // The row under the pointer lights itself and all it holds (captures 06, 09, 11): kept from the last frame.
+        let hovered_row = ui.ctx().data_mut(|d| d.get_temp::<usize>(egui::Id::new("tree_hovered_row")));
+        let mut lit_until: Option<usize> = None;
+        let mut hovered_now = None;
         let mut drop = None;
-        for ((depth, row), lines) in rows.iter().zip(lines) {
+        for (index, ((depth, row), lines)) in rows.iter().zip(lines).enumerate() {
+            if lit_until.is_some_and(|d| *depth <= d) { lit_until = None; }
+            if hovered_row == Some(index) { lit_until = Some(*depth); }
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_row_lit"), lit_until.is_some() && hovered_row != Some(index)));
+            let before = ui.cursor().min.y;
             match row {
                 TreeRow::Root => tree_root_row(app, ui, &root, page.as_ref(), &lines),
                 TreeRow::Widget(n, branch) => tree_node(app, ui, n, *depth, &lines, *branch, &query, &mut drop),
-                TreeRow::Element(label) => if let Some(page) = &page { tree_element_row(app, ui, page, label, *depth, &lines) },
+                TreeRow::Element(label) => if let Some(page) = &page { tree_element_row(app, ui, page, label, *depth, &lines, &query) },
                 TreeRow::Branch(builder, content, label, shown) => tree_branch_row(app, ui, builder, content, label, *shown, *depth, &lines),
             }
+            let rect = egui::Rect::from_min_max(egui::pos2(list.left(), before), egui::pos2(list.right(), ui.cursor().min.y));
+            if ui.rect_contains_pointer(rect) { hovered_now = Some(index); }
         }
+        ui.ctx().data_mut(|d| { d.remove::<bool>(egui::Id::new("tree_row_lit")); match hovered_now { Some(i) => d.insert_temp(egui::Id::new("tree_hovered_row"), i), None => d.remove::<usize>(egui::Id::new("tree_hovered_row")) } });
         if let Some((moving, parent, index)) = drop { app.move_node(moving, parent, index); }
     });
 }
+
+/// Whether the page's (or component's) own name matches the Widget Tree's search.
+fn tree_root_matches(app: &FlowApp, query: &str) -> bool { app.editing_name().to_lowercase().contains(query) }
+
+/// The Widget Tree's search found nothing: the original's illustration, « No Results » and its line (capture 29).
+fn no_tree_results(ui: &mut Ui, list: egui::Rect) {
+    let p = ui.painter();
+    let c = egui::pos2(list.center().x, list.top() + 74.0);
+    // A grey card under three wireframes, an orange underline: the original's « no results » picture, drawn.
+    let back = Color32::from_rgb(0x2A, 0x2E, 0x34);
+    let line = Color32::from_rgb(0x8E, 0x96, 0xA0);
+    let orange = Color32::from_rgb(0xE0, 0x7B, 0x53);
+    let frame = Color32::from_rgb(0x4A, 0x50, 0x57);
+    p.add(egui::Shape::convex_polygon(vec![c + vec2(-80.0, 0.0), c + vec2(-62.0, -50.0), c + vec2(90.0, -52.0), c + vec2(90.0, 38.0), c + vec2(-80.0, 38.0)], back, Stroke::NONE));
+    let screen = egui::Rect::from_min_size(c + vec2(-45.0, -48.0), vec2(72.0, 34.0));
+    p.rect(screen, 2, back, Stroke::new(1.0, frame), StrokeKind::Inside);
+    for (i, w) in [44.0, 36.0].into_iter().enumerate() { p.line_segment([screen.min + vec2(14.0, 12.0 + 6.0 * i as f32), screen.min + vec2(14.0 + w, 12.0 + 6.0 * i as f32)], Stroke::new(1.0, line)); }
+    p.rect_stroke(egui::Rect::from_min_size(c + vec2(-56.0, -56.0), vec2(70.0, 60.0)), 2, Stroke::new(1.0, orange), StrokeKind::Inside);
+    p.circle_filled(c + vec2(-52.0, -2.0), 4.0, ROW_SELECTED_TEXT);
+    p.line_segment([c + vec2(-44.0, -2.0), c + vec2(-10.0, -2.0)], Stroke::new(1.5, orange));
+    p.line_segment([c + vec2(-44.0, 3.0), c + vec2(-22.0, 3.0)], Stroke::new(1.0, line));
+    p.line_segment([c + vec2(32.0, -2.0), c + vec2(62.0, -2.0)], Stroke::new(1.5, orange));
+    let small = egui::Rect::from_min_size(c + vec2(-60.0, 12.0), vec2(52.0, 14.0));
+    p.rect_stroke(small, 2, Stroke::new(1.0, frame), StrokeKind::Inside);
+    p.circle_filled(small.left_center() + vec2(8.0, 0.0), 3.0, ROW_SELECTED_TEXT);
+    p.line_segment([small.left_center() + vec2(14.0, 0.0), small.left_center() + vec2(40.0, 0.0)], Stroke::new(1.0, line));
+    let user = egui::Rect::from_min_size(c + vec2(44.0, 6.0), vec2(22.0, 26.0));
+    p.rect_stroke(user, 2, Stroke::new(1.0, frame), StrokeKind::Inside);
+    p.circle_filled(user.center() - vec2(0.0, 4.0), 3.5, ROW_SELECTED_TEXT);
+    p.line_segment([user.center() + vec2(-6.0, 6.0), user.center() + vec2(6.0, 6.0)], Stroke::new(1.5, ROW_SELECTED_TEXT));
+    for i in 0..4 { for j in 0..3 { p.circle_filled(c + vec2(-74.0 + 4.0 * j as f32, -14.0 + 4.0 * i as f32), 0.8, frame); } }
+    p.text(egui::pos2(list.center().x, list.top() + 158.0), Align2::CENTER_CENTER, "No Results", FontId::new(14.0, egui::FontFamily::Name("storyboard-bold".into())), ROW_SELECTED_TEXT);
+    let galley = p.layout(TREE_NO_MATCH.to_string(), FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), ROW_TEXT, 200.0);
+    let at = egui::pos2(list.center().x - galley.size().x / 2.0, list.top() + 180.0);
+    // Each line centred, as the original's.
+    for row in &galley.rows {
+        let w = row.rect().width();
+        let line = p.layout_no_wrap(row.text(), FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), ROW_TEXT);
+        p.galley(egui::pos2(list.center().x - w / 2.0, at.y + row.rect().top()), line, ROW_TEXT);
+    }
+}
+
+const TREE_NO_MATCH: &str = "No match for this widget name or ID";
 
 /// Widget Tree: 32 px rows, 16 px a level; the icon 9 px in, the name 14 px after the icon's centre; the icons at the
 /// row's end 24 px apart, the chevron at the card's margin (FlutterFlow 7.2.44, VocoStar captures 01, 06, 07, 13).
 const TREE_ROW: f32 = 32.0;
 const TREE_STEP: f32 = 16.0;
-const TREE_SELECTED: Color32 = Color32::from_rgb(0x23, 0x23, 0x47);
+const TREE_SELECTED: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x40);
+const TREE_SELECTED_HOVER: Color32 = Color32::from_rgb(0x23, 0x23, 0x47);
+const TREE_SELECTED_MARK: Color32 = Color32::from_rgb(0x2A, 0x26, 0x78);
+const TREE_HOVER: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 /// The rows around the selected widget: its parent and what that holds.
 const TREE_GROUP: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 /// Component and custom widget instances.
@@ -1776,7 +2010,7 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
         let folded = ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_folded", page.map(|p| p.id))))).unwrap_or(false);
         if title && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("Text"))); }
     };
-    let bar_last = page.and_then(|p| p.app_bar.as_ref()).is_some_and(|b| !b.template.is_empty());
+    let bar_last = page.and_then(|p| p.app_bar.as_ref()).is_some_and(|b| !b.template.is_empty() || b.after_body);
     if !bar_last { bar(&mut rows); }
     fn widgets<'a>(app: &FlowApp, n: &'a Node, depth: usize, query: &str, branch: Option<(&'static str, bool)>, rows: &mut Vec<(usize, TreeRow<'a>)>) {
         if !query.is_empty() && !tree_matches(n, query) { return; }
@@ -1811,12 +2045,22 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
 #[allow(clippy::too_many_arguments)]
 fn tree_row_paint(ui: &Ui, rect: egui::Rect, depth: usize, lines: &[bool], icon: crate::widget_icons::WidgetIcon, label: &str, color: Color32, strong: bool, selected: bool, hovered: bool, grouped: bool) -> egui::Painter {
     let painter = ui.painter().with_clip_rect(ui.clip_rect().expand2(vec2(10.0, 0.0)));
-    if selected || hovered || grouped { painter.rect_filled(rect.expand2(vec2(10.0, 0.0)), 0, if selected { TREE_SELECTED } else if hovered { ROW_HOVERED } else { TREE_GROUP }); }
+    // Under the pointer: the row and what it holds lit, its name in white semibold (captures 06, 09, 11); selected:
+    // violet, the name white (captures 14-17), lighter still under the pointer (capture 35).
+    // A click leaves the row under the pointer without its hover until the pointer moves; a click on a chevron
+    // marks the selected row brighter (captures 14, 17, 35).
+    let mark = ui.ctx().data_mut(|d| d.get_temp::<(egui::Pos2, bool)>(egui::Id::new("tree_click_mark")));
+    let hovered = hovered && mark.is_none();
+    let lit = ui.ctx().data_mut(|d| d.get_temp::<bool>(egui::Id::new("tree_row_lit"))).unwrap_or(false) && mark.is_none();
+    let chevron_mark = mark.is_some_and(|(_, chevron)| chevron) && ui.rect_contains_pointer(rect.expand2(vec2(10.0, 0.0)));
+    // The page's row (depth 0) under the pointer while selected is lighter (capture 06); a widget's stays (34).
+    let fill = if selected && chevron_mark { Some(TREE_SELECTED_MARK) } else if selected && hovered && depth == 0 { Some(TREE_SELECTED_HOVER) } else if selected { Some(TREE_SELECTED) } else if hovered || lit { Some(TREE_HOVER) } else if grouped { Some(TREE_GROUP) } else { None };
+    if let Some(fill) = fill { painter.rect_filled(rect.expand2(vec2(10.0, 0.0)), 0, fill); }
     let icon_x = rect.left() + 9.0 + TREE_STEP * depth as f32;
     paint_guides(&painter, rect, lines, |level| rect.left() + 9.0 + TREE_STEP * (level - 1) as f32, icon_x);
-    let color = if selected { ROW_SELECTED_TEXT } else { color };
+    let color = if selected || hovered { ROW_SELECTED_TEXT } else { color };
     icon.paint(&painter, egui::pos2(icon_x, rect.center().y), 16.0, color);
-    let family = if strong || selected { "storyboard-bold" } else { "storyboard" };
+    let family = if strong || selected || hovered { "storyboard-bold" } else { "storyboard" };
     painter.with_clip_rect(rect.shrink2(vec2(1.0, 0.0)).intersect(ui.clip_rect())).text(egui::pos2(icon_x + 14.0, rect.center().y), Align2::LEFT_CENTER, label,
         FontId::new(12.0, egui::FontFamily::Name(family.into())), color);
     painter
@@ -1833,9 +2077,10 @@ impl RowEnd {
 fn tree_root_row(app: &mut FlowApp, ui: &mut Ui, root: &Node, page: Option<&Page>, lines: &[bool]) {
     let element = page.and_then(|p| crate::right::page_element(ui.ctx(), p.id));
     let title = app.editing_name();
-    // Lit once picked in the tree, as the original's (captures 02 and 01: the page just opened isn't).
+    // Lit while no widget nor page part is selected: the panel on the right then shows the page (FlutterFlow 7.2.44,
+    // mytesta: 02-arbre/01, 17).
     let picked = egui::Id::new("tree_root_picked");
-    let selected = app.selected.is_none() && element.is_none() && ui.ctx().data_mut(|d| d.get_temp::<String>(picked)).as_deref() == Some(title.as_str());
+    let selected = app.selected.is_none() && element.is_none();
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
     let icon = if page.is_some() { crate::widget_icons::SCAFFOLD } else { crate::widget_icons::COMPONENT };
     let painter = tree_row_paint(ui, rect, 0, lines, icon, &title, ROW_TEXT, false, selected, response.hovered(), false);
@@ -1862,13 +2107,17 @@ fn tree_root_row(app: &mut FlowApp, ui: &mut Ui, root: &Node, page: Option<&Page
 
 /// A Scaffold part's row (AppBar and its title, Drawer, End Drawer, FloatingActionButton): selecting it shows its
 /// properties.
-fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool]) {
+fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool], query: &str) {
     let owner = if label == "Text" { "AppBar" } else { label };
-    let selected = app.selected.is_none() && crate::right::page_element(ui.ctx(), page.id).as_deref() == Some(owner);
+    // The AppBar's title is picked on its own row; the panel on the right shows the bar's properties for both.
+    let picked_title = ui.ctx().data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_title", page.id)))).unwrap_or(false);
+    let selected = app.selected.is_none() && crate::right::page_element(ui.ctx(), page.id).as_deref() == Some(owner)
+        && (owner != "AppBar" || picked_title == (label == "Text"));
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label));
     let icon = if label == "Text" { Kind::Text.icon() } else { crate::widget_icons::page_element(label).unwrap_or(crate::widget_icons::PAGE) };
-    let painter = tree_row_paint(ui, rect, depth, lines, icon, label, ROW_TEXT, false, selected, response.hovered(), false);
+    let found = !query.is_empty() && label.to_lowercase().contains(query);
+    let painter = tree_row_paint(ui, rect, depth, lines, icon, label, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
     // The AppBar folds over its title.
     let titled = label == "AppBar" && page.app_bar.as_ref().is_some_and(|b| !b.title.is_empty());
     let folded_id = egui::Id::new(("tree_app_bar_folded", Some(page.id)));
@@ -1881,6 +2130,7 @@ fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static
         } else {
             app.selected = None;
             crate::right::select_page_element(ui.ctx(), page.id, Some(owner));
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), label == "Text"));
         }
     }
 }
@@ -1924,26 +2174,45 @@ fn tree_add_button(app: &mut FlowApp, ui: &mut Ui, painter: &egui::Painter, n: &
     let shown = shown && n.props.visible;
     let open = shown && n.can_take_child();
     TREE_ADD_ICON.paint(painter, add.center(), 16.0, if !shown { Color32::from_rgb(0x4A, 0x50, 0x56) } else if response.hovered() { ROW_SELECTED_TEXT } else { ROW_TEXT });
-    let response = response.on_hover_text(if !shown { "Cannot add child to widget that is not visible" }
-        else if !n.can_take_child() { "This widget can only have one child" } else { "Add a child to this widget" });
-    if !open { return; }
-    let mut chosen = None;
-    let popup = egui::Popup::menu(&response).show(|ui| {
-        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_add_menu"), n.id));
-        ui.set_max_height(360.0);
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            for cat in crate::model::PALETTE {
-                ui.label(RichText::new(cat.name).size(11.5).color(MUTED));
-                for k in cat.kinds {
-                    if ui.button(k.label()).clicked() { chosen = Some(*k); ui.close(); }
-                }
-            }
-        });
+    let tip = if !shown { "Cannot add child to widget that is not visible" }
+        else if !n.can_take_child() { "This widget can only have one child" } else { "Add a child to this widget" };
+    // Under the button, 6 below its row (captures 07, 10).
+    tip_at(ui, &response, tip, egui::pos2(add.center().x, y + TREE_ROW / 2.0 + 6.0), Align2::CENTER_TOP, 365.0);
+    if !open || !response.clicked() { return; }
+    // The widget palette opens beside the tree, its search focused, the widget selected (capture 32); a widget
+    // chosen there becomes this one's last child.
+    if salt.0 != "tree_add_page" { app.selected = Some(n.id); }
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(TREE_ADD_POPOVER), n.id));
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("search_autofocus", "Search widget...")), true));
+}
+
+const TREE_ADD_POPOVER: &str = "tree_add_popover";
+
+/// The palette « Add a child to this widget » opens: a card 298 wide right of the Widget Tree, down to the column's
+/// end, its arrow pointing at the tree; Escape or a click outside closes it.
+pub fn tree_add_popover(app: &mut FlowApp, ctx: &egui::Context) {
+    let Some(target) = ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new(TREE_ADD_POPOVER))) else { return };
+    let Some(card) = ctx.data_mut(|d| d.get_temp::<egui::Rect>(egui::Id::new("tree_card_rect"))) else { return };
+    if app.left != LeftTab::Pages || app.root().and_then(|r| r.find(target)).is_none() { ctx.data_mut(|d| d.remove::<u64>(egui::Id::new(TREE_ADD_POPOVER))); return; }
+    let rect = egui::Rect::from_min_max(egui::pos2(card.right() - 8.0, card.bottom() - 499.0), egui::pos2(card.right() + 290.0, card.bottom()));
+    let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    egui::Area::new(egui::Id::new("tree_add_popover_area")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        ui.set_clip_rect(rect.expand2(vec2(20.0, 0.0)));
+        let tip = egui::pos2(rect.left() - 19.0, rect.top() + 160.0);
+        ui.painter().add(egui::Shape::convex_polygon(vec![tip, egui::pos2(rect.left() + 1.0, tip.y - 10.0), egui::pos2(rect.left() + 1.0, tip.y + 10.0)], CARD_FILL, Stroke::NONE));
+        ui.painter().rect(rect, 10, CARD_FILL, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
+        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(13.0)).layout(egui::Layout::top_down(egui::Align::Min)));
+        inner.set_clip_rect(rect.shrink(1.0));
+        let left = app.left;
+        app.left = LeftTab::Palette;
+        inner.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_add_target"), target));
+        palette(app, &mut inner);
+        inner.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("palette_add_target")));
+        app.left = left;
+        if ui.input(|i| i.pointer.any_pressed()) && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| !rect.contains(p) && !card.contains(p)) { close = true; }
     });
-    if popup.is_none() && ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_menu"))) == Some(n.id) {
-        ui.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("tree_add_menu")));
-    }
-    if let Some(kind) = chosen { app.add_kind(kind, Some((n.id, n.children.len()))); }
+    if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("palette_added"))).unwrap_or(false) { close = true; }
+    if close { ctx.data_mut(|d| d.remove::<u64>(egui::Id::new(TREE_ADD_POPOVER))); }
 }
 
 /// A widget's row: its icon and name (a component or custom widget instance in violet, a Conditional Builder's branch
@@ -1994,7 +2263,10 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
     if let Some((branch, _)) = branch { label = branch.to_string(); }
     let instance = matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget);
     let color = if instance { TREE_COMPONENT } else if n.props.visible { ROW_TEXT } else { ROW_COUNT };
-    let painter = tree_row_paint(ui, r, depth, lines, n.kind.icon(), &label, color, instance, on, resp.hovered() || app.hovered_tree == Some(n.id), in_selection_group(ui, n.id));
+    // A widget the search found: its name in white semibold (captures 28, 30).
+    let found = !query.is_empty() && format!("{} {} {} {}", n.kind.label(), n.name, n.props.text(), n.props.label()).to_lowercase().contains(query);
+    let color = if found { ROW_SELECTED_TEXT } else { color };
+    let painter = tree_row_paint(ui, r, depth, lines, n.kind.icon(), &label, color, instance || found, on, resp.hovered() || app.hovered_tree == Some(n.id), in_selection_group(ui, n.id));
     if hover_drop {
         if insert_inside {
             painter.rect_stroke(r, CornerRadius::same(6), Stroke::new(1.5, Color32::from_rgb(221, 151, 109)), StrokeKind::Inside);

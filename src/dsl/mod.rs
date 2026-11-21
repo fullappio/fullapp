@@ -400,6 +400,10 @@ pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Re
     let (mut page, mut warnings): (Page, Vec<String>) = r.finish(page, true, |r, item| r.complete_page(item, &call))?;
     link_self_refs(&mut page.root);
     warnings.extend(link_widget_refs(&mut page.root, Some(&mut page.on_load), text)?);
+    // Where the Widget Tree lists the bar isn't said in Dart: the page it replaces keeps its order, a new page is
+    // listed as one made in the builder (body, then bar).
+    let after_body = current.and_then(|id| project.page(id)).map(|p| p.app_bar.as_ref().is_some_and(|b| b.after_body)).unwrap_or(true);
+    if let Some(bar) = page.app_bar.as_mut() { bar.after_body = after_body; }
     Ok((page, warnings))
 }
 
