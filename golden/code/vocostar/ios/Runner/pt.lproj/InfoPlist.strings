@@ -1,3 +1,5 @@
 "NSCameraUsageDescription" = "Capture áudio e vídeo para aplicar efeitos de mudança de voz por IA.";
+"NSDocumentsFolderUsageDescription" = "Importe seus arquivos de áudio ou vídeo para aplicar efeitos de mudança de voz.";
 "NSMicrophoneUsageDescription" = "Grave sua voz para aplicar efeitos de mudança de voz por IA.";
 "NSPhotoLibraryUsageDescription" = "Importe seus arquivos de áudio ou vídeo para aplicar efeitos de mudança de voz.";
+"NSUserTrackingUsageDescription" = "Tenha uma experiência personalizada com conteúdo adaptado ao seu estilo de voz de IA.";

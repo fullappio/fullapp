@@ -1898,7 +1898,48 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
         code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i))
     };
     let Some(start) = found else { return code.into() };
-    insert_at_close(code, start, arguments)
+    // Before its child (`child:` / `children:` written last, as Dart wants them: sort_child_properties_last).
+    match child_argument(code, start) {
+        Some(at) => {
+            // At the child's indentation when it starts its line.
+            let line = code[..at].rfind('\n').map_or(0, |i| i + 1);
+            let indent = &code[line..at];
+            let mut result = code.to_string();
+            if indent.chars().all(char::is_whitespace) {
+                result.insert_str(line, &arguments.lines().map(|l| format!("{indent}{}\n", l.trim_start())).collect::<String>());
+            } else { result.insert_str(at, &format!("{arguments}\n")); }
+            result
+        }
+        None => insert_at_close(code, start, arguments),
+    }
+}
+
+/// Where the last argument of the call whose parenthesis is at `open` starts in `code`, when it is its `child:` or
+/// `children:` (strings skipped, nested brackets counted).
+fn child_argument(code: &str, open: usize) -> Option<usize> {
+    let mut depth = 0; let mut quote = None; let mut escaped = false;
+    let mut last = None; let mut start = None;
+    for (i, c) in code[open..].char_indices() {
+        let at = open + i;
+        if escaped { escaped = false; continue; }
+        if let Some(q) = quote { if c == '\\' { escaped = true; } else if c == q { quote = None; } continue; }
+        if depth == 1 && start.is_none() && !c.is_whitespace() && c != ')' { start = Some(at); }
+        match c {
+            '\'' | '"' => quote = Some(c),
+            '(' | '[' | '{' => { depth += 1; if depth == 1 { start = None; } }
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    if start.is_some() { last = start; }
+                    let first = last?;
+                    return (code[first..].starts_with("child:") || code[first..].starts_with("children:")).then_some(first);
+                }
+            }
+            ',' if depth == 1 => { if start.is_some() { last = start; } start = None; }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The index of the parenthesis closing the one at `open` in `code` (strings skipped).
@@ -2388,6 +2429,11 @@ mod tests {
         assert!(!additional_errors(Kind::Text,"child: Text('bad'),").is_empty());
         assert!(!additional_errors(Kind::Text,"softWrap: true,\nsoftWrap: false,").is_empty());
         assert!(!additional_supported(Kind::Button));
+        // Before the child, which Dart wants last (sort_child_properties_last).
+        let list=insert_additional("ListView(\n  padding: EdgeInsets.zero,\n  children: [Text('a, (b'), Container(width: 1)].divide(x),\n),",Kind::ListView,"primary: true,");
+        assert_eq!(list,"ListView(\n  padding: EdgeInsets.zero,\n  primary: true,\n  children: [Text('a, (b'), Container(width: 1)].divide(x),\n),");
+        let builder=insert_additional("ListView.builder(itemBuilder: (context, i) => Text(i), itemCount: 2)",Kind::ListView,"primary: true,");
+        assert!(builder.ends_with("itemCount: 2,\nprimary: true,\n)"),"{builder}");
     }
     #[test]
     fn export_fixture_exercises_dynamic_data_components_queries_effects_and_callbacks() {

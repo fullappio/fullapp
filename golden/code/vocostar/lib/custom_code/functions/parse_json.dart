@@ -1,8 +1,9 @@
 import 'dart:convert';
 
-
 dynamic parseJson(String? textString) {
   /// MODIFY CODE ONLY BELOW THIS LINE
+
+
   if (textString == null) return {};
   final trimmed = textString.trim();
   if (trimmed.isEmpty) return {};
@@ -15,5 +16,6 @@ dynamic parseJson(String? textString) {
   } catch (e) {
     return {};
   }
+
   /// MODIFY CODE ONLY ABOVE THIS LINE
 }

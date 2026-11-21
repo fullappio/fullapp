@@ -3,7 +3,7 @@ import '/core/util.dart';
 import 'package:flutter/material.dart';
 
 class FeatureItem extends StatelessWidget {
-  const FeatureItem({super.key, required this.icon, required this.label});
+  const FeatureItem({super.key, this.icon, this.label});
 
   final String? icon;
   final String? label;

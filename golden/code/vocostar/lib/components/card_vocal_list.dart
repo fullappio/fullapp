@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 import '/core/navigation.dart';
 
 class CardVocalList extends StatelessWidget {
-  const CardVocalList({super.key, required this.vocalAuVi, required this.vocalAuAu, required this.vocalType, required this.vocalAuTx, required this.vocalAuUn, required this.vocalID, required this.vocalImage, required this.vocalName});
+  const CardVocalList({super.key, required this.vocalName, required this.vocalImage, required this.vocalAuVi, required this.vocalID, required this.vocalAuAu, required this.vocalAuTx, required this.vocalAuUn, required this.vocalType});
 
+  final String? vocalName;
+  final String? vocalImage;
   final String? vocalAuVi;
+  final String? vocalID;
   final String? vocalAuAu;
-  final String? vocalType;
   final String? vocalAuTx;
   final String? vocalAuUn;
-  final String? vocalID;
-  final String? vocalImage;
-  final String? vocalName;
+  final String? vocalType;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,7 @@ class CardVocalList extends StatelessWidget {
                 child:
                   InkWell(
                     onTap: () async {
-                      context.pushNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (vocalName ?? ''), 'vocalAuVi': (vocalAuVi ?? 'vocalAudio'), 'vocalImage': (vocalImage ?? ''), 'vocalType': (vocalType ?? ''), 'vocalID': (vocalID ?? ''), 'vocalAuUn': (vocalAuUn ?? ''), 'vocalAuAu': (vocalAuAu ?? ''), 'vocalAuTx': (vocalAuTx ?? '')});
+                      context.pushNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (vocalName ?? ''), 'vocalImage': (vocalImage ?? ''), 'vocalAuAu': (vocalAuAu ?? ''), 'vocalID': (vocalID ?? ''), 'vocalAuVi': (vocalAuVi ?? 'vocalAudio'), 'vocalAuTx': (vocalAuTx ?? ''), 'vocalAuUn': (vocalAuUn ?? ''), 'vocalType': (vocalType ?? '')});
                     },
                     child:
                     ClipRRect(borderRadius: BorderRadius.circular(10.0), child: Image(image: ((vocalImage ?? '')).startsWith('http') ? NetworkImage((vocalImage ?? '')) : AssetImage((vocalImage ?? '')) as ImageProvider,

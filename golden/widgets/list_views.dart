@@ -115,6 +115,9 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.symmetric(horizontal: 12.0),
               shrinkWrap: false,
               scrollDirection: Axis.horizontal,
+              reverse: true,
+              primary: true,
+              physics: const BouncingScrollPhysics(),
               children: <Widget>[
                 Text('Hello World',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -123,11 +126,7 @@ class _HomePageState extends State<HomePage> {
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
               ].divide(SizedBox(width: 12.0)),
-            
-reverse: true,
-primary: true,
-physics: const BouncingScrollPhysics(),
-),
+            ),
             ListView(
               padding: EdgeInsets.fromLTRB(0, 16.0, 0, 24.0),
               primary: false,

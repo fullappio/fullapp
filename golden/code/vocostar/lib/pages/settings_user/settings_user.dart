@@ -45,10 +45,6 @@ class _SettingsUserState extends State<SettingsUser> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
       child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
@@ -68,7 +64,7 @@ class _SettingsUserState extends State<SettingsUser> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: false),
+            HeaderWidget(menuVIew: false, clean: false),
             _DeleteAccountListView(),
           ],
         ),
@@ -83,56 +79,58 @@ class _DeleteAccountListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final userPremium = context.select<AppState, bool>((s) => s.userPremium);
     final userCredits = context.select<AppState, int>((s) => s.userCredits);
 
     return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0), child:
       ListView(
         padding: EdgeInsets.zero,
-        primary: false,
         shrinkWrap: true,
         scrollDirection: Axis.vertical,
+        primary: true,
         children: <Widget>[
+          if ((() { final dynamic vUserPremium = userPremium; return (((vUserPremium).toString() == (false).toString())); })())
           InkWell(
             onTap: () async {
               // Navigate To (disabled)
             },
             child:
-            ButtonSettingsLarge(textButton: AppLocalizations.of(context)!.upgradePlan, showLeft: true, textLeft: AppLocalizations.of(context)!.remainingCredits, icon: 'custom:MyFlutterApp:e801:crownn', textRight: (userCredits).toString()),
+            ButtonSettingsLarge(textLeft: AppLocalizations.of(context)!.remainingCredits, textRight: (userCredits).toString(), textButton: AppLocalizations.of(context)!.upgradePlan, icon: 'custom:MyFlutterApp:e801:crownn', showLeft: true),
           ),
           InkWell(
             onTap: () async {
               context.pushNamed(UserLinkAccount.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             child:
-            ButtonSettings(text: AppLocalizations.of(context)!.createAccount, firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
+            ButtonSettings(firstIcon: 'input_rounded', text: AppLocalizations.of(context)!.createAccount, lastIcon: 'arrow_forward_ios_rounded'),
           ),
           InkWell(
             onTap: () async {
               context.pushNamed(SettingsLanguage.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             child:
-            ButtonSettings(text: AppLocalizations.of(context)!.language2, firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
+            ButtonSettings(firstIcon: 'fas:language:f1ab', text: AppLocalizations.of(context)!.language2, lastIcon: 'arrow_forward_ios_rounded'),
           ),
           InkWell(
             onTap: () async {
               context.pushNamed(TermsOfUse.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             child:
-            ButtonSettings(text: AppLocalizations.of(context)!.termsOfUse, firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),
+            ButtonSettings(firstIcon: 'fas:solidFileAlt:f15c', text: AppLocalizations.of(context)!.termsOfUse, lastIcon: 'arrow_forward_ios_rounded'),
           ),
           InkWell(
             onTap: () async {
               context.pushNamed(PrivacyPolicy.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             child:
-            ButtonSettings(text: AppLocalizations.of(context)!.privacyPolicy2, firstIcon: 'privacy_tip_outlined', lastIcon: 'arrow_forward_ios_rounded'),
+            ButtonSettings(firstIcon: 'privacy_tip_outlined', text: AppLocalizations.of(context)!.privacyPolicy2, lastIcon: 'arrow_forward_ios_rounded'),
           ),
           InkWell(
             onTap: () async {
               context.pushNamed(SettingsSupport.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },
             child:
-            ButtonSettings(text: AppLocalizations.of(context)!.support, firstIcon: 'support_agent', lastIcon: 'arrow_forward_ios_rounded'),
+            ButtonSettings(firstIcon: 'support_agent', text: AppLocalizations.of(context)!.support, lastIcon: 'arrow_forward_ios_rounded'),
           ),
           const _DeleteAccountText(),
         ].divide(const SizedBox(height: 10.0)),

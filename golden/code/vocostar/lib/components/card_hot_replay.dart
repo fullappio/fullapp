@@ -2,11 +2,11 @@ import '/core/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class CardHotReplay extends StatelessWidget {
-  const CardHotReplay({super.key, required this.vocalID, required this.vocalImage, required this.vocalName});
+  const CardHotReplay({super.key, required this.vocalName, required this.vocalImage, required this.vocalID});
 
-  final String? vocalID;
-  final String? vocalImage;
   final String? vocalName;
+  final String? vocalImage;
+  final String? vocalID;
 
   @override
   Widget build(BuildContext context) {

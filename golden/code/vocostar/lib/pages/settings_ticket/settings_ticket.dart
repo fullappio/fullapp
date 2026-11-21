@@ -31,10 +31,6 @@ class _SettingsTicketState extends State<SettingsTicket> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
       child: Scaffold(
         backgroundColor: context.appColors.secondaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
@@ -54,7 +50,7 @@ class _SettingsTicketState extends State<SettingsTicket> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const HeaderWidget(clean: false, menuVIew: false),
+            const HeaderWidget(menuVIew: false, clean: false),
             Expanded(flex: 1, child:
               Column(
                 mainAxisSize: MainAxisSize.max,

@@ -36,7 +36,7 @@ class TermsOfUse extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: false),
+            HeaderWidget(menuVIew: false, clean: false),
             Expanded(flex: 1, child:
               SingleChildScrollView(
                 child:

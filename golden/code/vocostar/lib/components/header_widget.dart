@@ -5,10 +5,10 @@ import '/components/menu_bottom.dart';
 import 'package:flutter/material.dart';
 
 class HeaderWidget extends StatelessWidget {
-  const HeaderWidget({super.key, required this.clean, required this.menuVIew});
+  const HeaderWidget({super.key, this.menuVIew, this.clean});
 
-  final bool? clean;
   final bool? menuVIew;
+  final bool? clean;
 
   @override
   Widget build(BuildContext context) {
@@ -22,17 +22,12 @@ class HeaderWidget extends StatelessWidget {
         ),
         alignment: const AlignmentDirectional(-1.0, -1.0),
         child:
-          const _Row2(),
+          _buildRow2(context),
       ),
     );
   }
-}
 
-class _Row2 extends StatelessWidget {
-  const _Row2();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildRow2(BuildContext context) {
     return Align(alignment: const AlignmentDirectional(-1.0, -1.0), child:
       Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
         Row(
@@ -40,7 +35,7 @@ class _Row2 extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const _Container2(),
+            _buildContainer2(context),
             Column(
               mainAxisSize: MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -59,20 +54,22 @@ class _Row2 extends StatelessWidget {
               ),
               alignment: const AlignmentDirectional(-1.0, -1.0),
               child:
-                InkWell(
-                  onTap: () async {
-                    await action_blocks.paywallR1(context,);
-                  },
-                  child:
-                  Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
-                        Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: context.appColors.tertiary, size: 35.0),
-                      ),
-                    ],
+                Visibility(visible: (() { final dynamic vClean = (clean ?? false); return (((vClean).toString() == ('false').toString())); })(), child:
+                  InkWell(
+                    onTap: () async {
+                      await action_blocks.paywallR1(context,);
+                    },
+                    child:
+                    Column(
+                      mainAxisSize: MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
+                          Icon(const IconData(0xe801, fontFamily: 'MyFlutterApp'), color: context.appColors.tertiary, size: 35.0),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ),
@@ -81,13 +78,8 @@ class _Row2 extends StatelessWidget {
       ),
     );
   }
-}
 
-class _Container2 extends StatelessWidget {
-  const _Container2();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildContainer2(BuildContext context) {
     return Container(
       width: 45.0,
       decoration: const BoxDecoration(
@@ -95,44 +87,46 @@ class _Container2 extends StatelessWidget {
       ),
       alignment: const AlignmentDirectional(-1.0, -1.0),
       child:
-        Column(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            [
-              Container(
-                width: 35.0,
-                decoration: const BoxDecoration(
-                  color: Colors.transparent,
-                ),
-                alignment: const AlignmentDirectional(-1.0, -1.0),
-                child:
-                  InkWell(
-                    onTap: () async {
-                      await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const MenuBottom(voicelang: 'x', videoHD: 'x', videoAds: 'x', type: 'home', vid: 'id', audioSrc: 'x', voiceCredits: 300, voicetype: 'x', voiceText: 'x', audioHD: 'x', videoSrc: 'x', videoSD: 'x')));
-                    },
-                    child:
-                    const Icon(Icons.notes, color: Color(0xFFFFFFFF), size: 35.0),
+        Visibility(visible: (() { final dynamic vClean = (clean ?? false); return (((vClean).toString() == ('false').toString())); })(), child:
+          Column(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              [
+                Container(
+                  width: 35.0,
+                  decoration: const BoxDecoration(
+                    color: Colors.transparent,
                   ),
-              ),
-              Container(
-                width: 35.0,
-                decoration: const BoxDecoration(
-                  color: Colors.transparent,
+                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                  child:
+                    InkWell(
+                      onTap: () async {
+                        await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: const MenuBottom(type: 'home')));
+                      },
+                      child:
+                      const Icon(Icons.notes, color: Color(0xFFFFFFFF), size: 35.0),
+                    ),
                 ),
-                alignment: const AlignmentDirectional(-1.0, -1.0),
-                child:
-                  InkWell(
-                    onTap: () async {
-                      context.safePop();
-                    },
-                    child:
-                    Icon(Icons.chevron_left_rounded, color: context.appColors.secondary, size: 35.0),
+                Container(
+                  width: 35.0,
+                  decoration: const BoxDecoration(
+                    color: Colors.transparent,
                   ),
-              ),
-            ][0],
-          ],
+                  alignment: const AlignmentDirectional(-1.0, -1.0),
+                  child:
+                    InkWell(
+                      onTap: () async {
+                        context.safePop();
+                      },
+                      child:
+                      Icon(Icons.chevron_left_rounded, color: context.appColors.secondary, size: 35.0),
+                    ),
+                ),
+              ][0],
+            ],
+          ),
         ),
     );
   }

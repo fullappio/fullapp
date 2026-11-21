@@ -233,6 +233,9 @@ pub struct FlowApp {
     pub custom_device: Option<[f32; 2]>,
     pub landscape: bool,
     pub zoom: Option<f32>,
+    /// The largest zoom Fit gives: 100 %, as FlutterFlow's. The panel fingerprints (crate::panel_fingerprint) keep
+    /// 2.0, with which their references were drawn: shapes of the canvas they hold moved with it.
+    pub fit_max: f32,
     pub canvas_dark: bool,
     pub canvas_frame: bool,
     pub canvas_status_bar: bool,
@@ -438,6 +441,7 @@ impl FlowApp {
             custom_device: None,
             landscape: false,
             zoom: None,
+            fit_max: 1.0,
             canvas_dark: false,
             canvas_frame: true,
             canvas_status_bar: true,

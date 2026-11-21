@@ -164,6 +164,7 @@ class _HomePageState extends State<HomePage> {
                         onPageChanged: (_) => safeSetState(() {}),
                         scrollDirection: Axis.vertical,
                         physics: const NeverScrollableScrollPhysics(),
+                        padEnds: false,
                         children: [
                           KeepAliveWidgetWrapper(
                             builder: (context) =>
@@ -196,9 +197,7 @@ class _HomePageState extends State<HomePage> {
                               ),
                           ),
                         ],
-                      
-padEnds: false,
-),
+                      ),
                     ),
                   ],
                 ),

@@ -15,15 +15,15 @@ import '/core/navigation.dart';
 import '/core/widgets/full_button.dart';
 
 class UserRecordText extends StatefulWidget {
-  const UserRecordText({super.key, this.vocalName, this.vocalAuVi, this.vocalImage, this.vocalType, this.vocalID, this.vocalAuAu, this.vocalAuTx, this.vocalAuUn});
+  const UserRecordText({super.key, this.vocalName, this.vocalImage, this.vocalAuAu, this.vocalID, this.vocalAuVi, this.vocalAuTx, this.vocalAuUn, this.vocalType});
   final String? vocalName;
-  final String? vocalAuVi;
   final String? vocalImage;
-  final String? vocalType;
-  final String? vocalID;
   final String? vocalAuAu;
+  final String? vocalID;
+  final String? vocalAuVi;
   final String? vocalAuTx;
   final String? vocalAuUn;
+  final String? vocalType;
 
 
   static String routeName = 'UserRecordText';
@@ -55,7 +55,7 @@ class _UserRecordTextState extends State<UserRecordText> {
     variableServices.addListener(_variableChanged);
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
-      if (((() { final dynamic vUserPremium = appState.userPremium; final dynamic computed = ((vUserPremium).toString() == ('true').toString()); return computed; })()) == true) {
+      if ((appState.userPremium) == true) {
         textLength = 2000;
         safeSetState(() {});
       } else {
@@ -83,22 +83,19 @@ class _UserRecordTextState extends State<UserRecordText> {
           elevation: 2.0,
           toolbarHeight: 0.0,
         )),
-        body: SafeArea(
-          top: true,
-          child:
+        body:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.text5, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+            HeaderMedia(vocalName: (widget.vocalName ?? ''), vocalImage: (widget.vocalImage ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), vocalAuTx: (widget.vocalAuTx ?? ''), menu: AppLocalizations.of(context)!.text5, headerType: 'recorder', vocalType: (widget.vocalType ?? '')),
             _buildText2(context),
             Expanded(flex: 1, child:
               _buildDrop(context),
             ),
             _buildButton(context),
           ],
-        ),
         ),
       ),
     );
@@ -117,7 +114,7 @@ class _UserRecordTextState extends State<UserRecordText> {
       child:
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
           SizedBox(width: 100.0, height: 100.0, child:
-            custom_widgets.TextArea(width: 100.0, height: 100.0, minLines: 7, maxLines: 8, maxLength: null, initialValue: 'Enter the text to transform into speech', fontSize: 14.0, fontColor: null, fillColor: null, borderColor: null, borderWidth: 2.0, borderRadius: 10.0,
+            custom_widgets.TextArea(width: 100.0, height: 100.0, minLines: 7, maxLines: 8, maxLength: textLength, initialValue: 'Enter the text to transform into speech', fontSize: 14.0, fontColor: null, fillColor: null, borderColor: null, borderWidth: 2.0, borderRadius: 10.0,
               onChange: (value) async {
                 text = (() { final dynamic computed = value; return computed; })();
                 safeSetState(() {});
@@ -200,18 +197,18 @@ class _UserRecordTextState extends State<UserRecordText> {
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 20.0), child:
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: FullButton(
             onPressed: () async {
-              if (((() { final dynamic vText = text; final dynamic vTextCount = textCount; final dynamic computed = (((['', 'null', '[]', '{}'].contains((vText)?.toString() ?? '')).toString() == 'true') || ((((num.tryParse((vTextCount).toString()) ?? 0) < (num.tryParse(('50').toString()) ?? 0))).toString() == 'true')); return computed; })()) == true) {
+              if (((text).isEmpty) || ((textCount) < 50)) {
                 await showDialog(
                   context: context,
                   builder: (alertDialogContext) => AlertDialog(title: Text(AppLocalizations.of(context)!.tyString6), content: Text(AppLocalizations.of(context)!.tyString15), actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text(((() { final dynamic vLanguage = AppLocalizations.of(context)!.localeName; final dynamic computed = (vLanguage.toString().split('_').first == 'fr' ? 'OK' : (vLanguage.toString().split('_').first == 'es' ? 'OK' : (vLanguage.toString().split('_').first == 'pt' ? 'OK' : (vLanguage.toString().split('_').first == 'de' ? 'OK' : (vLanguage.toString().split('_').first == 'ja' ? 'OK' : (vLanguage.toString().split('_').first == 'ko' ? 'OK' : 'OK')))))); return computed; })()).toString()))]),
                 );
               } else {
                 final creditcheck = await actions.userCreditsCheck(variableServices.authToken, textCount);
-                if (((() { final dynamic computed = ((creditcheck).toString() == ('true').toString()); return computed; })()) == true) {
+                if (creditcheck == true) {
                   if (!context.mounted) return;
                   await action_blocks.initUp(context,);
                   if (!context.mounted) return;
-                  context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': text, 'vocalType': (widget.vocalType ?? ''), 'mediaType': 'text', 'vocalID': (widget.vocalID ?? ''), 'language': (() { final dynamic vDropDownValue = ((_values['469'] ?? ''))?.toString() ?? ''; final dynamic computed = vDropDownValue; return computed; })(), 'mediaCredit': textCount});
+                  context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': text, 'mediaType': 'text', 'mediaCredit': textCount, 'language': (() { final dynamic vDropDownValue = ((_values['469'] ?? ''))?.toString() ?? ''; final dynamic computed = vDropDownValue; return computed; })(), 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? '')});
                 } else {
                   soundPlayers['playUnlockText'] ??= AudioPlayer();
                   if (soundPlayers['playUnlockText']!.playing) { await soundPlayers['playUnlockText']!.stop(); }

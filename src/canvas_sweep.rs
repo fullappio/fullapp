@@ -640,7 +640,9 @@ fn the_real_vocostar_exports_dart_that_compiles() {
     let files = crate::codegen::all_files(&project);
     let file = |end: &str| files.iter().find(|f| f.path.ends_with(end)).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{end}"));
     assert!(file("settings_user.dart").contains("textRight: (userCredits).toString()"));
-    assert!(file("card_clone_list.dart").contains("if ((widget.job ?? false))"));
+    // Visible when `job` is false and when it is true, as FlutterFlow's `widget!.job == false` / `== true`.
+    let card = file("card_clone_list.dart");
+    assert!(card.contains("final dynamic vJob = (widget.job ?? false); return (((vJob).toString() == ('false').toString())); })())") && card.contains("Visibility(visible: (() { final dynamic vJob = (widget.job ?? false);"), "{card}");
     assert!(file("pubspec.yaml").contains("google_sign_in: ^6.2.1"));
     // Icons passed to a component by name: a table of those the project passes (a gear on every row before).
     let rows = file("button_settings.dart");

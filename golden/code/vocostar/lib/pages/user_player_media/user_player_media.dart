@@ -17,14 +17,14 @@ import '/core/navigation.dart';
 import '/core/widgets/full_animated_widget.dart';
 
 class UserPlayerMedia extends StatefulWidget {
-  const UserPlayerMedia({super.key, this.nameV, this.vocalID, this.imageV, this.mediaID, this.imageUrl, this.mediaType, this.mediaIndex});
-  final String? nameV;
-  final String? vocalID;
-  final String? imageV;
+  const UserPlayerMedia({super.key, this.mediaID, this.mediaType, this.vocalID, this.mediaIndex, this.nameV, this.imageV, this.imageUrl});
   final String? mediaID;
-  final String? imageUrl;
   final String? mediaType;
+  final String? vocalID;
   final int? mediaIndex;
+  final String? nameV;
+  final String? imageV;
+  final String? imageUrl;
 
 
   static String routeName = 'UserPlayerMedia';
@@ -154,7 +154,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                       ),
                       alignment: const AlignmentDirectional(-1.0, -1.0),
                       child:
-                        const HeaderWidget(clean: false, menuVIew: false),
+                        const HeaderWidget(menuVIew: false, clean: false),
                     ),
                     _buildNameColumn(context),
                   ],
@@ -171,7 +171,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
           children: <Widget>[
             Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
               SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
+                custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: player,
                   onPlayStateChanged: (isPlaying) async {
                     player = (() { final dynamic computed = isPlaying; return computed; })();
                     safeSetState(() {});
@@ -219,7 +219,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                     alignment: const AlignmentDirectional(-1.0, -1.0),
                     child:
                       SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 5.0, child:
-                        custom_widgets.AppBarProgress(width: MediaQuery.sizeOf(context).width * 1.00, height: 5.0, progressColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), value: 0.0),
+                        custom_widgets.AppBarProgress(width: MediaQuery.sizeOf(context).width * 1.00, height: 5.0, progressColor: const Color(0x00000000), backgroundColor: const Color(0xFFFFFFFF), value: progressUpdate),
                       ),
                   ),
                 ),
@@ -274,7 +274,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
                     onTap: () async {
                       player = false;
                       safeSetState(() {});
-                      await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(voicelang: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.language'); return computed; })(), videoHD: 'x', videoAds: 'x', type: 'media', vid: 'id', audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), voiceCredits: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.credits'); return computed; })(), voicetype: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), voiceText: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.text_src'); return computed; })(), audioHD: 'x', videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })(), videoSD: 'x')));
+                      await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(type: 'media', audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })(), voicetype: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), voiceText: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.text_src'); return computed; })(), voiceCredits: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.credits'); return computed; })(), voicelang: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['input']), '\$.language'); return computed; })())));
                     },
                     child:
                     Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
@@ -332,7 +332,7 @@ class _UserPlayerMediaState extends State<UserPlayerMedia> {
           onTap: () async {
             player = false;
             safeSetState(() {});
-            await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(voicelang: 'x', videoHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_hd'); return computed; })(), videoAds: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_ads'); return computed; })(), type: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), vid: 'id', audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), voiceCredits: 300, voicetype: 'x', voiceText: 'x', audioHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_crv'); return computed; })(), videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })(), videoSD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_sd'); return computed; })())));
+            await showModalBottomSheet(isScrollControlled: true, backgroundColor: const Color(0x00000000), isDismissible: false, enableDrag: false, context: context, builder: (context) => Padding(padding: MediaQuery.viewInsetsOf(context), child: MenuBottom(type: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = (vSelectMedia as dynamic)?['media_type']; return computed; })(), videoSD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_sd'); return computed; })(), videoHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_hd'); return computed; })(), audioHD: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_crv'); return computed; })(), videoAds: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_ads'); return computed; })(), audioSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.audio_src'); return computed; })(), videoSrc: (() { final dynamic vSelectMedia = selectMedia; final dynamic computed = jsonField(functions.parseJson((vSelectMedia as dynamic)?['output']), '\$.video_src'); return computed; })())));
           },
           child:
           const Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),

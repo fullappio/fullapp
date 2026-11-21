@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 // Runtime support for configured Set from Variable bindings.
 import 'dart:convert';
 export 'dart:convert' show jsonDecode;
@@ -47,6 +48,7 @@ class VariableServices extends ChangeNotifier {
   void signOut() => signIn();
   bool get loggedIn => authToken.isNotEmpty || authUserId.isNotEmpty;
   Future<void> initialize() async {
+    try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }
     notifyListeners();
   }
 }

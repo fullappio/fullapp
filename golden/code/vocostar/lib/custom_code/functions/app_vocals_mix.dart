@@ -1,9 +1,10 @@
-import '/backend/schema/structs/app_vocals_struct.dart';
 import 'dart:convert';
+import '/backend/schema/structs/app_vocals_struct.dart';
 
-
-List<dynamic> appVocalsMix(List<dynamic> inputList, String? userLang) {
+List<AppVocalsStruct> appVocalsMix(List<AppVocalsStruct> inputList, String? userLang) {
   /// MODIFY CODE ONLY BELOW THIS LINE
+
+
   // 1. Sécurité : liste vide → retour immédiat
   if (inputList.isEmpty) return [];
 
@@ -49,5 +50,6 @@ List<dynamic> appVocalsMix(List<dynamic> inputList, String? userLang) {
 
   // 6. Retour à FlutterFlow
   return mixedList;
+
   /// MODIFY CODE ONLY ABOVE THIS LINE
 }

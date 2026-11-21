@@ -2046,8 +2046,10 @@ impl FlowEditor {
     }
 }
 
-/// The trigger standing for a page's On Dispose in `FlowTarget::PageLoad` (On Page Load is `Trigger::OnTap`).
+/// The trigger standing for a page's On Dispose in `FlowTarget::PageLoad` (On Page Load is `PAGE_LOAD`).
 pub const PAGE_DISPOSE: Trigger = Trigger::OnDoubleTap;
+/// The trigger standing for a page's On Page Load in `FlowTarget::PageLoad`.
+pub const PAGE_LOAD: Trigger = Trigger::OnTap;
 
 fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
     match ed.target {
@@ -2056,7 +2058,9 @@ fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
             Some(n.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default())
         }
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(app.project.page(pid)?.on_dispose.clone()),
-        FlowTarget::PageLoad(pid) => Some(app.project.page(pid)?.on_load.clone()),
+        FlowTarget::PageLoad(pid) if ed.trigger == PAGE_LOAD => Some(app.project.page(pid)?.on_load.clone()),
+        // On Phone Shake and On Shortcut Press (right.rs) keep no actions yet: none of On Page Load's.
+        FlowTarget::PageLoad(_) => Some(vec![]),
         FlowTarget::Block(id) => Some(app.project.action_blocks.iter().find(|b| b.id == id)?.actions.clone()),
     }
 }
@@ -2078,7 +2082,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
         }
         FlowTarget::PageLoad(pid) => {
             if let Some(p) = app.project.pages.iter_mut().find(|p| p.id == pid) {
-                if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else { p.on_load = list; }
+                if ed.trigger == PAGE_DISPOSE { p.on_dispose = list; } else if ed.trigger == PAGE_LOAD { p.on_load = list; }
             }
         }
         FlowTarget::Block(id) => {
@@ -2959,10 +2963,13 @@ fn trigger_cards(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, triggers: &
         ui.add_space(4.0);
     }
     if let Some(t) = delete { store(app, &FlowEditor::new(target, t), vec![]); }
-    // « Add New Trigger »: the triggers this widget has and doesn't use yet.
+    // « Add New Trigger »: the triggers this widget has and doesn't use yet (those this version can't run yet greyed:
+    // a page's On Phone Shake, 02); none left, no button (a Switch with its On Toggled On and Off, 07b).
+    let left: Vec<_> = triggers.iter().filter(|(t, _, _)| !matches!(t, Trigger::Callback(_)) && !used.iter().any(|u| u.0 == *t)).collect();
+    if left.is_empty() { return Some(open); }
     let add = crate::right::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add New Trigger");
     egui::Popup::menu(&add).width(add.rect.width()).show(|ui| {
-        for (t, label, ok) in triggers.iter().filter(|(t, _, ok)| *ok && !matches!(t, Trigger::Callback(_)) && !used.iter().any(|u| u.0 == *t)) {
+        for (t, label, ok) in left {
             if ui.add_enabled(*ok, egui::Button::new(*label)).clicked() { open = Some(*t); }
         }
     });
@@ -3820,6 +3827,27 @@ pub fn _unused(_: Color32) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page's On Phone Shake and On Shortcut Press keep no actions: they showed On Page Load's (VocoStar's
+    /// UserLibrary, evidence/vocostar-panels-20261120/pairs/02), and editing them replaced it.
+    #[test]
+    fn page_triggers_other_than_load_and_dispose_hold_no_actions() {
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Page triggers");
+        project.pages[0].on_load = vec![Action::NavigateBack];
+        project.pages[0].on_dispose = vec![Action::NavigateBack, Action::NavigateBack];
+        let page = project.pages[0].id;
+        app.open_project(project, None);
+        let count = |app: &crate::app::FlowApp, t: Trigger| action_count(&load(app, &FlowEditor::new(FlowTarget::PageLoad(page), t)).unwrap_or_default());
+        assert_eq!((count(&app, PAGE_LOAD), count(&app, PAGE_DISPOSE)), (1, 2));
+        for t in [Trigger::OnLongPress, Trigger::OnChanged] {
+            assert_eq!(count(&app, t), 0, "{t:?}");
+            store(&mut app, &FlowEditor::new(FlowTarget::PageLoad(page), t), vec![]);
+        }
+        assert_eq!((count(&app, PAGE_LOAD), count(&app, PAGE_DISPOSE)), (1, 2));
+    }
 
     /// A Conditional whose check has no value yet (a warning in the diagnostics, the export goes on) was written
     /// `null > 3`, which doesn't compile, or `null == true`, an analyzer warning (golden/projects/tiny.json). It is now

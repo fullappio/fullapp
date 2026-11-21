@@ -64,8 +64,11 @@ class _Onboard05State extends State<Onboard05> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            if ((() { final dynamic vView = view; return (((vView).toString() == ('true').toString())); })())
             const _ConditionalBuilder(),
+            if ((() { final dynamic vView = view; return (((vView).toString() == ('true').toString())); })())
             const _AiArchitectureConditionalBuilder(),
+            if ((() { final dynamic vView = view; return (((vView).toString() == ('true').toString())); })())
             FullAnimatedWidget(id: '390', effects: const [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
               [
                 Lottie.asset('assets/files/rl_f_q_b6_q0k_h_faecf979d3721b79_250ee0cc55b8bc7d.json', width: 150.0, height: 30.0, fit: BoxFit.contain, animate: true),
@@ -78,6 +81,7 @@ class _Onboard05State extends State<Onboard05> {
                 ),
               ][0],
             ),
+            if ((() { final dynamic vLoad = load; return (((vLoad).toString() == ('110').toString())); })())
             const Expanded(flex: 1, child:
               _ContinueColumn(),
             ),

@@ -9,18 +9,18 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '/core/navigation.dart';
 
 class CardMediaList extends StatefulWidget {
-  const CardMediaList({super.key, required this.name, required this.mediaType, required this.job, required this.vocalID, required this.output, required this.image, required this.vocalType, required this.progress, required this.createdAt, required this.mediaID});
+  const CardMediaList({super.key, required this.mediaID, required this.vocalID, required this.output, required this.mediaType, required this.createdAt, required this.job, required this.progress, required this.vocalType, required this.name, required this.image});
 
-  final String? name;
-  final String? mediaType;
-  final bool? job;
+  final String? mediaID;
   final String? vocalID;
   final dynamic output;
-  final String? image;
-  final String? vocalType;
-  final double? progress;
+  final String? mediaType;
   final DateTime? createdAt;
-  final String? mediaID;
+  final bool? job;
+  final double? progress;
+  final String? vocalType;
+  final String? name;
+  final String? image;
 
   @override
   State<CardMediaList> createState() => _CardMediaListState();
@@ -39,25 +39,27 @@ class _CardMediaListState extends State<CardMediaList> {
   @override
   Widget build(BuildContext context) {
     return
-    InkWell(
-      onTap: () async {
-        if (((() { final dynamic vJob = (widget.job ?? false); final dynamic computed = ((vJob).toString() == ('true').toString()); return computed; })()) == true) {
-          final index = await actions.userMediaIndex((widget.mediaID ?? ''), variableServices.authToken);
-          if (!context.mounted) return;
-          context.pushNamed(UserPlayerMedia.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'nameV': (widget.name ?? ''), 'vocalID': (widget.vocalID ?? ''), 'imageV': (widget.image ?? ''), 'mediaID': (widget.mediaID ?? ''), 'imageUrl': 'img', 'mediaType': (widget.mediaType ?? ''), 'mediaIndex': (() { final dynamic computed = index; return computed; })()});
-        }
-      },
-      child:
-      Container(
-        width: double.infinity,
-        height: 90.0,
-        decoration: BoxDecoration(
-          color: context.appColors.primaryBackground,
-          borderRadius: BorderRadius.circular(10.0),
-        ),
-        alignment: const AlignmentDirectional(-1.0, -1.0),
+    Visibility(visible: (() { final dynamic vImage = (widget.image ?? ''); return (((((((((vImage).toString() != ('').toString())).toString() == 'true') && ((((vImage).toString() != ('null').toString())).toString() == 'true'))).toString() == 'true') && ((((vImage).toString() != ('[]').toString())).toString() == 'true'))); })(), child:
+      InkWell(
+        onTap: () async {
+          if (((widget.job ?? false)) == true) {
+            final index = await actions.userMediaIndex((widget.mediaID ?? ''), variableServices.authToken);
+            if (!context.mounted) return;
+            context.pushNamed(UserPlayerMedia.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaID': (widget.mediaID ?? ''), 'mediaType': (widget.mediaType ?? ''), 'vocalID': (widget.vocalID ?? ''), 'mediaIndex': (() { final dynamic computed = index; return computed; })(), 'nameV': (widget.name ?? ''), 'imageV': (widget.image ?? ''), 'imageUrl': 'img'});
+          }
+        },
         child:
-          _buildNameRow(context),
+        Container(
+          width: double.infinity,
+          height: 90.0,
+          decoration: BoxDecoration(
+            color: context.appColors.primaryBackground,
+            borderRadius: BorderRadius.circular(10.0),
+          ),
+          alignment: const AlignmentDirectional(-1.0, -1.0),
+          child:
+            _buildNameRow(context),
+        ),
       ),
     );
   }
@@ -87,6 +89,7 @@ class _CardMediaListState extends State<CardMediaList> {
                     fit: BoxFit.cover,
                   )),
                 ),
+                if ((() { final dynamic vJob = (widget.job ?? false); return (((vJob).toString() != ('true').toString())); })())
                 Lottie.asset('assets/files/voiceanim_3efc8447dcd939c4_c5138b54d3cea8bc.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
               ],
             ),

@@ -1,3 +1,5 @@
 "NSCameraUsageDescription" = "Nehmen Sie Audio und Video auf, um KI-Stimmveränderungseffekte anzuwenden.";
+"NSDocumentsFolderUsageDescription" = "Importieren Sie Ihre Audio- oder Videodateien, um Stimmveränderungseffekte anzuwenden.";
 "NSMicrophoneUsageDescription" = "Nehmen Sie Ihre Stimme auf, um KI-Stimmveränderungseffekte anzuwenden.";
 "NSPhotoLibraryUsageDescription" = "Importieren Sie Ihre Audio- oder Videodateien, um Stimmveränderungseffekte anzuwenden.";
+"NSUserTrackingUsageDescription" = "Erhalten Sie ein personalisiertes Erlebnis mit Inhalten, die auf Ihren KI-Sprachstil zugeschnitten sind.";

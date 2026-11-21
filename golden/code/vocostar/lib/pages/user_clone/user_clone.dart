@@ -1,7 +1,9 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/core/widgets.dart';
+import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
+import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
 import '/components/card_clone_list.dart';
@@ -10,6 +12,7 @@ import '/pages/user_upload/user_upload.dart';
 import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
 import '/core/navigation.dart';
 import '/core/queries.dart';
 import '/core/widgets/full_button.dart';
@@ -64,7 +67,9 @@ class _UserCloneState extends State<UserClone> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
           backgroundColor: context.appColors.alternate,
@@ -84,28 +89,18 @@ class _UserCloneState extends State<UserClone> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             const Align(alignment: AlignmentDirectional(0.0, -0.5), child:
-              HeaderWidget(clean: false, menuVIew: true),
+              HeaderWidget(menuVIew: true, clean: false),
             ),
             const _CloneYourVoiceContainer(),
             _buildContainer2(context),
             _buildRecordConditionalBuilder(context),
             Expanded(flex: 1, child:
-              Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                Column(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    Expanded(flex: 1, child:
-                      _buildUservocals(context),
-                    ),
-                  ],
-                ),
-              ),
+              _buildColumn2(context),
             ),
           ],
         ),
         ),
+      ),
       ),
     );
   }
@@ -121,7 +116,7 @@ class _UserCloneState extends State<UserClone> {
       alignment: const AlignmentDirectional(-1.0, -1.0),
       child:
         SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
-          custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
+          custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: isRecordingAudio, isDeleteAudio: isDeleteAudio,
             onRecordComplete: (audioPath, audioCount) async {
               audioCount = (() { final dynamic computed = audioCount; return computed; })();
               safeSetState(() {});
@@ -239,7 +234,7 @@ class _UserCloneState extends State<UserClone> {
   Widget _buildCloneButton(BuildContext context) {
     return SizedBox(width: MediaQuery.sizeOf(context).width * 0.45, height: 60.0, child: FullButton(
       onPressed: () async {
-        if (((() { final dynamic vHasVocal = hasVocal; final dynamic computed = ((vHasVocal).toString() == ('true').toString()); return computed; })()) == true) {
+        if ((hasVocal) == true) {
           isDeleteAudio = false;
           safeSetState(() {});
           await Future.delayed(const Duration(milliseconds: 600));
@@ -258,7 +253,7 @@ class _UserCloneState extends State<UserClone> {
         } else {
           await action_blocks.initUp(context,);
           if (!context.mounted) return;
-          context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'vocalType': 'clone', 'mediaType': 'audio', 'vocalID': 'x', 'language': AppLocalizations.of(context)!.localeName, 'mediaCredit': 0});
+          context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'mediaType': 'audio', 'mediaCredit': 0, 'language': AppLocalizations.of(context)!.localeName, 'vocalType': 'clone', 'vocalID': 'x'});
         }
       },
       style: ElevatedButton.styleFrom(
@@ -274,10 +269,30 @@ class _UserCloneState extends State<UserClone> {
     ));
   }
 
+  Widget _buildColumn2(BuildContext context) {
+    final userHasVocals = context.select<AppState, bool>((s) => s.userHasVocals);
+
+    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+      Column(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          if ((() { final dynamic vUserHasVocals = userHasVocals; return (((vUserHasVocals).toString() == ('true').toString())); })())
+          Expanded(flex: 1, child:
+            _buildUservocals(context),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildUservocals(BuildContext context) {
-    return BackendQuery(requestKey: '${queryRequestKey('425:Api:get User Vocals', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, false)}:${backendRefreshes['425'] ?? 0}',
+    final userHasVocals = context.select<AppState, bool>((s) => s.userHasVocals);
+
+    return BackendQuery(requestKey: '${queryRequestKey('Api:get User Vocals:userClone', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, this, true)}:${backendRefreshes['425'] ?? 0}',
       stream: (limit) => backendStream('425', <String, dynamic>{'arg.BearerAuth': '', 'reference': '', 'search': '', 'unique': '', 'override': false}, limit),
-      cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
+      cache: true, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
       loading: const Center(child: Padding(padding: EdgeInsets.all(0), child: Center(child: CircularProgressIndicator()))),
       builder: (context, query425) =>
       Container(
@@ -286,44 +301,46 @@ class _UserCloneState extends State<UserClone> {
         ),
         alignment: const AlignmentDirectional(-1.0, -1.0),
         child:
-          Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-            ListView(
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 120.0),
-              primary: false,
-              shrinkWrap: true,
-              scrollDirection: Axis.vertical,
-              children: (() {
-                final items424 = ((queryPath(query425, '\$')) as List? ?? const []);
-                return List<Widget>.generate(items424.length, (userCloneIndex) {
-                  final userClone = items424[userCloneIndex];
-                  return [
-                    InkWell(
-                      onLongPress: () async {
-                        if (((() { final dynamic computed = (((userClone as dynamic)?['job']).toString() == ('true').toString()); return computed; })()) == true) {
-                          var confirmDialogResponse = await showDialog<bool>(
-                            context: context,
-                            builder: (alertDialogContext) => AlertDialog(
-                              title: Text(AppLocalizations.of(context)!.tyString2),
-                              content: Text(AppLocalizations.of(context)!.tyString7),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
-                                TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
-                              ],
-                            ),
-                          ) ?? false;
-                          if (confirmDialogResponse == true) {
-                            await actions.userCleanManager(variableServices.authToken, 'vocals', (() { final dynamic computed = (userClone as dynamic)?['id']; return computed; })());
-                            await Future.delayed(const Duration(milliseconds: 500));
+          Visibility(visible: (() { final dynamic vUserHasVocals = userHasVocals; return (((vUserHasVocals).toString() == ('true').toString())); })(), child:
+            Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
+              ListView(
+                padding: const EdgeInsets.fromLTRB(0, 0, 0, 120.0),
+                shrinkWrap: false,
+                scrollDirection: Axis.vertical,
+                primary: true,
+                children: (() {
+                  final items424 = ((queryPath(query425, '\$')) as List? ?? const []);
+                  return List<Widget>.generate(items424.length, (userCloneIndex) {
+                    final userClone = items424[userCloneIndex];
+                    return [
+                      InkWell(
+                        onLongPress: () async {
+                          if (((() { final dynamic computed = (((userClone as dynamic)?['job']).toString() == ('true').toString()); return computed; })()) == true) {
+                            var confirmDialogResponse = await showDialog<bool>(
+                              context: context,
+                              builder: (alertDialogContext) => AlertDialog(
+                                title: Text(AppLocalizations.of(context)!.tyString2),
+                                content: Text(AppLocalizations.of(context)!.tyString7),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
+                                  TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
+                                ],
+                              ),
+                            ) ?? false;
+                            if (confirmDialogResponse == true) {
+                              await actions.userCleanManager(variableServices.authToken, 'vocals', (() { final dynamic computed = (userClone as dynamic)?['id']; return computed; })());
+                              await Future.delayed(const Duration(milliseconds: 500));
+                            }
+                            safeSetState(() { refreshBackendRequest('425'); });
                           }
-                          safeSetState(() { refreshBackendRequest('425'); });
-                        }
-                      },
-                      child:
-                      CardCloneList(vocalType: AppLocalizations.of(context)!.vocalType, name: (userClone['display_name'])?.toString() ?? '', job: ((userClone['job']) as bool?) ?? false, vocalID: (userClone['id'])?.toString() ?? '', image: (userClone['image'])?.toString() ?? '', progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), audio: userClone['audio_audio'], unaudio: userClone['audio_unlock']),
-                    ),
-                  ].first;
-                });
-              })().divide(const SizedBox(height: 10.0)),
+                        },
+                        child:
+                        CardCloneList(vocalID: (userClone['id'])?.toString() ?? '', createdAt: functions.parseDate((userClone['created_at'])?.toString() ?? ''), job: ((userClone['job']) as bool?) ?? false, progress: ((userClone['progress']) as num?)?.toDouble() ?? 0.0, name: (userClone['display_name'])?.toString() ?? '', audio: userClone['audio_audio'], unaudio: userClone['audio_unlock'], image: (userClone['image'])?.toString() ?? '', vocalType: vocalType),
+                      ),
+                    ].first;
+                  });
+                })().divide(const SizedBox(height: 10.0)),
+              ),
             ),
           ),
       ),

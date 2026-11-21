@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard05/onboard05.dart';
@@ -129,6 +130,7 @@ class _MaybeLaterColumn extends StatelessWidget {
         children: <Widget>[
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 40.0, child: ElevatedButton(
             onPressed: () async {
+              logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.maybeLater, 'question': 'Notifications ?', 'step03': 'Step00', 'type': 'single'});
               context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
             },
             style: ElevatedButton.styleFrom(
@@ -142,6 +144,7 @@ class _MaybeLaterColumn extends StatelessWidget {
           )),
           SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 60.0, child: ElevatedButton.icon(
             onPressed: () async {
+              logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.enableNotifications, 'question': 'Notifications ?', 'step03': 'Step00', 'type': 'single'});
               // Custom Action userFCMToken: excluded from compilation, not called
               context.pushNamed(Onboard05.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
             },

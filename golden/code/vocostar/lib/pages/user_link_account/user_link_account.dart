@@ -62,7 +62,7 @@ class _UserLinkAccountState extends State<UserLinkAccount> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                const HeaderWidget(clean: false, menuVIew: false),
+                const HeaderWidget(menuVIew: false, clean: false),
                 Align(alignment: const AlignmentDirectional(0.0, -1.0), child:
                   Padding(padding: const EdgeInsetsDirectional.fromSTEB(0.0, 30.0, 0.0, 70.0), child:
                     Text(AppLocalizations.of(context)!.createAnAccount,

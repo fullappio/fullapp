@@ -15,18 +15,18 @@ import '/core/navigation.dart';
 import '/core/widgets/full_button.dart';
 
 class HeaderMedia extends StatefulWidget {
-  const HeaderMedia({super.key, required this.vocalImage, required this.vocalAuUn, required this.menu, required this.vocalName, required this.vocalType, required this.vocalAuVi, required this.headerType, required this.vocalAuTx, required this.vocalID, required this.vocalAuAu});
+  const HeaderMedia({super.key, required this.vocalName, required this.vocalImage, required this.vocalAuVi, required this.vocalID, required this.vocalAuAu, required this.vocalAuUn, required this.vocalAuTx, required this.menu, required this.headerType, required this.vocalType});
 
-  final String? vocalImage;
-  final String? vocalAuUn;
-  final String? menu;
   final String? vocalName;
-  final String? vocalType;
+  final String? vocalImage;
   final String? vocalAuVi;
-  final String? headerType;
-  final String? vocalAuTx;
   final String? vocalID;
   final String? vocalAuAu;
+  final String? vocalAuUn;
+  final String? vocalAuTx;
+  final String? menu;
+  final String? headerType;
+  final String? vocalType;
 
   @override
   State<HeaderMedia> createState() => _HeaderMediaState();
@@ -51,6 +51,7 @@ class _HeaderMediaState extends State<HeaderMedia> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         _buildHead(context),
+        if ((() { final dynamic vHeaderType = (widget.headerType ?? 'recorder'); return (((vHeaderType).toString() == ('recorder').toString())); })())
         _buildMenu(context),
         _buildImg(context),
       ],
@@ -178,10 +179,10 @@ class _HeaderMediaState extends State<HeaderMedia> {
             _buildVideo(context),
             SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
               onPressed: () async {
-                if (((() { final dynamic vMenu = (widget.menu ?? 'video'); final dynamic computed = ((vMenu).toString() == ('audio').toString()); return computed; })()) == true) {
+                if (((widget.menu ?? 'video')) == 'audio') {
                 } else {
                   soundPlayers['playVocal']?.stop();
-                  context.replaceNamed(UserRecordAudio.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalType': (widget.vocalType ?? ''), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://')});
+                  context.replaceNamed(UserRecordAudio.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -195,10 +196,10 @@ class _HeaderMediaState extends State<HeaderMedia> {
             )),
             SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
               onPressed: () async {
-                if (((() { final dynamic vMenu = (widget.menu ?? 'video'); final dynamic computed = ((vMenu).toString() == ('text').toString()); return computed; })()) == true) {
+                if (((widget.menu ?? 'video')) == 'text') {
                 } else {
                   soundPlayers['playVocal']?.stop();
-                  context.replaceNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://')});
+                  context.replaceNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuAu ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -218,10 +219,10 @@ class _HeaderMediaState extends State<HeaderMedia> {
   Widget _buildVideo(BuildContext context) {
     return SizedBox(width: 90.0, height: 35.0, child: ElevatedButton(
       onPressed: () async {
-        if (((() { final dynamic vMenu = (widget.menu ?? 'video'); final dynamic computed = ((vMenu).toString() == ('video').toString()); return computed; })()) == true) {
+        if (((widget.menu ?? 'video')) == 'video') {
         } else {
           soundPlayers['playVocal']?.stop();
-          context.replaceNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalAuVi': (widget.vocalAuAu ?? 'https://'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalAuAu': (widget.vocalAuVi ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://')});
+          context.replaceNamed(UserRecordVideo.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.vocalName ?? 'name'), 'vocalImage': (widget.vocalImage ?? 'https://'), 'vocalAuAu': (widget.vocalAuVi ?? 'https://'), 'vocalID': (widget.vocalID ?? 'id'), 'vocalAuVi': (widget.vocalAuAu ?? 'https://'), 'vocalAuTx': (widget.vocalAuTx ?? 'https://'), 'vocalAuUn': (widget.vocalAuUn ?? 'https://'), 'vocalType': (widget.vocalType ?? '')});
         }
       },
       style: ElevatedButton.styleFrom(

@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_widget.dart';
 import '/pages/user_vocals/user_vocals.dart';
@@ -37,12 +38,13 @@ class _IndexState extends State<Index> {
     variableServices.addListener(_variableChanged);
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
-      if (((() { final dynamic vAuthAccessToken = appState.authAccessToken; final dynamic vAuthUserId = appState.authUserId; final dynamic computed = (((!['', 'null', '[]', '{}'].contains((vAuthUserId)?.toString() ?? '')).toString() == 'true') && ((!['', 'null', '[]', '{}'].contains((vAuthAccessToken)?.toString() ?? '')).toString() == 'true')); return computed; })()) == true) {
+      logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.continueText2, 'question': 'Let\'s start', 'step00': 'Step00', 'type': 'single'});
+      if (((appState.authUserId).isNotEmpty) && ((appState.authAccessToken).isNotEmpty)) {
         // Custom Action userAuthenticate: excluded from compilation, not called
         // ignore: unused_local_variable
         dynamic userAuthBack;
         variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
-        if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+        if ((appState.userBoardingView) == false) {
           AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
           context.goNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
         } else {
@@ -62,7 +64,9 @@ class _IndexState extends State<Index> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
         backgroundColor: const Color(0xFF000000),
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
           backgroundColor: const Color(0x00010000),
@@ -73,24 +77,27 @@ class _IndexState extends State<Index> {
           elevation: 0.0,
           toolbarHeight: 0.0,
         )),
-        body: const SafeArea(
+        body: SafeArea(
           top: true,
           child:
-        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-          Column(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              HeaderWidget(clean: true, menuVIew: false),
-              Expanded(flex: 1, child:
-                _YourVoiceUnlimitedStack(),
-              ),
-              _GetStartedColumn(),
-            ],
+        Visibility(visible: (() { final dynamic vMainView = mainView; return (((vMainView).toString() == ('true').toString())); })(), child:
+          const Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+            Column(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                HeaderWidget(menuVIew: false, clean: true),
+                Expanded(flex: 1, child:
+                  _YourVoiceUnlimitedStack(),
+                ),
+                _GetStartedColumn(),
+              ],
+            ),
           ),
         ),
         ),
+      ),
       ),
     );
   }
@@ -152,9 +159,9 @@ class _GetStartedColumn extends StatelessWidget {
                 final appState = context.read<AppState>();
                 // Custom Action userAuthenticate: excluded from compilation, not called
                 dynamic userAuth;
-                if (((() { final dynamic computed = ((userAuth).toString() == ('true').toString()); return computed; })()) == true) {
+                if (userAuth == true) {
                   variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
-                  if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+                  if ((appState.userBoardingView) == false) {
                     AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
                     context.pushNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                   } else {

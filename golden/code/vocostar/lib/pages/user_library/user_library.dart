@@ -2,6 +2,7 @@ import '/core/app_theme.dart';
 import '/core/util.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
+import '/custom_code/functions/index.dart' as functions;
 import '/actions/action_blocks.dart' as action_blocks;
 import '/components/info_library.dart';
 import '/components/card_media_list.dart';
@@ -41,10 +42,10 @@ class _UserLibraryState extends State<UserLibrary> {
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
       final hasUser = await actions.userHasMedias(variableServices.authToken);
-      if (((() { final dynamic computed = ((hasUser).toString() == ('true').toString()); return computed; })()) == true) {
+      if (hasUser == true) {
         appState.userHasMedia = true;
         final refresh = await actions.userRefreshAuth();
-        if (((() { final dynamic computed = ((refresh).toString() == ('true').toString()); return computed; })()) == true) {
+        if (refresh == true) {
           variableServices.signIn(token: appState.authAccessToken, refreshToken: appState.authRefreshToken, expiry: appState.authExpiresIn, userId: appState.authUserId, userData: appState.authUserData);
         }
         await actions.wsSubscribe(variableServices.authUserId, 'users_medias', appState.gatewayUrl, variableServices.authToken, () async { if (!mounted) return; await action_blocks.wsSubscribeCallbackAction(context); });
@@ -59,7 +60,9 @@ class _UserLibraryState extends State<UserLibrary> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
           backgroundColor: context.appColors.alternate,
@@ -78,7 +81,7 @@ class _UserLibraryState extends State<UserLibrary> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const HeaderWidget(clean: false, menuVIew: true),
+            const HeaderWidget(menuVIew: true, clean: false),
             _buildMenuItemNameContainer(context),
             Expanded(flex: 1, child:
               Column(
@@ -95,6 +98,7 @@ class _UserLibraryState extends State<UserLibrary> {
           ],
         ),
         ),
+      ),
       ),
     );
   }
@@ -114,7 +118,7 @@ class _UserLibraryState extends State<UserLibrary> {
         ListView(
           padding: EdgeInsets.zero,
           primary: false,
-          shrinkWrap: true,
+          shrinkWrap: false,
           scrollDirection: Axis.horizontal,
           children: (() {
             final items560 = (((() { final dynamic vAppMenu = appMenu; return ((List.of(((((vAppMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains(('userLibrary').toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
@@ -145,54 +149,60 @@ class _UserLibraryState extends State<UserLibrary> {
   }
 
   Widget _buildConditionalBuilder(BuildContext context) {
+    final userHasMedia = context.select<AppState, bool>((s) => s.userHasMedia);
     final appUserMedias = context.select<AppState, List<dynamic>>((s) => s.appUserMedias);
 
     return [
-      Container(
-        decoration: const BoxDecoration(
-          color: Colors.transparent,
-        ),
-        alignment: const AlignmentDirectional(-1.0, -1.0),
-        child:
-          Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-            ListView(
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 150.0),
-              primary: false,
-              shrinkWrap: true,
-              scrollDirection: Axis.vertical,
-              children: (() {
-                final items563 = (((() { final dynamic vAppUserMedias = appUserMedias; final dynamic vSelectMenu = selectMenu; return ((((((vSelectMenu).toString() == ('all').toString())).toString() == 'true') ? vAppUserMedias : ((vAppUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (vSelectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
-                return List<Widget>.generate(items563.length, (getUserMediaIndex) {
-                  final getUserMedia = items563[getUserMediaIndex];
-                  return [
-                    InkWell(
-                      onLongPress: () async {
-                        var confirmDialogResponse = await showDialog<bool>(
-                          context: context,
-                          builder: (alertDialogContext) => AlertDialog(
-                            title: Text(AppLocalizations.of(context)!.tyString2),
-                            content: Text(AppLocalizations.of(context)!.tyString3),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
-                              TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
-                            ],
-                          ),
-                        ) ?? false;
-                        if (confirmDialogResponse == true) {
-                          await actions.userCleanManager(variableServices.authToken, 'medias', (() { final dynamic computed = (getUserMedia as dynamic)?['id']; return computed; })());
-                          await Future.delayed(const Duration(milliseconds: 500));
-                          if (!context.mounted) return;
-                          AppEventService.instance.triggerAppEvent(GetUserMedia(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
-                        }
-                      },
-                      child:
-                      CardMediaList(name: (getUserMedia['vocal_display'])?.toString() ?? '', mediaType: (getUserMedia['media_type'])?.toString() ?? '', job: ((getUserMedia['job']) as bool?) ?? false, vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: null, image: (getUserMedia['vocal_image'])?.toString() ?? '', vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, createdAt: DateTime.now(), mediaID: (getUserMedia['id'])?.toString() ?? ''),
-                    ),
-                  ].first;
-                });
-              })().divide(const SizedBox(height: 10.0)),
-            ),
+      Visibility(visible: (() { final dynamic vUserHasMedia = userHasMedia; return (((vUserHasMedia).toString() == ('true').toString())); })(), child:
+        Container(
+          decoration: const BoxDecoration(
+            color: Colors.transparent,
           ),
+          alignment: const AlignmentDirectional(-1.0, -1.0),
+          child:
+            Visibility(visible: (() { final dynamic vUserHasMedia = userHasMedia; return (((vUserHasMedia).toString() == ('true').toString())); })(), child:
+              Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 150.0),
+                  shrinkWrap: false,
+                  scrollDirection: Axis.vertical,
+                  reverse: false,
+                  primary: true,
+                  children: (() {
+                    final items563 = (((() { final dynamic vAppUserMedias = appUserMedias; final dynamic vSelectMenu = selectMenu; return ((((((vSelectMenu).toString() == ('all').toString())).toString() == 'true') ? vAppUserMedias : ((vAppUserMedias) as List? ?? const []).where((e) => (((((e as dynamic)?['media_type']).toString() == (vSelectMenu).toString())).toString() == 'true')).toList())); })()) as List? ?? const []);
+                    return List<Widget>.generate(items563.length, (getUserMediaIndex) {
+                      final getUserMedia = items563[getUserMediaIndex];
+                      return [
+                        InkWell(
+                          onLongPress: () async {
+                            var confirmDialogResponse = await showDialog<bool>(
+                              context: context,
+                              builder: (alertDialogContext) => AlertDialog(
+                                title: Text(AppLocalizations.of(context)!.tyString2),
+                                content: Text(AppLocalizations.of(context)!.tyString3),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(alertDialogContext, false), child: Text(AppLocalizations.of(context)!.tyString5)),
+                                  TextButton(onPressed: () => Navigator.pop(alertDialogContext, true), child: Text(AppLocalizations.of(context)!.tyString4)),
+                                ],
+                              ),
+                            ) ?? false;
+                            if (confirmDialogResponse == true) {
+                              await actions.userCleanManager(variableServices.authToken, 'medias', (() { final dynamic computed = (getUserMedia as dynamic)?['id']; return computed; })());
+                              await Future.delayed(const Duration(milliseconds: 500));
+                              if (!context.mounted) return;
+                              AppEventService.instance.triggerAppEvent(GetUserMedia(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
+                            }
+                          },
+                          child:
+                          CardMediaList(mediaID: (getUserMedia['id'])?.toString() ?? '', vocalID: (getUserMedia['vocal_id'])?.toString() ?? '', output: functions.parseJson((getUserMedia['output'])?.toString() ?? ''), mediaType: (getUserMedia['media_type'])?.toString() ?? '', createdAt: functions.parseDate((getUserMedia['created_at'])?.toString() ?? ''), job: ((getUserMedia['job']) as bool?) ?? false, progress: ((getUserMedia['progress']) as num?)?.toDouble() ?? 0.0, vocalType: (getUserMedia['vocal_type'])?.toString() ?? '', name: (getUserMedia['vocal_display'])?.toString() ?? '', image: (getUserMedia['vocal_image'])?.toString() ?? ''),
+                        ),
+                      ].first;
+                    });
+                  })().divide(const SizedBox(height: 10.0)),
+                ),
+              ),
+            ),
+        ),
       ),
       const InfoLibrary(),
     ][0];

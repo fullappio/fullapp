@@ -13,15 +13,15 @@ import '/core/navigation.dart';
 import '/core/widgets/full_button.dart';
 
 class UserRecordAudio extends StatefulWidget {
-  const UserRecordAudio({super.key, this.vocalName, this.vocalType, this.vocalImage, this.vocalID, this.vocalAuTx, this.vocalAuAu, this.vocalAuUn, this.vocalAuVi});
+  const UserRecordAudio({super.key, this.vocalName, this.vocalImage, this.vocalAuAu, this.vocalID, this.vocalAuVi, this.vocalAuTx, this.vocalAuUn, this.vocalType});
   final String? vocalName;
-  final String? vocalType;
   final String? vocalImage;
-  final String? vocalID;
-  final String? vocalAuTx;
   final String? vocalAuAu;
-  final String? vocalAuUn;
+  final String? vocalID;
   final String? vocalAuVi;
+  final String? vocalAuTx;
+  final String? vocalAuUn;
+  final String? vocalType;
 
 
   static String routeName = 'UserRecordAudio';
@@ -72,15 +72,13 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
           elevation: 2.0,
           toolbarHeight: 1.0,
         )),
-        body: SafeArea(
-          top: true,
-          child:
+        body:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.audio2, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+            HeaderMedia(vocalName: (widget.vocalName ?? ''), vocalImage: (widget.vocalImage ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), vocalAuTx: (widget.vocalAuTx ?? ''), menu: AppLocalizations.of(context)!.audio2, headerType: 'recorder', vocalType: (widget.vocalType ?? '')),
             _buildContainer2(context),
             Expanded(flex: 1, child:
               Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
@@ -95,7 +93,6 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
               ),
             ),
           ],
-        ),
         ),
       ),
     );
@@ -114,7 +111,7 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
       alignment: const AlignmentDirectional(-1.0, -1.0),
       child:
         SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
-          custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 45.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
+          custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: const Color(0x00000000), recordingColor: const Color(0x00000000), backgroundColor: const Color(0x00000000), fontSize: 18.0, iconSize: 45.0, chronoSize: 24.0, isRecordingAudio: isRecordingAudio, isDeleteAudio: isDeleteAudio,
             onRecordComplete: (audioPath, audioCount) async {
               audioCount = (() { final dynamic computed = audioCount; return computed; })();
               safeSetState(() {});
@@ -264,11 +261,11 @@ class _UserRecordAudioState extends State<UserRecordAudio> {
       SizedBox(width: 160.0, height: 60.0, child: FullButton(
         onPressed: () async {
           final creditcheck = await actions.userCreditsCheck(variableServices.authToken, audioCount);
-          if (((() { final dynamic computed = ((creditcheck).toString() == ('true').toString()); return computed; })()) == true) {
+          if (creditcheck == true) {
             if (!context.mounted) return;
             await action_blocks.initUp(context,);
             if (!context.mounted) return;
-            context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'vocalType': (widget.vocalType ?? ''), 'mediaType': 'audio', 'vocalID': (widget.vocalID ?? ''), 'language': AppLocalizations.of(context)!.localeName, 'mediaCredit': audioCount});
+            context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': audioPath, 'mediaType': 'audio', 'mediaCredit': audioCount, 'language': AppLocalizations.of(context)!.localeName, 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? '')});
           } else {
             isDeleteAudio = false;
             safeSetState(() {});

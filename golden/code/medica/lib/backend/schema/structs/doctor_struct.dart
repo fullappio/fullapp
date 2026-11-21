@@ -46,6 +46,7 @@ class DoctorStruct {
       };
 
   static DoctorStruct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+
   Map<String, dynamic> toSerializableMap() => toMap();
 
   dynamic operator [](String key) => toMap()[key];

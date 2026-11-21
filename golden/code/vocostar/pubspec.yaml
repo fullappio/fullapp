@@ -21,6 +21,8 @@ dependencies:
   expandable: 5.0.1
   file: ^7.0.1
   file_saver: 0.2.14
+  firebase_analytics: 12.6.1
+  firebase_core: 4.15.2
   firebase_messaging: any
   firebase_storage: ^13.6.0
   flutter_animate: 4.5.0
@@ -48,7 +50,6 @@ dependencies:
   shared_preferences: 2.5.3
   sign_in_with_apple: ^6.1.0
   smooth_page_indicator: 1.1.0
-  timeago: any
   url_launcher: 6.3.1
   video_player: any
   visibility_detector: ^0.4.0+2

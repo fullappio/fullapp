@@ -62,7 +62,7 @@ class _UserSignAccountState extends State<UserSignAccount> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                const HeaderWidget(clean: false, menuVIew: false),
+                const HeaderWidget(menuVIew: false, clean: false),
                 Align(alignment: const AlignmentDirectional(0.0, 0.0), child:
                   Container(
                     width: double.infinity,

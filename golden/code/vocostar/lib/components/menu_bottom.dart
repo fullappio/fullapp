@@ -15,20 +15,20 @@ import 'package:flutter/material.dart';
 import '/core/navigation.dart';
 
 class MenuBottom extends StatefulWidget {
-  const MenuBottom({super.key, required this.voicelang, required this.videoHD, required this.videoAds, required this.type, required this.vid, required this.audioSrc, required this.voiceCredits, required this.voicetype, required this.voiceText, required this.audioHD, required this.videoSrc, required this.videoSD});
+  const MenuBottom({super.key, required this.type, this.vid, this.videoSD, this.videoHD, this.audioHD, this.videoAds, this.audioSrc, this.videoSrc, this.voicetype, this.voiceText, this.voiceCredits, this.voicelang});
 
-  final String? voicelang;
-  final String? videoHD;
-  final String? videoAds;
   final String? type;
   final String? vid;
+  final String? videoSD;
+  final String? videoHD;
+  final String? audioHD;
+  final String? videoAds;
   final String? audioSrc;
-  final int? voiceCredits;
+  final String? videoSrc;
   final String? voicetype;
   final String? voiceText;
-  final String? audioHD;
-  final String? videoSrc;
-  final String? videoSD;
+  final int? voiceCredits;
+  final String? voicelang;
 
   @override
   State<MenuBottom> createState() => _MenuBottomState();
@@ -63,6 +63,7 @@ class _MenuBottomState extends State<MenuBottom> {
   }
 
   Widget _buildGenerateTheSameColumn(BuildContext context) {
+    final userPremium = context.select<AppState, bool>((s) => s.userPremium);
     final userCredits = context.select<AppState, int>((s) => s.userCredits);
 
     return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 15.0), child:
@@ -71,44 +72,52 @@ class _MenuBottomState extends State<MenuBottom> {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          ButtonSettingsLarge(textButton: AppLocalizations.of(context)!.upgradePlan, showLeft: true, textLeft: AppLocalizations.of(context)!.remainingCredits, icon: 'custom:MyFlutterApp:e801:crownn', textRight: (userCredits).toString()),
+          if ((() { final dynamic vType = (widget.type ?? ''); final dynamic vUserPremium = userPremium; return ((((((vUserPremium).toString() == (false).toString())).toString() == 'true') && ((((vType).toString() != ('media').toString())).toString() == 'true'))); })())
+          ButtonSettingsLarge(textLeft: AppLocalizations.of(context)!.remainingCredits, textRight: (userCredits).toString(), textButton: AppLocalizations.of(context)!.upgradePlan, icon: 'custom:MyFlutterApp:e801:crownn', showLeft: true),
           _buildRow2(context),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('audio').toString())); })())
           Flexible(flex: 1, child:
             InkWell(
               onTap: () async {
                 await downloadFile(filename: (() { final dynamic vCurrentTime = DateTime.now(); final dynamic computed = ['vocostar', (vCurrentTime as DateTime).microsecondsSinceEpoch].join(); return computed; })(), url: (widget.audioSrc ?? 'x'),);
               },
               child:
-              ButtonSettings(text: AppLocalizations.of(context)!.audioSource, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.audioSource, lastIcon: 'arrow_forward_ios_rounded'),
             ),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return ((((((vType).toString() == ('audio').toString())).toString() == 'true') || ((((vType).toString() == ('text').toString())).toString() == 'true'))); })())
           Flexible(flex: 1, child:
             InkWell(
               onTap: () async {
                 await downloadFile(filename: (() { final dynamic vCurrentTime = DateTime.now(); final dynamic computed = ['vocostar', (vCurrentTime as DateTime).microsecondsSinceEpoch].join(); return computed; })(), url: (widget.audioHD ?? 'x'),);
               },
               child:
-              ButtonSettings(text: AppLocalizations.of(context)!.audioHd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.audioHd, lastIcon: 'arrow_forward_ios_rounded'),
             ),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('video').toString())); })())
           Flexible(flex: 1, child:
             InkWell(
               onTap: () async {
                 await downloadFile(filename: (() { final dynamic vCurrentTime = DateTime.now(); final dynamic computed = ['vocostar', (vCurrentTime as DateTime).microsecondsSinceEpoch].join(); return computed; })(), url: (widget.videoSrc ?? 'x'),);
               },
               child:
-              ButtonSettings(text: AppLocalizations.of(context)!.videoSource, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.videoSource, lastIcon: 'arrow_forward_ios_rounded'),
             ),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('video').toString())); })())
           Flexible(flex: 1, child:
             _buildVideohd(context),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('video').toString())); })())
           Flexible(flex: 1, child:
             _buildVideosd(context),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('media').toString())); })())
           Text(AppLocalizations.of(context)!.generateTheSameAi,
             style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
           ),
+          if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('media').toString())); })())
           Flexible(flex: 1, child:
             _buildContainer2(context),
           ),
@@ -123,7 +132,8 @@ class _MenuBottomState extends State<MenuBottom> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Switch.adaptive(value: (_values['242'] as bool? ?? true), onChanged: (v) async {
+                      if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('home').toString())); })())
+                      Switch.adaptive(value: (Theme.of(context).brightness == Brightness.light), onChanged: (v) async {
     safeSetState(() { _values['242'] = v; });
     if (v == false) {
       final appState = context.read<AppState>();
@@ -136,13 +146,14 @@ class _MenuBottomState extends State<MenuBottom> {
       appState.lightMode = true;
     }
     }, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),
+                      if ((() { final dynamic vType = (widget.type ?? ''); return (((vType).toString() == ('home').toString())); })())
                       Expanded(flex: 1, child:
                         InkWell(
                           onTap: () async {
                             context.pushNamed(SettingsUser.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                           },
                           child:
-                          ButtonSettings(text: AppLocalizations.of(context)!.settings, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+                          ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.settings, lastIcon: 'arrow_forward_ios_rounded'),
                         ),
                       ),
                     ],
@@ -160,7 +171,7 @@ class _MenuBottomState extends State<MenuBottom> {
         }
       },
       child:
-      ButtonSettings(text: AppLocalizations.of(context)!.videoHd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+      ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.videoHd, lastIcon: 'arrow_forward_ios_rounded'),
     );
   }
 
@@ -175,7 +186,7 @@ class _MenuBottomState extends State<MenuBottom> {
         }
       },
       child:
-      ButtonSettings(text: AppLocalizations.of(context)!.videoSd, firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+      ButtonSettings(firstIcon: 'settings_sharp', text: AppLocalizations.of(context)!.videoSd, lastIcon: 'arrow_forward_ios_rounded'),
     );
   }
 
@@ -192,9 +203,9 @@ class _MenuBottomState extends State<MenuBottom> {
       child:
         ListView(
           padding: EdgeInsets.zero,
-          primary: false,
-          shrinkWrap: true,
+          shrinkWrap: false,
           scrollDirection: Axis.horizontal,
+          primary: true,
           children: (() {
             final items252 = ((appVocals) as List? ?? const []);
             return List<Widget>.generate(items252.length, (vocalIndex) {
@@ -204,11 +215,11 @@ class _MenuBottomState extends State<MenuBottom> {
                   onTap: () async {
                     final appState = context.read<AppState>();
                     final creditcheck = await actions.userCreditsCheck(variableServices.authToken, (widget.voiceCredits ?? 300));
-                    if (((() { final dynamic computed = ((creditcheck).toString() == ('true').toString()); return computed; })()) == true) {
-                      if (((() { final dynamic vVoicetype = (widget.voicetype ?? 'x'); final dynamic computed = ((vVoicetype).toString() == ('text').toString()); return computed; })()) == true) {
+                    if (creditcheck == true) {
+                      if (((widget.voicetype ?? 'x')) == 'text') {
                         await actions.userMediaConverter(variableServices.authToken, (() { final dynamic computed = (vocal as dynamic)?['id']; return computed; })(), (widget.voicetype ?? 'x'), 'app', (() { final dynamic vVoiceCredits = (widget.voiceCredits ?? 300); final dynamic vVoiceText = (widget.voiceText ?? 'x'); final dynamic vVoicelang = (widget.voicelang ?? 'x'); final dynamic computed = <String, dynamic>{'text_src': vVoiceText, 'language': vVoicelang, 'credits': vVoiceCredits}; return computed; })(), (widget.voiceCredits ?? 300));
                       } else {
-                        if (((() { final dynamic vVoicetype = (widget.voicetype ?? 'x'); final dynamic computed = ((vVoicetype).toString() == ('video').toString()); return computed; })()) == true) {
+                        if (((widget.voicetype ?? 'x')) == 'video') {
                           await actions.userMediaConverter(variableServices.authToken, (() { final dynamic computed = (vocal as dynamic)?['id']; return computed; })(), (widget.voicetype ?? 'x'), 'app', (() { final dynamic vVideoSrc = (widget.videoSrc ?? 'x'); final dynamic vVoiceCredits = (widget.voiceCredits ?? 300); final dynamic computed = <String, dynamic>{'video_src': vVideoSrc, 'credits': vVoiceCredits}; return computed; })(), (widget.voiceCredits ?? 300));
                         } else {
                           await actions.userMediaConverter(variableServices.authToken, (() { final dynamic computed = (vocal as dynamic)?['id']; return computed; })(), (widget.voicetype ?? 'x'), 'app', (() { final dynamic vAudioSrc = (widget.audioSrc ?? 'x'); final dynamic vVoiceCredits = (widget.voiceCredits ?? 300); final dynamic computed = <String, dynamic>{'audio_src': vAudioSrc, 'credits': vVoiceCredits}; return computed; })(), (widget.voiceCredits ?? 300));
@@ -228,7 +239,7 @@ class _MenuBottomState extends State<MenuBottom> {
                     }
                   },
                   child:
-                  CardVocalMedia(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: vocal['audio_unlock'], vocalID: (vocal['id'])?.toString() ?? '', vocalImage: (vocal['image'])?.toString() ?? '', vocalName: (vocal['display_name'])?.toString() ?? ''),
+                  CardVocalMedia(vocalName: (vocal['display_name'])?.toString() ?? '', vocalImage: (vocal['image'])?.toString() ?? '', vocalID: (vocal['id'])?.toString() ?? '', vocalAuUn: vocal['audio_unlock'], mediaType: (widget.type ?? ''), file: (widget.vid ?? 'id')),
                 ),
               ].first;
             });

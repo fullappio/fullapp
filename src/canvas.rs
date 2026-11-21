@@ -719,7 +719,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     let dsize = device_size(dev, app.landscape);
     let compact_toolbar = full.width() < 412.0;
     let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
-    let fit = fit_scale(canvas_area, dsize);
+    // Fit never zooms in past 100 %, as FlutterFlow's (390 dp wide at 1:1 beside its panels,
+    // evidence/vocostar-panels-20261120/pairs).
+    let fit = fit_scale(canvas_area, dsize).min(app.fit_max);
     let s = app.zoom.unwrap_or(fit);
 
     // Background dots

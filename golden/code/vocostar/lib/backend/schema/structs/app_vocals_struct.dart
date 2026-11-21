@@ -133,6 +133,7 @@ class AppVocalsStruct {
       };
 
   static AppVocalsStruct fromSerializableMap(Map<String, dynamic> data) => fromMap(data);
+
   Map<String, dynamic> toSerializableMap() => toMap();
 
   dynamic operator [](String key) => toMap()[key];

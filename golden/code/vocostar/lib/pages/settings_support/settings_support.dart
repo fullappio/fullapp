@@ -30,10 +30,6 @@ class _SettingsSupportState extends State<SettingsSupport> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
       child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
@@ -53,37 +49,33 @@ class _SettingsSupportState extends State<SettingsSupport> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const HeaderWidget(clean: false, menuVIew: false),
-            _buildFrequentlyAskedQuestionsListView(context),
+            const HeaderWidget(menuVIew: false, clean: false),
+            Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:
+              ListView(
+                padding: EdgeInsets.zero,
+                primary: false,
+                shrinkWrap: true,
+                scrollDirection: Axis.vertical,
+                children: <Widget>[
+                  Text(AppLocalizations.of(context)!.frequentlyAskedQuestions,
+                    style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0, fontWeight: FontWeight.w600),
+                  ),
+                  _buildYouCanCancelContainer(context),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(SettingsTicket.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
+                    },
+                    child:
+                    Text(AppLocalizations.of(context)!.canTFindWhat,
+                      style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0),
+                    ),
+                  ),
+                ].divide(const SizedBox(height: 20.0)),
+              ),
+            ),
           ],
         ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildFrequentlyAskedQuestionsListView(BuildContext context) {
-    return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:
-      ListView(
-        padding: EdgeInsets.zero,
-        primary: false,
-        shrinkWrap: true,
-        scrollDirection: Axis.vertical,
-        children: <Widget>[
-          Text(AppLocalizations.of(context)!.frequentlyAskedQuestions,
-            style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0, fontWeight: FontWeight.w600),
-          ),
-          _buildYouCanCancelContainer(context),
-          InkWell(
-            onTap: () async {
-              context.pushNamed(SettingsTicket.routeName, transition: const TransitionInfo(hasTransition: false, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
-            },
-            child:
-            Text(AppLocalizations.of(context)!.canTFindWhat,
-              style: context.appTextStyles.labelMedium.override(color: context.appColors.alternate, fontSize: 16.0),
-            ),
-          ),
-        ].divide(const SizedBox(height: 20.0)),
       ),
     );
   }
@@ -99,9 +91,9 @@ class _SettingsSupportState extends State<SettingsSupport> {
         Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
           ListView(
             padding: EdgeInsets.zero,
-            primary: false,
             shrinkWrap: true,
             scrollDirection: Axis.vertical,
+            primary: true,
             children: <Widget>[
               _buildYouCanCancelExpandable(context),
               _buildNoYouWillExpandable(context),

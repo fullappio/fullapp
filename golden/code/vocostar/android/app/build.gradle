@@ -4,7 +4,7 @@ plugins {
     id 'dev.flutter.flutter-gradle-plugin'
 }
 android {
-    namespace 'com.mycompany.vocostar'
+    namespace 'com.createurs.vocostar'
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
     compileOptions {
@@ -13,7 +13,7 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     defaultConfig {
-        applicationId 'com.mycompany.vocostar'
+        applicationId 'com.createurs.vocostar'
         minSdkVersion 24
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutter.versionCode

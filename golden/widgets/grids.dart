@@ -166,6 +166,8 @@ class _HomePageState extends State<HomePage> {
                 padding: EdgeInsets.zero,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10.0, mainAxisSpacing: 10.0, childAspectRatio: 1.00),
                 shrinkWrap: true,
+                scrollDirection: Axis.vertical,
+                primary: false,
                 children: <Widget>[
                   Text('Hello World',
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -174,10 +176,7 @@ class _HomePageState extends State<HomePage> {
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
-              
-scrollDirection: Axis.vertical,
-primary: false,
-),
+              ),
             ),
             Expanded(flex: 1, child:
               GridView(
@@ -294,6 +293,7 @@ primary: false,
                 padding: EdgeInsets.zero,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10.0, mainAxisSpacing: 10.0, childAspectRatio: 1.00),
                 shrinkWrap: true,
+                cacheExtent: 100.0,
                 children: <Widget>[
                   Text('Hello World',
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
@@ -302,9 +302,7 @@ primary: false,
                     style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                   ),
                 ],
-              
-cacheExtent: 100.0,
-),
+              ),
             ),
             Expanded(flex: 1, child:
               Builder(builder: (context) {

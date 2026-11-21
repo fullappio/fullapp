@@ -3,17 +3,17 @@ import '/core/util.dart';
 import 'package:flutter/material.dart';
 
 class CardPaywall extends StatelessWidget {
-  const CardPaywall({super.key, required this.badge, required this.number, required this.textBadge, required this.title, required this.sub1, required this.selected, required this.credits, required this.sub2, required this.sub3});
+  const CardPaywall({super.key, this.selected, this.badge, required this.title, required this.sub1, required this.sub2, required this.sub3, required this.textBadge, required this.number, required this.credits});
 
+  final bool? selected;
   final bool? badge;
-  final String? number;
-  final String? textBadge;
   final String? title;
   final String? sub1;
-  final bool? selected;
-  final String? credits;
   final String? sub2;
   final String? sub3;
+  final String? textBadge;
+  final String? number;
+  final String? credits;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +99,7 @@ class CardPaywall extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            if ((() { final dynamic vSelected = (selected ?? false); return (((vSelected).toString() == ('true').toString())); })())
             Expanded(flex: 1, child:
               Container(
                 height: 30.0,
@@ -125,6 +126,7 @@ class CardPaywall extends StatelessWidget {
                     border: Border.fromBorderSide(BorderSide(color: context.appColors.primaryBackground, width: 3.0)),
                   ),
                 ),
+                if ((() { final dynamic vSelected = (selected ?? false); return (((vSelected).toString() == ('true').toString())); })())
                 Icon(Icons.check_circle, color: context.appColors.tertiary, size: 25.0),
               ],
             ),

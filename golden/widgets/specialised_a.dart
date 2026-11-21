@@ -154,13 +154,12 @@ class _HomePageState extends State<HomePage> {
               tailLength: 10.0,
               waitDuration: const Duration(milliseconds: 200),
               showDuration: const Duration(milliseconds: 3000),
+              enableFeedback: true,
               child:
                 Text('Press',
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
                 ),
-            
-enableFeedback: true,
-),
+            ),
             FullTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,

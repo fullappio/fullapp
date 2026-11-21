@@ -1,3 +1,5 @@
 "NSCameraUsageDescription" = "Capture audio and video to apply AI voice changing effects.";
+"NSDocumentsFolderUsageDescription" = "Import your audio or video files to apply voice changing effects.";
 "NSMicrophoneUsageDescription" = "Record your voice to apply AI voice changing effects.";
 "NSPhotoLibraryUsageDescription" = "Import your audio or video files to apply voice changing effects.";
+"NSUserTrackingUsageDescription" = "Get a personalized experience with content tailored to your AI voice style.";

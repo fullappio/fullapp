@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class ButtonSettings extends StatelessWidget {
-  const ButtonSettings({super.key, required this.text, required this.firstIcon, required this.lastIcon});
+  const ButtonSettings({super.key, required this.firstIcon, required this.text, required this.lastIcon});
 
-  final String? text;
   final String? firstIcon;
+  final String? text;
   final String? lastIcon;
 
   @override

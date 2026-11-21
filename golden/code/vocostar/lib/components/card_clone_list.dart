@@ -9,17 +9,17 @@ import 'package:flutter/material.dart';
 import '/core/navigation.dart';
 
 class CardCloneList extends StatefulWidget {
-  const CardCloneList({super.key, required this.vocalType, required this.name, required this.job, required this.vocalID, required this.image, required this.progress, required this.createdAt, required this.audio, required this.unaudio});
+  const CardCloneList({super.key, required this.vocalID, required this.createdAt, required this.job, required this.progress, required this.name, required this.audio, required this.unaudio, required this.image, required this.vocalType});
 
-  final String? vocalType;
-  final String? name;
-  final bool? job;
   final String? vocalID;
-  final String? image;
-  final double? progress;
   final DateTime? createdAt;
+  final bool? job;
+  final double? progress;
+  final String? name;
   final String? audio;
   final String? unaudio;
+  final String? image;
+  final String? vocalType;
 
   @override
   State<CardCloneList> createState() => _CardCloneListState();
@@ -40,8 +40,8 @@ class _CardCloneListState extends State<CardCloneList> {
     return
     InkWell(
       onTap: () async {
-        if (((() { final dynamic vJob = (widget.job ?? false); final dynamic computed = ((vJob).toString() == ('true').toString()); return computed; })()) == true) {
-          context.pushNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.name ?? ''), 'vocalAuVi': (widget.audio ?? ''), 'vocalImage': (widget.image ?? ''), 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? ''), 'vocalAuAu': (widget.audio ?? ''), 'vocalAuTx': (widget.audio ?? ''), 'vocalAuUn': (widget.unaudio ?? '')});
+        if (((widget.job ?? false)) == true) {
+          context.pushNamed(UserRecordText.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'vocalName': (widget.name ?? ''), 'vocalImage': (widget.image ?? ''), 'vocalAuAu': (widget.audio ?? ''), 'vocalID': (widget.vocalID ?? ''), 'vocalAuVi': (widget.audio ?? ''), 'vocalAuTx': (widget.audio ?? ''), 'vocalAuUn': (widget.unaudio ?? ''), 'vocalType': (widget.vocalType ?? '')});
         }
       },
       child:
@@ -86,16 +86,18 @@ class _CardCloneListState extends State<CardCloneList> {
                   ),
                   alignment: const AlignmentDirectional(-1.0, -1.0),
                   child:
-                    Padding(padding: const EdgeInsets.all(2.0), child:
-                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: ((widget.image ?? '')).startsWith('http') ? NetworkImage((widget.image ?? '')) : AssetImage((widget.image ?? '')) as ImageProvider,
-                        width: 90.0,
-                        height: 90.0,
-                        fit: BoxFit.cover,
-                      )),
+                    Visibility(visible: (() { final dynamic vJob = (widget.job ?? false); return (((vJob).toString() == ('true').toString())); })(), child:
+                      Padding(padding: const EdgeInsets.all(2.0), child:
+                        ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: ((widget.image ?? '')).startsWith('http') ? NetworkImage((widget.image ?? '')) : AssetImage((widget.image ?? '')) as ImageProvider,
+                          width: 90.0,
+                          height: 90.0,
+                          fit: BoxFit.cover,
+                        )),
+                      ),
                     ),
                 ),
-                if ((widget.job ?? false))
-                Lottie.asset('assets/files/voiceanim_16ddc3493e6dd8f6_4875c2739d2f9a5d.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
+                if ((() { final dynamic vJob = (widget.job ?? false); return (((vJob).toString() == ('false').toString())); })())
+                Lottie.asset('assets/files/voiceanim_3efc8447dcd939c4_c5138b54d3cea8bc.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
               ],
             ),
         ),

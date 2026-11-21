@@ -105,6 +105,7 @@ mod tests {
         app.left = LeftTab::Pages;
         app.selected = Some(id);
         app.right = RightTab::Properties;
+        app.fit_max = 2.0;
         let size = [1500.0, 9000.0];
         // Labels clicked first (a section folded by default opened), the pointer then gone so that nothing shows
         // hovered.

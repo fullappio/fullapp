@@ -4,12 +4,12 @@ import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class CardToken extends StatelessWidget {
-  const CardToken({super.key, required this.amount, required this.bonus, required this.hasBonus, required this.isPopular, required this.price});
+  const CardToken({super.key, this.isPopular, this.amount, this.bonus, this.hasBonus, this.price});
 
+  final bool? isPopular;
   final double? amount;
   final double? bonus;
   final bool? hasBonus;
-  final bool? isPopular;
   final String? price;
 
   @override

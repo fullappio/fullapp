@@ -3,6 +3,7 @@ import '/core/util.dart';
 import '/core/widgets.dart';
 import '/app_state.dart';
 import '/custom_code/actions/index.dart' as actions;
+import '/custom_code/functions/index.dart' as functions;
 import '/components/header_on_boarding.dart';
 import '/pages/onboard03/onboard03.dart';
 import '/l10n/app_localizations.dart';
@@ -123,9 +124,10 @@ class _Onboard02State extends State<Onboard02> {
                           Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
                             ListView(
                               padding: EdgeInsets.zero,
-                              primary: false,
-                              shrinkWrap: true,
+                              shrinkWrap: false,
                               scrollDirection: Axis.vertical,
+                              reverse: false,
+                              primary: true,
                               children: (() {
                                 final items525 = (((() { final dynamic vAppReponse = appReponse; final dynamic vItemPageViewDbwljbn6 = (appQuestion)?.toString() ?? ''; return (((vAppReponse) as List? ?? const []).where((e) => (((((vItemPageViewDbwljbn6 as dynamic)?['name']).toString() == ((e as dynamic)?['question_name']).toString())).toString() == 'true')).toList()); })()) as List? ?? const []);
                                 return List<Widget>.generate(items525.length, (reponseIndex) {
@@ -208,11 +210,13 @@ class _Onboard02State extends State<Onboard02> {
                                   onPressed: () async {
                                     final appState = context.read<AppState>();
                                     if (((() { final dynamic vAppQuestions = appState.appQuestions; final dynamic computed = ((appQuestionIndex).toString() == ((() { final dynamic var1 = (((vAppQuestions) as List? ?? const []).length); return (var1 - 1); })()).toString()); return computed; })()) == true) {
+                                      logFirebaseEvent('onboarding_answer', parameters: {'answer': (() { final dynamic vSelected = selected; final dynamic computed = functions.parseListString(vSelected); return computed; })(), 'question': (() { final dynamic computed = (appQuestion as dynamic)?['name']; return computed; })(), 'step': (() { final dynamic computed = ['Step02 ', (appQuestion as dynamic)?['index_order']].join(); return computed; })(), 'type': 'multi'});
                                       await actions.userCustomVocals(variableServices.authToken, appState.userCategories);
                                       if (!context.mounted) return;
                                       context.pushNamed(Onboard03.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
                                     } else {
                                       appState.userBoardingProgress = appState.userBoardingProgress + 5;
+                                      logFirebaseEvent('onboarding_answer', parameters: {'answer': (() { final dynamic vSelected = selected; final dynamic computed = functions.parseListString(vSelected); return computed; })(), 'question': (() { final dynamic computed = (appQuestion as dynamic)?['name']; return computed; })(), 'step': (() { final dynamic computed = ['Step02 ', (appQuestion as dynamic)?['index_order']].join(); return computed; })(), 'type': 'multi'});
                                       numtotal = (() { final dynamic vUserCategories = appState.userCategories; final dynamic computed = (((vUserCategories) as List? ?? const []).length); return computed; })();
                                       safeSetState(() {});
                                       answer = <String>[];

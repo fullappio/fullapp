@@ -410,7 +410,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  dynamic _authUserData;
+  dynamic _authUserData = jsonDecode('{"customVocals":"[]","customCategories":"[]"}');
   dynamic get authUserData => _authUserData;
   set authUserData(dynamic value) {
     _authUserData = value;
@@ -418,7 +418,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  DateTime _authExpiresIn = DateTime.now();
+  DateTime _authExpiresIn = (DateTime.tryParse('0') ?? DateTime.now());
   DateTime get authExpiresIn => _authExpiresIn;
   set authExpiresIn(DateTime value) {
     _authExpiresIn = value;
@@ -426,7 +426,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _lightMode = false;
+  bool _lightMode = true;
   bool get lightMode => _lightMode;
   set lightMode(bool value) {
     _lightMode = value;

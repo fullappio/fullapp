@@ -189,13 +189,17 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     }
     // Original ScaffoldCodeGen.generateBodyCode 0x46facc: an independent mask
     // takes precedence over the uniform flag, including an all-false mask.
+    // Without a safe area the body is the page's root itself (a Container around it was `avoid_unnecessary_containers`).
+    let wrapped = page.safe_area_edges.is_some() || page.safe_area;
     if let Some(edges) = page.safe_area_edges {
         t.push_str(&format!("        body: SafeArea(\n          left: {},\n          top: {},\n          right: {},\n          bottom: {},\n          child:\n", edges.left, edges.top, edges.right, edges.bottom));
+    } else if wrapped {
+        t.push_str("        body: SafeArea(\n          top: true,\n          child:\n");
     } else {
-        t.push_str(if page.safe_area { "        body: SafeArea(\n          top: true,\n          child:\n" } else { "        body: Container(\n          child:\n" });
+        t.push_str("        body:\n");
     }
     t.push_str(&body);
-    t.push_str("        ),\n      ),\n");
+    t.push_str(if wrapped { "        ),\n      ),\n" } else { "      ),\n" });
     if page.disable_android_back_button { t.push_str("      ),\n"); }
     t.push_str("    )");
     if opacity.is_some() { t.push_str(",\n    )"); }

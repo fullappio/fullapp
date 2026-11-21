@@ -13,15 +13,15 @@ import '/core/navigation.dart';
 import '/core/widgets/full_button.dart';
 
 class UserRecordVideo extends StatefulWidget {
-  const UserRecordVideo({super.key, this.vocalName, this.vocalAuVi, this.vocalImage, this.vocalType, this.vocalID, this.vocalAuUn, this.vocalAuAu, this.vocalAuTx});
+  const UserRecordVideo({super.key, this.vocalName, this.vocalImage, this.vocalAuAu, this.vocalID, this.vocalAuVi, this.vocalAuTx, this.vocalAuUn, this.vocalType});
   final String? vocalName;
-  final String? vocalAuVi;
   final String? vocalImage;
-  final String? vocalType;
-  final String? vocalID;
-  final String? vocalAuUn;
   final String? vocalAuAu;
+  final String? vocalID;
+  final String? vocalAuVi;
   final String? vocalAuTx;
+  final String? vocalAuUn;
+  final String? vocalType;
 
 
   static String routeName = 'UserRecordVideo';
@@ -72,9 +72,7 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
           elevation: 0.0,
           toolbarHeight: 0.0,
         )),
-        body: SafeArea(
-          top: true,
-          child:
+        body:
         SizedBox(
           width: MediaQuery.sizeOf(context).width * 1.00,
           height: MediaQuery.sizeOf(context).height * 1.00,
@@ -83,11 +81,10 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
               alignment: const AlignmentDirectional(-1.0, -1.0),
               children: <Widget>[
                 _buildCustomWidget(context),
-                HeaderMedia(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: AppLocalizations.of(context)!.video2, vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
+                HeaderMedia(vocalName: (widget.vocalName ?? ''), vocalImage: (widget.vocalImage ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), vocalAuTx: (widget.vocalAuTx ?? ''), menu: AppLocalizations.of(context)!.video2, headerType: 'recorder', vocalType: (widget.vocalType ?? '')),
                 _buildRecordColumn(context),
               ],
             ),
-        ),
         ),
       ),
     );
@@ -95,8 +92,8 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
 
   Widget _buildCustomWidget(BuildContext context) {
     return Align(alignment: const AlignmentDirectional(0.0, -1.0), child:
-      SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
-        custom_widgets.CameraRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, maxWidth: 1.0, maxHeight: 1.0, isRecordingVideo: false, isSwitchCamera: false, isDeleteVideo: false, timerBottomPadding: 100.0, timerFontSize: 16.0, timerColor: const Color(0x00000000),
+      SizedBox(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.95, child:
+        custom_widgets.CameraRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.95, maxWidth: 1.0, maxHeight: 1.0, isRecordingVideo: isRecordingVideo, isSwitchCamera: isSwitchCamera, isDeleteVideo: isDeleteVideo, timerBottomPadding: 100.0, timerFontSize: 24.0, timerColor: const Color(0xFFFFFFFF),
           onRecordComplete: (videoPath, videoCount) async {
             videoCount = (() { final dynamic computed = videoCount; return computed; })();
             safeSetState(() {});
@@ -271,11 +268,11 @@ class _UserRecordVideoState extends State<UserRecordVideo> {
           SizedBox(width: 160.0, height: 60.0, child: FullButton(
             onPressed: () async {
               final creditCheck = await actions.userCreditsCheck(variableServices.authToken, videoCount);
-              if (((() { final dynamic computed = ((creditCheck).toString() == ('true').toString()); return computed; })()) == true) {
+              if (creditCheck == true) {
                 if (!context.mounted) return;
                 await action_blocks.initUp(context,);
                 if (!context.mounted) return;
-                context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': videoPath, 'vocalType': (widget.vocalType ?? ''), 'mediaType': 'video', 'vocalID': (widget.vocalID ?? ''), 'language': AppLocalizations.of(context)!.localeName, 'mediaCredit': videoCount});
+                context.goNamed(UserUpload.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)), arguments: {'mediaPath': videoPath, 'mediaType': 'video', 'mediaCredit': videoCount, 'language': AppLocalizations.of(context)!.localeName, 'vocalType': (widget.vocalType ?? ''), 'vocalID': (widget.vocalID ?? '')});
               } else {
                 soundPlayers['playUnlockVideo'] ??= AudioPlayer();
                 if (soundPlayers['playUnlockVideo']!.playing) { await soundPlayers['playUnlockVideo']!.stop(); }

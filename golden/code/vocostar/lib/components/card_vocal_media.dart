@@ -7,14 +7,14 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 
 class CardVocalMedia extends StatefulWidget {
-  const CardVocalMedia({super.key, required this.file, required this.mediaType, required this.vocalAuUn, required this.vocalID, required this.vocalImage, required this.vocalName});
+  const CardVocalMedia({super.key, required this.vocalName, required this.vocalImage, required this.vocalID, required this.vocalAuUn, required this.mediaType, required this.file});
 
-  final String? file;
-  final String? mediaType;
-  final String? vocalAuUn;
-  final String? vocalID;
-  final String? vocalImage;
   final String? vocalName;
+  final String? vocalImage;
+  final String? vocalID;
+  final String? vocalAuUn;
+  final String? mediaType;
+  final String? file;
 
   @override
   State<CardVocalMedia> createState() => _CardVocalMediaState();
@@ -52,12 +52,12 @@ class _CardVocalMediaState extends State<CardVocalMedia> {
                     onTap: () async {
                       final appState = context.read<AppState>();
                       final creditCheck = await actions.userCreditsCheck(variableServices.authToken, 250);
-                      if (((() { final dynamic computed = ((creditCheck).toString() == ('true').toString()); return computed; })()) == true) {
+                      if (creditCheck == true) {
                         await actions.userCreditsUpdate(appState.userCredits, 300);
-                        if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('text').toString()); return computed; })()) == true) {
+                        if (((widget.mediaType ?? '')) == 'text') {
                           await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), 'audio', 'app', (() { final dynamic vFile = (widget.file ?? ''); final dynamic computed = <String, dynamic>{'audio_src': vFile}; return computed; })(), 300);
                         } else {
-                          if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('video').toString()); return computed; })()) == true) {
+                          if (((widget.mediaType ?? '')) == 'video') {
                             await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), 'video', 'app', (() { final dynamic vFile = (widget.file ?? ''); final dynamic computed = <String, dynamic>{'video_src': vFile}; return computed; })(), 300);
                           } else {
                             await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), 'audio', 'app', (() { final dynamic vFile = (widget.file ?? ''); final dynamic computed = <String, dynamic>{'audio_src': vFile}; return computed; })(), 300);

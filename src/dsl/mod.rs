@@ -700,7 +700,7 @@ impl<'a> Reader<'a> {
         let template = serde_json::to_value(Page::new("")).expect("a page is always JSON");
         let mut known: Vec<String> = template.as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
         // Left out of the JSON when empty, like the bindings.
-        known.extend(["bindings".into(), "on_dispose".into()]);
+        known.extend(["bindings".into(), "on_dispose".into(), "nav_style".into()]);
         known.sort_by_key(|k| ["id", "name", "route", "root"].iter().position(|x| x == k).unwrap_or(4));
         let args = self.own_args(call, "Page", &known);
         let mut item = Map::new();

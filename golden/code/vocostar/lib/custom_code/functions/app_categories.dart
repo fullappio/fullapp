@@ -1,9 +1,10 @@
-import '/backend/schema/structs/app_category_struct.dart';
 import 'dart:convert';
+import '/backend/schema/structs/app_category_struct.dart';
 
-
-List<dynamic> appCategories(List<dynamic> inputList, String userLang) {
+List<AppCategoryStruct> appCategories(List<AppCategoryStruct> inputList, String userLang) {
   /// MODIFY CODE ONLY BELOW THIS LINE
+
+
   // 1. Sécurité : liste vide → retour immédiat
   if (inputList.isEmpty) return [];
 
@@ -69,5 +70,6 @@ List<dynamic> appCategories(List<dynamic> inputList, String userLang) {
 
   // 5. Retour à FlutterFlow (ordre préservé — pas de shuffle pour les catégories)
   return newList;
+
   /// MODIFY CODE ONLY ABOVE THIS LINE
 }

@@ -36,10 +36,6 @@ class _SettingsLanguageState extends State<SettingsLanguage> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
       child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
@@ -59,7 +55,7 @@ class _SettingsLanguageState extends State<SettingsLanguage> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: false),
+            HeaderWidget(menuVIew: false, clean: false),
             _ListView2(),
           ],
         ),
@@ -77,9 +73,9 @@ class _ListView2 extends StatelessWidget {
     return Padding(padding: const EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:
       ListView(
         padding: EdgeInsets.zero,
-        primary: false,
         shrinkWrap: true,
         scrollDirection: Axis.vertical,
+        primary: true,
         children: <Widget>[
           InkWell(
             onTap: () async {
@@ -89,7 +85,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.english, textUp: AppLocalizations.of(context)!.english),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.english, textDown: AppLocalizations.of(context)!.english, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -99,7 +95,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.espanol, textUp: AppLocalizations.of(context)!.espanol2),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.espanol2, textDown: AppLocalizations.of(context)!.espanol, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -109,7 +105,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.french, textUp: AppLocalizations.of(context)!.francais),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.francais, textDown: AppLocalizations.of(context)!.french, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -119,7 +115,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.german, textUp: AppLocalizations.of(context)!.deutsch),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.deutsch, textDown: AppLocalizations.of(context)!.german, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -129,7 +125,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.portuguese, textUp: AppLocalizations.of(context)!.portugues),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.portugues, textDown: AppLocalizations.of(context)!.portuguese, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -139,7 +135,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.korean, textUp: AppLocalizations.of(context)!.text3),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.text3, textDown: AppLocalizations.of(context)!.korean, showIcon: false),
           ),
           InkWell(
             onTap: () async {
@@ -149,7 +145,7 @@ class _ListView2 extends StatelessWidget {
               await actions.userUpdateMe(variableServices.authToken, appState.userFcmToken, AppLocalizations.of(context)!.localeName, variableServices.authUserData?['operatingSystem'], appState.userBoardingView, variableServices.authUserData?['customVocals'], variableServices.authUserData?['customCategories']);
             },
             child:
-            ButtonLanguage(showIcon: false, textDown: AppLocalizations.of(context)!.japonese, textUp: AppLocalizations.of(context)!.text4),
+            ButtonLanguage(textUp: AppLocalizations.of(context)!.text4, textDown: AppLocalizations.of(context)!.japonese, showIcon: false),
           ),
         ].divide(const SizedBox(height: 10.0)),
       ),

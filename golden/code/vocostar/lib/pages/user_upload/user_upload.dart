@@ -13,13 +13,13 @@ import 'package:provider/provider.dart';
 import '/core/navigation.dart';
 
 class UserUpload extends StatefulWidget {
-  const UserUpload({super.key, this.mediaPath, this.vocalType, this.mediaType, this.vocalID, this.language, this.mediaCredit});
+  const UserUpload({super.key, this.mediaPath, this.mediaType, this.mediaCredit, this.language, this.vocalType, this.vocalID});
   final String? mediaPath;
-  final String? vocalType;
   final String? mediaType;
-  final String? vocalID;
-  final String? language;
   final int? mediaCredit;
+  final String? language;
+  final String? vocalType;
+  final String? vocalID;
 
 
   static String routeName = 'UserUpload';
@@ -44,16 +44,16 @@ class _UserUploadState extends State<UserUpload> {
     variableServices.addListener(_variableChanged);
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
-      if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('text').toString()); return computed; })()) == true) {
+      if (((widget.mediaType ?? '')) == 'text') {
         await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), (widget.mediaType ?? ''), (widget.vocalType ?? ''), (() { final dynamic vLanguage = (widget.language ?? ''); final dynamic vMediaCredit = (widget.mediaCredit ?? 0); final dynamic vMediaPath = (widget.mediaPath ?? ''); final dynamic computed = <String, dynamic>{'text_src': vMediaPath, 'language': vLanguage, 'credits': vMediaCredit}; return computed; })(), (widget.mediaCredit ?? 0));
         appState.uploadProgress = 1.0;
       } else {
         final uploadedUrl = await actions.userMediaUpload((widget.mediaPath ?? ''), variableServices.authUserId, variableServices.authToken);
-        if (((() { final dynamic computed = !['', 'null', '[]', '{}'].contains((uploadedUrl)?.toString() ?? ''); return computed; })()) == true) {
-          if (((() { final dynamic vMediaType = (widget.mediaType ?? ''); final dynamic computed = ((vMediaType).toString() == ('video').toString()); return computed; })()) == true) {
+        if ((uploadedUrl != null && uploadedUrl.toString().isNotEmpty)) {
+          if (((widget.mediaType ?? '')) == 'video') {
             await actions.userMediaConverter(variableServices.authToken, (widget.vocalID ?? ''), (widget.mediaType ?? ''), (widget.vocalType ?? ''), (() { final dynamic vMediaCredit = (widget.mediaCredit ?? 0); final dynamic computed = <String, dynamic>{'video_src': uploadedUrl, 'credits': vMediaCredit}; return computed; })(), (widget.mediaCredit ?? 0));
           } else {
-            if (((() { final dynamic vVocalType = (widget.vocalType ?? ''); final dynamic computed = ((vVocalType).toString() == ('clone').toString()); return computed; })()) == true) {
+            if (((widget.vocalType ?? '')) == 'clone') {
               // ignore: unused_local_variable
               final apiResultj18 = await PostUserVocalsCall.call(bearerAuth: variableServices.authToken, language: (widget.language ?? ''), refs: (() { final dynamic computed = uploadedUrl; return computed; })());
             } else {
@@ -65,7 +65,7 @@ class _UserUploadState extends State<UserUpload> {
       }
       await actions.userCreditsUpdate(appState.userCredits, (widget.mediaCredit ?? 0));
       await Future.delayed(const Duration(milliseconds: 2000));
-      if (((() { final dynamic vVocalType = (widget.vocalType ?? ''); final dynamic computed = ((vVocalType).toString() == ('clone').toString()); return computed; })()) == true) {
+      if (((widget.vocalType ?? '')) == 'clone') {
         appState.userHasVocals = true;
         if (!mounted) return;
         context.goNamed(UserClone.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
@@ -96,15 +96,13 @@ class _UserUploadState extends State<UserUpload> {
           elevation: 2.0,
           toolbarHeight: 0.0,
         )),
-        body: SafeArea(
-          top: true,
-          child:
+        body:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const HeaderWidget(clean: true, menuVIew: false),
+            const HeaderWidget(menuVIew: false, clean: true),
             Padding(padding: const EdgeInsetsDirectional.fromSTEB(20.0, 50.0, 20.0, 0.0), child:
               Text(AppLocalizations.of(context)!.aiProcessing,
                 textAlign: TextAlign.center,
@@ -117,30 +115,20 @@ class _UserUploadState extends State<UserUpload> {
             Text(AppLocalizations.of(context)!.theTimeDependsOn,
               style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: 14.0),
             ),
-            const Flexible(flex: 1, child:
-              _Container2(),
+            Flexible(flex: 1, child:
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.transparent,
+                ),
+                padding: const EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
+                alignment: const AlignmentDirectional(-1.0, -1.0),
+                child:
+                  LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: context.appColors.secondaryBackground, barRadius: const Radius.circular(15.0), padding: EdgeInsets.zero),
+              ),
             ),
           ],
         ),
-        ),
       ),
-    );
-  }
-}
-
-class _Container2 extends StatelessWidget {
-  const _Container2();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.transparent,
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
-      alignment: const AlignmentDirectional(-1.0, -1.0),
-      child:
-        LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: context.appColors.primary, backgroundColor: context.appColors.secondaryBackground, barRadius: const Radius.circular(15.0), padding: EdgeInsets.zero),
     );
   }
 }

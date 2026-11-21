@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import '/core/widgets/full_button.dart';
 
 class ButtonSettingsLarge extends StatefulWidget {
-  const ButtonSettingsLarge({super.key, required this.textButton, required this.showLeft, required this.textLeft, required this.icon, required this.textRight});
+  const ButtonSettingsLarge({super.key, required this.textLeft, this.textRight, required this.textButton, required this.icon, required this.showLeft});
 
-  final String? textButton;
-  final bool? showLeft;
   final String? textLeft;
-  final String? icon;
   final String? textRight;
+  final String? textButton;
+  final String? icon;
+  final bool? showLeft;
 
   @override
   State<ButtonSettingsLarge> createState() => _ButtonSettingsLargeState();
@@ -54,6 +54,7 @@ class _ButtonSettingsLargeState extends State<ButtonSettingsLarge> {
                     ),
                   ),
                 ),
+                if ((() { final dynamic vShowLeft = (widget.showLeft ?? false); return (((vShowLeft).toString() == ('true').toString())); })())
                 Text((widget.textRight ?? ''),
                   style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontWeight: FontWeight.w600),
                 ),

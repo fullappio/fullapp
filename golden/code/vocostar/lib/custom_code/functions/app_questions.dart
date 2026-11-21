@@ -1,9 +1,10 @@
-import '/backend/schema/structs/app_question_struct.dart';
 import 'dart:convert';
+import '/backend/schema/structs/app_question_struct.dart';
 
-
-List<dynamic> appQuestions(List<dynamic> inputList, String userLang) {
+List<AppQuestionStruct> appQuestions(List<AppQuestionStruct> inputList, String userLang) {
   /// MODIFY CODE ONLY BELOW THIS LINE
+
+
   // 1. Sécurité : liste vide → retour immédiat
   if (inputList.isEmpty) return [];
 
@@ -53,5 +54,6 @@ List<dynamic> appQuestions(List<dynamic> inputList, String userLang) {
 
   // 5. Retour à FlutterFlow
   return newList;
+
   /// MODIFY CODE ONLY ABOVE THIS LINE
 }

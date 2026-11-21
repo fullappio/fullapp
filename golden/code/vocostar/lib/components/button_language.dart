@@ -2,11 +2,11 @@ import '/core/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class ButtonLanguage extends StatelessWidget {
-  const ButtonLanguage({super.key, required this.showIcon, required this.textDown, required this.textUp});
+  const ButtonLanguage({super.key, required this.textUp, required this.textDown, required this.showIcon});
 
-  final bool? showIcon;
-  final String? textDown;
   final String? textUp;
+  final String? textDown;
+  final bool? showIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +44,7 @@ class ButtonLanguage extends StatelessWidget {
                   ),
                 ],
               ),
+              if ((() { final dynamic vShowIcon = (showIcon ?? false); return (((vShowIcon).toString() == ('true').toString())); })())
               Expanded(flex: 1, child:
                 Align(alignment: const AlignmentDirectional(0.9, 0.0), child:
                   Icon(Icons.check_sharp, color: context.appColors.primaryText, size: 18.0),

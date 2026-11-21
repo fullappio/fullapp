@@ -1,4 +1,4 @@
-package com.mycompany.vocostar
+package com.createurs.vocostar
 
 import io.flutter.embedding.android.FlutterActivity
 

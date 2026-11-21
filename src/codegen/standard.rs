@@ -327,6 +327,7 @@ const HELPER_PACKAGES: &[(&str, &[&str])] = &[
     ("package:url_launcher/", &["launchUrl", "canLaunchUrl", "LaunchMode"]),
     ("package:intl/", &["DateFormat", "NumberFormat", "Intl"]),
     ("package:cloud_firestore/", &["FirebaseFirestore", "DocumentReference", "DocumentSnapshot", "Query", "QuerySnapshot", "CollectionReference", "FieldPath", "FieldValue", "Timestamp", "GeoPoint", "SetOptions"]),
+    ("package:firebase_core/", &["Firebase", "FirebaseApp", "FirebaseOptions", "FirebaseException"]),
     ("package:flutter_animate/", &["Animate", "animate", "BlurEffect", "CustomEffect", "FadeEffect", "FlipEffect", "MoveEffect", "RotateEffect", "SaturateEffect", "ScaleEffect", "ShakeEffect", "ShimmerEffect", "TintEffect", "Effect"]),
 ];
 

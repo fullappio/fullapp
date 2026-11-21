@@ -4,7 +4,6 @@ import '/app_state.dart';
 import '/components/card_vocal_list.dart';
 import '/components/header_widget.dart';
 import '/pages/onboard00/onboard00.dart';
-import '/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +31,7 @@ class _UserVocalsState extends State<UserVocals> {
     super.initState();
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
-      if (((() { final dynamic vUserBoardingView = appState.userBoardingView; final dynamic computed = ((vUserBoardingView).toString() == ('false').toString()); return computed; })()) == true) {
+      if ((appState.userBoardingView) == false) {
         context.goNamed(Onboard00.routeName, transition: const TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 0)));
         AppEventService.instance.triggerAppEvent(GetAppOnBoarding(timestamp: DateTime.now(), waitForCompletion: true,), context: context,);
       } else {
@@ -48,7 +47,9 @@ class _UserVocalsState extends State<UserVocals> {
         FocusScope.of(context).unfocus();
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Scaffold(
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
         backgroundColor: context.appColors.primaryBackground,
         appBar: PreferredSize(preferredSize: const Size.fromHeight(0.0), child: AppBar(
           backgroundColor: context.appColors.alternate,
@@ -67,13 +68,14 @@ class _UserVocalsState extends State<UserVocals> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            const HeaderWidget(clean: false, menuVIew: true),
+            const HeaderWidget(menuVIew: true, clean: false),
             Expanded(flex: 1, child:
               _buildAppcategoryItemNameContainer(context),
             ),
           ],
         ),
         ),
+      ),
       ),
     );
   }
@@ -108,7 +110,7 @@ class _UserVocalsState extends State<UserVocals> {
                     return List<Widget>.generate(items357.length, (getAppVocaListIndex) {
                       final getAppVocaList = items357[getAppVocaListIndex];
                       return [
-                        CardVocalList(vocalAuVi: getAppVocaList['audio_video'], vocalAuAu: getAppVocaList['audio_audio'], vocalType: AppLocalizations.of(context)!.vocalType, vocalAuTx: getAppVocaList['audio_text'], vocalAuUn: getAppVocaList['audio_unlock'], vocalID: (getAppVocaList['id'])?.toString() ?? '', vocalImage: (getAppVocaList['image'])?.toString() ?? '', vocalName: (getAppVocaList['display_name'])?.toString() ?? ''),
+                        CardVocalList(vocalName: (getAppVocaList['display_name'])?.toString() ?? '', vocalImage: (getAppVocaList['image'])?.toString() ?? '', vocalAuVi: getAppVocaList['audio_video'], vocalID: (getAppVocaList['id'])?.toString() ?? '', vocalAuAu: getAppVocaList['audio_audio'], vocalAuTx: getAppVocaList['audio_text'], vocalAuUn: getAppVocaList['audio_unlock'], vocalType: vocalType),
                       ].first;
                     });
                   })(),
@@ -139,9 +141,9 @@ class _UserVocalsState extends State<UserVocals> {
             child:
               ListView(
                 padding: const EdgeInsets.fromLTRB(0, 0, 40.0, 0),
-                primary: false,
-                shrinkWrap: true,
+                shrinkWrap: false,
                 scrollDirection: Axis.horizontal,
+                primary: true,
                 children: (() {
                   final items353 = (((() { final dynamic vAppMenu = appMenu; final dynamic vPage = page; return ((List.of(((((vAppMenu) as List? ?? const []).where((e) => (((((e as dynamic)?['app_page']) as List? ?? const []).map((x) => x.toString()).contains((vPage).toString())).toString() == 'true')).toList()) as List? ?? const []))..sort((a, b) => ((x, y) => x is num && y is num ? x.compareTo(y) : '$x'.compareTo('$y'))(((e) => (e as dynamic)?['menu_index'])(a), ((e) => (e as dynamic)?['menu_index'])(b))))); })()) as List? ?? const []);
                   return List<Widget>.generate(items353.length, (appCategoryIndex) {

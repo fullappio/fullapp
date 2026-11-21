@@ -1,5 +1,6 @@
 import '/core/app_theme.dart';
 import '/core/util.dart';
+import '/core/widgets.dart';
 import '/app_state.dart';
 import '/components/header_on_boarding.dart';
 import '/pages/onboard01/onboard01.dart';
@@ -36,6 +37,7 @@ class _Onboard00State extends State<Onboard00> {
     super.initState();
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       final appState = context.read<AppState>();
+      logFirebaseEvent('onboarding_answer', parameters: {'answer': AppLocalizations.of(context)!.continueText2, 'question': 'Let\'s start', 'step00': 'Step00', 'type': 'single'});
       appState.userBoardingProgress = 5;
       await _pageControllers['613']?.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
     });

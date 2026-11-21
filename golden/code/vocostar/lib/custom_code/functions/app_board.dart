@@ -1,9 +1,10 @@
-import '/backend/schema/structs/app_board_struct.dart';
 import 'dart:convert';
+import '/backend/schema/structs/app_board_struct.dart';
 
-
-List<dynamic> appBoard(List<dynamic> inputList, String userLang) {
+List<AppBoardStruct> appBoard(List<AppBoardStruct> inputList, String userLang) {
   /// MODIFY CODE ONLY BELOW THIS LINE
+
+
   // 1. Sécurité : liste vide → retour immédiat
   if (inputList.isEmpty) return [];
 
@@ -60,5 +61,6 @@ List<dynamic> appBoard(List<dynamic> inputList, String userLang) {
 
   // 5. Retour à FlutterFlow (ordre préservé via index)
   return newList;
+
   /// MODIFY CODE ONLY ABOVE THIS LINE
 }
