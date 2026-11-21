@@ -186,7 +186,7 @@ pub fn main_file(project: &Project) -> CodeFile {
         let missing: String = imports.lines().filter(|l| !t.contains(*l)).map(|l| format!("{l}\n")).collect();
         t.insert_str(0, &missing);
     }
-    CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
+    CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, crate::auth_page::main_dart(project, t)) }
 }
 
 /// A page parameter's value in its route's builder: what the navigation gave, or a link's text converted to the

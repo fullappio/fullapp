@@ -331,6 +331,7 @@ pub struct Permission {
 pub fn required_permissions(p: &Project) -> Vec<&'static str> {
     let mut required = std::collections::BTreeSet::new();
     if crate::variable_sources::uses_global(p, "Current Device Location") { required.insert("Location"); }
+    if !crate::live_activities::activities(p).is_empty() { required.insert("Notifications"); }
     let mut visit = |actions: &[Action]| {
         crate::actions::walk(actions, &mut |action| {
             if let Action::Do(call) = action {
@@ -811,6 +812,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if !p.enums.is_empty() {
         add("collection", "1.19.1", "Enums".into());
     }
+    for (name, version, reason) in crate::auth_page::packages(p) { add(name, version, reason.into()); }
     if get(p, "state.secure_persisted", "false") == "true" {
         add("flutter_secure_storage", "any", "Secure persisted app state".into());
     }

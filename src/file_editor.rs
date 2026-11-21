@@ -777,7 +777,7 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
             source.insert_str(at,&entry_xml(entry));
         }
     }
-    substitute(apply_sections(path,source,settings),path,settings)
+    crate::auth_page::platform_file(project, path, substitute(apply_sections(path,source,settings),path,settings))
 }
 fn xml_errors(path: &str, source: &str) -> Vec<String> {
     let mut errors=vec![];
@@ -864,8 +864,9 @@ pub fn export_files(project: &Project) -> Vec<CodeFile> {
     let mut files: Vec<CodeFile>=FILES.iter().filter(|f|f.2!=MAIN).map(|(_,_,path)|CodeFile {path:(*path).into(),text:render(project,path,c.files.get(*path).unwrap_or(&FileSettings::default()))}).collect();
     // The manifest's label names this resource, as FlutterFlow's (res/values/strings.xml, escapeForAndroidStringResource):
     // the name written in the manifest's attribute broke the build with `${…}` (the merger's placeholders).
-    files.push(CodeFile { path: ANDROID_STRINGS.into(), text: format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{}</string>\n</resources>\n",
-        crate::platform_scaffold::android_string(&crate::app_details::android_label(project))) });
+    files.push(CodeFile { path: ANDROID_STRINGS.into(), text: format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{}</string>\n{}</resources>\n",
+        crate::platform_scaffold::android_string(&crate::app_details::android_label(project)), crate::auth_page::android_strings(project)) });
+    crate::mobile_deployment::export_files(project, &mut files);
     files
 }
 

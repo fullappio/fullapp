@@ -11,6 +11,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     let state: Vec<String> = page.state.iter().map(|v| camel(&v.name)).collect();
     file.text = super::widget_rules::apply(&n.page_class(&page.name), &page.root, &state, file.text);
     file.text = selected(project, file.text);
+    file.text = crate::web_deployment::page_title(project, page, file.text);
     file
 }
 

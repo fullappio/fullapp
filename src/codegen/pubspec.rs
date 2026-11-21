@@ -41,7 +41,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
     let mut overrides=String::new();for row in crate::settings::rows(project,"deps.overrides") {if row.len()>=2 && valid_package(&row[0]) {overrides.push_str(&format!("  {}: {}\n",row[0],yaml_version(&row[1])));}}
     // internet_file 1.2.0 needs http 0.13.x while the other pins need 1.x: override http.
     if deps.contains("\n  internet_file:") && !overrides.contains("  http:") { overrides.push_str("  http: ^1.2.2\n"); }
-    let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: 1.0.0+1\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
+    let mut text = format!("name: {}\ndescription: {}\npublish_to: 'none'\nversion: {}\n\nenvironment:\n  sdk: {}\n\ndependencies:\n{deps}",project.package_name,description(project),crate::mobile_deployment::pubspec_version(project),serde_json::to_string(&crate::settings::get(project,"dev.dart_sdk",">=3.0.0 <4.0.0")).unwrap());
     text.push_str(&format!("\ndev_dependencies:\n{dev}"));
     if !overrides.is_empty() {text.push_str(&format!("\ndependency_overrides:\n{overrides}"));}
     text.push_str("\nflutter:\n  uses-material-design: true\n");

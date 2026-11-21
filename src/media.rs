@@ -247,7 +247,7 @@ pub fn export_sources(project: &Project) -> BTreeSet<String> {
 
 pub fn sources(project: &Project) -> BTreeSet<String> {
     let mut sources: BTreeSet<String> = project.assets.iter().cloned().collect();
-    for key in ["assets.launcher_icon", "assets.adaptive_icon", "assets.adaptive_background_image", "assets.splash_image", "assets.splash_dark_image", "assets.loading_image", "assets.error_image", "assets.favicon"] {
+    for key in ["assets.launcher_icon", "assets.adaptive_icon", "assets.adaptive_background_image", "assets.splash_image", "assets.splash_dark_image", "assets.loading_image", "assets.error_image", "assets.favicon", "web.social_image"] {
         if let Some(source) = project.settings.get(key) { sources.insert(source.clone()); }
     }
     for root in project

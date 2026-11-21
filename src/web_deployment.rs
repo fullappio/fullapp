@@ -17,7 +17,7 @@ pub mod export;
 #[path = "web_deployment_picker.rs"]
 mod picker;
 
-pub use export::{export_files, index_html, page_title, pubspec_dependencies, proxied_image, url_strategy, EXPORTED};
+pub use export::{export_files, index_html, page_title, EXPORTED};
 
 // ------------------------------------------------------------------------------------------------ the original's words
 
@@ -81,8 +81,14 @@ const LINE: f32 = 16.0;
 
 // ------------------------------------------------------------------------------------------------ the settings
 
-/// A Web Deployment setting's key in the current environment (Production: the field itself).
-pub fn key(p: &crate::model::Project, field: &str) -> String { crate::project_settings::connection_key(p, field) }
+/// The settings Web Deployment shares with Platforms › Advanced Web Settings: one value for the project, whatever the
+/// environment (crate::platform_settings reads them).
+pub const PLATFORM_SHARED: &[&str] = &["web.url_strategy", "web.cors_proxy", "web.cors_proxy_url", "web.emoji", "web.bundle_canvaskit", "web.canvaskit_base_url", "web.wasm"];
+/// A Web Deployment setting's key in the current environment (Production: the field itself); the ones shared with
+/// Platforms are the project's.
+pub fn key(p: &crate::model::Project, field: &str) -> String {
+    if PLATFORM_SHARED.contains(&field) { field.to_string() } else { crate::project_settings::connection_key(p, field) }
+}
 pub fn get(p: &crate::model::Project, field: &str, default: &str) -> String { crate::settings::get(p, &key(p, field), default) }
 pub fn flag(p: &crate::model::Project, field: &str, default: bool) -> bool { get(p, field, if default { "true" } else { "false" }) == "true" }
 pub(crate) fn put(p: &mut crate::model::Project, field: &str, value: impl Into<String>) { let k = key(p, field); p.settings.insert(k, value.into()); }
@@ -137,16 +143,16 @@ pub fn orientation(p: &crate::model::Project) -> &'static str {
     let v = get(p, "web.orientation", "Portrait Primary");
     ORIENTATIONS.iter().copied().find(|o| *o == v).unwrap_or("Portrait Primary")
 }
-pub fn url_strategy_choice(p: &crate::model::Project) -> &'static str {
-    let v = get(p, "web.url_strategy", URL_STRATEGIES[0]);
-    URL_STRATEGIES.iter().copied().find(|o| *o == v).unwrap_or(URL_STRATEGIES[0])
-}
+/// URL Strategy as its list names it (`web.url_strategy` keeps Platforms' « path », « hash » or « none »).
+pub fn url_strategy_choice(p: &crate::model::Project) -> &'static str { crate::platform_settings::url_strategy_label(p) }
+/// The value `web.url_strategy` keeps for a choice of the list.
+pub fn url_strategy_value(label: &str) -> &'static str { match label { "Hash" => "hash", "Don't update URL" => "none", _ => "path" } }
 /// CORS Proxy for Images (an older project's « CanvasKit CORS Proxy » reads as None).
 pub fn cors(p: &crate::model::Project) -> &'static str {
     let v = get(p, "web.cors_proxy", "None");
     CORS.iter().copied().find(|o| *o == v).unwrap_or("None")
 }
-pub fn canvaskit_url(p: &crate::model::Project) -> String { get(p, "web.canvaskit_url", CANVASKIT_DEFAULT) }
+pub fn canvaskit_url(p: &crate::model::Project) -> String { get(p, "web.canvaskit_base_url", CANVASKIT_DEFAULT) }
 /// The DNS records the registrar needs for `domain`: (name, its full name, type, value). « Also www » points
 /// www at the hosting; else a TXT record proves the domain is the project's.
 pub fn dns_records(p: &crate::model::Project, domain: &str) -> Vec<(String, String, &'static str, String)> {
@@ -552,7 +558,7 @@ fn options(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     let r = labelled(ui, &[(ix, "URL Strategy", Some(TIP_URL_STRATEGY))]);
     let current = URL_STRATEGIES.iter().position(|o| *o == url_strategy_choice(p));
     if let Some(i) = kit::select(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(240.0, FIELD)), Id::new("web.url_strategy"), current, URL_STRATEGIES, "") {
-        put(p, "web.url_strategy", URL_STRATEGIES[i]);
+        put(p, "web.url_strategy", url_strategy_value(URL_STRATEGIES[i]));
     }
 }
 
@@ -597,8 +603,8 @@ fn build(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
         space(ui, 8.0);
         let r = labelled(ui, &[(ix, "CanvasKit Base URL", None)]);
         let saved = canvaskit_url(p);
-        let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new("web.canvaskit_url"), &saved, "", kit::any, Look::default());
-        if e.changed { put(p, "web.canvaskit_url", e.text); }
+        let e = field(ui, Rect::from_min_size(pos2(ix, r.top()), vec2(330.0, FIELD)), Id::new("web.canvaskit_base_url"), &saved, "", kit::any, Look::default());
+        if e.changed { put(p, "web.canvaskit_base_url", e.text); }
         space(ui, 14.0);
     } else {
         space(ui, 10.0);

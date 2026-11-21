@@ -118,6 +118,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let mut images = crate::media::export_files(project)?;
     // App Assets' launcher icons and launch screen colour, over the platform folders' defaults.
     images.extend(crate::app_assets::icon_files(project));
+    images.extend(crate::live_activities::export::binary_files(project));
     if crate::inspector_export::uses_sqlite(project) {
         images.push(("assets/database.db".into(),std::fs::read(crate::media::local_path(&crate::settings::get(project,"sqlite.database","")))?));
     }
@@ -130,6 +131,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let preserved = crate::file_editor::preserve_kept(dir, &kept);
     // The rest of each platform's folder, as `flutter create` writes it, where the folder doesn't have it yet.
     let scaffold = crate::platform_scaffold::write_missing(project, dir)?;
+    crate::mobile_deployment::patch_xcode(project, dir)?;
     crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
     crate::project_settings::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);

@@ -136,6 +136,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::firebase_export::files(project));
     v.extend(crate::dynamic_links_page::files(project));
     v.extend(crate::file_editor::export_files(project));
+    crate::live_activities::export::patch(project, &mut v);
     if crate::platform_settings::enabled(project).contains(&"web") {
         v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) });
         // The engine's configuration (Import Emoji Library, Bundle CanvasKit), as FlutterFlow's web/flutter_bootstrap.js.
@@ -144,6 +145,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     // The CORS proxy network images load through on the web (Platforms › Advanced Web Settings).
     let web_image_proxy = crate::platform_settings::web_image_proxy_file(project);
     if let Some(text) = &web_image_proxy { v.push(CodeFile { path: format!("lib/{}", names.support("web_image_proxy.dart")), text: text.clone() }); }
+    v.extend(crate::web_deployment::export_files(project));
     let util = format!("lib/{}", names.support(names.util_file));
     for file in &mut v {if file.path == util {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
     if web_image_proxy.is_some() { for file in &mut v { if file.path == util { file.text.insert_str(0, "export 'web_image_proxy.dart';\n"); } } }
@@ -152,6 +154,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.iter_mut().for_each(crate::widgets::support::package_imports);
     crate::firebase_export::finish(project, &mut v);
     v.push(pubspec(project));
+    crate::library_page::export(project, &mut v);
     // The official rules, as `flutter create` writes them (PLAN_CODE_PROPRE.md, phase 1); flutter_lints is in the
     // dev_dependencies. The original wrote `unused_import: ignore` instead (0x3d57ce0): the unused imports are now
     // reported, the list of what phase 4 cleans.

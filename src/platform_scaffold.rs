@@ -19,7 +19,7 @@ pub fn files(project: &crate::model::Project) -> Vec<(String, Vec<u8>)> {
     let bundle = crate::model::bundle_id(project);
     let org = bundle.rsplit_once('.').map(|(org, _)| org.to_string()).unwrap_or_else(|| ORG.to_string());
     crate::platform_scaffold_files::FILES.iter()
-        .filter(|(path, _)| path.split('/').next().is_some_and(|p| platforms.contains(&p)) && *path != WEB_INDEX)
+        .filter(|(path, _)| path.split('/').next().is_some_and(|p| platforms.contains(&p)) && *path != WEB_INDEX && !crate::web_deployment::EXPORTED.contains(path))
         .map(|(path, bytes)| {
             let path = path.replace("gitignore.template", ".gitignore");
             // iOS and macOS take iOS's own bundle id when App Details gives one.
@@ -79,7 +79,7 @@ pub fn web_index(project: &crate::model::Project) -> String {
     if !favicon.trim().is_empty() {
         page = page.replace("<link rel=\"icon\" type=\"image/png\" href=\"favicon.png\"/>", &format!("<link rel=\"icon\" href=\"{}\" sizes=\"any\"/>", html(&asset(favicon))));
     }
-    page.replacen("</head>", &format!("{head}</head>"), 1)
+    crate::web_deployment::index_html(project, page.replacen("</head>", &format!("{head}</head>"), 1))
 }
 
 /// Write into `dir` the scaffold's files it doesn't have (gradlew executable); the number written.
