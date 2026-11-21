@@ -349,7 +349,7 @@ fn page_dropdown(ui: &mut Ui, id: Id, r: Rect, value: &str, pages: &[String]) ->
 fn issues_popup(ui: &mut Ui, badge: Rect, issues: &[String]) -> bool {
     let mut keep = true;
     let h = 116.0 + 52.0 * issues.len().saturating_sub(1) as f32 + 4.0;
-    let pos = pos2(badge.center().x - 200.0 + 60.0, badge.bottom() + 4.0);
+    let pos = pos2(badge.left() - 314.0, badge.top() + 48.0);
     let area = egui::Area::new(Id::new("walk-issues-pop")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(398.0, h + 20.0), Sense::hover());
         ui.painter().rect(r, 8.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
@@ -577,7 +577,7 @@ fn list_or_empty(ui: &mut Ui, id: Id, r: Rect, value: &str, hint: &str, items: &
 /// Step Name, Description and Disabled, under the step's chip. Returns whether it stays open.
 fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
     let id = Id::new(("walk-step-popup", step.id));
-    let pos = pos2(chip.left() - 1.0, chip.bottom() + 4.0);
+    let pos = pos2(chip.left() + 3.0, chip.bottom() + 2.0);
     let mut keep = true;
     let area = egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(358.0, 266.0), Sense::click());
@@ -588,8 +588,7 @@ fn step_popup(ui: &mut Ui, step: &mut TourStep, chip: Rect) -> bool {
         frame(ui, nf, ui.memory(|m| m.has_focus(nid)), false);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(nf.shrink2(vec2(10.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let resp = child.add_sized(nf.shrink2(vec2(10.0, 1.0)).size(), egui::TextEdit::singleline(&mut step.title).id(nid).frame(false).font(regular(BODY)).text_color(BRIGHT).margin(egui::Margin::ZERO).vertical_align(egui::Align::Center));
-        let first = id.with("first");
-        if !ui.data(|d| d.get_temp::<bool>(first).unwrap_or(false)) { resp.request_focus(); ui.data_mut(|d| d.insert_temp(first, true)); }
+        let _ = resp;
         text(ui, pos2(r.left() + 12.0, r.top() + 88.0), Align2::LEFT_CENTER, "Description", regular(BODY), MUTED);
         let df = Rect::from_min_size(r.min + vec2(12.0, 102.0), vec2(334.0, 107.0));
         frame(ui, df, false, false);
@@ -789,5 +788,100 @@ mod tests {
         tour.steps[0].target = if target == p.pages[0].root.id { tid } else { target };
         tour.name = "Welcome".into();
         assert_eq!(issues(&p, &tour), vec!["Project walkthrough step 1 has no component selected.".to_string()]);
+    }
+}
+
+/// A project that uses every setting of App Assets, Nav Bar & App Bar and Walkthroughs, for the export checks and
+/// `flutter analyze` (FULLAPP_GENERAL_SAMPLE=<file.json> writes it).
+#[cfg(test)]
+pub fn general_sample(media: &std::path::Path) -> crate::model::Project {
+    use crate::model::*;
+    let mut p = project_from_template("Blank", "mytesta");
+    std::fs::create_dir_all(media).unwrap();
+    let image = media.join("test_asset.png");
+    image::RgbaImage::from_pixel(64, 64, image::Rgba([0x36, 0x6A, 0xD2, 0xFF])).save(&image).unwrap();
+    let source = image.to_string_lossy().into_owned();
+    p.assets.push(source.clone());
+    for (k, v) in [
+        ("assets.splash_image", source.as_str()), ("assets.splash_fit", "Contain"), ("assets.splash_width", "200.0"), ("assets.splash_height_unit", "%"),
+        ("assets.splash_height_pct", "40"), ("assets.splash_duration", "1500"), ("assets.splash_color", "Primary"), ("assets.preloading_color", "#FF14181B"),
+        ("assets.launcher_icon", source.as_str()), ("assets.adaptive_icon", source.as_str()), ("assets.adaptive_background_type", "Color"),
+        ("assets.adaptive_background", "#FFFFFFFF"), ("assets.error_image", source.as_str()),
+        ("navbar.style", "Google Nav Bar"), ("navbar.button_margin", "4,2,4,2"), ("navbar.button_padding", "8"), ("navbar.alignment", "Space Evenly"),
+        ("navbar.safe_area", "false"), ("navbar.visibility", r#"{"mobile":true,"tablet":true,"tablet_landscape":false,"desktop":false}"#),
+        ("appbar.type", "Back Button \u{2192} Left Title"), ("appbar.back_icon", "chevron_left_rounded"), ("appbar.icon_size", "26.0"),
+        ("appbar.font_family", "Secondary Family"), ("appbar.title_size", "20.0"), ("appbar.text_style", "Title Large"),
+    ] { p.settings.insert(k.into(), v.into()); }
+    // Two pages on the nav bar, the second with its own icon size and a different active icon.
+    p.show_nav_bar = true;
+    let mut second = page_from_template("Blank", "SecondPage");
+    crate::settings_visual::apply_app_bar_default(&p, &mut second);
+    second.nav_item = Some(crate::nav_bar_settings::new_item());
+    second.nav_style.icon_size = Some(26.0);
+    second.nav_style.different_active_icon = true;
+    second.nav_style.active_icon = "home".into();
+    p.pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home_outlined".into() });
+    let order = vec![p.pages[0].id, second.id];
+    p.pages.push(second);
+    p.settings.insert("navbar.order".into(), serde_json::to_string(&order).unwrap());
+    // A walkthrough on the home page's App Bar title, its content a component, started by a button.
+    let component = Component { id: new_id(), name: "TourContent".into(), root: { let mut n = Node::new(Kind::Text); *n.props.text_mut() = "Hello".into(); n } };
+    let content = component.id;
+    p.components.push(component);
+    let mut call = crate::actions::new_call(crate::actions::def("walkthrough").unwrap());
+    call.params.insert("action".into(), "Start".into());
+    let mut b = Node::new(Kind::Button);
+    *b.props.text_mut() = "Tour".into();
+    b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
+    let button = b.id;
+    p.pages[0].root.children.push(b);
+    let title = app_bar_title_id(&p.pages[0]);
+    let tour = Tour { name: "Welcome Tour".into(), page: p.pages[0].id, steps: vec![
+        TourStep { target: title, content, placement: "Bottom".into(), overlay: "#CC000000".into(), skip_alignment: "Top Right".into(), ..Default::default() },
+        TourStep { target: button, content, placement: "Top".into(), shape: "Rectangle".into(), disabled: true, ..Default::default() },
+    ], ..Default::default() };
+    p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour]).unwrap());
+    p
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+
+    #[test]
+    fn the_general_settings_reach_the_exported_code() {
+        let dir = std::env::temp_dir().join(format!("fullapp-general-sample-{}", std::process::id()));
+        let p = general_sample(&dir);
+        assert!(issues(&p, &tours(&p)[0]).is_empty(), "{:?}", issues(&p, &tours(&p)[0]));
+        let files = crate::codegen::all_files(&p);
+        let file = |path: &str| files.iter().find(|f| f.path == path).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{path}"));
+        let main = file("lib/main.dart");
+        assert!(main.contains("SplashScreen(child: HomePage())") || main.contains("SplashScreen(child: NavBarPage("), "{main}");
+        assert!(main.contains("Duration(milliseconds: 1500)") && main.contains("fit: BoxFit.contain"), "{main}");
+        assert!(main.contains("MainAxisAlignment.spaceEvenly") && main.contains("EdgeInsets.fromLTRB(4.0, 2.0, 4.0, 2.0)") && main.contains("EdgeInsets.all(8.0)"), "{main}");
+        assert!(main.contains("responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false)"), "{main}");
+        assert!(!main.contains("SafeArea(top: false, child: Container("), "{main}");
+        let home = files.iter().find(|f| f.path.ends_with("home_page.dart") || f.path.contains("home_page/")).map(|f| f.text.clone()).unwrap();
+        // The home page existed before: its bar keeps its own back button (none); the new page's follows the App Bar.
+        let second = files.iter().find(|f| f.path.contains("second_page")).map(|f| f.text.clone()).unwrap();
+        assert!(second.contains("Icons.chevron_left_rounded, size: 26.0") && second.contains("automaticallyImplyLeading: true"), "{second}");
+        assert!(home.contains("titleLarge.override(color: const Color(0xFFFFFFFF), fontSize: 20.0, fontFamily: 'Inter')"), "{home}");
+        assert!(home.contains(&format!("('{}'), child: Text(", app_bar_title_id(&p.pages[0]))), "{home}");
+        let tours_file = file("lib/walkthroughs/walkthroughs.dart");
+        assert!(tours_file.contains("TourContent()") && tours_file.contains("alignSkip: Alignment.topRight") && tours_file.contains("color: const Color(0xCC000000)"), "{tours_file}");
+        // The disabled step is left out.
+        assert_eq!(tours_file.matches("TargetFocus(").count(), 1, "{tours_file}");
+        let pubspec = file("pubspec.yaml");
+        assert!(pubspec.contains("flutter_launcher_icons:") && pubspec.contains("adaptive_icon_background: \"#FFFFFF\""), "{pubspec}");
+        if let Ok(out) = std::env::var("FULLAPP_GENERAL_SAMPLE") { std::fs::write(out, crate::model::project_to_json(&p)).unwrap(); }
+    }
+
+    #[test]
+    fn a_saved_walkthrough_reads_back() {
+        let mut p = crate::model::project_from_template("Blank", "mytesta");
+        let tour = Tour { name: "Abcd".into(), page: p.initial_page, steps: vec![TourStep { title: "Etape".into(), disabled: true, shape: "Rectangle".into(), ..Default::default() }], ..Default::default() };
+        p.settings.insert("walk.tours".into(), serde_json::to_string(&vec![tour.clone()]).unwrap());
+        let back = crate::model::project_from_json(&crate::model::project_to_json(&p)).unwrap();
+        assert_eq!(tours(&back), vec![tour]);
     }
 }

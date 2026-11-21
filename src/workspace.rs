@@ -112,8 +112,6 @@ pub fn page(app: &mut FlowApp, ui: &mut Ui) {
         LeftTab::AppState => single(app, ui, body, f32::INFINITY, crate::values::page),
         LeftTab::Media => single(app, ui, body, f32::INFINITY, |app, ui| crate::left::media(app, ui)),
         LeftTab::Theme => single(app, ui, body, 760.0, |app, ui| crate::left::theme(app, ui)),
-        LeftTab::Settings if app.schema.settings_sel == 3 && crate::general_settings::editing_walkthrough(ui.ctx()) =>
-            single(app, ui, body, f32::INFINITY, crate::settings::content),
         LeftTab::Settings => two_columns(app, ui, body, 318.0, crate::settings::nav, crate::settings::content),
         _ => {}
     }

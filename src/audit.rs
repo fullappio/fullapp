@@ -725,12 +725,12 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     let tour = crate::settings_visual::Tour { name: "Welcome Walkthrough".into(), description: "Discover the main features".into(), page: app.project.pages[0].id, steps: vec![crate::settings_visual::TourStep { target: app.project.pages[0].root.children.first().map(|n| n.id).unwrap_or(app.project.pages[0].root.id), content: component.id, placement: "Bottom".into(), ..Default::default() }], ..Default::default() };
                     app.project.components.push(component);
                     if name != "General-Tours-list" {
-                        crate::general_settings::open_walkthrough(&ctx, tour.clone(), true);
+                        crate::walkthroughs::open(&ctx, tour.clone(), true);
                         ctx.data_mut(|d| {
-                            let id = egui::Id::new("walkthrough-draft");
-                            let mut draft = d.get_temp::<crate::general_settings::WalkDraft>(id).unwrap();
-                            draft.previewing = name == "General-Tours-preview";
-                            if name == "General-Tours-pick" { draft.picking = Some((0, tour.steps[0].target)); }
+                            let id = egui::Id::new("walkthrough-editor");
+                            let mut draft = d.get_temp::<crate::walkthroughs::Draft>(id).unwrap();
+                            if name == "General-Tours-preview" { draft.playing = Some(0); }
+                            if name == "General-Tours-pick" { draft.picking = Some((0, Some(tour.steps[0].target))); }
                             if name == "General-Tours-name-error" { draft.tour.name = "Abc".into(); }
                             if name == "General-Tours-duplicate-error" { draft.tour.id = crate::model::new_id(); draft.existing = false; }
                             if name == "General-Tours-target-error" { draft.tour.steps[0].target = app.project.pages[0].root.id; }
@@ -1469,6 +1469,11 @@ pub(crate) mod ui_test {
             });
         }
         placed.iter().filter(|p| ids.contains(&p.id) && p.rect.is_positive()).max_by_key(|p| p.depth).map(|p| p.rect.center())
+    }
+
+    /// One character typed in the focused field.
+    pub fn type_char(ctx: &Context, app: &mut FlowApp, size: [f32; 2], c: char) {
+        frame(ctx, app, size, vec![egui::Event::Text(c.to_string())]);
     }
 
     pub fn click_at(ctx: &Context, app: &mut FlowApp, size: [f32; 2], pos: egui::Pos2) {

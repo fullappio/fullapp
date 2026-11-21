@@ -177,7 +177,7 @@ fn walkthroughs_file(p: &Project) -> String {
             // The step's content: its component (the original's), else its name and description.
             let content = match p.components.iter().find(|c| c.id == s.content) {
                 Some(c) => {
-                    let line = format!("import '{}';\n", names.component_path(&c.name));
+                    let line = format!("import '/{}';\n", names.component_path(&c.name));
                     if !imports.contains(&line) { imports.push_str(&line); }
                     format!("{}()", names.component_class(&c.name))
                 }

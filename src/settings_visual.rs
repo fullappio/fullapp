@@ -574,6 +574,8 @@ pub(crate) fn tour_errors(p: &Project, tour: &Tour) -> Vec<String> {
         return errors;
     };
     for (index, step) in tour.steps.iter().enumerate() {
+        // A disabled step isn't shown, so it isn't checked (the original's issues drop with Disabled on).
+        if step.disabled { continue; }
         let reason = if step.target == page.root.id {
             Some("focus widget cannot be the entire page.")
         } else if page.root.find(step.target).is_none() && !(page.app_bar.is_some() && step.target == crate::walkthroughs::app_bar_title_id(page)) {
@@ -955,75 +957,57 @@ mod tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         app.left = LeftTab::Settings;
-        app.schema.settings_sel = 3;
-        let size = [1600.0, 1400.0];
-        click(&ctx, &mut app, size, "Create New");
-        assert!(crate::general_settings::editing_walkthrough(&ctx));
-        assert!(tours(&app.project).is_empty());
-        click(&ctx, &mut app, size, "+ Add Step");
-        click(&ctx, &mut app, size, "Widget   Unset");
-        let target = app.project.pages[0]
-            .root
-            .children
-            .iter_mut()
-            .find(|n| n.kind == Kind::Text)
-            .unwrap();
-        let target_id = target.id;
-        *target.props.text_mut() = "Tour target".into();
-        click(&ctx, &mut app, size, "Tour target");
-        click(&ctx, &mut app, size, "Confirm");
-        let component = Component {
-            id: new_id(),
-            name: "TourContent".into(),
-            root: Node::new(Kind::Text),
-        };
+        app.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Walkthroughs").unwrap();
+        let size = [1600.0, 1000.0];
+        // A component for the step's content and a text to point at.
+        let component = Component { id: new_id(), name: "TourContent".into(), root: Node::new(Kind::Text) };
         let component_id = component.id;
         app.project.components.push(component);
-        let draft_id = egui::Id::new("walkthrough-draft");
-        ctx.data_mut(|data| {
-            let mut draft = data
-                .get_temp::<crate::general_settings::WalkDraft>(draft_id)
-                .unwrap();
-            assert_eq!(draft.tour.steps.len(), 1);
-            draft.tour.name = "Welcome Tour".into();
-            draft.tour.description = "Discover the app".into();
-            draft.tour.steps[0].content = component_id;
-            assert_eq!(draft.tour.steps[0].target, target_id);
-            data.insert_temp(draft_id, draft);
+        let mut target = Node::new(Kind::Text);
+        *target.props.text_mut() = "Tour target".into();
+        let target_id = target.id;
+        app.project.pages[0].root.children.push(target);
+        click(&ctx, &mut app, size, "Create New");
+        assert!(crate::walkthroughs::editing(&ctx));
+        click(&ctx, &mut app, size, "Add step");
+        // The step's target, picked in the preview and confirmed.
+        click(&ctx, &mut app, size, "Unset");
+        // The widget highlighted in the preview (its place in the preview isn't an egui text), then Confirm.
+        ctx.data_mut(|d| {
+            let id = egui::Id::new("walkthrough-editor");
+            let mut draft = d.get_temp::<crate::walkthroughs::Draft>(id).unwrap();
+            assert_eq!(draft.picking, Some((0, None)));
+            draft.picking = Some((0, Some(target_id)));
+            d.insert_temp(id, draft);
         });
-        ctx.data_mut(|data| {
-            let mut draft = data.get_temp::<crate::general_settings::WalkDraft>(draft_id).unwrap();
-            draft.tour.name = "Abc".into();
-            data.insert_temp(draft_id, draft);
-        });
-        click(&ctx, &mut app, size, "Add Walkthrough");
-        assert!(crate::general_settings::editing_walkthrough(&ctx));
+        click(&ctx, &mut app, size, "Confirm");
+        // Its content and alignment.
+        click(&ctx, &mut app, size, "Select a component");
+        click(&ctx, &mut app, size, "TourContent");
+        click(&ctx, &mut app, size, "Select content alignment");
+        click(&ctx, &mut app, size, "bottom");
+        // No name yet: Add walkthrough refuses (the issues badge says why).
+        click(&ctx, &mut app, size, "Add walkthrough");
+        assert!(crate::walkthroughs::editing(&ctx));
         assert!(tours(&app.project).is_empty());
-        ctx.data_mut(|data| {
-            let mut draft = data.get_temp::<crate::general_settings::WalkDraft>(draft_id).unwrap();
-            draft.tour.name = "Welcome Tour".into();
-            data.insert_temp(draft_id, draft);
-        });
-        click(&ctx, &mut app, size, "Start Preview");
-        click(&ctx, &mut app, size, "Finish");
-        assert_eq!(app.schema.walkthrough_preview, 1);
-        click(&ctx, &mut app, size, "Restart Preview");
-        assert_eq!(app.schema.walkthrough_preview, 0);
-        click(&ctx, &mut app, size, "Skip");
-        assert_eq!(app.schema.walkthrough_preview, 1);
-        click(&ctx, &mut app, size, "Add Walkthrough");
-        assert!(!crate::general_settings::editing_walkthrough(&ctx));
+        click(&ctx, &mut app, size, "Add walkthrough name...");
+        for c in "Welcome Tour".chars() { crate::audit::ui_test::type_char(&ctx, &mut app, size, c); }
+        click(&ctx, &mut app, size, "Start preview");
+        click(&ctx, &mut app, size, "Add walkthrough");
+        let draft = ctx.data(|d| d.get_temp::<crate::walkthroughs::Draft>(egui::Id::new("walkthrough-editor")));
+        assert!(draft.is_none(), "{:?}", draft.map(|d| (d.tour.name.clone(), crate::walkthroughs::issues(&app.project, &d.tour), d.tour.steps.clone())));
         let saved = tours(&app.project);
         assert_eq!(saved.len(), 1);
-        assert_eq!(saved[0].description, "Discover the app");
-        assert_eq!(saved[0].steps[0].content, component_id);
-        click(&ctx, &mut app, size, "Edit");
-        click(&ctx, &mut app, size, "Save Changes");
-        let loaded: Project =
-            serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
+        assert_eq!(saved[0].name, "Welcome Tour");
+        assert_eq!((saved[0].steps[0].target, saved[0].steps[0].content, saved[0].steps[0].placement.as_str()), (target_id, component_id, "Bottom"));
+        let loaded: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert_eq!(tours(&loaded), saved);
-        click(&ctx, &mut app, size, "Delete");
-        assert!(tours(&app.project).is_empty());
+        // The list: a row opens it again; the bin deletes it.
+        click(&ctx, &mut app, size, "Welcome Tour");
+        assert!(crate::walkthroughs::editing(&ctx));
+        click(&ctx, &mut app, size, "Save walkthrough");
+        assert!(!crate::walkthroughs::editing(&ctx));
+        assert_eq!(tours(&app.project), saved);
     }
 
     #[test]

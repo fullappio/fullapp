@@ -640,11 +640,11 @@ fn item_editor(app: &mut FlowApp, ui: &mut Ui, id: u64, area: Rect) -> f32 {
     let title_r = Rect::from_min_max(pos2(left, ty - 10.0), pos2(left + w, ty + 10.0));
     let tr = ui.interact(title_r, Id::new(("nav-icon-title", id)), Sense::click());
     if tr.hovered() || !icon_open {
+        // The ⓘ beside the title and, the pointer on the title, its tooltip under it.
         let i = Rect::from_center_size(pos2(t.right() + 10.0, ty), vec2(14.0, 14.0));
         glyph(ui, i.center(), INFO, 12.0, MUTED);
-        let ir = ui.interact(i, Id::new(("nav-icon-info", id)), Sense::hover());
-        tip(ui, &ir, TIP_NAV_ICON);
-        if !ir.hovered() { tip(ui, &tr, ""); }
+        let lr = ui.interact(t.union(i), Id::new(("nav-icon-info", id)), Sense::hover());
+        if tr.hovered() { tip_at(ui, &lr, TIP_NAV_ICON, true); }
     }
     glyph(ui, pos2(left + w - 6.0, ty), if icon_open { CHEVRON_DOWN } else { CHEVRON_RIGHT }, 13.0, MUTED);
     if tr.clicked() { ui.data_mut(|d| d.insert_temp(fold_id, !icon_open)); }
@@ -982,7 +982,12 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
             fonts.extend(custom_fonts(&app.project));
         }
         let q = query.to_lowercase();
-        let shown: Vec<String> = fonts.into_iter().filter(|f| f.to_lowercase().contains(&q)).collect();
+        let mut shown: Vec<String> = fonts.iter().filter(|f| f.to_lowercase().contains(&q)).cloned().collect();
+        // The original's search is approximate: with no name containing the query, the fonts starting with its first
+        // letter (« zzzq » lists the Z fonts).
+        if shown.is_empty() && tab == 0 {
+            if let Some(first) = q.chars().next() { let mut z: Vec<String> = fonts.into_iter().filter(|f| f.to_lowercase().starts_with(first)).collect(); z.sort(); shown = z; }
+        }
         let theme_rows: Vec<(String, &str, &str)> = [(primary, "Primary family", "Primary Family"), (secondary, "Secondary family", "Secondary Family")]
             .into_iter().filter(|(f, _, _)| f.to_lowercase().contains(&q)).collect();
         let screen = ui.ctx().content_rect();
@@ -1034,12 +1039,14 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
                 ui.painter().rect(b, 6.0, if br.hovered() { HOVER } else { POPUP }, Stroke::new(1.0, FIELD_BORDER), StrokeKind::Inside);
                 let t = text(ui, pos2(b.center().x + 8.0, b.center().y), Align2::CENTER_CENTER, "Add custom font", regular(BODY), BRIGHT);
                 glyph(ui, pos2(t.left() - 12.0, b.center().y), PLUS, 13.0, BRIGHT);
-                if br.clicked() { ui.data_mut(|d| d.insert_temp(dialog_id, true)); close = true; }
+                if br.clicked() { ui.data_mut(|d| d.insert_temp(dialog_id, true)); }
             }
         });
         ui.data_mut(|d| { d.insert_temp(tab_id, tab); d.insert_temp(id.with("q"), query); });
         let pointer = ui.input(|i| i.pointer.interact_pos());
-        if picked.is_some() || close || ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !r.contains(p) && !area.response.rect.contains(p))) { open = false; }
+        // Behind the Add Custom Font dialog the pop-up stays (the original's).
+        let dialog = ui.data(|data| data.get_temp::<bool>(dialog_id).unwrap_or(false));
+        if picked.is_some() || close || (!dialog && (ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !r.contains(p) && !area.response.rect.contains(p))))) { open = false; }
         if let Some(f) = picked { app.project.settings.insert("appbar.font_family".into(), f); }
     }
     ui.data_mut(|d| d.insert_temp(open_id, open));
