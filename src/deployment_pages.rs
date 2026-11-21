@@ -100,6 +100,7 @@ pub(crate) fn current_environment(p: &mut Project, ui: &mut Ui) {
 }
 
 pub fn page(app: &mut FlowApp, ui: &mut Ui, name: &str) -> bool {
+    if crate::app_settings_pages::page(app, ui, name) { return true; }
     let (title, description, path) = match name {
         "Dev Environments" => ("Dev Environments", "Configure development environments for your project.", "testing/dev-environments/"),
         "Authentication" => (name, "Set up authentication in your app to allow users to create an account and sign in.", "integrations/authentication/firebase/initial-setup/"),

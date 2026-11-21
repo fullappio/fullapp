@@ -86,6 +86,11 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
     for (_, path, line, message) in crate::codegen::custom_rewrite::project_leftovers(p) {
         v.push(Diagnostic { severity: Severity::Warning, message: format!("{path}:{line}: {message}"), at: None, blocks_export: false, file: Some((path, line)) });
     }
+    // APP SETTINGS (Authentication, Push Notifications, Live Activities, deployment, library): the original's issues.
+    for (severity, message) in crate::app_settings_pages::issues(p) {
+        let severity = if severity >= 2 { Severity::Error } else { Severity::Warning };
+        v.push(Diagnostic { severity, message, at: None, blocks_export: false, file: None });
+    }
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
         if let Some(d) = v.iter_mut().find(|d| d.blocks_export && (d.at.is_none() || d.at == at) && d.message == message) {

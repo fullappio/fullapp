@@ -345,8 +345,11 @@ pub fn render(state: &State, dir: &Path) -> Result<PathBuf, String> {
         }
     }
     for (key, value) in &state.settings {
-        // "@asset:test-asset.png": the media file the state's project holds under that name.
-        let value = match value.strip_prefix("@asset:") { Some(name) => media.get(name).cloned().unwrap_or_default(), None => value.clone() };
+        // "@asset:test-asset.png": the media file the state's project holds under that name; "@page:SecondPage": the id
+        // of the state's page of that name (a page chosen in a list).
+        let value = if let Some(name) = value.strip_prefix("@asset:") { media.get(name).cloned().unwrap_or_default() }
+            else if let Some(name) = value.strip_prefix("@page:") { project.pages.iter().find(|p| p.name == name).map(|p| p.id.to_string()).unwrap_or_default() }
+            else { value.clone() };
         project.settings.insert(key.clone(), value);
     }
     app.open_project(project, None);

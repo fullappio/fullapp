@@ -158,6 +158,14 @@ mod sources;
 mod custom;
 mod file_editor;
 mod dart_preview;
+mod app_settings_kit;
+mod app_settings_pages;
+mod auth_page;
+mod push_page;
+mod live_activities;
+mod mobile_deployment;
+mod web_deployment;
+mod library_page;
 
 use egui::{Color32, FontData, FontDefinitions, FontFamily};
 use std::path::PathBuf;
