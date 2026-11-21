@@ -1032,6 +1032,8 @@ impl Reader<'_> {
     /// and opacity.
     fn common(&mut self, p: &mut WidgetProps, v: &Value) {
         if let Some(pad) = v.get("padding").and_then(padding_of) { p.padding = pad; }
+        // A visibility setting of any kind: the Widget Tree's eye (FlutterFlow 7.2.44, VocoStar captures 05 and 07).
+        if at(v, "visibility.visibleValue").is_some() { p.spec.insert("conditional_visibility".into(), "1".into()); }
         // Conditional visibility: the builder hides a widget bound to a condition whose most recent
         // value is false (VocoStar CardCloneList's Lottie, hidden in the person's FlutterFlow; the
         // ones at true show). A fixed value doesn't hide it (UserRecordVideo's Stop row shows
@@ -1680,6 +1682,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 if let Some(back) = flag(&bar, "appBar.defaultBackButtonValue.inputValue") { app_bar.back_button = back; }
                 if let Some(e) = num(&bar, "appBar.elevationValue.inputValue") { app_bar.elevation = e; }
                 if let Some(c) = colour(&bar, "appBar.backButtonColorValue") { app_bar.button_color = c; }
+                app_bar.template = text_of(&bar, "appBar.templateType").unwrap_or_default();
                 // The title: the first text of the bar's own widgets, with its style and colour
                 // (AppointmentDetailPage in the original: Title Large in Primary Text).
                 if let Some(title) = scaffold.get("appBar").and_then(|a| reader.node(a, &dir, None)).and_then(|n| first_text_node(&n).cloned()) {

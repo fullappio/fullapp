@@ -2723,7 +2723,7 @@ impl FlowApp {
             // edge at 373 instead of 421).
             let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
                 .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
-            egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { 380.0 }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+            egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { crate::left::panel_width(ctx.content_rect().width()) }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);
