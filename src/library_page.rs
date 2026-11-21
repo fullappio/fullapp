@@ -5,8 +5,9 @@
 //! dialog (src/library_page_dialog.rs).
 //!
 //! The settings are the project's (`project.settings`): `lib.version`, `lib.description`, `lib.values` (rows: name,
-//! type, default, nullable, data type or enum, the Action's parameters as JSON) and `lib.history` (the versions
-//! published: version, description, time). In the exported code the values are the class `LibraryValues`
+//! type, default, nullable, data type or enum, the Action's parameters as JSON). The versions published are
+//! crate::dependencies_model's (`lib.published` and each version's content), which the projects depending on the
+//! library read (Project Dependencies). In the exported code the values are the class `LibraryValues`
 //! (lib/library_values.dart) and the version is the pubspec's.
 use crate::app::FlowApp;
 use crate::setup_kit::app::{self as kit, body, bold, lucide, icon, MUTED, TEXT, PANEL, FIELD_BORDER, ERROR, MENU_HIGHLIGHT, BODY, NOTE, ACCENT};
@@ -18,7 +19,6 @@ mod dialog;
 pub const VERSION: &str = "lib.version";
 pub const DESCRIPTION: &str = "lib.description";
 pub const VALUES: &str = "lib.values";
-pub const HISTORY: &str = "lib.history";
 
 pub const DOCS: &str = "https://docs.flutterflow.io/resources/projects/libraries/";
 pub const SUBTITLE: &str = "Publish this project as a library for your other FullApp projects.";
@@ -34,9 +34,6 @@ pub const TYPES: [&str; 13] = ["Integer", "Double", "String", "Color", "ImagePat
 /// An Action parameter's types (its « Type » list).
 pub const PARAM_TYPES: [&str; 22] = ["Icon", "Integer", "Double", "String", "ImagePath", "VideoPath", "AudioPath", "Boolean", "Color", "DocumentReference",
     "Document", "DateTime", "JSON", "TimestampRange", "LatLng", "GooglePlace", "Enum", "Data Type", "Uploaded File (Bytes)", "Custom Class", "Custom Enum", "Built-in Enum"];
-
-/// How long the page shows its version being worked out, as the original's (it asks its server for the latest one).
-const LOADING: f64 = 0.6;
 
 // Colours sampled on the captures.
 const ACCENT_PRESSED: Color32 = Color32::from_rgb(0x3B, 0x2C, 0xA9);
@@ -114,19 +111,27 @@ pub fn version_valid(s: &str) -> bool {
     let parts: Vec<&str> = s.split('.').collect();
     parts.len() == 3 && parts.iter().all(|n| !n.is_empty() && n.len() <= 9 && n.chars().all(|c| c.is_ascii_digit()))
 }
+/// A version's three numbers (a pre-release or build suffix left out).
 fn numbers(s: &str) -> [u64; 3] {
+    let core = s.split(['-', '+']).next().unwrap_or("");
     let mut out = [0; 3];
-    for (i, n) in s.split('.').take(3).enumerate() { out[i] = n.parse().unwrap_or(0); }
+    for (i, n) in core.split('.').take(3).enumerate() { out[i] = n.parse().unwrap_or(0); }
     out
 }
-/// The versions published from this project: (version, description, time in ms), oldest first.
+/// The versions published from this project (crate::dependencies_model, `lib.published`): (version, description,
+/// time in s), newest first.
 pub fn history(p: &crate::model::Project) -> Vec<(String, String, u64)> {
-    crate::settings::rows(p, HISTORY).into_iter().filter(|r| r.first().is_some_and(|v| version_valid(v)))
-        .map(|r| (r[0].clone(), r.get(1).cloned().unwrap_or_default(), r.get(2).and_then(|t| t.parse().ok()).unwrap_or(0))).collect()
+    let rows = crate::settings::rows(p, crate::dependencies_model::LIB_PUBLISHED);
+    crate::dependencies_model::published_versions(p).into_iter().map(|v| {
+        let row = rows.iter().rev().find(|r| r.first() == Some(&v));
+        let time = row.and_then(|r| r.get(1)).and_then(|t| t.parse().ok()).unwrap_or(0);
+        let description = row.and_then(|r| r.get(2)).cloned().unwrap_or_default();
+        (v, description, time)
+    }).collect()
 }
 /// The latest version published, if any.
 pub fn latest(p: &crate::model::Project) -> Option<String> {
-    history(p).into_iter().map(|(v, _, _)| v).max_by_key(|v| numbers(v))
+    crate::dependencies_model::published_versions(p).into_iter().max_by_key(|v| numbers(v))
 }
 /// The version proposed: the patch after the latest published, 0.0.1 for the first.
 pub fn proposal(p: &crate::model::Project) -> String {
@@ -152,8 +157,9 @@ pub fn name_error(name: &str, others: &[&str]) -> Option<String> {
 /// What the name fields keep of what is typed: letters, digits and `_` (« -1 é » → « 1 »).
 pub fn name_char(c: char) -> bool { c.is_ascii_alphanumeric() || c == '_' }
 
-/// Publishes the version shown locally: a commit of the project (its saved versions), the version added to the
-/// history, the field back to the next proposal. Sending it to the library service is FlutterFlow's (outside FullApp).
+/// Publishes the version shown locally: a commit of the project (its saved versions), then the version published by
+/// crate::dependencies_model (its content kept, so that a project depending on the library can choose it), the field
+/// back to the next proposal. Sending it to FlutterFlow's library service is outside FullApp.
 pub fn publish(app: &mut FlowApp) -> Result<String, String> {
     let v = version(&app.project);
     if let Some(last) = latest(&app.project) {
@@ -164,10 +170,7 @@ pub fn publish(app: &mut FlowApp) -> Result<String, String> {
         let label = if description.is_empty() { format!("Library version {v}") } else { format!("Library version {v}: {description}") };
         crate::versions::capture(&path, &app.project, &label, false).map_err(|e| format!("Couldn't commit: {e}"))?;
     }
-    let mut rows = crate::settings::rows(&app.project, HISTORY);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-    rows.push(vec![v.clone(), description, now.to_string()]);
-    crate::settings::set_rows(&mut app.project, HISTORY, &rows);
+    crate::dependencies_model::publish(&mut app.project, &v, &description)?;
     app.project.settings.remove(VERSION);
     app.project.settings.remove(DESCRIPTION);
     Ok(v)
@@ -307,45 +310,20 @@ const LABEL_ROW: f32 = 16.0;
 const LABEL_GAP: f32 = 5.5;
 const FIELD: f32 = 32.0;
 
-/// Whether the version is being worked out (the page just opened, or Refresh was clicked), and which.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Loading { Opening, Refresh }
-
-fn loading(ui: &Ui) -> Option<Loading> {
-    let now = ui.input(|i| i.time);
-    let pass = ui.ctx().cumulative_pass_nr();
-    let last_id = Id::new("library-page-pass");
-    let last = ui.ctx().data(|d| d.get_temp::<u64>(last_id));
-    let state_id = Id::new("library-page-loading");
-    if last.is_none_or(|l| l + 1 < pass) {
-        ui.ctx().data_mut(|d| d.insert_temp(state_id, (Loading::Opening, now + LOADING)));
-    }
-    ui.ctx().data_mut(|d| d.insert_temp(last_id, pass));
-    let (kind, until) = ui.ctx().data(|d| d.get_temp::<(Loading, f64)>(state_id))?;
-    if now >= until { return None; }
-    ui.ctx().request_repaint();
-    Some(kind)
-}
-
+/// The page. The version is worked out on the spot (the original waits for its library service's latest version and
+/// shows a spinner meanwhile; FullApp has nothing to wait for).
 pub fn page(app: &mut FlowApp, ui: &mut Ui) -> bool {
-    let loading = loading(ui);
-    // Refresh's end: the proposal back in the field.
-    let end_id = Id::new("library-page-refresh-end");
-    if loading.is_none() && ui.ctx().data(|d| d.get_temp::<bool>(end_id)).is_some() {
-        ui.ctx().data_mut(|d| d.remove::<bool>(end_id));
-        app.project.settings.remove(VERSION);
-    }
-    kit::page(ui, "library-page-scroll", |ui, card, x| content(app, ui, card, x, loading));
+    kit::page(ui, "library-page-scroll", |ui, card, x| content(app, ui, card, x));
     dialog::show(app, ui);
     true
 }
 
-fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32, loading: Option<Loading>) {
+fn content(app: &mut FlowApp, ui: &mut Ui, card: Rect, x: f32) {
     kit::header(ui, x, "Publish as Library", &[(icon::BOOK_OPEN, "Docs", DOCS)], SUBTITLE);
     let width = card.right() - kit::INSET - x;
     kit::space(ui, 17.5);
     fold_card(ui, x, width, Id::new("library-new-version"), "New Version", "Publish the latest commit as a new version of this library.", true, 23.5,
-        |ui, ix| new_version(app, ui, ix, loading));
+        |ui, ix| new_version(app, ui, ix));
     kit::space(ui, 16.0);
     fold_card(ui, x, width, Id::new("library-values"), "Library Values", "Values that each project using this library sets for itself.", true, 23.5,
         |ui, ix| library_values(app, ui, ix, width - 48.0));
@@ -408,28 +386,16 @@ pub(crate) fn tip_at(ui: &Ui, id: Id, target: Rect, text: &str, wrap: f32, below
     painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
 }
 
-/// A filled accent button; disabled while the version loads. Its response.
-fn commit_button(ui: &mut Ui, rect: Rect, label: &str, id: Id, enabled: bool) -> egui::Response {
-    let resp = ui.interact(rect, id, if enabled { Sense::click() } else { Sense::hover() });
-    let fill = if !enabled { ACCENT.gamma_multiply(0.46) } else if resp.hovered() { ACCENT_PRESSED } else { ACCENT };
-    ui.painter().rect_filled(rect, 6, fill);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, body(BODY), if enabled { Color32::WHITE } else { Color32::WHITE.gamma_multiply(0.45) });
-    if enabled && resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+/// The filled accent button (#4135E6, #3B2CA9 hovered). Its response.
+fn commit_button(ui: &mut Ui, rect: Rect, label: &str, id: Id) -> egui::Response {
+    let resp = ui.interact(rect, id, Sense::click());
+    ui.painter().rect_filled(rect, 6, if resp.hovered() { ACCENT_PRESSED } else { ACCENT });
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, body(BODY), Color32::WHITE);
+    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     resp
 }
 
-/// The spinner of a loading value (three quarters of a circle turning).
-fn spinner(ui: &Ui, center: egui::Pos2, radius: f32, color: Color32) {
-    let t = ui.input(|i| i.time) as f32;
-    let start = t * std::f32::consts::TAU * 1.2;
-    let points: Vec<egui::Pos2> = (0..=24).map(|i| {
-        let a = start + i as f32 / 24.0 * std::f32::consts::TAU * 0.75;
-        center + vec2(a.cos(), a.sin()) * radius
-    }).collect();
-    ui.painter().add(egui::Shape::line(points, Stroke::new(1.5, color)));
-}
-
-fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32, loading: Option<Loading>) {
+fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32) {
     kit::space(ui, 21.5);
     let r = kit::row(ui, LABEL_ROW);
     let l = kit::label(ui, ix, r.center().y, "Version", true);
@@ -438,26 +404,25 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32, loading: Option<Loading>
     let r = kit::row(ui, FIELD);
     let field = Rect::from_min_size(pos2(ix, r.top()), vec2(480.0, FIELD));
     let id = Id::new("library-version-field");
-    let saved = if loading == Some(Loading::Opening) { String::new() } else { version(&app.project) };
+    let saved = version(&app.project);
     let shown = kit::draft(ui, id, &saved);
     let invalid = ui.memory(|m| m.has_focus(id)) && !version_valid(&shown);
     let e = kit::edit(ui, field, id, &saved, VERSION_HINT, kit::any, if invalid { kit::Border::Error } else { kit::Border::Normal });
     // Kept while valid; an invalid one is dropped when left (the field shows the version before it).
     if e.changed && version_valid(&e.text) { kit::set(&mut app.project, VERSION, e.text.clone()); }
     let refresh = pos2(ix + 504.0, field.center().y);
-    if loading.is_some() {
-        spinner(ui, refresh, 7.0, TEXT);
-    } else {
+    {
         let hit = Rect::from_center_size(refresh, vec2(28.0, 28.0));
         let resp = ui.interact(hit, Id::new("library-refresh"), Sense::click());
         if resp.hovered() { ui.painter().rect_filled(hit.shrink(-4.0), 8, MENU_HIGHLIGHT); }
         ui.painter().text(refresh, Align2::CENTER_CENTER, crate::app::LUCIDE_ROTATE_CW.to_string(), lucide(13.0), if resp.hovered() { TEXT } else { MUTED });
         tip_at(ui, Id::new("library-tip-refresh"), hit, TIP_REFRESH, 279.0, true, 14.0);
         if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+        // Refresh: the version proposed after the latest published, at once.
         if resp.clicked() {
-            let now = ui.input(|i| i.time);
-            ui.ctx().data_mut(|d| { d.insert_temp(Id::new("library-page-loading"), (Loading::Refresh, now + LOADING)); d.insert_temp(Id::new("library-page-refresh-end"), true); });
+            app.project.settings.remove(VERSION);
             ui.memory_mut(|m| m.surrender_focus(id));
+            ui.ctx().data_mut(|d| d.remove::<String>(id.with("draft")));
         }
     }
     kit::space(ui, 17.5);
@@ -473,11 +438,11 @@ fn new_version(app: &mut FlowApp, ui: &mut Ui, ix: f32, loading: Option<Loading>
     kit::space(ui, 24.0);
     let r = kit::row(ui, FIELD);
     let button = Rect::from_min_size(pos2(ix, r.top()), vec2(212.0, FIELD));
-    let resp = commit_button(ui, button, "Commit Changes and Publish", Id::new("library-commit"), loading.is_none());
+    let resp = commit_button(ui, button, "Commit Changes and Publish", Id::new("library-commit"));
     tip_at(ui, Id::new("library-tip-commit"), button, TIP_COMMIT, 346.0, true, 6.0);
     if resp.clicked() {
         match publish(app) {
-            Ok(v) => app.toast(format!("Version {v} committed and published to this project's history. Sharing it with other projects needs the library service.")),
+            Ok(v) => app.toast(format!("Version {v} committed and published: the projects depending on this library can choose it.")),
             Err(e) => app.toast(e),
         }
     }
@@ -650,7 +615,7 @@ fn name_cell(ui: &mut Ui, rect: Rect, id: Id, saved: &str) -> Option<String> {
 fn publish_history(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
     let list = history(&app.project);
     kit::space(ui, 14.0);
-    for (i, (v, description, time)) in list.iter().rev().enumerate() {
+    for (i, (v, description, time)) in list.iter().enumerate() {
         if i > 0 {
             let r = kit::row(ui, 1.0);
             ui.painter().hline(ix..=ix + w, r.center().y, Stroke::new(1.0, TABLE_RULE));
@@ -661,7 +626,7 @@ fn publish_history(app: &mut FlowApp, ui: &mut Ui, ix: f32, w: f32) {
             ui.painter().with_clip_rect(Rect::from_min_max(pos2(t.right() + 16.0, r.top()), pos2(ix + w - 180.0, r.bottom())))
                 .text(pos2(t.right() + 16.0, r.center().y), Align2::LEFT_CENTER, description, body(BODY), MUTED);
         }
-        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time), body(NOTE), MUTED);
+        kit::text(ui, pos2(ix + w, r.center().y), Align2::RIGHT_CENTER, &when(*time * 1000), body(NOTE), MUTED);
     }
 }
 fn when(ms: u64) -> String {
@@ -704,9 +669,12 @@ mod tests {
         assert!(is_library(&p));
         kit::set(&mut p, VERSION, "abc");
         assert_eq!(version(&p), "0.0.1", "an invalid version is never used");
-        crate::settings::set_rows(&mut p, HISTORY, &[vec!["1.2.3".into(), "first".into(), "0".into()], vec!["0.9.0".into(), String::new(), "1".into()]]);
+        // The versions published (crate::dependencies_model), whatever order they were published in.
+        crate::dependencies_model::publish(&mut p, "1.2.3", "first").unwrap();
+        crate::dependencies_model::publish(&mut p, "0.9.0", "").unwrap();
         assert_eq!(latest(&p).as_deref(), Some("1.2.3"));
         assert_eq!(proposal(&p), "1.2.4");
+        assert_eq!(history(&p)[0], ("1.2.3".to_string(), "first".to_string(), history(&p)[0].2));
     }
 
     #[test]
@@ -747,21 +715,32 @@ mod tests {
     }
 
     #[test]
-    fn publishing_keeps_the_version_in_the_history() {
+    fn publishing_reaches_the_projects_that_depend_on_the_library() {
+        use crate::dependencies_model as deps;
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, None, false);
         app.project = project();
         kit::set(&mut app.project, DESCRIPTION, "desc test");
         assert_eq!(publish(&mut app).unwrap(), "0.0.1");
+        assert_eq!(deps::published_versions(&app.project), vec!["0.0.1".to_string()]);
+        assert!(deps::project_id(&app.project).is_some(), "the first publication names the library");
         assert_eq!(history(&app.project).len(), 1);
         assert_eq!(history(&app.project)[0].1, "desc test");
         assert_eq!(crate::settings::get(&app.project, DESCRIPTION, ""), "");
         assert_eq!(version(&app.project), "0.0.2");
+        // A project depending on the library gets its latest version.
+        let mut user = project();
+        assert_eq!(deps::add_library(&mut user, &app.project), Ok(0));
+        assert_eq!(deps::library_deps(&user)[0].version, "0.0.1");
         kit::set(&mut app.project, VERSION, "0.0.1");
         assert!(publish(&mut app).is_err(), "a version not above the latest is refused");
         kit::set(&mut app.project, VERSION, "1.0.0");
         assert_eq!(publish(&mut app).unwrap(), "1.0.0");
         assert_eq!(proposal(&app.project), "1.0.1");
+        // The new version is there for it to choose.
+        assert!(deps::release(&app.project, "1.0.0").is_some());
+        assert_eq!(deps::set_library_version(&mut user, 0, &app.project, "1.0.0"), Ok(()));
+        assert_eq!(deps::library_deps(&user)[0].version, "1.0.0");
     }
 
     pub fn sample() -> crate::model::Project {
@@ -852,9 +831,11 @@ mod ui_tests {
     fn has(t: &str, s: &str) -> bool { t.lines().any(|l| l.ends_with(&format!("\t{s}"))) }
 
     #[test]
-    fn the_version_is_loaded_then_proposed_and_an_invalid_one_dropped() {
-        let t = texts(serde_json::json!({"capture": "loading", "section": "Publish as Library"}));
-        assert!(has(&t, super::VERSION_HINT), "{t}");
+    fn the_version_is_proposed_at_once_and_an_invalid_one_dropped() {
+        let t = texts(serde_json::json!({"capture": "opening", "section": "Publish as Library"}));
+        assert!(has(&t, "0.0.1") && !has(&t, super::VERSION_HINT), "nothing to wait for: {t}");
+        let t = texts(serde_json::json!({"capture": "refresh", "section": "Publish as Library", "settings": {"lib.version": "2.0.0"}, "steps": [{"click_at": [937, 259]}]}));
+        assert!(has(&t, "0.0.1") && !has(&t, "2.0.0"), "Refresh proposes at once: {t}");
         let t = texts(serde_json::json!({"capture": "abc", "section": "Publish as Library", "steps": [{"wait": 30}, {"click": "0.0.1", "dx": 100}, {"key": "End"}, {"key": "Backspace", "times": 5}, {"type": "abc"}, {"blur": true}]}));
         assert!(has(&t, "0.0.1") && !has(&t, "abc"), "{t}");
     }
