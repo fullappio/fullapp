@@ -3,10 +3,14 @@
 
     python3 scripts/suivi_parite.py        →  evidence/suivi-parite.html
 
-Sources relues à chaque lancement : docs/parite_suivi.json (sections, tâches, vérifications : tenu à la main),
-docs/parite_methode.md (méthode, recopiée dans la page), INVENTORY.md (modules de FlutterFlow présents dans FullApp),
-le dossier de preuves de chaque section (captures, inventaires, écarts, rendus), golden/settings_parity/ (états
-rejoués), evidence/original-screens20261114/panels/ (captures partielles du 14/11). Python 3 standard."""
+Tous les chiffres sont comptés dans le dépôt, aucun n'est estimé ni mélangé. Trois mesures, jamais additionnées :
+  - Construit : la fonction existe dans FullApp (INVENTORY.md ; widgets et actions comptés) ;
+  - Vérifié   : chaque état capturé dans FlutterFlow, rejoué dans FullApp (golden/settings_parity), rendu « après »
+                présent et aucun écart ouvert sur sa page ;
+  - Autres mesures : comparaisons d'un autre type ou plus anciennes, avec leur date et leur source.
+Sources : docs/parite_suivi.json (sections, tâches, vérifications : tenu à la main), docs/parite_methode.md,
+INVENTORY.md, le dossier de preuves de chaque section, evidence/original-screens20261114/ (passe du 14/11),
+golden/canvas et golden/pages (bancs du canevas), golden/analyze (export). Python 3 standard."""
 import html as H
 import json, re
 from collections import Counter, defaultdict
@@ -29,18 +33,76 @@ def load(path, default):
         return default
 
 
+def text(path):
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return ""
+
+
 def pngs(folder):
     return sorted(p.stem for p in Path(folder).glob("*.png")) if Path(folder).is_dir() else []
 
 
-# ------------------------------------------------------------------ INVENTORY.md
+def pc(a, b):
+    return round(100 * a / b) if b else 0
+
+
+def fr(n):
+    return f"{n:,}".replace(",", " ")
+
+
+# ------------------------------------------------------------------ INVENTORY.md : modules de FlutterFlow
 modules = {}
-for line in (REPO / "INVENTORY.md").read_text().splitlines():
+for line in text(REPO / "INVENTORY.md").splitlines():
     c = [x.strip() for x in line.strip().strip("|").split("|")]
     if len(c) >= 4 and c[1].isdigit():
-        modules[c[0]] = {"fonctions": int(c[1]), "statut": c[2], "ou": c[3]}
+        modules[c[0]] = {"statut": c[2], "ou": c[3]}
 mod_ok = sum(1 for m in modules.values() if m["statut"] == "intégré")
 mod_total = sum(1 for m in modules.values() if m["statut"] != "hors périmètre")
+
+# ------------------------------------------------------------------ autres mesures, comptées dans le dépôt
+P14 = EV / "original-screens20261114"
+pairs14 = Counter(x["original"].split("/")[0] for x in load(P14 / "panels" / "pairs.json", []))
+droite = [int(p) for _, p in re.findall(r"^\| (\S[^|]*?) \| (\d+) % \|", text(P14 / "right" / "RAPPORT_DROITE.md"), re.M)]
+bench = {"ok": 0, "total": 0, "rows": 0, "skipped": 0}
+for l in text(REPO / "golden" / "pages" / "baseline.tsv").splitlines():
+    c = l.split("\t")
+    if l.startswith("#") or len(c) < 5:
+        continue
+    if c[3].isdigit() and c[4].isdigit():
+        bench["ok"] += int(c[3]); bench["total"] += int(c[4]); bench["rows"] += 1
+    else:
+        bench["skipped"] += 1
+t6 = re.findall(r"[Tt]ous les cas \((\d+)\)[^:]*: boîtes \*\*100 % \((\d+)/(\d+)\)\*\*", text(REPO / "golden" / "canvas" / "README.md"))
+t6 = max(((int(a), int(b), int(c)) for a, b, c in t6), default=None)
+t6_fam = len([p for p in (REPO / "golden" / "canvas" / "refs").glob("*") if p.is_dir()])
+analyze = {p.stem: sum(int(l.split()[-1]) for l in text(p).splitlines() if l.startswith("error ")) for p in sorted((REPO / "golden" / "analyze").glob("*.txt"))}
+
+
+def autres(s, cap14):
+    out = []
+    if s.get("captures14"):
+        out.append(f"Passe du 14/11 (FlutterFlow 7.2.41) : {cap14} captures, {pairs14.get(s['captures14'], 0)} états comparés")
+    m = s.get("mesure")
+    if m == "droite" and droite:
+        out.append(f"Passe du 14/11 : libellés des panneaux identiques à {sum(droite) / len(droite):.1f} % en moyenne "
+                   f"({len(droite)} panneaux, {sum(1 for x in droite if x == 100)} à 100 %, le plus bas à {min(droite)} %)".replace(".", ","))
+    if m == "canevas":
+        if t6:
+            out.append(f"Rendu comparé à Flutter (banc T6) : {fr(t6[1])} boîtes identiques sur {fr(t6[2])}, {t6[0]} cas")
+        out.append(f"Pages des projets de test comparées à Flutter : {fr(bench['ok'])} boîtes sur {fr(bench['total'])} "
+                   f"({bench['rows']} pages × appareils ; {bench['skipped']} non comparées, l'app exportée échoue)")
+    if m == "t6":
+        out.append(f"Rendu comparé à Flutter (banc T6) : {t6_fam} familles de widgets")
+    if m == "export":
+        bad = {k: v for k, v in analyze.items() if v}
+        out.append(f"flutter analyze : {len(analyze) - len(bad)} projets de test sur {len(analyze)} sans erreur"
+                   + ("" if not bad else " (" + ", ".join(f"{k} : {v} erreurs" for k, v in bad.items()) + ")"))
+    if s.get("note"):
+        out.append(s["note"])
+    return out
+
 
 # ------------------------------------------------------------------ « pas fait » : la vraie raison, en clair
 RAISONS = [
@@ -49,7 +111,7 @@ RAISONS = [
     ("offre", r"offre|limite|grisé|add-on|bandeau", "Offre payante de FlutterFlow",
      "FlutterFlow bloque ou limite la fonction selon l'abonnement. FullApp n'a pas d'abonnement : la fonction y est ouverte. Rien à faire."),
     ("fichier", r"sélecteur|du système|upload image|fichiers", "Fenêtre de choix de fichier",
-     "C'est la fenêtre du Mac, pas celle de FlutterFlow. FullApp ouvre la sienne ; elle n'apparaît simplement pas dans les captures de comparaison. Rien à faire."),
+     "C'est la fenêtre du Mac, pas celle de FlutterFlow. FullApp ouvre la sienne ; elle n'apparaît pas dans les captures de comparaison. Rien à faire."),
     ("chargement", r"chargement", "Attente d'un serveur de FlutterFlow",
      "FlutterFlow attend une réponse de ses serveurs ; FullApp calcule sur place, sans attente. Rien à faire."),
     ("autre", r"panneau firestore|hors de la page", "Dépend d'une autre section",
@@ -62,23 +124,25 @@ DEFAUT = ("Bug de FlutterFlow, non recopié",
 
 
 def raison(g):
-    text = f"{g.get('element', '')} {g.get('correction', '')} {g.get('fullapp', '')}".lower()
-    for key, pat, *_ in RAISONS:
-        if re.search(pat, text):
-            return key
-    return "compte"
+    t = f"{g.get('element', '')} {g.get('correction', '')} {g.get('fullapp', '')}".lower()
+    return next(key for key, pat, *_ in RAISONS if re.search(pat, t))
 
 
 # ------------------------------------------------------------------ chiffres de chaque section
-P14 = EV / "original-screens20261114" / "panels"
-sections = []
-all_gaps = []
+sections, all_gaps = [], []
 for s in DATA["sections"]:
     r = dict(s)
     mods = [modules[m] for m in s.get("modules", []) if m in modules]
     r["code"] = sorted({f.strip() for m in mods for part in m["ou"].split(";") for f in part.split("→")[-1].split(",") if f.strip().endswith((".rs", "/"))})
-    r["fonctions"] = sum(m["fonctions"] for m in mods)
-    r["cap14"] = len(pngs(P14 / s["captures14"])) if s.get("captures14") else 0
+    r["cap14"] = len(pngs(P14 / "panels" / s["captures14"])) if s.get("captures14") else 0
+    # Construit
+    if s.get("total"):
+        r["construit"] = (s["present"], s["total"])
+    elif mods:
+        r["construit"] = (sum(1 for m in mods if m["statut"] == "intégré"), len(mods))
+    else:
+        r["construit"] = None
+    # Vérifié
     pages = []
     if s.get("dossier"):
         d = REPO / s["dossier"]
@@ -100,56 +164,50 @@ for s in DATA["sections"]:
             st = {x.get("capture", "").split("/")[-1] for x in load(sf, [])} if sf.exists() else set()
             apres = set(pngs(d / "fullapp" / "apres" / rel))
             data = load(inv, {})
-            pages.append({"rel": rel, "key": key, "rubrique": data.get("rubrique", rub), "nom": data.get("page", rel),
-                          "caps": caps, "elements": data.get("elements", []), "gaps": gaps,
+            ouverts = sum(1 for g in gaps if g.get("statut") not in CLOSED)
+            ok = 0 if ouverts else sum(1 for c in caps if c in st and c in apres)
+            pages.append({"rel": rel, "key": key, "rubrique": data.get("rubrique", rub), "nom": data.get("page", rel), "caps": caps,
+                          "elements": data.get("elements", []), "gaps": gaps, "ouverts": ouverts, "verifies": ok,
                           "etats": sum(1 for c in caps if c in st), "apres": sum(1 for c in caps if c in apres)})
-        if s["id"] == "settings":   # écarts d'une page de FullApp sans équivalent (Gemini, retirée)
+        if s["id"] == "settings":   # écart d'une page de FullApp sans équivalent (Gemini, retirée)
             used = {p["key"] for p in pages} | {p["rel"].split("/")[0] for p in pages}
             extra = [g for k, v in ecarts.items() if k not in used and not k.startswith("07") for g in v]
             if extra:
-                pages.append({"rel": "", "key": "gemini", "rubrique": "INTEGRATIONS", "nom": "Gemini (retirée, absente de FlutterFlow)",
-                              "caps": [], "elements": [], "gaps": extra, "etats": 0, "apres": 0})
-    r["pages"] = pages
-    caps = sum(len(p["caps"]) for p in pages)
-    etats = sum(p["etats"] for p in pages)
-    apres = sum(p["apres"] for p in pages)
+                pages.append({"rel": "", "key": "gemini", "rubrique": "INTEGRATIONS", "nom": "Gemini (retirée : absente de FlutterFlow)", "caps": [],
+                              "elements": [], "gaps": extra, "ouverts": 0, "verifies": 0, "etats": 0, "apres": 0})
     gaps = [g for p in pages for g in p["gaps"]]
     all_gaps += [(r, g) for g in gaps]
-    closed = sum(1 for g in gaps if g.get("statut") in CLOSED)
-    r.update(caps=caps, etats=etats, apres=apres, gaps=gaps, closed=closed, open=len(gaps) - closed,
-             elements=sum(len(p["elements"]) for p in pages))
-    # Avancement : existe 10 + exploré 20 + rejoué 20 + écarts relevés 20 + écarts fermés 30.
-    if s.get("en_ligne"):
-        r["pct"] = None
-    else:
-        exists = 10 * (s["present"] / s["total"]) if s.get("total") else (10 if (not mods or all(m["statut"] == "intégré" for m in mods)) else 5)
-        explore = 20 if caps else (10 if r["cap14"] else 0)
-        rejoue = 20 * min(1, etats / caps) if caps else 0
-        releve = 20 if gaps or (caps and etats >= caps) else 0
-        ferme = 30 * (closed / len(gaps)) if gaps else (30 if caps and etats >= caps else 0)
-        r["pct"] = round(exists + explore + rejoue + releve + ferme)
+    st = Counter(g.get("statut") for g in gaps)
+    r.update(pages=pages, caps=sum(len(p["caps"]) for p in pages), etats=sum(p["etats"] for p in pages),
+             apres=sum(p["apres"] for p in pages), verifies=sum(p["verifies"] for p in pages), gaps=gaps, st=st,
+             ouverts=sum(p["ouverts"] for p in pages), elements=sum(len(p["elements"]) for p in pages))
+    r["autres"] = autres(s, r["cap14"])
+    r["complet"] = bool(r["caps"]) and r["verifies"] == r["caps"] and not s.get("non_explore")
     # Étape suivante
     if s.get("en_ligne"):
-        r["suite"] = "— (non reconstruit)"
-    elif not caps:
-        r["suite"] = "1. Explorer dans FlutterFlow" + (" (compléter les captures du 14/11)" if r["cap14"] else "")
-    elif etats < caps:
-        r["suite"] = f"3. Rejouer dans FullApp ({caps - etats} états)"
-    elif not gaps and r["pct"] < 100:
+        r["suite"] = "—"
+    elif not r["caps"]:
+        r["suite"] = "1. Explorer dans FlutterFlow"
+    elif r["etats"] < r["caps"]:
+        r["suite"] = f"3. Rejouer dans FullApp ({r['caps'] - r['etats']} états)"
+    elif not gaps:
         r["suite"] = "4. Relever les écarts"
-    elif r["open"]:
-        r["suite"] = f"5. Corriger ({r['open']} écarts ouverts)"
-    elif apres < caps:
-        r["suite"] = f"6. Rendu après ({caps - apres} manquants)"
+    elif r["ouverts"]:
+        r["suite"] = f"5. Corriger ({r['ouverts']} écarts ouverts)"
+    elif r["apres"] < r["caps"]:
+        r["suite"] = f"6. Rendu après ({r['caps'] - r['apres']} manquants)"
+    elif s.get("non_explore"):
+        r["suite"] = "1. Explorer ce qui manque : " + ", ".join(s["non_explore"])
     else:
-        r["suite"] = "Terminé" + (f" · {s['note']}" if s.get("note") else "")
+        r["suite"] = "Vérifiée"
     sections.append(r)
 
-work = [r for r in sections if r["pct"] is not None]
-avg = round(sum(r["pct"] for r in work) / len(work))
-done_sec = [r for r in work if r["pct"] >= 100]
+work = [r for r in sections if not r.get("en_ligne")]
+complets = [r for r in work if r["complet"]]
+explorees = [r for r in work if r["caps"]]
 gap_st = Counter(g.get("statut") for _, g in all_gaps)
 n_gaps = len(all_gaps)
+n_ouverts = sum(1 for _, g in all_gaps if g.get("statut") not in CLOSED)
 pas_fait = defaultdict(list)
 for r, g in all_gaps:
     if g.get("statut") == "hors-portee":
@@ -158,20 +216,18 @@ for r, g in all_gaps:
         pas_fait["defaut"].append((r, g))
 reste = DATA.get("reste", [])
 t_done = sum(1 for t in reste if t["statut"] == "fait")
-widgets = next((r for r in sections if r["id"] == "widgets"), {})
-actions = next((r for r in sections if r["id"] == "actions"), {})
+widgets = next(r for r in sections if r["id"] == "widgets")
+actions = next(r for r in sections if r["id"] == "actions")
 settings = next(r for r in sections if r["id"] == "settings")
 set_pages = [p for p in settings["pages"] if p["caps"]]
-set_done = sum(1 for p in set_pages if p["etats"] >= len(p["caps"]) and p["apres"] >= len(p["caps"]) and all(g.get("statut") in CLOSED for g in p["gaps"]))
-
-
-def pc(a, b):
-    return round(100 * a / b) if b else 0
+set_done = sum(1 for p in set_pages if p["verifies"] == len(p["caps"]))
+tot_caps = sum(r["caps"] for r in work)
+tot_verifies = sum(r["verifies"] for r in work)
 
 
 # ------------------------------------------------------------------ markdown minimal → HTML (pour la méthode)
-def md(text):
-    out, lines, i = [], text.splitlines(), 0
+def md(src):
+    out, lines, i = [], src.splitlines(), 0
     inline = lambda s: re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(s)))
     while i < len(lines):
         l = lines[i]
@@ -227,28 +283,32 @@ CSS = """
 --wip:#fbbf24;--wips:#3a2c0c;--no:#f87171;--nos:#3b1515;--inf:#93c5fd;--infs:#172a4a;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--f)}
 nav.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--li)}
-nav.top div{max-width:1150px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;gap:4px;flex-wrap:wrap}
+nav.top div{max-width:1200px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;gap:4px;flex-wrap:wrap}
 nav.top a{color:var(--mu);text-decoration:none;padding:4px 10px;border-radius:6px;font-size:14px}nav.top a:hover{background:var(--acs);color:var(--ac)}
-main{max-width:1150px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left,0px)) 70px;display:flex;flex-direction:column;gap:32px}
+main{max-width:1200px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-left,0px)) 70px;display:flex;flex-direction:column;gap:32px}
 h1{font-size:26px;margin:0}h2{font-size:20px;margin:0}h3{font-size:16px;margin:0}h4{font-size:15px;margin:14px 0 4px}
 .mu{color:var(--mu)}.sm{font-size:13px}section{display:flex;flex-direction:column;gap:12px;scroll-margin-top:50px}
 .agent{background:var(--acs);border:1px solid var(--ac);border-radius:12px;padding:12px 16px;font-size:14.5px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.tile{background:var(--card);border:1px solid var(--li);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
-.tile .p{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.tile .v{font-size:14px;font-weight:600}.tile span{color:var(--mu);font-size:13px}
-.bar{height:8px;border-radius:4px;background:var(--li);overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--ok)}
-.bar.w i{background:var(--wip)}.bar.n i{background:var(--no)}
+.grp{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.box{background:var(--card);border:1px solid var(--li);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.box h3{font-size:14px;text-transform:uppercase;letter-spacing:.03em;color:var(--mu)}
+.box p{margin:0;font-size:13px;color:var(--mu)}
+.m{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.m .l{font-size:14px}.m .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.m .bar{grid-column:1/-1}
+.bar{height:8px;border-radius:4px;background:var(--li);overflow:hidden;min-width:70px}.bar i{display:block;height:100%;background:var(--ok)}
+.bar.z i{background:var(--no)}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--li);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:8px 12px;border-bottom:1px solid var(--li);text-align:left;vertical-align:middle}
+th,td{padding:8px 12px;border-bottom:1px solid var(--li);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
 tr.z td{background:var(--acs);color:var(--ac);font-weight:700;font-size:13px}
 .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pc{display:flex;align-items:center;gap:8px;min-width:150px}.pc b{width:38px;text-align:right;font-variant-numeric:tabular-nums}.pc .bar{flex:1}
+.pc{display:flex;flex-direction:column;gap:3px;min-width:120px}.pc b{font-variant-numeric:tabular-nums;white-space:nowrap}.pc span.f{color:var(--mu);font-weight:400;font-size:12.5px}
 .chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .ok{background:var(--oks);color:var(--ok)}.wip{background:var(--wips);color:var(--wip)}.no{background:var(--nos);color:var(--no)}.inf{background:var(--infs);color:var(--inf)}
 a{color:var(--ac)}.list{background:var(--card);border:1px solid var(--li);border-radius:12px}
-.list>div{display:flex;gap:10px;align-items:baseline;padding:8px 14px;border-bottom:1px solid var(--li);font-size:14px}.list>div:last-child{border:0}
+.list>div{display:flex;gap:10px;align-items:baseline;padding:8px 14px;border-bottom:1px solid var(--li);font-size:14px;flex-wrap:wrap}.list>div:last-child{border:0}
 .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acs);color:var(--ac);display:inline-grid;place-items:center;font-weight:700;font-size:12.5px}
 details{background:var(--card);border:1px solid var(--li);border-radius:12px}
 details>summary{cursor:pointer;list-style:none;padding:11px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -262,16 +322,26 @@ pre{font-family:var(--fm);font-size:12.5px;background:var(--acs);padding:10px;bo
 .methode h3{margin-top:12px}.methode h4{margin-top:16px}.methode li{margin:3px 0}
 .stack{display:flex;flex-direction:column;gap:8px}
 ul.ex{margin:6px 0 0;padding-left:18px;font-size:13.5px}ul.ex li{margin:2px 0}
+ul.au{margin:0;padding-left:16px;font-size:13px;color:var(--mu)}
 """
-
-
-def bar(p, cls=""):
-    p = max(0, min(100, p))
-    return f'<span class="pc"><b>{p} %</b><span class="bar {cls}"><i style="width:{p}%"></i></span></span>'
 
 
 def chip(cls, t):
     return f'<span class="chip {cls}">{esc(t)}</span>'
+
+
+def ratio(a, b, vide="—"):
+    """« 90 % · 86/96 » avec sa barre : toujours la fraction comptée à côté du pourcentage."""
+    if not b:
+        return f'<span class="mu">{vide}</span>'
+    p = pc(a, b)
+    return f'<span class="pc"><b>{p} % <span class="f">· {fr(a)}/{fr(b)}</span></b><span class="bar{" z" if p == 0 else ""}"><i style="width:{max(p, 0)}%"></i></span></span>'
+
+
+def metric(label, a, b, note=""):
+    p = pc(a, b)
+    return (f'<div class="m"><span class="l">{esc(label)}{f" <span class=mu>({esc(note)})</span>" if note else ""}</span>'
+            f'<span class="v">{p} % · {fr(a)}/{fr(b)}</span><span class="bar{" z" if p == 0 else ""}"><i style="width:{p}%"></i></span></div>')
 
 
 TS = {"a-faire": ("no", "À faire"), "en-cours": ("wip", "En cours"), "a-decider": ("inf", "À décider"), "fait": ("ok", "Fait")}
@@ -283,29 +353,30 @@ w('<nav class="top"><div><a href="#chiffres">Chiffres</a><a href="#suite">À fai
   '<a href="#pasfait">Pas fait et pourquoi</a><a href="#taches">Tâches</a><a href="#fiches">Fiches de travail</a>'
   '<a href="#settings">Settings</a><a href="#methode">Méthode</a><a href="#verif">Vérifications</a></div></nav><main>')
 w(f'<div><h1>Parité FullApp ↔ FlutterFlow</h1><div class="mu sm">Référence : {esc(DATA["reference"])} · projet de test « {esc(DATA["projet_test"])} » · '
-  f'mis à jour le {datetime.now().strftime("%d/%m/%Y %H:%M")}</div></div>')
+  f'mis à jour le {datetime.now().strftime("%d/%m/%Y %H:%M")} · tous les chiffres sont comptés dans le dépôt, aucun n\'est estimé</div></div>')
 w('<div class="agent"><b>Pour un agent :</b> lis la partie <a href="#methode">Méthode</a>, puis prends la première ligne de '
   '<a href="#suite">À faire ensuite</a> et sa <a href="#fiches">fiche de travail</a>. À la fin, mets à jour '
   '<code>docs/parite_suivi.json</code> et relance <code>python3 scripts/suivi_parite.py</code>.</div>')
 
-# Chiffres
-w('<section id="chiffres"><h2>Chiffres</h2><div class="tiles">')
-tiles = [
-    (avg, f"{avg} %", "Avancement global", "moyenne des sections (calcul ci-dessous)"),
-    (pc(len(done_sec), len(work)), f"{len(done_sec)} / {len(work)}", "Sections terminées", "chaque état comparé, 0 écart ouvert"),
-    (pc(set_done, len(set_pages)), f"{set_done} / {len(set_pages)}", "Pages de Settings terminées", "Settings & Integrations"),
-    (pc(mod_ok, mod_total), f"{mod_ok} / {mod_total}", "Modules de FlutterFlow présents", "INVENTORY.md (les autres : services en ligne)"),
-    (pc(widgets.get("present", 0), widgets.get("total", 1)), f"{widgets.get('present')} / {widgets.get('total')}", "Widgets présents", "types de widgets de FlutterFlow"),
-    (pc(actions.get("present", 0), actions.get("total", 1)), f"{actions.get('present')} / {actions.get('total')}", "Actions présentes", "types d'actions"),
-    (pc(gap_st["corrige"] + gap_st["defaut-original"], n_gaps), f"{gap_st['corrige']} / {n_gaps}", "Écarts corrigés",
-     f"{gap_st['defaut-original']} bugs de FlutterFlow non recopiés, {gap_st['hors-portee']} pas faits (voir pourquoi)"),
-    (pc(t_done, len(reste)), f"{t_done} / {len(reste)}", "Tâches faites", "liste « Tâches »"),
-]
-for p, v, t, sub in tiles:
-    w(f'<div class="tile"><span class="p">{p} %</span><span class="v">{esc(t)} · {esc(v)}</span><span>{esc(sub)}</span>'
-      f'<span class="bar"><i style="width:{p}%"></i></span></div>')
-w('</div><div class="mu sm">Avancement d\'une section = existe dans FullApp 10 % + explorée dans FlutterFlow 20 % + chaque état rejoué dans FullApp 20 % '
-  '+ écarts relevés 20 % + écarts fermés 30 %. Les captures partielles du 14/11 comptent pour 10 % d\'exploration.</div></section>')
+# Chiffres : trois mesures séparées
+w('<section id="chiffres"><h2>Chiffres</h2><div class="grp">')
+w('<div class="box"><h3>1. Vérifié contre FlutterFlow</h3><p>Chaque état capturé dans FlutterFlow, rejoué dans FullApp, sans écart ouvert. '
+  'C\'est la seule preuve de parité.</p>'
+  + metric("Sections entièrement vérifiées", len(complets), len(work))
+  + metric("Sections explorées (au moins en partie)", len(explorees), len(work))
+  + metric("États vérifiés, sur les états capturés", tot_verifies, tot_caps)
+  + metric("Pages de Settings vérifiées", set_done, len(set_pages)) + '</div>')
+w('<div class="box"><h3>2. Construit dans FullApp</h3><p>La fonction existe. Cela ne dit pas qu\'elle est identique : '
+  f'Settings était « construit » et avait {fr(len(settings["gaps"]))} écarts.</p>'
+  + metric("Modules de FlutterFlow", mod_ok, mod_total, "les autres : services en ligne")
+  + metric("Widgets", widgets["present"], widgets["total"])
+  + metric("Actions", actions["present"], actions["total"]) + '</div>')
+w('<div class="box"><h3>3. Écarts et tâches</h3><p>Écarts relevés dans les sections explorées, et tâches de la liste.</p>'
+  + metric("Écarts corrigés", gap_st["corrige"], n_gaps)
+  + metric("Écarts pas faits (raisons plus bas)", gap_st["hors-portee"] + gap_st["defaut-original"], n_gaps)
+  + metric("Écarts ouverts", n_ouverts, n_gaps)
+  + metric("Tâches faites", t_done, len(reste)) + '</div>')
+w('</div></section>')
 
 # À faire ensuite
 w('<section id="suite"><h2>À faire ensuite, dans cet ordre</h2><div class="list">')
@@ -313,29 +384,40 @@ k = 0
 for t in [t for t in reste if t["statut"] == "en-cours"]:
     k += 1
     w(f'<div><span class="n">{k}</span><span style="flex:1">{esc(t["titre"])}</span>{chip("wip", "En cours")}</div>')
-nexts = sorted([r for r in work if r["pct"] < 100 and r.get("ordre")], key=lambda r: r["ordre"])
+nexts = sorted([r for r in work if not r["complet"] and r.get("ordre")], key=lambda r: r["ordre"])
 for r in nexts[:8]:
     k += 1
-    w(f'<div><span class="n">{k}</span><span style="flex:1"><a href="#f-{r["id"]}">{esc(r["nom"])}</a> — {esc(r["suite"])}</span>{bar(r["pct"], "w")}</div>')
+    c = r["construit"]
+    w(f'<div><span class="n">{k}</span><span style="flex:1"><a href="#f-{r["id"]}">{esc(r["nom"])}</a> — {esc(r["suite"])}</span>'
+      f'<span class="mu sm">construit {f"{pc(*c)} %" if c else "oui"} · vérifié {pc(r["verifies"], r["caps"])} %</span></div>')
 w('</div></section>')
 
 # Sections
-w('<section id="sections"><h2>Toutes les sections</h2><div class="tw"><table><thead><tr><th>Section</th><th>Avancement</th>'
-  '<th class="r">Captures FF</th><th class="r">États rejoués</th><th class="r">Écarts fermés</th><th>Étape suivante</th></tr></thead><tbody>')
+w('<section id="sections"><h2>Toutes les sections</h2><div class="tw"><table><thead><tr><th>Section</th><th>Construit</th>'
+  '<th>Vérifié contre FlutterFlow</th><th>Écarts corrigés</th><th>Autres mesures (datées)</th><th>Étape suivante</th></tr></thead><tbody>')
 zone = None
 for r in sorted(sections, key=lambda r: (r["zone"], r.get("ordre", 0))):
     if r["zone"] != zone:
         zone = r["zone"]
         w(f'<tr class="z"><td colspan="6">{esc(zone)}</td></tr>')
-    pct = bar(r["pct"], "" if (r["pct"] or 0) >= 100 else "w") if r["pct"] is not None else '<span class="mu sm">non reconstruit</span>'
-    caps = r["caps"] or (f'<span class="mu">{r["cap14"]} (14/11)</span>' if r["cap14"] else "—")
-    w(f'<tr><td><a href="#f-{r["id"]}">{esc(r["nom"])}</a></td><td>{pct}</td><td class="r">{caps}</td>'
-      f'<td class="r">{r["etats"] or "—"}</td><td class="r">{f"{r["closed"]} / {len(r["gaps"])}" if r["gaps"] else "—"}</td><td class="sm">{esc(r["suite"])}</td></tr>')
+    c = r["construit"]
+    if r.get("en_ligne"):
+        construit, verif = ratio(*c), '<span class="mu">non reconstruit</span>'
+    else:
+        construit = ratio(*c) if c else f'<span class="mu">{esc(r.get("present_txt", "présent"))}</span>'
+        verif = ratio(r["verifies"], r["caps"]) if r["caps"] else '<span class="pc"><b>0 % <span class="f">· jamais exploré</span></b><span class="bar z"><i style="width:0"></i></span></span>'
+        if r.get("non_explore"):
+            verif += f'<span class="sm mu">non exploré : {esc(", ".join(r["non_explore"]))}</span>'
+    ecarts = ratio(r["st"]["corrige"], len(r["gaps"])) if r["gaps"] else '<span class="mu">—</span>'
+    au = '<ul class="au">' + "".join(f"<li>{esc(x)}</li>" for x in r["autres"]) + "</ul>" if r["autres"] else '<span class="mu">—</span>'
+    w(f'<tr><td><a href="#f-{r["id"]}">{esc(r["nom"])}</a></td><td>{construit}</td><td>{verif}</td><td>{ecarts}</td><td>{au}</td>'
+      f'<td class="sm">{chip("ok", "Vérifiée") if r["suite"] == "Vérifiée" else esc(r["suite"])}</td></tr>')
 w('</tbody></table></div></section>')
 
 # Pas fait et pourquoi
-w('<section id="pasfait"><h2>Pas fait, et pourquoi</h2><div class="mu sm">Les écarts qui ne sont pas « corrigés », rangés par raison. '
-  'Seules deux raisons demandent encore du travail : le menu Edit History (à faire) et les comptes en ligne (à décider).</div><div class="stack">')
+w(f'<section id="pasfait"><h2>Pas fait, et pourquoi ({gap_st["hors-portee"] + gap_st["defaut-original"]} écarts)</h2><div class="mu sm">'
+  'Les écarts qui ne sont pas « corrigés », rangés par raison. Deux raisons demandent encore du travail : le menu Edit History (à faire) '
+  'et les comptes en ligne (à décider).</div><div class="stack">')
 labels = {k: (t, e) for k, _, t, e in RAISONS} | {"defaut": DEFAUT}
 for key in ["historique", "compte", "defaut", "offre", "fichier", "chargement", "autre"]:
     items = pas_fait.get(key, [])
@@ -344,13 +426,13 @@ for key in ["historique", "compte", "defaut", "offre", "fichier", "chargement", 
     t, e = labels[key]
     cls = "no" if key == "historique" else ("inf" if key == "compte" else "ok")
     act = {"historique": "à faire", "compte": "à décider"}.get(key, "rien à faire")
-    w(f'<details><summary><span class="t">{esc(t)}</span>{chip(cls, act)}<span class="chip inf">{len(items)}</span></summary><div class="in">'
+    w(f'<details><summary><span class="t">{esc(t)}</span>{chip(cls, act)}<span class="chip inf">{len(items)} · {pc(len(items), n_gaps)} % des écarts</span></summary><div class="in">'
       f'<p>{esc(e)}</p><ul class="ex">' + "".join(f'<li><b>{esc(r["nom"])}</b> › {esc(g.get("page", "").split(">")[-1].strip())} : {esc(g.get("element", ""))}</li>'
                                               for r, g in items) + '</ul></div></details>')
 w('</div></section>')
 
 # Tâches
-w(f'<section id="taches"><h2>Tâches ({t_done} / {len(reste)} faites)</h2><div class="list">')
+w(f'<section id="taches"><h2>Tâches ({t_done} / {len(reste)} faites, {pc(t_done, len(reste))} %)</h2><div class="list">')
 order = {"en-cours": 0, "a-faire": 1, "a-decider": 2, "fait": 3}
 for t in sorted(reste, key=lambda t: order.get(t["statut"], 9)):
     cls, lab = TS.get(t["statut"], ("inf", t["statut"]))
@@ -363,30 +445,33 @@ w('<section id="fiches"><h2>Fiches de travail (une par section)</h2><div class="
 for r in sorted(work, key=lambda r: r.get("ordre", 0)):
     d = r.get("dossier") or f"evidence/parite/{r['id']}"
     states = "golden/settings_parity/" + (f"{r['id']}-<page>.json" if not r.get("dossier") else "<rubrique>-<page>.json")
-    w(f'<details id="f-{r["id"]}"><summary><span class="t">{esc(r["nom"])}</span>{bar(r["pct"], "" if r["pct"] >= 100 else "w")}'
-      f'<span class="sm mu">{esc(r["suite"])}</span></summary><div class="in"><dl>'
+    c = r["construit"]
+    w(f'<details id="f-{r["id"]}"><summary><span class="t">{esc(r["nom"])}</span>'
+      f'<span class="sm mu">construit {f"{pc(*c)} % ({c[0]}/{c[1]})" if c else "oui"} · vérifié {pc(r["verifies"], r["caps"])} % ({r["verifies"]}/{r["caps"]})</span>'
+      f'<span class="sm">{esc(r["suite"])}</span></summary><div class="in"><dl>'
       f'<dt>Où dans FlutterFlow</dt><dd>{esc(r.get("ouvrir", "—"))} (projet « {esc(DATA["projet_test"])} »)</dd>'
-      f'<dt>Code de FullApp</dt><dd>{", ".join(f"<code>src/{esc(c)}</code>" for c in r["code"]) or "—"}</dd>'
+      f'<dt>Code de FullApp</dt><dd>{", ".join(f"<code>src/{esc(x)}</code>" for x in r["code"]) or "—"}</dd>'
       f'<dt>Preuves (captures, écarts, rendus)</dt><dd><code>{esc(d)}/</code>{"" if r.get("dossier") else " (à créer)"}</dd>'
       f'<dt>États rejoués</dt><dd><code>{esc(states)}</code></dd>'
-      + (f'<dt>Captures partielles du 14/11</dt><dd><code>evidence/original-screens20261114/panels/{esc(r["captures14"])}/</code> ({r["cap14"]} captures, FlutterFlow 7.2.41)</dd>' if r.get("cap14") else "")
-      + f'<dt>Chiffres</dt><dd>{r["caps"]} captures · {r["elements"]} éléments inventoriés · {r["etats"]} états rejoués · '
-        f'{len(r["gaps"])} écarts, {r["closed"]} fermés, {r["open"]} ouverts · {r["apres"]} rendus après</dd>'
-      f'<dt>Étape suivante</dt><dd><b>{esc(r["suite"])}</b></dd>'
-      f'<dt>Pour commencer</dt><dd>suivre la <a href="#methode">Méthode</a> ; dossier <code>{esc(d)}/flutterflow/&lt;page&gt;/</code>, '
-      f'puis <code>"dossier": "{esc(d)}"</code> dans <code>docs/parite_suivi.json</code></dd></dl></div></details>')
+      + (f'<dt>Captures du 14/11</dt><dd><code>evidence/original-screens20261114/panels/{esc(r["captures14"])}/</code></dd>' if r.get("cap14") else "")
+      + f'<dt>Compté aujourd\'hui</dt><dd>{r["caps"]} captures · {r["elements"]} éléments inventoriés · {r["etats"]} états rejoués · {r["apres"]} rendus après · '
+        f'{len(r["gaps"])} écarts : {r["st"]["corrige"]} corrigés, {r["st"]["defaut-original"] + r["st"]["hors-portee"]} pas faits, {r["ouverts"]} ouverts</dd>'
+      + (f'<dt>Autres mesures</dt><dd>{"<br>".join(esc(x) for x in r["autres"])}</dd>' if r["autres"] else "")
+      + f'<dt>Étape suivante</dt><dd><b>{esc(r["suite"])}</b></dd>'
+      f'<dt>Pour commencer</dt><dd>suivre la <a href="#methode">Méthode</a> ; captures dans <code>{esc(d)}/flutterflow/&lt;page&gt;/</code>, '
+      f'puis <code>"dossier": "{esc(d)}"</code> sur la ligne de la section dans <code>docs/parite_suivi.json</code></dd></dl></div></details>')
 w('</div></section>')
 
 # Settings page par page
-w(f'<section id="settings"><h2>Settings &amp; Integrations, page par page ({set_done} / {len(set_pages)})</h2>'
-  '<div class="tw"><table><thead><tr><th>Page</th><th class="r">Captures</th><th class="r">Rejoués</th><th class="r">Rendus après</th>'
-  '<th class="r">Écarts</th><th class="r">Corrigés</th><th class="r">Bugs FF</th><th class="r">Pas faits</th><th></th></tr></thead><tbody>')
+w(f'<section id="settings"><h2>Settings &amp; Integrations, page par page ({set_done} / {len(set_pages)} vérifiées)</h2>'
+  '<div class="tw"><table><thead><tr><th>Page</th><th>Vérifié</th><th>Écarts corrigés</th>'
+  '<th class="r">Bugs FF</th><th class="r">Pas faits</th><th class="r">Ouverts</th><th></th></tr></thead><tbody>')
 for p in settings["pages"]:
     st = Counter(g.get("statut") for g in p["gaps"])
     link = f'<a href="settings-parite-20261121/comparaison.html#{esc(p["key"])}">captures</a>' if p["caps"] else ""
-    w(f'<tr><td>{esc(p["rubrique"])} › {esc(p["nom"])}</td><td class="r">{len(p["caps"])}</td><td class="r">{p["etats"]}</td>'
-      f'<td class="r">{p["apres"]}</td><td class="r">{len(p["gaps"])}</td><td class="r">{st["corrige"]}</td>'
-      f'<td class="r">{st["defaut-original"]}</td><td class="r">{st["hors-portee"]}</td><td class="sm">{link}</td></tr>')
+    w(f'<tr><td>{esc(p["rubrique"])} › {esc(p["nom"])}</td><td>{ratio(p["verifies"], len(p["caps"]))}</td>'
+      f'<td>{ratio(st["corrige"], len(p["gaps"]))}</td><td class="r">{st["defaut-original"]}</td><td class="r">{st["hors-portee"]}</td>'
+      f'<td class="r">{p["ouverts"]}</td><td class="sm">{link}</td></tr>')
 w('</tbody></table></div></section>')
 
 # Méthode
@@ -400,5 +485,6 @@ w('</div></section></main></body></html>')
 
 out = EV / "suivi-parite.html"
 out.write_text("\n".join(h))
-print(f"{out} : avancement {avg} %, {len(done_sec)}/{len(work)} sections terminées, Settings {set_done}/{len(set_pages)}, "
-      f"{gap_st['corrige']}/{n_gaps} écarts corrigés, pas faits : " + ", ".join(f"{k} {len(v)}" for k, v in pas_fait.items()))
+print(f"{out}\n  vérifié : {len(complets)}/{len(work)} sections, {tot_verifies}/{tot_caps} états capturés, Settings {set_done}/{len(set_pages)} pages\n"
+      f"  construit : modules {mod_ok}/{mod_total}, widgets {widgets['present']}/{widgets['total']}, actions {actions['present']}/{actions['total']}\n"
+      f"  écarts : {gap_st['corrige']}/{n_gaps} corrigés, {n_ouverts} ouverts, pas faits : " + ", ".join(f"{k} {len(v)}" for k, v in pas_fait.items()))
