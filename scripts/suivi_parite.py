@@ -344,6 +344,23 @@ def metric(label, a, b, note=""):
             f'<span class="v">{p} % · {fr(a)}/{fr(b)}</span><span class="bar{" z" if p == 0 else ""}"><i style="width:{p}%"></i></span></div>')
 
 
+def compte(c, unite=""):
+    """Construit : le compte seul, sans pourcentage (« 86 / 96 widgets »)."""
+    if not c:
+        return "présent"
+    a, b = c
+    return f"{fr(a)} / {fr(b)}" + (f" {unite}{'s' if b > 1 else ''}" if unite else "")
+
+
+def unite(r):
+    return {"widgets": "widget", "actions": "action"}.get(r["id"], "module")
+
+
+def metric_compte(label, a, b, note=""):
+    return (f'<div class="m"><span class="l">{esc(label)}{f" <span class=mu>({esc(note)})</span>" if note else ""}</span>'
+            f'<span class="v">{fr(a)} / {fr(b)}</span></div>')
+
+
 TS = {"a-faire": ("no", "À faire"), "en-cours": ("wip", "En cours"), "a-decider": ("inf", "À décider"), "fait": ("ok", "Fait")}
 h = []
 w = h.append
@@ -368,9 +385,9 @@ w('<div class="box"><h3>1. Vérifié contre FlutterFlow</h3><p>Chaque état capt
   + metric("Pages de Settings vérifiées", set_done, len(set_pages)) + '</div>')
 w('<div class="box"><h3>2. Construit dans FullApp</h3><p>La fonction existe. Cela ne dit pas qu\'elle est identique : '
   f'Settings était « construit » et avait {fr(len(settings["gaps"]))} écarts.</p>'
-  + metric("Modules de FlutterFlow", mod_ok, mod_total, "les autres : services en ligne")
-  + metric("Widgets", widgets["present"], widgets["total"])
-  + metric("Actions", actions["present"], actions["total"]) + '</div>')
+  + metric_compte("Modules de FlutterFlow", mod_ok, mod_total, "les autres : services en ligne")
+  + metric_compte("Widgets", widgets["present"], widgets["total"])
+  + metric_compte("Actions", actions["present"], actions["total"]) + '</div>')
 w('<div class="box"><h3>3. Écarts et tâches</h3><p>Écarts relevés dans les sections explorées, et tâches de la liste.</p>'
   + metric("Écarts corrigés", gap_st["corrige"], n_gaps)
   + metric("Écarts pas faits (raisons plus bas)", gap_st["hors-portee"] + gap_st["defaut-original"], n_gaps)
@@ -389,7 +406,7 @@ for r in nexts[:8]:
     k += 1
     c = r["construit"]
     w(f'<div><span class="n">{k}</span><span style="flex:1"><a href="#f-{r["id"]}">{esc(r["nom"])}</a> — {esc(r["suite"])}</span>'
-      f'<span class="mu sm">construit {f"{pc(*c)} %" if c else "oui"} · vérifié {pc(r["verifies"], r["caps"])} %</span></div>')
+      f'<span class="mu sm">construit {compte(c, unite(r))} · vérifié {pc(r["verifies"], r["caps"])} %</span></div>')
 w('</div></section>')
 
 # Sections
@@ -402,9 +419,9 @@ for r in sorted(sections, key=lambda r: (r["zone"], r.get("ordre", 0))):
         w(f'<tr class="z"><td colspan="6">{esc(zone)}</td></tr>')
     c = r["construit"]
     if r.get("en_ligne"):
-        construit, verif = ratio(*c), '<span class="mu">non reconstruit</span>'
+        construit, verif = f'<b>{compte(c, "module")}</b>', '<span class="mu">non reconstruit</span>'
     else:
-        construit = ratio(*c) if c else f'<span class="mu">{esc(r.get("present_txt", "présent"))}</span>'
+        construit = f'<b>{compte(c, unite(r))}</b>' if c else f'<span class="mu">{esc(r.get("present_txt", "présent"))}</span>'
         verif = ratio(r["verifies"], r["caps"]) if r["caps"] else '<span class="pc"><b>0 % <span class="f">· jamais exploré</span></b><span class="bar z"><i style="width:0"></i></span></span>'
         if r.get("non_explore"):
             verif += f'<span class="sm mu">non exploré : {esc(", ".join(r["non_explore"]))}</span>'
@@ -447,7 +464,7 @@ for r in sorted(work, key=lambda r: r.get("ordre", 0)):
     states = "golden/settings_parity/" + (f"{r['id']}-<page>.json" if not r.get("dossier") else "<rubrique>-<page>.json")
     c = r["construit"]
     w(f'<details id="f-{r["id"]}"><summary><span class="t">{esc(r["nom"])}</span>'
-      f'<span class="sm mu">construit {f"{pc(*c)} % ({c[0]}/{c[1]})" if c else "oui"} · vérifié {pc(r["verifies"], r["caps"])} % ({r["verifies"]}/{r["caps"]})</span>'
+      f'<span class="sm mu">construit {compte(c, unite(r))} · vérifié {pc(r["verifies"], r["caps"])} % ({r["verifies"]}/{r["caps"]})</span>'
       f'<span class="sm">{esc(r["suite"])}</span></summary><div class="in"><dl>'
       f'<dt>Où dans FlutterFlow</dt><dd>{esc(r.get("ouvrir", "—"))} (projet « {esc(DATA["projet_test"])} »)</dd>'
       f'<dt>Code de FullApp</dt><dd>{", ".join(f"<code>src/{esc(x)}</code>" for x in r["code"]) or "—"}</dd>'
