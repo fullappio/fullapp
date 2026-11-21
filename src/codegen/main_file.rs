@@ -150,6 +150,12 @@ pub fn main_file(project: &Project) -> CodeFile {
         t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
         t.push_str(",\n    );\n  }\n}\n");
     }
+    // PROJECT SETUP > Firebase: Firebase with the project's options, App Check, Crashlytics, Performance.
+    if let Some((imports, body)) = crate::firebase_export::main_init(project) {
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n{body}"), 1);
+        let missing: String = imports.lines().filter(|l| !t.contains(*l)).map(|l| format!("{l}\n")).collect();
+        t.insert_str(0, &missing);
+    }
     CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
 }
 

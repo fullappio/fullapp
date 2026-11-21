@@ -17,7 +17,7 @@
   {"capture": "02-project-setup/01-collaboration/16-filtre-editor", "section": "Collaboration", "steps": [{"click": "Search users", "dx": 233}, {"click": "Editor"}]},
   {"capture": "02-project-setup/01-collaboration/17-filtre-editor-resultat", "section": "Collaboration", "steps": [{"click": "Search users", "dx": 233}, {"click": "Editor"}, {"key": "Escape"}, {"hover_at": [1404, 760]}]},
   {"capture": "02-project-setup/01-collaboration/18-filtre-clear-all", "section": "Collaboration", "steps": [{"click": "Search users", "dx": 233}, {"click": "Editor"}, {"hover_at": [1404, 880]}]},
-  {"capture": "02-project-setup/01-collaboration/19-recherche-utilisateur-vide", "section": "Collaboration", "steps": [{"click": "Search users"}, {"type": "zZZ"}, {"hover_at": [1404, 760]}]},
+  {"capture": "02-project-setup/01-collaboration/19-recherche-utilisateur-vide", "section": "Collaboration", "steps": [{"click": "Search users"}, {"type": "zzz"}, {"hover_at": [1404, 760]}]},
   {"capture": "02-project-setup/01-collaboration/20-tri-utilisateur", "section": "Collaboration", "steps": [{"click": "User"}, {"hover_at": [1404, 760]}]},
   {"capture": "02-project-setup/01-collaboration/21-onglet-branch-level", "section": "Collaboration", "steps": [{"click": "Branch-level access"}, {"hover_at": [1404, 760]}]},
   {"capture": "02-project-setup/01-collaboration/22-hide-duplicate-on", "section": "Collaboration", "steps": [{"click": "Hide duplicate project button for Read-Only users"}, {"hover_at": [1404, 760]}]},

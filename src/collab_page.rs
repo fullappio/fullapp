@@ -109,11 +109,16 @@ struct View {
 }
 
 pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
+    k::page(ui, "collaboration", "Collaboration", "Manage who has access to this project.", &[(icon::BOOK_OPEN, "Docs", "https://docs.flutterflow.io/collaboration")], |ui, card, x0| content(app, ui, card, x0));
+    k::toasts(ui.ctx());
+}
+
+fn content(app: &mut crate::app::FlowApp, ui: &mut Ui, card: Rect, x0: f32) {
     let ctx = ui.ctx().clone();
     let mut v: View = k::get(&ctx, "collab-view");
-    let x0 = ui.cursor().min.x;
-    let top = ui.cursor().min.y + 9.0;
-    let w = ui.available_width();
+    let top = ui.cursor().min.y + 18.5;
+    // The cards end 29 short of the card's right edge (1561 in a card to 1590).
+    let w = card.right() - 28.0 - x0;
     let p = &mut app.project;
 
     // ---- the two cards
@@ -210,7 +215,6 @@ pub fn page(app: &mut crate::app::FlowApp, ui: &mut Ui) {
         if let Some(name) = chosen { p.settings.insert("collab.plan_sharing".into(), name.into()); v.plan_menu = false; }
         else if !still && !select_response.clicked() { v.plan_menu = false; }
     }
-    k::toasts(&ctx);
     k::set(&ctx, "collab-view", v);
 }
 
@@ -283,12 +287,19 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     k::paragraph(ui, desc_x, top + 44.0, desc_w, INVITE, 14.0, k::MUTED, 20.0);
 
     // Search users.
-    k::outlined(ui, search, false, Color32::from_rgb(0x2E, 0x32, 0x3A));
+    let search_id = ui.id().with("search-users");
+    let search_focused = ui.ctx().memory(|m| m.has_focus(search_id));
+    k::outlined(ui, search, false, if search_focused { Color32::from_rgb(0x60, 0x55, 0xEF) } else { Color32::from_rgb(0x2E, 0x32, 0x3A) });
     k::glyph(ui, pos2(search.left() + 16.0, search.center().y), icon::SEARCH, 13.0, k::MUTED);
-    let field = Rect::from_min_max(pos2(search.left() + 30.0, search.top() + 1.0), pos2(search.right() - 6.0, search.bottom() - 1.0));
+    let field = Rect::from_min_max(pos2(search.left() + 27.0, search.top() + 1.0), pos2(search.right() - 28.0, search.bottom() - 1.0));
     let mut query = v.query.clone();
+    if !query.is_empty() {
+        let clear = Rect::from_center_size(pos2(search.right() - 20.0, search.center().y), vec2(20.0, 20.0));
+        k::glyph(ui, clear.center(), icon::X, 13.0, k::MUTED);
+        if ui.interact(clear, ui.id().with("clear-search"), Sense::click()).clicked() { query.clear(); }
+    }
     let response = ui.put(field, egui::TextEdit::singleline(&mut query).frame(false).font(k::regular(k::CONTROL)).text_color(k::TEXT)
-        .hint_text(egui::RichText::new("Search users").color(k::MUTED).size(k::CONTROL)).vertical_align(egui::Align::Center).id(ui.id().with("search-users")));
+        .hint_text(egui::RichText::new("Search users").color(k::MUTED).size(k::CONTROL)).vertical_align(egui::Align::Center).id(search_id));
     let _ = response;
     v.query = query;
 
@@ -323,7 +334,7 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
     let status_x = x0 + (w * 0.7162).round();
     {
         let sort_slot = ui.painter().add(egui::Shape::Noop);
-        let user = k::text(ui, x0 + 17.0, header_y, "User", k::semibold(13.0), if v.sort != 0 { k::TEXT } else { k::MUTED });
+        let user = k::text(ui, x0 + 17.0, header_y, "User", k::regular(k::CONTROL), if v.sort != 0 { k::TEXT } else { k::MUTED });
         let arrow = match v.sort { 1 => icon::ARROW_UP, -1 => icon::ARROW_DOWN, _ => icon::ARROW_UP_DOWN };
         let a = k::glyph(ui, pos2(user.right() + 11.0, header_y), arrow, 12.0, if v.sort != 0 { k::TEXT } else { k::MUTED });
         let hit = user.union(a).expand2(vec2(8.0, 6.0));
@@ -333,8 +344,8 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
         }
         if response.clicked() { v.sort = match v.sort { 0 => 1, 1 => -1, _ => 0 }; }
     }
-    k::text(ui, role_x, header_y, "Role", k::semibold(13.0), k::MUTED);
-    k::text(ui, status_x, header_y, "Status", k::semibold(13.0), k::MUTED);
+    k::text(ui, role_x, header_y, "Role", k::regular(k::CONTROL), k::MUTED);
+    k::text(ui, status_x, header_y, "Status", k::regular(k::CONTROL), k::MUTED);
     let rows_top = header_bottom + 37.0;
     ui.painter().line_segment([pos2(x0, rows_top), pos2(x0 + w, rows_top)], egui::Stroke::new(1.0, k::RULE));
     if empty {
@@ -391,7 +402,7 @@ fn users(p: &mut Project, ui: &mut Ui, v: &mut View, x0: f32, top: f32, w: f32) 
         let mut clear = false;
         let still = k::popup(&ctx, egui::Id::new("collab-filter-menu"), rect, |ui, rect| {
             let caps = |ui: &Ui, y: f32, s: &str| { k::text(ui, rect.left() + 12.0, y, s, k::semibold(11.0), k::MUTED); };
-            let mut item = |ui: &mut Ui, y: f32, label: &str, on: bool, id: (&str, usize)| {
+            let item = |ui: &mut Ui, y: f32, label: &str, on: bool, id: (&str, usize)| {
                 let r = Rect::from_min_size(pos2(rect.left() + 5.0, y - 15.0), vec2(rect.width() - 10.0, 30.0));
                 let resp = ui.interact(r, ui.id().with(id), Sense::click());
                 if resp.hovered() { ui.painter().rect_filled(r, 6, k::HOVER); }
@@ -433,22 +444,22 @@ fn invite_row(p: &mut Project, ui: &mut Ui, v: &mut View, row: Rect) {
     let input = Rect::from_min_max(row.min, pos2(confirm.left() - 8.0, row.bottom()));
     let id = egui::Id::new("collab-invite-emails");
     let focused = ui.ctx().memory(|m| m.has_focus(id));
-    ui.painter().rect(input, 6, Color32::TRANSPARENT, egui::Stroke::new(1.0, if focused { Color32::from_rgb(0x60, 0x55, 0xEF) } else { k::FIELD_EDGE }), egui::StrokeKind::Inside);
-    let mut x = input.left() + 6.0;
+    ui.painter().rect(input, 6, Color32::from_rgb(0x12, 0x13, 0x15), egui::Stroke::new(1.0, if focused { Color32::from_rgb(0x60, 0x55, 0xEF) } else { k::FIELD_EDGE }), egui::StrokeKind::Inside);
+    let mut x = input.left();
     let mut remove = None;
     for (i, chip) in v.chips.iter().enumerate() {
-        let r = k::pill(ui, pos2(x, input.center().y), true, &format!("{chip}    "), k::regular(13.0), k::PILL, k::TEXT, 22.0, 8.0);
+        let r = k::pill(ui, pos2(x + 6.0, input.center().y), true, &format!("{chip}    "), k::regular(13.0), k::PILL, k::TEXT, 22.0, 8.0);
         let xr = Rect::from_center_size(pos2(r.right() - 12.0, r.center().y), vec2(14.0, 14.0));
         k::glyph(ui, xr.center(), icon::X, 11.0, k::MUTED);
         if ui.interact(xr, ui.id().with(("chip-x", i)), Sense::click()).clicked() { remove = Some(i); }
-        x = r.right() + 6.0;
+        x = r.right();
     }
     if let Some(i) = remove { v.chips.remove(i); }
-    let field = Rect::from_min_max(pos2(x + 5.0, input.top() + 1.0), pos2(input.right() - 6.0, input.bottom() - 1.0));
+    let field = Rect::from_min_max(pos2(x + 8.0, input.top() + 1.0), pos2(input.right() - 6.0, input.bottom() - 1.0));
     let mut draft = v.draft.clone();
     let hint = if v.chips.is_empty() { "Enter one or more emails..." } else { "" };
-    let response = ui.put(field, egui::TextEdit::singleline(&mut draft).frame(false).font(k::regular(14.0)).text_color(k::TEXT).id(id)
-        .hint_text(egui::RichText::new(hint).color(k::MUTED).size(14.0)).vertical_align(egui::Align::Center));
+    let response = ui.put(field, egui::TextEdit::singleline(&mut draft).frame(false).font(k::regular(k::CONTROL)).text_color(k::TEXT).id(id)
+        .hint_text(egui::RichText::new(hint).color(k::MUTED).size(k::CONTROL)).vertical_align(egui::Align::Center));
     let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     let separators = draft.contains(',') || draft.contains(' ') || draft.contains(';');
     if enter || separators {

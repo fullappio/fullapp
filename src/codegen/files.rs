@@ -130,6 +130,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::schema::extra_files(project));
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));
+    v.extend(crate::firebase_export::files(project));
     v.extend(crate::file_editor::export_files(project));
     if crate::platform_settings::enabled(project).contains(&"web") { v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) }); }
     let util = format!("lib/{}", names.support(names.util_file));
@@ -137,6 +138,7 @@ pub(super) fn unfinished_files(project: &Project) -> Vec<CodeFile> {
     v.push(CodeFile { path: format!("lib/{}", names.support("lat_lng.dart")), text: names.apply(crate::widgets::dart_helpers::LAT_LNG_FILE) });
     // The packages the image and icon code uses.
     v.iter_mut().for_each(crate::widgets::support::package_imports);
+    crate::firebase_export::finish(project, &mut v);
     v.push(pubspec(project));
     // The official rules, as `flutter create` writes them (PLAN_CODE_PROPRE.md, phase 1); flutter_lints is in the
     // dev_dependencies. The original wrote `unused_import: ignore` instead (0x3d57ce0): the unused imports are now

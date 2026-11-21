@@ -775,6 +775,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         add("firebase_core", "4.15.2", "Firebase variable sources".into());
     }
     if get(p, "firebase.remote_config", "false") == "true" { add("firebase_remote_config", "any", "Firebase Remote Config".into()); }
+    for (name, version, reason) in crate::firebase_export::packages(p) { add(name, version, reason.into()); }
     if get(p, "auth.enabled", "false") == "true" && get(p, "auth.type", "Firebase Auth") == "Firebase Auth" { add("firebase_auth", "any", "Global authentication properties".into()); }
     if get(p, "revenuecat.enabled", "false") == "true" { add("purchases_flutter", "10.2.3", "RevenueCat variable sources".into()); }
     if !p.enums.is_empty() {

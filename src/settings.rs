@@ -701,6 +701,7 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     let s = &SECTIONS[app.schema.settings_sel.min(SECTIONS.len() - 1)];
     if s.name == "AI Skills" { crate::skills::page(app, ui); return; }
     if crate::general_settings::page(app, ui, s) { return; }
+    if s.name == "Firebase" { crate::firebase_page::page(app, ui); return; }
     if crate::integration_pages::page(app, ui, s) { return; }
     if s.name == "Languages" {
         crate::translation_editor::page(app, ui);
@@ -708,10 +709,7 @@ pub fn content(app: &mut FlowApp, ui: &mut Ui) {
     }
     if crate::setup_pages::page(app, ui, s.name) { return; }
     if s.name == "Collaboration" {
-        crate::settings_ui::page(ui, ("settings", s.name), |ui| {
-            crate::settings_ui::header(ui, s.name, s.group);
-            crate::collab_page::page(app, ui);
-        });
+        crate::collab_page::page(app, ui);
         return;
     }
     if crate::deployment_pages::page(app, ui, s.name) { return; }

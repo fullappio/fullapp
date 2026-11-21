@@ -4,32 +4,32 @@
 //! checkboxes, popups and the toast in the bottom-right corner.
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui};
 
-/// Text, muted text and link colours sampled on the captures (01-collaboration/01-page-haut).
-pub const TEXT: Color32 = Color32::from_rgb(0xF4, 0xF5, 0xF8);
-pub const MUTED: Color32 = Color32::from_rgb(0x92, 0x9A, 0xA5);
+/// Text, muted text, panel, field edge, switch and tooltip colours: App Details' (src/app_details.rs), sampled on
+/// the same captures; the link and the accent as the Collaboration captures show them.
+pub const TEXT: Color32 = crate::app_details::TEXT;
+pub const MUTED: Color32 = crate::app_details::MUTED;
 pub const LINK: Color32 = Color32::from_rgb(0xAE, 0xA5, 0xFB);
-/// The accent (buttons, the active tab's underline, a switch that is on).
-pub const ACCENT: Color32 = Color32::from_rgb(0x42, 0x36, 0xE6);
+pub const ACCENT: Color32 = crate::app_details::SWITCH_ON;
 pub const ACCENT_HOVER: Color32 = Color32::from_rgb(0x4F, 0x44, 0xF0);
 /// The page behind the cards, a card, its edge.
-pub const PAGE: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
+pub const PAGE: Color32 = crate::app_details::PANEL;
 pub const CARD: Color32 = Color32::from_rgb(0x15, 0x18, 0x1A);
-pub const EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2C);
+pub const EDGE: Color32 = crate::app_details::CHIP_BORDER;
 /// A field's or an outlined button's edge, a rule between rows, a pill's fill, a hovered row.
-pub const FIELD_EDGE: Color32 = Color32::from_rgb(0x2D, 0x32, 0x39);
-pub const RULE: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+pub const FIELD_EDGE: Color32 = crate::app_details::FIELD_BORDER;
+pub const RULE: Color32 = crate::app_details::RULE;
 pub const PILL: Color32 = Color32::from_rgb(0x22, 0x27, 0x2E);
-pub const PILL_TEXT: Color32 = Color32::from_rgb(0x91, 0x9A, 0xA4);
-pub const HOVER: Color32 = Color32::from_rgb(0x22, 0x26, 0x2C);
-pub const SWITCH_OFF: Color32 = Color32::from_rgb(0x2D, 0x34, 0x3B);
+pub const PILL_TEXT: Color32 = crate::app_details::MUTED;
+pub const HOVER: Color32 = crate::app_details::MENU_HIGHLIGHT;
+pub const SWITCH_OFF: Color32 = crate::app_details::SWITCH_OFF;
 pub const GREEN: Color32 = Color32::from_rgb(0x41, 0x91, 0x86);
 pub const ORANGE: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
-pub const RED: Color32 = Color32::from_rgb(0xEF, 0x44, 0x44);
-/// Popups and tooltips: a dark fill and a lighter edge.
-pub const POPUP: Color32 = Color32::from_rgb(0x16, 0x18, 0x1B);
+pub const RED: Color32 = crate::app_details::ERROR_TEXT;
+/// Popups and tooltips: the panel's fill and a lighter edge.
+pub const POPUP: Color32 = crate::app_details::PANEL;
 pub const POPUP_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
-pub const TIP: Color32 = Color32::from_rgb(0x0F, 0x10, 0x12);
-pub const TIP_EDGE: Color32 = Color32::from_rgb(0x3A, 0x3E, 0x45);
+pub const TIP: Color32 = crate::app_details::PANEL;
+pub const TIP_EDGE: Color32 = crate::app_details::TIP_BORDER;
 
 /// Lucide 1.24 code points (the font in assets/Lucide300.ttf).
 pub mod icon {
@@ -65,14 +65,14 @@ pub mod icon {
     pub const PLAY: char = '\u{e13c}';
 }
 
-/// The size of the original's control texts (a select's value, a switch's label, a tab, a button): Inter at
-/// 13.2 matches their widths ("Team Project" 83, "Give all FlutterFlow users Read-Only access" 274).
-pub const CONTROL: f32 = 13.2;
+/// The original's body text (a select's value, a switch's label, a tab, a button), 13 as App Details measured it.
+pub const CONTROL: f32 = crate::app_details::BODY;
 
 pub fn regular(size: f32) -> FontId { FontId::proportional(size) }
 pub fn semibold(size: f32) -> FontId { FontId::new(size, FontFamily::Name("storyboard-bold".into())) }
 pub fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
-pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("lucide-light".into())) }
+/// The original's own Lucide (regular stroke), as App Details draws it.
+pub fn lucide(size: f32) -> FontId { FontId::new(size, FontFamily::Name("widget-lucide".into())) }
 
 /// Text whose left edge is at `x` and whose line is centred on `y`; returns its rectangle.
 pub fn text(ui: &Ui, x: f32, y: f32, s: &str, font: FontId, color: Color32) -> Rect {
@@ -107,31 +107,53 @@ pub fn card(ui: &Ui, rect: Rect) {
     ui.painter().rect(rect, 10, CARD, Stroke::new(1.0, EDGE), StrokeKind::Inside);
 }
 
-/// The original's tooltip: centred under its anchor, 6 below it, text 13 high wrapped at 346.
+/// The original's tooltip: centred under its anchor, 6 below it, its text wrapped at 365.
 pub fn tooltip_under(ui: &Ui, anchor: Rect, id: impl std::hash::Hash, tip: &str) {
     tooltip_at(ui.ctx(), pos2(anchor.center().x, anchor.bottom() + 6.0), Align2::CENTER_TOP, id, tip)
 }
 
 pub fn tooltip_at(ctx: &egui::Context, at: Pos2, align: Align2, id: impl std::hash::Hash, tip: &str) {
-    let font = regular(12.5);
-    let mut job = egui::text::LayoutJob::single_section(tip.to_string(), egui::TextFormat { font_id: font, color: TEXT, line_height: Some(16.0), ..Default::default() });
-    job.wrap.max_width = 346.0;
+    tooltip_rich(ctx, at, align, id, &[(tip, TEXT)], 365.0)
+}
+
+/// A tooltip whose text has coloured parts (its links), wrapped at `wrap`.
+pub fn tooltip_rich(ctx: &egui::Context, at: Pos2, align: Align2, id: impl std::hash::Hash, parts: &[(&str, Color32)], wrap: f32) {
+    let font = regular(crate::app_details::TIP);
+    let mut job = egui::text::LayoutJob::default();
+    for (s, c) in parts { job.append(s, 0.0, egui::TextFormat { font_id: font.clone(), color: *c, line_height: Some(16.0), ..Default::default() }); }
+    job.wrap.max_width = wrap;
     let galley = ctx.fonts_mut(|f| f.layout_job(job));
-    let size = galley.size() + vec2(16.0, 12.0);
+    let size = galley.size() + vec2(14.0, 10.0);
     let rect = align.anchor_size(at, size);
     let screen = ctx.content_rect();
     let rect = rect.translate(vec2((screen.right() - 6.0 - rect.right()).min(0.0) + (screen.left() + 6.0 - rect.left()).max(0.0), 0.0));
     egui::Area::new(egui::Id::new(("setup-tip", id))).order(egui::Order::Tooltip).fixed_pos(rect.min).interactable(false).show(ctx, |ui| {
         let painter = ui.painter();
+        painter.add(egui::epaint::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 4));
         painter.rect(rect, 4, TIP, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
-        painter.galley(rect.min + vec2(8.0, 6.0), galley, TEXT);
+        painter.galley(rect.min + vec2(7.0, 5.0), galley, TEXT);
         ui.allocate_rect(rect, Sense::hover());
     });
 }
 
 /// A hover area that shows `tip` after the pointer rests on it.
 pub fn hover_tip(ui: &Ui, response: &Response, tip: &str) {
-    if response.hovered() && !tip.is_empty() { tooltip_under(ui, response.rect, response.id, tip); }
+    let since_id = response.id.with("tip-since");
+    if !response.hovered() || tip.is_empty() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
+    let now = ui.input(|i| i.time);
+    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
+    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
+    tooltip_under(ui, response.rect, response.id, tip);
+}
+
+/// A hover area's rich tooltip, centred under it, after the pointer rests on it.
+pub fn hover_tip_rich(ui: &Ui, response: &Response, parts: &[(&str, Color32)], wrap: f32) {
+    let since_id = response.id.with("tip-since");
+    if !response.hovered() { ui.ctx().data_mut(|d| d.remove::<f64>(since_id)); return; }
+    let now = ui.input(|i| i.time);
+    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(since_id, || now));
+    if now - since < 0.5 { ui.ctx().request_repaint(); return; }
+    tooltip_rich(ui.ctx(), pos2(response.rect.center().x, response.rect.bottom() + 6.0), Align2::CENTER_TOP, response.id, parts, wrap);
 }
 
 /// The ⓘ after a label: 13 wide, muted; its tooltip under it.
@@ -159,8 +181,14 @@ pub fn paint_switch(ui: &Ui, rect: Rect, on: bool) {
 
 /// A switch and its label in one row (the label also toggles it); `y` is the row's centre.
 pub fn switch_row(ui: &mut Ui, x: f32, y: f32, on: &mut bool, label: &str, size: f32, color: Color32) -> bool {
+    switch_row_gap(ui, x, y, on, label, size, color, 40.0)
+}
+
+/// `switch_row` with the label `gap` right of the switch's left edge (42 on the Firebase page).
+#[allow(clippy::too_many_arguments)]
+pub fn switch_row_gap(ui: &mut Ui, x: f32, y: f32, on: &mut bool, label: &str, size: f32, color: Color32, gap: f32) -> bool {
     let sw = Rect::from_min_size(pos2(x, y - 9.0), vec2(30.0, 18.0));
-    let label_rect = text(ui, x + 40.0, y, label, regular(size), color);
+    let label_rect = text(ui, x + gap, y, label, regular(size), color);
     let row = sw.union(label_rect);
     let response = ui.interact(row, ui.id().with(("switch-row", label)), Sense::click());
     paint_switch(ui, sw, *on);
@@ -201,7 +229,7 @@ pub fn primary(ui: &mut Ui, rect: Rect, glyph_char: Option<char>, label: &str, e
 pub fn secondary(ui: &mut Ui, rect: Rect, label: &str, id: impl std::hash::Hash) -> Response {
     let response = ui.interact(rect, ui.id().with(("secondary", id)), Sense::click());
     outlined(ui, rect, response.hovered(), FIELD_EDGE);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, semibold(CONTROL), TEXT);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, regular(CONTROL), TEXT);
     response
 }
 
@@ -221,10 +249,10 @@ pub fn popup(ctx: &egui::Context, id: egui::Id, rect: Rect, content: impl FnOnce
     egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.set_min_size(rect.size());
         ui.painter().rect(rect, 8, POPUP, Stroke::new(1.0, POPUP_EDGE), StrokeKind::Inside);
-        let response = ui.allocate_rect(rect, Sense::click());
-        inside = response.hovered();
+        ui.allocate_rect(rect, Sense::click());
         content(ui, rect);
     });
+    inside |= ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| rect.contains(p));
     let clicked_elsewhere = ctx.input(|i| i.pointer.any_pressed()) && !inside;
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     !(clicked_elsewhere || escape)
@@ -257,4 +285,164 @@ pub fn get<T: Clone + Default + Send + Sync + 'static>(ctx: &egui::Context, key:
 }
 pub fn set<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, key: &str, value: T) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new(key), value));
+}
+
+/// An outlined chip ("Docs", "Tutorial") left at `x`, centred on `cy`, as App Details draws it; its rect, clicked.
+pub fn chip(ui: &mut Ui, x: f32, cy: f32, glyph_char: char, label: &str, id: impl std::hash::Hash) -> (Rect, bool) {
+    let galley = ui.painter().layout_no_wrap(label.to_string(), bold(11.6), TEXT);
+    let rect = Rect::from_min_size(pos2(x, cy - 12.0), vec2(galley.size().x + 34.0, 24.0));
+    let response = ui.interact(rect, ui.id().with(("chip", id)), Sense::click());
+    ui.painter().rect(rect, 12, if response.hovered() { HOVER } else { Color32::TRANSPARENT }, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    ui.painter().text(pos2(rect.left() + 14.0, cy), Align2::CENTER_CENTER, glyph_char.to_string(), lucide(11.5), TEXT);
+    ui.painter().galley(pos2(rect.left() + 24.0, cy - galley.size().y / 2.0), galley, TEXT);
+    if response.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    (rect, response.clicked())
+}
+
+/// A PROJECT SETUP page in the settings card, as App Details lays its own out: the card's inside scrolls, the content
+/// starts 28 inside it; the title (bold 19.6) with its chips (a glyph, a label, the page they open), the subtitle under
+/// it. `content` gets the card and the content's left edge, its cursor under the subtitle.
+pub fn page(ui: &mut Ui, id: &str, title: &str, subtitle: &str, chips: &[(char, &str, &str)], content: impl FnOnce(&mut Ui, Rect, f32)) {
+    let card = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new("settings_card_rect"))).unwrap_or_else(|| ui.max_rect());
+    let inner = card.shrink(1.0);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
+        ui.set_clip_rect(inner);
+        egui::ScrollArea::vertical().id_salt((id, "scroll")).auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            ui.set_width(inner.width());
+            let x = inner.left() + crate::app_details::INSET;
+            ui.add_space(28.5);
+            let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 25.0), Sense::hover());
+            let t = text(ui, x, r.center().y, title, bold(crate::app_details::TITLE), TEXT);
+            let mut cx = t.right() + 10.5;
+            for (i, (g, label, url)) in chips.iter().enumerate() {
+                let (rect, clicked) = chip(ui, cx, r.center().y, *g, label, (id, i));
+                if clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(*url)); }
+                cx = rect.right() + 10.0;
+            }
+            ui.add_space(4.0);
+            let (r, _) = ui.allocate_exact_size(vec2(inner.width(), 17.0), Sense::hover());
+            text(ui, x, r.center().y, subtitle, regular(crate::app_details::SUBTITLE), MUTED);
+            ui.set_width(inner.right() - 20.0 - x);
+            content(ui, inner, x);
+        });
+    });
+}
+
+/// A field's frame as App Details draws it: the panel's fill, a 1-point edge; the accent (doubled inside) with the
+/// focus; red with an error.
+pub fn field_frame(ui: &Ui, rect: Rect, focused: bool, error: bool) {
+    let p = ui.painter();
+    p.rect_filled(rect, 6, PAGE);
+    if error { p.rect_stroke(rect, 6, Stroke::new(1.0, crate::app_details::ERROR), StrokeKind::Inside); }
+    else if focused {
+        p.rect_stroke(rect, 6, Stroke::new(1.0, crate::app_details::FOCUS), StrokeKind::Inside);
+        p.rect_stroke(rect.shrink(1.0), 5, Stroke::new(1.0, crate::app_details::FOCUS.gamma_multiply(0.45)), StrokeKind::Inside);
+    } else { p.rect_stroke(rect, 6, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside); }
+}
+
+/// A select's box: the value shown and a chevron; its response.
+pub fn select_box(ui: &mut Ui, rect: Rect, id: impl std::hash::Hash, shown: &str) -> Response {
+    let response = ui.interact(rect, ui.id().with(("select", id)), Sense::click());
+    field_frame(ui, rect, false, false);
+    ui.painter().with_clip_rect(rect.shrink(1.0)).text(pos2(rect.left() + 11.0, rect.center().y), Align2::LEFT_CENTER, shown, regular(CONTROL), TEXT);
+    glyph(ui, pos2(rect.right() - 16.5, rect.center().y + 0.5), icon::CHEVRON_DOWN, 13.0, MUTED);
+    if response.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    response
+}
+
+pub enum ListResult { Open, Picked(usize), Closed }
+
+/// A select's list under its box: an optional search field (focused, « No matches » when nothing holds the text),
+/// 32-high rows (the current one ticked, the hovered or current one lit), ten at most before it scrolls. A click
+/// outside the list and its box, or Escape, closes it.
+pub fn list_popup(ctx: &egui::Context, id: egui::Id, anchor: Rect, options: &[String], current: usize, query: Option<&mut String>) -> ListResult {
+    let searching = query.is_some();
+    let q = query.as_ref().map(|q| q.trim().to_lowercase()).unwrap_or_default();
+    let shown: Vec<usize> = (0..options.len()).filter(|i| q.is_empty() || options[*i].to_lowercase().contains(&q)).collect();
+    let rows = shown.len().clamp(1, 10) as f32;
+    let head = if searching { 40.0 } else { 0.0 };
+    let rect = Rect::from_min_size(pos2(anchor.left(), anchor.bottom() + 4.0), vec2(anchor.width(), head + rows * 32.0 + 10.0));
+    let mut result = ListResult::Open;
+    let mut query = query;
+    egui::Area::new(id).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
+        ui.allocate_rect(rect, Sense::click());
+        let p = ui.painter();
+        p.add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(rect, 6));
+        p.rect(rect, 6, PAGE, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside);
+        if let Some(q) = query.as_deref_mut() {
+            let f = Rect::from_min_size(pos2(rect.left() + 5.0, rect.top() + 5.0), vec2(rect.width() - 10.0, 32.0));
+            field_frame(ui, f, true, false);
+            glyph(ui, pos2(f.left() + 15.0, f.center().y), icon::SEARCH, 13.0, MUTED);
+            let fid = id.with("search");
+            ui.put(Rect::from_min_max(pos2(f.left() + 31.0, f.top() + 1.0), pos2(f.right() - 6.0, f.bottom() - 1.0)), egui::TextEdit::singleline(q).id(fid).frame(false)
+                .vertical_align(egui::Align::Center).font(regular(CONTROL)).text_color(TEXT).hint_text(egui::RichText::new("Search").color(MUTED).font(regular(CONTROL))));
+            ui.memory_mut(|m| m.request_focus(fid));
+        }
+        let list = Rect::from_min_max(pos2(rect.left() + 5.0, rect.top() + 5.0 + head), pos2(rect.right() - 5.0, rect.bottom() - 5.0));
+        if shown.is_empty() {
+            text(ui, list.left() + 8.0, list.top() + 16.0, "No matches", regular(CONTROL), MUTED);
+            return;
+        }
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
+        egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(list.height()).auto_shrink([false, false]).show(&mut child, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            let hovered_any = ui.rect_contains_pointer(list);
+            for i in &shown {
+                let (item, r) = ui.allocate_exact_size(vec2(list.width(), 32.0), Sense::click());
+                let lit = if hovered_any { r.hovered() } else { *i == current };
+                if lit { ui.painter().rect_filled(item.shrink2(vec2(0.0, 1.0)), 4, HOVER); }
+                ui.painter().text(pos2(item.left() + 8.0, item.center().y), Align2::LEFT_CENTER, &options[*i], regular(CONTROL), TEXT);
+                if *i == current { ui.painter().text(pos2(item.right() - 14.5, item.center().y), Align2::CENTER_CENTER, icon::CHECK.to_string(), lucide(13.0), TEXT); }
+                if r.clicked() { result = ListResult::Picked(*i); }
+            }
+        });
+    });
+    if !matches!(result, ListResult::Picked(_)) {
+        let pointer = ctx.input(|i| i.pointer.interact_pos());
+        let outside = ctx.input(|i| i.pointer.any_pressed()) && !pointer.is_some_and(|p| rect.contains(p) || anchor.contains(p));
+        if outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { result = ListResult::Closed; }
+    }
+    result
+}
+
+/// A Google font for egui (the theme cards draw each theme's fonts): its family once registered from the font cache
+/// (`text_engine::fonts`, downloaded in the background when missing); `None` until then.
+pub fn google_font(ctx: &egui::Context, family: &str, weight: u16) -> Option<FontFamily> {
+    use std::sync::{Mutex, OnceLock};
+    static STATE: OnceLock<Mutex<std::collections::HashMap<String, Option<Vec<u8>>>>> = OnceLock::new();
+    let name = format!("gf-{family}-{weight}");
+    let registered = egui::Id::new(("setup-google-font", &name));
+    // A font added now is bound from the next pass on.
+    let now = ctx.cumulative_pass_nr();
+    if let Some(pass) = ctx.data(|d| d.get_temp::<u64>(registered)) { return (now > pass).then(|| FontFamily::Name(name.into())); }
+    let file = crate::text_engine::fonts::closest_file(crate::text_engine::fonts::google_family(family)?, weight, false);
+    let state = STATE.get_or_init(Default::default);
+    let mut map = state.lock().ok()?;
+    let bytes = match map.get(&name) {
+        Some(Some(b)) => Some(b.clone()),
+        Some(None) => None,
+        None => {
+            let store = crate::text_engine::fonts::FontStore::default();
+            match store.local_bytes(file) {
+                Some(b) => { map.insert(name.clone(), Some(b.clone())); Some(b) }
+                None => {
+                    map.insert(name.clone(), None);
+                    let (n, ctx2) = (name.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        if let Ok(b) = store.bytes(file) {
+                            if let Some(m) = STATE.get() { if let Ok(mut m) = m.lock() { m.insert(n, Some(b)); } }
+                            ctx2.request_repaint();
+                        }
+                    });
+                    None
+                }
+            }
+        }
+    }?;
+    ctx.add_font(egui::epaint::text::FontInsert::new(&name, egui::FontData::from_owned(bytes),
+        vec![egui::epaint::text::InsertFontFamily { family: FontFamily::Name(name.clone().into()), priority: egui::epaint::text::FontPriority::Highest }]));
+    ctx.data_mut(|d| d.insert_temp(registered, now));
+    ctx.request_repaint();
+    None
 }
