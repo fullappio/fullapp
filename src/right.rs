@@ -408,6 +408,10 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
     Some(match (kind, title) {
         (_, "Padding") => "Sets the padding of this Widget.\nYou can set the (Left, Top, Right, Bottom) values\nindependently, or at the same time.",
         (_, "Alignment") => "Where to position this widget within its parent.",
+        // The page's (01-page/42-, 43-, 04-hover-info-*).
+        (_, "Page (Scaffold) Properties") => "Basic properties for the default scaffold of the page.",
+        (_, "Nav Bar Item Properties") => "Properties of the Nav Bar item for this page.",
+        (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
         (_, "Value Key") => "A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.",
         ("ListTile" | "SlidableListTile", "Slidable Properties") => "Toggle whether this ListTile is slidable and add slidable actions.",
         ("ListTile" | "SlidableListTile", "Style Properties") => "Appearance properties for this ListTile.",
@@ -1875,9 +1879,14 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         // Conditional ⟶ Responsive ⟶ Opacity (03-column/01-panneau-haut): rows 8 under the head, 8 apart.
         ui.spacing_mut().item_spacing.y = 0.0;
         let cond_id = ui.make_persistent_id(("conditional-visibility", id));
-        let mut conditional = ui.data(|d| d.get_temp::<bool>(cond_id)).unwrap_or(!p.visible_if.is_empty() || bindings.contains_key("visible"));
-        if toggle_row(ui, "Conditional", &mut conditional).changed() && !conditional { p.visible_if.clear(); bindings.remove("visible"); }
-        ui.data_mut(|d| d.insert_temp(cond_id, conditional));
+        // On, even unset, it is kept with the widget (spec « conditional_visibility », as an import marks it): the tree
+        // shows its eye (03-column/68) and it reads back.
+        let _ = cond_id;
+        let mut conditional = !p.visible_if.is_empty() || bindings.contains_key("visible") || p.spec.contains_key("conditional_visibility");
+        if toggle_row(ui, "Conditional", &mut conditional).changed() {
+            if conditional { p.spec.insert("conditional_visibility".into(), "1".into()); p.show_in_builder = true; }
+            else { p.visible_if.clear(); bindings.remove("visible"); p.spec.remove("conditional_visibility"); }
+        }
         if conditional {
             // On: the condition's box (« Unset » in red; a click opens Set from Variable, Type: Boolean) and « Show in
             // UI Builder », checked (03-column/67-conditional-on).
@@ -1892,12 +1901,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Set from Variable: Conditional"));
                 crate::page_panel::variable_popup(ui, &response, rect.left_center(), ui.make_persistent_id(("visible_variable", id)), VarType::Boolean, "visible", &mut bindings, &binding_choices);
             }
-            ui.add_space(7.0);
+            ui.add_space(9.0);
             let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
             ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
                 square_check(ui, &mut p.show_in_builder, "Show in UI Builder", MUTED);
             });
-            ui.add_space(1.0);
+            ui.add_space(-1.0);
         }
         // Projects saved with a hidden widget keep a way back.
         if !p.visible { property_row!(ui, "Visible", |ui| { ui.checkbox(&mut p.visible, "Visible"); }); }
@@ -2138,36 +2147,9 @@ pub(crate) fn lucide_text(glyph: char, size: f32) -> RichText {
 /// App strings: Background Color, Text Color, Center Title, Back Button,
 /// Elevation, Title, Icon.
 pub fn page_element_props(app: &mut FlowApp, ui: &mut Ui, element: &str) {
-    let theme = app.project.theme.clone();
     let Some(pg) = app.page_mut() else { return };
     match element {
-        "AppBar" => if let Some(ab) = pg.app_bar.as_mut() {
-            // The capture's order (right/appbar/ab-0.png).
-            ui.label(RichText::new("Background Color").color(MUTED).size(12.5));
-            color_chip(ui, "abf", &mut ab.fill, &theme, ColorRef::theme("Primary"));
-            ui.label(RichText::new("Elevation").color(MUTED).size(12.5));
-            value_box(ui, "ab-elevation", &mut ab.elevation);
-            switch_line(ui, "Show Default Button", false, &mut ab.back_button);
-            if ab.back_button {
-                ui.label(RichText::new("Default Button Color").color(MUTED).size(12.5));
-                color_chip(ui, "abb", &mut ab.button_color, &theme, ColorRef::None);
-            }
-            ui.add_space(4.0);
-            ui.separator();
-            section(ui, "", "Layout Properties", "appbar height toolbar", |ui| {
-                ui.label(RichText::new("AppBar Height").color(MUTED).size(12.5));
-                optional_box(ui, "ab-height", &mut ab.appbar_height);
-                ui.label(RichText::new("Toolbar Height").color(MUTED).size(12.5));
-                optional_box(ui, "ab-toolbar", &mut ab.toolbar_height);
-            });
-            section(ui, "", "Title Properties", "title center", |ui| {
-                ui.label(RichText::new("Title").color(MUTED).size(12.5));
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut ab.title).vertical_align(egui::Align::Center));
-                ui.label(RichText::new("Text Color").color(MUTED).size(12.5));
-                color_chip(ui, "abt", &mut ab.text_color, &theme, ColorRef::Custom([255, 255, 255, 255]));
-                switch_line(ui, "Center Title", false, &mut ab.center_title);
-            });
-        },
+        // The AppBar has the panel of a widget (crate::app_bar).
         "FloatingActionButton" => if let Some(icon) = pg.fab.as_mut() {
             row(ui, "Icon", |ui| icon_combo(ui, "fabico", icon));
         },

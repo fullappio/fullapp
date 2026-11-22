@@ -559,7 +559,11 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
         clip.text(pos2(name_rect.left(), rect.center().y - 0.5), Align2::LEFT_CENTER, &shown, regular(13.0), if value.trim().is_empty() { MUTED } else { BRIGHT });
         let name_response = ui.interact(name_rect, id.with("name"), Sense::click());
         if name_response.clicked() {
-            let start = color.map(hex8).unwrap_or_else(|| "#00000000".into());
+            // The panel's shows an opaque colour as « #f1f4f8 » (01-page/67-couleur-selecteur).
+            let start = match color.map(|c| c.to_srgba_unmultiplied()) {
+                Some([r, g, b, 255]) if panel => format!("#{r:02x}{g:02x}{b:02x}"),
+                _ => color.map(hex8).unwrap_or_else(|| "#00000000".into()),
+            };
             ui.data_mut(|d| { d.insert_temp(editing_id, true); d.insert_temp(id.with("buffer"), start); d.remove::<bool>(id.with("focused")); });
         }
     }

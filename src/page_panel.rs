@@ -268,6 +268,11 @@ pub fn header_cards(app: &mut FlowApp, ui: &mut Ui) {
         let row = Rect::from_min_max(pos2(left, y), pos2(right, y + 41.0));
         let title = ["Page Parameters", "Route Settings", "Page Imports"][i];
         let response = ui.interact(row, id.with(("row", i)), Sense::click());
+        // A hovered row darkens (10-hover-route-settings: #1B1E22 across the card).
+        if !cards.open[i] && ui.rect_contains_pointer(row) {
+            let corners = if i == 0 { egui::CornerRadius { nw: 12, ne: 12, sw: 0, se: 0 } } else { egui::CornerRadius::ZERO };
+            ui.painter().rect_filled(row, corners, Color32::from_rgb(0x1B, 0x1E, 0x22));
+        }
         text(ui, pos2(row.left() + 12.0, row.center().y), Align2::LEFT_CENTER, title, bold(12.7), BRIGHT);
         let icon = Rect::from_center_size(pos2(row.right() - 20.0, row.center().y), vec2(22.0, 22.0));
         let icon_response = ui.interact(icon, id.with(("icon", i)), Sense::click());
@@ -363,10 +368,10 @@ pub fn parameter_types(project: &Project) -> Vec<(String, VarType, &'static str)
     use VarType::*;
     let mut out: Vec<(std::string::String, VarType, &'static str)> = [
         ("Integer", Integer, "#"), ("Double", Double, "%"), ("String", String, "T"), ("ImagePath", ImagePath, "\u{e0f6}"),
-        ("VideoPath", VideoPath, "\u{e1a7}"), ("AudioPath", AudioPath, "\u{e1b0}"), ("Boolean", Boolean, "\u{e1bb}"), ("Color", Color, "\u{e128}"),
-        ("DocumentReference", DocumentReference, "\u{e0a8}"), ("Document", Document, "\u{e0a8}"), ("DateTime", DateTime, "\u{e08f}"),
-        ("JSON", Json, "{}"), ("TimestampRange", TimestampRange, "\u{e077}"), ("LatLng", LatLng, "\u{e113}"), ("GooglePlace", GooglePlace, "\u{e110}"),
-        ("Enum", Enum, "{}"), ("Data Type", DataType, "{}"), ("Uploaded File (Bytes)", UploadedFile, "\u{e0c4}"),
+        ("VideoPath", VideoPath, "\u{e1a5}"), ("AudioPath", AudioPath, "\u{e55a}"), ("Boolean", Boolean, "\u{e18b}"), ("Color", Color, "\u{e1dd}"),
+        ("DocumentReference", DocumentReference, "\u{e0ad}"), ("Document", Document, "\u{e0ad}"), ("DateTime", DateTime, "\u{e087}"),
+        ("JSON", Json, "{}"), ("TimestampRange", TimestampRange, "\u{e2bd}"), ("LatLng", LatLng, "\u{e111}"), ("GooglePlace", GooglePlace, "\u{e468}"),
+        ("Enum", Enum, "{}"), ("Data Type", DataType, "{}"), ("Uploaded File (Bytes)", UploadedFile, "\u{e32a}"),
         ("Custom Class", CustomClass, "<>"), ("Custom Enum", CustomEnum, "<>"),
     ].into_iter().map(|(n, t, g): (&str, VarType, &'static str)| (n.to_string(), t, g)).collect();
     let _ = project;
@@ -390,12 +395,12 @@ fn type_select(ui: &mut Ui, rect: Rect, v: &mut Variable, id: Id, types: &[(Stri
     text(ui, pos2(rect.left() + 10.0, rect.center().y), Align2::LEFT_CENTER, &shown, regular(LABEL), if chosen { BRIGHT } else { MUTED });
     glyph(ui, pos2(rect.right() - 14.0, rect.center().y), CHEVRON_DOWN, 13.0, MUTED);
     if open {
-        let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 6.0), vec2(rect.width(), 8.0 + 30.0 * types.len() as f32));
+        let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 6.0), vec2(rect.width(), 12.0 + 30.0 * types.len() as f32));
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
             ui.painter().rect(r, 8, DARK, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
             for (i, (name, ty, g)) in types.iter().enumerate() {
-                let row = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 4.0 + 30.0 * i as f32), vec2(r.width() - 8.0, 30.0));
+                let row = Rect::from_min_size(pos2(r.left() + 4.0, r.top() + 6.0 + 30.0 * i as f32), vec2(r.width() - 8.0, 30.0));
                 let rr = ui.interact(row, id.with(("item", i)), Sense::click());
                 if rr.hovered() { ui.painter().rect_filled(row, 5, HOVER); }
                 let gc = pos2(row.left() + 20.0, row.center().y);
