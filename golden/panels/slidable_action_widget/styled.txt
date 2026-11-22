@@ -10,50 +10,55 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
-rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
-text 1149 58 e6e7eaff "\u{e385}  SlidableActionWidget"
-rect 1149 82 252 32 fill 111215ff stroke 1 262c32ff
-text 1163 90 e6e7eaff "SlidableActionWidget"
-text 1418 90 969aa1ff "\u{e242}"
-text 1456 90 969aa1ff "\u{e207}"
-rect 1149 125 328 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 128 59.6 26 fill 111215ff stroke 1 22272dff
-text 1172.8 132 ffffffff "\u{e924}"
-text 1238.4 132 969aa1ff "\u{e906}"
-text 1304 132 969aa1ff "\u{e902}"
-text 1370.6 133 969aa1ff "\u{e13c}"
-text 1435.2 132 969aa1ff "\u{e961}"
-rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
-text 1160 174 e6e7eaff "\u{f34b}"
-text 1188 174 8a8b8c99 "Search properties..."
-text 1188 174 e6e7eaff ""
-text 1149 221 e6e7eaff "Slidable Action Widget Properties"
-text 1461.5 221.5 969aa1ff "\u{e06d}"
-text 1149 247 e6e7eaff "Appearance properties for this Slidable Action Widget."
-text 1149 268 e6e7eaff "Text"
-rect 1149 291 288 20 fill 16191dff stroke 1 333c43ff
-text 1153 293 e6e7eaff "Archive"
-text 1149 319 e6e7eaff "Color"
-rect 1149 343 18 18 fill 123456ff stroke 1 2a2c31ff
-rect 1175 340 190 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 348.9 9.8 6.3
-text 1183 344 b4b4b4ff "#123456"
-rect 1374 341 38 22 fill 123456ff stroke 0 00000000
-rect 1373 340 40 24 fill 00000000 stroke 1 1e2024ff
-rect 1421 344 41.1 16 fill 1e2024ff stroke 1 333c43ff
-text 1429 344 b4b4b4ff "Pick"
-text 1149 370 e6e7eaff "Icon"
-rect 1149 391 24 24 fill 00000000 stroke 0 00000000
-text 1170 395 b4b4b4ff ""
-rect 1152 396 14 14 fill 1e2024ff stroke 1 333c43ff
-shape 1154.5 398.5 9 9
-rect 1181 391 130 24 fill 1e2024ff stroke 1 333c43ff
-shape 1291.1 399.9 9.8 6.3
-text 1189 395 b4b4b4ff "\u{e091}  archive"
-line 1149 426 1477 426 1 2a2c31ff
-line 1130 45 1130 8972 0 00000000
-circle 1112 3847.7 15 17181cff
-text 1103.5 3839.2 969aa1ff "\u{e6de}"
-circle 1112 5179.3 15 17181cff
-text 1103.5 5170.8 969aa1ff "\u{e12e}"
+rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
+rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
+text 1201 59.5 e6e7eaff "\u{e385}"
+text 1222 58.5 e6e7eaff "SlidableActionWidget"
+rect 1201 82 200 32 fill 121415ff stroke 1 2e333aff
+text 1211 90 e6e7eaff "SlidableActionWidget"
+text 1415.5 89.5 969aa1ff "\u{e915}"
+text 1454 90 969aa1ff "\u{e207}"
+rect 1201 125 276 32 fill 1b1e22ff stroke 1 23272dff
+rect 1204 128 49.2 26 fill 16181bff stroke 0 00000000
+text 1219.6 132 e6e7eaff "\u{e924}"
+text 1274.8 132 969aa1ff "\u{e906}"
+text 1330 132 969aa1ff "\u{e902}"
+text 1386.2 133 969aa1ff "\u{e13c}"
+text 1440.4 132 969aa1ff "\u{e99f}"
+rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
+text 1215 174 969aa1ff "\u{e151}"
+text 1236 172.5 8a8b8c99 "Search properties..."
+text 1236 172.5 e6e7eaff ""
+rect 1201 198 276 508 fill 00000000 stroke 0 00000000
+text 1201 216 e6e7eaff "Slidable Action Widget Properties"
+text 1461.5 216.5 969aa1ff "\u{e06d}"
+text 1201 242 e6e7eaff "Appearance properties for this Slidable Action Widget."
+text 1201 278 e6e7eaff "Text"
+rect 1201 301 276 20 fill 16191dff stroke 1 333c43ff
+text 1205 303 e6e7eaff "Archive"
+text 1201 329 e6e7eaff "Color"
+rect 1201 353 18 18 fill 123456ff stroke 1 2a2c31ff
+rect 1227 350 138 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 358.9 9.8 6.3
+text 1235 354 b4b4b4ff "#123456"
+rect 1374 351 38 22 fill 123456ff stroke 0 00000000
+rect 1373 350 40 24 fill 00000000 stroke 1 1e2024ff
+rect 1421 354 41.1 16 fill 1e2024ff stroke 1 333c43ff
+text 1429 354 b4b4b4ff "Pick"
+text 1201 380 e6e7eaff "Icon"
+rect 1201 401 24 24 fill 00000000 stroke 0 00000000
+text 1222 405 b4b4b4ff ""
+rect 1204 406 14 14 fill 1e2024ff stroke 1 333c43ff
+shape 1206.5 408.5 9 9
+rect 1233 401 130 24 fill 1e2024ff stroke 1 333c43ff
+shape 1343.1 409.9 9.8 6.3
+text 1241 405 b4b4b4ff "\u{e091}  archive"
+line 1189 436.5 1489 436.5 1 21252aff
+line 1182 45 1182 8972 0 00000000
+rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
+circle 1151 67 18 17181cff
+text 1142.5 58.5 e6e7eaff "\u{e29a}"
+circle 1164 3795.1 15 17181cff
+text 1155.5 3786.6 969aa1ff "\u{e6de}"
+circle 1164 5231.9 15 17181cff
+text 1155.5 5223.4 969aa1ff "\u{e12e}"
