@@ -239,8 +239,14 @@ pub(super) fn tile_panel(ui: &mut Ui, ctx: &mut PanelCtx, initial: &str, colors:
         let fr = egui::Rect::from_min_size(egui::pos2(x, top + frame), egui::vec2(w, if uniform { kit::FIELD } else { 130.0 }));
         if uniform { crate::common_props::padding_uniform(ui, pid, fr, &mut pad); } else { crate::common_props::padding_frame(ui, pid, fr, &mut pad); }
         if pad != before { super::panel::set_if_changed(k, ctx.props, "contentPadding", json!(pad)); }
-        let mut r = super::panel::get(k, ctx.props, "borderRadius").as_f64().unwrap_or(0.0) as f32;
-        if kit::radius(ui, x, w, top + radius, id, "radius", &mut r, ctx.bindings, ctx.choices) { super::panel::set_if_changed(k, ctx.props, "borderRadius", json!(r)); }
+        let current = super::panel::get(k, ctx.props, "borderRadius");
+        if current.is_null() {
+            // Never set (a new SwitchListTile): each corner, empty (74-switchlisttile/03-panneau-defile).
+            if let Some(v) = kit::radius_unset(ui, x, w, top + radius, id, ctx.bindings, ctx.choices) { super::panel::set_if_changed(k, ctx.props, "borderRadius", v); }
+        } else {
+            let mut r = current.as_f64().unwrap_or(0.0) as f32;
+            if kit::radius(ui, x, w, top + radius, id, "radius", &mut r, ctx.bindings, ctx.choices) { super::panel::set_if_changed(k, ctx.props, "borderRadius", json!(r)); }
+        }
         let mut none = crate::bindings::Bindings::new();
         if circular {
             let mut v = ctx.props.form().circular_check;

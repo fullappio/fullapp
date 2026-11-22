@@ -2191,7 +2191,8 @@ impl Node {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
                 // WidgetsTest capture: a new one shows Option 1 chosen.
                 p.form_mut().initial_option = "Option 1".into();
-                *p.color_mut() = ColorRef::theme("Primary");
+                // 75-radiobutton/01-ajout: the options not chosen in Secondary Text.
+                *p.color_mut() = ColorRef::theme("Secondary Text");
             }
             // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
             // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.

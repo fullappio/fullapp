@@ -270,10 +270,12 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// PX | % at its end, the value ("inf" when it fills) and its ∞.
 #[allow(clippy::too_many_arguments)]
 fn table_size(ui: &mut Ui, s: &mut Strip, x: f32, w: f32, label: &str, key: &'static str, value: &mut Option<f32>, spec: &mut std::collections::BTreeMap<String, String>, tip: &str) {
-    s.label(ui, x, label, Some((key, VarType::Double)), tip);
+    let l = s.label(ui, x, label, Some((key, VarType::Double)), tip);
     let unit_key = format!("{key}_unit");
     let percent = spec.get(&unit_key).is_some_and(|u| u == "%");
-    if let Some(pct) = super::strip::units(ui, egui::Id::new(("dt-units", s.node, key)), x + w, s.ink, percent) {
+    // The well ends at the field's end, or 8 after the ⚙ when that is further (Table Width ⚙ PX %, 21-datatable/04).
+    let end = (x + w).max(l.right() + super::strip::GEAR + 58.0);
+    if let Some(pct) = super::strip::units(ui, egui::Id::new(("dt-units", s.node, key)), end, s.ink, percent) {
         if pct { spec.insert(unit_key, "%".into()); } else { spec.remove(&unit_key); }
     }
     let rect = s.field_rect(x, w);

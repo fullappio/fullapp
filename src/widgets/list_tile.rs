@@ -339,11 +339,11 @@ fn leading(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 }
 
 fn title(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::list_tile_text(ui, ctx.id, "text", ctx.props, ctx.theme, ctx.bindings, ctx.choices);
+    look_section(ui, ctx, true);
 }
 
 fn subtitle(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::list_tile_text(ui, ctx.id, "label", ctx.props, ctx.theme, ctx.bindings, ctx.choices);
+    look_section(ui, ctx, false);
 }
 
 /// The list tile `name` in its transparent Material (round19/code), for a call written at `ind`: its value,

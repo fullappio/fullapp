@@ -189,7 +189,7 @@ ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Chosen'), duration: Duration(milliseconds: 4000)),
 );
-}, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
+}, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),
             FullRadioButton(options: names.toList(), onChanged: (val) async {
 safeSetState(() { _values['9212'] = val; });
 context.safePop();
@@ -200,7 +200,7 @@ ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Sized'), duration: Duration(milliseconds: 4000)),
 );
-}, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'It\'s', focusBorder: Border.all(color: context.appColors.secondary, width: 1.0), focusBorderRadius: BorderRadius.circular(4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primary), selectedTextStyle: context.appTextStyles.titleSmall.override(color: Color(0x80112233), fontSize: 17.0), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.end, buttonOnRight: false,),
+}, radioButtonColor: context.appColors.primary, direction: Axis.vertical, initialValue: 'It\'s', focusBorder: Border.all(color: context.appColors.secondary, width: 1.0), focusBorderRadius: BorderRadius.circular(4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText), selectedTextStyle: context.appTextStyles.titleSmall.override(color: Color(0x80112233), fontSize: 17.0), inactiveRadioButtonColor: context.appColors.secondaryText, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.end, buttonOnRight: false,),
             FullRadioButton(options: ['Option 1', 'Option 2', 'Option 3'].toList(), onChanged: (val) async {
 safeSetState(() { _values['9214'] = val; });
 }, radioButtonColor: tint, direction: Axis.vertical, initialValue: 'Option 1', textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble()), selectedTextStyle: context.appTextStyles.bodyMedium.override(color: tint), inactiveRadioButtonColor: tint, optionHeight: 32.0, margin: EdgeInsets.all(0.0), alignment: WrapAlignment.start, buttonOnRight: false,),

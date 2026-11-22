@@ -195,7 +195,17 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) 
     let s = r.s;
     let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked());
     let track = egui::Rect::from_center_size(rect.center(), egui::vec2(52.0 * s, 32.0 * s).min(rect.size()));
-    r.draw_switch_with(track, on, r.preview_disabled(p, 1).unwrap_or_else(|| r.color(p.color())), Some(p.form()));
+    let f = p.form();
+    let disabled = r.preview_disabled(p, 1);
+    // Switch.adaptive on the original's canvas (macOS) leaves the thumb to Cupertino's white while on, the track in
+    // Active Track Color (73-switch/01-ajout); a SwitchListTile's thumb is its Active Thumb Color.
+    if on && n.kind == Kind::Switch && !f.platform_android && disabled.is_none() && state_colors(f, "").is_none() {
+        let mut plain = f.clone();
+        plain.active_track_color = ColorRef::None;
+        let track_color = if f.active_track_color == ColorRef::None { r.color(p.color()) } else { r.color(&f.active_track_color) };
+        return r.draw_switch_with(track, on, track_color, Some(&plain));
+    }
+    r.draw_switch_with(track, on, disabled.unwrap_or_else(|| r.color(p.color())), Some(f));
 }
 
 #[cfg(test)]

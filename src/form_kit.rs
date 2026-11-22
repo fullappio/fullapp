@@ -263,6 +263,54 @@ pub fn radius(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str,
     changed
 }
 
+/// Border Radius never set (74-switchlisttile/03): « Each corner » lit on the 80 × 24 track, token and reset (no
+/// Copy), the four corners' fields (105 wide, 23 and 63 under the label's ink, each with its ⚙) around the corners'
+/// mark (50 square, 113 in). The value to set: every corner (the lock clicked) or the corner typed.
+pub fn radius_unset(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, bindings: &mut Bindings, choices: &[Choice]) -> Option<serde_json::Value> {
+    label(ui, x, ink, "Border Radius");
+    let rid = Id::new(("form-radius-unset", id));
+    let cy = ink + 5.0;
+    let mut set = None;
+    let lucide = |s: f32| FontId::new(s, egui::FontFamily::Name("lucide-light".into()));
+    let track = Rect::from_min_size(pos2(x + w - 143.0, cy - 12.0), vec2(80.0, 24.0));
+    ui.painter().rect_filled(track, 6, Color32::from_rgb(0x1B, 0x1E, 0x22));
+    let lit = Rect::from_min_size(track.min + vec2(2.0, 2.0), vec2(36.0, 20.0));
+    ui.painter().rect_filled(lit, 5, crate::left::CARD_FILL);
+    ui.painter().text(lit.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK_OPEN.to_string(), lucide(14.0), TEXT);
+    let all = Rect::from_min_size(track.min + vec2(42.0, 2.0), vec2(36.0, 20.0));
+    let all_resp = ui.interact(all, rid.with("all"), Sense::click()).on_hover_text("All corners");
+    ui.painter().text(all.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::LOCK.to_string(), lucide(14.0), if all_resp.hovered() { TEXT } else { MUTED });
+    if all_resp.clicked() { set = Some(serde_json::json!(0.0)); }
+    crate::common_props::icon_button(ui, pos2(x + w - 45.0, cy), '\u{e0f3}', lucide(14.0), rid.with("token"), "Set from radius design token");
+    crate::common_props::icon_button(ui, pos2(x + w - 15.0, cy), '\u{e148}', lucide(14.0), rid.with("reset"), "Reset");
+    let names = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
+    for (slot, name) in names.iter().enumerate() {
+        let left = if slot % 2 == 0 { x } else { x + w - 105.0 };
+        let fr = Rect::from_min_size(pos2(left, ink + if slot < 2 { 23.0 } else { 63.0 }), vec2(105.0, 31.0));
+        let key = crate::right::RADIUS_KEYS[slot];
+        if bound(ui, fr, id, key, bindings) { continue; }
+        if let (_, Some(text)) = crate::common_props::value_field(ui, fr, rid.with(slot), "", "", false) {
+            if let Ok(v) = text.trim().parse::<f64>() {
+                if v.is_finite() {
+                    let mut corners = serde_json::Map::new();
+                    for (i, n) in names.iter().enumerate() { corners.insert((*n).into(), serde_json::json!(if i == slot { v.max(0.0) } else { 0.0 })); }
+                    set = Some(serde_json::Value::Object(corners));
+                }
+            }
+        }
+        let at = Rect::from_center_size(pos2(fr.right() - 16.0, fr.center().y), vec2(20.0, 20.0));
+        crate::bindings::variable_button_at(ui, at, &format!("Border Radius {name}"), id, key, VarType::Double, bindings, choices);
+    }
+    // The corners' mark: brackets of 14 at the four corners of a 50 square.
+    let mark = Rect::from_min_size(pos2(x + 113.0, ink + 34.0), vec2(50.0, 50.0));
+    let stroke = Stroke::new(1.5, MUTED);
+    for (c, dx, dy) in [(mark.left_top(), 1.0, 1.0), (mark.right_top(), -1.0, 1.0), (mark.left_bottom(), 1.0, -1.0), (mark.right_bottom(), -1.0, -1.0)] {
+        ui.painter().line_segment([c, c + vec2(14.0 * dx, 0.0)], stroke);
+        ui.painter().line_segment([c, c + vec2(0.0, 14.0 * dy)], stroke);
+    }
+    set
+}
+
 /// The binding keys of a text style group: Font Size, Text Color, Line Height, Letter Spacing.
 #[derive(Clone, Copy)]
 pub struct StyleKeys { pub size: &'static str, pub color: &'static str, pub line_height: &'static str, pub letter_spacing: &'static str }
@@ -500,7 +548,8 @@ pub fn head_icons(ui: &mut Ui, id: Id, glyphs: &[(char, &str, &str)]) -> Option<
 /// A section's head drawn in a body (Disable Dropdown: 70-dropdown/04): the bold title at `ink`, its switch at the
 /// end; true when clicked.
 pub fn title_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, salt: (u64, &str), name: &str, on: &mut bool) -> bool {
-    title(ui, x, ink, name);
+    // Lighter than a section's title: Inter SemiBold (70-dropdown/04 « Disable Dropdown », 71-checkbox/06).
+    ui.painter().text(pos2(x, ink - 2.0), Align2::LEFT_TOP, name, crate::setup_kit::semibold(13.0), TEXT);
     let s = Rect::from_min_size(pos2(x + w - 30.0, ink + 5.0 - 9.0), vec2(30.0, 18.0));
     let resp = ui.interact(s.expand(3.0), Id::new(("form-title-switch", salt)), Sense::click());
     tp::paint_switch(ui, s, *on, true);

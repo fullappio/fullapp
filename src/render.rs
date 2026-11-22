@@ -483,7 +483,7 @@ impl<'a> Renderer<'a> {
                 if down {
                     let width = if full { wf } else { tw("Example").max(tw(label)) + 18.0 * s };
                     vec2(width, if full { 87.0 } else { 77.0 } * s)
-                } else if n.kind == Kind::Row && !n.props.scroll().scrollable && n.inspector.widget_fields.get("mainAxisSize").is_none_or(|i| i.value != "min") {
+                } else if matches!(n.kind, Kind::Row | Kind::Flex) && !n.props.scroll().scrollable && n.inspector.widget_fields.get("mainAxisSize").is_none_or(|i| i.value != "min") {
                     // A Row takes the width it's given (Main Axis Size max): « Example → Row » at its start
                     // (widgets/flutterflow/03-row/01-ajout).
                     vec2(wf, 33.0 * s)
