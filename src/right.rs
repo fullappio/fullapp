@@ -202,19 +202,22 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 17.0) } else { (glyph, "lucide-light", 16.0) };
     ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(),
         FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { MUTED.gamma_multiply(0.5) } else if on { TEXT } else { MUTED });
-    // Wrapped at 360 under the button, kept inside the window (03-column/43: « Save this widget block as a template that
+    // Wrapped at 362, 5 under the button, kept inside the window (03-column/43: « Save this widget block as a template that
     // you can reuse across / projects. »).
     let tip = if hint.is_empty() { title } else { hint };
-    panel_tip_wrapped(ui, response.id, rect, response.hovered(), tip, 360.0, false);
+    panel_tip_wrapped(ui, response.id, rect.with_max_y(rect.bottom() - 4.0), response.hovered(), tip, 362.0, false);
     response
 }
+
+/// The tooltips' text size (03-column/49-hover-onglet-6: « Documentation & Accessibility » 172 wide).
+const TIP_SIZE: f32 = 12.0;
 
 /// A wrapped tooltip of the panel (lines 16 apart, wrapped at `wrap`), centred on `target`, under it (9 below) or above
 /// it (8 above) (03-column/50-hover-conditional, 52-hover-responsive-1), kept 11 inside the window's right edge.
 pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hovered: bool, text: &str, wrap: f32, above: bool) {
     if text.is_empty() || !hovered { return; }
     if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(13.0), TEXT, wrap);
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(TIP_SIZE), TEXT, wrap);
     for section in &mut job.sections { section.format.line_height = Some(16.0); }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let size = vec2(galley.size().x + 16.0, galley.size().y + 12.0);
@@ -232,7 +235,7 @@ pub(crate) fn panel_tip_wrapped(ui: &Ui, id: egui::Id, target: egui::Rect, hover
 pub(crate) fn panel_tip(ui: &Ui, response: &egui::Response, text: &str) {
     if text.is_empty() || !response.hovered() { return; }
     if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
-    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(13.0), TEXT);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(TIP_SIZE), TEXT);
     let size = vec2(galley.size().x + 16.0, 24.0);
     let screen = ui.ctx().content_rect();
     let x = (response.rect.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - 11.0 - size.x);
@@ -786,7 +789,8 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
     let mut each = ui.data(|d| d.get_temp::<bool>(mode_id)).unwrap_or(true);
     ui.horizontal(|ui| {
         if let Some(label) = label {
-            ui.allocate_ui_with_layout(vec2(64.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            // The label column: the switch 69 after the content's left (04-appbar/29-flexible-space-on: 1370).
+            ui.allocate_ui_with_layout(vec2(76.0, 34.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.label(RichText::new(label).color(MUTED).size(12.5));
             });
         }
