@@ -68,7 +68,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             }
             // Another tab's content starts 13 under the tabs (05-text/41…44: « Actions | Action Blocks » at 169).
             ui.add_space(if !widget_head { 6.0 } else if app.right == RightTab::Properties { 3.0 } else { 2.0 });
-            let mut scroll = egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]);
+            // No scroll bar: the original's list scrolls without one (03-column/02-panneau-milieu).
+            let mut scroll = egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
             // Audit states scrolled like the original's captures (orig/07-properties).
             if let Some(offset) = ui.data(|d| d.get_temp::<f32>(egui::Id::new("audit_right_scroll"))) { scroll = scroll.vertical_scroll_offset(offset); }
             scroll.show(ui, |ui| {
@@ -191,7 +192,7 @@ pub(crate) fn name_field<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui, f
 }
 
 /// A head button, 38 wide, its glyph 4 right of its centre (◇ at 1523 after a field ending at 1500), a 30 × 31 hover
-/// behind it, and its tooltip under it: the hint, else the title; none when both are empty (the layout button).
+/// behind it, and its tooltip under it: the hint, else the title; none when both are empty.
 pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(vec2(if hint.is_empty() && !title.is_empty() { 34.0 } else { 38.0 }, 32.0), Sense::click());
     let on = response.hovered() && ui.is_enabled();
@@ -201,8 +202,10 @@ pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> 
     let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 17.0) } else { (glyph, "lucide-light", 16.0) };
     ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(),
         FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { MUTED.gamma_multiply(0.5) } else if on { TEXT } else { MUTED });
+    // Wrapped at 360 under the button, kept inside the window (03-column/43: « Save this widget block as a template that
+    // you can reuse across / projects. »).
     let tip = if hint.is_empty() { title } else { hint };
-    panel_tip(ui, &response, tip);
+    panel_tip_wrapped(ui, response.id, rect, response.hovered(), tip, 360.0, false);
     response
 }
 
@@ -308,7 +311,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             if !bare && head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
                 app.convert_to_component();
             }
-            if !bare && head_button(ui, '\u{e207}', "", "").clicked() {
+            if !bare && head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
                 if let Some(node) = app.selected_node().cloned() {
                     match crate::marketplace::save(&app.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
                         Ok(name) => app.toast(format!("Saved template {name}")),
@@ -317,7 +320,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             if themed && !bare
-                && head_button(ui, '\u{e59f}', "", "").clicked() {
+                && head_button(ui, '\u{e59f}', "", "Save this widget as a theme widget that you can reuse across projects.").clicked() {
                 app.save_selected_as_theme_widget();
             }
         } else {
@@ -412,6 +415,8 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
         (_, "Page (Scaffold) Properties") => "Basic properties for the default scaffold of the page.",
         (_, "Nav Bar Item Properties") => "Properties of the Nav Bar item for this page.",
         (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
+        (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
+        ("Text", "Text Properties") => "Appearance properties for this text.",
         (_, "Value Key") => "A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.",
         ("ListTile" | "SlidableListTile", "Slidable Properties") => "Toggle whether this ListTile is slidable and add slidable actions.",
         ("ListTile" | "SlidableListTile", "Style Properties") => "Appearance properties for this ListTile.",
@@ -798,7 +803,8 @@ pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(MUTED)).frame(false)).on_hover_text("Reset Padding").clicked() { *p = [0.0; 4]; }
             let hexagon = ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(MUTED)).frame(false)).on_hover_text("Set from spacing design token");
-            if label.is_some() { ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(MUTED)).frame(false)).on_hover_text("Copy"); }
+            // The copy button only once a side is set (04-appbar/29-flexible-space-on: the token and the reset alone).
+            if label.is_some() && p.iter().any(|v| *v != 0.0) { ui.add(egui::Button::new(lucide_text('\u{e09e}', 13.0).color(MUTED)).frame(false)).on_hover_text("Copy"); }
             egui::Popup::menu(&hexagon).show(|ui| {
                 ui.label(RichText::new("Spacing").strong());
                 for (name, value) in tokens {

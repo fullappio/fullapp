@@ -25,6 +25,7 @@ pub fn bump_ids(project: &Project) {
     for p in &project.pages {
         max = max.max(p.id);
         p.root.walk(&mut |n| max = max.max(n.id));
+        if let Some(t) = p.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()) { t.walk(&mut |n| max = max.max(n.id)); }
     }
     for c in &project.components {
         max = max.max(c.id);
@@ -1171,6 +1172,10 @@ pub struct ButtonExtras {
     pub letter_spacing: f32,
     /// x, y, blur of black shadows at 25 %.
     pub text_shadows: Vec<[f32; 3]>,
+    /// Each shadow's colour (the Text's Shadows › Color, Secondary Text for a new one); a shadow without one is black at
+    /// 25 %.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub text_shadow_colors: Vec<ColorRef>,
     pub show_loading: bool,
     pub disable_options: bool,
     pub disabled_color: ColorRef,
@@ -1272,7 +1277,7 @@ impl Default for ButtonExtras {
     fn default() -> Self {
         Self {
             font_family: String::new(), font_weight: 400, strikethrough: false, line_height: 0.0, letter_spacing: 0.0,
-            text_shadows: vec![], show_loading: true, disable_options: false, disabled_color: ColorRef::None,
+            text_shadows: vec![], text_shadow_colors: vec![], show_loading: true, disable_options: false, disabled_color: ColorRef::None,
             disabled_text_color: ColorRef::None, hover_style: false, hover_color: ColorRef::None, hover_text_color: ColorRef::None,
             hover_border_color: ColorRef::None, hover_elevation: None, disable_preview: false,
             icon_color: ColorRef::None, icon_trailing: false, icon_padding: [0.0; 4],
@@ -2414,6 +2419,15 @@ pub struct AppBar {
     /// Column, then AppBar); a project whose outline names the bar first (VocoStar's UserLibrary) keeps it first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub after_body: bool,
+    /// The title as the widget it is in FlutterFlow (the AppBar's « Text » child, ID Text_…): its own settings, actions,
+    /// animations and documentation (crate::app_bar_title). None for a bar saved before (its title is `title`,
+    /// `title_style` and `text_color`, made into a Text when it is selected); `title` and the two others mirror it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_widget: Option<Box<Node>>,
+    /// What the AppBar's panel sets besides the above (crate::app_bar: name, visibility, collapsing, heights, bottom
+    /// section, flexible space, background, additional properties); left out of the project while unchanged.
+    #[serde(default, skip_serializing_if = "crate::app_bar::Options::is_default")]
+    pub options: crate::app_bar::Options,
 }
 
 fn color_none() -> ColorRef {
@@ -2435,6 +2449,8 @@ impl Default for AppBar {
             title_style: String::new(),
             template: String::new(),
             after_body: false,
+            title_widget: None,
+            options: Default::default(),
         }
     }
 }
@@ -2563,7 +2579,9 @@ impl Page {
             exclude_background_dismiss_from_accessibility: false,
             disable_android_back_button: false,
             disable_resize_to_avoid_bottom_inset: false,
-            root: Node::new(Kind::Column).with(new_page_root),
+            // A new page's Column centres its children across (FlutterFlow 7.2.44: Cross Axis Alignment shows Center,
+            // captures 03-column), unlike a Column dropped from the palette.
+            root: Node::new(Kind::Column).with(new_page_root).with(|p| *p.cross_axis_mut() = CrossAxis::Center),
             on_load: vec![],
             on_dispose: vec![],
             params: vec![],
@@ -3496,6 +3514,8 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
             let mut c = Node::new(Kind::Column);
             c.props.width_mode = SizeMode::Fill;
             c.props.height_mode = SizeMode::Fill;
+            // A blank page's Column: Cross Axis Alignment Center (FlutterFlow 7.2.44, captures 03-column).
+            *c.props.cross_axis_mut() = CrossAxis::Center;
             c
         }
     };

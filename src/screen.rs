@@ -297,9 +297,10 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         if let Some(ab) = &page.app_bar {
             // The bar's own Toolbar Height (or AppBar Height) when set — 0 leaves only the status
             // bar in its colour — else the App Bar settings' height.
-            let h = ab.toolbar_height.or(ab.appbar_height).map(|v| v.max(0.0) * s)
-                .unwrap_or_else(|| crate::settings_visual::number(a.project, "appbar.height", 56.0, 40.0, 120.0) * s);
-            let bar = Rect::from_min_max(screen.min, pos2(screen.right(), screen.top() + status_h + h));
+            // Its bottom section and a collapsible bar's expanded height too (crate::app_bar::canvas_heights).
+            let (h, bottom_h) = crate::app_bar::canvas_heights(ab, crate::settings_visual::number(a.project, "appbar.height", 56.0, 40.0, 120.0), a.viewport.y);
+            let (h, bottom_h) = (h * s, bottom_h * s);
+            let bar = Rect::from_min_max(screen.min, pos2(screen.right(), screen.top() + status_h + h + bottom_h));
             let fill = resolve(&ab.fill);
             let mut r = CornerRadius::ZERO;
             r.nw = rad.min(255.0) as u8;
@@ -309,12 +310,16 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 clip.add(sh.as_shape(bar, r));
             }
             clip.rect_filled(bar, r, fill);
+            // Add Background Widget: its Image behind the toolbar (30-background-widget-on).
+            crate::app_bar::paint_background(&clip, ab, bar, r);
             status_on_dark = fill.r() as u32 + fill.g() as u32 + fill.b() as u32 <= 3 * 160;
             let tc = resolve(&ab.text_color);
-            let row = Rect::from_min_max(pos2(screen.left(), bar.bottom() - h), bar.max);
+            let row = Rect::from_min_max(pos2(screen.left(), bar.top() + status_h), pos2(screen.right(), bar.top() + status_h + h));
+            // Edit in UI Builder: the background alone.
+            let toolbar = !ab.options.edit_background || ab.options.background.is_none();
             let mut x = row.left() + 16.0 * s;
             let back_style = crate::settings::get(a.project, "appbar.back", "Arrow");
-            let show_back = back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
+            let show_back = toolbar && back_style != "Hidden" && (ab.back_button || (a.preview && a.can_go_back));
             if page.drawer && !show_back {
                 let b = Rect::from_center_size(pos2(x + 12.0 * s, row.center().y), Vec2::splat(40.0 * s));
                 clip.text(b.center(), Align2::CENTER_CENTER, "☰", FontId::proportional(20.0 * s), tc);
@@ -344,17 +349,13 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
                 // original's title starts 72 dp in (AppointmentDetailPage capture, 2026-11-15).
                 x += 56.0 * s;
             }
-            // The title's own theme style when it has one, else the App Bar settings' size.
-            let font = if ab.title_style.is_empty() {
-                FontId::new(crate::settings_visual::number(a.project, "appbar.title_size", 22.0, 10.0, 48.0) * s, bold_family())
-            } else {
-                let st = a.project.theme.style(&ab.title_style);
-                crate::render::atlas_safe_font(clip.ctx(), FontId::new(st.size * s, if st.bold { bold_family() } else { egui::FontFamily::Proportional }))
-            };
-            if ab.center_title {
-                clip.text(row.center(), Align2::CENTER_CENTER, crate::localization::preview_text(a.project,&ab.title), font, tc);
-            } else {
-                clip.text(pos2(x, row.center().y), Align2::LEFT_CENTER, crate::localization::preview_text(a.project,&ab.title), font, tc);
+            // Centred, after the leading button, or in its flexible space (crate::app_bar::title_anchor).
+            let (at, align) = crate::app_bar::title_anchor(ab, row, bar, x, s);
+            if toolbar {
+                // The title is a Text widget (crate::app_bar_title): its own style, colour, shadows…; « [Text Widget] »
+                // while empty. Its box is kept for the canvas to select it.
+                let drawn = crate::app_bar_title::paint(&clip, a.project, ab, at, align, s, a.dark, tc);
+                clip.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("app_bar_title_rect", page.id)), drawn.unwrap_or(Rect::NOTHING)));
             }
             out.app_bar = Some(bar);
             top = bar.bottom();
