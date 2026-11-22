@@ -138,7 +138,8 @@ pub(crate) fn drop_target(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Op
 /// page d'avant, rétablir le remet ; l'aperçu le montre sans paniquer.
 #[test]
 fn every_palette_widget_drops_selects_undoes_and_previews() {
-    each(palette_kinds(), |&kind| {
+    // A VerticalDivider goes in a Row only (refused in a Column: every_parent_takes_dropped_widgets_coherently).
+    each(palette_kinds().into_iter().filter(|k| *k != Kind::VerticalDivider).collect::<Vec<_>>(), |&kind| {
         let ctx = egui::Context::default();
         let column = Node::new(Kind::Column);
         let column_id = column.id;
@@ -539,7 +540,7 @@ fn a_component_never_contains_itself_through_another() {
     let before = app.project.clone();
     app.add_component(aid, Some((root, 0)));
     assert!(app.project == before, "{}", diff(&before, &app.project));
-    assert!(app.toasts.last().is_some_and(|(t, _)| t == "A component can't contain itself"));
+    assert!(app.toasts.last().is_some_and(|(t, _)| t == &format!("{}A component can't contain itself", crate::app::TOAST_ERROR)));
     // Coller une instance de A copiée ailleurs.
     app.clipboard = Some(Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = aid));
     app.selected = Some(root);

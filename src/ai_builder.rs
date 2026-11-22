@@ -3253,7 +3253,7 @@ mod compact_tests {
                 }
                 fix_page_root(&mut v, &mut Default::default()).unwrap();
                 let back: crate::model::Node = serde_json::from_value(v).unwrap();
-                assert!(back == pg.root, "{} › {}: the root changed", p.name, pg.name);
+                assert!(back == pg.root, "{} › {}: the root changed:\n{}", p.name, pg.name, crate::widgets::node_diff(&back, &pg.root));
                 pages += 1;
             }
         }
@@ -3296,7 +3296,7 @@ mod compact_tests {
                 full += serde_json::to_string(root).unwrap().len();
                 fix_node(&mut v, &mut Default::default()).unwrap();
                 let back: crate::model::Node = serde_json::from_value(v).unwrap();
-                assert!(back == *root, "{}: {:?} #{} changed", p.name, root.kind, root.id);
+                assert!(back == *root, "{}: {:?} #{} changed:\n{}", p.name, root.kind, root.id, crate::widgets::node_diff(&back, root));
             }
         }
         // The point of it: far less to read.
@@ -4161,7 +4161,7 @@ mod compact_tests {
             n
         };
         let mut nodes = vec![];
-        nodes.push(with(Kind::GoogleMap, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\nbad"), ("marker_icon", "Asset"),
+        nodes.push(with(Kind::GoogleMap, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\nbad"), ("marker_icon", "Image"),
             ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"), ("lat", "48.856613"), ("lng", "2.35220"), ("zoom", "11.0"), ("interact", "false"),
             ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"), ("user_location", "true"), ("compass", "true"), ("toolbar", "true"), ("traffic", "true"),
             ("center_tap", "false"), ("update_move", "true"), ("other", "kept")]));
@@ -4205,7 +4205,7 @@ mod compact_tests {
         selector.props.width_mode = SizeMode::Auto;
         *selector.props.fill_mut() = ColorRef::None;
         nodes.push(selector);
-        nodes.push(with(Kind::Calendar, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
+        nodes.push(with(Kind::Calendar, &[("style", "Material"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
             ("week", "true"), ("monday", "true"), ("row_h", "48.0"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"), ("fixed", "true"),
             ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21"), ("title_style", "Headline Small"), ("dow_style", "Label Small"),
             ("date_style", "Body Large"), ("selected_style", "Title Large"), ("today_style", "Body Small"), ("booked_style", "Label Large"), ("inactive_style", "Body Small"),
@@ -4270,7 +4270,7 @@ mod compact_tests {
         let mut youtube = with(Kind::YoutubePlayer, &[("url", "")]);
         bind(&mut youtube, "fullscreen", "Boolean");
         nodes.push(youtube);
-        let mut media = with(Kind::MediaDisplay, &[("path", "https://example.com/a.mp4"), ("view", "Video"), ("radius", "12.0"), ("fit", "Fit Width"), ("cached", "true"),
+        let mut media = with(Kind::MediaDisplay, &[("path", "https://example.com/a.mp4"), ("view", "Video Player"), ("radius", "12.0"), ("fit", "Fit Width"), ("cached", "true"),
             ("aspect", "2"), ("autoplay", "true"), ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false"), ("other", "kept")]);
         *media.props.image_seed_mut() = 42;
         media.props.width = 120.0;
@@ -4348,7 +4348,7 @@ mod compact_tests {
         bind(&mut lottie, "auto", "Boolean");
         bind(&mut lottie, "path", "String");
         nodes.push(lottie);
-        nodes.push(with(Kind::RiveAnimation, &[("source", "Asset"), ("path", "assets/a.riv"), ("artboard", "  Board 2 "), ("animations", "Intro,Idle"), ("type", "Loop"), ("auto", "false"),
+        nodes.push(with(Kind::RiveAnimation, &[("source", "Asset"), ("path", "assets/a.riv"), ("artboard", "  Board 2 "), ("animations", "Intro,Idle"), ("type", "Continuous"), ("auto", "false"),
             ("preview", "true"), ("w", "300.0"), ("h", "60"), ("h_unit", "%"), ("fit", "None"), ("other", "kept")]));
         nodes.push(with(Kind::RiveAnimation, &[("animations", ""), ("artboard", ""), ("preview", "false"), ("type", "Once")]));
         nodes.push(with(Kind::RiveAnimation, &[("animations", "Intro, Main Loop")]));

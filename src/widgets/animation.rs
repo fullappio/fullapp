@@ -452,7 +452,7 @@ mod tests {
         once.props.spec.insert("auto".into(), "false".into());
         let mut looping = Node::new(Kind::RiveAnimation);
         looping.id = 7702;
-        looping.props.spec.insert("type".into(), "Loop".into());
+        looping.props.spec.insert("type".into(), "Continuous".into());
         looping.props.spec.insert("animations".into(), "Idle, Run".into());
         bind(&mut looping, "auto", "flag", "Boolean");
         let mut button = Node::new(Kind::Button);

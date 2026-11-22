@@ -347,11 +347,10 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.value_mut() = 12.0;
             *p.color_mut() = ColorRef::theme("Error");
         }
-        // 40-adbanner: Width 100.0 in % of the screen (across the page), 50 high.
+        // Across the page, 50 high; dropped from the palette, Width 100.0 % (crate::widgets::palette_defaults: a template
+        // keeps no spec entry, else a widget in pixels couldn't be saved apart from it).
         Kind::AdBanner => {
-            p.width_mode = SizeMode::Fixed;
-            p.width = 100.0;
-            p.spec.insert("width_unit".into(), "%".into());
+            fill_w(p);
             fixed_h(p, 50.0);
         }
         // 64-genui-chat: Width and Height unset (400 high on the canvas), its settings its spec rows

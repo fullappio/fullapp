@@ -844,10 +844,15 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
 
 /// The Dart of a Border Radius kept by `border_radius`: BorderRadius.only of the corners once they differ, else
 /// BorderRadius.circular of `all` (its variable or its number).
-pub fn radius_dart(p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
-    if p.spec.contains_key("radii") {
+pub fn radius_dart(g: &crate::codegen::Gen, p: &WidgetProps, kind: Kind, key: &str, all: &str) -> String {
+    let keys = crate::right::RADIUS_KEYS;
+    if p.spec.contains_key("radii") || keys.iter().any(|k| p.bindings.contains_key(*k)) {
         let c = corners(p, kind, key);
-        let v = |i: usize| decimal(c[i].unwrap_or(0.0) as f64);
+        // Each corner, or the variable set on it (its ⚙).
+        let v = |i: usize| match crate::bindings::dart_value(g.project, p, keys[i]) {
+            Some(var) => format!("({var}).toDouble()"),
+            None => decimal(c[i].unwrap_or(0.0) as f64),
+        };
         return format!("BorderRadius.only(topLeft: Radius.circular({}), topRight: Radius.circular({}), bottomLeft: Radius.circular({}), bottomRight: Radius.circular({}))", v(0), v(1), v(2), v(3));
     }
     format!("BorderRadius.circular({all})")

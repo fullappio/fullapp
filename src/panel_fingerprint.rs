@@ -2515,7 +2515,7 @@ mod tests {
             ("still", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("artboard", "Still"), ("animations", "")])), &[]),
             ("missing", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "missing-fingerprint.riv")])), &[]),
             ("no_path", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "")])), &[]),
-            ("options", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("source", "Asset"), ("type", "Loop"), ("auto", "false"), ("w", "300"),
+            ("options", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("source", "Asset"), ("type", "Continuous"), ("auto", "false"), ("w", "300"),
                 ("h", "inf"), ("fit", "Contain"), ("preview", "true"), ("animations", "Intro, Idle")])), &[]),
             ("folded", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY)])), &["Animations"]),
             ("bound", paged(Kind::RiveAnimation, |n| {
@@ -2617,7 +2617,7 @@ mod tests {
                 spec(&mut n.props, &[("path", "https://example.com/photo.jpg"), ("radius", "16"), ("fit", "Contain"), ("cached", "true")]);
                 sized(&mut n.props, Some(240.0), Some(180.0), false);
             }), &[]),
-            ("video", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("path", "https://example.com/clip.mp4"), ("view", "Video"), ("aspect", "1.5"), ("autoplay", "true"),
+            ("video", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("path", "https://example.com/clip.mp4"), ("view", "Video Player"), ("aspect", "1.5"), ("autoplay", "true"),
                 ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false")])), &[]),
             ("percent", paged(Kind::MediaDisplay, |n| sized(&mut n.props, Some(50.0), Some(f32::INFINITY), true)), &[]),
             ("emptied", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("radius", ""), ("aspect", ""), ("path", "")])), &[]),
@@ -2681,7 +2681,7 @@ mod tests {
     fn calendar_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", paged(Kind::Calendar, |_| {})),
-            ("options", paged(Kind::Calendar, |n| spec(&mut n.props, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "2026-11-13"), ("color", "#123456ff"),
+            ("options", paged(Kind::Calendar, |n| spec(&mut n.props, &[("style", "Material"), ("selection", "Date Range"), ("initial", "2026-11-13"), ("color", "#123456ff"),
                 ("icon_color", "Tertiary"), ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"),
                 ("fixed", "true"), ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21")]))),
             ("styles", paged(Kind::Calendar, |n| spec(&mut n.props, &[("title_style", "Headline Small"), ("dow_style", "Label Small"), ("date_style", "Body Large"),
@@ -2734,7 +2734,7 @@ mod tests {
             ("multiple_latlng", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\n13.2, -59.7")])), &[]),
             ("multiple_document", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_documents", "a\nb")])), &[]),
             ("multiple_data", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "Data Type"), ("marker_datas", "places")])), &[]),
-            ("options", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"),
+            ("options", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"),
                 ("lat", "48.8566"), ("lng", "2.3522"), ("zoom", "11"), ("interact", "false"), ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"),
                 ("user_location", "true"), ("compass", "true"), ("toolbar", "true"), ("traffic", "true"), ("center_tap", "false"), ("update_move", "true")])), &[]),
             ("emptied", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("lat", ""), ("lng", ""), ("zoom", "")])), &[]),
@@ -2746,7 +2746,7 @@ mod tests {
                 }
             }), &[]),
             ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
-            ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
+            ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
             // Marker Document from a variable (17/11: a variable box, as the original's).
             ("document_bound", paged(Kind::GoogleMap, |n| {
                 spec(&mut n.props, &[("markers", "Single")]);

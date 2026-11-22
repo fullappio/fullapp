@@ -248,7 +248,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))
         .arg("direction", format!("Axis.{}", if ws::text(p, k, "axis") == "Horizontal" { "horizontal" } else { "vertical" }))
-        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(p.form().initial_option.trim()));
+        .arg_if(!p.form().initial_option.trim().is_empty() || p.bindings.contains_key("initial_option"), "initialValue",
+            || crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form().initial_option.trim())));
     // 0x46ca64: the focus border goes to the radio button's own focus parameters.
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
         for line in focus_border_props_named(g.names, f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
@@ -258,7 +259,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c = c.arg_if(!f.border_text, "showBorderAroundRadioButtonAndText", || "false".into());
     }
     c.arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
-        .arg_if(ws::on(p, k, "selected.custom"), "selectedTextStyle", || g.spec_style(p, k, "selected"))
+        // The selected option's own style: the whole group (family, weight, line height, letter spacing…) and its ⚙.
+        .arg_if(ws::on(p, k, "selected.custom"), "selectedTextStyle", || {
+            let s = crate::form_kit::spec_style(p, k, "selected");
+            g.text_style_code(&s, if s.style().is_empty() { "Body Medium" } else { s.style() })
+        })
         .arg_if(g.spec_color(p, k, "unselected_color").is_some(), "inactiveRadioButtonColor", || g.spec_color(p, k, "unselected_color").unwrap_or_default())
         // Option Height, Option Width and Option Spacing, or their variables (⚙ "height", "width", "spacing": each
         // option's size, not the widget's, Gen::node_inner leaving them out).
@@ -269,7 +274,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("alignment", format!("WrapAlignment.{}", match ws::text(p, k, "align").as_str() { "Center" => "center", "End" => "end", _ => "start" }))
         .arg("buttonOnRight", (ws::text(p, k, "position") == "Right").to_string())
         // Allow Unselected and Disable (right/strips/radiobutton).
-        .arg_if(ws::on(p, k, "allow_unselected"), "toggleable", || "true".into())
+        .arg_if(ws::on(p, k, "allow_unselected") || p.bindings.contains_key("allow_unselected"), "toggleable",
+            || crate::bindings::dart_value(g.project, p, "allow_unselected").unwrap_or_else(|| "true".into()))
         .arg_if(ws::on(p, k, "disable"), "isDisabled", || "true".into())
 }
 

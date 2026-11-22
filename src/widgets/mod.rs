@@ -256,6 +256,12 @@ pub fn palette_defaults(node: &mut crate::model::Node) {
         Kind::ListView => list_view::palette_defaults(node),
         Kind::GridView => grid_view::palette_defaults(node),
         Kind::MuxBroadcast => mux_panel::palette_defaults(node),
+        // 40-adbanner/01: Width 100.0 % of the screen.
+        Kind::AdBanner => {
+            node.props.width_mode = crate::model::SizeMode::Fixed;
+            node.props.width = 100.0;
+            node.props.spec.insert("width_unit".into(), "%".into());
+        }
         _ => {}
     }
 }
@@ -372,6 +378,17 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     // Switches without ⚙ whose binding the code reads (`Gen::spec_on`).
     (Kind::GoogleMap, &["zooming", "zoom_buttons", "gestures", "toolbar"]), (Kind::PinCode, &["autofill", "autofocus", "cursor"]),
     (Kind::CreditCardForm, &["border_type", "filled", "obscure_cvv"]), (Kind::Expandable, &["tap_collapse", "tap_header"]),
+    // The panels of the « Widgets » parity (widgets/flutterflow 10 … 83): the ⚙ the original shows, each read by the code.
+    (Kind::Badge, &["animate", "show_badge"]), (Kind::CheckboxGroup, &["initial"]), (Kind::ChoiceChips, &["radius"]),
+    (Kind::CountController, &["border_width", "inc_icon_size", "radius"]),
+    (Kind::Divider, &["indent", "end_indent", "line_width"]), (Kind::VerticalDivider, &["indent", "end_indent", "line_width"]),
+    (Kind::PaginatedDataTable, &["add_bottom_divider", "add_horizontal_dividers", "add_vertical_dividers", "alternate_row_color", "column_spacing",
+        "data_row_height", "heading_row_color", "heading_row_height", "hide_default_dividers", "hide_paginator", "horizontal_divider_color",
+        "horizontal_divider_thickness", "min_width", "num_rows", "radius", "row_color", "show_first_last", "sort_icon_color", "table_height", "table_width"]),
+    (Kind::RadioButton, &["allow_unselected", "initial_option", "selected.size", "selected.color", "selected.line_height", "selected.letter_spacing"]),
+    (Kind::StaticMap, CORNERS), (Kind::Timer, &["initial_time", "update_interval"]),
+    (Kind::TextField, &["align_label_with_hint", "dense", "filled"]),
+    (Kind::GenUIChat, &["auto_scroll", "avatars", "follow_ups", "header", "header_icon_on", "welcome", "welcome_icon_on"]),
 ];
 /// Each corner of a corner editor (`right::RADIUS_KEYS`).
 const CORNERS: &[&str] = &["radius_tl", "radius_tr", "radius_bl", "radius_br"];
@@ -410,6 +427,11 @@ pub fn has_binding(kind: Kind, key: &str) -> bool {
         _ => key,
     };
     keys.contains(key) || key.strip_prefix("option_").is_some_and(|n| n.parse::<u32>().is_ok() && keys.contains("option_<n>"))
+        // A shader binds each parameter and colour of its presets (crate::widgets::shader::code).
+        || (matches!(kind, Kind::ShaderWrapper | Kind::ShaderFill) && crate::shaders::PRESETS.iter().any(|preset| {
+            let (values, colors) = crate::shaders::default_params(preset.id);
+            values.iter().any(|(k, _)| k == key) || colors.iter().any(|(k, _)| k == key)
+        }))
 }
 
 /// What is wrong with a binding under `key` on a widget of the kind, when it has none there (it would do nothing): the
@@ -4091,7 +4113,7 @@ mod tests {
         *rive.props.label_mut() = "https://example.com/old.riv".into();
         kids.push(rive);
         kids.push(with(Kind::RiveAnimation, 9076, &[("w", "60"), ("w_unit", "%"), ("h", "inf")]));
-        kids.push(with(Kind::RiveAnimation, 9077, &[("type", "Loop"), ("auto", "false"), ("preview", "true")]));
+        kids.push(with(Kind::RiveAnimation, 9077, &[("type", "Continuous"), ("auto", "false"), ("preview", "true")]));
         let mut rive = numbered(Kind::RiveAnimation, 9078);
         for (key, name, ty) in [("path", "name", "String"), ("w", "value", "Double"), ("h", "value", "Double"), ("auto", "flag", "Boolean")] {
             bind_var(&mut rive.props, key, name, ty);
@@ -4316,7 +4338,7 @@ mod tests {
             kids.push(with(Kind::MediaDisplay, 9133 + i as u64, &[("fit", fit), ("path", "assets/images/photo.png")]));
         }
         kids.push(with(Kind::MediaDisplay, 9139, &[("path", "   ")]));
-        kids.push(with(Kind::MediaDisplay, 9140, &[("path", "https://example.com/clip.mp4"), ("view", "Video"), ("aspect", "1.5"), ("autoplay", "true"), ("loop", "false"),
+        kids.push(with(Kind::MediaDisplay, 9140, &[("path", "https://example.com/clip.mp4"), ("view", "Video Player"), ("aspect", "1.5"), ("autoplay", "true"), ("loop", "false"),
             ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false")]));
         kids.push(with(Kind::MediaDisplay, 9141, &[("path", "https://example.com/Clip.MOV?token=1")]));
         kids.push(with(Kind::MediaDisplay, 9142, &[("path", "assets/videos/loop.webm")]));
@@ -4551,7 +4573,7 @@ mod tests {
         kids.push(with(Kind::GoogleMap, 9211, &[("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "thing")]));
         kids.push(with(Kind::GoogleMap, 9212, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "name")]));
         kids.push(with(Kind::GoogleMap, 9213, &[("markers", "None"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6")]));
-        kids.push(with(Kind::GoogleMap, 9214, &[("marker_icon", "Asset"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"), ("lat", " 48.8566 "),
+        kids.push(with(Kind::GoogleMap, 9214, &[("marker_icon", "Image"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"), ("lat", " 48.8566 "),
             ("lng", "2.3522"), ("zoom", "11.5"), ("interact", "false"), ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"), ("user_location", "true"),
             ("compass", "true"), ("toolbar", "true"), ("traffic", "true"), ("center_tap", "false"), ("update_move", "true")]));
         kids.push(with(Kind::GoogleMap, 9215, &[("map_type", "Satellite"), ("map_style", "Silver")]));
@@ -4674,7 +4696,7 @@ mod tests {
         // style of another form; every ⚙ (the initial and booked dates' aren't exported); an On Changed action (not
         // exported).
         kids.push(numbered(Kind::Calendar, 9301));
-        kids.push(with(Kind::Calendar, 9302, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
+        kids.push(with(Kind::Calendar, 9302, &[("style", "Material"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
             ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"), ("fixed", "true"),
             ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21\n it's \n")]));
         kids.push(with(Kind::Calendar, 9303, &[("title_style", "Headline Small"), ("dow_style", "Label Small"), ("date_style", "Body Large"), ("selected_style", "Title Large"),

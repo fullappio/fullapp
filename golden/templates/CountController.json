@@ -47,10 +47,8 @@
     "aspect": 1.0,
     "auto_size": false,
     "bold": false,
-    "border_color": {
-      "Theme": "Alternate"
-    },
-    "border_width": 2.0,
+    "border_color": "None",
+    "border_width": 0.0,
     "button": {
       "disable_options": false,
       "disable_preview": false,
@@ -167,9 +165,7 @@
       }
     },
     "circular": false,
-    "color": {
-      "Theme": "Primary"
-    },
+    "color": "None",
     "columns": 2,
     "component": 0,
     "container": {
@@ -410,8 +406,8 @@
     "gradient_to": {
       "Theme": "Secondary"
     },
-    "height": 100.0,
-    "height_mode": "Auto",
+    "height": 40.0,
+    "height_mode": "Fixed",
     "hint": "",
     "icon": "star",
     "icon_inline": false,
@@ -720,7 +716,7 @@
     "visible": true,
     "visible_if": "",
     "widget_theme": 0,
-    "width": 100.0,
-    "width_mode": "Auto"
+    "width": 120.0,
+    "width_mode": "Fixed"
   }
 }

@@ -1652,7 +1652,7 @@ impl Reader<'_> {
                 if text_of(&l, "source").as_deref() == Some("FF_SOURCE_TYPE_ASSET") { p.spec.insert("source".into(), "Asset".into()); }
                 // Auto Animate is the initial animation status; Animation Type Loop or Once.
                 if let Some(auto) = l.get("initialAnimationStatusValue").and_then(|v| v.get("inputValue")).and_then(Value::as_bool) { p.spec.insert("auto".into(), auto.to_string()); }
-                if let Some(t) = text_of(&l, "animationType") { p.spec.insert("type".into(), if t.ends_with("ONCE") { "Once" } else { "Loop" }.into()); }
+                if let Some(t) = text_of(&l, "animationType") { p.spec.insert("type".into(), if t.ends_with("ONCE") { "Once" } else { "Continuous" }.into()); }
                 if let Some(fit) = text_of(&l, "fit").and_then(|f| f.strip_prefix("FF_BOX_FIT_").map(str::to_string)) {
                     let name: Vec<String> = fit.split('_').map(|w| { let w = w.to_lowercase(); let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect();
                     p.spec.insert("fit".into(), name.join(" "));

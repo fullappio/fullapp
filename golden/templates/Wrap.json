@@ -630,7 +630,7 @@
     },
     "show_in_builder": true,
     "sortable": false,
-    "spacing": 8.0,
+    "spacing": 0.0,
     "step": 1.0,
     "style": "Body Medium",
     "subtitle_style": "Label Medium",

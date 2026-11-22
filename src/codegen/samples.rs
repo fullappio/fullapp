@@ -33,7 +33,7 @@ pub fn kitchen_sink() -> Project {
     };
     list.children.push(with(Kind::DropDown, &[("multi", "true"), ("search", "true"), ("focus_border", "#e53935ff"), ("offset_x", "4"), ("offset_y", "8"), ("max_h", "240")]));
     list.children.push(with(Kind::DropDown, &[("focus_border", "#e53935ff"), ("offset_y", "8")]));
-    list.children.push(with(Kind::Calendar, &[("style", "Classic"), ("selection", "Date Range"), ("months", "2"), ("fixed", "true")]));
+    list.children.push(with(Kind::Calendar, &[("style", "Material"), ("selection", "Date Range"), ("months", "2"), ("fixed", "true")]));
     list.children.push(with(Kind::Chart, &[("x_title", "Month"), ("y_title", "Sales"), ("x_labels", "true"), ("y_labels", "true"), ("x_title_size", "16"), ("legend_on", "true"), ("legend", "2026"), ("grid", "true"), ("border", "true")]));
     list.children.push(with(Kind::Chart, &[("type", "Bar"), ("legend_on", "true"), ("legend", "Bars")]));
     let page_id = p.pages[0].id;

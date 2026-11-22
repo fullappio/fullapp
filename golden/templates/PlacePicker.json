@@ -408,8 +408,8 @@
     "gradient_to": {
       "Theme": "Secondary"
     },
-    "height": 40.0,
-    "height_mode": "Fixed",
+    "height": 100.0,
+    "height_mode": "Auto",
     "hint": "",
     "icon": "star",
     "icon_inline": false,
@@ -718,7 +718,7 @@
     "visible": true,
     "visible_if": "",
     "widget_theme": 0,
-    "width": 200.0,
-    "width_mode": "Fixed"
+    "width": 100.0,
+    "width_mode": "Auto"
   }
 }

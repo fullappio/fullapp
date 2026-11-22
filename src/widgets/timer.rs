@@ -267,7 +267,7 @@ mod tests {
             with(Kind::HtmlView, 8009, &|n| bind(n, "text", "name", "String")),
             with(Kind::Barcode, 8010, &|n| { bind(n, "w", "value", "Double"); spec(n, &[("h", "")]); bind(n, "show_text", "flag", "Boolean"); }),
             with(Kind::LottieAnimation, 8011, &|n| { bind(n, "path", "name", "String"); bind(n, "h", "value", "Double"); spec(n, &[("type", "Once")]); }),
-            with(Kind::RiveAnimation, 8012, &|n| { spec(n, &[("type", "Loop"), ("animations", "Idle, Run")]); bind(n, "auto", "flag", "Boolean"); bind(n, "path", "name", "String"); }),
+            with(Kind::RiveAnimation, 8012, &|n| { spec(n, &[("type", "Continuous"), ("animations", "Idle, Run")]); bind(n, "auto", "flag", "Boolean"); bind(n, "path", "name", "String"); }),
             with(Kind::ProgressBar, 8013, &|n| { spec(n, &[("text_color", "Tertiary")]); *n.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis); }),
             with(Kind::ProgressBar, 8014, &|n| { *n.props.circular_mut() = false; bind(n, "text_color", "tint", "Color"); bind(n, "height", "value", "Double"); }),
             with(Kind::Timer, 8015, &|n| { *n.props.text_align_mut() = crate::model::TextAlignment::End; *n.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Fade); }),

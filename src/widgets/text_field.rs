@@ -128,7 +128,7 @@ static PROPS: [PropSpec; 45] = [
         get: |p| json!(!p.text_field().not_filled), set: |p, v| { p.text_field_mut().not_filled = !from::<bool>("filled", v)?; Ok(()) } },
     color_prop!("borderColor", "Border Color", "border_color", "the enabled border's colour", border_color/border_color_mut),
     color_prop!("fillColor", "Fill Color", "fill", "with filled", fill/fill_mut),
-    color_prop!("focusBorderColor", "Focus Border Color", "focus_border_color", "the focused border's colour; null: Primary (its binding is read only while a colour is set)", text_field/text_field_mut.focus_border_color),
+    color_prop!("focusBorderColor", "Focus Border Color", "focus_border_color", "the focused border's colour; null: none, transparent (its binding is read only while a colour is set)", text_field/text_field_mut.focus_border_color),
     color_prop!("errorBorderColor", "Error Border Color", "error_border_color", "the error and focused error borders' colour; null: none written", text_field/text_field_mut.error_border_color),
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "every border's width", binding: Some("border_width"), fields: &["border_width"],
         get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
@@ -182,6 +182,8 @@ fn set_field(fields: &mut std::collections::BTreeMap<String, crate::bindings::In
 fn field_gear(ui: &mut Ui, after: egui::Rect, name: &str, id: u64, key: &'static str, ty: VarType, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, choices: &[crate::bindings::Choice]) {
     let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
     kit::gear(ui, after, name, id, key, ty, &mut held, choices);
+    // Not one of the widget's bindings (tests: `widgets::binding_keys`): the field's Input keeps it.
+    #[cfg(test)] crate::bindings::SHOWN_KEYS.with(|s| { let mut s = s.borrow_mut(); if s.last().map(String::as_str) == Some(key) { s.pop(); } });
     let variable = held.remove(key).map(Box::new);
     if fields.get(key).and_then(|i| i.variable.clone()) != variable {
         let mut input = fields.get(key).cloned().unwrap_or_else(|| crate::bindings::Input::literal(ty, field_value(fields, key)));

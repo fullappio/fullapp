@@ -171,7 +171,9 @@
               }
             },
             "circular": false,
-            "color": "None",
+            "color": {
+              "Theme": "Secondary Text"
+            },
             "columns": 2,
             "component": 0,
             "container": {
@@ -1612,7 +1614,9 @@
               }
             },
             "circular": false,
-            "color": "None",
+            "color": {
+              "Theme": "Secondary Text"
+            },
             "columns": 2,
             "component": 0,
             "container": {
@@ -3053,7 +3057,9 @@
               }
             },
             "circular": false,
-            "color": "None",
+            "color": {
+              "Theme": "Secondary Text"
+            },
             "columns": 2,
             "component": 0,
             "container": {

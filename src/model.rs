@@ -2989,7 +2989,7 @@ impl Theme {
 /// custom code says the standard names (codegen::custom_rewrite, PLAN_CODE_PROPRE.md phase 5). Format 7: the export has
 /// one code style (the setting `export.code_style` is dropped), and a new Barcode's value is https://fullapp.dev (an
 /// older one keeps https://flutterflow.io/; PLAN_CODE_PROPRE.md phase 6).
-pub const PROJECT_FORMAT: u32 = 7;
+pub const PROJECT_FORMAT: u32 = 8;
 
 fn first_format() -> u32 { 1 }
 
@@ -3085,6 +3085,11 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
             settings.remove(crate::codegen::OLD_CODE_STYLE_SETTING);
         }
         crate::storage::each_widget(v, &mut crate::widgets::barcode::upgrade_to_format_7);
+    }
+    // Format 7 → 8: the defaults and choice labels the « Widgets » parity took from the original; an older widget that
+    // left one out keeps format 7's (crate::storage::upgrade_to_format_8).
+    if format < 8 {
+        crate::storage::each_widget(v, &mut |w| crate::storage::upgrade_to_format_8(w, format >= 2));
     }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)

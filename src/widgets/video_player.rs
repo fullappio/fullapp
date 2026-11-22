@@ -313,7 +313,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
-    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(p, k, "radius", &all)).arg_call("child", image)
+    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(g, p, k, "radius", &all)).arg_call("child", image)
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullVideoPlayer` = `SizedBox(width:,

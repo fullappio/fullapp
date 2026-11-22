@@ -218,7 +218,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(|s| dart_str(s)).collect();
     let mut c = Call::new(g.names.checkbox_group).one_line()
         .arg("options", options::options_code(g, p, &options::written(g, p)))
-        .arg("initiallySelected", format!("[{}]", initial.join(", ")))
+        // Initially Selected ⚙: a list variable as it is, a single text as a list of one.
+        .arg("initiallySelected", match crate::bindings::dart_value(g.project, p, "initial") {
+            Some(v) if p.bindings.get("initial").and_then(|b| crate::bindings::declared(g.project, b)).is_some_and(|d| d.is_list) => format!("{v}.toList()"),
+            Some(v) => format!("[{v}]"),
+            None => format!("[{}]", initial.join(", ")),
+        })
         // Disable: its condition (a Boolean variable), else on or off.
         .arg("disabled", if ws::on(p, k, "disabled") { crate::bindings::dart_value(g.project, p, "disabled").unwrap_or_else(|| "true".into()) } else { "false".into() })
         .arg("itemPadding", edge(&ws::pad(p, k, "item_pad")))

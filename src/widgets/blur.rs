@@ -22,7 +22,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // An older project's radius (the backdrop's corners until Border Radius is set: `clip_radius`).
+    stored: &["radius"],
     description: "Blurs its one child (ImageFiltered), or with backdrop what is behind it (BackdropFilter, in rounded corners under a tinted Container); without applyBlur, the child as it is.",
     props: &PROPS,
     rules: super::no_rules,

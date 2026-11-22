@@ -145,6 +145,76 @@ pub fn strip_foreign_props(v: &mut Value) {
     }
 }
 
+/// What format 7 gave a widget that left a value out, where the « Widgets » parity changed it to the original's
+/// (evidence/parite/widgets): the template's fields (golden/templates as format 7 pinned them) and, under "spec", the
+/// rows' defaults.
+fn format_7_defaults(kind: &str) -> Option<Value> {
+    use serde_json::json;
+    Some(match kind {
+        "AudioPlayer" => json!({ "spec": { "title": "" } }),
+        "Blur" => json!({ "radius": 12.0, "value": 4.0, "fill": { "Custom": [255, 255, 255, 60] } }),
+        "Calendar" => json!({ "spec": { "selected_style": "Title Small", "title_style": "Title Medium" } }),
+        "Chart" => json!({ "options": ["4", "7", "3", "8", "6", "9"] }),
+        "CheckboxGroup" => json!({ "color": { "Theme": "Primary" } }),
+        "ChoiceChips" => json!({ "chips": {
+            "initial_option": "Option 1",
+            "selected": { "icon_size": null, "icon_color": "None", "padding": [12.0, 8.0, 12.0, 8.0] },
+            "unselected": { "border_width": 1.0, "icon_size": null, "border_color": { "Theme": "Alternate" }, "icon_color": "None", "padding": [12.0, 8.0, 12.0, 8.0] },
+        } }),
+        "CountController" => json!({ "width_mode": "Auto", "width": 100.0, "height_mode": "Auto", "height": 100.0, "color": { "Theme": "Primary" },
+            "border_width": 2.0, "border_color": { "Theme": "Alternate" } }),
+        "CreditCardForm" => json!({ "spec": { "border_w": "1", "content_pad": "12,12,12,12" } }),
+        "Expandable" => json!({ "width_mode": "Auto", "height_mode": "Auto", "height": 100.0, "spec": { "collapsed_icon": "expand_more", "expanded_icon": "expand_less" } }),
+        "Flex" => json!({ "cross_axis": "Start" }),
+        "Form" => json!({ "width_mode": "Fill" }),
+        "GenUIChat" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 420.0, "fill": { "Theme": "Primary" }, "hint": "Ask me anything..." }),
+        "LanguageSelector" => json!({ "spec": { "gap": "", "icon": "" } }),
+        "MuxBroadcast" => json!({ "width_mode": "Fill", "height_mode": "Fixed", "height": 200.0, "radius": 8.0 }),
+        "PinCode" => json!({ "style": "Body Medium", "spec": { "cursor_color": "" } }),
+        "PlacePicker" => json!({ "width_mode": "Fixed", "width": 200.0, "height_mode": "Fixed", "height": 40.0 }),
+        "Signature" | "Slider" => json!({ "width_mode": "Fill" }),
+        "StaticMap" => json!({ "spec": { "radius": "0" } }),
+        "Tooltip" => json!({ "spec": { "show": "", "wait": "" } }),
+        "Wrap" => json!({ "spacing": 8.0 }),
+        _ => return None,
+    })
+}
+
+/// The choices the parity renamed to the original's labels (kind, spec key, format 7's label, format 8's).
+const RENAMED_CHOICES: &[(&str, &str, &str, &str)] = &[("Calendar", "style", "Classic", "Material"), ("GoogleMap", "marker_icon", "Asset", "Image"),
+    ("MediaDisplay", "view", "Video", "Video Player"), ("RiveAnimation", "type", "Loop", "Continuous")];
+
+/// Format 7 → 8 (crate::model::upgrade), on a widget as saved: what it left out keeps format 7's value
+/// (`format_7_defaults`) — the template's fields only in a compact file (format 2 and later wrote them all), the rows'
+/// defaults in every file — and a renamed choice takes its new label.
+pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
+    let Some(kind) = node.get("kind").and_then(Value::as_str).map(str::to_string) else { return };
+    let renamed: Vec<_> = RENAMED_CHOICES.iter().filter(|(k, ..)| *k == kind).collect();
+    let old = format_7_defaults(&kind);
+    if renamed.is_empty() && old.is_none() { return; }
+    let Some(o) = node.as_object_mut() else { return };
+    let Some(props) = o.entry("props").or_insert_with(|| serde_json::json!({})).as_object_mut() else { return };
+    let mut old = old.unwrap_or_else(|| serde_json::json!({}));
+    let rows = old.as_object_mut().and_then(|o| o.remove("spec"));
+    // A field the kind no longer reads (a GenUIChat's fill) takes a new widget's value, as format 5 does.
+    if let (Ok(k), Some(fields)) = (serde_json::from_value::<Kind>(Value::from(kind.as_str())), old.as_object_mut()) {
+        let own = crate::widgets::own_fields(k);
+        fields.retain(|field, _| own.has(field));
+    }
+    if compact {
+        let mut whole = Value::Object(std::mem::take(props));
+        fill_missing(&mut whole, &old);
+        if let Value::Object(filled) = whole { *props = filled; }
+    }
+    let had_spec = props.contains_key("spec");
+    let spec = props.entry("spec").or_insert_with(|| serde_json::json!({}));
+    if let Some(rows) = rows { fill_missing(spec, &rows); }
+    for (_, key, from, to) in renamed {
+        if let Some(v) = spec.get_mut(*key).filter(|v| v.as_str() == Some(from)) { *v = Value::from(*to); }
+    }
+    if !had_spec && spec.as_object().is_some_and(|s| s.is_empty()) { props.remove("spec"); }
+}
+
 /// A widget tree's JSON (as `serde_json::to_value` writes a `Node`) made compact, in place.
 pub fn compact_tree(v: &mut Value) {
     let children = v.as_object_mut().and_then(|o| o.remove("children")).unwrap_or_else(|| Value::Array(vec![]));
@@ -415,15 +485,15 @@ mod tests {
         let mut p = Project::blank("Compact");
         let mut text = Node::new(Kind::Text);
         *text.props.text_mut() = "Hello".into();
-        let stagger = Node::new(Kind::StaggeredView);
-        let mut emptied = Node::new(Kind::StaggeredView);
+        let stack = Node::new(Kind::SwipeableStack);
+        let mut emptied = Node::new(Kind::SwipeableStack);
         emptied.children.clear();
-        p.pages[0].root.children = vec![text.clone(), stagger, emptied];
+        p.pages[0].root.children = vec![text.clone(), stack, emptied];
         let v = crate::model::project_to_value(&p);
         let saved = &v["pages"][0]["root"]["children"];
         assert_eq!(saved[0], serde_json::json!({ "id": text.id, "kind": "Text", "props": { "text": "Hello" }, "children": [] }));
         // Children are always written, never taken from the template.
-        assert_eq!(saved[1]["children"].as_array().unwrap().len(), 6);
+        assert_eq!(saved[1]["children"].as_array().unwrap().len(), 4);
         assert_eq!(saved[2]["children"], serde_json::json!([]));
         assert!(project_from_json(&v.to_string()).unwrap() == p);
     }

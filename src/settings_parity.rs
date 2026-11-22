@@ -575,8 +575,10 @@ pub fn prepare_pages(project: &mut crate::model::Project, spec: &serde_json::Map
 }
 
 /// The image and the texts of the last frame.
-fn finish(mut player: Player, state: &State, dir: &Path, errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
+fn finish(mut player: Player, state: &State, dir: &Path, mut errors: Vec<String>, mut opened: Vec<String>) -> Result<PathBuf, String> {
     player.idle(4)?;
+    // What the state's gestures set is kept: saved and opened again, the same project.
+    if let Some(changed) = changed_once_saved(&player.app.project) { errors.push(format!("{}: saved and opened again, {changed}", state.capture)); }
     opened.extend(player.opened.drain(..));
     let out = player.last.take().ok_or("nothing drawn")?;
     let found = texts(&out.shapes);
@@ -594,6 +596,32 @@ fn finish(mut player: Player, state: &State, dir: &Path, errors: Vec<String>, mu
     let txt = txt + &opened.iter().map(|u| format!("open_url\t{u}\n")).collect::<String>() + &errors.iter().map(|e| format!("error\t{e}\n")).collect::<String>();
     std::fs::write(file.with_extension("txt"), txt).map_err(|e| e.to_string())?;
     if errors.is_empty() { Ok(file) } else { Err(errors.join("\n")) }
+}
+
+/// What differs in a project saved then opened again (the first values that changed, by their JSON path), or None.
+fn changed_once_saved(project: &crate::model::Project) -> Option<String> {
+    let back = match crate::model::project_from_json(&crate::model::project_to_json(project)) {
+        Ok(back) if back == *project => return None,
+        Ok(back) => back,
+        Err(e) => return Some(format!("it no longer opens: {e}")),
+    };
+    fn walk(a: &Value, b: &Value, at: String, out: &mut Vec<String>) {
+        if out.len() >= 4 || a == b { return; }
+        match (a, b) {
+            (Value::Object(x), Value::Object(y)) => {
+                for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
+                    walk(x.get(k).unwrap_or(&Value::Null), y.get(k).unwrap_or(&Value::Null), format!("{at}/{k}"), out);
+                }
+            }
+            (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+                for (i, (p, q)) in x.iter().zip(y).enumerate() { walk(p, q, format!("{at}/{i}"), out); }
+            }
+            _ => out.push(format!("{at}: {a} → {b}")),
+        }
+    }
+    let mut out = vec![];
+    walk(&serde_json::to_value(project).unwrap_or_default(), &serde_json::to_value(&back).unwrap_or_default(), String::new(), &mut out);
+    Some(if out.is_empty() { "the project changed".into() } else { out.join("; ") })
 }
 
 /// The test images a state's project holds (`"project": {"assets": ["test-asset.png"]}`): 512 × 512 PNGs of the blue the
@@ -778,12 +806,15 @@ mod explorer_tests {
         let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
         let player = start(state, &std::env::temp_dir().join("fullapp-add-tests")).unwrap();
         let page = &player.app.project.pages[1];
-        let column = &page.root.children[0];
+        // A blank page's root is its Column.
+        let column = &page.root;
         assert_eq!(column.kind, Kind::Column);
         assert_eq!(column.children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Row]);
         assert_eq!(column.children[0].children.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::VerticalDivider]);
         assert_eq!(player.app.selected, Some(column.children[0].children[0].id));
-        assert!(player.app.project.pages[0].root.children[0].children.is_empty(), "only the open page gets the widget");
+        let mut elsewhere = 0;
+        player.app.project.pages[0].root.walk(&mut |n| elsewhere += usize::from(matches!(n.kind, Kind::Row | Kind::VerticalDivider)));
+        assert_eq!(elsewhere, 0, "only the open page gets the widget");
         // A page element is turned on for the page; a name the palette lacks is an error.
         let mut app = player.app;
         add_widgets(&mut app, &serde_json::json!("FAB")).unwrap();

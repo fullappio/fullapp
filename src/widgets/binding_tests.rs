@@ -94,3 +94,23 @@ fn a_binding_problem_names_the_key_meant() {
     }
     assert!(super::binding_problem(Kind::DropDown, "option_x").is_some());
 }
+
+#[test]
+#[ignore]
+fn tmp_which_shown_keys_the_code_reads() {
+    let list = std::fs::read_to_string("/home/mabza/parite/keys.txt").unwrap();
+    let mut base = Project::blank("Keys");
+    base.app_state.push(Variable::new("boundValue", VarType::Double, "1"));
+    let mut out = vec![];
+    for line in list.split(';').filter(|l| l.contains(": ")) {
+        let (kind, key) = line.split_once(": ").unwrap();
+        let spec = super::ALL.iter().find(|s| format!("{:?}", s.kind) == kind).unwrap();
+        let mut p = base.clone();
+        let mut n = super::template(spec.kind);
+        n.props.bindings.insert(key.to_string(), crate::bindings::Binding::new(crate::bindings::Source::AppState, "boundValue"));
+        p.pages[0].root.children.push(n);
+        let read = crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains("boundValue");
+        out.push(format!("{kind}: {key} {}", if read { "READ" } else { "no" }));
+    }
+    std::fs::write("/home/mabza/parite/keys-read.txt", out.join("\n")).unwrap();
+}

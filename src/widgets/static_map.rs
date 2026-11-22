@@ -157,7 +157,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("height", height.unwrap_or_else(|| format!("{:.1}", p.height)))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
-    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(p, k, "radius", &all)).arg_call("child", image)
+    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(g, p, k, "radius", &all)).arg_call("child", image)
 }
 
 /// A static map without a Mapbox API Key shows no map: the canvas says so (« Please enter a valid API Key »), the

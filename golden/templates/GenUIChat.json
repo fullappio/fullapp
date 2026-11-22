@@ -280,9 +280,7 @@
         255
       ]
     },
-    "fill": {
-      "Theme": "Primary"
-    },
+    "fill": "None",
     "flex": 0,
     "flex_horizontal": false,
     "flexible": false,
@@ -406,9 +404,9 @@
     "gradient_to": {
       "Theme": "Secondary"
     },
-    "height": 420.0,
-    "height_mode": "Fixed",
-    "hint": "Ask me anything...",
+    "height": 100.0,
+    "height_mode": "Auto",
+    "hint": "",
     "icon": "star",
     "icon_inline": false,
     "icon_size": 24.0,
@@ -717,6 +715,6 @@
     "visible_if": "",
     "widget_theme": 0,
     "width": 100.0,
-    "width_mode": "Fill"
+    "width_mode": "Auto"
   }
 }

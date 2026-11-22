@@ -717,6 +717,6 @@
     "visible_if": "",
     "widget_theme": 0,
     "width": 100.0,
-    "width_mode": "Fill"
+    "width_mode": "Auto"
   }
 }

@@ -21,7 +21,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &["limit", "min", "max"],
+    // Its box's Shape (circle) and Gradient (83-counter-button: the Container's own fields).
+    stored: &["limit", "min", "max", "circular", "gradient", "gradient_to"],
     description: "A count with decrement and increment buttons in a box, between optional limits; the page keeps the count and its On Changed actions run on each change. count can come from an Integer variable (binding \"value\").",
     props: &PROPS,
     rules: super::no_rules,

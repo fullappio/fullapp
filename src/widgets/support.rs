@@ -648,7 +648,7 @@ class «checkbox_group» extends StatefulWidget {
 class _«checkbox_group»State extends State<«checkbox_group»> {
   late final selected = <String>{...widget.initiallySelected};
 
-  // As wide as its parent, a compact shrink-wrapped Checkbox a row (FlutterFlow's checkbox group: rows of 32).
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (rows of 32).
   @override
   Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
@@ -1123,7 +1123,7 @@ class _«count_controller»State extends State<«count_controller»> {
     widget.updateCount(v);
   }
 
-  // The icons as they are, the count in its padding, spread evenly across the box (FlutterFlow's count controller).
+  // The icons as they are, the count in its padding, spread evenly across the box.
   @override
   Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         InkWell(onTap: canDecrement ? () => _set(count - widget.stepSize) : null, child: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor)),

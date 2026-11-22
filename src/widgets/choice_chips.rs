@@ -305,7 +305,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         parts.push(format!("elevation: {}", bound(ke).unwrap_or_else(|| format!("{:.1}", l.elevation))));
         if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
         if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
-        parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
+        // Border Radius, or the variable on its ⚙ (« radius », both styles').
+        parts.push(format!("borderRadius: BorderRadius.circular({})", bound("radius").map(|v| format!("({v}).toDouble()")).unwrap_or_else(|| format!("{:.1}", l.radius))));
         // Label Padding left empty: Flutter's own (81-choicechips/05).
         if l.padding.iter().any(|v| *v != 0.0) { parts.push(format!("labelPadding: {}", edge(&l.padding))); }
         // The label's text look (Selected / Unselected Text Style).

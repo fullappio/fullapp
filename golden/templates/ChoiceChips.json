@@ -91,7 +91,7 @@
     "chips": {
       "alignment": "Start",
       "disabled": false,
-      "initial_option": "Option 1",
+      "initial_option": "",
       "multiselect": false,
       "require_selection": false,
       "row_spacing": 8.0,
@@ -100,13 +100,15 @@
         "border_width": null,
         "color": "None",
         "elevation": 0.0,
-        "icon_color": "None",
-        "icon_size": null,
+        "icon_color": {
+          "Theme": "Info"
+        },
+        "icon_size": 16.0,
         "padding": [
-          12.0,
-          8.0,
-          12.0,
-          8.0
+          0.0,
+          0.0,
+          0.0,
+          0.0
         ],
         "radius": 8.0,
         "text": {
@@ -128,21 +130,21 @@
         }
       },
       "unselected": {
-        "border_color": {
-          "Theme": "Alternate"
-        },
-        "border_width": 1.0,
+        "border_color": "None",
+        "border_width": null,
         "color": {
           "Theme": "Secondary Background"
         },
         "elevation": 0.0,
-        "icon_color": "None",
-        "icon_size": null,
+        "icon_color": {
+          "Theme": "Secondary Text"
+        },
+        "icon_size": 16.0,
         "padding": [
-          12.0,
-          8.0,
-          12.0,
-          8.0
+          0.0,
+          0.0,
+          0.0,
+          0.0
         ],
         "radius": 8.0,
         "text": {
