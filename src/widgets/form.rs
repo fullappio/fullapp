@@ -6,12 +6,13 @@
 //! validates it (it was exported as a comment and `dynamic formValid;`).
 
 use super::panel::{Editor, PanelCtx, Row};
-use super::{from, PropSpec, PropType, WidgetSpec};
+use super::strip::Strip;
+use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, SizeMode};
 use egui::Ui;
-use serde_json::json;
+use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Form,
@@ -20,7 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     title: None,
     packages: &[],
     stored: &[],
-    description: "Flutter's Form around its fields (the Form Validation widget): its children in a Column that stretches them, spacing apart; the Validate Form action checks the TextFields in it.",
+    description: "Flutter's Form around its fields (the Form Validation widget): its child (several: in a Column that stretches them, spacing apart), Automatically Validate its autovalidateMode; the Validate Form action checks the TextFields in it.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -28,50 +29,101 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
-static PROPS: [PropSpec; 1] = [
-    PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "the space between its children (a SizedBox between them); 0: none",
+static PROPS: [PropSpec; 3] = [
+    PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "between several children (a Column holds them, a SizedBox between them); 0: none",
         binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } },
+    spec_prop!("autovalidate", "Automatically Validate", PropType::Bool, SpecValue::Bool, "auto_validate", None,
+        "the fields are validated as they change (autovalidateMode: AutovalidateMode.always); null: false (disabled)"),
+    PropSpec { name: "width", label: "Width", ty: PropType::Number, optional: true, help: "the form's width (a Container around it); null: none; Infinity: the available width",
+        binding: None, fields: &["width", "width_mode"], get: |p| match p.width_mode { SizeMode::Auto => Value::Null, SizeMode::Fill => json!("Infinity"), SizeMode::Fixed => json!(p.width) },
+        set: |p, v| {
+            match v {
+                Value::Null => p.width_mode = SizeMode::Auto,
+                Value::String(s) if s == "Infinity" => p.width_mode = SizeMode::Fill,
+                v => { p.width = from("width", v)?; p.width_mode = SizeMode::Fixed; }
+            }
+            Ok(())
+        } },
 ];
 
-/// The Form Validation Properties section: Spacing ⚙ as a slider.
+/// The Form's block has no head (17-form-validation/02): Width (PX | %, ∞) across the row, then « Validation » and its
+/// chevron with Automatically Validate under it.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
+    let k = ctx.kind;
     let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Spacing", k, id, ctx.bindings, choices, |ui| {
-        ui.add(egui::Slider::new(p.spacing_mut(), 0.0..=40.0));
-    });
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, FIRST);
+    let w = s.w;
+    s.size(ui, s.x, w, "Width", "width", p, false);
+    // « Validation » 39 under the field, its chevron folding the switch.
+    s.ink += 90.0;
+    let fold = egui::Id::new(("form-validation", s.node));
+    let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
+    let head = egui::Rect::from_min_size(egui::pos2(s.x, s.ink - 7.0), egui::vec2(s.w, 24.0));
+    let response = ui.interact(head, fold.with("head"), egui::Sense::click());
+    ui.painter().text(egui::pos2(s.x, head.center().y), egui::Align2::LEFT_CENTER, "Validation", egui::FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), super::strip::TEXT);
+    let chevron = if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT };
+    ui.painter().text(head.right_center() - egui::vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), egui::FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { super::strip::TEXT } else { super::strip::MUTED });
+    if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
+    if !open { s.finish(ui, LAST - 37.0); return; }
+    s.ink += 37.0;
+    let mut on = crate::widget_specs::on(p, k, "auto_validate");
+    if s.switch(ui, "Automatically Validate", None, "", &mut on) { p.spec.insert("auto_validate".into(), on.to_string()); }
+    s.finish(ui, LAST);
 }
 
-/// `Form(autovalidateMode: AutovalidateMode.disabled,` then `child: Column(…, crossAxisAlignment:
-/// CrossAxisAlignment.stretch,` and its children, divided by `SizedBox(height: spacing)` when there is a spacing, for a
-/// call written at `ind`.
+/// Where Width's ink is under the block's top, and where the block ends under the switch's ink (its rule 31 under it).
+const FIRST: f32 = 8.0;
+const LAST: f32 = 25.0;
+
+/// `[Container(width: …, child:] Form(key: …, autovalidateMode: …, child:` its one child, or several in a Column that
+/// stretches them, divided by `SizedBox(height: spacing)` when there is a spacing, for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let sep = (p.spacing() > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing())));
-    let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, ind + 1, sep));
-    Call::new("Form").arg("key", format!("_formKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
+    let width = g.dimension(p, "width", p.width_mode, p.width);
+    let at = ind + usize::from(width.is_some());
+    let mode = if crate::widget_specs::on(p, n.kind, "auto_validate") { "AutovalidateMode.always" } else { "AutovalidateMode.disabled" };
+    let form = Call::new("Form").arg("key", format!("_formKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", mode);
+    let form = if n.children.len() == 1 {
+        let child = g.block(at + 1, |g, at| { g.line(at, "child:"); g.node(&n.children[0], at + 1); });
+        form.arg_block(child)
+    } else {
+        let sep = (p.spacing() > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing())));
+        let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, at + 1, sep));
+        form.arg_call("child", column)
+    };
+    match width {
+        Some(w) => Call::new("Container").arg("width", w).arg_call("child", form),
+        None => form,
+    }
 }
 
-/// `Form(key, autovalidateMode, child: Column(mainAxisSize: min, crossAxisAlignment: stretch, children: [...]
-/// .divide(SizedBox(height: spacing))))`.
+/// `code()` lowered: `[Container(width:)] › Form ›` its child, or a `Column(mainAxisSize: min, crossAxisAlignment:
+/// stretch)` of its children divided by `SizedBox(height: spacing)`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::geom::Axis;
     use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisSize};
     let p = &n.props;
-    let kids = cx.children(n);
-    let mut children = Vec::with_capacity(kids.len() * 2);
-    for (i, k) in kids.into_iter().enumerate() {
-        if i > 0 && p.spacing() > 0.0 {
-            children.push(compose::sized_box(&mut cx.tree, None, Some(p.spacing() as f64), None));
+    let body = if n.children.len() == 1 {
+        cx.child(&n.children[0])
+    } else {
+        let kids = cx.children(n);
+        let mut children = Vec::with_capacity(kids.len() * 2);
+        for (i, k) in kids.into_iter().enumerate() {
+            if i > 0 && p.spacing() > 0.0 {
+                children.push(compose::sized_box(&mut cx.tree, None, Some(p.spacing() as f64), None));
+            }
+            children.push(k);
         }
-        children.push(k);
-    }
-    let spec = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() };
-    let column = compose::flex(&mut cx.tree, spec, &children);
-    compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(column), "Form")
+        let spec = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() };
+        compose::flex(&mut cx.tree, spec, &children)
+    };
+    let form = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(body), "Form");
+    let (width, _) = crate::layout::reserved::dims(cx, p);
+    if width.is_none() { return form; }
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, child: Some(form), ..Default::default() })
 }
 
 #[cfg(test)]

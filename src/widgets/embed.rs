@@ -1,10 +1,7 @@
 //! MuxBroadcast and AdBanner in the widget registry (PLAN_MIGRATION.md, phase 4, family 6).
 //!
-//! MuxBroadcast is a widget of an online service (Mux's live streaming) that the export can't reproduce offline
-//! (RESTE_A_FAIRE.md, « Impossible hors ligne »): it is written as the stand-in FullEmbed of widgets.dart (a
-//! dark box naming what it is, always there: widgets::support::WIDGETS_BODY), of its height (fixed, a share of the screen, its
-//! variable, filling; 16:9 of the width while unset, as the canvas). The Mux tokens of the settings (`mux.*`) aren't
-//! read by the export.
+//! MuxBroadcast's settings, panel, canvas and export are in crate::widgets::mux_panel (54-muxbroadcast): Mux's live
+//! streaming is an online service; the export writes its look and local behaviour (`FullMuxBroadcast`).
 //!
 //! AdBanner is exported as the original does (AdBannerCodeGen, flutter_flow_ad_banner_template.dart): a
 //! `FlutterFlowAdBanner(width:, height:, showsTestAd:, iOSAdUnitID:, androidAdUnitID:)` on the google_mobile_ads package
@@ -19,25 +16,24 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, Project};
-use egui::{RichText, Ui};
+use egui::Ui;
 
 pub static MUX: WidgetSpec = WidgetSpec {
     kind: Kind::MuxBroadcast,
-    code: |g, n, _| super::Code::Call(mux_code(g, n)),
-    rows: &[],
-    title: None,
+    code: |g, n, _| super::Code::Call(super::mux_panel::code(g, n)),
+    rows: &super::mux_panel::ROWS,
+    title: Some("Mux Broadcast"),
     packages: &[],
-    stored: &[],
-    description: "A Mux live stream (MuxBroadcast). Offline, the export writes a stand-in box \"Live broadcast\" («embed») of the widget's height (16:9 of its width while unset); the Mux access tokens are in Settings › Mux Livestream. No props of its own: its size is the widget's width / height.",
-    props: &[],
-    rules: super::no_rules,
-    panel: &MUX_PANEL,
-    sections: &[],
-    build: Some(build_mux),
+    stored: &["spec.start_w_unit", "spec.start_h_unit"],
+    description: "A Mux live stream (MuxBroadcast): the camera's place with its start button and flip camera button, then, started, « ● Live », the time on air and its stop button. Mux's streaming is online: the export writes its look and local behaviour («mux_broadcast»: start, the time counting, stop, flip; nothing is sent). Its size is the widget's height (9:16 under the top while unset); the Mux access tokens are in Settings › Mux Livestream.",
+    props: &super::mux_panel::PROPS,
+    rules: super::mux_panel::rules,
+    panel: &super::mux_panel::PANEL,
+    sections: &super::mux_panel::SECTIONS,
+    build: Some(super::mux_panel::build),
 };
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
@@ -60,18 +56,13 @@ static AD_PROPS: [PropSpec; 2] = [
     spec_prop!("iOSAdUnitID", "iOS Ad Unit ID", PropType::Text, SpecValue::Text, "ios_ad_unit", Some("ios_ad_unit"), "the AdMob banner ad unit shown on iOS while test ads are off (Settings › AdMob › Show Test Ads); null or \"\": none"),
     spec_prop!("androidAdUnitID", "Android Ad Unit ID", PropType::Text, SpecValue::Text, "android_ad_unit", Some("android_ad_unit"), "the AdMob banner ad unit shown on Android while test ads are off; null or \"\": none"),
 ];
-static AD_DIMENSIONS: [Row; 1] = [Row::Editor(Editor::Custom(ad_dimensions))];
-static AD_SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Ad Banner Dimensions", "width height size", &AD_DIMENSIONS)];
 
 /// Ad Properties (40-adbanner): iOS Ad Unit ID ⚙ and Android Ad Unit ID ⚙; Ad Banner Dimensions: Width (in % of the
 /// screen when new, no ⚙ nor ∞) | Height ⚙ (∞).
 static AD_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(ad_panel))];
+static AD_DIMENSIONS: [Row; 1] = [Row::Editor(Editor::Custom(ad_dimensions))];
+static AD_SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Ad Banner Dimensions", "width height size", &AD_DIMENSIONS)];
 
-fn mux_panel(ui: &mut Ui, _: &mut PanelCtx) {
-    ui.label(RichText::new("Live streaming needs an online video account; Preview shows a stand-in.").color(MUTED).size(12.0));
-}
-
-/// The original's note (its "Properties for this ad banner." help, shortened) and the two ad unit IDs.
 fn ad_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::ff_rows as ff;
     use crate::model::VarType;
@@ -105,7 +96,6 @@ fn ad_dimensions(ui: &mut Ui, ctx: &mut PanelCtx) {
             if percent { ctx.props.spec.insert(unit_key.clone(), "%".into()); } else { ctx.props.spec.remove(&unit_key); }
         }
         let cell = Rect::from_min_size(pos2(x, cap + 20.0), vec2(ff::HALF, ff::FIELD));
-    f.finish(ui);
         if bind.is_some() && ff::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) { continue; }
         let p = &mut *ctx.props;
         let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
@@ -115,6 +105,7 @@ fn ad_dimensions(ui: &mut Ui, ctx: &mut PanelCtx) {
             if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
         }
     }
+    f.finish(ui);
 }
 
 /// A banner's ad unit ID on `key` ("ios_ad_unit", "android_ad_unit"), trimmed; None while unset.
@@ -180,21 +171,6 @@ pub fn admob_initialize(project: &Project) -> Option<String> {
     Some(format!("{ad_mob_initialize}({})", args.join(", "), ad_mob_initialize = n.ad_mob_initialize))
 }
 
-/// `FullEmbed(kind: '…', url: ''` without its size.
-fn stand_in_box(g: &Gen, kind: &str) -> Call {
-    Call::new(g.names.embed).one_line().arg("kind", format!("'{kind}'")).arg("url", g.text(""))
-}
-
-/// A MuxBroadcast's stand-in: "Live broadcast", its height (a fixed one, a share of the screen, its variable, or the
-/// space it fills); an unset height is the canvas' 16:9 of the width (an AspectRatio around it).
-pub fn mux_code(g: &Gen, n: &Node) -> Call {
-    let p = &n.props;
-    match g.dimension(p, "height", p.height_mode, p.height) {
-        Some(height) => stand_in_box(g, "Live broadcast").arg("height", height),
-        None => Call::new("AspectRatio").one_line().arg("aspectRatio", "16 / 9").arg_call("child", stand_in_box(g, "Live broadcast").arg("height", "null")),
-    }
-}
-
 /// An AdBanner: `FlutterFlowAdBanner(width: …, height: …, showsTestAd: …, iOSAdUnitID: '…', androidAdUnitID: '…')` on
 /// one line, of the banner's width and height (across the page, 50 high when new); an unset ad unit ID isn't written.
 pub fn ad_code(g: &Gen, n: &Node) -> Call {
@@ -213,41 +189,6 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
         }
     }
     c
-}
-
-/// `FullEmbed(kind:, url: '', width:, height:)` (widgets/support.rs `FullEmbed`): `Container(width:, height:, decoration:
-/// BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)), child: Center(child: Column(mainAxisSize:
-/// min, children: [Text(kind, style: TextStyle(color: Colors.white, fontSize: 16))])))`, the text in the Material's
-/// `bodyMedium`; the url is always empty (no « Open » button).
-pub fn stand_in_layout(cx: &mut crate::layout::BuildCx, n: &Node, width: Option<f64>, height: Option<f64>) -> crate::layout::BoxId {
-    use crate::layout::geom::Axis;
-    use crate::layout::prim::{FlexSpec, MainAxisSize};
-    use crate::layout::text::TextAlign;
-    use crate::layout::tree::Decoration;
-    use crate::layout::{compose, reserved, style};
-    let kind = match n.kind {
-        Kind::MuxBroadcast => "Live broadcast",
-        Kind::AdBanner => "Ad banner",
-        Kind::ChatPage => "Chat",
-        _ => "AI chat",
-    };
-    let span = style::material_span(kind.into(), style::BODY_MEDIUM, Some(16.0), 400, Some(0xFFFF_FFFF));
-    let label = reserved::span_text(cx, span, TextAlign::Start, None);
-    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[label]);
-    let center = compose::center(&mut cx.tree, Some(column));
-    let decoration = Decoration { color: Some(0xDD00_0000), border_radius: Some([8.0; 4]), ..Decoration::default() };
-    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, decoration: Some(decoration), child: Some(center), ..Default::default() })
-}
-
-pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    let p = &n.props;
-    match cx.dimension(p, "height", p.height_mode, p.height) {
-        Some(h) => stand_in_layout(cx, n, None, Some(h)),
-        None => {
-            let b = stand_in_layout(cx, n, None, None);
-            crate::layout::compose::aspect_ratio(&mut cx.tree, 16.0 / 9.0, Some(b))
-        }
-    }
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowAdBanner` (widgets/dart_helpers.rs)
@@ -289,8 +230,8 @@ mod tests {
     #[test]
     fn the_schema_tells_every_prop() {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::MuxBroadcast).unwrap();
-        assert_eq!(schema["props"].as_object().unwrap().len(), 0, "{schema}");
-        assert!(schema["description"].as_str().unwrap().contains("FullEmbed"), "{schema}");
+        assert_eq!(schema["props"].as_object().unwrap().len(), super::super::mux_panel::PROPS.len(), "{schema}");
+        assert!(schema["description"].as_str().unwrap().contains("FullMuxBroadcast"), "{schema}");
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::AdBanner).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::AD_PROPS.len(), "{schema}");
@@ -309,8 +250,10 @@ mod tests {
         let set = |p: &mut Project, id: u64, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, mux_id, json!({ "height": 300.0 })).unwrap();
         set(&mut p, ad_id, json!({ "height": 90.0, "width": 320.0, "width_mode": "Fixed" })).unwrap();
+        // In points, not the % of a new banner (40-adbanner: 100 %).
+        p.pages[0].root.find_mut(ad_id).unwrap().props.spec.remove("width_unit");
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullEmbed(kind: 'Live broadcast', url: '', height: 300.0),") && code.contains("FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true),"), "{code}");
+        assert!(code.contains("FullMuxBroadcast(height: 300.0, startColor: context.appColors.primary),") && code.contains("FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true),"), "{code}");
         set(&mut p, ad_id, json!({ "iOSAdUnitID": "ca-app-pub-1/2", "androidAdUnitID": "ca-app-pub-1/3" })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FullAdBanner(width: 320.0, height: 90.0, showsTestAd: true, iOSAdUnitID: 'ca-app-pub-1/2', androidAdUnitID: 'ca-app-pub-1/3'),"), "{code}");
@@ -319,7 +262,7 @@ mod tests {
         assert!(set(&mut p, ad_id, json!({ "adUnitId": "x" })).is_err());
     }
 
-    /// A broadcast whose height fills is double.infinity, one unset 16:9 of its width (as the canvas); a new banner
+    /// A broadcast whose height fills is double.infinity, one unset 9:16 under the top (the helper's own); a new banner
     /// spans the page, 50 high.
     #[test]
     fn stand_ins_take_their_size_modes() {

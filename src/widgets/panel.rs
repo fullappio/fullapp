@@ -339,12 +339,12 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
 }
 
 /// A prop's value through the widget's spec (crate::widgets).
-fn get(kind: Kind, p: &WidgetProps, prop: &str) -> serde_json::Value {
+pub(crate) fn get(kind: Kind, p: &WidgetProps, prop: &str) -> serde_json::Value {
     super::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)).map(|x| (x.get)(p)).unwrap_or_default()
 }
 
 /// Set a prop through the spec, only when the value changed (setters may do more than store it).
-fn set_if_changed(kind: Kind, p: &mut WidgetProps, prop: &str, value: serde_json::Value) {
+pub(crate) fn set_if_changed(kind: Kind, p: &mut WidgetProps, prop: &str, value: serde_json::Value) {
     if get(kind, p, prop) == value {
         return;
     }

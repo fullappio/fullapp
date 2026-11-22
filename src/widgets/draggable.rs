@@ -6,12 +6,12 @@
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Value is exported in the Draggable's type (it was shown and saved only);
 //! when the feedback is the child, the child's code is written once, in a variable both use (it was written twice).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::widget_specs::{head, r, F, R};
+use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Draggable,
@@ -22,9 +22,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     stored: &[],
     description: "Lets its first child be dragged (Flutter's Draggable<T>) with a value of a type (String, int, double, bool) that a DragTarget receives; with childWhenDragging its second child stays in place while dragging, with customFeedback its third follows the pointer instead of the first.",
     props: &PROPS,
-    rules: super::no_rules,
+    // 62-draggable/02: 1 error while it has no child (the original's Tooltip message, 58-tooltip/11, for a Draggable).
+    rules: |_, n| if n.children.is_empty() { vec![(2, "Widget Configuration: Draggable must have a child.".into())] } else { vec![] },
     panel: &PANEL,
-    sections: &[],
+    sections: &[super::panel::Section::Titled("Child When Dragging", "folded enable dragging", &[Row::Editor(Editor::Custom(child_when_dragging))]),
+        super::panel::Section::Titled("Feedback", "folded custom feedback", &[Row::Editor(Editor::Custom(feedback))])],
     build: Some(build),
 };
 
@@ -35,11 +37,9 @@ const TYPES: &[(&str, &str)] = &[("String", "string"), ("Integer", "int"), ("Dou
 pub(crate) static ROWS: &[R] = &[
     r("Type", "type", F::Choice(&["String", "Integer", "Double", "Boolean"], "String")),
     r("Value", "value", F::Text("")),
-    // right/live/draggable-*-open: two folded sections, each a switch; when on, the second and
+    // 62-draggable/04, 05: two folded sections after Draggable Properties, each a switch; when on, the second and
     // third children are what shows in place and under the pointer.
-    head("Child When Dragging"),
     r("Enable", "child_when_dragging", F::Switch(false)),
-    head("Feedback"),
     r("Use Custom Feedback", "custom_feedback", F::Switch(false)),
 ];
 
@@ -55,7 +55,27 @@ static PROPS: [PropSpec; 4] = [
 ];
 
 /// The Draggable Properties section: Type, Value ⚙, then Child When Dragging and Feedback (folded).
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+
+/// Type (62-draggable/06: the data types with their icons), Value ⚙ (« Unset » while empty).
+fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    super::fine::body(ui, |ui, lay| type_and_value(ui, lay, ctx, Some(&ROWS[1])));
+}
+
+/// Type's row, then Value's (a DragTarget has only Type: 63-dragtarget/03).
+pub(crate) fn type_and_value(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut super::panel::PanelCtx, value: Option<&R>) {
+    use super::fine;
+    use egui::{pos2, vec2, Id, Rect};
+    crate::text_panel::label(ui, lay.x, lay.y, "Type");
+    let r = Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), vec2(lay.w, fine::FIELD));
+    let current = crate::widget_specs::text(ctx.props, ctx.kind, "type");
+    if let Some(i) = fine::type_select(ui, r, Id::new(("drag-type", ctx.id)), &current) { ctx.props.spec.insert("type".into(), fine::DATA_TYPES[i].0.into()); }
+    lay.next(fine::ROW);
+    if let Some(row) = value { fine::spec_rows(ui, lay, ctx, std::slice::from_ref(row)); }
+}
+
+fn child_when_dragging(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::fine::spec(ui, ctx, &ROWS[2..3]); }
+fn feedback(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::fine::spec(ui, ctx, &ROWS[3..4]); }
 
 /// `Draggable<T>(data: …,` then `feedback:` (the custom feedback or the child, in a transparent Material),
 /// `childWhenDragging:` while enabled and `child:`, for a call written at `ind`. When the feedback is the child, in
@@ -65,11 +85,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let k = n.kind;
     let value = ws::text(p, k, "value");
-    let (ty, data) = match ws::text(p, k, "type").as_str() {
-        "Integer" => ("int", value.trim().parse::<i64>().unwrap_or(0).to_string()),
-        "Double" => ("double", format!("{:.2}", value.trim().parse::<f64>().unwrap_or(0.0))),
-        "Boolean" => ("bool", (value.trim() == "true").to_string()),
-        _ => ("String", dart_str(&value)),
+    let label = ws::text(p, k, "type");
+    let (ty, data) = match super::fine::dart_type(&label) {
+        "int" => ("int", value.trim().parse::<i64>().unwrap_or(0).to_string()),
+        "double" => ("double", format!("{:.2}", value.trim().parse::<f64>().unwrap_or(0.0))),
+        "bool" => ("bool", (value.trim() == "true").to_string()),
+        "String" => ("String", dart_str(&value)),
+        // A colour, a date or another type's value comes from a variable (its ⚙); none while typed.
+        other => (other, "null".to_string()),
     };
     // Value from a variable (its ⚙), in the Draggable's type.
     let data = match crate::bindings::dart_value(g.project, p, "value") {

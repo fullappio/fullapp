@@ -2,7 +2,8 @@
 //! onChanged and Disable Options are crate::widgets::toggle's, the tile around the CheckboxListTile's box
 //! crate::widgets::list_tile's.
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Cell, Editor, PanelCtx, Row, Section};
+use crate::form_kit as kit;
 use super::{choice_from, choice_value, color_from, color_value, from, list_tile, toggle, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -20,7 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -95,40 +96,45 @@ static TILE_PROPS: [PropSpec; 18] = [
     toggle::DISABLED_CHECK_COLOR,
 ];
 
-/// right/checkbox (right/strips/checkbox): Checkbox Initial Value ⚙, Checked Color ⚙ | Check Border Color ⚙, Check
-/// Color ⚙, Border Radius (the corner editor, one value, ⚙), Circular Check, Density, then Checkbox Disable Options.
-static PANEL: [Row; 7] = [
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::initial_value_row(ui, ctx, "Checkbox Initial Value"))),
-    Row::Columns([
-        Cell::bound("Checked Color", "color", VarType::Color, Editor::Color("activeColor", "cc", "")),
-        Cell::bound("Check Border Color", "check_border", VarType::Color, Editor::Color("borderColor", "cbc", "")),
-    ]),
-    Row::Columns([Cell::bound("Check Color", "check_color", VarType::Color, Editor::Color("checkColor", "ckc", "")), Cell::none()]),
-    Row::Editor(Editor::Custom(check_radius)),
-    Row::Switch("circularCheck", "Circular Check", ""),
-    Row::Labeled("Density", "", Editor::Choice("visualDensity", DENSITIES)),
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_block(ui, ctx, toggle::CHECK_DISABLE))),
-];
+/// Checkbox Properties at the original's pixel (71-checkbox/03, 05, 07, 08): Checkbox Initial Value ⚙ over its
+/// check, Checked Color ⚙ | Check Border Color ⚙, Check Color ⚙, Border Radius, Circular Check, Density; then Checkbox
+/// Disable Options as a head of its own (`SECTIONS`).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 1] = [Section::Always(&[Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_section(ui, ctx, toggle::CHECK_DISABLE)))])];
+
+/// Density as its list shows it (08: Dense, Padded, Platform Default) and as it is kept.
+const DENSITY_LIST: [(&str, &str); 3] = [("Dense", "Dense"), ("Padded", "Standard"), ("Platform Default", "Platform")];
+
+fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    let ink = kit::FIRST;
+    let colors = ink + 29.0 + 34.0;
+    let check = colors + kit::PITCH;
+    let radius = check + 65.0;
+    let circular = radius + 72.0;
+    let density = circular + 33.0;
+    kit::body(ui, density + kit::UNDER + kit::FIELD + 10.0, |ui, x, w, top| {
+        toggle::initial_rows(ui, ctx, x, top + ink, "Checkbox Initial Value");
+        toggle::color_row(ui, ctx, x, top + colors, "Checked Color", "activeColor", "color");
+        toggle::color_row(ui, ctx, x + kit::RIGHT, top + colors, "Check Border Color", "borderColor", "check_border");
+        toggle::color_row(ui, ctx, x, top + check, "Check Color", "checkColor", "check_color");
+        let mut corners = check_corners(ctx.props);
+        if kit::radius(ui, x, w, top + radius, ctx.id, "radius", &mut corners[0], ctx.bindings, ctx.choices) { set_check_corners(ctx.props, [corners[0]; 4]); }
+        let mut on = ctx.props.form().circular_check;
+        let mut none = crate::bindings::Bindings::new();
+        if kit::switch(ui, x, w, top + circular, (ctx.id, "circular"), "Circular Check", None, &mut none, ctx.choices, &mut on) { ctx.props.form_mut().circular_check = on; }
+        kit::label(ui, x, top + density, "Density");
+        let current = DENSITY_LIST.iter().position(|(_, v)| *v == ctx.props.form().density).unwrap_or(0);
+        let labels: Vec<&str> = DENSITY_LIST.iter().map(|(l, _)| *l).collect();
+        if let Some(i) = kit::select(ui, kit::field(x, top + density, w), egui::Id::new(("ck-density", ctx.id)), DENSITY_LIST[current].0, &labels, Some(current), 3) {
+            ctx.props.form_mut().density = DENSITY_LIST[i].1.into();
+        }
+    });
+}
 
 /// right/checkboxlisttile (right/strips/switchlisttile): Checkbox Initial Value ⚙, Tile Color ⚙, Checked Color ⚙ |
 /// Unchecked Color ⚙, Check Color ⚙, Content Padding, the corners, Circular Check, Dense, Leading, Checkbox Density,
 /// then Checkbox Disable Options; Title and Subtitle follow as their own sections.
-static TILE_PANEL: [Row; 11] = [
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::initial_value_row(ui, ctx, "Checkbox Initial Value"))),
-    list_tile::TILE_COLOR_ROW,
-    Row::Columns([
-        Cell::bound("Checked Color", "color", VarType::Color, Editor::Color("activeColor", "lc", "")),
-        Cell::bound("Unchecked Color", "check_border", VarType::Color, Editor::Color("borderColor", "lt-unchecked", "")),
-    ]),
-    Row::Columns([Cell::bound("Check Color", "check_color", VarType::Color, Editor::Color("checkColor", "lt-check", "")), Cell::none()]),
-    list_tile::PADDING_ROW,
-    list_tile::RADIUS_ROW,
-    Row::Switch("circularCheck", "Circular Check", ""),
-    list_tile::DENSE_ROW,
-    list_tile::LEADING_ROW,
-    Row::Labeled("Checkbox Density", "", Editor::Choice("visualDensity", DENSITIES)),
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_block(ui, ctx, toggle::CHECK_DISABLE))),
-];
+static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Checkbox Initial Value", &[(0, 0, "Checked Color", "activeColor", "color"), (0, 1, "Unchecked Color", "borderColor", "check_border"), (1, 0, "Check Color", "checkColor", "check_color")], true, true, toggle::CHECK_DISABLE)))];
 
 /// Border Radius: the corner editor, its ⚙ on "radius" in "All corners" mode and on "radius_tl"… in each corner;
 /// different corners are kept in spec "check_radii" (`set_check_corners`).
@@ -157,7 +163,7 @@ fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
 }
 
 fn density(f: &crate::model::FormExtras) -> &'static str {
-    if f.density == "Standard" { "VisualDensity.standard" } else { "VisualDensity.compact" }
+    match f.density.as_str() { "Standard" => "VisualDensity.standard", "Platform" => "VisualDensity.adaptivePlatformDensity", _ => "VisualDensity.compact" }
 }
 
 /// The Checkbox on one line (right/checkbox, round13/checkbox): its value, onChanged, colours (the fill through
@@ -369,5 +375,19 @@ mod tests {
         }
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((appValue).toDouble())),").count(), 2, "{code}");
+    }
+
+    /// Density's list (71-checkbox/08): Dense, Padded, Platform Default, written as compact, standard and the
+    /// platform's density.
+    #[test]
+    fn the_three_densities_are_written() {
+        for (kept, dart) in [("Dense", "VisualDensity.compact"), ("Standard", "VisualDensity.standard"), ("Platform", "VisualDensity.adaptivePlatformDensity")] {
+            let mut p = Project::blank("Density");
+            let mut check = Node::new(Kind::Checkbox);
+            check.props.form_mut().density = kept.into();
+            p.pages[0].root.children.push(check);
+            let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+            assert!(code.contains(&format!("visualDensity: {dart}")), "{code}");
+        }
     }
 }

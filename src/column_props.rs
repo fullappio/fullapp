@@ -71,6 +71,18 @@ const ROW_MAIN_GLYPHS: [char; 6] = ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e03c
 const CROSS_GLYPHS: [char; 4] = ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e27d}'];
 const SIZE_GLYPHS: [char; 2] = ['\u{e43b}', '\u{e1c6}'];
 const SCROLL_GLYPHS: [char; 2] = ['\u{e175}', '\u{e1c7}'];
+/// A Row's (widgets/flutterflow/03-row): the cross axis's glyphs are the Column's main axis ones (align-vertical-…),
+/// the scroll's ↔.
+const ROW_CROSS_GLYPHS: [char; 4] = ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27c}'];
+const ROW_SCROLL_GLYPHS: [char; 2] = ['\u{e175}', '\u{e1c6}'];
+pub const ROW_CROSS_AXIS_TIPS: [&str; 4] = [
+    "Start. Place children elements as close to the beginning as possible.",
+    "Center. Place children elements as close to the middle as possible.",
+    "End. Place children elements as close to the end as possible.",
+    "Stretch. Makes children fill the cross axis (vertically).",
+];
+pub const ROW_INTRINSIC_TIP: &str = "Wraps the row in an IntrinsicHeight widget, making all children match the height of the tallest child. This can be expensive performance-wise.";
+pub const ROW_PHYSICS_TIP: &str = "Controls how the row responds to user drag input.";
 
 fn font(size: f32) -> FontId { FontId::proportional(size) }
 
@@ -113,7 +125,7 @@ pub fn tip(ui: &Ui, id: Id, hover: Rect, anchor: Rect, text: &str, wrap: f32, be
 /// A bar of icon segments: the #23272E well, 32 high and 8 round, the chosen one #16181B 2 inside it; an icon white
 /// when chosen or hovered, grey otherwise; each segment's tooltip under the bar (wrapped at 350). `turned` draws the
 /// glyphs a quarter turn clockwise. The newly chosen index.
-fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str], selected: usize, turned: bool) -> Option<usize> {
+pub(crate) fn icon_bar(ui: &mut Ui, id: Id, rect: Rect, glyphs: &[char], tips: &[&str], selected: usize, turned: bool) -> Option<usize> {
     let painter = ui.painter().clone();
     painter.rect_filled(rect, CornerRadius::same(8), WELL);
     let n = glyphs.len().max(1) as f32;
@@ -156,7 +168,7 @@ pub fn switch(ui: &mut Ui, id: Id, right: f32, cy: f32, on: &mut bool) -> egui::
 
 /// A label line: the label (its ink at `ink`), its ⚙ 4 after it when it takes a variable, its tooltip above it.
 #[allow(clippy::too_many_arguments)]
-fn label_line(ui: &mut Ui, ink: f32, x: f32, label: &str, binding: Option<(&'static str, VarType)>, tip_text: &str, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
+pub(crate) fn label_line(ui: &mut Ui, ink: f32, x: f32, label: &str, binding: Option<(&'static str, VarType)>, tip_text: &str, node: u64, bindings: &mut Bindings, choices: &[Choice]) -> Rect {
     let r = label_at(ui, x, ink, label, MUTED);
     if let Some((key, ty)) = binding {
         let button = Rect::from_center_size(pos2(r.right() + 11.0, ink + 6.0), vec2(20.0, 21.0));
@@ -169,7 +181,7 @@ fn label_line(ui: &mut Ui, ink: f32, x: f32, label: &str, binding: Option<(&'sta
 
 /// The control of a row bound to a variable is its chip; true when the row is bound (the chip drawn in `rect`'s
 /// place, its × taking the variable out).
-fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mut Bindings) -> bool {
+pub(crate) fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mut Bindings) -> bool {
     let Some(binding) = bindings.get(key).cloned() else { return false };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let chip = crate::bindings::chip(&mut child, key, crate::bindings::type_glyph(binding.ty.unwrap_or(ty), false), &crate::bindings::describe(&binding), false);
@@ -178,14 +190,17 @@ fn bound_chip(ui: &mut Ui, rect: Rect, key: &str, ty: VarType, bindings: &mut Bi
 }
 
 /// A field drawn in `rect` by `add` (a number box).
-fn field<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub(crate) fn field<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
     add(&mut child)
 }
 
-/// The Column Properties section's rows (crate::widgets::flex::COLUMN_PANEL).
+/// The Column Properties section's rows (crate::widgets::flex::COLUMN_PANEL), and a Row's (ROW_PANEL,
+/// widgets/flutterflow/03-row): the same rows, no Primary (Scroll Physics 75
+/// under Scrollable), the Row's glyphs unturned and Use Intrinsic Height.
 pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let node = ctx.id;
+    let row = ctx.kind == Kind::Row;
     ui.spacing_mut().item_spacing.y = 0.0;
     let x = ui.max_rect().left();
     let width = ui.available_width();
@@ -194,23 +209,26 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     // The rows are drawn at their heights from the top, then their height is taken in one go.
     let base = Id::new(("column-props", node));
 
-    // Main Axis Size ⚙: min | max (the Additional Properties field "mainAxisSize").
-    label_line(ui, ink, x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "", node, ctx.bindings, ctx.choices);
-    let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
-    if !bound_chip(ui, bar, "main_axis_size", VarType::String, ctx.bindings) {
-        let min = ctx.fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
-        if let Some(i) = icon_bar(ui, base.with("size"), bar, &SIZE_GLYPHS, &MAIN_AXIS_SIZE_TIPS, if min { 0 } else { 1 }, false) {
-            ctx.fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
+    // Main Axis Size ⚙: min | max (the Additional Properties field "mainAxisSize"), kept while scrollable (03-row/05:
+    // Scrollable stays where it was, Scroll Physics pushes the rest down).
+    {
+        label_line(ui, ink, x, "Main Axis Size", Some(("main_axis_size", VarType::String)), "", node, ctx.bindings, ctx.choices);
+        let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
+        if !bound_chip(ui, bar, "main_axis_size", VarType::String, ctx.bindings) {
+            let min = ctx.fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+            if let Some(i) = icon_bar(ui, base.with("size"), bar, &SIZE_GLYPHS, &MAIN_AXIS_SIZE_TIPS, if min { 0 } else { 1 }, false) {
+                ctx.fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
+            }
         }
+        ink += 71.0;
     }
-    ink += 71.0;
 
     // Main Axis Alignment ⚙, the Row's glyphs turned.
     label_line(ui, ink, x, "Main Axis Alignment", Some(("main_axis", VarType::String)), "", node, ctx.bindings, ctx.choices);
     let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
     if !bound_chip(ui, bar, "main_axis", VarType::String, ctx.bindings) {
         let at = MAIN_VALUES.iter().position(|m| *m == ctx.props.main_axis()).unwrap_or(0);
-        if let Some(i) = icon_bar(ui, base.with("main"), bar, &ROW_MAIN_GLYPHS, &MAIN_AXIS_TIPS, at, true) { *ctx.props.main_axis_mut() = MAIN_VALUES[i]; }
+        if let Some(i) = icon_bar(ui, base.with("main"), bar, &ROW_MAIN_GLYPHS, &MAIN_AXIS_TIPS, at, !row) { *ctx.props.main_axis_mut() = MAIN_VALUES[i]; }
     }
     ink += 71.0;
 
@@ -219,7 +237,8 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bar = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
     if !bound_chip(ui, bar, "cross_axis", VarType::String, ctx.bindings) {
         let at = CROSS_VALUES.iter().position(|c| *c == ctx.props.cross_axis()).unwrap_or(0);
-        if let Some(i) = icon_bar(ui, base.with("cross"), bar, &CROSS_GLYPHS, &CROSS_AXIS_TIPS, at, false) { *ctx.props.cross_axis_mut() = CROSS_VALUES[i]; }
+        let (glyphs, tips) = if row { (&ROW_CROSS_GLYPHS, &ROW_CROSS_AXIS_TIPS) } else { (&CROSS_GLYPHS, &CROSS_AXIS_TIPS) };
+        if let Some(i) = icon_bar(ui, base.with("cross"), bar, glyphs, tips, at, false) { *ctx.props.cross_axis_mut() = CROSS_VALUES[i]; }
     }
     ink += 71.0;
 
@@ -228,10 +247,21 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bar = Rect::from_min_size(pos2(x, ink + 23.0), vec2(width, BAR));
     let crashes_when_scrolled = ctx.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);
     let scrollable = ctx.props.scroll().scrollable;
-    if let Some(i) = icon_bar(ui, base.with("scroll"), bar, &SCROLL_GLYPHS, &SCROLL_TIPS, usize::from(scrollable), false) {
+    if let Some(i) = icon_bar(ui, base.with("scroll"), bar, if row { &ROW_SCROLL_GLYPHS } else { &SCROLL_GLYPHS }, &SCROLL_TIPS, usize::from(scrollable), false) {
         if i == 1 && crashes_when_scrolled { ctx.undone = true; } else { ctx.props.scroll_mut().scrollable = i == 1; }
     }
-    if ctx.props.scroll().scrollable {
+    if ctx.props.scroll().scrollable && row {
+        // A Row: Scroll Physics and its list only (03-row/05-scrollable-on).
+        ink += 75.0;
+        let r = label_at(ui, x, ink, "Scroll Physics", MUTED);
+        let hover = ui.interact(r, base.with("physics-label"), Sense::hover());
+        tip(ui, hover.id, r, r, ROW_PHYSICS_TIP, 279.0, false);
+        let field_rect = Rect::from_min_size(pos2(x, ink + 19.0), vec2(width, BAR));
+        let names: Vec<&str> = PHYSICS.iter().map(|(_, n)| *n).collect();
+        let at = PHYSICS.iter().position(|(p, _)| *p == ctx.props.scroll().physics).unwrap_or(0);
+        if let Some(i) = search_dropdown(ui, base.with("physics"), field_rect, &names, at) { ctx.props.scroll_mut().physics = PHYSICS[i].0; }
+        ink += 71.0;
+    } else if ctx.props.scroll().scrollable {
         // Primary …… switch, then Scroll Physics and its list.
         ink += 82.0;
         let r = label_at(ui, x, ink, "Primary", MUTED);
@@ -283,7 +313,8 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
 
     // Use Intrinsic Width …… switch.
-    label_line(ui, ink, x, "Use Intrinsic Width", None, INTRINSIC_TIP, node, ctx.bindings, ctx.choices);
+    let (name, intrinsic_tip) = if row { ("Use Intrinsic Height", ROW_INTRINSIC_TIP) } else { ("Use Intrinsic Width", INTRINSIC_TIP) };
+    label_line(ui, ink, x, name, None, intrinsic_tip, node, ctx.bindings, ctx.choices);
     let mut intrinsic = ctx.props.scroll().intrinsic;
     if switch(ui, base.with("intrinsic"), x + width, ink + 5.0, &mut intrinsic).changed() { ctx.props.scroll_mut().intrinsic = intrinsic; }
     take(ui, ink + LAST - top);

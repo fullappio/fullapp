@@ -50,15 +50,16 @@ pub mod drag_target;
 pub mod draggable;
 pub mod drop_down;
 pub mod embed;
+pub mod mux_panel;
 pub mod expandable;
-pub mod form_b;
-pub mod flex;
 pub mod fine;
 #[cfg(test)]
 mod divers_tests;
 pub mod form_b;
 pub mod genui_chat;
 pub mod ff_rows;
+pub mod flex;
+pub mod flex_panel;
 pub mod flippable_card;
 pub mod form;
 pub mod google_map;
@@ -91,6 +92,7 @@ pub mod slider;
 pub mod spacer;
 pub mod stack;
 pub mod staggered_view;
+pub mod strip;
 pub mod static_map;
 pub mod sticky_header;
 pub mod swipeable_stack;
@@ -99,6 +101,7 @@ pub mod switch;
 pub mod tab_bar;
 pub mod text;
 pub mod text_field;
+pub mod text_rows;
 pub mod timer;
 pub mod toggle;
 pub mod toggle_icon;
@@ -114,16 +117,18 @@ pub mod youtube_player;
 #[cfg(test)]
 mod export_tests;
 #[cfg(test)]
+mod base_tests;
+#[cfg(test)]
 mod binding_tests;
 #[cfg(test)]
 mod stored_tests;
+#[cfg(test)]
+mod media_tests;
 #[cfg(test)]
 mod prop_roundtrip_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
-mod media_tests;
-#[cfg(test)]
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PropType {
@@ -212,7 +217,7 @@ pub static ALL: [&WidgetSpec; 91] = [
     &video_player::SPEC, &audio_player::SPEC, &youtube_player::SPEC, &video_player::MEDIA, &web_view::SPEC, &pdf_viewer::SPEC,
     &google_map::SPEC, &static_map::SPEC, &place_picker::SPEC, &language_selector::SPEC, &calendar::SPEC,
     &chart::SPEC,
-    &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &chat::GEN_UI_CHAT, &chat::PREVIEW,
+    &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &genui_chat::SPEC, &chat::PREVIEW,
     &shader::WRAPPER, &shader::FILL, &component_ref::SPEC, &custom_widget::SPEC, &child_slot::SPEC, &placeholder_widget::SPEC,
 ];
 
@@ -237,6 +242,20 @@ pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egu
         | Kind::RiveAnimation => {
             platform_paint::paint(r, n, part, rect)
         }
+        _ => {}
+    }
+}
+
+/// What a widget dropped from the palette has in FlutterFlow beyond a new node's values (the form widgets:
+/// evidence/parite/widgets/69-textfield…).
+pub fn palette_defaults(node: &mut crate::model::Node) {
+    #[allow(clippy::single_match)]
+    match node.kind {
+        Kind::TextField => text_field::palette_defaults(node),
+        Kind::DropDown => drop_down::palette_defaults(node),
+        Kind::ListView => list_view::palette_defaults(node),
+        Kind::GridView => grid_view::palette_defaults(node),
+        Kind::MuxBroadcast => mux_panel::palette_defaults(node),
         _ => {}
     }
 }
@@ -336,6 +355,20 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
     (Kind::CreditCardForm, &["dense"]),
     (Kind::GridView, &["scroll_horizontal", "primary", "shrinkWrap"]), (Kind::StaggeredView, &["spacing"]),
     (Kind::PaginatedDataTable, &["num_columns"]), (Kind::Barcode, &["text"]), (Kind::VideoPlayer, &["pause_nav"]),
+    // The base widgets' panels (widgets/flutterflow 24 … 36): a span's text in the RichText's list, its spacing; the
+    // trailing icon's size; the state colours of the buttons; the Image's hero tag and uploaded file; the Calendar's and
+    // the AudioPlayer's style sections.
+    (Kind::RichText, &["text"]), (Kind::RichTextSpan, &["line_height", "letter_spacing"]),
+    (Kind::ListTile, &["icon_size"]), (Kind::SlidableListTile, &["icon_size"]),
+    (Kind::Button, &["disabled_color", "disabled_text_color", "hover_color", "hover_border_color", "hover_text_color", "hover_elevation"]),
+    (Kind::IconButton, &["disabled_color", "disabled_icon_color", "hover_color", "hover_border_color", "hover_icon_color"]),
+    (Kind::Image, &["hero_tag", "uploaded_file"]), (Kind::CircleImage, &["uploaded_file"]),
+    (Kind::AudioPlayer, &["duration.line_height", "duration.letter_spacing"]),
+    (Kind::Calendar, &["selected_radius", "title_style.size", "title_style.color", "title_style.line_height", "title_style.letter_spacing",
+        "dow_style.size", "dow_style.color", "dow_style.line_height", "dow_style.letter_spacing", "date_style.size", "date_style.color", "date_style.line_height",
+        "date_style.letter_spacing", "selected_style.size", "selected_style.color", "selected_style.line_height", "selected_style.letter_spacing",
+        "today_style.size", "today_style.color", "today_style.line_height", "today_style.letter_spacing", "booked_style.size", "booked_style.color",
+        "booked_style.line_height", "booked_style.letter_spacing", "inactive_style.size", "inactive_style.color", "inactive_style.line_height", "inactive_style.letter_spacing"]),
     // Switches without ⚙ whose binding the code reads (`Gen::spec_on`).
     (Kind::GoogleMap, &["zooming", "zoom_buttons", "gestures", "toolbar"]), (Kind::PinCode, &["autofill", "autofocus", "cursor"]),
     (Kind::CreditCardForm, &["border_type", "filled", "obscure_cvv"]), (Kind::Expandable, &["tap_collapse", "tap_header"]),

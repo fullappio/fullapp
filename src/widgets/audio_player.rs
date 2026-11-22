@@ -13,13 +13,13 @@
 //! strikethrough, which the panel has no Styling row for (right/strips/audioplayer), are neither the agent's nor
 //! exported (they were exported, invisible in the panel).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE};
 use super::video_player::{pause_on_navigation, IS_ASSET, PAUSE_ON_NAVIGATION};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, VarType};
 use crate::widget_specs::{h, head, r, F, R, SOURCE};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -41,7 +41,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 /// The Audio Player rows (right/strips/audioplayer), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     head("Audio Options"),
-    r("Title", "title", F::Text("")),
+    r("Title", "title", F::Text("Title")),
     r("Audio Type", "source", F::Choice(SOURCE, "Network")),
     r("Path", "path", F::Path("https://filesamples.com/samples/audio/mp3/sample3.mp3")),
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
@@ -93,7 +93,86 @@ static PROPS: [PropSpec; 24] = [
 ];
 
 /// The Audio Player section (its title hidden: Audio Options follows Value Key): its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(audio_panel))];
+
+/// The player's sections (36-audioplayer/03 … 07): Audio Options (its ↺ before the chevron: the options back to their
+/// defaults) — Title ⚙, Audio Type, Path ⚙, Pause on Forward Navigation ⚙, Play in Background; Audio Player
+/// Properties — Fill Color ⚙, Playback Button Color ⚙, Active Track Color ⚙, Inactive Track Color ⚙, Elevation ⚙, a
+/// half each; Title Text Style and Playback Duration Text Style — the text rows. No Additional Flutter Properties.
+fn audio_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows::{self as fr, Form, FIELD};
+    use super::text_rows::{self as tr, Rows};
+    use crate::widget_specs as ws;
+    let id = ctx.id;
+    let k = Kind::AudioPlayer;
+    ui.add_space(-6.0);
+    let mut f = Form::begin(ui);
+    // The first head sits on Value Key's rule.
+    f.end = f.end - 10.0 + 5.0 - 1.0;
+    let open = fr::head(ui, &mut f, id, "Audio Options");
+    // ↺: the options as a new player has them.
+    let reset = egui::pos2(f.x + f.w - 30.0, f.end - 1.0 - 6.0 - 12.0 + 1.0 + 5.0);
+    let rr = ui.interact(egui::Rect::from_center_size(reset, egui::vec2(20.0, 20.0)), egui::Id::new(("audio-reset", id)), egui::Sense::click()).on_hover_text("Reset");
+    ui.painter().text(reset, egui::Align2::CENTER_CENTER, '\u{e148}'.to_string(), fr::lucide(14.0), if rr.hovered() { fr::TEXT } else { fr::MUTED });
+    if rr.clicked() { for key in ["title", "source", "path", "pause_nav", "background"] { ctx.props.spec.remove(key); } }
+    if open {
+        let row = |key: &str| ws::rows(k).iter().find(|r| r.key == key).cloned();
+        let rows: Vec<crate::widget_specs::R> = ["title", "source", "path", "pause_nav", "background"].iter().filter_map(|key| row(key)).collect();
+        fr::rows_in(ui, ctx, &mut f, &rows);
+    }
+    if fr::head(ui, &mut f, id, "Audio Player Properties") {
+        for (label, key) in [("Fill Color", "fill"), ("Playback Button Color", "button"), ("Active Track Color", "active"), ("Inactive Track Color", "inactive")] {
+            let cap = f.line();
+            fr::label_var(ui, f.x, cap, label, Some((key, VarType::Color)), id, ctx.bindings, ctx.choices);
+            let cell = f.left(cap + 19.0);
+            if fr::bound_chip(ui, cell, key, VarType::Color, ctx.bindings) { continue; }
+            let mut c = ws::color(ctx.props, k, key);
+            if super::fine::color(ui, cell, egui::Id::new(("audio-color", id, key)), &mut c, ctx.theme, crate::model::ColorRef::None, true) {
+                ctx.props.spec.insert(key.into(), ws::encode_color(&c));
+            }
+        }
+        let cap = f.line();
+        fr::label_var(ui, f.x, cap, "Elevation", Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+        let cell = f.left(cap + 19.0);
+        if !fr::bound_chip(ui, cell, "elevation", VarType::Double, ctx.bindings) {
+            if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("audio-elevation", id)), &fr::decimal(ws::num(ctx.props, k, "elevation") as f64), 0.0) {
+                ctx.props.spec.insert("elevation".into(), t);
+            }
+        }
+    }
+    let rows = |color: &'static str, keys: [Option<&'static str>; 5]| Rows { styling: false, align: true, max_lines: false, shadows: true, overflow: true, color, keys };
+    if fr::head(ui, &mut f, id, "Title Text Style") {
+        let t = f.end + 12.0 + 19.0;
+        let mut q = ctx.props.clone();
+        if q.style().is_empty() { *q.style_mut() = "Title Large".into(); }
+        let bottom = tr::draw(ui, f.x, f.w, t, id, 1, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows("Primary Text", tr::Rows::TEXT_KEYS));
+        if ctx.props.style().is_empty() && q.style() == "Title Large" { q.style_mut().clear(); }
+        if q != *ctx.props { *ctx.props = q; }
+        f.end = bottom;
+    }
+    if fr::head(ui, &mut f, id, "Playback Duration Text Style") {
+        let t = f.end + 12.0 + 19.0;
+        let before = crate::form_kit::spec_style(ctx.props, k, "duration");
+        let mut q = before.clone();
+        use crate::model::TextAlignment as A;
+        const ALIGNS: [(A, &str); 4] = [(A::Start, "start"), (A::Center, "center"), (A::End, "end"), (A::Justify, "justify")];
+        if let Some(a) = ctx.props.spec.get("duration.align").and_then(|v| ALIGNS.iter().find(|(_, n)| *n == v.as_str())).map(|(a, _)| *a) { *q.text_align_mut() = a; q.spec.insert("text_align_set".into(), "true".into()); }
+        let before_align = (q.text_align(), q.spec.contains_key("text_align_set"));
+        let keys = [Some("duration.size"), Some("duration.color"), Some("duration.line_height"), Some("duration.letter_spacing"), None];
+        let bottom = tr::draw(ui, f.x, f.w, t, id, 2, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows("Secondary Text", keys));
+        if (q.text_align(), q.spec.contains_key("text_align_set")) != before_align {
+            let name = ALIGNS.iter().find(|(a, _)| *a == q.text_align()).map_or("start", |(_, n)| *n);
+            ctx.props.spec.insert("duration.align".into(), name.into());
+        }
+        let mut b2 = before.clone();
+        *b2.text_align_mut() = q.text_align();
+        b2.spec = q.spec.clone();
+        crate::form_kit::store_spec_style(ctx.props, "duration", &b2, &q);
+        f.end = bottom;
+    }
+    let _ = FIELD;
+    f.finish(ui);
+}
 
 /// `FullAudioPlayer(url: …, isAsset: …, title: …, titleStyle: …, elevation: …, durationTextStyle: …)` on one line, then
 /// the colours that aren't Unset.
@@ -167,28 +246,19 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let button_color = color("button").map_or(crate::layout::forms::ON_SURFACE_VARIANT, |c| cx.color(&c));
     // `playing ? Icons.pause_circle_filled : Icons.play_circle_fill`: playing once tapped in the preview (`RtVal.on`).
     let playing = cx.preview() && crate::layout::forms::rt_val(cx, n).and_then(|v| v.on).unwrap_or(false);
-    let icon = super::icon::icon_box(cx, if playing { "pause_circle_filled" } else { "play_circle_fill" }, 40.0, button_color);
-    let icon = compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon));
-    let icon = compose::constrained_box(&mut cx.tree, crate::layout::Constraints { min_w: 48.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(icon));
-    // Slider(value: 0, activeColor:, inactiveColor:): the Slider of the registry, at its start.
-    let mut slider = Node::new(crate::model::Kind::Slider);
-    slider.id = n.id;
-    slider.children.clear();
-    *slider.props.min_mut() = 0.0;
-    *slider.props.max_mut() = 1.0;
-    *slider.props.value_mut() = 0.0;
-    *slider.props.color_mut() = color("active").unwrap_or(crate::model::ColorRef::Custom([0x67, 0x50, 0xA4, 0xFF]));
-    slider.props.form_mut().inactive_color = color("inactive").unwrap_or(crate::model::ColorRef::Custom([0xE8, 0xDE, 0xF8, 0xFF]));
-    let slider = super::slider::build(cx, &slider);
-    let slider = compose::expanded(&mut cx.tree, 1, slider);
-    let span = style::dart_span(cx, call.get("durationTextStyle").unwrap_or(""), "00:00 / 00:00".into(), style::BODY_MEDIUM);
-    let duration = reserved::span_text(cx, span, crate::layout::text::TextAlign::Start, None);
-    let row = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() };
-    let inner = compose::flex(&mut cx.tree, row.clone(), &[slider, duration]);
-    let inner = compose::expanded(&mut cx.tree, 1, inner);
-    kids.push(compose::flex(&mut cx.tree, row, &[icon, inner]));
-    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &kids);
-    let padded = compose::padding(&mut cx.tree, Edges::all(12.0), Some(column));
+    // 36-audioplayer/01-ajout: the title over the time (« 00:00/00:00 »), the play button at the row's end, the
+    // track under them across the card.
+    let span = style::dart_span(cx, call.get("durationTextStyle").unwrap_or(""), "00:00/00:00".into(), style::BODY_MEDIUM);
+    kids.push(reserved::span_text(cx, span, crate::layout::text::TextAlign::Start, None));
+    let texts = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &kids);
+    let texts = compose::expanded(&mut cx.tree, 1, texts);
+    let icon = super::icon::icon_box(cx, if playing { "pause_circle_filled" } else { "play_circle_fill" }, 34.0, button_color);
+    let row = compose::flex(&mut cx.tree, FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() }, &[texts, icon]);
+    let gap = compose::sized_box(&mut cx.tree, None, Some(8.0), None);
+    let inactive = color("inactive").map_or(0xFFE0_E3E7, |c| cx.color(&c));
+    let track = compose::container(&mut cx.tree, compose::ContainerSpec { height: Some(4.0), decoration: Some(crate::layout::tree::Decoration { color: Some(inactive), border_radius: Some([2.0; 4]), ..Default::default() }), ..Default::default() });
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &[row, gap, track]);
+    let padded = compose::padding(&mut cx.tree, Edges::ltrb(12.0, 10.0, 12.0, 8.0), Some(column));
     let fill = color("fill").map_or(0, |c| cx.color(&c));
     compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: ws::num(p, k, "elevation") as f64, radius: Some([8.0; 4]), ..MaterialSpec::default() }, Some(padded))
 }

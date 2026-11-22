@@ -63,14 +63,30 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 /// The HtmlView Properties section: the HTML in a code editor.
 static HTML_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(html_panel))];
 
+/// Data ⚙ in a box 104 high that scrolls its text (61-markdown/02: five lines show), Selectable ⚙ (on); at the
+/// original's measures (crate::widgets::fine).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, choices) = (ctx.id, ctx.choices);
-    let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Data", id, "text", VarType::String, ctx.bindings, choices, |ui| {
-        ui.add(egui::TextEdit::multiline(p.text_mut()).desired_rows(5).desired_width(f32::INFINITY));
-    });
-    crate::bindings::row_inline(ui, "Selectable", id, "selectable", VarType::Boolean, ctx.bindings, choices, |ui| {
-        crate::right::toggle(ui, &mut p.form_mut().selectable);
+    use super::fine;
+    use egui::{pos2, vec2, Id, Rect};
+    let id = ctx.id;
+    fine::body(ui, |ui, lay| {
+        fine::label(ui, ctx, lay.x, lay.y, "Data", Some(("text", VarType::String)));
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + fine::UNDER), vec2(lay.w, 104.0));
+        if !crate::text_panel::bound_chip(ui, Rect::from_min_size(r.min, vec2(lay.w, fine::FIELD)), (id, "text"), ctx.bindings, "text") {
+            let edit = Id::new(("markdown-data", id));
+            let focused = ui.memory(|m| m.has_focus(edit));
+            crate::text_panel::frame(ui, r, egui::Color32::TRANSPARENT, focused);
+            let inner = Rect::from_min_max(pos2(r.left() + 10.0, r.top() + 4.0), pos2(r.right() - 4.0, r.bottom() - 4.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
+            child.set_clip_rect(inner.intersect(ui.clip_rect()));
+            egui::ScrollArea::vertical().id_salt(("markdown-scroll", id)).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
+                ui.add(egui::TextEdit::multiline(ctx.props.text_mut()).id(edit).frame(false).font(crate::setup_kit::regular(13.0)).text_color(fine::TEXT)
+                    .margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 4 }).desired_width(f32::INFINITY));
+            });
+        }
+        lay.next(fine::UNDER + 104.0);
+        let mut on = ctx.props.form().selectable;
+        if fine::switch_row(ui, lay, ctx, "Selectable", Some(("selectable", VarType::Boolean)), &mut on, true) { ctx.props.form_mut().selectable = on; }
     });
 }
 

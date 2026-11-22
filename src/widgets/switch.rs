@@ -3,7 +3,8 @@
 //! crate::widgets::list_tile's. Platform Type (Adaptive or Android) stays drawn by right.rs, in its own section
 //! before theirs, which Slider shares.
 
-use super::panel::{Cell, Editor, Row};
+use super::panel::{Cell, Editor, Row, Section};
+use crate::form_kit as kit;
 use super::toggle::{disabled_color, DISABLED_ACTIVE_TRACK_COLOR, DISABLED_INACTIVE_THUMB_COLOR, DISABLED_INACTIVE_TRACK_COLOR};
 use super::{color_from, color_value, list_tile, toggle, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{color, Gen};
@@ -21,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -92,35 +93,26 @@ static TILE_PROPS: [PropSpec; 21] = [
 
 /// right/switch (right/strips/switch): Switch Initial Value ⚙, then Active Color, Active / Inactive Track Color and
 /// Inactive Thumb Color ⚙ each on a row of its own, then Switch Disable Options.
-static PANEL: [Row; 6] = [
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::initial_value_row(ui, ctx, "Switch Initial Value"))),
-    Row::Columns([Cell::bound("Active Color", "color", VarType::Color, Editor::Color("activeColor", "swa", "")), Cell::none()]),
-    Row::Columns([Cell::bound("Active Track Color", "active_track", VarType::Color, Editor::Color("activeTrackColor", "swat", "")), Cell::none()]),
-    Row::Columns([Cell::bound("Inactive Track Color", "inactive_track", VarType::Color, Editor::Color("inactiveTrackColor", "swit", "")), Cell::none()]),
-    Row::Columns([Cell::bound("Inactive Thumb Color", "inactive_thumb", VarType::Color, Editor::Color("inactiveThumbColor", "swth", "")), Cell::none()]),
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_block(ui, ctx, toggle::SWITCH_DISABLE))),
-];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 1] = [Section::Always(&[Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_section(ui, ctx, toggle::SWITCH_DISABLE)))])];
+
+/// Switch Properties at the original's pixel (73-switch/03): Switch Initial Value ⚙ over its check, then Active
+/// Color ⚙, Active Track Color ⚙, Inactive Track Color ⚙, Inactive Thumb Color ⚙, a row each.
+fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    let first = kit::FIRST + 29.0 + 34.0;
+    kit::body(ui, first + 3.0 * kit::PITCH + kit::UNDER + kit::FIELD + 10.0, |ui, x, _w, top| {
+        toggle::initial_rows(ui, ctx, x, top + kit::FIRST, "Switch Initial Value");
+        for (i, (name, prop, key)) in [("Active Color", "activeColor", "color"), ("Active Track Color", "activeTrackColor", "active_track"),
+            ("Inactive Track Color", "inactiveTrackColor", "inactive_track"), ("Inactive Thumb Color", "inactiveThumbColor", "inactive_thumb")].into_iter().enumerate() {
+            toggle::color_row(ui, ctx, x, top + first + i as f32 * kit::PITCH, name, prop, key);
+        }
+    });
+}
 
 /// round13/swlt (right/strips/switchlisttile): Switch Initial Value ⚙, Tile Color ⚙, Active Thumb Color ⚙ | Track
 /// Color ⚙, Inactive Thumb Color ⚙ | Inactive Track Color ⚙, Content Padding, the corners, Dense, Leading, then Switch
 /// Disable Options; Title and Subtitle follow as their own sections.
-static TILE_PANEL: [Row; 9] = [
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::initial_value_row(ui, ctx, "Switch Initial Value"))),
-    list_tile::TILE_COLOR_ROW,
-    Row::Columns([
-        Cell::bound("Active Thumb Color", "color", VarType::Color, Editor::Color("activeThumbColor", "lt-thumb", "")),
-        Cell::bound("Track Color", "active_track", VarType::Color, Editor::Color("activeTrackColor", "lt-track", "")),
-    ]),
-    Row::Columns([
-        Cell::bound("Inactive Thumb Color", "inactive_thumb", VarType::Color, Editor::Color("inactiveThumbColor", "lt-ithumb", "")),
-        Cell::bound("Inactive Track Color", "inactive_track", VarType::Color, Editor::Color("inactiveTrackColor", "lt-itrack", "")),
-    ]),
-    list_tile::PADDING_ROW,
-    list_tile::RADIUS_ROW,
-    list_tile::DENSE_ROW,
-    list_tile::LEADING_ROW,
-    Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_block(ui, ctx, toggle::SWITCH_TILE_DISABLE))),
-];
+static TILE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| toggle::tile_panel(ui, ctx, "Switch Initial Value", &[(0, 0, "Active Thumb Color", "activeThumbColor", "color"), (0, 1, "Track Color", "activeTrackColor", "active_track"), (1, 0, "Inactive Thumb Color", "inactiveThumbColor", "inactive_thumb"), (1, 1, "Inactive Track Color", "inactiveTrackColor", "inactive_track")], false, false, toggle::SWITCH_TILE_DISABLE)))];
 
 /// A switch's thumb and track colours through WidgetStateProperty when a disabled colour is set (round13/switch,
 /// swlt): disabled states take the "Disabled …" colours, the others the usual ones (`active` is the thumb's, with its

@@ -104,12 +104,12 @@ static PROPS: [PropSpec; 26] = [
     spec_prop!("markerIcon", "Marker Icon", PropType::Choice(&["default", "asset"]), SpecValue::Choice(MARKER_ICONS), "marker_icon", None, "null: default; asset: the markerImage picture (BitmapDescriptor.asset), the default marker while it has none"),
     spec_prop!("markerImage", "Marker Image", PropType::Text, SpecValue::Text, "marker_image", None,
         "with markerIcon asset: the markers' picture, an image asset of the project (its path as the project's assets list it); null or \"\": none"),
-    spec_prop!("markerHue", "Marker Color", PropType::Choice(&["violet", "red", "orange", "yellow", "green", "cyan", "azure", "blue", "magenta", "rose"]), SpecValue::Choice(HUES),
+    spec_prop!("markerHue", "Marker Color", PropType::Choice(&["red", "orange", "yellow", "green", "cyan", "azure", "blue", "violet", "magenta", "rose"]), SpecValue::Choice(HUES),
         "marker_color", None, "the markers' colour (BitmapDescriptor.hue<Name>); null: violet"),
-    spec_prop!("mapType", "Map Type", PropType::Choice(&["normal", "satellite", "terrain", "hybrid"]), SpecValue::Choice(MAP_TYPES), "map_type", None,
+    spec_prop!("mapType", "Map Type", PropType::Choice(&["normal", "terrain", "hybrid", "satellite"]), SpecValue::Choice(MAP_TYPES), "map_type", None,
         "MapType (normal: Roadmap); null: normal"),
     // Not `style`: the stored one is a text style.
-    spec_prop!("mapStyle", "Map Style", PropType::Choice(&["standard", "silver", "retro", "dark", "night", "aubergine"]), SpecValue::Choice(MAP_STYLES), "map_style", None,
+    spec_prop!("mapStyle", "Map Style", PropType::Choice(&["standard", "dark", "night", "silver", "aubergine", "retro"]), SpecValue::Choice(MAP_STYLES), "map_style", None,
         "one of the original's styles («google_map»'s style); null: standard (none)"),
     spec_prop!("lat", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"),
         "the centre's latitude, kept as written; null, \"\" or not a number: 13.106061"),
@@ -552,6 +552,8 @@ mod tests {
         notes.children.push(map("Multiple", "marker_documents", Some(bound(Source::BackendQuery, format!("query{}", notes.id), notes.id))));
         let (list_id, one_id) = (list.id, one.id);
         p.pages[0].root.children = vec![list, one, rows, unset, api, notes];
+        // The Google Maps API keys set: only the markers' problems (39-googlemap: 2 errors without the keys).
+        for key in ["maps.android", "maps.ios"] { p.settings.insert(key.into(), "key".into()); }
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("markers: ((query{list_id}) as List? ?? const []).map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
         assert!(code.contains(&format!("markers: [query{one_id}].map((e) => latLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");

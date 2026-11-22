@@ -309,6 +309,8 @@ pub struct Field {
     pub is_empty: bool,
     /// The message of a field that failed Validate Form (`errorText`), in its style.
     pub error: Option<Span>,
+    /// `VisualDensity.baseSizeAdjustment.dy`: 0 (standard), -8 for FlutterFlow's canvas (compact, a desktop's).
+    pub density_dy: f64,
 }
 
 /// `InputDecorator.build` (Material 3): the content padding, floating label height and input gap of its border,
@@ -363,7 +365,7 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         is_collapsed: false,
         is_empty: f.is_empty,
         maintain_hint_size: true,
-        density_dy: 0.0,
+        density_dy: f.density_dy,
         floating_label_progress: if f.is_empty { 0.0 } else { 1.0 },
         align_label_with_hint: false,
         expands: false,
@@ -643,17 +645,23 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
         s.height = Some(1.0);
         s
     });
+    // Without a hint style, the field's own style (FlutterFlow's canvas: 69-textfield/15, the hint as dark as a text).
     let hint = deco.get("hintText").and_then(dart_string).map(|t| match deco.get("hintStyle") {
         Some(hs) => dart_span(cx, hs, t, inherit),
         None => {
             let mut s = base.clone();
             s.text = t;
-            s.color = Some(ON_SURFACE_VARIANT);
             s
         }
     });
-    let border = deco.get("enabledBorder").or(deco.get("border")).map_or(FieldBorder::Underline(BorderSide::solid(1.0, ON_SURFACE_VARIANT)), |b| FieldBorder::from_dart(cx, b));
-    let suffix_icon = deco.get("suffixIcon").map(|_| compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::new(48.0, 48.0))));
+    // A disabled field (`enabled: false`) has its disabledBorder, else `border`, else Flutter's underline.
+    let enabled = field.flag("enabled").unwrap_or(true);
+    let border = if enabled { deco.get("enabledBorder").or(deco.get("border")) } else { deco.get("disabledBorder").or(deco.get("border")) }
+        .map_or(FieldBorder::Underline(BorderSide::solid(1.0, ON_SURFACE_VARIANT)), |b| FieldBorder::from_dart(cx, b));
+    // The suffix icon (a password's eye, the clear button: 69-textfield/20, 21): its glyph in Flutter's constraints
+    // (kMinInteractiveDimension in the canvas's compact density: 40), 18 when dense, else 24.
+    let dense = deco.flag("isDense").unwrap_or(false);
+    let suffix_icon = deco.get("suffixIcon").map(|s| suffix_glyph(cx, s, dense));
     input_decorator(cx, Field {
         input: Some(input),
         label,
@@ -666,7 +674,24 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Optio
         border,
         is_empty: value.is_empty(),
         error,
+        density_dy: -8.0,
     })
+}
+
+/// A suffix icon's glyph from its code (`Icon(Icons.clear, size: 20.0, color: …)`, the eye's ternary: hidden, so
+/// its second icon), centred in its 40 × 40 box.
+fn suffix_glyph(cx: &mut BuildCx, code: &str, dense: bool) -> BoxId {
+    let names: Vec<&str> = code.match_indices("Icons.").map(|(i, _)| {
+        let rest = &code[i + 6..];
+        &rest[..rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len())]
+    }).collect();
+    let name = names.last().copied().unwrap_or("clear").to_string();
+    let after = code.find("Icon(").map(|i| &code[i..]).unwrap_or(code);
+    let size = after.split_once("size:").and_then(|(_, v)| v.trim_start().split(|c: char| c == ',' || c == ')').next()?.trim().parse::<f64>().ok()).unwrap_or(if dense { 18.0 } else { 24.0 });
+    let color = after.split_once("color:").and_then(|(_, v)| super::style::dart_color(cx, v.trim_start().split(',').next()?.trim().trim_end_matches(')'))).unwrap_or(ON_SURFACE_VARIANT);
+    let glyph = crate::widgets::icon::icon_box(cx, &name, size, color);
+    let center = compose::center(&mut cx.tree, Some(glyph));
+    compose::sized_box(&mut cx.tree, Some(40.0), Some(40.0), Some(center))
 }
 
 /// The color scheme's `error` of `ThemeData()` (Material 3's baseline).

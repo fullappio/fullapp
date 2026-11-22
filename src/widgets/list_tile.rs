@@ -183,51 +183,90 @@ pub(super) static SECTIONS: [Section; 2] = [TITLE_SECTION, SUBTITLE_SECTION];
 const TITLE_SECTION: Section = Section::Titled("Title", "text style font", &[Row::Editor(Editor::Custom(title))]);
 const SUBTITLE_SECTION: Section = Section::Titled("Subtitle", "text style font", &[Row::Editor(Editor::Custom(subtitle))]);
 
-/// A ListTile's Style Properties (right/strips/listtile): Color (its ⚙ on "fill", the tile colour's), Content Padding
-/// (12, 0, 12, 0 while unset), Border Radius with ⚙ in each corner, Dense ⚙.
-pub(super) static PANEL: [Row; 4] = [
-    Row::Editor(Editor::Custom(tile_color)),
-    Row::Editor(Editor::Custom(tile_padding)),
-    Row::Editor(Editor::Custom(tile_radius)),
-    Row::BoundSwitch("Dense", "dense", VarType::Boolean, "dense"),
-];
+/// A ListTile's Style Properties (30-listtile/03-panneau-defile): Color ⚙ (the tile colour, a half's chip), Content
+/// Padding (12, 0, 12, 0 while unset: its label on two lines beside the bar, the frame under them), Border Radius,
+/// Dense ⚙.
+pub(super) static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(style_properties))];
 
-/// Title and Subtitle, then "Leading Icon Properties ⚙" and "Trailing Icon Properties ⚙" (right/strips/listtile),
-/// whose ⚙ follow the title and are drawn after the section, whatever the search.
+/// Title and Subtitle (Text ⚙ and the text rows), then « Leading Icon Properties ⚙ » and « Trailing Icon Properties ⚙ »
+/// (30-listtile/04 … 08), their titles grey.
 pub(super) static LIST_TILE_SECTIONS: [Section; 4] = [
-    TITLE_SECTION,
-    SUBTITLE_SECTION,
-    Section::Always(&[Row::Editor(Editor::Custom(leading_icon_section))]),
-    Section::Always(&[Row::Editor(Editor::Custom(trailing_icon_section))]),
+    Section::Titled("Title", "text style font", &[Row::Editor(Editor::Custom(|ui, ctx| look_section(ui, ctx, true)))]),
+    Section::Titled("Subtitle", "text style font", &[Row::Editor(Editor::Custom(|ui, ctx| look_section(ui, ctx, false)))]),
+    Section::Untitled("Leading Icon Properties leading icon", &[Row::Editor(Editor::Custom(leading_icon_section))]),
+    Section::Untitled("Trailing Icon Properties trailing icon color size", &[Row::Editor(Editor::Custom(trailing_icon_section))]),
 ];
 
-/// "Color ⚙": the tile colour, its ⚙ on "fill" (the one the export reads; "color" is the trailing icon's).
-fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, theme) = (ctx.id, ctx.theme);
-    let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Color", id, "fill", VarType::Color, ctx.bindings, ctx.choices, |ui| crate::right::color_chip(ui, ("ltc", id), p.fill_mut(), theme, ColorRef::None));
-}
-
-/// Content Padding, 12 / 0 / 12 / 0 while unset; set once changed.
-fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
+fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows::{self as fr, Form};
+    let id = ctx.id;
+    let mut f = Form::begin(ui);
+    let cap = f.line();
+    fr::label_var(ui, f.x, cap, "Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "fill", VarType::Color, ctx.bindings) {
+        let mut c = ctx.props.fill().clone();
+        if super::fine::color(ui, cell, egui::Id::new(("lt-color", id)), &mut c, ctx.theme, ColorRef::None, true) { *ctx.props.fill_mut() = c; }
+    }
     let lt = ctx.props.list_tile_mut();
     let mut pad = lt.content_padding.unwrap_or(DEFAULT_PADDING);
-    crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
-    if pad != lt.content_padding.unwrap_or(DEFAULT_PADDING) { lt.content_padding = Some(pad); }
+    let before = pad;
+    super::button::padding_block_at(ui, &mut f, egui::Id::new(("lt-padding", id)), "Content", &mut pad, ctx.spacing_tokens, 26.0, 50.0);
+    if pad != before { ctx.props.list_tile_mut().content_padding = Some(pad); }
+    // Border Radius: the corners (each in spec « radii » once they differ), Border Radius following the top left one.
+    let shown = ctx.props.list_tile().radius.unwrap_or([ctx.props.radius(); 4]);
+    if shown.iter().all(|v| *v == shown[0]) { ctx.props.spec.remove("radii"); } else { ctx.props.spec.insert("radii".into(), shown.map(|v| fr::decimal(v as f64)).join(",")); }
+    ctx.props.spec.insert("radius".into(), fr::decimal(shown[0] as f64));
+    fr::border_radius(ui, ctx, &mut f, "radius", true, true);
+    let all = ctx.props.spec.remove("radius").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+    let corners = fr::corners(ctx.props, Kind::ListTile, "radii-none");
+    let radii = ctx.props.spec.remove("radii");
+    let next = match radii.as_deref().map(|r| r.split(',').map(|v| v.trim().parse::<f32>().unwrap_or(0.0)).collect::<Vec<_>>()) {
+        Some(v) if v.len() == 4 => [v[0], v[1], v[2], v[3]],
+        _ => [all; 4],
+    };
+    let _ = corners;
+    if next != shown { ctx.props.list_tile_mut().radius = Some(next); *ctx.props.radius_mut() = next[0]; }
+    let cap = f.switch();
+    fr::label_var(ui, f.x, cap, "Dense", Some(("dense", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    let mut on = ctx.props.list_tile().dense;
+    if fr::switch(ui, egui::Id::new(("lt-dense", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.list_tile_mut().dense = on; }
+    f.space(1.0);
+    f.finish(ui);
 }
 
-/// The corners, Border Radius in each while unset; once one is changed they are set and Border Radius follows the top
-/// left one. Drawing the panel changes nothing.
-fn tile_radius(ui: &mut Ui, ctx: &mut PanelCtx) {
+/// A Title or Subtitle section's body: « Text ⚙ » and its field 25 under the body's top, the text rows from 88 under it
+/// (Font Weight | Styling, Text Align, Shadows, Text Overflow Replacement), the rule 10 under the last list.
+fn look_section(ui: &mut Ui, ctx: &mut PanelCtx, title: bool) {
+    use super::text_rows::{self as tr, Rows};
+    use crate::text_panel as tp;
+    ui.spacing_mut().item_spacing.y = 0.0;
     let id = ctx.id;
-    let p = &mut *ctx.props;
-    let shown = Some(p.list_tile().radius.unwrap_or([p.radius(); 4]));
-    let mut corners = shown;
-    crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut corners, Some((id, &mut *ctx.bindings, ctx.choices)));
-    if corners != shown {
-        p.list_tile_mut().radius = corners;
-        if let Some(r) = corners { *p.radius_mut() = r[0]; }
+    let key: &'static str = if title { "text" } else { "label" };
+    let top = ui.cursor().top();
+    let (x, w) = (ui.max_rect().left(), ui.available_width());
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 3000.0))));
+    let field = egui::Rect::from_min_size(egui::pos2(x, top + 25.0), vec2(w, 32.0));
+    let l = tp::label(&child, x, field.top() - 22.0, "Text");
+    tp::variable(&mut child, l, "Text", id, key, VarType::String, ctx.bindings, ctx.choices);
+    if !tp::bound_chip(&mut child, field, (id, key), ctx.bindings, key) {
+        let mut text = if title { ctx.props.text().clone() } else { ctx.props.label().clone() };
+        if tp::line(&mut child, field, egui::Id::new(("lt-text", id, key)), &mut text, "Type something...").changed() {
+            if title { *ctx.props.text_mut() = text; } else { *ctx.props.label_mut() = text; }
+        }
     }
+    let keys = crate::right::look_keys(key);
+    let look = if title { ctx.props.list_tile().title.clone() } else { ctx.props.list_tile().subtitle.clone() };
+    let mut q = tr::look_props(&look);
+    let rows = Rows { styling: true, align: true, max_lines: false, shadows: true, overflow: true, color: if title { "Primary Text" } else { "Secondary Text" },
+        keys: [Some(keys[0]), Some(keys[1]), Some(keys[2]), Some(keys[3]), None] };
+    let bottom = tr::draw(&mut child, x, w, top + 88.0, id, if title { 1 } else { 2 }, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows);
+    let mut next = look.clone();
+    tr::set_look(&mut next, &q);
+    // A colour put back to the block's own is the look's colour again (not unset).
+    if next.color == ColorRef::None { next.color = look.color.clone(); }
+    if next != look { if title { ctx.props.list_tile_mut().title = next; } else { ctx.props.list_tile_mut().subtitle = next; } }
+    ui.allocate_exact_size(vec2(w, bottom + 10.0 - top), egui::Sense::hover());
 }
 
 /// Where the ⚙ after a section's title goes, from the cursor before the section.
@@ -237,40 +276,50 @@ fn title_button(ui: &Ui, title: &str) -> egui::Rect {
     egui::Rect::from_min_size(egui::pos2(top.x + w + 2.0, top.y + 2.5), vec2(23.0, 21.0))
 }
 
-/// "Leading Icon Properties ⚙": the icon (spec "leading_icon", removed when cleared), the ⚙ on "leading_icon".
+/// « Leading Icon Properties ⚙ » (grey): the icon (spec "leading_icon", removed when cleared), « None » while unset.
 fn leading_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (id, custom_icons) = (ctx.id, ctx.custom_icons);
-    let at = title_button(ui, "Leading Icon Properties");
-    let p = &mut *ctx.props;
-    crate::right::section(ui, ctx.query, "Leading Icon Properties", "leading icon", |ui| {
-        ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-        let mut icon = p.spec.get("leading_icon").cloned().unwrap_or_default();
-        if crate::icon_picker::button_clearable(ui, ("lt-leading", id), &mut icon, custom_icons) {
-            if icon.is_empty() { p.spec.remove("leading_icon"); } else { p.spec.insert("leading_icon".into(), icon); }
-        }
-    });
-    crate::bindings::variable_button_at(ui, at, "Leading Icon", id, "leading_icon", VarType::String, ctx.bindings, ctx.choices);
+    use super::ff_rows::{self as fr, Form, FIELD};
+    let id = ctx.id;
+    if !super::button::icon_head(ui, ctx, "Leading Icon Properties", ("leading_icon", VarType::String)) { crate::right::section_rule(ui); return; }
+    let mut f = Form::begin(ui);
+    let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), vec2(132.0, FIELD));
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+    let mut icon = ctx.props.spec.get("leading_icon").cloned().unwrap_or_default();
+    if crate::icon_picker::button_clearable(&mut c, ("lt-leading", id), &mut icon, ctx.custom_icons) {
+        if icon.is_empty() { ctx.props.spec.remove("leading_icon"); } else { ctx.props.spec.insert("leading_icon".into(), icon); }
+    }
+    f.finish(ui);
+    crate::right::section_rule(ui);
 }
 
-/// "Trailing Icon Properties ⚙": the icon, Icon Size (24 while 0) | Icon Color ⚙ (on "color"), the ⚙ on
-/// "trailing_icon".
+/// « Trailing Icon Properties ⚙ » (grey): the icon, Icon Size ⚙ (24 while 0) | Icon Color ⚙ (on "color").
 fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (kind, id, theme, choices, custom_icons) = (ctx.kind, ctx.id, ctx.theme, ctx.choices, ctx.custom_icons);
-    let at = title_button(ui, "Trailing Icon Properties");
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    crate::right::section(ui, ctx.query, "Trailing Icon Properties", "trailing icon color size", |ui| {
-        ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-        crate::icon_picker::button_clearable(ui, ("lt-icon", id), p.icon_mut(), custom_icons);
-        ui.columns(2, |cols| {
-            crate::bindings::row(&mut cols[0], "Icon Size", kind, id, bindings, choices, |ui| {
-                let mut size = if p.icon_size() > 0.0 { p.icon_size() } else { 24.0 };
-                if crate::right::value_box(ui, ("lt-icon-size", id), &mut size) { *p.icon_size_mut() = size; }
-            });
-            crate::bindings::row(&mut cols[1], "Icon Color", kind, id, bindings, choices, |ui| crate::right::color_chip(ui, ("lt-icon-color", id), p.color_mut(), theme, ColorRef::None));
-        });
-    });
-    crate::bindings::variable_button_at(ui, at, "Trailing Icon", id, "trailing_icon", VarType::String, bindings, choices);
+    use super::ff_rows::{self as fr, Form, FIELD};
+    let id = ctx.id;
+    if !super::button::icon_head(ui, ctx, "Trailing Icon Properties", ("trailing_icon", VarType::String)) { crate::right::section_rule(ui); return; }
+    let mut f = Form::begin(ui);
+    let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), vec2(132.0, FIELD));
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+    crate::icon_picker::button_clearable(&mut c, ("lt-icon", id), ctx.props.icon_mut(), ctx.custom_icons);
+    let cap = f.custom(14.0, 19.0 + FIELD, 10.0);
+    fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
+        let v = ctx.props.icon_size();
+        if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("lt-icon-size", id)), &fr::decimal(if v > 0.0 { v as f64 } else { 24.0 }), 0.0) { *ctx.props.icon_size_mut() = t.parse().unwrap_or(0.0); }
+    }
+    let cell = f.right(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "color", VarType::Color, ctx.bindings) {
+        let mut c = ctx.props.color().clone();
+        if super::fine::color(ui, cell, egui::Id::new(("lt-icon-color", id)), &mut c, ctx.theme, ColorRef::None, true) { *ctx.props.color_mut() = c; }
+    }
+    f.finish(ui);
+    crate::right::section_rule(ui);
 }
 
 fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {

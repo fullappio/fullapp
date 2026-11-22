@@ -1,0 +1,5 @@
+[
+{"capture": "11-verticaldivider/00-refus-dans-column", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}, "steps": [{"click_at": [331, 658]}, {"type": "VerticalDivider"}, {"wait": 10}, {"click": "x<700,y>150:VerticalDivider", "nth": 1}, {"wait": 30}]},
+{"capture": "11-verticaldivider/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": ["Row", "VerticalDivider"]}},
+{"capture": "11-verticaldivider/02-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": ["Row", "VerticalDivider"]}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]}
+]

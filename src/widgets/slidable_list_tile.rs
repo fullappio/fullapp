@@ -94,17 +94,32 @@ pub fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
     let mut slidable = n.kind == Kind::SlidableListTile;
     let mut add = false;
     let id = n.id;
+    // 30-listtile/03, 10-slidable-on: the switch row; on, « Open Slidable » (« Close Slidable » while open) and « Add
+    // Action », two halves 36 high 28 under the switch's capitals, the rule 10 under them.
     section(ui, &q, "Slidable Properties", "slidable action add open", |ui| {
-        switch_line(ui, "Slidable", false, &mut slidable).on_hover_text("Toggle whether this ListTile is slidable and add slidable actions.");
+        use super::ff_rows::{self as fr, Form};
+        let mut f = Form::begin(ui);
+        let cap = f.switch();
+        fr::label(ui, f.x, cap, "Slidable", fr::MUTED);
+        fr::switch(ui, egui::Id::new(("slidable-switch", id)), f.x + f.w, cap + 4.5, &mut slidable).on_hover_text("Toggle whether this ListTile is slidable and add slidable actions.");
+        f.space(1.0);
         if slidable {
             let open_id = egui::Id::new(("slidable-open", id));
             let open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-            ui.columns(2, |cols| {
-                let button = |ui: &mut Ui, text: &str| ui.add_sized([ui.available_width(), 34.0], egui::Button::new(RichText::new(text).color(Color32::WHITE).strong()).fill(ACCENT).corner_radius(8));
-                if button(&mut cols[0], "Open Slidable").clicked() { cols[0].ctx().data_mut(|d| d.insert_temp(open_id, !open)); }
-                add = button(&mut cols[1], "Add Action").clicked();
-            });
+            let top = cap + 28.0;
+            let button = |ui: &mut Ui, x: f32, text: &str, key: &str| -> bool {
+                let r = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(fr::HALF, 36.0));
+                let resp = ui.interact(r, egui::Id::new(("slidable-button", id, key)), egui::Sense::click());
+                ui.painter().rect_filled(r, 8, if resp.hovered() { crate::setup_kit::ACCENT_HOVER } else { ACCENT });
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, text, crate::setup_kit::semibold(13.0), Color32::WHITE);
+                resp.clicked()
+            };
+            if button(ui, f.x, if open { "Close Slidable" } else { "Open Slidable" }, "open") { ui.ctx().data_mut(|d| d.insert_temp(open_id, !open)); }
+            add = button(ui, f.right_x(), "Add Action", "add");
+            f.end = top + 36.0;
+            f.space(1.0);
         }
+        f.finish(ui);
     });
     if slidable != (n.kind == Kind::SlidableListTile) {
         if slidable {
@@ -386,7 +401,7 @@ mod tests {
             texts.clear();
             out.shapes.iter().for_each(|s| collect(&s.shape, &mut texts));
         }
-        for label in ["Slidable Properties", "Style Properties", "Content\nPadding", "Dense", "Title", "Subtitle", "Leading Icon Properties", "Trailing Icon Properties", "Add Action"] {
+        for label in ["Slidable Properties", "Style Properties", "Content", "Padding", "Dense", "Title", "Subtitle", "Leading Icon Properties", "Trailing Icon Properties", "Add Action"] {
             assert!(texts.iter().any(|t| t == label), "no {label:?}");
         }
         assert!(!texts.iter().any(|t| t.contains("First use of widget ID")));

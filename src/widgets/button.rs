@@ -106,115 +106,18 @@ static PROPS: [PropSpec; 35] = [
         get: |p| json!(p.button().hover_elevation), set: |p, v| { p.button_mut().hover_elevation = from("hoverElevation", v)?; Ok(()) } },
 ];
 
-/// The "Button Text" section (right/strips/button): Text ⚙ 文A, the theme style, Font Family and Font Weight
-/// dropdowns, Styling, Font Size | Text Color and Line Height | Letter Spacing with ⚙, Shadows, Text Overflow
-/// Replacement. Its Font Family and Font Weight show the theme's until set, as Text's don't.
-static PANEL: [Row; 8] = [
-    Row::Editor(Editor::Custom(text_field)),
-    Row::Editor(Editor::Custom(theme_style)),
-    Row::Labeled("Font Family", "", Editor::Custom(font_family)),
-    Row::Columns([Cell::new("Font Weight", Editor::Custom(font_weight)), Cell::new("Styling", Editor::Styling)]),
-    Row::Columns([
-        Cell::bound("Font Size", "font_size", VarType::Double, Editor::Number("fontSize", "font-size")),
-        Cell::bound("Text Color", "color", VarType::Color, Editor::Color("color", "bt", "Primary Background")),
-    ]),
-    Row::Columns([
-        Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "line-height")),
-        Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "letter-spacing")),
-    ]),
-    Row::Editor(Editor::Custom(shadows)),
-    Row::Labeled("Text Overflow Replacement", "", Editor::Overflow),
+/// The "Button Text" section (28-button/03-panneau-defile): « Text ⚙ » and its field, then the text rows (Theme Text
+/// Style, Font Family, Font Weight | Styling, Font Size ⚙ | Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙, Shadows,
+/// Text Overflow Replacement). The field 25 under the body's top, Theme Text Style's 63 under it, the rule 10 under
+/// the last list.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(button_text))];
+
+/// Button Default Style, the Disable Options and Hover Style blocks, Icon Properties (28-button/04 … 08).
+static SECTIONS: [Section; 3] = [
+    Section::Titled("Button Default Style", "width height fill elevation border radius padding loading", &[Row::Editor(Editor::Custom(default_style))]),
+    Section::Untitled("Button Disable Options Button Hover Style disabled hover", &[Row::Editor(Editor::Custom(state_blocks))]),
+    Section::Untitled("Icon Properties icon size color position padding", &[Row::Editor(Editor::Custom(icon_properties))]),
 ];
-
-/// Button Default Style (Width | Height with ⚙, PX | % and ∞; Fill Color | Elevation and Border Color | Border Width
-/// with ⚙; the corner editor; Button Padding; Show Loading Indicator ⚙), the Disable Options and Hover Style
-/// switches (each shown when the search finds it), their rows (whatever the search), then Icon Properties with
-/// the icon's ⚙ beside its title (right/strips/button).
-static SECTIONS: [Section; 6] = [
-    Section::Titled("Button Default Style", "width height fill elevation border radius padding loading", &[
-        Row::Editor(Editor::Size),
-        Row::Columns([
-            Cell::bound("Fill Color", "fill", VarType::Color, Editor::Color("fillColor", "bf", "Primary")),
-            Cell::bound("Elevation", "elevation", VarType::Double, Editor::Number("elevation", "button-elevation")),
-        ]),
-        Row::Columns([
-            Cell::bound("Border Color", "border_color", VarType::Color, Editor::Color("borderColor", "bb", "")),
-            Cell::bound("Border Width", "border_width", VarType::Double, Editor::Number("borderWidth", "button-border-width")),
-        ]),
-        Row::Editor(Editor::Radius("button-radius")),
-        Row::Editor(Editor::Custom(button_padding)),
-        Row::BoundSwitch("Show Loading Indicator", "show_loading", VarType::Boolean, "showLoadingIndicator"),
-    ]),
-    Section::Untitled("Button Disable Options", &[Row::Editor(Editor::Custom(disable_head))]),
-    Section::Untitled("Button Hover Style", &[Row::Editor(Editor::Custom(hover_head))]),
-    Section::Always(&[
-        Row::When(|p| p.button().disable_options, &[
-            Row::Editor(Editor::Custom(disabled_condition)),
-            Row::Columns([
-                Cell::property("Disabled Color", Editor::Color("disabledColor", "bdc", "")),
-                Cell::property("Text/Icon Color", Editor::Color("disabledTextColor", "bdt", "")),
-            ]),
-        ]),
-        Row::When(|p| p.button().hover_style, &[
-            Row::Columns([
-                Cell::property("Fill Color", Editor::Color("hoverColor", "bhc", "")),
-                Cell::property("Border Color", Editor::Color("hoverBorderColor", "bhb", "")),
-            ]),
-            Row::Columns([
-                Cell::property("Text/Icon Color", Editor::Color("hoverTextColor", "bht", "")),
-                Cell::new("Elevation", Editor::OptionalBox("hoverElevation", "bhe")),
-            ]),
-        ]),
-    ]),
-    Section::Titled("Icon Properties", "icon size color position padding", &[
-        Row::Labeled("Icon", "", Editor::Custom(icon)),
-        Row::Columns([
-            Cell::bound("Icon Size", "icon_size", VarType::Double, Editor::Number("iconSize", "button-icon-size")),
-            Cell::bound("Icon Color", "icon_color", VarType::Color, Editor::Color("iconColor", "bic", "")),
-        ]),
-        Row::Labeled("Icon Position", "", Editor::Choice("iconAlignment", &[("Leading", "start"), ("Trailing", "end")])),
-        Row::Editor(Editor::Custom(icon_padding)),
-    ]),
-    // The ⚙ beside "Icon Properties", drawn after the section (and while it is folded).
-    Section::Untitled("Icon Properties", &[Row::Editor(Editor::Custom(icon_binding))]),
-];
-
-/// "Text ⚙ … 文A" and its field.
-fn text_field(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::text_with_translate(ui, ctx.id, "text", ctx.bindings, ctx.choices, ctx.props.text_mut());
-}
-
-fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (style, theme, id) = (ctx.props.style_mut(), ctx.theme, ctx.id);
-    crate::bindings::row(ui, "Theme Text Style", ctx.kind, id, ctx.bindings, ctx.choices, |ui| crate::right::style_combo(ui, ("bs", id), style, theme));
-}
-
-/// Empty while unset, "Theme font" to unset it.
-fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = ctx.props.button_mut();
-    let family = if b.font_family.is_empty() { String::new() } else { b.font_family.clone() };
-    crate::right::dropdown(ui, &family, |ui| {
-        if ui.selectable_label(b.font_family.is_empty(), "Theme font").clicked() { b.font_family.clear(); ui.close(); }
-        for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-    });
-}
-
-/// The weight: 600 while Bold is on (a theme widget style sets it) and no weight is chosen (0 or 400), else the
-/// theme style's while unset (0), else the one chosen. Choosing a weight turns Bold off.
-fn font_weight(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let style_def = ctx.theme.styles.iter().find(|s| s.name == *ctx.props.style());
-    let theme_weight = if style_def.is_some_and(|s| s.bold) { 600 } else { 400 };
-    let p = &mut *ctx.props;
-    let shown = match p.button().font_weight { 0 if !p.bold() => theme_weight, w => weight(p.bold(), w).unwrap_or(w) };
-    let mut chosen = shown;
-    crate::right::dropdown(ui, &crate::right::font_weight_label(shown), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut chosen, w, crate::right::font_weight_label(w)).clicked() { ui.close(); } }
-    });
-    if chosen != shown {
-        p.button_mut().font_weight = chosen;
-        *p.bold_mut() = false;
-    }
-}
 
 /// The weight written: the one chosen (not 0 or 400, the theme style's), else 600 for Bold.
 fn weight(bold: bool, font_weight: u16) -> Option<u16> {
@@ -224,76 +127,241 @@ fn weight(bold: bool, font_weight: u16) -> Option<u16> {
     }
 }
 
-/// "Shadows" in bold, x / y / blur each, and "Add Shadow".
-fn shadows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = ctx.props.button_mut();
-    ui.add_space(4.0);
-    ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT_COLOR));
-    let mut remove = None;
-    for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("x").color(MUTED).size(11.0));
-            ui.add(egui::DragValue::new(&mut shadow[0]).range(-50.0..=50.0));
-            ui.label(RichText::new("y").color(MUTED).size(11.0));
-            ui.add(egui::DragValue::new(&mut shadow[1]).range(-50.0..=50.0));
-            ui.label(RichText::new("blur").color(MUTED).size(11.0));
-            ui.add(egui::DragValue::new(&mut shadow[2]).range(0.0..=100.0));
-            if ui.small_button("×").clicked() { remove = Some(i); }
-        });
+fn button_text(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::text_rows::{self as tr, Rows};
+    use crate::text_panel as tp;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let id = ctx.id;
+    let top = ui.cursor().top();
+    let (x, w) = (ui.max_rect().left(), ui.available_width());
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 3000.0))));
+    let field = egui::Rect::from_min_size(egui::pos2(x, top + 25.0), vec2(w, 32.0));
+    let l = tp::label(&child, x, field.top() - 22.0, "Text");
+    tp::variable(&mut child, l, "Text", id, "text", VarType::String, ctx.bindings, ctx.choices);
+    if !tp::bound_chip(&mut child, field, (id, "text"), ctx.bindings, "text") {
+        let mut text = ctx.props.text().clone();
+        if tp::line(&mut child, field, egui::Id::new(("button-text", id)), &mut text, "Type something...").changed() { *ctx.props.text_mut() = text; }
     }
-    if let Some(i) = remove { b.text_shadows.remove(i); }
-    if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
+    let rows = Rows { styling: true, align: false, max_lines: false, shadows: true, overflow: true, color: "White", keys: [Some("font_size"), Some("color"), Some("line_height"), Some("letter_spacing"), None] };
+    let bottom = tr::draw(&mut child, x, w, top + 88.0, id, 0, ctx.props, ctx.theme, ctx.bindings, ctx.choices, rows);
+    ui.allocate_exact_size(vec2(w, bottom + 10.0 - top), egui::Sense::hover());
 }
 
-fn button_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::padding_editor_labeled(ui, Some("Button\nPadding"), &mut ctx.props.padding, ctx.spacing_tokens);
-}
-
-/// A bold title and its switch on the right, then a line.
-fn switch_head(ui: &mut Ui, title: &str, value: &mut bool) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(title).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT_COLOR));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::right::toggle(ui, value); });
-    });
-    ui.separator();
-}
-
-fn disable_head(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_head(ui, "Button Disable Options", &mut ctx.props.button_mut().disable_options);
-}
-
-fn hover_head(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_head(ui, "Button Hover Style", &mut ctx.props.button_mut().hover_style);
-}
-
-/// The condition that disables the button (the "disabled" binding), then Preview in UI Builder.
-fn disabled_condition(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::bindings::condition_box(ui, ctx.id, "disabled", ctx.bindings, ctx.choices);
-    ui.checkbox(&mut ctx.props.button_mut().disable_preview, RichText::new("Preview in UI Builder").color(MUTED).size(12.5));
-}
-
-/// "Add" while there is no icon, else the picker with its clear button.
-fn icon(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (p, id, custom_icons) = (&mut *ctx.props, ctx.id, ctx.custom_icons);
-    ui.horizontal(|ui| {
-        if p.icon().is_empty() {
-            if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add", 30.0).clicked() { *p.icon_mut() = "add".into(); }
-        } else {
-            crate::icon_picker::button_clearable(ui, ("button-icon", id), p.icon_mut(), custom_icons);
+/// Width | Height, Fill Color ⚙ | Elevation ⚙, Border Color ⚙ | Border Width ⚙, Border Radius, Button Padding (its
+/// label on two lines beside the padding's bar, the frame under them), Show Loading Indicator ⚙.
+fn default_style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows::{self as fr, Form, HALF, FIELD};
+    let id = ctx.id;
+    let mut f = Form::begin(ui);
+    fr::stored_size(ui, ctx, &mut f, true);
+    let cap = f.line();
+    fr::label_var(ui, f.x, cap, "Fill Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, "Elevation", Some(("elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "fill", VarType::Color, ctx.bindings) {
+        let default = ColorRef::theme("Primary");
+        let mut c = if *ctx.props.fill() == ColorRef::None { default.clone() } else { ctx.props.fill().clone() };
+        let clear = c != default;
+        if super::fine::color(ui, cell, egui::Id::new(("button-fill", id)), &mut c, ctx.theme, default.clone(), clear) { *ctx.props.fill_mut() = c; }
+    }
+    let cell = f.right(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "elevation", VarType::Double, ctx.bindings) {
+        if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("button-elevation", id)), &fr::decimal(ctx.props.elevation() as f64), 0.0) {
+            *ctx.props.elevation_mut() = t.parse().unwrap_or(0.0);
         }
-    });
-}
-
-fn icon_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::padding_editor_labeled(ui, Some("Icon\nPadding"), &mut ctx.props.button_mut().icon_padding, ctx.spacing_tokens);
-}
-
-/// The icon's ⚙ beside the "Icon Properties" title just drawn (right::section keeps where its title ends).
-fn icon_binding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("section_head"))) {
-        let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 2.0, r.top() + 2.5), vec2(23.0, 21.0));
-        crate::bindings::variable_button_at(ui, at, "Icon", ctx.id, "icon", VarType::String, ctx.bindings, ctx.choices);
     }
+    let cap = f.line();
+    fr::label_var(ui, f.x, cap, "Border Color", Some(("border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, "Border Width", Some(("border_width", VarType::Double)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "border_color", VarType::Color, ctx.bindings) {
+        let mut c = ctx.props.border_color().clone();
+        if super::fine::color(ui, cell, egui::Id::new(("button-border", id)), &mut c, ctx.theme, ColorRef::None, true) { *ctx.props.border_color_mut() = c; }
+    }
+    let cell = f.right(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "border_width", VarType::Double, ctx.bindings) {
+        let v = ctx.props.border_width();
+        if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("button-border-width", id)), &if v > 0.0 { fr::decimal(v as f64) } else { String::new() }, 0.0) {
+            *ctx.props.border_width_mut() = t.parse().unwrap_or(0.0);
+        }
+    }
+    // Border Radius, kept in `radius` (spec "radii" once the corners differ).
+    let before = ctx.props.radius();
+    ctx.props.spec.insert("radius".into(), fr::decimal(before as f64));
+    fr::border_radius(ui, ctx, &mut f, "radius", true, true);
+    let after = ctx.props.spec.remove("radius").and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
+    if after != before { *ctx.props.radius_mut() = after; }
+    padding_block(ui, &mut f, egui::Id::new(("button-padding", id)), "Button", &mut ctx.props.padding, ctx.spacing_tokens);
+    let cap = f.switch();
+    fr::label_var(ui, f.x, cap, "Show Loading Indicator", Some(("show_loading", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    let mut on = ctx.props.button().show_loading;
+    if fr::switch(ui, egui::Id::new(("button-loading", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.button_mut().show_loading = on; }
+    f.space(1.0);
+    let _ = (HALF, FIELD);
+    f.finish(ui);
+}
+
+/// « <name> / Padding » on two lines beside the padding's bar (Independent | Uniform, copy, token, reset), then its
+/// frame (130 high) 51 under the row's start.
+pub(super) fn padding_block(ui: &mut Ui, f: &mut super::ff_rows::Form, id: egui::Id, name: &str, p: &mut [f32; 4], tokens: &[(String, f32)]) {
+    padding_block_at(ui, f, id, name, p, tokens, 28.0, 51.0);
+}
+
+/// padding_block with the label's middle `center` and the frame `frame` under the row's start.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn padding_block_at(ui: &mut Ui, f: &mut super::ff_rows::Form, id: egui::Id, name: &str, p: &mut [f32; 4], tokens: &[(String, f32)], center: f32, frame_at: f32) {
+    use super::ff_rows as fr;
+    let top = f.end;
+    let center = top + center;
+    fr::label(ui, f.x, center - 14.0, name, fr::MUTED);
+    fr::label(ui, f.x, center + 5.0, "Padding", fr::MUTED);
+    let row = egui::Rect::from_min_size(egui::pos2(f.x, center - 12.0), vec2(f.w, 24.0));
+    let uniform = crate::common_props::padding_bar(ui, id, row, f.x + 59.0, p, tokens);
+    if uniform {
+        let r = egui::Rect::from_min_size(egui::pos2(f.x, top + frame_at), vec2(f.w, 32.0));
+        crate::common_props::padding_uniform(ui, id, r, p);
+        f.end = top + frame_at + 32.0;
+    } else {
+        let frame = egui::Rect::from_min_size(egui::pos2(f.x, top + frame_at), vec2(f.w, 130.0));
+        crate::common_props::padding_frame(ui, id, frame, p);
+        f.end = top + frame_at + 130.0;
+    }
+}
+
+/// « Button Disable Options » and « Button Hover Style »: a semibold title and its switch between two rules, the
+/// rows they show under it while on (07-disable-options-on, 08-hover-style-on).
+fn state_blocks(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows::{self as fr, HALF, FIELD};
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let id = ctx.id;
+    let top = ui.cursor().top();
+    let (x, w) = (ui.max_rect().left(), ui.available_width());
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(egui::pos2(x, top), vec2(w, 2000.0))));
+    let ui2 = &mut child;
+    let rule = |ui: &Ui, y: f32| state_rule(ui, x, w, y);
+    let head = |ui: &mut Ui, cap: f32, title: &str, on: &mut bool, key: &str| -> bool { state_head(ui, x, w, cap, id, title, key, on) };
+    let chip = |ui: &mut Ui, ctx: &mut PanelCtx, r: egui::Rect, _name: &str, which: u8| state_color(ui, ctx, r, which);
+    // Button Disable Options.
+    let mut cap = top + 21.0;
+    let mut on = ctx.props.button().disable_options;
+    if head(ui2, cap, "Button Disable Options", &mut on, "disable") { ctx.props.button_mut().disable_options = on; }
+    let mut y = cap + 30.0;
+    if on {
+        let r = egui::Rect::from_min_size(egui::pos2(x, cap + 30.0), vec2(w, FIELD));
+        let mut c = ui2.new_child(egui::UiBuilder::new().max_rect(r));
+        crate::bindings::condition_box(&mut c, id, "disabled", ctx.bindings, ctx.choices);
+        let mut preview = ctx.props.button().disable_preview;
+        let check = r.bottom() + 26.0;
+        if let Some(v) = fr::checkbox(ui2, egui::Id::new(("button-preview", id)), x + 1.0, check - 8.0, preview, "Preview in UI Builder") { preview = v; ctx.props.button_mut().disable_preview = v; }
+        let _ = preview;
+        let ccap = check + 31.0;
+        fr::label_var(ui2, x, ccap, "Disabled Color", Some(("disabled_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, ccap, "Text/Icon Color", Some(("disabled_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, ccap + 18.0), vec2(HALF, FIELD)), "Disabled Color", 0);
+        chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, ccap + 18.0), vec2(HALF, FIELD)), "Text/Icon Color", 1);
+        y = ccap + 18.0 + FIELD + 10.0;
+    }
+    rule(ui2, y);
+    // Button Hover Style.
+    cap = y + 23.0;
+    let mut on = ctx.props.button().hover_style;
+    if head(ui2, cap, "Button Hover Style", &mut on, "hover") { ctx.props.button_mut().hover_style = on; }
+    y = cap + 30.0;
+    if on {
+        let c1 = cap + 35.0;
+        fr::label_var(ui2, x, c1, "Fill Color", Some(("hover_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, c1, "Border Color", Some(("hover_border_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, c1 + 18.0), vec2(HALF, FIELD)), "Fill Color", 2);
+        chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x + w - HALF, c1 + 18.0), vec2(HALF, FIELD)), "Border Color", 3);
+        let c2 = c1 + 18.0 + FIELD + 15.0;
+        fr::label_var(ui2, x, c2, "Text/Icon Color", Some(("hover_text_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui2, x + w - HALF, c2, "Elevation", Some(("hover_elevation", VarType::Double)), id, ctx.bindings, ctx.choices);
+        chip(ui2, ctx, egui::Rect::from_min_size(egui::pos2(x, c2 + 18.0), vec2(HALF, FIELD)), "Text/Icon Color", 4);
+        let cell = egui::Rect::from_min_size(egui::pos2(x + w - HALF, c2 + 18.0), vec2(HALF, FIELD));
+        let shown = ctx.props.button().hover_elevation.map(|v| fr::decimal(v as f64)).unwrap_or_default();
+        if let Some(t) = fr::number_field(ui2, cell, egui::Id::new(("button-hover-elevation", id)), &shown, 0.0) { ctx.props.button_mut().hover_elevation = t.parse().ok(); }
+        y = c2 + 18.0 + FIELD + 10.0;
+    }
+    rule(ui2, y);
+    ui.allocate_exact_size(vec2(w, y + 1.0 - top), egui::Sense::hover());
+}
+
+/// A rule across the card at `y` (the blocks' own, as the sections').
+pub(super) fn state_rule(ui: &Ui, x: f32, w: f32, y: f32) {
+    ui.painter().hline((x - 12.0)..=(x + w + 12.0), y + 0.5, egui::Stroke::new(1.0, crate::right::SECTION_RULE));
+}
+
+/// A block's semibold title (its capitals at `cap`) and its switch at the content's end; true when switched.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn state_head(ui: &mut Ui, x: f32, w: f32, cap: f32, id: u64, title: &str, key: &str, on: &mut bool) -> bool {
+    ui.painter().text(egui::pos2(x, cap - 3.0), egui::Align2::LEFT_TOP, title, crate::setup_kit::semibold(13.0), TEXT_COLOR);
+    super::ff_rows::switch(ui, egui::Id::new(("button-state", id, key)), x + w, cap + 4.5, on).changed()
+}
+
+/// A state colour's chip (0 disabled, 1 disabled text / icon, 2 hover fill, 3 hover border, 4 hover text / icon).
+pub(super) fn state_color(ui: &mut Ui, ctx: &mut PanelCtx, r: egui::Rect, which: u8) {
+    let id = ctx.id;
+    let b = ctx.props.button_mut();
+    let c = match which { 0 => &mut b.disabled_color, 1 => &mut b.disabled_text_color, 2 => &mut b.hover_color, 3 => &mut b.hover_border_color, _ => &mut b.hover_text_color };
+    let mut v = c.clone();
+    if super::fine::color(ui, r, egui::Id::new(("button-state-color", id, which)), &mut v, ctx.theme, ColorRef::None, true) { *c = v; }
+}
+
+/// « Icon Properties ⚙ » (grey, as FlutterFlow's), folding; Icon (« None » or the icon, its picker), Icon Size ⚙ |
+/// Icon Color ⚙ once an icon is chosen, Icon Position, Icon Padding.
+fn icon_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows::{self as fr, Form, FIELD};
+    let id = ctx.id;
+    let open = icon_head(ui, ctx, "Icon Properties", ("icon", VarType::String));
+    if !open { return; }
+    let mut f = Form::begin(ui);
+    let cap = f.custom(12.0, 22.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 22.0), vec2(132.0, FIELD));
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+    let (p, custom_icons) = (&mut *ctx.props, ctx.custom_icons);
+    crate::icon_picker::button_clearable(&mut c, ("button-icon", id), p.icon_mut(), custom_icons);
+    if !ctx.props.icon().is_empty() {
+        let cap = f.line();
+        fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+        fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("icon_color", VarType::Color)), id, ctx.bindings, ctx.choices);
+        let cell = f.left(cap + 19.0);
+        if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
+            let v = ctx.props.icon_size();
+            if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("button-icon-size", id)), &fr::decimal(if v > 0.0 { v as f64 } else { 24.0 }), 0.0) { *ctx.props.icon_size_mut() = t.parse().unwrap_or(0.0); }
+        }
+        let cell = f.right(cap + 19.0);
+        if !fr::bound_chip(ui, cell, "icon_color", VarType::Color, ctx.bindings) {
+            let mut c = ctx.props.button().icon_color.clone();
+            if super::fine::color(ui, cell, egui::Id::new(("button-icon-color", id)), &mut c, ctx.theme, ColorRef::None, true) { ctx.props.button_mut().icon_color = c; }
+        }
+    }
+    let cap = f.custom(15.0, 19.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Icon Position", fr::MUTED);
+    let at = usize::from(ctx.props.button().icon_trailing);
+    if let Some(i) = fr::dropdown(ui, egui::Id::new(("button-icon-position", id)), f.full(cap + 19.0), &["Leading", "Trailing"], at) { ctx.props.button_mut().icon_trailing = i == 1; }
+    padding_block(ui, &mut f, egui::Id::new(("button-icon-padding", id)), "Icon", &mut ctx.props.button_mut().icon_padding, ctx.spacing_tokens);
+    f.space(-10.0);
+    f.finish(ui);
+}
+
+/// A section head in FlutterFlow's grey (the icon sections: « Icon Properties », « On Icon Properties »…) with the ⚙
+/// of `bind` after its title, 14 under the rule above it; whether it is open (a click folds it).
+pub fn icon_head(ui: &mut Ui, ctx: &mut PanelCtx, title: &str, bind: (&'static str, VarType)) -> bool {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(14.0);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::click());
+    let galley = ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, title, crate::setup_kit::semibold(13.0), MUTED);
+    let key = egui::Id::new(("icon-head", ctx.id, title));
+    let mut open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(true);
+    let at = egui::Rect::from_center_size(egui::pos2(galley.right() + 13.0, rect.center().y), vec2(20.0, 20.0));
+    crate::bindings::variable_button_at(ui, at, title, ctx.id, bind.0, bind.1, ctx.bindings, ctx.choices);
+    let chevron = if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT };
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT_COLOR } else { MUTED });
+    if response.clicked() && !at.contains(ui.input(|i| i.pointer.interact_pos()).unwrap_or_default()) { open = !open; ui.data_mut(|d| d.insert_temp(key, open)); }
+    if !open { ui.add_space(15.0); }
+    else { ui.add_space(6.0); }
+    open || !ctx.query.is_empty()
 }
 
 /// The button's code at `ind`: see `standard_code`.

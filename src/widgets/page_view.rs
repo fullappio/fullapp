@@ -19,14 +19,14 @@
 //!
 //! Kept as it was (PLAN_MIGRATION.md, bugs): a width or height from a variable is also a SizedBox around it.
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
+use super::strip::{Strip, HALF};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{Align9, ColorRef, Kind, Node, Trigger, VarType};
-use crate::right::{align_grid, color_chip, dropdown, padding_editor_labeled, size_pair, sub_section, switch_line, value_box};
-use egui::{vec2, FontId, RichText, Ui};
+use crate::model::{ColorRef, Kind, Node, Trigger, VarType};
+use egui::{vec2, FontId, Ui};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -40,7 +40,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -138,73 +138,136 @@ static PROPS: [PropSpec; 18] = [
     ACTIVE_PAGE,
 ];
 
-/// The Page View Properties section (FFPageViewClass.internalPropertyEditors 0xd6c26c, right/strips/pageview).
+/// The Page View Properties section (FFPageViewClass.internalPropertyEditors 0xd6c26c), then Indicator Properties
+/// (widgets/flutterflow/13-pageview).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+static SECTIONS: [Section; 1] = [Section::Titled("Indicator Properties", "indicator dots alignment padding active inactive color dot width height spacing expansion radius outline", &[Row::Editor(Editor::Custom(indicator_panel))])];
 
-/// "Active Page [Page 1]" above Visibility (right/strips/carousel, pageview, swipeablestack): the page the canvas
-/// shows, kept in spec "active_page" (taken out for the first).
+/// "Active Page [Page 1]" above Visibility (13-pageview, 14-carousel, 20-swipeablestack/01-ajout): a head where
+/// Visibility's would be, the list 26 under its ink, a rule 10 under the list; the page the canvas shows, kept in spec
+/// "active_page" (taken out for the first).
 pub fn active_page(ui: &mut Ui, n: &mut Node) {
-    ui.label(RichText::new("Active Page").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(14.0);
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), egui::Sense::hover());
+    ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, "Active Page", FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.add_space(8.0);
+    let (list, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::hover());
     let pages = n.children.len().max(1);
-    let mut active: usize = n.props.spec.get("active_page").and_then(|v| v.parse().ok()).unwrap_or(0).min(pages - 1);
-    dropdown(ui, &format!("Page {}", active + 1), |ui| {
-        for i in 0..pages { if ui.selectable_label(active == i, format!("Page {}", i + 1)).clicked() { active = i; ui.close(); } }
-    });
+    let active: usize = n.props.spec.get("active_page").and_then(|v| v.parse().ok()).unwrap_or(0).min(pages - 1);
+    let names: Vec<String> = (1..=pages).map(|i| format!("Page {i}")).collect();
+    let options: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+    let active = crate::column_props::search_dropdown(ui, egui::Id::new(("active-page", n.id)), list, &options, active).unwrap_or(active);
     if active == 0 { n.props.spec.remove("active_page"); } else { n.props.spec.insert("active_page".into(), active.to_string()); }
-    ui.add_space(6.0);
-    ui.separator();
+    ui.add_space(10.0);
+    crate::right::section_rule(ui);
 }
 
-/// The Width | Height pair, Axis, three switches, Margin, Initial Page Index ⚙ (half width), then "Indicator
-/// Properties": Show Indicator and, while shown, its alignment, padding, Inactive | Active Color ⚙, Dot Width | Dot
-/// Height ⚙, Spacing | Expansion Factor ⚙, Border Radius ⚙ (half width) and Outline.
+/// Width | Height ⚙, Axis (its searchable list: Vertical, Horizontal), Allow swipe scrolling, Keep Page State Alive,
+/// Update Page on Swipe, Margin, Initial Page Index ⚙ (13-pageview/02…03: the rows' inks 64, 70, 40, 40, 35 and 164
+/// apart).
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, choices, tokens, q) = (ctx.kind, ctx.id, ctx.theme, ctx.choices, ctx.spacing_tokens, ctx.query);
-    let bindings = &mut *ctx.bindings;
+    let tokens = ctx.spacing_tokens;
     let p = &mut *ctx.props;
-    size_pair(ui, k, id, p, bindings, choices);
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    s.size_pair(ui, p, true);
+    s.ink += 64.0;
+    s.label(ui, s.x, "Axis", None, "");
     let v = p.page_view_mut();
-    ui.label(RichText::new("Axis").color(MUTED).size(12.5));
-    dropdown(ui, if v.vertical { "Vertical" } else { "Horizontal" }, |ui| {
-        for (vert, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(v.vertical == vert, t).clicked() { v.vertical = vert; ui.close(); } }
-    });
-    switch_line(ui, "Allow swipe scrolling", false, &mut v.allow_swipe).on_hover_text("Whether to allow the user to scroll the PageView by swiping.");
-    switch_line(ui, "Keep Page State Alive", false, &mut v.keep_alive).on_hover_text("Whether to keep each page's state alive when it is swiped off-screen, instead of rebuilding it when the user swipes back. This keeps things like form input and scroll position.");
-    switch_line(ui, "Update Page on Swipe", false, &mut v.update_on_swipe).on_hover_text("Whether to update the pageview on a swipe action, which may be useful if you are displaying or otherwise using the current page index. For more fine-grained control on swipe, use the \"On Page Swipe\" trigger.");
-    padding_editor_labeled(ui, Some("Margin"), &mut v.margin, tokens);
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row_keyed(ui, "Initial Page Index", id, "initial_page_index", VarType::Integer, bindings, choices, |ui| {
-            let mut i = v.initial_index as f32;
-            if value_box(ui, ("pv-index", id), &mut i) { v.initial_index = i.max(0.0) as u32; }
-        });
-    });
-    if sub_section(ui, q, "Indicator Properties") {
-        switch_line(ui, "Show Indicator", false, &mut v.show_indicator);
-        if v.show_indicator {
-            ui.label(RichText::new("Indicator Alignment").color(MUTED).size(12.5)).on_hover_text("Where to position the indicator within the page view.");
-            let mut a = Align9 { x: v.indicator_x.round() as i8, y: v.indicator_y.round() as i8 };
-            align_grid(ui, &mut a);
-            v.indicator_x = a.x as f32; v.indicator_y = a.y as f32;
-            padding_editor_labeled(ui, Some("Padding"), &mut v.indicator_padding, tokens);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Inactive Color", id, "indicator_inactive", VarType::Color, bindings, choices, |ui| color_chip(ui, ("pv-inactive", id), &mut v.inactive_color, theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Active Color", id, "indicator_active", VarType::Color, bindings, choices, |ui| color_chip(ui, ("pv-active", id), &mut v.active_color, theme, ColorRef::None));
-            });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Dot Width", id, "dot_width", VarType::Double, bindings, choices, |ui| { value_box(ui, ("pv-dw", id), &mut v.dot_width); });
-                crate::bindings::row_keyed(&mut cols[1], "Dot Height", id, "dot_height", VarType::Double, bindings, choices, |ui| { value_box(ui, ("pv-dh", id), &mut v.dot_height); });
-            });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Spacing", id, "dot_spacing", VarType::Double, bindings, choices, |ui| { value_box(ui, ("pv-sp", id), &mut v.spacing); });
-                crate::bindings::row_keyed(&mut cols[1], "Expansion Factor", id, "expansion_factor", VarType::Double, bindings, choices, |ui| { value_box(ui, ("pv-ef", id), &mut v.expansion_factor); });
-            });
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                crate::bindings::row_keyed(ui, "Border Radius", id, "dot_radius", VarType::Double, bindings, choices, |ui| { value_box(ui, ("pv-r", id), &mut v.radius); });
-            });
-            // "Outline" switch (right/strips/pageview).
-            switch_line(ui, "Outline", false, &mut v.outline);
+    if let Some(i) = s.select(ui, "axis", &["Vertical", "Horizontal"], usize::from(!v.vertical)) { v.vertical = i == 0; }
+    s.ink += 70.0;
+    s.switch(ui, "Allow swipe scrolling", None, "Whether to allow the user to scroll the PageView by swiping.", &mut v.allow_swipe);
+    s.ink += 40.0;
+    s.switch(ui, "Keep Page State Alive", None, "Whether to keep each page's state alive when it is swiped off-screen, instead of rebuilding it when the user swipes back. This keeps things like form input and scroll position.", &mut v.keep_alive);
+    s.ink += 40.0;
+    s.switch(ui, "Update Page on Swipe", None, "Whether to update the pageview on a swipe action, which may be useful if you are displaying or otherwise using the current page index. For more fine-grained control on swipe, use the \"On Page Swipe\" trigger.", &mut v.update_on_swipe);
+    s.ink += 35.0;
+    let bar_x = s.x + 60.0;
+    s.padding(ui, &["Margin"], "margin", bar_x, 22.0, &mut v.margin, tokens);
+    s.ink += 164.0;
+    s.label(ui, s.x, "Initial Page Index", Some(("initial_page_index", VarType::Integer)), "");
+    s.integer(ui, s.x, HALF, Some("initial_page_index"), "initial", &mut v.initial_index);
+    s.finish(ui, 60.0);
+}
+
+/// Indicator Properties (13-pageview/03…07): Show Indicator and, while shown, Indicator Alignment (X ⚙ | Y ⚙, the
+/// reset and the 3 × 3 grid), Padding, Active | Inactive Color ⚙, Dot Width | Dot Height ⚙, Expansion Factor | Spacing
+/// ⚙, Border Radius ⚙ and Outline.
+fn indicator_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (theme, tokens) = (ctx.theme, ctx.spacing_tokens);
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
+    let v = p.page_view_mut();
+    s.switch(ui, "Show Indicator", None, "", &mut v.show_indicator);
+    if !v.show_indicator { s.finish(ui, 30.0); return; }
+    s.ink += 33.0;
+    let r = s.label(ui, s.x, "Indicator Alignment", None, "Where to position the indicator within the page view.");
+    let _ = r;
+    s.ink += 23.0;
+    let mut point = (v.indicator_x, v.indicator_y);
+    if alignment(ui, &mut s, &mut point) { v.indicator_x = point.0; v.indicator_y = point.1; }
+    s.ink += 128.0;
+    let bar_x = s.x + 60.0;
+    s.padding(ui, &["Padding"], "indicator-padding", bar_x, 23.0, &mut v.indicator_padding, tokens);
+    s.ink += 164.0;
+    let right = s.right();
+    s.label(ui, s.x, "Active Color", Some(("indicator_active", VarType::Color)), "");
+    s.label(ui, right, "Inactive Color", Some(("indicator_inactive", VarType::Color)), "");
+    s.color(ui, s.x, Some("indicator_active"), "active", &mut v.active_color, theme, ColorRef::theme("Primary"), false);
+    s.color(ui, right, Some("indicator_inactive"), "inactive", &mut v.inactive_color, theme, ColorRef::theme("Accent 1"), false);
+    s.ink += 63.0;
+    s.label(ui, s.x, "Dot Width", Some(("dot_width", VarType::Double)), "");
+    s.label(ui, right, "Dot Height", Some(("dot_height", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("dot_width"), "dot-width", &mut v.dot_width);
+    s.double(ui, right, HALF, Some("dot_height"), "dot-height", &mut v.dot_height);
+    s.ink += 63.0;
+    s.label(ui, s.x, "Expansion Factor", None, "");
+    s.label(ui, right, "Spacing", Some(("dot_spacing", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("expansion_factor"), "expansion", &mut v.expansion_factor);
+    s.double(ui, right, HALF, Some("dot_spacing"), "spacing", &mut v.spacing);
+    s.ink += 63.0;
+    s.label(ui, s.x, "Border Radius", Some(("dot_radius", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("dot_radius"), "radius", &mut v.radius);
+    s.ink += 70.0;
+    s.switch(ui, "Outline", None, "", &mut v.outline);
+    s.finish(ui, 30.0);
+}
+
+/// « X ⚙ » with its field, « Y ⚙ » 63 under it with its, the reset on the X row's end and the 95 × 95 grid of 9 points
+/// beside the fields (the chosen one an accent bar); X's ink on the strip's row. True when changed.
+pub fn alignment(ui: &mut Ui, s: &mut Strip, point: &mut (f32, f32)) -> bool {
+    let mut changed = false;
+    let id = egui::Id::new(("strip-alignment", s.node));
+    for (i, axis) in ["X", "Y"].into_iter().enumerate() {
+        let ink = s.ink + 63.0 * i as f32;
+        let r = crate::column_props::label_at(ui, s.x, ink, axis, crate::widgets::strip::MUTED);
+        ui.painter().text(egui::pos2(r.right() + 9.0, ink + 5.0), egui::Align2::CENTER_CENTER, '\u{e986}', FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())), egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
+        let field = egui::Rect::from_min_size(egui::pos2(s.x, ink + 19.0), vec2(169.0, 32.0));
+        let value = if i == 0 { &mut point.0 } else { &mut point.1 };
+        let mut v = *value;
+        if crate::widgets::strip::double_field(ui, field, id.with(axis), &mut v) { *value = v.clamp(-1.0, 1.0); changed = true; }
+    }
+    if crate::widgets::strip::reset(ui, id.with("reset"), egui::pos2(s.x + s.w - 12.0, s.ink + 3.0), "Reset Alignment") { *point = (0.0, 0.0); changed = true; }
+    let grid = egui::Rect::from_min_size(egui::pos2(s.x + s.w - 95.0, s.ink + 19.0), vec2(95.0, 95.0));
+    ui.painter().rect_filled(grid, 8, egui::Color32::from_rgb(0x22, 0x27, 0x2C));
+    for dy in -1i8..=1 {
+        for dx in -1i8..=1 {
+            let c = grid.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
+            let hit = egui::Rect::from_center_size(c, vec2(26.0, 26.0));
+            let response = ui.interact(hit, id.with(("point", dx, dy)), egui::Sense::click());
+            let on = (point.0, point.1) == (dx as f32, dy as f32);
+            if on {
+                ui.painter().rect_filled(egui::Rect::from_center_size(c, vec2(12.0, 4.0)), 2, crate::app::ACCENT);
+            } else if response.hovered() {
+                ui.painter().rect_filled(hit.shrink(1.0), 5, crate::left::CARD_FILL);
+                ui.painter().circle_filled(c, 2.0, TEXT);
+            } else {
+                ui.painter().circle_filled(c, 1.5, MUTED.gamma_multiply(0.6));
+            }
+            if response.clicked() { *point = (dx as f32, dy as f32); changed = true; }
         }
     }
+    changed
 }
 
 /// `Container(width, height, child: Stack(children: [pages, dots]))` for a call written at `ind`: the PageView (in a

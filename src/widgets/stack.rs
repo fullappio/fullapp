@@ -47,8 +47,9 @@ pub(super) const ALIGNMENT: PropSpec =
             Ok(())
         } };
 
-/// The Stack Properties section (right/strips/stack): Width | Height, Default Child Alignment.
-static PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Labeled("Default Child Alignment", "", Editor::AlignGrid)];
+/// The Stack Properties section (05-stack): Width | Height ⚙, Default Child Alignment; drawn at the original's pixels
+/// by crate::layout_props::stack.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::stack))];
 
 /// `Stack(alignment: …, children: …)`. `ind` is where the call is written (crate::codegen::Gen::children_block).
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [Container(width, height) = ConstrainedBox] ›

@@ -10,7 +10,7 @@
 //! The ⚙ of Initial Date, Booked Dates and Months Shown are exported; a booked date Dart can't read is left out; On
 //! Change actions (the agent's, an old project's: the panel offers none) run after the dates are kept.
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, style, Gen};
 use crate::dart::Call;
@@ -36,31 +36,36 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 /// The Calendar rows (right/strips/calendar), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
-    r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
+    // 34-calendar/15-style-liste: Modern, Material (stored « Classic » by older projects).
+    r("Style", "style", F::Choice(&["Modern", "Material"], "Modern")),
     r("Selection", "selection", F::Choice(&["Single Date", "Date Range"], "Single Date")),
     r("Initial Date", "initial", F::Text("")),
     h("Color", "color", F::Color("Primary")), h("Icon Colors", "icon_color", F::Color("Secondary Text")),
     r("Week View", "week", F::Switch(false)),
     r("Start week on Monday", "monday", F::Switch(false)),
     r("Row Height", "row_h", F::Num(40.0)),
-    r("Header", "header", F::Choice(&["Label", "Hidden"], "Label")),
+    // 14-header-liste: Label, Dropdown (« Hidden » of older projects hides it).
+    r("Header", "header", F::Choice(&["Label", "Dropdown"], "Label")),
     h("Months Shown", "months", F::Int(1)), h("Cell Radius", "cell_radius", F::Num(8.0)),
     r("Show Outside Days", "outside", F::Switch(true)),
     r("Fixed Weeks", "fixed", F::Switch(false)),
     r("Show Week Numbers", "week_numbers", F::Switch(false)),
     r("Show Navigation", "nav", F::Switch(true)),
     r("Booked Dates", "booked", F::Text("")),
-    r("Title Style", "title_style", F::Style("Title Medium")),
+    r("Title Style", "title_style", F::Style("Title Large")),
     r("Day of Week Style", "dow_style", F::Style("Label Medium")),
     r("Date Style", "date_style", F::Style("Body Medium")),
-    r("Selected Date Style", "selected_style", F::Style("Title Small")),
+    r("Selected Date Style", "selected_style", F::Style("Body Large")),
     r("Today Date Style", "today_style", F::Style("Body Medium")),
     r("Booked Date Style", "booked_style", F::Style("Body Medium")),
     r("Inactive Date Style", "inactive_style", F::Style("Body Medium")),
 ];
 
 /// Style (label, the agent's name).
-const STYLES: &[(&str, &str)] = &[("Modern", "modern"), ("Classic", "classic")];
+const STYLES: &[(&str, &str)] = &[("Modern", "modern"), ("Material", "classic")];
+
+/// Material (« Classic » before): round marks and today filled.
+pub fn classic(p: &WidgetProps) -> bool { matches!(crate::widget_specs::text(p, Kind::Calendar, "style").as_str(), "Material" | "Classic") }
 
 static PROPS: [PropSpec; 23] = [
     // Not `style`: the stored one is a text style.
@@ -100,7 +105,118 @@ static PROPS: [PropSpec; 23] = [
 ];
 
 /// The Calendar section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(calendar_panel))];
+
+/// The style sections, folded (34-calendar/05-panneau-bas), and what each shows open (06, 07): the text rows; Selected
+/// Date Style also its Border Radius ⚙.
+const STYLE_SECTIONS: [(&str, &str); 7] = [("Title Style", "title_style"), ("Day of Week Style", "dow_style"), ("Date Style", "date_style"),
+    ("Selected Date Style", "selected_style"), ("Today Date Style", "today_style"), ("Booked Date Style", "booked_style"), ("Inactive Date Style", "inactive_style")];
+
+/// The Calendar section (34-calendar/03 … 07): Style, Selection, Initial Date ⚙ (a date box, « Unset »), Color ⚙ |
+/// Icon Colors ⚙, Week View ⚙, Start week on Monday ⚙, Row Height ⚙ (a half), Header, Months Shown ⚙ | Cell Radius ⚙,
+/// Show Outside Days ⚙, Fixed Weeks ⚙, Show Week Numbers ⚙, Show Navigation ⚙, Booked Dates (« Unset »), then the seven
+/// style sections, folded.
+fn calendar_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows::{self as fr, Form, FIELD};
+    use crate::widget_specs as ws;
+    let id = ctx.id;
+    let k = Kind::Calendar;
+    let rows = ws::rows(k);
+    let pick = |keys: &[&str]| -> Vec<R> { keys.iter().filter_map(|key| rows.iter().find(|r| r.key == *key).cloned()).collect() };
+    let mut f = Form::begin(ui);
+    fr::rows_in(ui, ctx, &mut f, &pick(&["style", "selection"]));
+    // Initial Date ⚙: a date box, its calendar and « Unset » in italic while unset.
+    let date_box = |ui: &mut egui::Ui, r: egui::Rect, text: &str, dim: bool| {
+        ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x23, 0x27, 0x2C)), egui::StrokeKind::Inside);
+        ui.painter().text(egui::pos2(r.left() + 17.0, r.center().y), egui::Align2::CENTER_CENTER, crate::render::icon_glyph("calendar_month"), crate::nav_icons::font(15.0), fr::MUTED);
+        let font = fr::font(13.0);
+        ui.painter().text(egui::pos2(r.left() + 33.0, r.center().y), egui::Align2::LEFT_CENTER, text, font, if text == "Unset" { fr::MUTED } else { fr::TEXT });
+    };
+    let cap = f.line();
+    fr::label_var(ui, f.x, cap, "Initial Date", Some(("initial", VarType::DateTime)), id, ctx.bindings, ctx.choices);
+    let cell = f.full(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "initial", VarType::DateTime, ctx.bindings) {
+        let mut text = ws::text(ctx.props, k, "initial");
+        let edit = egui::Id::new(("calendar-initial", id));
+        if text.trim().is_empty() && !ui.memory(|m| m.has_focus(edit)) {
+            date_box(ui, cell, "Unset", false);
+            if ui.interact(cell, edit.with("click"), egui::Sense::click()).clicked() { ui.memory_mut(|m| m.request_focus(edit)); }
+        } else if fr::text_field(ui, cell, edit, &mut text, "", 0.0).changed() {
+            ctx.props.spec.insert("initial".into(), text);
+        }
+    }
+    fr::rows_in(ui, ctx, &mut f, &pick(&["color", "icon_color", "week", "monday"]));
+    // Row Height ⚙, a half.
+    let cap = f.line();
+    fr::label_var(ui, f.x, cap, "Row Height", Some(("row_h", VarType::Double)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "row_h", VarType::Double, ctx.bindings) {
+        let shown = fr::decimal(ws::num(ctx.props, k, "row_h") as f64);
+        if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("calendar-row-h", id)), &shown, 0.0) { ctx.props.spec.insert("row_h".into(), t); }
+    }
+    fr::rows_in(ui, ctx, &mut f, &pick(&["header", "months", "cell_radius", "outside", "fixed", "week_numbers", "nav"]));
+    // Booked Dates: its box (a list of dates only a variable sets), dimmer.
+    let cap = f.custom(12.0, 19.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Booked Dates", fr::MUTED);
+    let cell = f.full(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "booked", VarType::DateTime, ctx.bindings) {
+        date_box(ui, cell, "Unset", true);
+    }
+    for (title, key) in STYLE_SECTIONS {
+        let hid = egui::Id::new(("ff-head", id, title));
+        if ui.data(|d| d.get_temp::<bool>(hid)).is_none() { ui.data_mut(|d| d.insert_temp(hid, false)); }
+        if !fr::head(ui, &mut f, id, title) { continue; }
+        f.end -= 6.0 - 5.0;
+        let t = f.end + 12.0 + 19.0;
+        let mut q = crate::form_kit::spec_style(ctx.props, k, key);
+        *q.style_mut() = ws::text(ctx.props, k, key);
+        let before = q.clone();
+        let selected = key == "selected_style";
+        let color = if selected { "White" } else if key == "dow_style" { "Secondary Text" } else { "Primary Text" };
+        // Font Size ⚙, Text Color ⚙, Line Height ⚙, Letter Spacing ⚙ (06, 07), each the style's own variable.
+        macro_rules! keys { ($($k:literal),*) => { match key { $($k => [Some(concat!($k, ".size")), Some(concat!($k, ".color")), Some(concat!($k, ".line_height")), Some(concat!($k, ".letter_spacing")), None],)* _ => [None; 5] } } }
+        let keys = keys!("title_style", "dow_style", "date_style", "selected_style", "today_style", "booked_style", "inactive_style");
+        let rows = super::text_rows::Rows { styling: false, align: !selected, max_lines: false, shadows: !selected, overflow: !selected, color, keys };
+        let salt = 10 + STYLE_SECTIONS.iter().position(|(_, k2)| *k2 == key).unwrap_or(0) as u64;
+        let mut bottom = super::text_rows::draw(ui, f.x, f.w, t, id, salt, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows);
+        if selected {
+            // Border Radius ⚙ (a half), then Text Align.
+            let rcap = bottom + 12.0;
+            fr::label_var(ui, f.x, rcap, "Border Radius", Some(("selected_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
+            let cell = f.left(rcap + 19.0);
+            if !fr::bound_chip(ui, cell, "selected_radius", VarType::Double, ctx.bindings) {
+                let shown = ctx.props.spec.get("selected_radius").cloned().unwrap_or_default();
+                if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("calendar-selected-radius", id)), &shown, 0.0) {
+                    if t.is_empty() { ctx.props.spec.remove("selected_radius"); } else { ctx.props.spec.insert("selected_radius".into(), t); }
+                }
+            }
+            let acap = cell.bottom() + 12.0;
+            fr::label(ui, f.x, acap, "Text Align", fr::MUTED);
+            crate::text_panel::text_align(ui, egui::Rect::from_min_size(egui::pos2(f.x, acap + 19.0), egui::vec2(super::ff_rows::HALF, FIELD)), super::text_rows::block_id(id, salt), &mut q);
+            bottom = acap + 19.0 + FIELD;
+        }
+        if q.style() != before.style() { ctx.props.spec.insert(key.into(), q.style().clone()); }
+        let mut b2 = before.clone();
+        *b2.style_mut() = q.style().clone();
+        crate::form_kit::store_spec_style(ctx.props, key, &b2, &q);
+        f.end = bottom;
+    }
+    f.finish(ui);
+}
+
+/// A style section's text style: its theme style, with what its rows changed (size, colour, family, weight, line
+/// height, letter spacing, styling: crate::form_kit::spec_style under `key`), else `extra` over it.
+fn look(g: &Gen, p: &WidgetProps, key: &str, extra: &str) -> String {
+    let name = crate::widget_specs::text(p, Kind::Calendar, key);
+    let mut q = crate::form_kit::spec_style(p, Kind::Calendar, key);
+    *q.style_mut() = name.clone();
+    let prefix = format!("{key}.");
+    if !p.spec.keys().any(|k| k.starts_with(&prefix)) {
+        return if extra.is_empty() { style(&name) } else { format!("{}.override({extra})", style(&name)) };
+    }
+    if *q.color() == crate::model::ColorRef::None && !extra.is_empty() { *q.color_mut() = crate::model::ColorRef::Custom([255, 255, 255, 255]); }
+    g.text_style_code(&q, &name)
+}
 
 /// A two-choice row (Selection, Header: spec `key`) as FullCalendar's switch: true for `on`, false for `off`, null while
 /// unset, else the stored text.
@@ -165,13 +281,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showNavigation", g.spec_on(p, k, "nav"))
         .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
         .arg("bookedDates", booked)
-        .arg("titleStyle", style(&ws::text(p, k, "title_style")))
-        .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
-        .arg("dateStyle", style(&ws::text(p, k, "date_style")))
-        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))))
-        .arg("todayDateStyle", style(&ws::text(p, k, "today_style")))
-        .arg("bookedDateStyle", style(&ws::text(p, k, "booked_style")))
-        .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
+        .arg("titleStyle", look(g, p, "title_style", ""))
+        .arg("dayOfWeekStyle", look(g, p, "dow_style", ""))
+        .arg("dateStyle", look(g, p, "date_style", ""))
+        .arg("selectedDateStyle", look(g, p, "selected_style", "color: Colors.white"))
+        .arg("todayDateStyle", look(g, p, "today_style", ""))
+        .arg("bookedDateStyle", look(g, p, "booked_style", ""))
+        .arg("inactiveDateStyle", look(g, p, "inactive_style", ""));
     if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
     if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
     // Initial Date, or its variable (⚙): a date as it is, another value read as text.
@@ -181,7 +297,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))),
         _ => {}
     }
-    if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
+    if classic(p) { c = c.arg("classic", "true"); }
     // On Change (the agent's, an old project's): its actions after the dates are kept.
     if n.flows.iter().any(|f| f.trigger == Trigger::OnChanged && !f.actions.is_empty()) {
         let body = g.callback_body(n, &[Trigger::OnChanged], "range");
@@ -329,7 +445,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // 20 GB, and the builder was killed. Three years are already far below the screen.
     let months = (ws::num(p, k, "months").round() as i64).clamp(1, MAX_MONTHS_DRAWN);
     let cell_radius = ws::num(p, k, "cell_radius") as f64;
-    let classic = ws::text(p, k, "style") == "Classic";
+    let classic = classic(p);
     let (monday, fixed, week_view, outside, week_numbers) = (on("monday"), on("fixed"), on("week"), on("outside"), on("week_numbers"));
     let (show_header, navigation) = (ws::text(p, k, "header") != "Hidden", on("nav"));
     let range = ws::text(p, k, "selection") == "Date Range";
@@ -362,7 +478,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         reserved::span_text(cx, span, align, None)
     };
     const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    let labels: [&str; 7] = if monday { ["M", "T", "W", "T", "F", "S", "S"] } else { ["S", "M", "T", "W", "T", "F", "S"] };
+    // 34-calendar/01-ajout: two letters a day.
+    let labels: [&str; 7] = if monday { ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] } else { ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] };
     let mut blocks = Vec::new();
     for m in 0..months {
         let (year, month, _) = civil_from_days(days_from_civil(fy, fm + m, 1));
@@ -415,14 +532,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
                         color
                     } else if selected {
                         Some(with_opacity(tint, 0.25))
-                    } else if classic && is_today {
-                        Some(with_opacity(tint, 0.45))
+                    } else if is_today {
+                        // Today filled lightly (Modern: a fifth of the colour, 01-ajout), Material darker.
+                        Some(with_opacity(tint, if classic { 0.45 } else { 0.2 }))
                     } else {
                         None
                     };
                     let decoration = Decoration {
                         color: fill,
-                        border: (!classic && is_today && !selected).then(|| Border::all(1.0, tint)),
+                        border: None,
                         shape: if classic { BoxShape::Circle } else { BoxShape::Rectangle },
                         border_radius: (!classic).then_some([cell_radius; 4]),
                         ..Decoration::default()

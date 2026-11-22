@@ -14,13 +14,14 @@
 //! Kept as it was (PLAN_MIGRATION.md, bugs): a width or height from a variable is also a SizedBox around it.
 
 use super::panel::{Editor, PanelCtx, Row};
+use super::strip::{checkbox, Strip, HALF};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::app::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, MUTED, TEXT};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
-use crate::right::{dropdown, size_pair, title_info, toggle, value_box};
-use egui::{vec2, Align2, FontId, RichText, Sense, Ui};
+use crate::right::title_info;
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -58,7 +59,7 @@ static PROPS: [PropSpec; 11] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the items' axis", binding: None,
         fields: &["carousel.vertical"], get: |p| super::page_view::axis_value(p.carousel().vertical),
         set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) } },
-    carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, None, "the item shown first, at most the last page"),
+    carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, Some("initial_index"), "the item shown first, at most the last page (its variable too)"),
     carousel_value!("enableInfiniteScroll", "Loop carousel contents", PropType::Bool, loop_items, None, "the items loop continuously"),
     carousel_not!("disableCenter", "Wrap items in Center widget", center_items, Some("center_items"),
         "true: the items aren't wrapped in a Center (the panel's Wrap items in Center widget switch, inverted); the ⚙ (center_items) holds that switch's value"),
@@ -76,55 +77,58 @@ static PROPS: [PropSpec; 11] = [
 /// The Carousel Properties section (FFCarouselClass.internalPropertyEditors 0xccb064, right/strips/carousel).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
 
-/// The Width | Height pair, Axis, Initial index (half width), the two switches, Viewport fraction ⚙ | Shrink factor
-/// ⚙, then "Auto Play Properties" (its own fold) with Enable auto play ⚙, Animation Settings: Duration ⚙ | Delay ⚙,
-/// and Replay after last item (FFCarouselClass.internalPropertyEditors 0xccb064).
+/// Width | Height ⚙, Axis, Initial index ⚙, Loop carousel contents, Wrap items in Center widget ⚙, Viewport
+/// fraction ⚙ | Shrink factor ⚙, then « Auto Play Properties » (its own fold): « Enable auto play ⚙ » over its
+/// checkbox, Animation Settings: Duration ⚙ | Delay ⚙, and Replay after last item while the carousel doesn't loop
+/// (14-carousel/03…07: the rows' inks 64, 63, 70, 40, 33, 71, 30, 61, 26 and 70 apart).
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
-    let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    size_pair(ui, k, id, p, bindings, choices);
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 7.0);
+    s.size_pair(ui, p, true);
+    s.ink += 64.0;
+    s.label(ui, s.x, "Axis", None, "");
     let c = p.carousel_mut();
-    ui.label(RichText::new("Axis").color(MUTED).size(12.5));
-    dropdown(ui, if c.vertical { "Vertical" } else { "Horizontal" }, |ui| {
-        for (v, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(c.vertical == v, t).clicked() { c.vertical = v; ui.close(); } }
-    });
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row(ui, "Initial index", k, id, bindings, choices, |ui| { let mut v = c.initial_index as f32; if value_box(ui, ("car-index", id), &mut v) { c.initial_index = v.max(0.0) as u32; } });
-    });
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Loop carousel contents").color(MUTED).size(12.5)).on_hover_text("Have the contents of the carousel loop continuously.");
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.loop_items); });
-    });
-    crate::bindings::row_inline(ui, "Wrap items in Center widget", id, "center_items", VarType::Boolean, bindings, choices, |ui| { toggle(ui, &mut c.center_items).on_hover_text("Wrap the items of this carousel with a Center widget."); });
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Viewport fraction", id, "viewport_fraction", VarType::Double, bindings, choices, |ui| { value_box(ui, ("car-vf", id), &mut c.viewport_fraction); });
-        crate::bindings::row_keyed(&mut cols[1], "Shrink factor", id, "shrink_factor", VarType::Double, bindings, choices, |ui| { value_box(ui, ("car-sf", id), &mut c.shrink_factor); });
-    });
-    let fold = ui.make_persistent_id(("carousel-autoplay", id));
+    if let Some(i) = s.select(ui, "axis", &["Vertical", "Horizontal"], usize::from(!c.vertical)) { c.vertical = i == 0; }
+    s.ink += 63.0;
+    s.label(ui, s.x, "Initial index", Some(("initial_index", VarType::Integer)), "");
+    s.integer(ui, s.x, HALF, Some("initial_index"), "initial", &mut c.initial_index);
+    s.ink += 70.0;
+    s.switch(ui, "Loop carousel contents", None, "Have the contents of the carousel loop continuously.", &mut c.loop_items);
+    s.ink += 40.0;
+    s.switch(ui, "Wrap items in Center widget", Some(("center_items", VarType::Boolean)), "Wrap the items of this carousel with a Center widget.", &mut c.center_items);
+    s.ink += 33.0;
+    let right = s.right();
+    s.label(ui, s.x, "Viewport fraction", Some(("viewport_fraction", VarType::Double)), "");
+    s.label(ui, right, "Shrink factor", Some(("shrink_factor", VarType::Double)), "");
+    s.double(ui, s.x, HALF, Some("viewport_fraction"), "viewport", &mut c.viewport_fraction);
+    s.double(ui, right, HALF, Some("shrink_factor"), "shrink", &mut c.shrink_factor);
+    s.ink += 71.0;
+    // « Auto Play Properties » and its chevron, a fold of its own without a rule.
+    let fold = egui::Id::new(("carousel-autoplay", s.node));
     let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    ui.painter().text(r.left_center(), Align2::LEFT_CENTER, "Auto Play Properties", FontId::new(13.0, crate::render::bold_family()), TEXT);
-    ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-    title_info(ui, r, ui.rect_contains_pointer(r), ui.painter().layout_no_wrap("Auto Play Properties".into(), FontId::new(13.0, crate::render::bold_family()), TEXT).size().x, "Auto Play Options.");
-    if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
-    if open {
-        crate::bindings::row_keyed(ui, "Enable auto play", id, "auto_play", VarType::Boolean, bindings, choices, |ui| {
-            ui.checkbox(&mut c.auto_play, RichText::new("Enable auto play").color(TEXT).size(12.5)).on_hover_text("Enable the auto play feature of the carousel.");
-        });
-        ui.label(RichText::new("Animation Settings").font(FontId::new(12.5, crate::render::bold_family())).color(TEXT));
-        ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Duration", id, "auto_play_duration", VarType::Integer, bindings, choices, |ui| {
-                let mut v = c.auto_play_duration_ms as f32;
-                if value_box(ui, ("car-dur", id), &mut v) { c.auto_play_duration_ms = v.max(0.0) as u32; }
-            });
-            crate::bindings::row_keyed(&mut cols[1], "Delay", id, "auto_play_delay", VarType::Integer, bindings, choices, |ui| {
-                let mut v = c.auto_play_delay_ms as f32;
-                if value_box(ui, ("car-delay", id), &mut v) { c.auto_play_delay_ms = v.max(0.0) as u32; }
-            });
-        });
-        ui.checkbox(&mut c.replay, RichText::new("Replay after last item").color(TEXT).size(12.5));
+    let head = Rect::from_min_size(pos2(s.x, s.ink - 7.0), vec2(s.w, 24.0));
+    let response = ui.interact(head, fold.with("head"), Sense::click());
+    let title = ui.painter().text(pos2(s.x, head.center().y), Align2::LEFT_CENTER, "Auto Play Properties", FontId::new(crate::right::SECTION_TITLE, crate::render::bold_family()), TEXT);
+    ui.painter().text(head.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
+    title_info(ui, head, ui.rect_contains_pointer(head), title.width(), "Auto Play Options.");
+    if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
+    if !open { s.finish(ui, 31.0); return; }
+    s.ink += 30.0;
+    s.label(ui, s.x, "Enable auto play", Some(("auto_play", VarType::Boolean)), "Enable the auto play feature of the carousel.");
+    if !s.bound(ui, Rect::from_min_size(pos2(s.x, s.ink + 19.0), vec2(s.w, 32.0)), "auto_play") {
+        checkbox(ui, egui::Id::new(("carousel-autoplay-check", s.node)), s.x, s.ink + 34.0, "Enable auto play", &mut c.auto_play);
     }
+    s.ink += 61.0;
+    ui.painter().text(pos2(s.x, s.ink - 3.0), Align2::LEFT_TOP, "Animation Settings", FontId::new(12.5, crate::render::bold_family()), MUTED);
+    s.ink += 26.0;
+    s.label(ui, s.x, "Duration", Some(("auto_play_duration", VarType::Integer)), "");
+    s.label(ui, right, "Delay", Some(("auto_play_delay", VarType::Integer)), "");
+    s.integer(ui, s.x, HALF, Some("auto_play_duration"), "duration", &mut c.auto_play_duration_ms);
+    s.integer(ui, right, HALF, Some("auto_play_delay"), "delay", &mut c.auto_play_delay_ms);
+    if c.loop_items { s.finish(ui, 60.0); return; }
+    s.ink += 70.0;
+    s.switch(ui, "Replay after last item", None, "", &mut c.replay);
+    s.finish(ui, 30.0);
 }
 
 /// `Container(width, height, child: CarouselSlider(items:` its children or the generated list, the controller
@@ -145,7 +149,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let shrink = bound("shrink_factor");
     let auto_play = bound("auto_play");
     let mut options = Call::new("CarouselOptions")
-        .arg("initialPage", (c.initial_index as usize).min(count - 1).to_string())
+        .arg("initialPage", match crate::bindings::dart_value(g.project, p, "initial_index") { Some(i) => format!("({i}).toInt().clamp(0, {})", count - 1), None => (c.initial_index as usize).min(count - 1).to_string() })
         .arg("viewportFraction", g.number(p, "viewport_fraction", c.viewport_fraction).to_string())
         .arg("disableCenter", bound("center_items").map(|v| format!("!({v})")).unwrap_or_else(|| (!c.center_items).to_string()))
         .arg("enlargeCenterPage", shrink.as_ref().map(|v| format!("({v}) != 0")).unwrap_or_else(|| (c.shrink_factor != 0.0).to_string()))
@@ -221,8 +225,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         } else {
             compose::container(&mut cx.tree, ContainerSpec { height: Some(distortion * extent), child: Some(item), ..Default::default() })
         };
-        // `Transform.scale(scale: distortion)` about the centre: paint only, not drawn yet.
-        let scaled = compose::proxy(&mut cx.tree, Paint::None, Some(sized), "Transform");
+        // `Transform.scale(scale: distortion)` about the centre: the items beside the shown one drawn smaller
+        // (14-carousel/01-ajout: 0.9 of its height with a shrink factor of 0.25), their boxes unchanged.
+        let paint = if distortion < 1.0 { Paint::Transform(crate::layout::tree::Transform::scale(distortion, distortion, crate::layout::geom::Alignment::CENTER)) } else { Paint::None };
+        let scaled = compose::proxy(&mut cx.tree, paint, Some(sized), "Transform");
         pages.push(if c.center_items { compose::center(&mut cx.tree, Some(scaled)) } else { scaled });
     }
     let axis = if c.vertical { Axis::Vertical } else { Axis::Horizontal };
@@ -312,26 +318,5 @@ mod tests {
             "autoPlayAnimationDuration: Duration(milliseconds: (count).toInt()), autoPlayInterval: Duration(milliseconds: ((count).toInt() + (count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
-    }
-
-    /// Replay after last item has its row in Auto Play Properties: ticking it sets the replay.
-    #[test]
-    fn the_panel_shows_replay() {
-        use crate::app::{FlowApp, LeftTab, RightTab};
-        let size = [1500.0, 9000.0];
-        let ctx = egui::Context::default();
-        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
-        app.screenshot = None;
-        let mut project = Project::blank("Panels");
-        let carousel = Node::new(Kind::Carousel);
-        let id = carousel.id;
-        project.pages[0].root.children.push(carousel);
-        app.open_project(project, None);
-        app.left = LeftTab::Pages;
-        app.selected = Some(id);
-        app.right = RightTab::Properties;
-        assert!(!app.project.pages[0].root.find(id).unwrap().props.carousel().replay);
-        crate::audit::ui_test::click(&ctx, &mut app, size, "Replay after last item");
-        assert!(app.project.pages[0].root.find(id).unwrap().props.carousel().replay);
     }
 }

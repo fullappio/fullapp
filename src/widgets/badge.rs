@@ -4,13 +4,13 @@
 //! is named in its registry entry (`WidgetSpec::packages`); pages and components import it with the `badges` prefix (`IMPORT`), as Material has a
 //! Badge too.
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, TextAlignment};
-use egui::{FontId, RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -68,34 +68,54 @@ static PROPS: [PropSpec; 21] = [
 
 /// The Badge Properties section (right/badge): "Text", the Text ⚙ field and the text block, Show Badge, Badge Color
 /// | Elevation ⚙, Position (Start or End), Padding, Animate.
-static PANEL: [Row; 8] = [
-    Row::Editor(Editor::Custom(heading)),
-    Row::Property("Text", Editor::TextLine("text")),
-    Row::Editor(Editor::TextBlock),
-    Row::Editor(Editor::Custom(show_badge)),
-    Row::Columns([Cell::property("Badge Color", Editor::Color("backgroundColor", "bg", "")), Cell::property("Elevation", Editor::Value("elevation", "badge-elevation"))]),
-    Row::Labeled("Position (Start or End)", "", Editor::Custom(position)),
-    Row::Labeled("Padding", "", Editor::Custom(padding)),
-    Row::Switch("animate", "Animate", ""),
-];
+/// Badge Properties (52-badge/03…08): « Text » folding the Text ⚙ field and the text block (White, no Styling), Show
+/// Badge ⚙ with its checkbox, Badge Color ⚙ | Elevation ⚙, Position (Start or End), Padding beside its modes, Animate ⚙;
+/// at the original's measures (crate::widgets::fine).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-fn heading(ui: &mut Ui, _: &mut PanelCtx) {
-    ui.label(RichText::new("Text").font(FontId::new(13.5, crate::render::bold_family())).color(crate::app::TEXT));
-}
-
-/// "Show Badge" as a property row with a checkbox.
-fn show_badge(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = ctx.props.form_mut();
-    crate::bindings::row(ui, "Show Badge", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| { ui.checkbox(&mut f.show_badge, "Show Badge"); });
-}
-
-fn position(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = ctx.props.form_mut();
-    if let Some(i) = crate::right::seg_bar(ui, ("badge-pos", ctx.id), &[('\u{e279}', "Start"), ('\u{e278}', "End")], if f.badge_start { 0 } else { 1 }) { f.badge_start = i == 0; }
-}
-
-fn padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::padding_editor(ui, &mut ctx.props.form_mut().badge_padding, ctx.spacing_tokens);
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, Lay, HALF, ROW, UNDER, FIELD};
+    use egui::{pos2, vec2, Id, Rect};
+    use crate::model::VarType;
+    fine::body(ui, |ui, lay: &mut Lay| {
+        if fine::sub_head(ui, lay, Id::new(("badge-text", ctx.id)), "Text", fine::TEXT, true) {
+            fine::label(ui, ctx, lay.x, lay.y, "Text", Some(("text", VarType::String)));
+            let field = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+            if !crate::text_panel::bound_chip(ui, field, (ctx.id, "text"), ctx.bindings, "text") {
+                if let Some(t) = fine::text_field(ui, field, Id::new(("badge-text-field", ctx.id)), ctx.props.text(), "") { *ctx.props.text_mut() = t; }
+            }
+            lay.next(ROW);
+            fine::text_block(ui, lay, ctx, fine::TextBlock { styling: false, color: "White" });
+        }
+        let mut show = ctx.props.form().show_badge;
+        if fine::check_row(ui, lay, ctx, "Show Badge", Some(("show_badge", VarType::Boolean)), &mut show) { ctx.props.form_mut().show_badge = show; }
+        // Badge Color ⚙ | Elevation ⚙
+        fine::label(ui, ctx, lay.col(0), lay.y, "Badge Color", Some(("fill", VarType::Color)));
+        fine::label(ui, ctx, lay.col(1), lay.y, "Elevation", Some(("elevation", VarType::Double)));
+        let color_r = Rect::from_min_size(pos2(lay.col(0), lay.y + UNDER), vec2(HALF, FIELD));
+        if !crate::text_panel::bound_chip(ui, color_r, (ctx.id, "fill"), ctx.bindings, "fill") {
+            let default = crate::model::ColorRef::theme("Primary");
+            let mut c = ctx.props.fill().clone();
+            let clear = c != default;
+            if fine::color(ui, color_r, Id::new(("badge-color", ctx.id)), &mut c, ctx.theme, default, clear) { *ctx.props.fill_mut() = c; }
+        }
+        let elevation_r = Rect::from_min_size(pos2(lay.col(1), lay.y + UNDER), vec2(HALF, FIELD));
+        if !crate::text_panel::bound_chip(ui, elevation_r, (ctx.id, "elevation"), ctx.bindings, "elevation") {
+            if let Some(v) = fine::number_field(ui, elevation_r, Id::new(("badge-elevation", ctx.id)), &fine::decimal(ctx.props.elevation())) { *ctx.props.elevation_mut() = v.unwrap_or(0.0).max(0.0); }
+        }
+        lay.next(ROW);
+        // Position (Start or End): the two corners (52-badge/08).
+        crate::text_panel::label(ui, lay.x, lay.y, "Position (Start or End)");
+        let bar = Rect::from_min_size(pos2(lay.x, lay.y + UNDER - 3.0), vec2(lay.w, FIELD));
+        let at = if ctx.props.form().badge_start { 0 } else { 1 };
+        if let Some(i) = fine::icon_bar(ui, bar, Id::new(("badge-pos", ctx.id)), &[('\u{e274}', "Start"), ('\u{e273}', "End")], at) { ctx.props.form_mut().badge_start = i == 0; }
+        lay.next(ROW - 3.0);
+        let mut padding = ctx.props.form().badge_padding;
+        fine::padding_row(ui, lay, ctx, "Padding", "badge", &mut padding, false);
+        if padding != ctx.props.form().badge_padding { ctx.props.form_mut().badge_padding = padding; }
+        let mut animate = ctx.props.form().animate;
+        if fine::switch_row(ui, lay, ctx, "Animate", Some(("animate", VarType::Boolean)), &mut animate, true) { ctx.props.form_mut().animate = animate; }
+    });
 }
 
 /// The import of the badges package in a page or component with a Badge (BadgeCodeGen's `badges` prefix).
@@ -118,14 +138,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     label = label.arg("style", g.text_style_code(p, if p.style().is_empty() { "Title Small" } else { p.style() }));
     let badge = Call::new("badges.Badge")
         .arg("badgeContent", label.flat())
-        .arg("showBadge", f.show_badge.to_string())
+        .arg("showBadge", crate::bindings::dart_value(g.project, p, "show_badge").unwrap_or_else(|| f.show_badge.to_string()))
         .arg("shape", "badges.BadgeShape.circle")
         .arg("badgeColor", g.bound_color(p, "fill", p.fill()))
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation())))
         .arg("padding", edge(&f.badge_padding))
         .arg("position", if f.badge_start { "badges.BadgePosition.topStart()" } else { "badges.BadgePosition.topEnd()" })
         .arg("animationType", "badges.BadgeAnimationType.scale")
-        .arg("toAnimate", f.animate.to_string());
+        .arg("toAnimate", crate::bindings::dart_value(g.project, p, "animate").unwrap_or_else(|| f.animate.to_string()));
     match g.child_block(n, ind) {
         Some(child) => badge.children(child),
         None => badge.one_line(),
@@ -175,6 +195,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     if f.animate {
         badge = compose::proxy(&mut cx.tree, Paint::None, Some(badge), "ScaleTransition");
     }
+    // 52-badge/01: on the canvas, a Badge without its child sits on the original's « Add Here » slot (grey, 4 in).
+    let child = child.or_else(|| (!cx.preview()).then(|| {
+        let mut span = crate::layout::style::span_in(cx, p, "Body Medium", "Add Here".to_string(), crate::layout::style::BODY_MEDIUM);
+        span.color = Some(0xFF85_8A90);
+        span.gradient = None;
+        let mut spec = ParagraphSpec::new(vec![span]);
+        spec.text_scale = cx.media.text_scale;
+        let text = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, TextOverflow::Clip, TextWidthBasis::Parent));
+        compose::padding(&mut cx.tree, crate::layout::geom::Edges::all(4.0), Some(text))
+    }));
     let Some(child) = child else {
         cx.tree.node_mut(badge).origin.flutter = "Badge";
         return badge;

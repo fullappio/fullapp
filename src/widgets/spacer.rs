@@ -1,6 +1,6 @@
 //! Spacer in the widget registry (PLAN_MIGRATION.md, phase 4, family 1).
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -33,18 +33,8 @@ static PROPS: [PropSpec; 1] = [
         } },
 ];
 
-/// The Spacer Properties section: Flex ⚙, half the row wide.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(flex))];
-
-/// Shown at least 1, kept between 1 and 99 when typed.
-fn flex(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Flex", ctx.kind, id, ctx.bindings, ctx.choices, |ui| {
-        let mut flex = p.flex.max(1) as f32;
-        ui.allocate_ui(egui::vec2(ui.available_width() / 2.0, 30.0), |ui| { if crate::right::number_box(ui, ("spacer-flex", id), &mut flex) { p.flex = (flex.round() as i64).clamp(1, 99) as _; } });
-    });
-}
+/// The Spacer Properties section (09-spacer): Flex ⚙ in a 132-wide field; drawn by crate::layout_props::spacer.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::spacer))];
 
 /// `code()` lowered: `Spacer(flex:)` = `Expanded(flex:, child: SizedBox.shrink())` (widgets/spacer.dart).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

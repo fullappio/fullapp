@@ -243,6 +243,8 @@ fn default_name(project: &Project, n: &Node) -> String {
     match n.kind {
         Kind::ComponentRef => project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or_else(|| n.kind.label().to_string()),
         Kind::CustomWidget if !n.props.custom_name().is_empty() => n.props.custom_name().clone(),
+        // A slidable ListTile is still « ListTile » (31-slidablelisttile/01-ajout).
+        Kind::SlidableListTile => "ListTile".into(),
         _ => n.kind.label().to_string(),
     }
 }
@@ -255,6 +257,8 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     let (glyph, kind) = match app.selected_node() {
         _ if app_bar => (crate::widget_icons::page_element("AppBar").unwrap_or(crate::widget_icons::PAGE), "AppBar".to_string()),
         Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&app.project, n)),
+        // A slidable ListTile's head is ListTile's (31-slidablelisttile/01-ajout).
+        Some(n) if n.kind == Kind::SlidableListTile => (Kind::ListTile.icon(), "ListTile".to_string()),
         Some(n) => (n.kind.icon(), n.kind.label().to_string()),
         None => match app.editing {
             Editing::Page(_) => (crate::widget_icons::SCAFFOLD, "Scaffold".to_string()),
@@ -292,7 +296,8 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             // without theme widgets, none on Divider, Spacer, VerticalDivider (head_buttons.json).
             let kind = app.selected_node().map(|n| n.kind);
             // A component's or a custom widget's instance has no buttons (04-, 05-…-rightpanel.png).
-            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget));
+            // A RichTextSpan neither (24-richtext/08: its name over the whole width).
+            let bare = matches!(kind, Some(Kind::Divider | Kind::Spacer | Kind::VerticalDivider | Kind::ComponentRef | Kind::CustomWidget | Kind::RichTextSpan));
             let themed = kind.is_some_and(crate::theme_widgets::supports);
             let buttons = if bare { 0.0 } else if themed { 3.0 } else { 2.0 };
             let w = (ui.available_width() - buttons * 38.0).max(80.0);
@@ -547,6 +552,8 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         if name == "AudioPlayer Properties" { ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_first"), true)); }
         add(ui);
         ui.data_mut(|d| d.remove::<bool>(egui::Id::new("sub_section_first")));
+        // The audio player's sections end the panel (36-audioplayer/07-panneau-bas: no rule under them).
+        if name == "AudioPlayer Properties" { return; }
         ui.add_space(2.0);
         ui.separator();
         return;
@@ -561,7 +568,8 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // rows, 6 above them and 11 under them. The item spacing is the caller's again after the section.
     let saved = ui.spacing().item_spacing.y;
     ui.spacing_mut().item_spacing.y = 0.0;
-    ui.add_space(14.0);
+    // Expandable Properties' head, without its chevron, sits 8 higher (widgets/flutterflow/15-expandable/02).
+    ui.add_space(if title == "Expandable Properties" { 6.0 } else { 14.0 });
     let id = ui.make_persistent_id(("sec", title));
     // Canvas Settings › Keep Common Properties Collapsed (0x1e70fac): Visibility, Padding and
     // Alignment start folded.
@@ -569,15 +577,15 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // "Additional Flutter Properties" and "Value Key" start folded on the live captures.
     // "Additional Properties" opens with the TextField's settings showing (right/strips/textfield).
     // "Platform" too (right/live/switchlisttile-0: folded under Opacity).
-    let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon") && q.is_empty();
+    let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon" || labels.starts_with("folded ")) && q.is_empty();
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(!folded && !(keep_collapsed && matches!(title, "Visibility" | "Padding" | "Alignment"))));
     let (resp, r, title_width) = section_head(ui, title, open);
     // The body puts the options' ⚙ beside this title (options_from_variable), or another ⚙
     // (title_variable_button).
-    if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
+    if matches!(title, "Define Options" | "Define Options Values") { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
     ui.data_mut(|d| d.insert_temp(egui::Id::new("section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
-    if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
+    if resp.clicked() && title != "Expandable Properties" { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     if open || !q.is_empty() {
         let top = ui.cursor().top();
         ui.add_space(6.0);
@@ -599,7 +607,10 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
         let hovered = ui.rect_contains_pointer(area);
         title_info(ui, r, hovered, title_width, info);
     }
-    if title != "Additional Flutter Properties" { section_rule(ui); }
+    // The last section of a panel without Additional Flutter Properties has no rule either (widgets/flutterflow/
+    // 20-swipeablestack/04, 21-datatable/06).
+    let last = matches!((kind.as_str(), title), ("SwipeableStack", "SwipeableStack Properties") | ("PaginatedDataTable", "Style Properties"));
+    if title != "Additional Flutter Properties" && !last { section_rule(ui); }
     ui.spacing_mut().item_spacing.y = saved;
 }
 
@@ -1874,6 +1885,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let Some(n) = app.selected_node_mut() else { return };
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
+    // A ListView's panel undoes what would crash it in a Column (crate::layout_props::list_view).
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_parent"), parent_kind.map(|k| k.label().to_string()).unwrap_or_default()));
     crate::theme_widgets::selector(ui, &theme.widgets, n);
     let id = n.id;
     let k = n.kind;
@@ -1948,12 +1961,13 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // round13/platform: "Platform › Platform Type" (Adaptive or Android) of the adaptive widgets.
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
         section(ui, &q, "Platform", "platform type adaptive android", |ui| {
-            ui.label(RichText::new("Platform Type").color(MUTED).size(12.5));
+            // Platform Type and its list (73-switch/06), at the original's pixel (crate::form_kit).
             let f = p.form_mut();
-            dropdown(ui, if f.platform_android { "Android" } else { "Adaptive" }, |ui| {
-                for (android, label) in [(false, "Adaptive"), (true, "Android")] {
-                    if ui.selectable_label(f.platform_android == android, label).clicked() { f.platform_android = android; ui.close(); }
-                }
+            crate::form_kit::body(ui, crate::form_kit::FIRST + crate::form_kit::UNDER + crate::form_kit::FIELD + crate::form_kit::END_FIELD, |ui, x, w, top| {
+                let ink = top + crate::form_kit::FIRST;
+                crate::form_kit::label(ui, x, ink, "Platform Type");
+                let current = usize::from(f.platform_android);
+                if let Some(i) = crate::form_kit::select(ui, crate::form_kit::field(x, ink, w), egui::Id::new(("platform-type", id)), ["Adaptive", "Android"][current], &["Adaptive", "Android"], Some(current), 2) { f.platform_android = i == 1; }
             });
         });
     }
@@ -2035,8 +2049,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let p = &mut n.props;
     let k = n.kind;
 
-    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY).
-    if k == Kind::ListView {
+    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY), once its children are generated
+    // (a new list has none: widgets/flutterflow/07-listview).
+    if k == Kind::ListView && n.inspector.dynamic.is_some() {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
@@ -2056,7 +2071,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
-    let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer | Kind::CreditCardForm) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
+    let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer | Kind::Tooltip | Kind::Form | Kind::CreditCardForm) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if k == Kind::DropDown && p.spec.get("option_labels").is_some_and(|v| v == "true") { "Define Options Values".to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if matches!(k, Kind::ListTile | Kind::SlidableListTile) { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
     // A custom widget's section holds its size and parameters (« Custom Widget Properties », 05-…-camerarecord).
     let words = if k == Kind::CustomWidget { "width height size enforce parameters callbacks text style color icon value options" } else { "text style color icon value options" };
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, words, |ui| match k {
@@ -2129,7 +2144,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if !no_flutter_properties && matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
     if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.assets.push(source); } }
     if let Some(error) = image_error { app.toast(error); }
-    if layout_undone { app.toast("Change undone\nThat change would have crashed the layout, so it was undone."); }
+    // The change undone: the warning with the widget that couldn't be rendered and « Layout docs », the page selected
+    // (widgets/flutterflow/07-listview/05, 14).
+    if layout_undone {
+        app.toast(format!("{}\n{}\n\n{} could not be rendered.", crate::app::UNDONE_TITLE, crate::app::UNDONE_BODY, k.label()));
+        app.selected = None;
+    }
     if let Some((id, trigger)) = open_custom_flow {
         app.flow_editor = Some(crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), trigger));
         app.right = RightTab::Actions;
@@ -2203,6 +2223,10 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
         ColorRef::Custom([255, 255, 255, 255]) => "White".into(),
         ColorRef::Custom([0, 0, 0, 255]) => "Black".into(),
         ColorRef::Custom([_, _, _, 0]) => "Transparent".into(),
+        // Not opaque: its alpha first (widgets/flutterflow/02-container/14-box-shadow-on: « #33000000 »).
+        ColorRef::Custom([r, g, b, a]) if *a != 255 => format!("#{a:02X}{r:02X}{g:02X}{b:02X}"),
+        // In lower case where the original writes it so (a shader's colours: 44-shaderwrapper, 45-shaderfill).
+        ColorRef::Custom(v) if ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_lower"))).unwrap_or(false) => format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2]),
         ColorRef::Custom(v) => format!("#{:02X}{:02X}{:02X}", v[0], v[1], v[2]),
         // An unset colour reads "Unset" with no × (captures: Icon Color, Border Color…).
         ColorRef::None => "Unset".into(),
@@ -2233,10 +2257,6 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     let x = egui::Rect::from_center_size(r.right_center() - vec2(15.0, 0.0), vec2(20.0, 20.0));
     if !unset && !inherited { ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED); }
     let resp = resp.on_hover_text(&shown);
-        // Not opaque: its alpha first (widgets/flutterflow/02-container/14-box-shadow-on: « #33000000 »).
-        ColorRef::Custom([r, g, b, a]) if *a != 255 => format!("#{a:02X}{r:02X}{g:02X}{b:02X}"),
-        // In lower case where the original writes it so (a shader's colours: 44-shaderwrapper, 45-shaderfill).
-        ColorRef::Custom(v) if ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_lower"))).unwrap_or(false) => format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2]),
     let on_x = !unset && !inherited && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| x.contains(p));
     if resp.clicked() && on_x {
         *c = default;

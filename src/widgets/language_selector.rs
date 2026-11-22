@@ -11,7 +11,7 @@
 //! Overflow Replacement on each language's Text. The stored `options` (four language names), `radius`, `border_color`
 //! and `fill` of a new selector have no row and are never exported (the languages are the project's).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
@@ -29,21 +29,23 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A dropdown of the app's languages (the project's localisation) that sets the app language, each with its country's flag unless hideFlags: its \
         colours, corners, border, flag size and gap, and text style. Width and Height are the widget's stored width / height.",
     props: &PROPS,
-    rules: super::no_rules,
+    // 51-languageselector/02: 1 error while the project has one language only (nothing to choose from).
+    rules: |p, _| if crate::localization::codes(p).len() < 2 { vec![(2, "Widget Configuration: LanguageSelector needs at least two languages in the project's Languages settings.".into())] } else { vec![] },
     panel: &PANEL,
-    sections: &[],
+    sections: &[super::panel::Section::Titled("Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
     build: Some(build),
 };
 
 /// The Language Selector rows (right/strips/languageselector), drawn by right::spec_ui.
+/// 51-languageselector/03: Background Color alone on its line, Border Color | Border Radius, the dropdown's colours,
+/// Flag Size | Flag & Text Gap (8.0), Hide Flags on; the text block is the next section, « Text Style ».
 pub(crate) static ROWS: &[R] = &[
     r("", "", F::Size),
-    h("Background Color", "background", F::Color("Secondary Background")), h("Border Radius", "radius", F::Num(8.0)),
-    h("Border Color", "border", F::Color("#00000000")),
-    h("Dropdown Items Color", "items", F::Color("")), h("Dropdown Icon Color", "icon", F::Color("")),
-    h("Flag Size", "flag", F::Num(24.0)), h("Flag & Text Gap", "gap", F::Opt),
+    R { cols: 1, ..h("Background Color", "background", F::Color("Secondary Background")) },
+    h("Border Color", "border", F::Color("#00000000")), h("Border Radius", "radius", F::Num(8.0)),
+    h("Dropdown Items Color", "items", F::Color("")), h("Dropdown Icon Color", "icon", F::Color("Secondary Text")),
+    h("Flag Size", "flag", F::Num(24.0)), h("Flag & Text Gap", "gap", F::Num(8.0)),
     r("Hide Flags", "hide_flags", F::Switch(true)),
-    r("Text Style", "", F::TextBlock),
 ];
 
 static PROPS: [PropSpec; 22] = [
@@ -114,8 +116,13 @@ pub fn flag_emoji(country: &str) -> String {
     country.to_uppercase().chars().map(|c| char::from_u32(c as u32 + 127397).unwrap_or(c)).collect()
 }
 
-/// The Language Selector section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The Language Selector section: its rows at the original's measures (crate::widgets::fine).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
+
+/// The Text Style section (51-languageselector/04, 05): the text block without Styling.
+fn text_style(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: false, color: "Primary Text" }));
+}
 
 /// `Container(width: …, height: …, padding: …, decoration: BoxDecoration(…), child: DropdownButtonHideUnderline(child:
 /// DropdownButton<String>(…)))` on one line.
@@ -152,7 +159,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     };
     let mut dropdown = Call::new("DropdownButton<String>").arg("isExpanded", "true");
     if let Some(c) = g.spec_color(p, k, "items") { dropdown = dropdown.arg("dropdownColor", c); }
-    if let Some(c) = g.spec_color(p, k, "icon") { dropdown = dropdown.arg("iconEnabledColor", c); }
+    // The original's chevron (51-languageselector/01: keyboard_arrow_down_rounded), in Dropdown Icon Color.
+    dropdown = dropdown.arg("icon", match g.spec_color(p, k, "icon") { Some(c) => format!("Icon(Icons.keyboard_arrow_down_rounded, color: {c})"), None => "const Icon(Icons.keyboard_arrow_down_rounded)".into() });
     let dropdown = dropdown
         .arg("style", text_style)
         .arg("value", "AppLanguage.resolveCode(Localizations.localeOf(context))")
@@ -234,7 +242,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         crate::model::ColorRef::None => 0xFF61_6161,
         c => cx.color(&c),
     };
-    let icon = super::icon::icon_box(cx, "arrow_drop_down", 24.0, icon_color);
+    let icon = super::icon::icon_box(cx, "keyboard_arrow_down_rounded", 24.0, icon_color);
     let row = FlexSpec {
         direction: Axis::Horizontal,
         main_axis_size: MainAxisSize::Min,
@@ -304,8 +312,8 @@ mod tests {
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: Color(0xFF123456), \
             borderRadius: BorderRadius.circular(12.0), border: Border.all(color: context.appColors.primary)), child: DropdownButtonHideUnderline(child: \
-            DropdownButton<String>(isExpanded: true, dropdownColor: context.appColors.secondaryBackground, iconEnabledColor: context.appColors.tertiary, \
-            style: context.appTextStyles.bodySmall.override(fontSize: 13.0), value:"), "{code}");
+            DropdownButton<String>(isExpanded: true, dropdownColor: context.appColors.secondaryBackground, icon: Icon(Icons.keyboard_arrow_down_rounded, \
+            color: context.appColors.tertiary), style: context.appTextStyles.bodySmall.override(fontSize: 13.0), value:"), "{code}");
         assert!(code.contains("final flag = languageFlag(locale, 28.0);") && code.contains("[if (flag != null) ...[flag, const SizedBox(width: 6.0)], "), "{code}");
         // Every language has its flag as FlutterFlow's selector gives it ("fr" the French one, not only "fr_FR"), from
         // the table in the widgets file.
@@ -318,7 +326,8 @@ mod tests {
             "flagTextGap": null, "hideFlags": null })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: \
-            Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style:"), "{code}");
+            Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, icon: \
+            Icon(Icons.keyboard_arrow_down_rounded, color: context.appColors.secondaryText), style:"), "{code}");
         assert!(code.contains("child: Text(languageName(locale)))).toList()))),"), "{code}");
         let e = set(&mut p, json!({ "hideFlags": "maybe" })).unwrap_err();
         assert!(e.contains("\"hideFlags\" can't be \"maybe\""), "{e}");

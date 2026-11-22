@@ -1,0 +1,6 @@
+[
+{"capture": "04-column/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Column"}},
+{"capture": "04-column/02-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Column"}, "steps": [{"scroll": -400, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "04-column/03-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Column"}, "steps": [{"scroll": -800, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "04-column/04-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Column"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]}
+]

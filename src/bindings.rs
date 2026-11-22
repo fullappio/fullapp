@@ -764,7 +764,8 @@ mod tests {
     #[test]
     fn palette_uses_original_names_and_categories() {
         assert_eq!(Kind::ConditionalBuilder.label(), "ConditionalBuilder");
-        assert_eq!(Kind::Form.label(), "Form Validation");
+        // The Form's tile reads « Form Validation », the widget « Form » (17-form-validation/01-ajout).
+        assert_eq!((Kind::Form.label(), crate::model::palette_label(Kind::Form)), ("Form", "Form Validation"));
         assert!(!PALETTE.iter().any(|c| matches!(c.name, "Media & Maps" | "Chat & AI")));
         let kinds: std::collections::HashSet<_> = PALETTE.iter().flat_map(|c| c.kinds.iter()).collect();
         assert_eq!(kinds.len(), palette_widget_count(""));

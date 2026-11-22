@@ -9,12 +9,10 @@
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, WidgetProps};
-use crate::right::{dropdown, text_block, value_box};
-use egui::{vec2, RichText, Ui};
+use crate::model::{Kind, Node};
+use egui::{vec2, Ui};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -28,7 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &[super::panel::Section::Titled("Timer Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))])],
     build: Some(build),
 };
 
@@ -38,7 +36,7 @@ static PROPS: [PropSpec; 18] = [
         get: |p| initial_time(p.value()), set: |p, v| { *p.value_mut() = seconds(from("initialTime", v)?); Ok(()) } },
     PropSpec { name: "countUp", label: "Type", ty: PropType::Bool, optional: false, help: "count up (Count Up) instead of down (Count Down)", binding: None, fields: &["form.count_up"],
         get: |p| json!(p.form().count_up), set: |p, v| { p.form_mut().count_up = from("countUp", v)?; Ok(()) } },
-    PropSpec { name: "format", label: "Format", ty: PropType::Text, optional: false, help: "how the time is shown: mm:ss, HH:mm:ss or ss", binding: None, fields: &["form.timer_format"],
+    PropSpec { name: "format", label: "Format", ty: PropType::Text, optional: false, help: "how the time is shown: mm:ss, HH:mm:ss or ss, with .SS for hundredths (HH:mm:ss.SS, mm:ss.SS, ss.SS)", binding: None, fields: &["form.timer_format"],
         get: |p| json!(p.form().timer_format), set: |p, v| { p.form_mut().timer_format = from("format", v)?; Ok(()) } },
     PropSpec { name: "updateInterval", label: "Update Page Interval (ms)", ty: PropType::Number, optional: false, help: "how often the text changes, in ms (16 at least)", binding: None, fields: &["form.update_interval_ms"],
         get: |p| json!(p.form().update_interval_ms), set: |p, v| { p.form_mut().update_interval_ms = from("updateInterval", v)?; Ok(()) } },
@@ -73,31 +71,51 @@ fn seconds(ms: f64) -> f32 {
 /// The Timer section (right/timer): Type, Format, Countdown Time (ms), Update Page Interval (ms), then Timer Text Style.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
+/// Format's list (label, the value FlutterFlowTimer takes).
+pub const FORMATS: [(&str, &str); 6] = [("hh:mm:ss", "HH:mm:ss"), ("mm:ss", "mm:ss"), ("ss", "ss"), ("hh:mm:ss.ms", "HH:mm:ss.SS"), ("mm:ss.ms", "mm:ss.SS"), ("ss.ms", "ss.SS")];
+
+/// Timer (55-timer/02…07): Type, Format, Countdown Time (ms) ⚙ and Update Page Interval (ms) ⚙ half wide, whole
+/// numbers; at the original's measures (crate::widgets::fine).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p: &mut WidgetProps = &mut *ctx.props;
-    // The form group edited as a copy next to the value, written back when changed.
-    let mut form_v = p.form().clone();
-    let f = &mut form_v;
-    ui.label(RichText::new("Type").color(MUTED).size(12.5));
-    dropdown(ui, if f.count_up { "Count Up" } else { "Count Down" }, |ui| {
-        if ui.selectable_label(!f.count_up, "Count Down").clicked() { f.count_up = false; ui.close(); }
-        if ui.selectable_label(f.count_up, "Count Up").clicked() { f.count_up = true; ui.close(); }
+    use super::fine::{self, HALF, ROW, UNDER, FIELD};
+    use crate::model::VarType;
+    use egui::{pos2, Id, Rect};
+    fine::body(ui, |ui, lay| {
+        let id = ctx.id;
+        crate::text_panel::label(ui, lay.x, lay.y, "Type");
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+        let up = ctx.props.form().count_up;
+        if let Some(i) = fine::select(ui, r, Id::new(("timer-type", id)), if up { "Count Up" } else { "Count Down" }, &["Count Down", "Count Up"]) { ctx.props.form_mut().count_up = i == 1; }
+        lay.next(ROW);
+        crate::text_panel::label(ui, lay.x, lay.y, "Format");
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+        // 55-timer/07: the formats as the list writes them, kept as the export's (« hh:mm:ss.ms »: « HH:mm:ss.SS »).
+        let format = ctx.props.form().timer_format.clone();
+        let shown = FORMATS.iter().find(|(_, v)| *v == format).map_or(format.as_str(), |(l, _)| *l);
+        let labels: Vec<&str> = FORMATS.iter().map(|(l, _)| *l).collect();
+        if let Some(i) = fine::select(ui, r, Id::new(("timer-format", id)), shown, &labels) { ctx.props.form_mut().timer_format = FORMATS[i].1.into(); }
+        lay.next(ROW);
+        let name = if up { "Start Time (ms)" } else { "Countdown Time (ms)" };
+        fine::label(ui, ctx, lay.x, lay.y, name, Some(("initial_time", VarType::Integer)));
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(HALF, FIELD));
+        if !crate::text_panel::bound_chip(ui, r, (id, "initial_time"), ctx.bindings, "initial_time") {
+            let ms = (ctx.props.value() * 1000.0).round() as i64;
+            if let Some(v) = fine::number_field(ui, r, Id::new(("timer-ms", id)), &ms.to_string()) { *ctx.props.value_mut() = v.unwrap_or(0.0).max(0.0).round() / 1000.0; }
+        }
+        lay.next(ROW);
+        fine::label(ui, ctx, lay.x, lay.y, "Update Page Interval (ms)", Some(("update_interval", VarType::Integer)));
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(HALF, FIELD));
+        if !crate::text_panel::bound_chip(ui, r, (id, "update_interval"), ctx.bindings, "update_interval") {
+            let ms = ctx.props.form().update_interval_ms.round() as i64;
+            if let Some(v) = fine::number_field(ui, r, Id::new(("timer-interval", id)), &ms.to_string()) { ctx.props.form_mut().update_interval_ms = v.unwrap_or(0.0).max(0.0).round(); }
+        }
+        lay.next(ROW);
     });
-    ui.label(RichText::new("Format").color(MUTED).size(12.5));
-    let format = f.timer_format.clone();
-    dropdown(ui, &format, |ui| {
-        for fmt in ["mm:ss", "HH:mm:ss", "ss"] { if ui.selectable_label(format == fmt, fmt).clicked() { f.timer_format = fmt.into(); ui.close(); } }
-    });
-    let mut ms = p.value() * 1000.0;
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row(ui, if f.count_up { "Start Time (ms)" } else { "Countdown Time (ms)" }, k, id, bindings, choices, |ui| { if value_box(ui, ("timer-ms", id), &mut ms) { *p.value_mut() = ms / 1000.0; } });
-    });
-    ui.label(RichText::new("Update Page Interval (ms)").color(MUTED).size(12.5));
-    ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { value_box(ui, ("timer-interval", id), &mut f.update_interval_ms); });
-    if form_v != *p.form() { *p.form_mut() = form_v; }
-    text_block(ui, k, id, p, theme, bindings, choices, Some("Timer Text Style"));
+}
+
+/// Timer Text Style (55-timer/03…05): the text block with Styling, Headline Small.
+fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: true, color: "Primary Text" }));
 }
 
 /// `FlutterFlowTimer(…)` on one line: the time in ms, the style, the direction, the format, the interval, the text's
@@ -106,11 +124,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = p.form();
     let mut c = Call::new(g.names.timer).one_line()
-        .arg("initialTime", ((p.value() * 1000.0) as i64).to_string())
+        .arg("initialTime", crate::bindings::dart_value(g.project, p, "initial_time").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| ((p.value() * 1000.0).round() as i64).to_string()))
         .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
         .arg("format", dart_str(&f.timer_format))
-        .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
+        .arg("updateInterval", crate::bindings::dart_value(g.project, p, "update_interval").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| (f.update_interval_ms.max(16.0) as i64).to_string()))
         // The Timer actions' controller (actions::controller_fields).
         .arg("controller", format!("_timerControllers['{}'] ??= {timer_controller}()", n.id, timer_controller = g.names.timer_controller));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
@@ -120,12 +138,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 /// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, widgets/support.rs): its initial time (or the time the
 /// preview runs at), whole seconds, in its Format.
 pub fn timer_text(seconds: f64, format: &str) -> String {
-    let s = (seconds.max(0.0) * 1000.0) as i64 / 1000;
-    match format {
+    let ms = (seconds.max(0.0) * 1000.0) as i64;
+    let s = ms / 1000;
+    let (base, hundredths) = match format.strip_suffix(".SS") { Some(b) => (b, Some((ms % 1000) / 10)), None => (format, None) };
+    let text = match base {
         "HH:mm:ss" => format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60),
         "ss" => format!("{s}"),
         _ => format!("{:02}:{:02}", s / 60, s % 60),
-    }
+    };
+    match hundredths { Some(h) => format!("{text}.{h:02}"), None => text }
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FlutterFlowTimer's `GestureDetector ›

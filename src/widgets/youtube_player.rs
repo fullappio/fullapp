@@ -53,7 +53,7 @@ static PROPS: [PropSpec; 6] = [
 ];
 
 /// The YouTube Player section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::ff_rows::draw))];
 
 /// `FullYoutubePlayer(url: …, width: …, height: …, mute: …, showControls: …, showFullScreen: …, strictRelatedVideos: …)`
 /// on one line.
@@ -137,10 +137,12 @@ mod tests {
         assert!(e.contains("\"mute\" can't be"), "{e}");
     }
 
-    /// Show Full Screen Control and Auto Play (VideoPlayer) carry their ⚙ in the panel, as the export reads one.
+    /// Auto Play (VideoPlayer) carries its ⚙ in the panel, as the export reads one; Show Full Screen Control has none in
+    /// FlutterFlow 7.2.44's panel (33-youtubeplayer/03-panneau-bas).
     #[test]
     fn the_switches_the_export_binds_have_their_variable_button() {
-        assert!(crate::widget_specs::variable_switch(Kind::YoutubePlayer, "Show Full Screen Control"));
+        assert!(!crate::widget_specs::variable_switch(Kind::YoutubePlayer, "Show Full Screen Control"));
+        assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Pause on Forward Navigation"));
         assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Auto Play"));
         assert!(crate::widget_specs::variable_switch(Kind::Barcode, "Show Text"));
     }

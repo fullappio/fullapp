@@ -4,10 +4,10 @@ use egui::{vec2, RichText, Ui};
 
 // The widgets whose name row carries "Save As Theme Widget" on the live captures
 // (evidence/original-screens20261113/right/head_buttons.json and the panels).
-const KINDS: [Kind; 34] = [Kind::Divider, Kind::VerticalDivider, Kind::Button, Kind::Text, Kind::TextField, Kind::Card, Kind::Container, Kind::Icon, Kind::ChoiceChips,
+const KINDS: [Kind; 35] = [Kind::Divider, Kind::VerticalDivider, Kind::Button, Kind::Text, Kind::TextField, Kind::Card, Kind::Container, Kind::Icon, Kind::ChoiceChips,
     Kind::IconButton, Kind::Checkbox, Kind::CheckboxGroup, Kind::CheckboxListTile, Kind::Switch, Kind::SwitchListTile, Kind::DropDown,
     Kind::Slider, Kind::RadioButton, Kind::RatingBar, Kind::CountController, Kind::PinCode, Kind::ProgressBar, Kind::ToggleIcon,
-    Kind::ListTile, Kind::Badge, Kind::Calendar, Kind::Timer, Kind::Tooltip, Kind::AudioPlayer, Kind::Transform, Kind::Signature,
+    Kind::ListTile, Kind::SlidableListTile, Kind::Badge, Kind::Calendar, Kind::Timer, Kind::Tooltip, Kind::AudioPlayer, Kind::Transform, Kind::Signature,
     Kind::CreditCardForm, Kind::LanguageSelector, Kind::PlacePicker];
 
 /// Widgets that take theme widgets: they show "Widget Styling" and "Save As Theme Widget".

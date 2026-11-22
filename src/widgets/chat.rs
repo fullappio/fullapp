@@ -1,4 +1,5 @@
-//! ChatPage, GenUIChat and ChatPreview in the widget registry (PLAN_MIGRATION.md, phase 4, family 6).
+//! ChatPage and ChatPreview in the widget registry (PLAN_MIGRATION.md, phase 4, family 6); GenUI Chat has its own
+//! (crate::widgets::genui_chat, 64-genui-chat).
 //!
 //! ChatPage (FlutterFlow's chat page) and GenUIChat (a chat with an AI agent whose answers can be widgets) are, in the
 //! original, front ends of online services the export can't reproduce offline (RESTE_A_FAIRE.md, « Impossible hors
@@ -34,21 +35,6 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     packages: &[],
     stored: &[],
     description: "A FlutterFlow group chat page (ChatPage). The chat service (FlutterFlow's group chat on Firebase) isn't exported: the export writes the chat's look, «chat» of the widget's stored height, with sample bubbles in bubbleColor and a message input with hintText (a message sent there joins the bubbles on the device only).",
-    props: &CHAT_PROPS,
-    rules: super::no_rules,
-    panel: &CHAT_PANEL,
-    sections: &[],
-    build: Some(build_chat),
-};
-
-pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
-    kind: Kind::GenUIChat,
-    code: |g, n, _| super::Code::Call(gen_ui_chat_code(g, n)),
-    rows: &[],
-    title: None,
-    packages: &[],
-    stored: &[],
-    description: "A chat with an AI agent whose answers can be widgets (GenUI Chat). The agent (Firebase AI Logic) isn't exported: the export writes the chat's look, «chat»(ai: true) of the widget's stored height, with an \"✦ AI assistant\" header, sample bubbles in bubbleColor and a message input with hintText.",
     props: &CHAT_PROPS,
     rules: super::no_rules,
     panel: &CHAT_PANEL,
@@ -136,11 +122,6 @@ pub fn time(p: &crate::model::WidgetProps) -> &str {
 /// A ChatPage's look: `FullChat(hintText: …, bubbleColor: …, height: …)`.
 pub fn chat_page_code(g: &Gen, n: &Node) -> Call {
     chat_code(g, n, false)
-}
-
-/// A GenUIChat's look: `FullChat(ai: true, hintText: …, bubbleColor: …, height: …)`.
-pub fn gen_ui_chat_code(g: &Gen, n: &Node) -> Call {
-    chat_code(g, n, true)
 }
 
 /// `FullChat(…)` on one line: the Input hint and Bubble Color, or their variables, and the stored height.
@@ -390,7 +371,7 @@ mod tests {
 
     #[test]
     fn the_schema_tells_every_prop() {
-        for (kind, hint) in [(Kind::ChatPage, "Type message here"), (Kind::GenUIChat, "Ask me anything...")] {
+        for (kind, hint) in [(Kind::ChatPage, "Type message here")] {
             let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, kind).unwrap();
             let props = schema["props"].as_object().unwrap();
             assert_eq!(props.len(), super::CHAT_PROPS.len());
@@ -409,20 +390,18 @@ mod tests {
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Chats");
-        let (chat, genui, preview) = (Node::new(Kind::ChatPage), Node::new(Kind::GenUIChat), Node::new(Kind::ChatPreview));
-        let (chat_id, genui_id, preview_id) = (chat.id, genui.id, preview.id);
-        p.pages[0].root.children.extend([chat, genui, preview]);
+        let (chat, preview) = (Node::new(Kind::ChatPage), Node::new(Kind::ChatPreview));
+        let (chat_id, preview_id) = (chat.id, preview.id);
+        p.pages[0].root.children.extend([chat, preview]);
         let set = |p: &mut Project, id: u64, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, chat_id, json!({ "hintText": "Say hi", "bubbleColor": "#123456" })).unwrap();
-        set(&mut p, genui_id, json!({ "hintText": "Ask", "bubbleColor": null, "height": 250.0 })).unwrap();
         set(&mut p, preview_id, json!({ "title": "Ada", "subtitle": "It's late", "tileColor": "Primary", "time": "9:41" })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 420.0),") && code.contains("FullChat(ai: true, hintText: 'Ask', bubbleColor: Colors.transparent, height: 250.0),"), "{code}");
+        assert!(code.contains("FullChat(hintText: 'Say hi', bubbleColor: Color(0xFF123456), height: 420.0),"), "{code}");
         assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: context.appTextStyles.titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: context.appColors.primary),"), "{code}");
         let root = &p.pages[0].root;
-        let (chat, genui) = (root.find(chat_id).unwrap(), root.find(genui_id).unwrap());
+        let chat = root.find(chat_id).unwrap();
         assert_eq!((chat.props.hint().as_str(), chat.props.fill()), ("Say hi", &crate::model::ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
-        assert_eq!((genui.props.hint().as_str(), genui.props.fill()), ("Ask", &crate::model::ColorRef::None));
         let view = crate::ai_builder::compact_node(root.find(preview_id).unwrap());
         assert_eq!((&view["props"]["title"], &view["props"]["subtitle"], &view["props"]["tileColor"], &view["props"]["time"]), (&json!("Ada"), &json!("It's late"), &json!("Primary"), &json!("9:41")));
         assert!(!view["props"].as_object().unwrap().contains_key("text"), "{view}");
@@ -440,14 +419,13 @@ mod tests {
         let mut p = Project::blank("Chats");
         p.app_state.push(crate::model::Variable::new("prompt", crate::model::VarType::String, "Hello"));
         p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
-        let (mut chat, genui) = (Node::new(Kind::ChatPage), Node::new(Kind::GenUIChat));
+        let mut chat = Node::new(Kind::ChatPage);
         chat.props.bindings.insert("hint".into(), serde_json::from_value(json!({ "source": "AppState", "name": "prompt" })).unwrap());
         chat.props.bindings.insert("fill".into(), serde_json::from_value(json!({ "source": "AppState", "name": "tint" })).unwrap());
-        p.pages[0].root.children.extend([chat, genui]);
+        p.pages[0].root.children.push(chat);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("FullEmbed"), "{code}");
         assert!(code.contains("FullChat(hintText: prompt, bubbleColor: tint, height: 420.0),"), "{code}");
-        assert!(code.contains("FullChat(ai: true, hintText: 'Ask me anything...', bubbleColor: context.appColors.primary, height: 420.0),"), "{code}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("import 'app_theme.dart';\n") && widgets.contains("class FullChat extends StatefulWidget"), "{widgets}");
         assert!(widgets.contains("InputDecoration.collapsed(hintText: widget.hintText") && widgets.contains("color: mine ? bubble : theme.secondaryBackground"), "{widgets}");

@@ -60,10 +60,12 @@ pub fn misplaced_spans(n: &Node) -> Vec<(u8, String, u64)> {
         .collect()
 }
 
-/// A Button or an IconButton without any action: a note (severity 0) naming it and its page. `project_issues` checks
-/// it before the widget's other checks, with the page's name, so it stays there rather than in the kinds' rules.
+/// A Button or a Calendar without any action: a note (severity 0) naming it and its page (FlutterFlow 7.2.44's
+/// « Suggestions » count goes up by one for a new Button or Calendar, not for an IconButton: widgets/flutterflow/28, 29,
+/// 34). `project_issues` checks it before the widget's other checks, with the page's name, so it stays there rather
+/// than in the kinds' rules.
 pub fn missing_action(n: &Node, page: &str) -> Option<(u8, String)> {
-    (matches!(n.kind, Kind::Button | Kind::IconButton) && n.flows.iter().all(|f| f.actions.is_empty()))
+    (matches!(n.kind, Kind::Button | Kind::Calendar) && n.flows.iter().all(|f| f.actions.is_empty()))
         .then(|| (0, format!("{} on {page} has no action", n.display_name())))
 }
 

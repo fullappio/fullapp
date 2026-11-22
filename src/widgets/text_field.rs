@@ -11,17 +11,15 @@
 //! Initial Value's ⚙ is bound to "value"; a fixed width (in pixels or %) is a SizedBox around the field, a width from
 //! a variable the one `Gen::node_inner` writes.
 
-use super::panel::{Cell, Editor, PanelCtx, Row, Section};
-use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_FAMILY_ROW, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, OVERFLOW_ROW, SHADOWS, SIZE_COLOR_ROW,
-    SPACING_ROW, TEXT_ALIGN, THEME_STYLE, THEME_STYLE_ROW, UNDERLINE, WEIGHT_STYLING_ROW};
+use super::panel::{Editor, PanelCtx, Row, Section};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{choice_from, choice_value, color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::MUTED;
-use crate::codegen::{dart_str, edge, focus_border_props, icon, style, Gen};
+use crate::codegen::{dart_str, edge, focus_border_props, icon, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, WidgetProps, SizeMode, TextAlignment, Trigger, VarType};
-use crate::right::{color_chip, dropdown, number_box, optional_box, padding_editor_labeled, size_mode, spec_ui, switch_line};
+use crate::form_kit as kit;
 use crate::widget_specs::{h, r, F, R};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -149,118 +147,537 @@ static PROPS: [PropSpec; 45] = [
     bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal/password_icon_traversal_mut),
 ];
 
-/// Width and Min / Max Lines in an untitled group before the panel (tf-0.png), drawn by right.rs.
+/// Width and Min / Max Lines in an untitled group before the panel (69-textfield/02), drawn by right.rs.
 pub static LEAD: [Section; 1] = [Section::Untitled("Width Min Lines Max Lines", &[Row::Editor(Editor::Custom(width_and_lines))])];
 
-/// The Text Field Properties section: Initial Value ⚙ and the text block (right/strips/text).
-static PANEL: [Row; 9] = [
-    Row::Property("Initial Value", Editor::TextLine("initialValue")),
-    THEME_STYLE_ROW,
-    FONT_FAMILY_ROW,
-    WEIGHT_STYLING_ROW,
-    SIZE_COLOR_ROW,
-    SPACING_ROW,
-    Row::Columns([Cell::new("Text Align", Editor::TextAlign), Cell::none()]),
-    Row::Editor(Editor::Shadows),
-    OVERFLOW_ROW,
-];
+/// The Text Field Properties section: Initial Value ⚙ and the text style group (69-textfield/02…04).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
 
-/// The sections after it (right/textfield): label, hint, decoration, prefix icon (folded until opened).
-static SECTIONS: [Section; 4] = [
-    Section::Titled("Label Properties", "label text align hint", &[
-        Row::Property("Label Text", Editor::TextLine("labelText")),
-        Row::Switch("alignLabelWithHint", "Align Label With Hint", ""),
-        Row::Editor(Editor::Custom(|ui, ctx| style_rows(ui, ctx, 0..4))),
-    ]),
-    Section::Titled("Hint Properties", "hint text", &[
-        Row::Property("Hint Text", Editor::TextLine("hintText")),
-        Row::Editor(Editor::Custom(|ui, ctx| style_rows(ui, ctx, 4..8))),
-    ]),
+/// The sections after it (69-textfield/04…12): label, hint, decoration, prefix icon (folded until opened), the
+/// autocomplete's (while on) and the Additional Properties.
+static SECTIONS: [Section; 6] = [
+    Section::Titled("Label Properties", "label text align hint custom label style", &[Row::Editor(Editor::Custom(label_rows))]),
+    Section::Titled("Hint Properties", "hint text custom hint style", &[Row::Editor(Editor::Custom(hint_rows))]),
     Section::Titled("Input Decoration Properties", "input border type filled border fill focus error width radius hover content padding dense", &[Row::Editor(Editor::Custom(decoration_rows))]),
     Section::Titled("Icon Properties", "prefix icon", &[Row::Labeled("Prefix Icon", "", Editor::Icon("prefixIcon", "textfield-icon")), Row::Editor(Editor::Custom(remove_icon))]),
+    Section::Always(&[Row::Editor(Editor::Custom(autocomplete_section))]),
+    Section::Always(&[Row::Editor(Editor::Custom(additional_section))]),
 ];
 
-/// Width ⚙ and Min Lines | Max Lines (Additional Properties fields), then a separator.
+/// The value of a field of the Additional Properties, or its default (`ADVANCED`).
+fn field_value(fields: &std::collections::BTreeMap<String, crate::bindings::Input>, key: &str) -> String {
+    fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| ADVANCED.iter().find(|f| f.0 == key).map(|f| f.3.to_string()).unwrap_or_default())
+}
+
+fn field_on(fields: &std::collections::BTreeMap<String, crate::bindings::Input>, key: &str) -> bool { field_value(fields, key) == "true" }
+
+fn set_field(fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, ty: VarType, value: impl Into<String>) {
+    let variable = fields.get(key).and_then(|i| i.variable.clone());
+    let mut input = crate::bindings::Input::literal(ty, value);
+    input.variable = variable;
+    fields.insert(key.into(), input);
+}
+
+/// A field's ⚙ (its variable is kept in the field's Input), after `after`.
+fn field_gear(ui: &mut Ui, after: egui::Rect, name: &str, id: u64, key: &'static str, ty: VarType, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, choices: &[crate::bindings::Choice]) {
+    let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
+    kit::gear(ui, after, name, id, key, ty, &mut held, choices);
+    let variable = held.remove(key).map(Box::new);
+    if fields.get(key).and_then(|i| i.variable.clone()) != variable {
+        let mut input = fields.get(key).cloned().unwrap_or_else(|| crate::bindings::Input::literal(ty, field_value(fields, key)));
+        input.variable = variable;
+        fields.insert(key.into(), input);
+    }
+}
+
+/// A switch on a field of the Additional Properties (its ⚙ when `gear`); true when clicked.
+#[allow(clippy::too_many_arguments)]
+fn field_switch(ui: &mut Ui, x: f32, w: f32, ink: f32, id: u64, key: &'static str, name: &str, gear: bool, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, choices: &[crate::bindings::Choice]) -> bool {
+    let mut on = field_on(fields, key);
+    let mut none = crate::bindings::Bindings::new();
+    let clicked = kit::switch(ui, x, w, ink, (id, key), name, None, &mut none, choices, &mut on);
+    if gear {
+        let l = egui::Rect::from_min_size(egui::pos2(x, ink - 3.0), egui::vec2(crate::setup_kit::width(ui, name, crate::setup_kit::regular(13.0)), 16.0));
+        field_gear(ui, l, name, id, key, VarType::Boolean, fields, choices);
+    }
+    if clicked { set_field(fields, key, VarType::Boolean, if on { "true" } else { "false" }); }
+    clicked
+}
+
+/// Width ⚙ PX | % and its field with ∞, then Min Lines ⚙ | Max Lines ⚙ (Additional Properties fields), the rule 9
+/// under them (69-textfield/02).
 fn width_and_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (kind, id) = (ctx.kind, ctx.id);
+    let saved = ui.spacing().item_spacing.y;
+    let id = ctx.id;
+    let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Width", kind, id, ctx.bindings, ctx.choices, |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
     let fields = &mut *ctx.fields;
-    ui.columns(2, |cols| {
-        for (col, key, label) in [(0, "minLines", "Min Lines"), (1, "maxLines", "Max Lines")] {
-            cols[col].label(RichText::new(label).color(MUTED).size(12.5));
-            let mut value = fields.get(key).and_then(|i| i.value.parse::<f32>().ok());
-            let before = value;
-            optional_box(&mut cols[col], (key, id), &mut value);
-            if value != before {
-                match value { Some(v) => { fields.insert(key.into(), crate::bindings::Input::literal(VarType::Integer, format!("{}", v.round() as i64))); } None => { fields.remove(key); } }
+    // Width's label 14 under the rule of Value Key; Min Lines' 14 under its field.
+    let width_ink = 15.0;
+    let lines_ink = width_ink + kit::UNDER + kit::FIELD + 14.0;
+    let h = lines_ink + kit::UNDER + kit::FIELD + kit::END_FIELD + 1.0;
+    kit::body(ui, h, |ui, x, _w, top| {
+        let mut value = match p.width_mode { SizeMode::Auto => None, SizeMode::Fixed => Some(p.width), SizeMode::Fill => Some(f32::INFINITY) };
+        let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
+        if kit::size(ui, x, top + width_ink, id, "Width", "width", &mut value, &mut percent, bindings, choices) {
+            let (m, v) = match value { None => (SizeMode::Auto, p.width), Some(v) if v.is_infinite() => (SizeMode::Fill, p.width), Some(v) => (SizeMode::Fixed, v) };
+            p.width_mode = m;
+            p.width = v;
+            if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
+        }
+        let ink = top + lines_ink;
+        for (dx, key, name) in [(0.0, "minLines", "Min Lines"), (kit::RIGHT, "maxLines", "Max Lines")] {
+            let l = kit::label(ui, x + dx, ink, name);
+            field_gear(ui, l, name, id, key, VarType::Integer, fields, choices);
+            let r = kit::field(x + dx, ink, kit::HALF);
+            let value = fields.get(key).and_then(|i| i.value.parse::<f32>().ok());
+            let edited = if key == "maxLines" { kit::number_clearable(ui, r, egui::Id::new(("tf-lines", id, key)), value) } else { kit::integer(ui, r, egui::Id::new(("tf-lines", id, key)), value) };
+            match edited {
+                Some(Some(v)) => set_field(fields, key, VarType::Integer, format!("{}", v.round().max(0.0) as i64)),
+                Some(None) => { fields.remove(key); }
+                None => {}
             }
         }
     });
-    ui.add_space(6.0);
-    ui.separator();
+    ui.spacing_mut().item_spacing.y = saved;
 }
 
-/// The custom style rows of `range` (`ROWS`).
-fn style_rows(ui: &mut Ui, ctx: &mut PanelCtx, range: std::ops::Range<usize>) {
-    spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, range);
-}
-
-/// Input Border Type, Filled, Border Color ⚙ | Fill Color ⚙, Focus, Error Border Color, Border Width | Border Radius,
-/// Hover Color, Content Padding, Dense and the custom error style.
-fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, choices, tokens) = (ctx.kind, ctx.id, ctx.theme, ctx.choices, ctx.spacing_tokens);
+/// Text Field Properties (69-textfield/02…04): Initial Value ⚙, then the text's style group with Text Align.
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    let tf = p.text_field_mut();
-    ui.label(RichText::new("Input Border Type").color(MUTED).size(12.5));
-    let shown = if tf.border_type.is_empty() { "Outline".to_string() } else { tf.border_type.clone() };
-    dropdown(ui, &shown, |ui| {
-        for kind in ["Outline", "Underline", "None"] { if ui.selectable_label(shown == kind, kind).clicked() { tf.border_type = kind.into(); ui.close(); } }
+    let t = kit::FIRST + kit::PITCH + kit::UNDER;
+    let h = t + kit::style_group_height(p.button().text_shadows.len(), true) + kit::END_FIELD;
+    kit::body(ui, h, |ui, x, w, top| {
+        let ink = top + kit::FIRST;
+        kit::labelled(ui, x, ink, "Initial Value", Some((id, "value", VarType::String)), bindings, choices);
+        let r = kit::field(x, ink, w);
+        if !kit::bound(ui, r, id, "value", bindings) {
+            let mut text = p.text_field().initial_value.clone();
+            if kit::text_field(ui, r, egui::Id::new(("tf-initial", id)), &mut text, "") { p.text_field_mut().initial_value = text; }
+        }
+        kit::style_group(ui, x, w, top + t, id, 0, p, theme, bindings, choices, kit::OWN, true);
     });
-    let mut filled = !tf.not_filled;
-    if switch_line(ui, "Filled", false, &mut filled).changed() { tf.not_filled = !filled; }
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Border Color", k, id, bindings, choices, |ui| color_chip(ui, ("tfb", id), p.border_color_mut(), theme, ColorRef::None));
-        crate::bindings::row(&mut cols[1], "Fill Color", k, id, bindings, choices, |ui| color_chip(ui, ("tff", id), p.fill_mut(), theme, ColorRef::None));
-    });
-    let tf = p.text_field_mut();
-    ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Focus Border Color").color(MUTED).size(12.5));
-        color_chip(&mut cols[0], ("tffb", id), &mut tf.focus_border_color, theme, ColorRef::None);
-    });
-    ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Error Border Color").color(MUTED).size(12.5));
-        color_chip(&mut cols[0], ("tfeb", id), &mut tf.error_border_color, theme, ColorRef::None);
-    });
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Border Width", k, id, bindings, choices, |ui| { number_box(ui, ("tf-border-width", id), p.border_width_mut()); });
-        crate::bindings::row(&mut cols[1], "Border Radius", k, id, bindings, choices, |ui| { number_box(ui, ("tf-radius", id), p.radius_mut()); });
-    });
-    let tf = p.text_field_mut();
-    ui.columns(2, |cols| {
-        cols[0].label(RichText::new("Hover Color").color(MUTED).size(12.5));
-        color_chip(&mut cols[0], ("tfh", id), &mut tf.hover_color, theme, ColorRef::None);
-    });
-    padding_editor_labeled(ui, Some("Content\nPadding"), &mut tf.content_padding, tokens);
-    switch_line(ui, "Dense", false, &mut tf.dense);
-    spec_ui(ui, k, id, p, theme, bindings, choices, ctx.custom_icons, tokens, 8..12);
 }
 
-/// "Remove Icon" under the picker while an icon is chosen ("star", a new field's, included).
+/// A custom style's switch and, while on, its group (label, hint, error); its rows from the switch's ink `ink`. The
+/// height the rows take from `ink`.
+fn custom_style_height(p: &WidgetProps, kind: Kind, prefix: &str) -> f32 {
+    if crate::widget_specs::on(p, kind, &format!("{prefix}.custom")) {
+        let s = kit::spec_style(p, kind, prefix);
+        33.0 + kit::UNDER + kit::style_group_height(s.button().text_shadows.len(), false) + kit::END_FIELD
+    } else { kit::END_SWITCH }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn custom_style(ui: &mut Ui, x: f32, w: f32, ink: f32, ctx: &mut PanelCtx, prefix: &'static str, name: &str, salt: u64) {
+    let (id, kind, theme, choices) = (ctx.id, ctx.kind, ctx.theme, ctx.choices);
+    let bindings = &mut *ctx.bindings;
+    let p = &mut *ctx.props;
+    let key = format!("{prefix}.custom");
+    let mut on = crate::widget_specs::on(p, kind, &key);
+    let mut none = crate::bindings::Bindings::new();
+    if kit::switch(ui, x, w, ink, (id, prefix), name, None, &mut none, choices, &mut on) {
+        // Off forgets the style; on starts again from Body Medium (69-textfield/14, 16).
+        kit::clear_spec_style(p, prefix);
+        if on {
+            p.spec.insert(key, "true".into());
+            p.spec.insert(format!("{prefix}.style"), "Body Medium".into());
+            p.spec.insert(format!("{prefix}.color"), String::new());
+        } else { p.spec.insert(key, "false".into()); }
+        return;
+    }
+    if !on { return; }
+    let before = kit::spec_style(p, kind, prefix);
+    let mut after = before.clone();
+    // The group's variables are the custom style's (prefixed) keys.
+    kit::style_group(ui, x, w, ink + 33.0 + kit::UNDER, id, salt, &mut after, theme, bindings, choices, kit::prefixed(prefix), false);
+    kit::store_spec_style(p, prefix, &before, &after);
+}
+
+/// Label Properties (69-textfield/04, 05, 13, 14): Label Text ⚙, Custom Label Style, Align Label With Hint ⚙, the
+/// custom style while on.
+fn label_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let switch = kit::FIRST + kit::UNDER + kit::FIELD + 19.0;
+    let rest = custom_style_height(ctx.props, ctx.kind, "label");
+    kit::body(ui, switch + kit::SWITCH_PITCH + rest, |ui, x, w, top| {
+        let (id, choices) = (ctx.id, ctx.choices);
+        let ink = top + kit::FIRST;
+        kit::labelled(ui, x, ink, "Label Text", Some((id, "label", VarType::String)), ctx.bindings, choices);
+        let r = kit::field(x, ink, w);
+        if !kit::bound(ui, r, id, "label", ctx.bindings) {
+            let mut text = ctx.props.label().clone();
+            if kit::text_field(ui, r, egui::Id::new(("tf-label", id)), &mut text, "") { *ctx.props.label_mut() = text; }
+        }
+        // Custom Label Style, then Align Label With Hint ⚙, then the style (14: under both switches).
+        let custom_ink = top + switch;
+        let mut align = ctx.props.text_field().align_label_with_hint;
+        if kit::switch(ui, x, w, custom_ink + kit::SWITCH_PITCH, (id, "align-label"), "Align Label With Hint", Some((id, "align_label_with_hint", VarType::Boolean)), ctx.bindings, choices, &mut align) {
+            ctx.props.text_field_mut().align_label_with_hint = align;
+        }
+        // The style's rows follow the second switch: drawn from its ink.
+        let mut on = crate::widget_specs::on(ctx.props, ctx.kind, "label.custom");
+        let mut none = crate::bindings::Bindings::new();
+        if kit::switch(ui, x, w, custom_ink, (id, "label"), "Custom Label Style", None, &mut none, choices, &mut on) {
+            kit::clear_spec_style(ctx.props, "label");
+            ctx.props.spec.insert("label.custom".into(), on.to_string());
+            if on { ctx.props.spec.insert("label.style".into(), "Body Medium".into()); ctx.props.spec.insert("label.color".into(), String::new()); }
+        } else if on {
+            let (kind, theme) = (ctx.kind, ctx.theme);
+            let before = kit::spec_style(ctx.props, kind, "label");
+            let mut after = before.clone();
+            kit::style_group(ui, x, w, custom_ink + kit::SWITCH_PITCH + 33.0 + kit::UNDER, id, 1, &mut after, theme, ctx.bindings, choices, kit::prefixed("label"), false);
+            kit::store_spec_style(ctx.props, "label", &before, &after);
+        }
+    });
+}
+
+/// Hint Properties (69-textfield/05…07, 15, 16): Hint Text ⚙, Custom Hint Style, the custom style while on.
+fn hint_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let switch = kit::FIRST + kit::UNDER + kit::FIELD + 19.0;
+    let rest = custom_style_height(ctx.props, ctx.kind, "hint");
+    kit::body(ui, switch + rest, |ui, x, w, top| {
+        let (id, choices) = (ctx.id, ctx.choices);
+        let ink = top + kit::FIRST;
+        kit::labelled(ui, x, ink, "Hint Text", Some((id, "hint", VarType::String)), ctx.bindings, choices);
+        let r = kit::field(x, ink, w);
+        if !kit::bound(ui, r, id, "hint", ctx.bindings) {
+            let mut text = ctx.props.hint().clone();
+            if kit::text_field(ui, r, egui::Id::new(("tf-hint", id)), &mut text, "") { *ctx.props.hint_mut() = text; }
+        }
+        custom_style(ui, x, w, top + switch, ctx, "hint", "Custom Hint Style", 2);
+    });
+}
+
+/// Input Border Type as the list shows it (69-textfield/29: Underline, Outline, None), its label kept.
+const BORDER_LIST: [&str; 3] = ["Underline", "Outline", "None"];
+
+/// Input Decoration Properties (69-textfield/07…09, 16…18, 29): Input Border Type, Filled ⚙, Border Color ⚙ | Fill
+/// Color ⚙ (while filled), Focus Border Color ⚙, Error Border Color ⚙, Border Width ⚙, Border Radius, Hover Color ⚙,
+/// Content Padding, Dense ⚙, Custom Error Style and its style.
+fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    // From the body's top: the rows' inks.
+    let border_type = kit::FIRST;
+    let filled = border_type + kit::UNDER + kit::FIELD + 18.0;
+    let colors = filled + 34.0;
+    let focus = colors + kit::PITCH;
+    let error = focus + kit::PITCH;
+    let width = error + kit::PITCH;
+    let radius = width + 65.0;
+    let hover = radius + 66.0;
+    let content = hover + kit::PITCH;
+    let frame = content + 38.0;
+    let dense = frame + 130.0 + 19.0;
+    let custom = dense + kit::SWITCH_PITCH;
+    let rest = custom_style_height(ctx.props, ctx.kind, "error");
+    let tokens = ctx.spacing_tokens;
+    kit::body(ui, custom + rest, |ui, x, w, top| {
+        let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
+        {
+            let bindings = &mut *ctx.bindings;
+            let p = &mut *ctx.props;
+            kit::label(ui, x, top + border_type, "Input Border Type");
+            let shown = if p.text_field().border_type.is_empty() { "Outline".to_string() } else { p.text_field().border_type.clone() };
+            if let Some(i) = kit::select(ui, kit::field(x, top + border_type, w), egui::Id::new(("tf-border-type", id)), &shown, &BORDER_LIST, BORDER_LIST.iter().position(|b| *b == shown), 3) {
+                p.text_field_mut().border_type = if BORDER_LIST[i] == "Outline" { String::new() } else { BORDER_LIST[i].into() };
+            }
+            let mut on = !p.text_field().not_filled;
+            if kit::switch(ui, x, w, top + filled, (id, "filled"), "Filled", Some((id, "filled", VarType::Boolean)), bindings, choices, &mut on) { p.text_field_mut().not_filled = !on; }
+            let ink = top + colors;
+            kit::labelled(ui, x, ink, "Border Color", Some((id, "border_color", VarType::Color)), bindings, choices);
+            let r = kit::field(x, ink, kit::HALF);
+            if !kit::bound(ui, r, id, "border_color", bindings) { kit::color(ui, r, ("tf-border-color", id), p.border_color_mut(), theme, ColorRef::None, false); }
+            if on {
+                kit::labelled(ui, x + kit::RIGHT, ink, "Fill Color", Some((id, "fill", VarType::Color)), bindings, choices);
+                let r = kit::field(x + kit::RIGHT, ink, kit::HALF);
+                if !kit::bound(ui, r, id, "fill", bindings) { kit::color(ui, r, ("tf-fill", id), p.fill_mut(), theme, ColorRef::None, false); }
+            }
+            for (row, name, key, salt) in [(focus, "Focus Border Color", "focus_border_color", "tf-focus"), (error, "Error Border Color", "error_border_color", "tf-error"), (hover, "Hover Color", "hover_color", "tf-hover")] {
+                let ink = top + row;
+                kit::labelled(ui, x, ink, name, Some((id, key, VarType::Color)), bindings, choices);
+                let r = kit::field(x, ink, kit::HALF);
+                if kit::bound(ui, r, id, key, bindings) { continue; }
+                let tf = p.text_field_mut();
+                let c = match key { "focus_border_color" => &mut tf.focus_border_color, "error_border_color" => &mut tf.error_border_color, _ => &mut tf.hover_color };
+                kit::color(ui, r, (salt, id), c, theme, ColorRef::None, false);
+            }
+            let ink = top + width;
+            kit::labelled(ui, x, ink, "Border Width", Some((id, "border_width", VarType::Double)), bindings, choices);
+            let r = kit::field(x, ink, kit::HALF);
+            if !kit::bound(ui, r, id, "border_width", bindings) {
+                if let Some(v) = kit::number(ui, r, egui::Id::new(("tf-border-width", id)), Some(p.border_width())) { *p.border_width_mut() = v.unwrap_or(0.0).max(0.0); }
+            }
+            let mut radius_value = p.radius();
+            if kit::radius(ui, x, w, top + radius, id, "radius", &mut radius_value, bindings, choices) { *p.radius_mut() = radius_value; }
+            // Content Padding: its two-line label, the bar beside it, the frame under it.
+            let ink = top + content;
+            kit::label(ui, x, ink, "Content");
+            kit::label(ui, x, ink + 19.0, "Padding");
+            let pid = egui::Id::new(("tf-content-padding", id));
+            let bar = egui::Rect::from_min_size(egui::pos2(x, ink + 2.0), egui::vec2(w, 24.0));
+            let mut pad = p.text_field().content_padding;
+            let uniform = crate::common_props::padding_bar(ui, pid, bar, x + 72.0, &mut pad, tokens);
+            if uniform {
+                crate::common_props::padding_uniform(ui, pid, egui::Rect::from_min_size(egui::pos2(x, top + frame), egui::vec2(w, kit::FIELD)), &mut pad);
+            } else {
+                crate::common_props::padding_frame(ui, pid, egui::Rect::from_min_size(egui::pos2(x, top + frame), egui::vec2(w, 130.0)), &mut pad);
+            }
+            if pad != p.text_field().content_padding { p.text_field_mut().content_padding = pad; }
+            let mut dense_on = p.text_field().dense;
+            if kit::switch(ui, x, w, top + dense, (id, "dense"), "Dense", Some((id, "dense", VarType::Boolean)), bindings, choices, &mut dense_on) { p.text_field_mut().dense = dense_on; }
+        }
+        custom_style(ui, x, w, top + custom, ctx, "error", "Custom Error Style", 3);
+    });
+}
+
+/// "Remove Icon" under the picker while an icon is chosen ("star", a new field's, is none).
 fn remove_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    if !p.icon().is_empty() && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
+    if !p.icon().is_empty() && p.icon() != "star" && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
 }
 
-/// "Password Field", then "Toggle Hide Password Icon" and its "Allow Keyboard Traversal", among the Additional
-/// Properties before Show Clear Field Icon (right/strips/textfield; crate::inspector::advanced_ui).
-pub fn password_rows(ui: &mut Ui, p: &mut WidgetProps) {
-    crate::inspector::toggle(ui, "Password Field", p.obscure_mut());
-    if p.obscure() {
-        crate::inspector::toggle(ui, "Toggle Hide Password Icon", p.password_toggle_mut());
-        if p.password_toggle() { crate::inspector::toggle(ui, "Allow Keyboard Traversal", p.password_icon_traversal_mut()); }
-    }
+/// Autocomplete's options, kept as a JSON list in the field « autocompleteOptions » (a new list: « Option 1 »).
+pub(crate) fn autocomplete_options(fields: &std::collections::BTreeMap<String, crate::bindings::Input>) -> Vec<String> {
+    fields.get("autocompleteOptions").and_then(|i| serde_json::from_str(&i.value).ok()).unwrap_or_else(|| vec!["Option 1".to_string()])
+}
+
+/// Autocomplete Properties, while Autocomplete is on (69-textfield/24): Autocomplete Options ⚙ (a field per option
+/// with ×, Add Option), Autocomplete Style: Height ⚙ PX | % | Elevation ⚙, Background Color ⚙.
+fn autocomplete_section(ui: &mut Ui, ctx: &mut PanelCtx) {
+    if !field_on(ctx.fields, "autocomplete") { return; }
+    let q = ctx.query.to_string();
+    crate::right::section(ui, &q, "Autocomplete Properties", "autocomplete options style height elevation background", |ui| {
+        let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
+        let fields = &mut *ctx.fields;
+        let options = autocomplete_options(fields);
+        let open_options = ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-options", id)))).unwrap_or(true);
+        let open_style = ui.data(|d| d.get_temp::<bool>(egui::Id::new(("tf-ac-style", id)))).unwrap_or(true);
+        // From the body's top: Autocomplete Options' head, its ⚙ line, the options 41 apart, Add Option, the style.
+        let head = 13.0;
+        let list = head + 45.0;
+        let add = list + options.len() as f32 * 41.0 + 3.0;
+        let style = if open_options { add + 42.0 } else { head + 40.0 };
+        let size = style + 30.0;
+        let color = size + kit::PITCH + 1.0;
+        let h = if open_style { color + kit::UNDER + 30.0 + kit::END_FIELD } else { style + kit::END_SWITCH };
+        kit::body(ui, h, |ui, x, w, top| {
+            let mut opts = options.clone();
+            let (o, t) = kit::sub_head(ui, x, w, top + head, egui::Id::new(("tf-ac-options", id)), "Autocomplete Options");
+            field_gear(ui, t, "Autocomplete Options", id, "autocompleteOptions", VarType::String, fields, choices);
+            if o {
+                // The options' own ⚙ on a line of its own above them.
+                let g = egui::Rect::from_min_size(egui::pos2(x - 2.0, top + head + 25.0), egui::vec2(0.0, 16.0));
+                field_gear(ui, g, "Autocomplete Option", id, "autocompleteOption", VarType::String, fields, choices);
+                let mut remove = None;
+                for (i, opt) in opts.iter_mut().enumerate() {
+                    let r = egui::Rect::from_min_size(egui::pos2(x, top + list + i as f32 * 41.0), egui::vec2(w, kit::FIELD));
+                    if kit::text_clearable(ui, r, egui::Id::new(("tf-ac-option", id, i)), opt).1 { remove = Some(i); }
+                }
+                if let Some(i) = remove { opts.remove(i); }
+                if kit::link(ui, x, top + add, egui::Id::new(("tf-ac-add", id)), "Add Option") { opts.push(format!("Option {}", opts.len() + 1)); }
+            }
+            if opts != options { set_field(fields, "autocompleteOptions", VarType::String, serde_json::to_string(&opts).unwrap_or_default()); }
+            if kit::sub_head(ui, x, w, top + style, egui::Id::new(("tf-ac-style", id)), "Autocomplete Style").0 {
+                let mut none = crate::bindings::Bindings::new();
+                let mut height = Some(field_value(fields, "autocompleteHeight").parse::<f32>().unwrap_or(200.0));
+                let mut percent = false;
+                if kit::size(ui, x, top + size, id, "Height", "autocompleteHeight", &mut height, &mut percent, &mut none, choices) {
+                    match height { Some(v) => set_field(fields, "autocompleteHeight", VarType::Double, crate::codegen::dart_f32(v)), None => { fields.remove("autocompleteHeight"); } }
+                }
+                let l = kit::label(ui, x + kit::RIGHT, top + size, "Elevation");
+                field_gear(ui, l, "Elevation", id, "autocompleteElevation", VarType::Double, fields, choices);
+                let elevation = field_value(fields, "autocompleteElevation").parse::<f32>().unwrap_or(4.0);
+                if let Some(v) = kit::number(ui, kit::field(x + kit::RIGHT, top + size, kit::HALF), egui::Id::new(("tf-ac-elevation", id)), Some(elevation)) {
+                    set_field(fields, "autocompleteElevation", VarType::Double, crate::codegen::dart_f32(v.unwrap_or(0.0)));
+                }
+                let l = kit::label(ui, x, top + color, "Background Color");
+                field_gear(ui, l, "Background Color", id, "autocompleteColor", VarType::Color, fields, choices);
+                let mut c = crate::widget_specs::decode_color(&fields.get("autocompleteColor").map(|i| i.value.clone()).unwrap_or_else(|| "Primary Background".into()));
+                let before = c.clone();
+                kit::color(ui, kit::field(x, top + color, kit::HALF), ("tf-ac-color", id), &mut c, theme, ColorRef::None, false);
+                if c != before { set_field(fields, "autocompleteColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+            }
+        });
+    });
+}
+
+/// Keyboard Type, Mask, Filter, Capitalization, Submit Type and Max Length Enforcement as their lists show them
+/// (69-textfield/30…35): (value kept, label).
+const KEYBOARD: &[(&str, &str)] = &[("text", "Text"), ("multiline", "Multiline"), ("number", "Number"), ("numberWithOptions(decimal: true)", "Number (with decimal)"),
+    ("numberWithOptions(signed: true, decimal: true)", "Number (+/- and decimal)"), ("phone", "Phone"), ("datetime", "Date Time"), ("emailAddress", "Email Address"),
+    ("url", "URL"), ("visiblePassword", "Visible Password"), ("name", "Name"), ("streetAddress", "Street Address"), ("none", "None")];
+const MASKS: &[(&str, &str)] = &[("", "None"), ("+# (###) ###-##-##", "+# (###) ###-##-##"), ("(###) ###-####", "(###) ###-####"), ("##.##.####", "##.##.####"), ("##/##/####", "##/##/####"), ("custom", "Custom")];
+const FILTERS: &[(&str, &str)] = &[("", "None"), ("[a-zA-Z0-9]", "Alphanumeric"), ("[0-9]", "Digits"), ("[a-zA-Z]", "English Letters"), ("custom", "Custom Regexp")];
+const CAPITALIZATION: &[(&str, &str)] = &[("none", "None"), ("words", "Words"), ("sentences", "Sentences"), ("characters", "Characters")];
+const SUBMIT: &[(&str, &str)] = &[("", "None"), ("done", "Done"), ("next", "Next"), ("previous", "Previous"), ("send", "Send"), ("search", "Search"), ("go", "Go")];
+const ENFORCEMENT: &[(&str, &str)] = &[("none", "Not Enforced"), ("enforced", "Enforced")];
+/// Auto Fill Hint Options (69-textfield/25: Email first).
+const AUTOFILL: &[(&str, &str)] = &[("AutofillHints.email", "Email"), ("AutofillHints.name", "Name"), ("AutofillHints.username", "Username"), ("AutofillHints.password", "Password"),
+    ("AutofillHints.newPassword", "New Password"), ("AutofillHints.telephoneNumber", "Telephone Number"), ("AutofillHints.streetAddressLine1", "Street Address"),
+    ("AutofillHints.postalCode", "Postal Code"), ("AutofillHints.oneTimeCode", "One Time Code")];
+
+/// The inks of the Additional Properties' rows from the body's top, as the switches show them.
+struct AdditionalLayout { rows: Vec<(&'static str, f32)>, end: f32 }
+
+fn additional_layout(p: &WidgetProps, fields: &std::collections::BTreeMap<String, crate::bindings::Input>) -> AdditionalLayout {
+    let mut rows = vec![];
+    let mut ink = 14.0;
+    let mut put = |name: &'static str, ink: &mut f32, step: f32| { rows.push((name, *ink)); *ink += step; };
+    put("enabled", &mut ink, kit::SWITCH_PITCH);
+    let clear = field_on(fields, "showClearIcon");
+    // Password Field and Show Clear Field Icon exclude each other (20, 21).
+    if !clear { put("password", &mut ink, kit::SWITCH_PITCH); }
+    if p.obscure() && !clear { put("password-icon", &mut ink, 139.0 - kit::SWITCH_PITCH); put("traversal", &mut ink, kit::SWITCH_PITCH); }
+    if !p.obscure() { put("showClearIcon", &mut ink, kit::SWITCH_PITCH); }
+    if clear && !p.obscure() { put("clear-icon", &mut ink, 139.0 - kit::SWITCH_PITCH); }
+    put("autofocus", &mut ink, kit::SWITCH_PITCH);
+    put("enableInteractiveSelection", &mut ink, kit::SWITCH_PITCH);
+    put("autocomplete", &mut ink, kit::SWITCH_PITCH);
+    let autofill = !field_value(fields, "autofillHints").is_empty();
+    put("autofillHints", &mut ink, if autofill { 103.0 } else { kit::SWITCH_PITCH });
+    put("updateOnFocus", &mut ink, kit::SWITCH_PITCH);
+    let delay = field_on(fields, "updateOnChange");
+    put("updateOnChange", &mut ink, 33.0);
+    if delay { put("updateDelay", &mut ink, kit::PITCH); }
+    put("readOnly", &mut ink, 29.0);
+    put("readOnlyCheck", &mut ink, 34.0);
+    for key in ["cursorColor", "keyboardType", "mask", "filter", "textCapitalization", "textInputAction", "maxLength"] { put(key, &mut ink, kit::PITCH); }
+    put("maxLengthEnforcement", &mut ink, kit::UNDER + kit::FIELD + 27.0);
+    put("hideCounter", &mut ink, kit::END_SWITCH);
+    AdditionalLayout { rows, end: ink }
+}
+
+/// Additional Properties (69-textfield/09…12, 19…28, 30…35): the switches (Password Field's eye icon, the clear
+/// icon, Auto Fill Hint's options, Update Delay while on), Read Only ⚙, Cursor Color ⚙, the lists, Max Length ⚙, Max
+/// Length Enforcement and Hide Max Length Counter.
+fn additional_section(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let q = ctx.query.to_string();
+    crate::right::section(ui, &q, "Additional Properties", "keyboard input enabled password clear autofocus selection autocomplete fill hint update read only cursor mask filter capitalization submit max length counter", |ui| {
+        let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
+        let layout = additional_layout(ctx.props, ctx.fields);
+        kit::body(ui, layout.end, |ui, x, w, top| {
+            let fields = &mut *ctx.fields;
+            let p = &mut *ctx.props;
+            let bindings = &mut *ctx.bindings;
+            for (row, ink) in layout.rows.iter().map(|(r, i)| (*r, top + *i)) {
+                match row {
+                    "enabled" => { field_switch(ui, x, w, ink, id, "enabled", "Enabled", true, fields, choices); }
+                    "password" => {
+                        let mut on = p.obscure();
+                        let mut none = crate::bindings::Bindings::new();
+                        if kit::switch(ui, x, w, ink, (id, "password"), "Password Field", None, &mut none, choices, &mut on) {
+                            *p.obscure_mut() = on;
+                            // The eye icon comes with it (20: Toggle Hide Password Icon).
+                            *p.password_toggle_mut() = on;
+                        }
+                    }
+                    "password-icon" | "clear-icon" => {
+                        let (title, size_key, color_key) = if row == "password-icon" { ("Toggle Hide Password Icon", "passwordIconSize", "passwordIconColor") } else { ("Clear Field Icon", "clearIconSize", "clearIconColor") };
+                        let head = ink - 1.0;
+                        if kit::sub_head(ui, x, w, head, egui::Id::new(("tf-icon-head", id, row)), title).0 {
+                            let li = head + 30.0;
+                            let l = kit::label(ui, x, li, "Icon Size");
+                            field_gear(ui, l, "Icon Size", id, size_key, VarType::Double, fields, choices);
+                            let value = fields.get(size_key).and_then(|i| i.value.parse::<f32>().ok());
+                            match kit::number(ui, kit::field(x, li, kit::HALF), egui::Id::new(("tf-icon-size", id, row)), value) {
+                                Some(Some(v)) => set_field(fields, size_key, VarType::Double, crate::codegen::dart_f32(v)),
+                                Some(None) => { fields.remove(size_key); }
+                                None => {}
+                            }
+                            let l = kit::label(ui, x + kit::RIGHT, li, "Icon Color");
+                            field_gear(ui, l, "Icon Color", id, color_key, VarType::Color, fields, choices);
+                            let mut c = crate::widget_specs::decode_color(&field_value(fields, color_key));
+                            let before = c.clone();
+                            kit::color(ui, kit::field(x + kit::RIGHT, li, kit::HALF), ("tf-icon-color", id, row), &mut c, theme, ColorRef::None, false);
+                            if c != before { set_field(fields, color_key, VarType::String, crate::widget_specs::encode_color(&c)); }
+                        }
+                    }
+                    "traversal" => {
+                        let mut on = p.password_icon_traversal();
+                        if kit::switch(ui, x, w, ink, (id, "traversal"), "Allow Keyboard Traversal", Some((id, "password_icon_traversal", VarType::Boolean)), bindings, choices, &mut on) { *p.password_icon_traversal_mut() = on; }
+                    }
+                    "showClearIcon" => { field_switch(ui, x, w, ink, id, "showClearIcon", "Show Clear Field Icon", true, fields, choices); }
+                    "autofocus" => { field_switch(ui, x, w, ink, id, "autofocus", "Autofocus", true, fields, choices); }
+                    "enableInteractiveSelection" => { field_switch(ui, x, w, ink, id, "enableInteractiveSelection", "Enable Interactive Selection", true, fields, choices); }
+                    "autocomplete" => { field_switch(ui, x, w, ink, id, "autocomplete", "Autocomplete", false, fields, choices); }
+                    "autofillHints" => {
+                        let value = field_value(fields, "autofillHints");
+                        let mut on = !value.is_empty();
+                        let mut none = crate::bindings::Bindings::new();
+                        if kit::switch(ui, x, w, ink, (id, "autofill"), "Auto Fill Hint", None, &mut none, choices, &mut on) {
+                            if on { set_field(fields, "autofillHints", VarType::String, AUTOFILL[0].0); } else { fields.remove("autofillHints"); }
+                        } else if on {
+                            let li = ink + 33.0;
+                            kit::label(ui, x, li, "Auto Fill Hint Options");
+                            let current = AUTOFILL.iter().position(|(v, _)| *v == value);
+                            let labels: Vec<&str> = AUTOFILL.iter().map(|(_, l)| *l).collect();
+                            if let Some(i) = kit::select(ui, kit::field(x, li, w), egui::Id::new(("tf-autofill", id)), current.map(|i| AUTOFILL[i].1).unwrap_or(""), &labels, current, 8) {
+                                set_field(fields, "autofillHints", VarType::String, AUTOFILL[i].0);
+                            }
+                        }
+                    }
+                    "updateOnFocus" => { field_switch(ui, x, w, ink, id, "updateOnFocus", "Update Page On Focus Change", true, fields, choices); }
+                    "updateOnChange" => { field_switch(ui, x, w, ink, id, "updateOnChange", "Update Page On Text Change", false, fields, choices); }
+                    "updateDelay" => {
+                        let l = kit::label(ui, x, ink, "Update Delay (ms)");
+                        field_gear(ui, l, "Update Delay (ms)", id, "updateDelay", VarType::Double, fields, choices);
+                        let value = field_value(fields, "updateDelay").parse::<f32>().unwrap_or(2000.0);
+                        if let Some(v) = kit::number(ui, kit::field(x, ink, kit::HALF), egui::Id::new(("tf-delay", id)), Some(value)) {
+                            set_field(fields, "updateDelay", VarType::Double, crate::codegen::dart_f32(v.unwrap_or(0.0).max(0.0)));
+                        }
+                    }
+                    "readOnly" => {
+                        let l = kit::label(ui, x, ink, "Read Only");
+                        field_gear(ui, l, "Read Only", id, "readOnly", VarType::Boolean, fields, choices);
+                    }
+                    "readOnlyCheck" => {
+                        let mut on = field_on(fields, "readOnly");
+                        if kit::check(ui, x, ink, (id, "read-only"), "Read Only", &mut on) { set_field(fields, "readOnly", VarType::Boolean, if on { "true" } else { "false" }); }
+                    }
+                    "cursorColor" => {
+                        let l = kit::label(ui, x, ink, "Cursor Color");
+                        field_gear(ui, l, "Cursor Color", id, "cursorColor", VarType::Color, fields, choices);
+                        let mut c = crate::widget_specs::decode_color(&field_value(fields, "cursorColor"));
+                        let before = c.clone();
+                        kit::color(ui, kit::field(x, ink, kit::HALF), ("tf-cursor", id), &mut c, theme, ColorRef::None, false);
+                        if c != before { set_field(fields, "cursorColor", VarType::String, crate::widget_specs::encode_color(&c)); }
+                    }
+                    "maxLength" => {
+                        let l = kit::label(ui, x, ink, "Max Length");
+                        field_gear(ui, l, "Max Length", id, "maxLength", VarType::Integer, fields, choices);
+                        let value = field_value(fields, "maxLength").parse::<f32>().ok().filter(|v| *v > 0.0);
+                        match kit::integer(ui, kit::field(x, ink, kit::HALF), egui::Id::new(("tf-max-length", id)), value) {
+                            Some(Some(v)) => set_field(fields, "maxLength", VarType::Integer, format!("{}", v.round().max(0.0) as i64)),
+                            Some(None) => { fields.remove("maxLength"); }
+                            None => {}
+                        }
+                    }
+                    "hideCounter" => { field_switch(ui, x, w, ink, id, "hideCounter", "Hide Max Length Counter", false, fields, choices); }
+                    key => {
+                        let (name, list, gear, unset): (&str, &[(&str, &str)], bool, &str) = match key {
+                            "keyboardType" => ("Keyboard Type", KEYBOARD, true, "Text"),
+                            "mask" => ("Mask", MASKS, false, "None"),
+                            "filter" => ("Filter", FILTERS, false, "None"),
+                            "textCapitalization" => ("Capitalization", CAPITALIZATION, false, "None"),
+                            "textInputAction" => ("Submit Type", SUBMIT, false, "None"),
+                            _ => ("Max Length Enforcement", ENFORCEMENT, false, "Unset"),
+                        };
+                        let static_key: &'static str = match key { "keyboardType" => "keyboardType", "mask" => "mask", "filter" => "filter", "textCapitalization" => "textCapitalization", "textInputAction" => "textInputAction", _ => "maxLengthEnforcement" };
+                        let l = kit::label(ui, x, ink, name);
+                        if gear { field_gear(ui, l, name, id, static_key, VarType::String, fields, choices); }
+                        let value = field_value(fields, static_key);
+                        let current = list.iter().position(|(v, _)| *v == value);
+                        let labels: Vec<&str> = list.iter().map(|(_, l)| *l).collect();
+                        let shown = current.map(|i| list[i].1).unwrap_or(unset);
+                        if let Some(i) = kit::select(ui, kit::field(x, ink, w), egui::Id::new(("tf-list", id, static_key)), shown, &labels, current, 8) {
+                            set_field(fields, static_key, VarType::String, list[i].0);
+                        }
+                    }
+                }
+            }
+        });
+    });
 }
 
 /// TextFormField over several lines (decorationFromProp 0x47f494 for the decoration): On Submit's actions on the first
@@ -295,11 +712,31 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_call("decoration", decoration(g, n, eye.then_some(visible.as_str())))
         .arg("style", g.text_style_code(p, &base))
         .arg_if(align.is_some(), "textAlign", || align.unwrap_or_default().to_string());
+    // Update Page On Focus Change (69-textfield/26): the page is rebuilt when the field takes or loses the focus.
+    let field = if field_on(&n.inspector.widget_fields, "updateOnFocus") {
+        Call::new("Focus").inline("onFocusChange: (hasFocus) => safeSetState(() {})".to_string()).child_inline(field)
+    } else { field };
     // A fixed width (pixels or % of the screen); a width from a variable is Gen::node_inner's SizedBox.
     match g.dimension(p, "width", p.width_mode, p.width) {
         Some(w) if p.width_mode == SizeMode::Fixed && !p.bindings.contains_key("width") => Call::new("SizedBox").inline(format!("width: {w}")).child_inline(field),
         _ => field,
     }
+}
+
+/// A custom style (label, hint, error) as Dart: its theme style with what the group set over it.
+fn custom_style_code(g: &Gen, p: &WidgetProps, k: Kind, prefix: &str) -> String {
+    let s = kit::spec_style(p, k, prefix);
+    g.text_style_code(&s, s.style())
+}
+
+/// The size and colour of an icon of the field (`, size: 20.0, color: …`), from its fields.
+fn icon_look(n: &Node, size: &str, color: &str) -> String {
+    let fields = &n.inspector.widget_fields;
+    let mut out = String::new();
+    if let Some(v) = fields.get(size).and_then(|i| i.value.parse::<f32>().ok()) { out.push_str(&format!(" size: {},", crate::codegen::dart_f32(v))); }
+    let c = crate::widget_specs::decode_color(&fields.get(color).map(|i| i.value.clone()).unwrap_or_default());
+    if c != ColorRef::None { out.push_str(&format!(" color: {},", crate::codegen::color(&c))); }
+    out
 }
 
 /// InputDecoration: the eye icon (`visible`, its flag, with a password toggle), label, styles, hint, the borders,
@@ -312,16 +749,19 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     let mut call = Call::new("InputDecoration");
     if let Some(visible) = visible {
         let flip = format!("() async {{ safeSetState(() => _values['{}_visibility'] = !{visible}); }}", n.id);
-        let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,)");
+        let eye = format!("Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,{})", icon_look(n, "passwordIconSize", "passwordIconColor"));
         let icon = match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
             // wrapWithFocusIndicator at 0x4805f8.
             Some(focus) => Call::new(g.names.focus_indicator).arg("onTap", flip).arg_block(focus_border_props(g.names, focus).into_iter().map(|line| (Some(0), line)).collect()),
             None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal())),
         };
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
+    } else if field_on(&n.inspector.widget_fields, "showClearIcon") {
+        // Show Clear Field Icon (69-textfield/21): a clear button at the end, its size and colour.
+        call = call.arg("suffixIcon", format!("IconButton(icon: Icon(Icons.clear,{}), onPressed: () => safeSetState(() => _values['{}'] = ''),)", icon_look(n, "clearIconSize", "clearIconColor"), n.id));
     }
-    // Custom Label / Hint / Error Style (right/textfield).
-    let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style("Label Medium") };
+    // Custom Label / Hint / Error Style (69-textfield/04…07, 18): the whole text style kept under its prefix.
+    let custom = |prefix: &str| ws::on(p, k, &format!("{prefix}.custom")).then(|| custom_style_code(g, p, k, prefix));
     // Input Decoration Properties (right/textfield): border type, the enabled, focused and error borders, filled,
     // hover colour, content padding, dense.
     let width = g.number(p, "border_width", p.border_width());
@@ -331,22 +771,24 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
         _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
     };
-    let focus = if tf.focus_border_color == ColorRef::None { crate::codegen::theme_color("primary") } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
+    // An unset colour is transparent, as the original writes it (Color(0x00000000)).
+    let side = |key: &str, c: &ColorRef| if *c == ColorRef::None && !p.bindings.contains_key(key) { "Color(0x00000000)".to_string() } else { g.bound_color(p, key, c) };
+    let focus = side("focus_border_color", &tf.focus_border_color);
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
     call.arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", p.label()))
-        .arg("labelStyle", label_style)
-        .arg_if(ws::on(p, k, "hint.custom"), "hintStyle", || g.spec_style(p, k, "hint"))
-        .arg_if(ws::on(p, k, "error.custom"), "errorStyle", || g.spec_style(p, k, "error"))
+        .arg_if(custom("label").is_some(), "labelStyle", || custom("label").unwrap_or_default())
+        .arg_if(custom("hint").is_some(), "hintStyle", || custom("hint").unwrap_or_default())
+        .arg_if(custom("error").is_some(), "errorStyle", || custom("error").unwrap_or_default())
         .arg_if(!p.hint().is_empty() || p.bindings.contains_key("hint"), "hintText", || g.bound_text(p, "hint", p.hint()))
-        .arg("enabledBorder", border(g.bound_color(p, "border_color", p.border_color())))
+        .arg("enabledBorder", border(side("border_color", p.border_color())))
         .arg("focusedBorder", border(focus))
         .arg_if(error.is_some(), "errorBorder", || error.clone().unwrap_or_default())
         .arg_if(error.is_some(), "focusedErrorBorder", || error.clone().unwrap_or_default())
         .arg_if(tf.hover_color != ColorRef::None, "hoverColor", || g.bound_color(p, "hover_color", &tf.hover_color))
         .arg_if(tf.content_padding.iter().any(|v| *v > 0.0), "contentPadding", || edge(&tf.content_padding))
-        .arg_if(tf.dense, "isDense", || "true".into())
-        .arg_if(tf.align_label_with_hint, "alignLabelWithHint", || "true".into())
-        .arg("filled", (!tf.not_filled).to_string())
+        .arg_if(tf.dense || p.bindings.contains_key("dense"), "isDense", || crate::bindings::dart_value(g.project, p, "dense").unwrap_or_else(|| "true".into()))
+        .arg_if(tf.align_label_with_hint || p.bindings.contains_key("align_label_with_hint"), "alignLabelWithHint", || crate::bindings::dart_value(g.project, p, "align_label_with_hint").unwrap_or_else(|| "true".into()))
+        .arg("filled", crate::bindings::dart_value(g.project, p, "filled").unwrap_or_else(|| (!tf.not_filled).to_string()))
         .arg("fillColor", g.bound_color(p, "fill", p.fill()))
         // A new field's "star" is no icon.
         .arg_if(!p.icon().is_empty() && p.icon() != "star", "prefixIcon", || format!("Icon({})", icon(p.icon())))
@@ -365,9 +807,9 @@ pub(crate) const ADVANCED: &[crate::inspector::AdvancedField] = {
         ("autocomplete","Autocomplete",Boolean,"false", &[],"special"),
         ("autofillHints","Auto Fill Hint",String,"", &["|None","AutofillHints.name|Name","AutofillHints.email|Email","AutofillHints.username|Username","AutofillHints.password|Password","AutofillHints.newPassword|New Password","AutofillHints.telephoneNumber|Telephone Number","AutofillHints.streetAddressLine1|Street Address","AutofillHints.postalCode|Postal Code","AutofillHints.oneTimeCode|One Time Code"],"list"),
         ("readOnly","Read Only",Boolean,"false", &[],""),
-        ("cursorColor","Cursor Color",Color,"", &[],""),
-        ("keyboardType","Keyboard Type",String,"text", &["text|Text","multiline|Multiline","number|Number","numberWithOptions(decimal: true)|Number (with decimal)","numberWithOptions(signed: true, decimal: true)|Number (+/- and decimal)","phone|Phone","datetime|Date Time","emailAddress|Email Address"],"TextInputType"),
-        ("mask","Mask",String,"", &["|None","+# (###) ###-##-##|+# (###) ###-##-##","(###) ###-####|(###) ###-####","########|########","##/##/####|##/##/####","custom|Custom"],"special"),
+        ("cursorColor","Cursor Color",String,"Primary Text", &[],"special"),
+        ("keyboardType","Keyboard Type",String,"text", &["text|Text","multiline|Multiline","number|Number","numberWithOptions(decimal: true)|Number (with decimal)","numberWithOptions(signed: true, decimal: true)|Number (+/- and decimal)","phone|Phone","datetime|Date Time","emailAddress|Email Address","url|URL","visiblePassword|Visible Password","name|Name","streetAddress|Street Address","none|None"],"TextInputType"),
+        ("mask","Mask",String,"", &["|None","+# (###) ###-##-##|+# (###) ###-##-##","(###) ###-####|(###) ###-####","##.##.####|##.##.####","##/##/####|##/##/####","custom|Custom"],"special"),
         ("filter","Filter",String,"", &["|None","[a-zA-Z0-9]|Alphanumeric","[0-9]|Digits","[a-zA-Z]|English Letters","custom|Custom Regexp"],"special"),
         ("textCapitalization","Capitalization",String,"none", &["none|None","words|Words","sentences|Sentences","characters|Characters"],"TextCapitalization"),
         ("textInputAction","Submit Type",String,"", &["|None","done|Done","next|Next","previous|Previous","send|Send","search|Search","go|Go"],"TextInputAction"),
@@ -378,23 +820,40 @@ pub(crate) const ADVANCED: &[crate::inspector::AdvancedField] = {
     ]
 };
 
-/// The Additional Properties the panel draws in its own rows (`LEAD`), not in the Additional Properties section.
-pub(crate) fn drawn_by_panel(key: &str) -> bool {
-    matches!(key, "minLines" | "maxLines")
+/// What the palette's TextField has from the start in FlutterFlow (69-textfield/01…12): no label, « TextField » as
+/// hint, 200 wide, the label and hint styles custom (Label Medium), no border colour, 1 wide and 8 round, dense, the
+/// error border in Error, no icon, Max Lines 1 and the cursor in Primary Text.
+pub fn palette_defaults(n: &mut Node) {
+    let p = &mut n.props;
+    p.label_mut().clear();
+    *p.hint_mut() = "TextField".into();
+    p.width_mode = SizeMode::Fixed;
+    p.width = 200.0;
+    *p.border_color_mut() = ColorRef::None;
+    *p.border_width_mut() = 1.0;
+    *p.radius_mut() = 8.0;
+    *p.password_icon_traversal_mut() = false;
+    let tf = p.text_field_mut();
+    tf.dense = true;
+    tf.error_border_color = ColorRef::theme("Error");
+    for prefix in ["label", "hint"] {
+        p.spec.insert(format!("{prefix}.custom"), "true".into());
+        p.spec.insert(format!("{prefix}.style"), "Label Medium".into());
+    }
+    let fields = &mut n.inspector.widget_fields;
+    fields.insert("maxLines".into(), crate::bindings::Input::literal(VarType::Integer, "1"));
+    fields.insert("cursorColor".into(), crate::bindings::Input::literal(VarType::String, "Primary Text"));
 }
 
 /// The argument of a "special" Additional Property with its value: the counter hidden, a filter or a mask (not
 /// custom); the clear icon goes into the decoration's suffix of `code` instead (no argument). Autocomplete has none.
-pub(crate) fn special_argument(key: &str, value: &str, code: &mut String) -> Option<String> {
+pub(crate) fn special_argument(key: &str, value: &str, _code: &mut String) -> Option<String> {
     match key {
         "hideCounter" if value == "true" => Some("buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,".into()),
         "filter" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [FilteringTextInputFormatter.allow(RegExp('{value}'))],")),
         "mask" if !value.is_empty() && value != "custom" => Some(format!("inputFormatters: [MaskTextInputFormatter(mask: '{value}')],")),
-        "showClearIcon" if value == "true" => {
-            // The clear button sits in the decoration's suffix.
-            if let Some(at) = code.find("decoration: InputDecoration(") { code.insert_str(at + "decoration: InputDecoration(".len(), "suffixIcon: IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => safeSetState(() {}),), "); }
-            None
-        }
+        // Cursor Color (69-textfield/10: Primary Text by default).
+        "cursorColor" if !value.is_empty() => Some(format!("cursorColor: {},", crate::codegen::color(&crate::widget_specs::decode_color(value)))),
         _ => None,
     }
 }
@@ -465,7 +924,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.text_field().border_type.as_str(), n.props.text_field().not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            TextFormField(\n              initialValue: (_values['{id}'] ?? 'Ada').toString(),\n              focusNode: _focus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              obscureText: !(_values['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _values['{id}_visibility'] = !(_values['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_values['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: context.appTextStyles.labelMedium.override(fontSize: 12.0, color: context.appColors.primary),\n                hintStyle: context.appTextStyles.bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
+        let expected = format!("            TextFormField(\n              initialValue: (_values['{id}'] ?? 'Ada').toString(),\n              focusNode: _focus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _values['{id}'] = v; }});\n}},\n              obscureText: !(_values['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _values['{id}_visibility'] = !(_values['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_values['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.primary, fontSize: 12.0),\n                hintStyle: context.appTextStyles.bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderType"], &view["props"]["contentPadding"], &view["props"]["labelFontSize"], &view["props"]["filled"]), (&json!("underline"), &json!([8.0, 4.0, 8.0, 4.0]), &json!(12), &json!(false)));
@@ -508,7 +967,7 @@ mod tests {
             "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble())",
             "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
             "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
-            "errorStyle: context.appTextStyles.bodySmall.override(fontSize: (value).toDouble(), color: context.appColors.error)"] {
+            "errorStyle: context.appTextStyles.bodySmall.override(color: context.appColors.error, fontSize: (value).toDouble())"] {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
@@ -554,6 +1013,94 @@ mod tests {
         assert_eq!(code.matches("SizedBox(").count(), 1, "{code}");
     }
 
+    /// A TextField from the palette has FlutterFlow's values (69-textfield/01…12) and writes them.
+    #[test]
+    fn the_palette_field_is_flutterflows() {
+        let mut p = Project::blank("Palette");
+        let mut field = Node::new(Kind::TextField);
+        super::palette_defaults(&mut field);
+        let id = field.id;
+        assert_eq!((field.props.hint().as_str(), field.props.label().as_str(), field.props.width, field.props.border_width(), field.props.text_field().dense), ("TextField", "", 200.0, 1.0, true));
+        assert_eq!(crate::widget_specs::text(&field.props, Kind::TextField, "hint.style"), "Label Medium");
+        p.pages[0].root.children.push(field);
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for expected in ["SizedBox(width: 200.0, child:", "labelStyle: context.appTextStyles.labelMedium,", "hintStyle: context.appTextStyles.labelMedium,", "hintText: 'TextField',",
+            "enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0)),",
+            "focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0)),",
+            "errorBorder: OutlineInputBorder(borderSide: BorderSide(color: context.appColors.error, width: 1.0)", "isDense: true,", "fillColor: context.appColors.secondaryBackground,",
+            "cursorColor: context.appColors.primaryText,", "maxLines: 1,"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+        assert!(!code.contains("labelText:") && !code.contains("prefixIcon:"), "{code}");
+        // Saved and read back.
+        let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        let n = back.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.hint().as_str(), n.inspector.widget_fields["cursorColor"].value.as_str()), ("TextField", "Primary Text"));
+    }
+
+    /// The custom label, hint and error styles keep the whole group (family, weight, styling, spacing, shadows,
+    /// overflow), read it back and write it; switched off they are forgotten, on again they start from Body Medium.
+    #[test]
+    fn the_custom_styles_keep_their_whole_group() {
+        use crate::form_kit as kit;
+        let mut p = Project::blank("Styles");
+        let mut field = Node::new(Kind::TextField);
+        super::palette_defaults(&mut field);
+        let before = kit::spec_style(&field.props, Kind::TextField, "label");
+        assert_eq!((before.style().as_str(), before.color()), ("Label Medium", &crate::model::ColorRef::None));
+        let mut after = before.clone();
+        after.button_mut().font_family = "Roboto".into();
+        after.button_mut().font_weight = 700;
+        *after.italic_mut() = true;
+        after.button_mut().letter_spacing = 1.5;
+        after.button_mut().text_shadows.push([2.0, 2.0, 2.0]);
+        after.button_mut().text_shadow_colors.push(crate::model::ColorRef::theme("Secondary Text"));
+        *after.color_mut() = crate::model::ColorRef::theme("Primary");
+        kit::store_spec_style(&mut field.props, "label", &before, &after);
+        let id = field.id;
+        p.pages[0].root.children.push(field);
+        let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        let n = back.pages[0].root.find(id).unwrap();
+        assert_eq!(kit::spec_style(&n.props, Kind::TextField, "label"), after);
+        let code = crate::codegen::widgets_page_file(&back, &back.pages[0]).text;
+        assert!(code.contains("labelStyle: context.appTextStyles.labelMedium.override(color: context.appColors.primary, fontWeight: FontWeight.w700, fontFamily: 'Roboto', fontStyle: FontStyle.italic, letterSpacing: 1.5, shadows: ["), "{code}");
+        let mut props = n.props.clone();
+        kit::clear_spec_style(&mut props, "label");
+        assert!(props.spec.keys().all(|k| !k.starts_with("label.") || k == "label.custom"), "{:?}", props.spec);
+    }
+
+    /// The Additional Properties: Password Field and Show Clear Field Icon exclude each other, each one's icon
+    /// takes its size and colour; Auto Fill Hint, Update Page On Focus Change, Enabled and the cursor are written.
+    #[test]
+    fn the_additional_properties_are_written() {
+        use crate::bindings::Input;
+        use crate::model::VarType;
+        let mut p = Project::blank("Additional");
+        let mut clear = Node::new(Kind::TextField);
+        super::palette_defaults(&mut clear);
+        for (k, ty, v) in [("showClearIcon", VarType::Boolean, "true"), ("clearIconSize", VarType::Double, "20"), ("clearIconColor", VarType::String, "Primary"), ("enabled", VarType::Boolean, "false"),
+            ("autofillHints", VarType::String, "AutofillHints.email"), ("updateOnFocus", VarType::Boolean, "true"), ("readOnly", VarType::Boolean, "true")] {
+            clear.inspector.widget_fields.insert(k.into(), Input::literal(ty, v));
+        }
+        let layout = super::additional_layout(&clear.props, &clear.inspector.widget_fields);
+        let names: Vec<&str> = layout.rows.iter().map(|r| r.0).collect();
+        assert!(!names.contains(&"password") && names.contains(&"clear-icon"), "{names:?}");
+        let mut password = Node::new(Kind::TextField);
+        super::palette_defaults(&mut password);
+        *password.props.obscure_mut() = true;
+        *password.props.password_toggle_mut() = true;
+        password.inspector.widget_fields.insert("passwordIconColor".into(), Input::literal(VarType::String, "Secondary Text"));
+        let layout = super::additional_layout(&password.props, &password.inspector.widget_fields);
+        let names: Vec<&str> = layout.rows.iter().map(|r| r.0).collect();
+        assert!(names.contains(&"password-icon") && names.contains(&"traversal") && !names.contains(&"showClearIcon"), "{names:?}");
+        p.pages[0].root.children = vec![clear, password];
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        for expected in ["suffixIcon: IconButton(icon: Icon(Icons.clear, size: 20.0, color: context.appColors.primary,)", "enabled: false,", "autofillHints: [AutofillHints.email],",
+            "Focus(onFocusChange: (hasFocus) => safeSetState(() {})", "readOnly: true,", "Icons.visibility_off_outlined, color: context.appColors.secondaryText,)"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
+
     /// An empty label writes no labelText (bug: `labelText: ''`).
     #[test]
     fn an_empty_label_writes_no_label_text() {
@@ -573,7 +1120,9 @@ mod tests {
 /// (`layout::forms::text_form_field`), showing what was typed in the preview, else Initial Value.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::forms::{self as f, Dart};
-    let call = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    // With its Additional Properties (Enabled off draws the disabled field: 69-textfield/19).
+    let dart = crate::inspector::apply_advanced(&code(&Gen::new(cx.project), n).flat(), n, cx.project);
+    let call = Dart::parse(&dart).unwrap_or_default();
     let field = call.find("TextFormField").unwrap_or_default();
     let value = match f::rt_val(cx, n) {
         Some(v) => v.text.clone(),

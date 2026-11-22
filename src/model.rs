@@ -272,6 +272,8 @@ pub fn palette_label(kind: Kind) -> &'static str {
     match kind {
         Kind::PaginatedDataTable => "DataTable",
         Kind::CountController => "Counter Button",
+        Kind::Form => "Form Validation",
+        Kind::GenUIChat => "GenUI Chat",
         _ => kind.label(),
     }
 }
@@ -2002,8 +2004,12 @@ impl Node {
             Kind::Row => {
                 *p.cross_axis_mut() = CrossAxis::Center;
             }
-            Kind::Column | Kind::Flex => {
+            Kind::Column => {
                 *p.cross_axis_mut() = CrossAxis::Start;
+            }
+            // 22-flex/03: Cross Axis Alignment Center.
+            Kind::Flex => {
+                *p.cross_axis_mut() = CrossAxis::Center;
             }
             Kind::Stack => *p.align_mut() = Align9::TOP_LEFT,
             Kind::ListView => {
@@ -2014,7 +2020,8 @@ impl Node {
                 *p.spacing_mut() = 10.0;
                 *p.aspect_mut() = 1.0;
             }
-            Kind::Wrap => *p.spacing_mut() = 8.0,
+            // 16-wrap/03: Spacing 0.0.
+            Kind::Wrap => *p.spacing_mut() = 0.0,
             Kind::Spacer => p.flex = 1,
             // round14/pageview: Width inf, Height 500.
             Kind::PageView => {
@@ -2032,8 +2039,13 @@ impl Node {
                 *p.text_mut() = "Example Tab".into();
                 *p.icon_mut() = String::new();
             }
+            // 15-expandable/03: Width inf, Height 200 (its header and views are its slots, extra::default_children;
+            // `text` is an older Expandable's header).
             Kind::Expandable => {
                 *p.text_mut() = "Expandable header".into();
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 200.0;
             }
             Kind::Text => {
                 *p.text_mut() = "Hello World".into();
@@ -2294,6 +2306,11 @@ impl Node {
 
     pub fn display_name(&self) -> String {
         if self.name.is_empty() {
+            // The paginated table is « DataTable » in the tree and on the canvas, its panel's head « PaginatedDataTable »
+            // (21-datatable/01-ajout).
+            if self.kind == Kind::PaginatedDataTable { return palette_label(self.kind).to_string(); }
+            // A slidable ListTile is « ListTile » in the tree, on the canvas and in the panel's head (31-slidablelisttile).
+            if self.kind == Kind::SlidableListTile { return "ListTile".into(); }
             self.kind.label().to_string()
         } else {
             self.name.clone()
@@ -2372,6 +2389,8 @@ impl Node {
     /// A TabBar gets its tabs and pages only from its "Active Tab" selector
     /// (shouldAddChildInternal 0xb9eb1c) and a Tab only lives in a TabBar (0x121c908).
     pub fn can_take(&self, kind: Kind) -> bool {
+        // A VerticalDivider goes in a Row only (widgets/flutterflow/11-verticaldivider/00-refus-dans-column).
+        if kind == Kind::VerticalDivider && self.kind != Kind::Row { return false; }
         match self.kind {
             Kind::RichText => kind == Kind::RichTextSpan,
             Kind::TabBar | Kind::PaginatedDataTable | Kind::SlidableListTile => false,
@@ -2383,6 +2402,8 @@ impl Node {
     pub fn refusal(&self, kind: Kind) -> Option<String> {
         if self.can_take(kind) {
             None
+        } else if kind == Kind::VerticalDivider && self.kind != Kind::Row {
+            Some("VerticalDivider can only be added to Row".into())
         } else if kind == Kind::RichTextSpan {
             Some("Text span can not be added to other widgets.".into())
         } else if self.kind == Kind::SlidableListTile || kind == Kind::SlidableActionWidget {

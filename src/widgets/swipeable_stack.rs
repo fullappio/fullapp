@@ -8,11 +8,13 @@
 //! Angle and the Back Card Offset are exported (they were shown and saved only); the Swipeable Stack actions reach the
 //! stack's controller (`_swipeableStackControllers`; they were exported as comments).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, PanelCtx, Row};
+use super::strip::{Strip, HALF};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, VarType};
+use egui::Ui;
 use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -31,12 +33,23 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 /// Allowed Swipe Direction (label, the agent's name).
-const DIRECTIONS: &[(&str, &str)] = &[("All", "all"), ("Horizontal", "horizontal"), ("Vertical", "vertical")];
+/// In the list's order (20-swipeablestack/05).
+const DIRECTIONS: &[(&str, &str)] = &[("All", "all"), ("Down", "down"), ("Up", "up"), ("Left", "left"), ("Right", "right"), ("Horizontal", "horizontal"), ("Vertical", "vertical")];
+
+/// The drag (`dx`, `dy`) an Allowed Swipe Direction lets through: an axis (Horizontal, Vertical), one way (Left, Right,
+/// Up, Down) or any (All), as FullSwipeableStack's `_allowed` (widgets/support.rs).
+pub fn allowed_drag(direction: &str, dx: f32, dy: f32) -> (f32, f32) {
+    let mut x = if matches!(direction, "Vertical" | "Up" | "Down") { 0.0 } else { dx };
+    let mut y = if matches!(direction, "Horizontal" | "Left" | "Right") { 0.0 } else { dy };
+    if (direction == "Left" && x > 0.0) || (direction == "Right" && x < 0.0) { x = 0.0; }
+    if (direction == "Up" && y > 0.0) || (direction == "Down" && y < 0.0) { y = 0.0; }
+    (x, y)
+}
 
 /// Its rows (right/strips/swipeablestack), drawn by right::spec_ui.
 pub(crate) static ROWS: &[R] = &[
     r("Loop", "loop", F::Switch(false)),
-    r("Allowed Swipe Direction", "direction", F::Choice(&["All", "Horizontal", "Vertical"], "All")),
+    r("Allowed Swipe Direction", "direction", F::Choice(&["All", "Down", "Up", "Left", "Right", "Horizontal", "Vertical"], "All")),
     // right/strips/swipeablestack: Swipe Threshold | Max Angle and the offsets are empty until set.
     h("Card Display Count", "count", F::Int(3)), h("Next Card Scale", "scale", F::Num(0.9)),
     h("Swipe Threshold", "threshold", F::Opt), h("Max Angle", "max_angle", F::Opt),
@@ -47,7 +60,7 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 10] = [
     spec_prop!("loop", "Loop", PropType::Bool, SpecValue::Bool, "loop", Some("loop"), "the first card comes back after the last; null: false"),
-    spec_prop!("direction", "Allowed Swipe Direction", PropType::Choice(&["all", "horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", Some("direction"),
+    spec_prop!("direction", "Allowed Swipe Direction", PropType::Choice(&["all", "down", "up", "left", "right", "horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", Some("direction"),
         "the directions a card can be swiped in; null: all"),
     spec_prop!("displayCount", "Card Display Count", PropType::Number, SpecValue::Number, "count", Some("count"),
         "the cards shown at once (rounded, at least 1); null: 3"),
@@ -65,8 +78,63 @@ static PROPS: [PropSpec; 10] = [
     super::page_view::ACTIVE_PAGE,
 ];
 
-/// The SwipeableStack Properties section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The SwipeableStack Properties section (20-swipeablestack/02…06): Loop ⚙, Allowed Swipe Direction, Card Display
+/// Count ⚙ | Next Card Scale ⚙, Swipe Threshold ⚙ | Max Angle ⚙, « Back Card Offset ↺ » with Horizontal ⚙ | Vertical
+/// ⚙, Card Padding; the inks 33, 63, 63, 67, 25 and 67 apart.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
+
+fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use crate::widget_specs as ws;
+    let (k, tokens) = (ctx.kind, ctx.spacing_tokens);
+    let p = &mut *ctx.props;
+    let mut s = Strip::new(ui, ctx.id, ctx.bindings, ctx.choices, 14.0);
+    let (left, right) = (s.x, s.right());
+    let mut looping = ws::on(p, k, "loop");
+    if s.switch(ui, "Loop", Some(("loop", VarType::Boolean)), "", &mut looping) { p.spec.insert("loop".into(), looping.to_string()); }
+    s.ink += 33.0;
+    s.label(ui, s.x, "Allowed Swipe Direction", None, "");
+    let names: Vec<&str> = DIRECTIONS.iter().map(|(l, _)| *l).collect();
+    let at = names.iter().position(|l| *l == ws::text(p, k, "direction")).unwrap_or(0);
+    if let Some(i) = s.select(ui, "direction", &names, at) { p.spec.insert("direction".into(), names[i].into()); }
+    s.ink += 63.0;
+    s.label(ui, s.x, "Card Display Count", Some(("count", VarType::Integer)), "");
+    s.label(ui, right, "Next Card Scale", Some(("scale", VarType::Double)), "");
+    let mut count = ws::num(p, k, "count").round().max(0.0) as u32;
+    if s.integer(ui, s.x, HALF, Some("count"), "count", &mut count) { p.spec.insert("count".into(), count.max(1).to_string()); }
+    let mut scale = ws::num(p, k, "scale");
+    if s.double(ui, right, HALF, Some("scale"), "scale", &mut scale) { p.spec.insert("scale".into(), scale.to_string()); }
+    s.ink += 63.0;
+    // The optional numbers: stored once typed, taken out when emptied.
+    let mut optional = |ui: &mut Ui, s: &mut Strip, x: f32, key: &'static str, p: &mut crate::model::WidgetProps| {
+        let mut v = ws::opt(p, k, key);
+        if s.optional(ui, x, HALF, Some(key), key, "", &mut v) {
+            match v { Some(v) => { p.spec.insert(key.into(), v.to_string()); } None => { p.spec.remove(key); } }
+        }
+    };
+    s.label(ui, s.x, "Swipe Threshold", Some(("threshold", VarType::Double)), "");
+    s.label(ui, right, "Max Angle", Some(("max_angle", VarType::Double)), "");
+    optional(ui, &mut s, left, "threshold", p);
+    optional(ui, &mut s, right, "max_angle", p);
+    s.ink += 67.0;
+    let title = s.label(ui, s.x, "Back Card Offset", None, "");
+    if super::strip::reset(ui, egui::Id::new(("swipe-offset-reset", s.node)), egui::pos2(title.right() + 14.0, s.ink + 5.0), "Reset") {
+        p.spec.remove("offset_x");
+        p.spec.remove("offset_y");
+    }
+    s.ink += 25.0;
+    s.label(ui, s.x, "Horizontal", Some(("offset_x", VarType::Double)), "");
+    s.label(ui, right, "Vertical", Some(("offset_y", VarType::Double)), "");
+    optional(ui, &mut s, left, "offset_x", p);
+    optional(ui, &mut s, right, "offset_y", p);
+    s.ink += 67.0;
+    let mut pad = ws::pad(p, k, "card_pad");
+    let before = pad;
+    let bar_x = s.x + 70.0;
+    let bottom = s.padding(ui, &["Card", "Padding"], "card-padding", bar_x, 38.0, &mut pad, tokens);
+    if pad != before { p.spec.insert("card_pad".into(), format!("{},{},{},{}", pad[0], pad[1], pad[2], pad[3])); }
+    s.ink = bottom;
+    s.finish(ui, 10.0);
+}
 
 /// `FullSwipeableStack(height: …, loop: …, …, children:` on one line, then its cards (written out, or generated from a
 /// list), for a call written at `ind`.
@@ -201,7 +269,7 @@ mod tests {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::SwipeableStack).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
-        assert_eq!(props["direction"]["choices"], json!(["all", "horizontal", "vertical"]));
+        assert_eq!(props["direction"]["choices"], json!(["all", "down", "up", "left", "right", "horizontal", "vertical"]));
         assert_eq!((&props["nextCardScale"]["default"], &props["nextCardScale"]["bindable"]), (&Value::Null, &json!("scale")));
         assert_eq!(props["cardPadding"]["type"], json!("object"));
     }
@@ -229,7 +297,7 @@ mod tests {
             backCardOffset: const Offset(0.0, 40.0), cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), \
             controller: _swipeableStackControllers['{id}'] ??= FullSwipeableStackController(), children:\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
-        assert!(e.contains("\"direction\" is one of all, horizontal, vertical"), "{e}");
+        assert!(e.contains("\"direction\" is one of all, down, up, left, right, horizontal, vertical"), "{e}");
     }
 
     /// Card Padding and the ⚙ of Card Display Count, Swipe Threshold, Max Angle and the Back Card Offset are exported;

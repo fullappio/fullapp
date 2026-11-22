@@ -9,7 +9,7 @@
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height are exported (they were shown and saved only), and an
 //! emptied Width or Height is left out (it was written 0.0).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -96,7 +96,7 @@ static PROPS: [PropSpec; 9] = [
 ];
 
 /// The Barcode section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
 
 /// `BarcodeWidget(barcode: Barcode.…(), data: …, width: …, height: …, color: …, backgroundColor: …, drawText: …)` on
 /// one line.

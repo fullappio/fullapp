@@ -16,6 +16,7 @@ mod settings_parity;
 mod app_details;
 mod app_bar_title;
 mod text_panel;
+mod form_kit;
 mod page_tabs;
 mod app_bar;
 mod setup_kit;
@@ -143,6 +144,7 @@ mod native_window;
 mod sound;
 mod color_sampler;
 mod column_props;
+mod layout_props;
 mod column_tabs;
 #[cfg(target_os = "macos")]
 mod clipboard;

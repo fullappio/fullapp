@@ -16,7 +16,6 @@ use crate::app::{MUTED, TEXT};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, WidgetProps, VarType};
-use crate::right::lucide_text;
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde_json::json;
 
@@ -31,7 +30,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     stored: &["spec.cb_branches"],
     description: "Shows one of its children: the first while condition (a Boolean app state variable) holds, else the next for the first of elseIfConditions that holds, else the last (ELSE). One child per condition, then the ELSE child; the panel keeps that many (spec \"cb_branches\").",
     props: &PROPS,
-    rules: super::no_rules,
+    // 59-conditionalbuilder/02: 2 errors while the first condition is unset and its branch is empty.
+    rules: |_, n| {
+        let mut v = vec![];
+        if n.props.label().trim().is_empty() { v.push((2, "Widget Configuration: ConditionalBuilder condition is not set.".into())); }
+        if n.children.first().is_none_or(|c| c.kind == Kind::PlaceholderWidget && c.children.is_empty()) { v.push((2, "Widget Configuration: ConditionalBuilder branch widget is empty.".into())); }
+        v
+    },
     panel: &PANEL,
     sections: &[],
     build: Some(build),
@@ -67,57 +72,113 @@ fn conditions(p: &WidgetProps) -> Vec<String> {
 /// [branch ✎] and Show in UI Builder; "+" adds an Else If; ELSE [branch ✎] and Show in UI Builder. Branch i is child i;
 /// the ELSE branch is the last child.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::fine::body(ui, |ui, lay| panel_rows(ui, lay, ctx));
+}
+
+/// The conditions and branches at the original's measures (59-conditionalbuilder/02…07): « First Condition » (12), the
+/// IF box 48 × 32 and its condition (« Unset » in red) with ≡ at the right, THEN 40 under it with its branch (« Empty »
+/// in red, ✎), « Show in UI Builder » 48 under THEN, a line joining the boxes down to ⊕ on a rule 41 under the last
+/// checkbox, ELSE 27 under it; an Else If block opens with « Otherwise » and its 🗑.
+fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
+    use egui::{pos2, Id, Rect};
+    use super::fine::FIELD;
     let (id, vars) = (ctx.id, ctx.vars);
     // An empty page slot reads "Empty" (right/strips/conditionalbuilder).
     let child_names: Vec<String> = ctx.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { c.children.first().map(|g| g.display_name()).unwrap_or_default() } else { c.display_name() }).collect();
     let p = &mut *ctx.props;
     let red = Color32::from_rgb(0xFF, 0x59, 0x63);
+    let line = Color32::from_rgb(0x3A, 0x3F, 0x45);
+    let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let mut conditions = conditions(p);
     let shown_branch: usize = p.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0);
     let mut show = shown_branch;
     let mut remove = None;
-    let chip = |ui: &mut Ui, text: &str, fill: Color32| {
-        let (r, _) = ui.allocate_exact_size(vec2(34.0, 28.0), Sense::hover());
-        ui.painter().rect_filled(r, 6, fill);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), TEXT);
+    let (x, w) = (lay.x, lay.w);
+    let field_x = x + 60.0;
+    let chip = |ui: &mut Ui, top: f32, text: &str, color: Color32, fill: Color32| {
+        let r = Rect::from_min_size(pos2(x, top), vec2(48.0, FIELD));
+        ui.painter().rect(r, 6, fill, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, crate::setup_kit::semibold(11.0), color);
+        r
     };
-    let branch_row = |ui: &mut Ui, label: &str, fill: Color32, index: usize, show: &mut usize| {
-        ui.horizontal(|ui| {
-            chip(ui, label, fill);
-            let name = child_names.get(index).cloned().unwrap_or_default();
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width() - 30.0, 28.0), Sense::hover());
-            ui.painter().rect(r, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
-            ui.painter().text(r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, if name.is_empty() { "Empty" } else { name.as_str() }, FontId::proportional(12.5), if name.is_empty() { red } else { TEXT });
-            ui.add(egui::Button::new(lucide_text('\u{e1f9}', 13.0).color(MUTED)).frame(false)).on_hover_text("Edit in the widget tree");
-        });
-        let mut on = *show == index;
-        if ui.checkbox(&mut on, RichText::new("Show in UI Builder").color(MUTED).size(12.5)).changed() && on { *show = index; }
+    // A branch's box: its widget's name, « Empty » in red while none, ✎ at its end.
+    let branch = |ui: &mut Ui, top: f32, right: f32, index: usize| {
+        let r = Rect::from_min_max(pos2(field_x, top), pos2(right, top + FIELD));
+        crate::text_panel::frame(ui, r, Color32::TRANSPARENT, false);
+        let name = child_names.get(index).cloned().unwrap_or_default();
+        ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if name.is_empty() { "Empty" } else { name.as_str() }, crate::setup_kit::regular(13.0), if name.is_empty() { red } else { TEXT });
+        let pencil = Rect::from_center_size(pos2(r.right() - 22.0, r.center().y), vec2(20.0, 20.0));
+        ui.painter().text(pencil.center(), Align2::CENTER_CENTER, '\u{e1f9}'.to_string(), lucide(16.0), MUTED);
+        ui.interact(pencil, Id::new(("cb-edit", id, index)), Sense::hover()).on_hover_text("Edit in the widget tree");
     };
+    // « Show in UI Builder » centred `cy`, its box at the branch's left.
+    let check = |ui: &mut Ui, cy: f32, index: usize, show: &mut usize| {
+        let boxr = Rect::from_center_size(pos2(field_x + 8.0, cy), vec2(16.0, 16.0));
+        let t = ui.painter().text(pos2(field_x + 24.0, cy), Align2::LEFT_CENTER, "Show in UI Builder", crate::setup_kit::regular(13.0), Color32::from_rgb(0xC4, 0xC8, 0xCD));
+        let on = *show == index;
+        if on {
+            ui.painter().rect_filled(boxr, 3, Color32::from_rgb(0x4B, 0x39, 0xEF));
+            ui.painter().text(boxr.center(), Align2::CENTER_CENTER, crate::setup_kit::icon::CHECK.to_string(), crate::setup_kit::lucide(12.0), Color32::WHITE);
+        } else {
+            ui.painter().rect(boxr, 3, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x5A, 0x60, 0x68)), StrokeKind::Inside);
+        }
+        if ui.interact(boxr.union(t), Id::new(("cb-show", id, index)), Sense::click()).clicked() && !on { *show = index; }
+    };
+    let mut y = lay.y;
+    let mut last_check = y;
     for (i, condition) in conditions.iter_mut().enumerate() {
-        ui.label(RichText::new(if i == 0 { "First Condition" } else { "Else If" }).color(MUTED).size(12.5));
-        ui.horizontal(|ui| {
-            chip(ui, if i == 0 { "IF" } else { "ELSE IF" }, Color32::from_rgb(0x2B, 0x2E, 0x36));
-            let shown = if condition.is_empty() { "Unset".to_string() } else { condition.clone() };
-            let mut picked = None;
-            ui.allocate_ui(vec2(ui.available_width() - 30.0, 28.0), |ui| {
-                egui::ComboBox::from_id_salt(("cb-cond", id, i)).width(ui.available_width()).selected_text(RichText::new(shown).color(if condition.is_empty() { red } else { TEXT })).show_ui(ui, |ui| {
-                    for (v, t) in vars { if *t == VarType::Boolean && ui.selectable_label(*condition == *v, v).clicked() { picked = Some(v.clone()); } }
-                });
-            });
-            if let Some(v) = picked { *condition = v; }
-            let menu = ui.add(egui::Button::new(lucide_text('\u{e115}', 14.0).color(MUTED)).frame(false));
-            egui::Popup::menu(&menu).show(|ui| {
-                if ui.button("Clear condition").clicked() { condition.clear(); ui.close(); }
-                if i > 0 && ui.button("Delete condition").clicked() { remove = Some(i); ui.close(); }
-            });
+        // « First Condition », or « Otherwise » with its 🗑 for an Else If.
+        let label = ui.painter().text(pos2(x, y), Align2::LEFT_TOP, if i == 0 { "First Condition" } else { "Otherwise" }, crate::setup_kit::regular(12.0), MUTED);
+        if i > 0 {
+            let trash = Rect::from_center_size(pos2(x + w - 41.0, label.center().y), vec2(20.0, 20.0));
+            ui.painter().text(trash.center(), Align2::CENTER_CENTER, '\u{e18d}'.to_string(), lucide(14.0), red);
+            if ui.interact(trash, Id::new(("cb-delete", id, i)), Sense::click()).on_hover_text("Delete condition").clicked() { remove = Some(i); }
+        }
+        let top = y + 16.0;
+        let c = chip(ui, top, if i == 0 { "IF" } else { "ELSE IF" }, Color32::from_rgb(0x9A, 0xA0, 0xA6), Color32::from_rgb(0x23, 0x27, 0x2E));
+        // The condition: a Boolean variable, « Unset » in red.
+        let field = Rect::from_min_max(pos2(field_x, top), pos2(x + w - 33.0, top + FIELD));
+        let shown = if condition.is_empty() { "Unset".to_string() } else { condition.clone() };
+        let cid = Id::new(("cb-cond", id, i));
+        let resp = ui.interact(field, cid, Sense::click());
+        crate::text_panel::frame(ui, field, Color32::TRANSPARENT, false);
+        ui.painter().text(pos2(field.left() + 12.0, field.center().y), Align2::LEFT_CENTER, &shown, crate::setup_kit::regular(13.0), if condition.is_empty() { red } else { TEXT });
+        egui::Popup::menu(&resp).show(|ui| {
+            let booleans: Vec<&String> = vars.iter().filter(|(_, t)| *t == VarType::Boolean).map(|(v, _)| v).collect();
+            if booleans.is_empty() { ui.label(RichText::new("No Boolean variables").color(MUTED).size(12.0)); }
+            for v in booleans { if ui.selectable_label(*condition == *v, v).clicked() { *condition = v.clone(); ui.close(); } }
+            if !condition.is_empty() && ui.button("Clear condition").clicked() { condition.clear(); ui.close(); }
         });
-        branch_row(ui, "THEN", Color32::from_rgb(0x24, 0x2F, 0x5C), i, &mut show);
-        ui.add_space(4.0);
+        let menu = Rect::from_center_size(pos2(x + w - 10.0, top + 34.0), vec2(20.0, 20.0));
+        ui.painter().text(menu.center(), Align2::CENTER_CENTER, '\u{e115}'.to_string(), lucide(16.0), MUTED);
+        let menu_resp = ui.interact(menu, Id::new(("cb-menu", id, i)), Sense::click());
+        egui::Popup::menu(&menu_resp).show(|ui| {
+            if ui.button("Clear condition").clicked() { condition.clear(); ui.close(); }
+            if i > 0 && ui.button("Delete condition").clicked() { remove = Some(i); ui.close(); }
+        });
+        let then = chip(ui, top + 40.0, "THEN", Color32::from_rgb(0x5B, 0x4D, 0xF5), Color32::from_rgb(0x1F, 0x22, 0x3A));
+        branch(ui, top + 40.0, x + w - 33.0, i);
+        ui.painter().vline(c.center().x, c.bottom()..=then.top(), Stroke::new(1.0, line));
+        last_check = top + 88.0;
+        check(ui, last_check, i, &mut show);
+        // The line goes on down to ⊕.
+        ui.painter().vline(c.center().x, then.bottom()..=last_check + 41.0 - 9.0, Stroke::new(1.0, line));
+        y = last_check + 37.0 - 4.0;
     }
-    let mut add = false;
-    ui.vertical_centered(|ui| { add = ui.add(egui::Button::new(lucide_text('\u{e13d}', 14.0).color(TEXT)).frame(false)).on_hover_text("Add Condition").clicked(); });
+    // ⊕ on its rule (Add Condition).
+    let plus_y = last_check + 41.0;
+    ui.painter().hline(x..=x + w, plus_y, Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2E, 0x34)));
+    let plus = Rect::from_center_size(pos2(x + 24.0, plus_y), vec2(18.0, 18.0));
+    ui.painter().circle_filled(plus.center(), 9.0, crate::app_details::PANEL);
+    ui.painter().text(plus.center(), Align2::CENTER_CENTER, '\u{e13d}'.to_string(), lucide(16.0), TEXT);
+    let add = ui.interact(plus, Id::new(("cb-add", id)), Sense::click()).on_hover_text("Add Condition").clicked();
+    let else_top = plus_y + 27.0;
     let else_index = else_branch(conditions.len(), child_names.len());
-    branch_row(ui, "ELSE", Color32::from_rgb(0x2B, 0x2E, 0x36), else_index, &mut show);
+    chip(ui, else_top, "ELSE", Color32::from_rgb(0x9A, 0xA0, 0xA6), Color32::from_rgb(0x23, 0x27, 0x2E));
+    branch(ui, else_top, x + w, else_index);
+    check(ui, else_top + 48.0, else_index, &mut show);
+    lay.y = else_top + 48.0 + 12.0 + super::fine::AFTER;
+    lay.first = false;
     if let Some(i) = remove { conditions.remove(i); p.spec.insert("cb_remove".into(), i.to_string()); if show >= i && show > 0 { show -= 1; } }
     if add { conditions.push(String::new()); p.spec.insert("cb_add".into(), "1".into()); }
     *p.label_mut() = conditions.first().cloned().unwrap_or_default();

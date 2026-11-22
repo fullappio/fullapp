@@ -11,13 +11,11 @@
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{choice_from, choice_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::{MUTED, TEXT};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::right::{dropdown, spec_ui, text_block};
 use crate::widget_specs::{h, r, F, R};
-use egui::{FontId, RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -29,19 +27,24 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     stored: &[],
     description: "A message in a bubble pointing at its one child (aligned_tooltip's AlignedTooltip), shown on tap, long press or by an action; with showOnFocus, while the child has the focus.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules: |_, n| if n.children.len() == 1 { vec![] } else { vec![(2, "Widget Configuration: Tooltip must have a single child.".into())] },
     panel: &PANEL,
     sections: &[],
     build: Some(build),
 };
 
 /// Its bubble's rows (right/tooltip), drawn by right::spec_ui after the message and the trigger.
+/// The bubble's rows (58-tooltip/04…06): Tail Width | Tail Length, Background Color | Offset, Border Radius | Elevation
+/// (a whole number), Padding (4.0 all round, Uniform), Wait | Show Duration (100 / 1500 ms).
 pub(crate) static ROWS: &[R] = &[
     r("Show Tooltip on Focus", "focus", F::Switch(false)),
     h("Tail Width", "tail_w", F::Num(24.0)), h("Tail Length", "tail_l", F::Num(12.0)),
     h("Background Color", "background", F::Color("Secondary Background")), h("Offset", "offset", F::Num(4.0)),
-    h("Border Radius", "radius", F::Num(8.0)), h("Elevation", "elevation", F::Num(4.0)),
-    h("Wait Duration (ms)", "wait", F::Opt), h("Show Duration (ms)", "show", F::Opt),
+    h("Border Radius", "radius", F::Num(8.0)), h("Elevation", "elevation", F::Int(4)),
+    r("Padding", "padding", F::Pad(4.0, 4.0, 4.0, 4.0)),
+    h("Wait Duration (ms)", "wait", F::Int(100)), h("Show Duration (ms)", "show", F::Int(1500)),
+    r("Preferred Direction", "direction", F::Choice(&["Below", "Above", "Left", "Right"], "Below")),
+    r("Tooltip Type", "type", F::Choice(&["Text", "Component"], "Text")),
 ];
 
 /// Trigger Mode (label, TooltipTriggerMode).
@@ -87,34 +90,66 @@ static PROPS: [PropSpec; 26] = [
     spec_prop!("showDuration", "Show Duration (ms)", PropType::Number, SpecValue::Number, "show", Some("show"), "ms the bubble stays; null: 1500"),
 ];
 
-/// The Tooltip Properties section: Tooltip Type, Message (its text and the text block), Trigger Mode, Preferred
-/// Direction, then the bubble's rows.
+/// The Tooltip's rows after Value Key, without a title (58-tooltip/02…10): Tooltip Type, Message folding its Text ⚙
+/// and the text block (Body Large, with Styling), Trigger Mode, Show Tooltip on Focus, Preferred Direction, then the
+/// bubble's rows; at the original's measures (crate::widgets::fine).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// right/tooltip: Tooltip Type, Message (text and its block), Trigger Mode, Preferred Direction.
+/// The side the bubble opens on: Direction's value, else Above / Below as stored before (`prefer_above`).
+pub fn direction(p: &crate::model::WidgetProps) -> &'static str {
+    match p.spec.get("direction").map(String::as_str) {
+        Some("Left") => "Left",
+        Some("Right") => "Right",
+        Some("Above") => "Above",
+        Some("Below") => "Below",
+        _ => if p.form().prefer_above { "Above" } else { "Below" },
+    }
+}
+
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    ui.label(RichText::new("Tooltip Type").color(MUTED).size(12.5));
-    dropdown(ui, "Text", |ui| { if ui.selectable_label(true, "Text").clicked() { ui.close(); } });
-    ui.label(RichText::new("Message").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-    crate::bindings::row(ui, "Text", k, id, bindings, choices, |ui| {
-        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).hint_text("Message...").vertical_align(egui::Align::Center));
+    use super::fine::{self, ROW, UNDER, FIELD};
+    use crate::model::VarType;
+    use egui::{pos2, vec2, Id, Rect};
+    let id = ctx.id;
+    fine::body(ui, |ui, lay| {
+        crate::text_panel::label(ui, lay.x, lay.y, "Tooltip Type");
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+        let ty = crate::widget_specs::text(ctx.props, Kind::Tooltip, "type");
+        if let Some(i) = fine::select(ui, r, Id::new(("tooltip-type", id)), &ty, &["Text", "Component"]) { ctx.props.spec.insert("type".into(), ["Text", "Component"][i].into()); }
+        lay.next(ROW);
+        if fine::sub_head(ui, lay, Id::new(("tooltip-message", id)), "Message", fine::TEXT, true) {
+            fine::label(ui, ctx, lay.x, lay.y, "Text", Some(("text", VarType::String)));
+            let field = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+            if !crate::text_panel::bound_chip(ui, field, (id, "text"), ctx.bindings, "text") {
+                if let Some(t) = fine::text_field(ui, field, Id::new(("tooltip-text", id)), ctx.props.text(), "Message...") { *ctx.props.text_mut() = t; }
+            }
+            lay.next(ROW);
+            fine::text_block(ui, lay, ctx, fine::TextBlock { styling: true, color: "Primary Text" });
+            // Message closes with a rule across the card, Trigger Mode 20 under it (58-tooltip/09).
+            ui.painter().hline(lay.x - 12.0..=lay.x + lay.w + 12.0, lay.y + 0.5, egui::Stroke::new(1.0, crate::right::SECTION_RULE));
+            lay.y += 20.0;
+        }
+        crate::text_panel::label(ui, lay.x, lay.y, "Trigger Mode");
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+        let trigger = if ctx.props.form().tooltip_trigger == "Long Press" { "Long Press" } else { "Tap" };
+        if let Some(i) = fine::select(ui, r, Id::new(("tooltip-trigger", id)), trigger, &["Tap", "Long Press"]) { ctx.props.form_mut().tooltip_trigger = ["Tap", "Long Press"][i].into(); }
+        lay.next(ROW);
+        fine::spec_rows(ui, lay, ctx, &ROWS[..1]);
+        crate::text_panel::label(ui, lay.x, lay.y, "Preferred Direction");
+        let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
+        let directions = ["Below", "Above", "Left", "Right"];
+        if let Some(i) = fine::select(ui, r, Id::new(("tooltip-direction", id)), direction(ctx.props), &directions) {
+            ctx.props.spec.insert("direction".into(), directions[i].into());
+            ctx.props.form_mut().prefer_above = i == 1;
+        }
+        lay.next(ROW);
+        fine::spec_rows(ui, lay, ctx, &ROWS[1..7]);
+        let mut padding = crate::widget_specs::pad(ctx.props, Kind::Tooltip, "padding");
+        let before = padding;
+        fine::padding_row(ui, lay, ctx, "Padding", "tooltip", &mut padding, true);
+        if padding != before { ctx.props.spec.insert("padding".into(), padding.map(|v| v.to_string()).join(",")); }
+        fine::spec_rows(ui, lay, ctx, &ROWS[8..10]);
     });
-    text_block(ui, k, id, p, theme, bindings, choices, None);
-    let f = p.form_mut();
-    ui.label(RichText::new("Trigger Mode").color(MUTED).size(12.5));
-    let trigger = f.tooltip_trigger.clone();
-    dropdown(ui, &trigger, |ui| {
-        for t in ["Tap", "Long Press", "Manual"] { if ui.selectable_label(trigger == t, t).clicked() { f.tooltip_trigger = t.into(); ui.close(); } }
-    });
-    ui.label(RichText::new("Preferred Direction").color(MUTED).size(12.5));
-    dropdown(ui, if f.prefer_above { "Above" } else { "Below" }, |ui| {
-        if ui.selectable_label(!f.prefer_above, "Below").clicked() { f.prefer_above = false; ui.close(); }
-        if ui.selectable_label(f.prefer_above, "Above").clicked() { f.prefer_above = true; ui.close(); }
-    });
-    spec_ui(ui, k, id, p, theme, bindings, choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
 /// `AlignedTooltip(` (in `FullTooltipOnFocus(builder: (tooltipController) =>` on focus) for a call written at `ind`: the
@@ -127,13 +162,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let k = n.kind;
     let on_focus = ws::on(p, k, "focus");
     let trigger = match p.form().tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" };
-    let content = format!("Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {}{}))", g.bound_text(p, "text", p.text()),
+    // Padding: the same on every side as « const EdgeInsets.all(v) » (4 unless set).
+    let pad = ws::pad(p, k, "padding");
+    let pad = if pad.iter().all(|v| *v == pad[0]) { format!("const EdgeInsets.all({:.1})", pad[0]) } else { crate::codegen::edge(&pad) };
+    let content = format!("Padding(padding: {pad}, child: Text({}, style: {}{}))", g.bound_text(p, "text", p.text()),
         g.text_style_code(p, if p.style().is_empty() { "Body Large" } else { p.style() }), super::text::align_overflow_tail(p));
     let c = Call::new("AlignedTooltip")
         .arg_if(on_focus, "controller", || "tooltipController".into())
         .arg("content", content)
         .arg("triggerMode", format!("TooltipTriggerMode.{trigger}"))
-        .arg("preferredDirection", format!("AxisDirection.{}", if p.form().prefer_above { "up" } else { "down" }))
+        .arg("preferredDirection", format!("AxisDirection.{}", match direction(p) { "Above" => "up", "Left" => "left", "Right" => "right", _ => "down" }))
         .arg("backgroundColor", g.spec_color(p, k, "background").unwrap_or_else(|| "Colors.black87".into()))
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))

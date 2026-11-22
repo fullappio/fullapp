@@ -1,0 +1,5 @@
+[
+{"capture": "10-divider/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Divider"}},
+{"capture": "10-divider/02-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Divider"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "10-divider/03-line-style-liste", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Divider"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"click": "x>1290:Solid"}]}
+]

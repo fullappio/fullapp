@@ -779,6 +779,8 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     add("intl", "any", "Set from Variable formatting".into());
     if crate::codegen::uses_font_awesome(p) { add("font_awesome_flutter", "11.0.0", "Font Awesome icons".into()); }
     if crate::widgets::image::uses_cached_images(p) { add("cached_network_image", "3.4.1", "Cached images".into()); }
+    // Image Format › SVG (SvgPicture).
+    if crate::widgets::image::uses_svg(p) { add("flutter_svg", "2.0.17", "SVG images".into()); }
     // DividerCodeGen.requiredPackagesInternal (0x40b640): a line that isn't solid (version: pub.dev, 17/11/2026).
     if crate::widgets::divider::uses_styled_divider(p) { add("styled_divider", "1.0.6", "Divider Line Style".into()); }
     // Use Blur Hash (the App's template imports octo_image and flutter_blurhash; versions not

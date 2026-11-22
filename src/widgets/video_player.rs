@@ -203,7 +203,7 @@ static MEDIA_PROPS: [PropSpec; 12] = [
 ];
 
 /// The Video Player and Media Display sections: their rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(super::ff_rows::draw))];
 
 /// A source row as the agent reads it: true for Asset, false for Network, null while unset, else the text.
 fn is_asset_value(p: &WidgetProps) -> Value {
@@ -320,8 +320,21 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
 /// height:)` around chewie 1.11.3's player, which takes the room it is given (player_with_controls.dart:86-98; an
 /// unbounded side is a constraint error, as in the app once the video has loaded). The player is reserved.
 pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{prim::LeafRule, reserved};
+    use crate::layout::{compose, prim::LeafRule, reserved};
     let (w, h) = reserved::dims(cx, &n.props);
+    // No height: the width it has at the aspect ratio (Aspect Ratio, else the video's own once read, else 16:9 — the
+    // player FlutterFlow draws in a Column, 32-videoplayer/01-ajout), not the whole column's height.
+    if h.is_none() && n.kind == Kind::VideoPlayer {
+        let ratio = crate::widget_specs::opt(&n.props, n.kind, "aspect").map(f64::from).filter(|r| *r > 0.0)
+            .or_else(|| match crate::video::poster(&cx.ctx, &crate::widgets::platform_paint::video_source(&n.props)) {
+                crate::video::State::Ready(poster) if poster.size[1] > 0 => Some(poster.size[0] as f64 / poster.size[1] as f64),
+                _ => None,
+            })
+            .unwrap_or(16.0 / 9.0);
+        let leaf = reserved::painted_sized(cx, n, None, None, LeafRule::Biggest);
+        let boxed = compose::aspect_ratio(&mut cx.tree, ratio, Some(leaf));
+        return compose::sized_box(&mut cx.tree, w, None, Some(boxed));
+    }
     reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
 }
 
@@ -403,10 +416,11 @@ mod tests {
         assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, \
             height: 300.0, fit: BoxFit.fitWidth)),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
-        assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video")));
+        assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video Player")));
         set(&mut p, json!({ "path": "https://example.com/a.mp4", "aspectRatio": 2, "autoPlay": true, "allowPlaybackSpeedChanging": true })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: 300.0, aspectRatio: 2.000, autoPlay: true, \
+        // The Video Player Properties' own size: 300 wide, no height (47-mediadisplay/04).
+        assert!(code.contains("FullVideoPlayer(path: 'https://example.com/a.mp4', isAsset: false, width: 300.0, height: null, aspectRatio: 2.000, autoPlay: true, \
             looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: true),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["uiBuilderView"], &view["props"]["borderRadius"], &view["props"]["cached"]), (&json!("video"), &json!(12), &json!(true)));

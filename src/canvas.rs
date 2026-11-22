@@ -1895,8 +1895,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let ended = !looping && v.sel.unwrap_or(0) >= n;
                 if resp.dragged() && !ended {
                     let d = resp.drag_delta() / s;
-                    if direction != "Vertical" { v.num = Some(v.num.unwrap_or(0.0) + d.x); }
-                    if direction != "Horizontal" { v.drag_y += d.y; }
+                    let (x, y) = crate::widgets::swipeable_stack::allowed_drag(&direction, v.num.unwrap_or(0.0) + d.x, v.drag_y + d.y);
+                    v.num = Some(x);
+                    v.drag_y = y;
                 }
                 if resp.drag_stopped() {
                     let width = (pl.rect.width() - 2.0 * crate::extra::SWIPE_PAD_X * s) / s;

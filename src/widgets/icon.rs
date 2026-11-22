@@ -1,7 +1,7 @@
 //! Icon in the widget registry (PLAN_MIGRATION.md, phase 4, family 2), and what it shares with IconButton and
 //! ToggleIcon (crate::widgets::icon_button, toggle_icon): the icon's code, `Icon(icon, color: …, size: …)`.
 
-use super::panel::{Cell, Editor, Row};
+use super::panel::{Editor, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -37,15 +37,37 @@ static PROPS: [PropSpec; 3] = [
 
 /// The Icon Properties section (right/strips/icon): "Icon Properties ⚙" (the icon from a variable), the icon, Icon
 /// Size ⚙ | Icon Color ⚙.
-static PANEL: [Row; 4] = [
+static PANEL: [Row; 2] = [
     Row::TitleBinding("Icon", "icon", VarType::String),
-    Row::Labeled("Icon", "", Editor::Icon("icon", "icon")),
-    Row::Space(2.0),
-    Row::Columns([
-        Cell::bound("Icon Size", "icon_size", VarType::Double, Editor::Number("size", "icon-size")),
-        Cell::bound("Icon Color", "color", VarType::Color, Editor::Color("color", "icc", "")),
-    ]),
+    Row::Editor(Editor::Custom(icon_rows)),
 ];
+
+/// Icon Properties' body (27-icon/03-panneau-bas): « Icon » and the picker (132 wide) 20 under its capitals, Icon Size
+/// ⚙ | Icon Color ⚙ (× while a colour is set) 14 under it, the rule 10 under the fields.
+fn icon_rows(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows::{self as fr, Form, FIELD};
+    let id = ctx.id;
+    let mut f = Form::begin(ui);
+    let cap = f.custom(12.0, 21.0 + FIELD, 10.0);
+    fr::label(ui, f.x, cap, "Icon", fr::MUTED);
+    let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), egui::vec2(132.0, FIELD));
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
+    crate::icon_picker::button(&mut c, ("icon", id), ctx.props.icon_mut(), ctx.custom_icons);
+    let cap = f.custom(14.0, 19.0 + FIELD, 10.0);
+    fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
+    fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "icon_size", VarType::Double, ctx.bindings) {
+        let v = ctx.props.icon_size();
+        if let Some(t) = fr::number_field(ui, cell, egui::Id::new(("icon-size", id)), &fr::decimal(if v > 0.0 { v as f64 } else { 24.0 }), 0.0) { *ctx.props.icon_size_mut() = t.parse().unwrap_or(0.0); }
+    }
+    let cell = f.right(cap + 19.0);
+    if !fr::bound_chip(ui, cell, "color", VarType::Color, ctx.bindings) {
+        let mut c = ctx.props.color().clone();
+        if super::fine::color(ui, cell, egui::Id::new(("icon-color", id)), &mut c, ctx.theme, crate::model::ColorRef::None, true) { *ctx.props.color_mut() = c; }
+    }
+    f.finish(ui);
+}
 
 /// `Icon(icon, color: …, size: …)` on one line, from the props' icon (or its variable), `color` and `icon_size`
 /// (or theirs): the Icon itself and the icon of an IconButton or a ToggleIcon (on).

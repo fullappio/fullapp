@@ -11,20 +11,21 @@ use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::right::color_field;
+use crate::widget_specs::{r, F, R};
 use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DragTarget,
     code: |g, n, ind| super::Code::Call(code(g, n, ind)),
-    rows: &[],
-    title: None,
+    rows: ROWS,
+    title: Some("Drag Target Properties"),
     packages: &[],
     stored: &[],
     description: "Where a Draggable's value (of any type) is dropped (Flutter's DragTarget<Object>), running its On Accept actions: shows its one child, or without one an outlined box of its height, borderColor and borderRadius.",
     props: &PROPS,
-    rules: super::no_rules,
+    // 63-dragtarget/02: 1 error while it has no child.
+    rules: |_, n| if n.children.is_empty() { vec![(2, "Widget Configuration: DragTarget must have a child.".into())] } else { vec![] },
     panel: &PANEL,
     sections: &[],
     build: Some(build),
@@ -40,10 +41,12 @@ static PROPS: [PropSpec; 2] = [
 /// The DragTarget Properties section: Border Color ⚙.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
+/// Type, String unless set (63-dragtarget/03).
+pub(crate) static ROWS: &[R] = &[r("Type", "type", F::Choice(&["String"], "String"))];
+
+/// Drag Target Properties (63-dragtarget/02, 03): Type, the data types of a Draggable (crate::widgets::draggable).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
-    let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Border Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("dt", id), p.border_color_mut(), theme, false));
+    super::fine::body(ui, |ui, lay| super::draggable::type_and_value(ui, lay, ctx, None));
 }
 
 /// `DragTarget<Object>(`, `onAcceptWithDetails` running the On Accept actions, then `builder: (context, candidates,
@@ -57,7 +60,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.one(n.children.first(), at + 1, &fallback);
     });
     let body = g.callback_body(n, &[crate::model::Trigger::OnAccept], "");
-    let c = Call::new("DragTarget<Object>");
+    let c = Call::new(&format!("DragTarget<{}>", super::fine::dart_type(&crate::widget_specs::text(p, n.kind, "type"))));
     let c = if body.is_empty() { c.arg("onAcceptWithDetails", "(details) {}") }
         else { c.arg_callback("onAcceptWithDetails", "(details) async {".into(), body.lines().map(String::from).collect()) };
     c.children(builder)
@@ -103,7 +106,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "borderColor": "#123456", "borderRadius": 4 })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("DragTarget<Object>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
+        assert!(code.contains("DragTarget<String>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
         assert!(code.contains("Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Color(0xFF123456)), borderRadius: BorderRadius.circular(4.0))),\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderColor"], &view["props"]["borderRadius"]), (&json!("#123456"), &json!(4.0)));
@@ -126,6 +129,6 @@ mod tests {
         assert!(crate::inspector::triggers(&target).contains(&Trigger::OnAccept));
         p.pages[0].root.children.push(target);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("DragTarget<Object>(") && code.contains("onAcceptWithDetails: (details) async {") && code.contains("Dropped"), "{code}");
+        assert!(code.contains("DragTarget<String>(") && code.contains("onAcceptWithDetails: (details) async {") && code.contains("Dropped"), "{code}");
     }
 }

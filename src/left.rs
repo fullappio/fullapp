@@ -101,6 +101,7 @@ mod tree_rows_tests {
             TreeRow::Widget(n, branch) => branch.map(|(label, _)| label.to_string()).unwrap_or_else(|| n.kind.label().to_string()),
             TreeRow::Element(label) => label.to_string(),
             TreeRow::Branch(_, content, label, shown) => format!("{label} {} {shown}", content.kind.label()),
+            TreeRow::Cell(cell) => format!("DataTableCell {}", cell.kind.label()),
         })).collect()
     }
 
@@ -1536,6 +1537,7 @@ fn widget_tree(app: &mut FlowApp, ui: &mut Ui, card: egui::Rect) {
                 TreeRow::Widget(n, branch) => tree_node(app, ui, n, *depth, &lines, *branch, &query, &mut drop),
                 TreeRow::Element(label) => if let Some(page) = &page { tree_element_row(app, ui, page, label, *depth, &lines, &query) },
                 TreeRow::Branch(builder, content, label, shown) => tree_branch_row(app, ui, builder, content, label, *shown, *depth, &lines),
+                TreeRow::Cell(cell) => tree_cell_row(app, ui, cell, *depth, &lines),
             }
             let rect = egui::Rect::from_min_max(egui::pos2(list.left(), before), egui::pos2(list.right(), ui.cursor().min.y));
             if ui.rect_contains_pointer(rect) { hovered_now = Some(index); }
@@ -1618,6 +1620,8 @@ enum TreeRow<'a> {
     Branch(&'a Node, &'a Node, &'static str, bool),
     /// One of the page's Scaffold parts: AppBar, its title's Text, Drawer, End Drawer, FloatingActionButton.
     Element(&'static str),
+    /// A PaginatedDataTable's cell: the « DataTableCell » slot above the cell's widget (21-datatable/01-ajout).
+    Cell(&'a Node),
 }
 
 fn tree_folded_id(app: &FlowApp) -> egui::Id { egui::Id::new(("tree_root_folded", app.editing_name())) }
@@ -1663,6 +1667,12 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
                 Some((label, on)) if child.kind != Kind::PlaceholderWidget => {
                     if !query.is_empty() && !tree_matches(child, query) { continue; }
                     rows.push((depth + 1, TreeRow::Branch(n, child, label, on)));
+                    if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, child, depth + 2, query, None, rows); }
+                }
+                // A table's cell sits in its « DataTableCell » slot (21-datatable/01-ajout).
+                _ if n.kind == Kind::PaginatedDataTable && child.kind != Kind::DataTableHeader => {
+                    if !query.is_empty() && !tree_matches(child, query) { continue; }
+                    rows.push((depth + 1, TreeRow::Cell(child)));
                     if !(query.is_empty() && app.collapsed.contains(&branch_fold_id(child))) { widgets(app, child, depth + 2, query, None, rows); }
                 }
                 _ => widgets(app, child, depth + 1, query, branch, rows),
@@ -1855,6 +1865,31 @@ fn tree_branch_row(app: &mut FlowApp, ui: &mut Ui, builder: &Node, content: &Nod
     }
 }
 
+/// A PaginatedDataTable's « DataTableCell » slot: the placeholder's icon, Add a child (it holds its one widget
+/// already) and its chevron. Selecting it selects the cell's widget.
+fn tree_cell_row(app: &mut FlowApp, ui: &mut Ui, cell: &Node, depth: usize, lines: &[bool]) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, false, "DataTableCell"));
+    let painter = tree_row_paint(ui, rect, depth, lines, Kind::PlaceholderWidget.icon(), "DataTableCell", ROW_TEXT, false, false, response.hovered(), in_selection_group(ui, cell.id));
+    let fold = branch_fold_id(cell);
+    let folded = app.collapsed.contains(&fold);
+    let chevron = egui::pos2(rect.right() - 2.0, rect.center().y);
+    paint_chevron(&painter, chevron, !folded);
+    let mut end = RowEnd::new(rect, true);
+    let x = end.next();
+    let add = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), vec2(20.0, 20.0));
+    let add_response = ui.interact(add, ui.id().with(("tree_cell_add", cell.id)), Sense::click());
+    TREE_ADD_ICON.paint(&painter, add.center(), 16.0, if add_response.hovered() { ROW_SELECTED_TEXT } else { ROW_TEXT });
+    tip_at(ui, &add_response, "This widget can only have one child", egui::pos2(add.center().x, rect.center().y + TREE_ROW / 2.0 + 6.0), Align2::CENTER_TOP, 365.0);
+    if response.clicked() {
+        if ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0) {
+            if folded { app.collapsed.remove(&fold); } else { app.collapsed.insert(fold); }
+        } else {
+            app.selected = Some(cell.id);
+        }
+    }
+}
+
 /// "Add a child to this widget": the palette's widgets in a menu. A widget that holds one child already says so.
 #[allow(clippy::too_many_arguments)]
 fn tree_add_button(app: &mut FlowApp, ui: &mut Ui, painter: &egui::Painter, n: &Node, salt: (&str, u64), x: f32, y: f32, shown: bool) {
@@ -1942,9 +1977,6 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
             _ => "Placeholder",
         }
         .to_string();
-        if let Some(child) = n.children.first() {
-            label = format!("{label} · {}", child.display_name());
-        }
     }
     if n.kind == Kind::ComponentRef && n.name.is_empty() {
         label = app.project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or("Missing".into());
@@ -1977,7 +2009,10 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
     let mut end = RowEnd::new(r, has_kids);
     // Every widget that holds children has it, as in the original (a Container holding its one child too); a
     // Conditional Builder's branches are its children.
-    if query.is_empty() && n.kind.accepts_children() && n.kind != Kind::ConditionalBuilder {
+    // The widgets made of fixed slots add none here: their pages, faces, header and views, cells (13-pageview,
+    // 14-carousel, 15-expandable, 19-flippablecard, 20-swipeablestack, 21-datatable/01-ajout).
+    let slots = matches!(n.kind, Kind::PageView | Kind::Carousel | Kind::SwipeableStack | Kind::Expandable | Kind::FlippableCard | Kind::PaginatedDataTable);
+    if query.is_empty() && n.kind.accepts_children() && n.kind != Kind::ConditionalBuilder && !slots {
         tree_add_button(app, ui, &painter, n, ("tree_add_child", n.id), end.next(), r.center().y, branch.is_none_or(|(_, shown)| shown));
     }
     // The eye: a branch the builder shows (eye-off for the others), a widget shown on a condition (eye-off when the

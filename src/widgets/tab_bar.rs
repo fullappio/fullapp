@@ -209,10 +209,11 @@ static TAB_PROPS: [PropSpec; 6] = [
 ];
 
 /// The sections after Value Key (round13/tabbar, right/strips/tabbar): Label, Tab and General Properties.
+/// Drawn at the original's pixels by crate::layout_props (widgets/flutterflow/12-tabbar).
 static SECTIONS: [Section; 3] = [
-    Section::Titled("Label Properties", "label padding selected unselected color style", &[Row::Editor(Editor::Custom(label_properties))]),
-    Section::Titled("Tab Properties", "tab bar style indicator button toggle fill border radius elevation margin", &[Row::Editor(Editor::Custom(tab_properties))]),
-    Section::Titled("General Properties", "initial index position scrollable alignment margin swiping keep alive", &[Row::Editor(Editor::Custom(general_properties))]),
+    Section::Titled("Label Properties", "label padding selected unselected color style", &[Row::Editor(Editor::Custom(crate::layout_props::tab_label_properties))]),
+    Section::Titled("Tab Properties", "tab bar style indicator button toggle fill border radius elevation margin", &[Row::Editor(Editor::Custom(crate::layout_props::tab_properties))]),
+    Section::Titled("General Properties", "initial index position scrollable alignment margin swiping keep alive", &[Row::Editor(Editor::Custom(crate::layout_props::tab_general_properties))]),
 ];
 
 /// FFTabClass.internalPropertyEditors (0xe23714): its label, and the icon with its size, colour, alignment and margin.
@@ -228,14 +229,10 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
     let labels: Vec<String> = crate::model::tab_bar_parts(n).0.iter().map(|t| t.props.text().clone()).collect();
     let mut active = n.props.tab_bar().active.min(labels.len().saturating_sub(1));
     let mut add = false;
-    ui.label(RichText::new("Active Tab").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).on_hover_text("Choose which tab is currently active in the editor.");
-    let shown = labels.get(active).cloned().unwrap_or_else(|| "Unset".into());
-    dropdown(ui, &shown, |ui| {
-        for (i, label) in labels.iter().enumerate() { if ui.selectable_label(active == i, label).clicked() { active = i; ui.close(); } }
-        ui.separator();
-        if ui.button("+ Add Tab").clicked() { add = true; ui.close(); }
-    });
-    ui.separator();
+    // At the original's pixels (widgets/flutterflow/12-tabbar/01, 17): a searchable list, « + Add Tab » last.
+    if let Some(i) = crate::layout_props::active_tab(ui, &labels, active) {
+        if i == labels.len() { add = true; } else { active = i; }
+    }
     if let Some(n) = app.selected_node_mut() {
         if add {
             let count = crate::model::tab_bar_parts(n).0.len();
@@ -245,7 +242,6 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
         }
         n.props.tab_bar_mut().active = active;
     }
-    ui.add_space(6.0);
 }
 
 /// round13/tabbar: Label Padding (always shown), Selected | Unselected Color, the "Label Style" and "Unselected Label
@@ -737,6 +733,11 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
 /// Material 3's `_TabsPrimaryDefaultsM3.indicatorWeight` for a label-sized indicator (the effective thickness is the
 /// larger of it and the TabBar's `indicatorWeight`).
 const M3_INDICATOR_THICKNESS: f64 = 3.0;
+
+/// The project's theme uses Material 3 (Theme › Use Material 3 theme; off by default, as the original's canvas).
+fn material3(project: &crate::model::Project) -> bool {
+    crate::settings::get(project, "theme.material3", "false") == "true"
+}
 /// `ColorScheme.fromSeed(Color(0xff6750a4)).outlineVariant` (the exported light theme's divider under the tabs).
 const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
 
@@ -811,7 +812,14 @@ fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bo
     let center = compose::align_factors(&mut cx.tree, Alignment::CENTER, None, Some(1.0), Some(padded));
     let semantics = compose::leaf(&mut cx.tree, LeafRule::Smallest);
     let mut stack_children = vec![center, semantics];
-    if selected && t.style == TabBarStyle::Indicator {
+    if selected && t.style == TabBarStyle::Indicator && !material3(cx.project) {
+        // Material 2 (the project's theme without Material 3, as the original's canvas: widgets/flutterflow/12-tabbar/
+        // 01-ajout): the indicator the whole tab wide, `weight` thick, square.
+        let d = Decoration { color: Some(cx.color(&t.indicator_color)), ..Default::default() };
+        let line = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "UnderlineTabIndicator");
+        let pos = Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(0.0), height: Some(weight), ..Default::default() };
+        stack_children.push(compose::positioned(&mut cx.tree, pos, line));
+    } else if selected && t.style == TabBarStyle::Indicator {
         // `UnderlineTabIndicator` of the label's width at the bottom of the bar, its top corners rounded by 3.
         let thickness = weight.max(M3_INDICATOR_THICKNESS);
         let d = Decoration { color: Some(cx.color(&t.indicator_color)), border_radius: Some([3.0, 3.0, 0.0, 0.0]), ..Default::default() };
@@ -822,7 +830,8 @@ fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bo
         stack_children.push(compose::positioned(&mut cx.tree, pos, line));
     }
     let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &stack_children);
-    let b = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, weight), Some(stack));
+    // Material 2's indicator is over the tab's bottom; Material 3's under it.
+    let b = if material3(cx.project) || t.style != TabBarStyle::Indicator { compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, weight), Some(stack)) } else { stack };
     let b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
     // The tab is a node of the project: selectable on the canvas, though the export gives it no key.
     cx.nodes.push(crate::layout::build::NodeBoxes {
@@ -858,8 +867,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     }
     cx.depth -= 1;
     let label_bar = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Horizontal, main_axis_size: if t.scrollable { MainAxisSize::Min } else { MainAxisSize::Max }, ..FlexSpec::default() }, &tab_boxes);
-    // The divider the indicator painter (or `_DividerPainter`) draws along the bottom.
-    let divider = compose::proxy(&mut cx.tree, Paint::Decoration(Decoration { color: Some(M3_OUTLINE_VARIANT), ..Default::default() }, Default::default()), None, "Divider");
+    // The divider the indicator painter (or `_DividerPainter`) draws along the bottom: Material 3's only.
+    let divider_color = if material3(cx.project) { M3_OUTLINE_VARIANT } else { 0 };
+    let divider = compose::proxy(&mut cx.tree, Paint::Decoration(Decoration { color: Some(divider_color), ..Default::default() }, Default::default()), None, "Divider");
     let divider = compose::positioned(&mut cx.tree, Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(0.0), height: Some(1.0), ..Default::default() }, divider);
     let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
     let free = StackSpec { clip: false, ..StackSpec::default() };

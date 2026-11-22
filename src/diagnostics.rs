@@ -694,6 +694,9 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("AdMob Config", Some("AdMob")),
     ("One Signal Config", Some("OneSignal")),
     ("Payments", None),
+    // A widget's own problems (58-tooltip/11, 64-genui-chat/14).
+    ("Widget Configuration", None),
+    ("GenUI Chat Configuration", None),
 ];
 
 /// Messages of a settings check that don't start with their source: (start of the message, source).
@@ -719,6 +722,10 @@ pub fn entry(p: &Project, d: &Diagnostic) -> Entry {
         }
     }
     if let Some((owner, node)) = d.at {
+        // A table's problems are « Data Table Config » (widgets/flutterflow/21-datatable/15-erreurs-ouvertes).
+        if crate::widgets::data_table::ISSUES.contains(&message) {
+            return Entry { title: "Data Table Config".into(), message: message.to_string(), place: Place::Widget(owner, node) };
+        }
         // A widget's problem: its page or component, as the original names it.
         let name = p.page(owner).map(|pg| pg.name.clone()).or_else(|| p.component(owner).map(|c| c.name.clone())).unwrap_or_else(|| "Project".into());
         let message = message.strip_prefix("Layout: ").unwrap_or(message);

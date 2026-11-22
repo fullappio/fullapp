@@ -3,14 +3,12 @@
 //! a new one, extra::default_children). The package (sticky_headers, exported by widgets.dart) is named in
 //! its registry entry (`WidgetSpec::packages`). Its one row is a spec row (`ROWS`); its ⚙ is exported.
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node};
-use crate::right::spec_ui;
 use crate::widget_specs::{r, F, R};
-use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StickyHeader,
@@ -38,11 +36,8 @@ static PROPS: [PropSpec; 1] = [
 ];
 
 /// The Sticky Header Properties section: Allow Header Overlap ⚙.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(|ui, ctx| super::fine::spec(ui, ctx, ROWS)))];
 
-fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
-}
 
 /// `StickyHeader(overlapHeaders: …,` then `header:` the first child (`[child][0]`, or `const SizedBox()`) and `content:
 /// Column(mainAxisSize: MainAxisSize.min, children:` the others, written by the generator, for a call at `ind`.

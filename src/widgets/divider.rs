@@ -1,11 +1,11 @@
 //! Divider in the widget registry (PLAN_MIGRATION.md, phase 4, family 1), and what it shares with VerticalDivider
 //! (crate::widgets::vertical_divider): the props, the panel rows, the "Line Style" editor (right/divider).
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, Project, WidgetProps, VarType};
+use crate::model::{Kind, Node, Project, WidgetProps};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -134,36 +134,9 @@ static PROPS: [PropSpec; 7] = [
     END_INDENT,
 ];
 
-/// "Line Style": Solid, Dashed, Dotted, Dash Dotted (right/divider; FFDividerLineStyle).
-pub(super) const LINE_STYLE: Row = Row::Labeled("Line Style", "", Editor::Custom(line_style));
-/// Color ⚙ | Thickness ⚙.
-pub(super) const COLOR_THICKNESS: Row = Row::Columns([
-    Cell::bound("Color", "color", VarType::Color, Editor::Color("color", "dc", "")),
-    Cell::bound("Thickness", "border_width", VarType::Double, Editor::Number("thickness", "div-thickness")),
-]);
-/// Indent | End-Indent, both optional.
-pub(super) const INDENTS: Row = Row::Columns([Cell::new("Indent", Editor::OptionalBox("indent", "div-indent")), Cell::new("End-Indent", Editor::OptionalBox("endIndent", "div-end"))]);
-
-/// The Divider Properties section (right/divider): Line Style, Color | Thickness, Height | Width (Optional),
-/// Indent | End-Indent.
-static PANEL: [Row; 4] = [
-    LINE_STYLE,
-    COLOR_THICKNESS,
-    Row::Columns([Cell::bound("Height", "height", VarType::Double, Editor::Number("height", "div-height")), Cell::new("Width (Optional)", Editor::OptionalBox("lineWidth", "div-width"))]),
-    INDENTS,
-];
-
-fn line_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let current = ctx.props.spec.get("line_style").filter(|l| LINE_STYLES.iter().any(|(label, _)| label == *l)).cloned().unwrap_or_else(|| "Solid".into());
-    crate::right::dropdown(ui, &current, |ui| {
-        for (label, _) in LINE_STYLES {
-            if ui.selectable_label(current == *label, *label).clicked() {
-                if *label == "Solid" { ctx.props.spec.remove("line_style"); } else { ctx.props.spec.insert("line_style".into(), label.to_string()); }
-                ui.close();
-            }
-        }
-    });
-}
+/// The Divider Properties section (10-divider): Line Style, Color ⚙ | Thickness ⚙, Height ⚙ | Width (Optional) ⚙,
+/// Indent ⚙ | End-Indent ⚙; drawn at the original's pixels by crate::layout_props::divider.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::layout_props::divider))];
 
 /// The Divider itself, in a SizedBox when it has a width.
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5), with Material's `Divider.build`
@@ -194,13 +167,18 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let mut divider = c.one_line()
             .arg_if(p.bindings.contains_key("height") || p.height != p.border_width(), "height", || format!("{:.1}", g.number(p, "height", p.height)))
             .arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width())));
-        if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
-        if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
+        for (arg, key, value) in [("indent", "indent", f.indent), ("endIndent", "end_indent", f.end_indent)] {
+            match crate::bindings::dart_value(g.project, p, key) {
+                Some(v) => divider = divider.arg(arg, format!("({v}).toDouble()")),
+                None => if let Some(v) = value { divider = divider.arg(arg, format!("{v:.1}")); },
+            }
+        }
         divider.arg("color", g.bound_color(p, "color", p.color()))
     });
-    match f.line_width {
-        Some(w) => Call::new("SizedBox").one_line().arg("width", format!("{w:.1}")).child_inline(divider),
-        None => divider,
+    match (crate::bindings::dart_value(g.project, p, "line_width"), f.line_width) {
+        (Some(v), _) => Call::new("SizedBox").one_line().arg("width", format!("({v}).toDouble()")).child_inline(divider),
+        (None, Some(w)) => Call::new("SizedBox").one_line().arg("width", format!("{w:.1}")).child_inline(divider),
+        (None, None) => divider,
     }
 }
 
