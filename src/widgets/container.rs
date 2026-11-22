@@ -16,7 +16,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // The panel's own entries (crate::layout_props): the gradient's colours, stops, type and angle, the shadow, the
+    // background image, the child's alignment and the implicit animation.
+    stored: &["spec.gradient_colors", "spec.gradient_stops", "spec.gradient_type", "spec.gradient_angle", "spec.gradient_radius",
+        "spec.shadow_color", "spec.shadow_blur", "spec.shadow_spread", "spec.shadow_dx", "spec.shadow_dy",
+        "spec.bg_type", "spec.bg_path", "spec.bg_fit", "spec.bg_cached", "spec.bg_align", "spec.child_align", "spec.anim_curve", "spec.anim_duration"],
     description: "A box: its size and limits, a fill colour or a gradient, a border, corners, a shadow and a background image; one child placed by alignment, inside the padding.",
     props: &PROPS,
     rules: super::no_rules,

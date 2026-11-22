@@ -607,7 +607,8 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // ⓘ after the title while the pointer is anywhere in the section (03-column/56…59: « Padding ⓘ »).
     if let Some(info) = section_info(&kind, title) {
         let area = egui::Rect::from_min_max(r.min, egui::pos2(r.right(), ui.cursor().top()));
-        let hovered = ui.rect_contains_pointer(area);
+        // Not while a searchable list covers the panel (widgets/flutterflow/07-listview/11, 08-gridview/07).
+        let hovered = ui.rect_contains_pointer(area) && !crate::column_props::search_dropdown_open(ui.ctx());
         title_info(ui, r, hovered, title_width, info);
     }
     // The last section of a panel without Additional Flutter Properties has no rule either (widgets/flutterflow/

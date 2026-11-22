@@ -320,6 +320,14 @@ pub fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     take(ui, ink + LAST - top);
 }
 
+/// The pass in which a searchable dropdown was last open (`search_dropdown`).
+pub const SEARCH_DROPDOWN_OPEN: &str = "search_dropdown_open";
+
+/// Whether a searchable dropdown is open in this pass: its list covers the panel, no section shows its ⓘ.
+pub fn search_dropdown_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<u64>(Id::new(SEARCH_DROPDOWN_OPEN))) == Some(ctx.cumulative_pass_nr())
+}
+
 /// FlutterFlow's searchable dropdown (Scroll Physics, Role): closed, the choice in a #121315 box with a ⌄; clicked,
 /// the box takes the focus (its text editable, a × to clear it) and the list opens 5 under it, the box's width, 30
 /// per choice, the chosen one ✓; typing filters the list. The newly chosen index.
@@ -342,7 +350,9 @@ pub fn search_dropdown(ui: &mut Ui, id: Id, rect: Rect, options: &[&str], select
         }
         if !open { return None; }
     }
-    // Open: the box edits its text.
+    // Open: the box edits its text. Its list covers the panel: a section's ⓘ goes (07-listview/11-axis-liste).
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx().data_mut(|d| d.insert_temp(Id::new(SEARCH_DROPDOWN_OPEN), pass));
     painter.rect(rect, CornerRadius::same(8), OPEN_FILL, Stroke::new(1.5, FOCUS), StrokeKind::Inside);
     let mut text: String = ui.data(|d| d.get_temp(text_id)).unwrap_or_else(|| current.to_string());
     let edit_rect = Rect::from_min_max(pos2(rect.left() + 10.0, rect.top() + 1.0), pos2(rect.right() - 30.0, rect.bottom() - 1.0));

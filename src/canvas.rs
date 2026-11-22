@@ -894,7 +894,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         // widgets/flutterflow/23-text, 28-button/01-ajout: a square 1 px outline (#3C877E) and the name on a tag 17.5
         // high sitting on the outline's top left corner, above the widget (over the app bar for the body's first
         // widget), its top corners rounded, the name in white semibold 12, 7 in.
-        body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside);
+        // A widget without width or height (a Spacer in a Column): its tag alone (widgets/flutterflow/09-spacer/01-ajout).
+        if sel.rect.width() >= 1.0 && sel.rect.height() >= 1.0 { body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside); }
         let node = app.root().and_then(|r| r.find(app.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
             let label = node.display_name();

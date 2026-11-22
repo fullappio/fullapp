@@ -487,7 +487,7 @@ impl<'a> Renderer<'a> {
                     // A Row takes the width it's given (Main Axis Size max): « Example → Row » at its start
                     // (widgets/flutterflow/03-row/01-ajout).
                     vec2(wf, 33.0 * s)
-                } else { vec2(tw("Example") + tw(label) + (18.0 + 28.0) * s, 33.0 * s) }
+                } else { vec2(tw("Example") + tw(label) + (18.0 + 30.0) * s, 33.0 * s) }
             }
             Hint::Corners => vec2(wf, 17.0 * s),
             Hint::Grid => vec2(wf, (129.0 * 2.0 + 12.0) * s),
@@ -510,7 +510,8 @@ impl<'a> Renderer<'a> {
             Hint::Example(label, down, full) => {
                 let arrow = if down { "arrow_downward" } else { "arrow_forward" };
                 if down {
-                    let icon = if full { 24.0 } else { 16.0 } * s;
+                    // The arrow 20 high in a list, 13 in a Column (07-listview/01-ajout, 04-column/01-ajout).
+                    let icon = if full { 32.0 } else { 20.0 } * s;
                     let cx = r.center().x;
                     p.text(pos2(cx, r.top() + 8.0 * s), Align2::CENTER_TOP, "Example", font.clone(), grey);
                     let iy = r.top() + if full { 42.0 } else { 37.0 } * s;
@@ -520,8 +521,9 @@ impl<'a> Renderer<'a> {
                     let y = r.top() + 8.0 * s;
                     let first = p.text(pos2(r.left() + 9.0 * s, y), Align2::LEFT_TOP, "Example", font.clone(), grey);
                     let ax = first.right() + 6.0 * s;
-                    p.text(pos2(ax + 8.0 * s, first.center().y + 1.0 * s), Align2::CENTER_CENTER, icon_glyph(arrow), crate::nav_icons::font(16.0 * s), grey);
-                    p.text(pos2(ax + 22.0 * s, y), Align2::LEFT_TOP, label, font, grey);
+                    // The arrow 13 wide, 8 after « Example », the label 8 after it (03-row/01-ajout).
+                    p.text(pos2(ax + 10.0 * s, first.center().y + 1.0 * s), Align2::CENTER_CENTER, icon_glyph(arrow), crate::nav_icons::font(20.0 * s), grey);
+                    p.text(pos2(ax + 24.0 * s, y), Align2::LEFT_TOP, label, font, grey);
                 }
             }
             Hint::Corners => {
@@ -538,7 +540,8 @@ impl<'a> Renderer<'a> {
                 for (row, labels) in cells.iter().enumerate() {
                     for (col, t) in labels.iter().enumerate() {
                         let c = pos2(r.left() + cw * (col as f32 + 0.5) - if horizontal { gap / 2.0 } else { 0.0 }, r.top() + ch / 2.0 + row as f32 * (ch + gap));
-                        if *t == "→" { p.text(c, Align2::CENTER_CENTER, icon_glyph("arrow_forward"), crate::nav_icons::font(24.0 * s), grey); }
+                        // 20 wide (08-gridview/01-ajout).
+                        if *t == "→" { p.text(c, Align2::CENTER_CENTER, icon_glyph("arrow_forward"), crate::nav_icons::font(32.0 * s), grey); }
                         else { p.text(c, Align2::CENTER_CENTER, *t, font.clone(), grey); }
                     }
                 }
