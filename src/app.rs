@@ -909,12 +909,17 @@ impl FlowApp {
     pub fn find_widget(&self, id: u64) -> Option<&Node> {
         self.root()?.find(id).or_else(|| self.page().and_then(|p| crate::app_bar_title::find(p, id)))
             .or_else(|| self.page().and_then(|p| crate::app_bar::find_background(p, id)))
+            .or_else(|| self.page().and_then(|p| crate::page_elements::find(p, id)))
     }
 
     pub fn find_widget_mut(&mut self, id: u64) -> Option<&mut Node> {
         if self.root()?.find(id).is_some() { return self.root_mut()?.find_mut(id); }
         if self.page().is_some_and(|p| crate::app_bar::find_background(p, id).is_some()) {
             return crate::app_bar::find_background_mut(self.page_mut()?, id);
+        }
+        // The FAB's Icon (crate::page_elements).
+        if self.page().is_some_and(|p| crate::page_elements::find(p, id).is_some()) {
+            return crate::page_elements::find_mut(self.page_mut()?, id);
         }
         crate::app_bar_title::find_mut(self.page_mut()?, id)
     }
@@ -2731,8 +2736,11 @@ impl FlowApp {
             let explorer = self.left == LeftTab::Pages && !code_open;
             // Separate views: 2 wider (card 52-374, 03-vue-separee).
             let split = explorer && crate::left::explorer_separated(ctx);
-            let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } } else { crate::left::panel_width(ctx.content_rect().width()) };
-            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+            // The palette's card 2 wider than the explorer's (52-373 against 52-371, widgets/01-palette/01-palette-haut).
+            let palette = matches!(self.left, LeftTab::Palette | LeftTab::Components) && !code_open;
+            let width = if code_open { 332.0 } else if explorer { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + if split { 2.0 } else { 0.0 } }
+                else if palette { crate::left::panel_width(ctx.content_rect().width()).min(crate::left::EXPLORER_PANEL_WIDTH) + 2.0 } else { crate::left::panel_width(ctx.content_rect().width()) };
+            egui::SidePanel::left(if code_open { "left_code" } else if split { "left_explorer_split" } else if explorer { "left_explorer" } else if palette { "left_palette" } else { "left" }).default_width(width).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);
@@ -2766,7 +2774,7 @@ impl FlowApp {
         crate::left::explorer_dialogs(self, ctx);
         crate::left::widget_picker_dialog(self, ctx);
         crate::left::request_widget_dialog(ctx);
-        crate::left::floating_palette(self, ctx);
+        crate::palette::floating(self, ctx);
         crate::left::tree_add_popover(self, ctx);
         crate::dialogs::rename_project(self, ctx);
         crate::dialogs::logs(self, ctx);

@@ -1,0 +1,5 @@
+[
+{"capture": "67-drawer/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Drawer"}, "select": "Drawer"},
+{"capture": "67-drawer/02-visibility-repliee", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Drawer"}, "select": "Drawer", "steps": [{"click": "x>1290:Visibility"}, {"hover_at": [1100, 500]}]},
+{"capture": "67-drawer/03-hide-drawer", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "Drawer"}, "select": "Drawer", "steps": [{"click": "x>1290:Hide Drawer"}, {"hover_at": [1100, 500]}]}
+]

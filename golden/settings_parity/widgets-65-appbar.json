@@ -1,0 +1,5 @@
+[
+{"capture": "65-appbar/00-refus-appbar-existe", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}, "steps": [{"click_at": [331, 626]}, {"type": "AppBar"}, {"click_at": [420, 636]}, {"wait": 10}, {"hover_at": [1100, 500]}]},
+{"capture": "65-appbar/01-appbar-existante", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}, "select": "AppBar"},
+{"capture": "65-appbar/02-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "page_title_color": "Primary Text", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage"}, "select": "AppBar", "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]}
+]

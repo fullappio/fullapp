@@ -75,6 +75,8 @@ fn rail_button(app: &mut FlowApp, ui: &mut Ui, tab: LeftTab, font: &str, glyph: 
     // Right of the icon, centred on it (01-pages/02, 03-vue-separee/02-03).
     tip_at(ui, &resp, tip, egui::pos2(r.right() + 8.0, r.center().y), Align2::LEFT_CENTER, 365.0);
     if resp.clicked() {
+        // The palette's icon docks a detached palette (01-palette/104-palette-rattachee).
+        if tab == LeftTab::Palette { crate::palette::dock(ui.ctx()); }
         app.left = tab;
         if tab != LeftTab::Pages { crate::file_editor::close(app); }
         if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), separated && tip.starts_with("Widget Tree"))); }
@@ -241,6 +243,8 @@ mod rail_tests {
 
     #[test]
     fn recovered_grid_and_search_messages_use_the_original_rules() {
+        use crate::palette::palette_columns;
+        use crate::verified::PALETTE_TILE_ASPECT;
         assert_eq!(palette_columns(270.0), 3);
         assert_eq!(palette_columns(359.0), 3);
         assert_eq!(palette_columns(360.0), 4);
@@ -398,6 +402,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
         pages_and_tree(app, ui);
         return;
     }
+    if matches!(app.left, LeftTab::Palette | LeftTab::Components) {
+        palette(app, ui);
+        return;
+    }
     egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.set_min_height(ui.available_height());
@@ -483,265 +491,9 @@ fn header(ui: &mut Ui, title: &str) {
 
 // ---------------------------------------------------------------- palette
 
-// Current 7.2.41 ElementsPanelSection layout closure 0x14b9900; the tile
-// decorations retain the earlier 0x27c60f4 evidence. The docked adapter selects
-// the original 90 px pitch / 6 px gap sizing branch.
-// The original caller's flag mapping remains unresolved.
-const PALETTE_GRID_PITCH: f32 = 90.0;
-const PALETTE_GRID_GAP: f32 = 6.0;
-use crate::verified::PALETTE_TILE_ASPECT;
-const PALETTE_TILE_RADIUS: u8 = 8;
-const PALETTE_TILE_HOVER_BORDER: f32 = 1.5;
-
-fn palette_columns(width: f32) -> usize {
-    (width / PALETTE_GRID_PITCH).floor().max(3.0) as usize
-}
-
+/// The palette in this column (crate::palette).
 fn palette(app: &mut FlowApp, ui: &mut Ui) {
-    let tab_id = egui::Id::new("palette_tab");
-    let mut tab = if app.left == LeftTab::Components { 1 } else {
-        ui.ctx().data_mut(|data| data.get_temp::<usize>(tab_id).unwrap_or(0))
-    };
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        // Tooltips from panels/01-palette/hover.json.
-        for (index, (glyph, label)) in [
-            ('\u{ef37}', "Built-in FullApp widgets"), ('\u{e915}', "Components and custom widgets defined in this project"),
-            ('\u{e207}', "Template widgets"), ('\u{e59f}', "Theme widgets"),
-        ].into_iter().enumerate() {
-            let response = if index == 0 {
-                let (rect, response) = ui.allocate_exact_size(vec2(32.0, 30.0), Sense::click());
-                if tab == index || response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
-                ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph,
-                    FontId::new(18.0, egui::FontFamily::Name("material".into())), MUTED);
-                response.on_hover_text(label)
-            } else { icon_button(ui, glyph, label, tab == index) };
-            if response.clicked() {
-                tab = index;
-                app.left = if index == 1 { LeftTab::Components } else { LeftTab::Palette };
-            }
-            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_tab_control", index)), response.rect));
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let add = icon_button(ui, '\u{e933}', "Add Page, Component, Custom Code, or Flow", false);
-            egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
-            // "Detach palette": the palette floats over the canvas as "Add Elements".
-            let floating = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(FLOATING_PALETTE)).unwrap_or(false));
-            if !floating && icon_button(ui, '\u{e3ae}', "Detach palette", false).clicked() {
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FLOATING_PALETTE), true));
-                app.left = LeftTab::Pages;
-            }
-        });
-    });
-    ui.ctx().data_mut(|data| data.insert_temp(tab_id, tab));
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let search_width = ui.available_width() - if tab == 0 { 76.0 } else { 0.0 };
-        ui.allocate_ui(vec2(search_width, 32.0), |ui| {
-            let hint = match tab {
-                1 => "Search component or custom widget...", 2 => "Search template...",
-                3 => "Search theme widget...", _ => "Search widget...",
-            };
-            search_box(ui, &mut app.palette_query, hint);
-        });
-        if tab == 0 {
-            let grid = icon_button(ui, '\u{e90b}', "Grid view", !app.palette_list);
-            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_view_toggle", false)), grid.rect));
-            if grid.clicked() { app.select_palette_view(false); }
-            let list = icon_button(ui, '\u{e919}', "List view", app.palette_list);
-            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_view_toggle", true)), list.rect));
-            if list.clicked() { app.select_palette_view(true); }
-        }
-    });
-    ui.add_space(7.0);
-    let query = app.palette_query.trim().to_lowercase();
-    if tab == 1 {
-        // FlutterFlow's Components tab contains both reusable components and
-        // custom widget definitions; neither belongs to the standard catalogue.
-        // panels/01-palette/01-tab-components: sections, no filter.
-    }
-    if tab == 2 {
-        // "Use My Theme" with its ⓘ (panels/01-palette/28-hover-usemytheme-info).
-        egui::TopBottomPanel::bottom("palette_use_my_theme").frame(egui::Frame::new()).show_inside(ui, |ui| {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Use My Theme").color(MUTED).size(13.0));
-                ui.label(RichText::new("ⓘ").color(MUTED)).on_hover_text("If switched on, the template will inherit your theme colors when added to the page.\n\nOtherwise, it will use its own theme and appear exactly as in the preview.");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let id = egui::Id::new("palette_use_my_theme");
-                    let mut on = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
-                    if crate::right::toggle(ui, &mut on).changed() { ui.ctx().data_mut(|d| d.insert_temp(id, on)); }
-                });
-            });
-            ui.add_space(4.0);
-        });
-    }
-    egui::ScrollArea::vertical().id_salt("palette_scroll").auto_shrink([false, false]).show(ui, |ui| {
-        if tab == 1 {
-            let named_query = app.palette_query.trim().to_string();
-            palette_components(app, ui, &named_query);
-            return;
-        }
-        if tab == 2 {
-            // The original's widget templates come from FlutterFlow's servers (panels/01-palette/05).
-            ui.vertical_centered(|ui| ui.label(RichText::new("FullApp Templates").color(TEXT).size(13.0)));
-            ui.add_space(6.0);
-            // The local marketplace's widget blocks and components, each inserted with a click
-            // (with the components it uses).
-            let catalog = crate::marketplace::cached();
-            let mut any = false;
-            for kind in [crate::marketplace::ItemKind::Element, crate::marketplace::ItemKind::Component] {
-                let items = crate::marketplace::find(&catalog, kind, "All", &query);
-                if items.is_empty() { continue; }
-                any = true;
-                section_title(ui, kind.label());
-                let width = ((ui.available_width() - 8.0) / 2.0).max(60.0);
-                for pair in items.chunks(2) {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        for item in pair {
-                            let (rect, response) = ui.allocate_exact_size(vec2(width, 96.0), Sense::click());
-                            ui.painter().rect(rect, 6, if response.hovered() { PANEL2 } else { BG }, egui::Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), egui::StrokeKind::Inside);
-                            let preview = egui::Rect::from_min_max(rect.min + vec2(6.0, 6.0), egui::pos2(rect.right() - 6.0, rect.bottom() - 24.0));
-                            crate::marketplace::draw_preview(ui.painter(), preview, item, &app.project.theme, app.time);
-                            ui.painter().text(egui::pos2(rect.left() + 8.0, rect.bottom() - 12.0), Align2::LEFT_CENTER, &item.name, FontId::proportional(12.0), TEXT);
-                            let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
-                            if response.clicked() {
-                                if let Some(node) = item.node() {
-                                    item.bring_components(&mut app.project);
-                                    app.insert_node(node, None);
-                                }
-                            }
-                        }
-                    });
-                    ui.add_space(8.0);
-                }
-            }
-            if !any {
-                ui.add_space(8.0);
-                ui.label(RichText::new("No templates yet. Save a widget with Save as Template, or import a project exported from FlutterFlow on the home screen's Templates page.").color(MUTED).size(12.0));
-            }
-            return;
-        }
-        if tab == 3 {
-            let styles = app.project.theme.widgets.clone();
-            for style in styles.iter().filter(|style| style.name.to_lowercase().contains(&query)) {
-                if ui.selectable_label(false, &style.name).clicked() {
-                    app.add_kind(style.kind, None);
-                    if let Some(node) = app.selected_node_mut() { crate::theme_widgets::apply(style, node); }
-                }
-            }
-            return;
-        }
-        let widgets = palette_widget_count(&query);
-        let pages = PAGE_ELEMENTS.iter().filter(|label| page_element_matches(label, &query)).count();
-        if !query.is_empty() && widgets == 0 && pages == 0 {
-            // panels/01-palette/30-search-nomatch.
-            ui.vertical_centered(|ui| {
-                ui.add_space(200.0);
-                ui.label(RichText::new("No Results").strong().color(TEXT));
-                ui.label(RichText::new("We are always trying to build our\nlibrary, you can request a widget\nbelow.").color(MUTED).size(12.5));
-            });
-            request_widget_footer(ui);
-            return;
-        }
-        // Scores of the original's search (model::palette_score); best first within each section.
-        let ranked = |kinds: &[Kind]| -> Vec<Kind> {
-            let mut scored: Vec<(f64, usize, Kind)> = kinds.iter().copied().enumerate()
-                .filter_map(|(i, k)| crate::model::palette_score(palette_label(k), &query).map(|s| (s, i, k))).collect();
-            scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            scored.into_iter().map(|(_, _, k)| k).collect()
-        };
-        if !query.is_empty() {
-            // TOP RESULTS (panels/01-palette/39-search-fab, queries.json): the three best widgets or page
-            // elements; they stay in their own sections too.
-            let mut scored: Vec<(f64, usize, PaletteHit)> = vec![];
-            let mut seen: Vec<Kind> = vec![];
-            for k in PALETTE.iter().flat_map(|c| c.kinds.iter().copied()) {
-                if seen.contains(&k) { continue; }
-                seen.push(k);
-                if let Some(s) = crate::model::palette_score(palette_label(k), &query) { scored.push((s, scored.len(), PaletteHit::Widget(k))); }
-            }
-            for (key, label) in PAGE_TILES {
-                if let Some(s) = crate::model::palette_score(label, &query) { scored.push((s, scored.len(), PaletteHit::Page(key, label))); }
-            }
-            scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            let top: Vec<PaletteHit> = scored.into_iter().take(3).map(|(_, _, h)| h).collect();
-            palette_hits_section(app, ui, "Top Results", &top);
-        }
-        let mut categories: Vec<(&str, Vec<Kind>)> = vec![];
-        for category in PALETTE {
-            let kinds: Vec<_> = if query.is_empty() { category.kinds.to_vec() } else { ranked(category.kinds) };
-            if kinds.is_empty() { continue; }
-            categories.push((category.name, kinds));
-        }
-        for (name, kinds) in categories {
-            // PAGE ELEMENTS sit between BASE and FORM elements (panels/01-palette/18-list-scroll-*).
-            if name == "Form Elements" && PAGE_ELEMENTS.iter().any(|label| page_element_matches(label, &query)) {
-                page_elements_section(app, ui, &query);
-            }
-            palette_section(app, ui, name, &kinds);
-        }
-        if !PALETTE.iter().any(|c| c.name == "Form Elements" && c.kinds.iter().any(|k| crate::model::palette_score(palette_label(*k), &query).is_some()))
-            && PAGE_ELEMENTS.iter().any(|label| page_element_matches(label, &query)) {
-            page_elements_section(app, ui, &query);
-        }
-        if !query.is_empty() { request_widget_footer(ui); }
-    });
-}
-
-/// A collapsible section of mixed hits (TOP RESULTS).
-fn palette_hits_section(app: &mut FlowApp, ui: &mut Ui, name: &str, hits: &[PaletteHit]) {
-    let id = ui.make_persistent_id(("cat", name));
-    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
-    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
-        name.to_uppercase(), FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
-    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
-    if response.clicked() { state.toggle(ui); }
-    state.show_body_unindented(ui, |ui| palette_hits(app, ui, hits));
-    ui.add_space(6.0);
-}
-
-/// One collapsible palette section (FREQUENTLY USED ELEMENTS, LAYOUT ELEMENTS...).
-fn palette_section(app: &mut FlowApp, ui: &mut Ui, name: &str, kinds: &[Kind]) {
-    let kinds = kinds.to_vec();
-    let id = ui.make_persistent_id(("cat", name));
-    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
-    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
-        name.to_uppercase(), FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
-    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
-    if response.clicked() { state.toggle(ui); }
-    state.show_body_unindented(ui, |ui| {
-        if app.palette_list {
-            for kind in kinds { palette_row(app, ui, kind); }
-        } else {
-            let columns = palette_columns(ui.available_width());
-            let width = (ui.available_width() - PALETTE_GRID_GAP * (columns - 1) as f32) / columns as f32;
-            ui.spacing_mut().item_spacing.y = PALETTE_GRID_GAP;
-            for row in kinds.chunks(columns) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = PALETTE_GRID_GAP;
-                    for kind in row { palette_tile(app, ui, *kind, width); }
-                });
-            }
-        }
-    });
-    ui.add_space(6.0);
-}
-
-/// "Not seeing the widget you want?" and "+ Request Widget" under the search results.
-fn request_widget_footer(ui: &mut Ui) {
-    ui.add_space(40.0);
-    ui.vertical_centered(|ui| {
-        ui.label(RichText::new("Not seeing the widget you want?").color(MUTED).size(12.5));
-        ui.add_space(14.0);
-        if ui.add(egui::Button::new(RichText::new("+  Request Widget").color(Color32::WHITE)).fill(ACCENT).corner_radius(6).min_size(vec2(160.0, 34.0))).clicked() {
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(REQUEST_WIDGET), String::new()));
-        }
-    });
+    crate::palette::panel(app, ui);
 }
 
 /// "Request a Widget" (panels/01-palette/32-request-widget): Describe your Widget, Cancel, Submit.
@@ -766,251 +518,16 @@ pub fn request_widget_dialog(ctx: &egui::Context) {
     if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { ctx.data_mut(|d| d.remove::<String>(id)); } else { ctx.data_mut(|d| d.insert_temp(id, text)); }
 }
 
-/// The floating palette opened by "Detach palette" (panels/01-palette/15-detach-again): a drag
-/// handle, "Add Elements" and ×, then the palette.
-pub fn floating_palette(app: &mut FlowApp, ctx: &egui::Context) {
-    let id = egui::Id::new(FLOATING_PALETTE);
-    if !ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false)) { return; }
-    let screen = ctx.content_rect();
-    let mut open = true;
-    egui::Window::new("Add Elements").id(egui::Id::new("floating_palette_window")).title_bar(false).resizable(false)
-        .default_pos(egui::pos2(screen.right() - 500.0, 218.0)).fixed_size(vec2(278.0, 620.0))
-        .frame(egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)))
-        .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("⠿").color(MUTED));
-                ui.label(RichText::new("Add Elements").font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(RichText::new("✕").color(MUTED)).frame(false)).clicked() { open = false; }
-                });
-            });
-            ui.add_space(6.0);
-            let left = app.left;
-            app.left = LeftTab::Palette;
-            palette(app, ui);
-            if app.left == LeftTab::Palette || app.left == LeftTab::Components { app.left = left; }
-        });
-    if !open { ctx.data_mut(|d| d.insert_temp(id, false)); }
-}
-
-const FLOATING_PALETTE: &str = "palette_detached";
 const REQUEST_WIDGET: &str = "request_widget_text";
 
-/// PAGE ELEMENTS: AppBar, FAB, Drawer and EndDrawer tiles, dragged onto the page like widgets.
-fn page_elements_section(app: &mut FlowApp, ui: &mut Ui, query: &str) {
-    let id = ui.make_persistent_id(("cat", "Page Elements"));
-    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
-    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
-        "PAGE ELEMENTS", FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
-    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
-    if response.clicked() { state.toggle(ui); }
-    state.show_body_unindented(ui, |ui| page_elements(app, ui, query));
-    ui.add_space(6.0);
+/// « + Request Widget »: the « Request a Widget » dialog.
+pub fn open_request_widget(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(REQUEST_WIDGET), String::new()));
 }
 
-fn palette_components(app: &mut FlowApp, ui: &mut Ui, query: &str) {
-    let components: Vec<_> = crate::palette_search::named_items(
-        app.project.components.iter(), |component| &component.name, query)
-        .into_iter().cloned().collect();
-    let widgets: Vec<_> = crate::palette_search::named_items(
-        app.project.custom_code.iter().filter(|file| file.category == "Widgets"),
-        |file| &file.name, query).into_iter().cloned().collect();
-    // While editing a component, its Child Widget parameters are offered as ChildSlot
-    // elements (PaletteElementWidgetFromChildSlot 0x27db888, buildChildSlotNode 0x27dbbc0).
-    let slots = match app.editing {
-        Editing::Component(id) => app.project.component(id).map(crate::extra::child_slot_names).unwrap_or_default(),
-        _ => vec![],
-    };
-    let slots: Vec<String> = slots.into_iter().filter(|name| query.is_empty() || name.to_lowercase().contains(&query.to_lowercase())).collect();
-    if !slots.is_empty() {
-        ui.label(RichText::new("CHILD WIDGETS").size(11.5).color(MUTED));
-        for name in slots {
-            let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
-            ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { PANEL }, Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
-            Kind::ChildSlot.icon().paint(ui.painter(), rect.left_center() + vec2(18.0, 0.0), 20.0, ACCENT);
-            ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, &name, FontId::proportional(13.0), TEXT);
-            if response.on_hover_text("Click to add this child widget slot").clicked() {
-                let mut slot = Node::new(Kind::ChildSlot);
-                *slot.props.label_mut() = name.clone();
-                slot.name = name;
-                app.insert_node(slot, None);
-            }
-        }
-    }
-    let runtime = crate::canvas::editor_runtime(&app.project);
-    let (head, head_response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
-    let open_id = egui::Id::new("palette_project_components_open");
-    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
-    ui.painter().text(head.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, "PROJECT COMPONENTS",
-        FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
-    paint_icon(ui, head.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
-    if head_response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(open_id, open)); }
-    // App Details › Show Component Preview in Palette: off, each component is its name only (the palette loads faster).
-    let previews = crate::settings::get(&app.project, "app.component_preview", "true") == "true";
-    for component in components.iter().filter(|_| open) {
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), if previews { 316.0 } else { 42.0 }), Sense::click_and_drag());
-        ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("component_palette_widget", &component.name)), rect));
-        ui.painter().rect(rect, 8, PANEL2, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-        let name = ui.painter().text(rect.left_top() + vec2(12.0, 14.0), Align2::LEFT_TOP,
-            &component.name, FontId::new(12.0, crate::render::bold_family()), MUTED);
-        // ⓘ beside the name (its description, when there is one).
-        let info = egui::Rect::from_center_size(egui::pos2(name.right() + 11.0, name.center().y), vec2(14.0, 14.0));
-        ui.painter().circle_stroke(info.center(), 5.5, Stroke::new(1.0, MUTED));
-        ui.painter().text(info.center(), Align2::CENTER_CENTER, "i", FontId::proportional(8.5), MUTED);
-        if !component.root.inspector.description.is_empty() {
-            ui.interact(info, egui::Id::new(("component_info", component.id)), Sense::hover()).on_hover_text(&component.root.inspector.description);
-        }
-        let preview = egui::Rect::from_min_max(rect.min + vec2(12.0, 40.0), rect.max - vec2(12.0, 12.0));
-        if !previews { start_drag(app, ui, &response, DragItem::Component(component.id)); ui.add_space(6.0); continue; }
-        let mut renderer = crate::render::Renderer::new(&app.project, &runtime,
-            ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())), app.canvas_dark,
-            preview.width() / 390.0, false, 0.0);
-        renderer.draw(&component.root, preview, 0);
-        // A click adds nothing: components are dragged in (step 45).
-        start_drag(app, ui, &response, DragItem::Component(component.id));
-        ui.add_space(6.0);
-    }
-    if !widgets.is_empty() {
-        ui.add_space(6.0);
-        ui.label(RichText::new("CUSTOM WIDGETS").size(11.5).color(MUTED));
-        for file in widgets {
-            ui.horizontal(|ui| {
-                let (rect, response) = ui.allocate_exact_size(vec2((ui.available_width() - 38.0).max(40.0), 52.0), Sense::click_and_drag());
-                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("custom_palette_widget", &file.name)), rect));
-                ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { PANEL },
-                    Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
-                Kind::CustomWidget.icon().paint(ui.painter(), rect.left_center() + vec2(18.0, 0.0), 20.0, ACCENT);
-                let text = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()).shrink2(vec2(2.0, 0.0)));
-                text.text(rect.left_top() + vec2(38.0, 10.0), Align2::LEFT_TOP, &file.name,
-                    FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), TEXT);
-                text.text(rect.left_top() + vec2(38.0, 29.0), Align2::LEFT_TOP, "Custom Widget",
-                    FontId::new(11.0, egui::FontFamily::Name("storyboard".into())), MUTED);
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &file.name));
-                start_drag(app, ui, &response, DragItem::CustomWidget(file.name.clone()));
-                let edit = icon_button(ui, '\u{e91e}', "Edit Custom Widget", false);
-                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("custom_palette_edit", &file.name)), edit.rect));
-                if edit.clicked() { crate::custom::edit_widget(app, &file.name); }
-            });
-        }
-    }
-}
-
-fn start_drag(app: &mut FlowApp, ui: &Ui, resp: &egui::Response, item: DragItem) {
-    if resp.drag_started() {
-        egui::DragAndDrop::set_payload(ui.ctx(), item);
-    }
-    let _ = app;
-}
-
-fn palette_tile(app: &mut FlowApp, ui: &mut Ui, kind: Kind, width: f32) {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, width / PALETTE_TILE_ASPECT), Sense::click_and_drag());
-    let border_width = if response.hovered() { PALETTE_TILE_HOVER_BORDER } else { 1.0 };
-    ui.painter().rect(rect, PALETTE_TILE_RADIUS, if response.hovered() { PANEL2 } else { PANEL },
-        Stroke::new(border_width, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
-    // The tile named exactly as the search reads bold and white (panels/01-palette/39-search-fab).
-    let exact = !app.palette_query.trim().is_empty() && palette_label(kind).eq_ignore_ascii_case(app.palette_query.trim());
-    let (ink, family) = if exact { (TEXT, "storyboard-bold") } else { (MUTED, "storyboard") };
-    kind.icon().paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 26.0, ink);
-    let mut job = egui::text::LayoutJob::simple_singleline(palette_label(kind).into(),
-        FontId::new(12.0, egui::FontFamily::Name(family.into())), ink);
-    job.wrap.max_width = width - 6.0;
-    job.wrap.max_rows = 1;
-    let label = ui.painter().layout_job(job);
-    ui.painter().galley(egui::pos2(rect.center().x - label.size().x / 2.0, rect.center().y + 10.0), label, ink);
-    // The original's tiles have no tooltip and a click or double click adds nothing (steps 06, 19, 20), except in the
-    // palette « Add a child to this widget » opens, where the click adds it there (02-arbre/33).
-    if response.clicked() { add_to_target(app, ui, kind); }
-    start_drag(app, ui, &response, DragItem::New(kind));
-}
-
-/// A palette click while « Add a child to this widget » is open: the widget becomes the target's last child, selected.
-fn add_to_target(app: &mut FlowApp, ui: &Ui, kind: Kind) {
-    let Some(target) = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("palette_add_target"))) else { return };
-    let index = app.root().and_then(|r| r.find(target)).map(|n| n.children.len()).unwrap_or(0);
-    app.add_kind(kind, Some((target, index)));
-    app.collapsed.remove(&target);
-    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_added"), true));
-}
-
-fn palette_row(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
-    if response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
-    kind.icon().paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 18.0, MUTED);
-    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER,
-        palette_label(kind), FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED);
-    if response.clicked() { add_to_target(app, ui, kind); }
-    start_drag(app, ui, &response, DragItem::New(kind));
-}
-
-/// The page elements as their tiles read (panels/01-palette/12-detach-palette).
-const PAGE_TILES: [(&str, &str); 4] = [("AppBar", "AppBar"), ("FloatingActionButton", "FAB"), ("Drawer", "Drawer"), ("End Drawer", "EndDrawer")];
-
-/// A palette hit: a widget or a page element (TOP RESULTS mixes both: "FAB" first for "FAB").
-#[derive(Clone, Copy, PartialEq)]
-enum PaletteHit { Widget(Kind), Page(&'static str, &'static str) }
-
-fn page_tile(app: &mut FlowApp, ui: &mut Ui, key: &'static str, label: &str, width: f32) {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, width / PALETTE_TILE_ASPECT), Sense::click_and_drag());
-    let border_width = if response.hovered() { PALETTE_TILE_HOVER_BORDER } else { 1.0 };
-    ui.painter().rect(rect, PALETTE_TILE_RADIUS, if response.hovered() { PANEL2 } else { PANEL },
-        Stroke::new(border_width, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
-    let exact = !app.palette_query.trim().is_empty() && label.eq_ignore_ascii_case(app.palette_query.trim());
-    let (ink, family) = if exact { (TEXT, "storyboard-bold") } else { (MUTED, "storyboard") };
-    if let Some(icon) = crate::widget_icons::page_element(key) { icon.paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 26.0, ink); }
-    ui.painter().text(egui::pos2(rect.center().x, rect.center().y + 17.0), Align2::CENTER_CENTER, label,
-        FontId::new(12.0, egui::FontFamily::Name(family.into())), ink);
-    start_drag(app, ui, &response, DragItem::PageElement(key));
-}
-
-fn page_row(app: &mut FlowApp, ui: &mut Ui, key: &'static str, label: &str) {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
-    if response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
-    if let Some(icon) = crate::widget_icons::page_element(key) { icon.paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 18.0, MUTED); }
-    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, label,
-        FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED);
-    start_drag(app, ui, &response, DragItem::PageElement(key));
-}
-
-/// Tiles (or rows) of mixed hits.
-fn palette_hits(app: &mut FlowApp, ui: &mut Ui, hits: &[PaletteHit]) {
-    if app.palette_list {
-        for hit in hits { match *hit { PaletteHit::Widget(k) => palette_row(app, ui, k), PaletteHit::Page(key, label) => page_row(app, ui, key, label) } }
-        return;
-    }
-    let columns = palette_columns(ui.available_width());
-    let width = (ui.available_width() - PALETTE_GRID_GAP * (columns - 1) as f32) / columns as f32;
-    ui.spacing_mut().item_spacing.y = PALETTE_GRID_GAP;
-    for row in hits.chunks(columns) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = PALETTE_GRID_GAP;
-            for hit in row { match *hit { PaletteHit::Widget(k) => palette_tile(app, ui, k, width), PaletteHit::Page(key, label) => page_tile(app, ui, key, label, width) } }
-        });
-    }
-}
-
-/// The page elements that match, best first (the original's scorer on the tile names).
-fn page_hits(query: &str) -> Vec<PaletteHit> {
-    let mut scored: Vec<(f64, usize, PaletteHit)> = PAGE_TILES.iter().enumerate()
-        .filter_map(|(i, (key, label))| crate::model::palette_score(label, query).map(|s| (s, i, PaletteHit::Page(key, label)))).collect();
-    scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    scored.into_iter().map(|(_, _, h)| h).collect()
-}
-
-fn page_elements(app: &mut FlowApp, ui: &mut Ui, query: &str) {
-    let hits = page_hits(query);
-    palette_hits(app, ui, &hits);
-}
-
-/// Dropping a page element turns it on for the page being edited.
+/// Dropping a page element turns it on for the page being edited (crate::page_elements: a 2nd AppBar is refused).
 pub fn add_page_element(app: &mut FlowApp, key: &str) {
-    let Some(page) = app.page_mut() else { return };
-    match key {
-        "AppBar" => if page.app_bar.is_none() { page.app_bar = Some(AppBar { title: page.name.clone(), ..AppBar::default() }); },
-        "FloatingActionButton" => if page.fab.is_none() { page.fab = Some("add".into()); },
-        "Drawer" => page.drawer = true,
-        _ => page.end_drawer = true,
-    }
+    if let Some(refused) = crate::page_elements::add(app, key) { app.toast(refused); }
 }
 
 // ---------------------------------------------------------------- pages and tree
@@ -1117,6 +634,123 @@ fn explorer_command(ui: &mut Ui, label: &str, glyph: char, submenu: bool) -> egu
         "›", FontId::proportional(16.0), MUTED); }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     response
+}
+
+/// The « + » menu as FlutterFlow Studio 7.2.44 draws it (01-palette/97…100-menu-plus): 195 wide, 5 below the button and
+/// aligned on its left, rows of 32 (a glyph 19 in, the name 38 in, › 14 from the edge); a submenu 219 wide right
+/// against it, opened by its row under the pointer. Escape leaves it open; a click elsewhere closes it.
+pub fn add_menu(app: &mut FlowApp, button: &egui::Response, anchor: egui::Rect) {
+    let ctx = button.ctx.clone();
+    let open_id = button.id.with("add_menu_open");
+    let mut open = ctx.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+    if button.clicked() { open = !open; ctx.data_mut(|d| d.insert_temp(open_id, open)); return; }
+    if !open { return; }
+    let menu = egui::Rect::from_min_size(egui::pos2(anchor.left() + 1.0, anchor.bottom() + 4.0), vec2(198.0, 5.0 * 32.0 + 1.0));
+    let sub_id = button.id.with("add_menu_sub");
+    let mut sub: Option<usize> = ctx.data(|d| d.get_temp(sub_id));
+    let mut close = false;
+    let pointer = ctx.pointer_hover_pos();
+    let rows = [("Add Page", '\u{e914}', true), ("Add Component", '\u{e915}', true), ("Add Custom Code", '\u{e92f}', true), ("Add Flow", '\u{e9b7}', false), ("Add Folder", '\u{f091}', false)];
+    let sub_rect = |i: usize| -> egui::Rect {
+        let n = if i == 2 { 4.0 } else { 4.0 };
+        egui::Rect::from_min_size(egui::pos2(menu.right() - 2.0, menu.top() + 32.0 * i as f32), vec2(219.0, n * 32.0 + 1.0))
+    };
+    if let Some(p) = pointer {
+        if let Some(i) = (0..5).find(|i| egui::Rect::from_min_size(egui::pos2(menu.left(), menu.top() + 32.0 * *i as f32), vec2(menu.width(), 32.0)).contains(p)) {
+            sub = rows[i].2.then_some(i);
+        } else if sub.is_some_and(|i| !sub_rect(i).contains(p)) && !menu.contains(p) {
+            // The submenu stays while the pointer goes to it.
+        }
+    }
+    ctx.data_mut(|d| match sub { Some(i) => d.insert_temp(sub_id, i), None => d.remove::<usize>(sub_id) });
+    let edge = Color32::from_rgb(0x23, 0x27, 0x2C);
+    let fill = CARD_FILL;
+    let hover = Color32::from_rgb(0x23, 0x28, 0x2E);
+    let text = Color32::from_rgb(0xE3, 0xE5, 0xE7);
+    let font = FontId::new(13.0, egui::FontFamily::Name("storyboard".into()));
+    egui::Area::new(button.id.with("add_menu_area")).order(egui::Order::Foreground).fixed_pos(menu.min).show(&ctx, |ui| {
+        ui.set_clip_rect(ctx.content_rect());
+        ui.painter().add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(70) }.as_shape(menu, 8));
+        ui.painter().rect(menu, 8, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+        ui.allocate_rect(menu, Sense::hover());
+        for (i, (label, glyph, more)) in rows.iter().enumerate() {
+            let row = egui::Rect::from_min_size(egui::pos2(menu.left() + 1.0, menu.top() + 32.0 * i as f32 + 0.5), vec2(menu.width() - 2.0, 32.0));
+            let response = ui.interact(row, button.id.with(("add_menu_row", i)), Sense::click());
+            if response.hovered() || sub == Some(i) { ui.painter().rect_filled(row.shrink2(vec2(3.0, 1.0)), 6, hover); }
+            // Add Folder: Lucide's folder-plus; the others the original's icon font.
+            if i == 4 { ui.painter().text(egui::pos2(menu.left() + 19.0, row.center().y), Align2::CENTER_CENTER, '\u{e0d9}'.to_string(), lucide(15.0), MUTED); }
+            else { paint_icon(ui, egui::pos2(menu.left() + 19.0, row.center().y), *glyph, 16.0, MUTED); }
+            ui.painter().text(egui::pos2(menu.left() + 38.0, row.center().y), Align2::LEFT_CENTER, *label, font.clone(), text);
+            if *more { ui.painter().text(egui::pos2(menu.right() - 14.0, row.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::CHEVRON_RIGHT.to_string(), lucide(14.0), MUTED); }
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *label));
+            if response.clicked() && !more {
+                if i == 3 {
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::dialogs::GALLERY_TAB), 2usize));
+                    app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+                } else {
+                    app.file_editor.new_folder = Some((String::new(), false));
+                }
+                close = true;
+            }
+        }
+    });
+    if let Some(i) = sub {
+        let rect = sub_rect(i);
+        egui::Area::new(button.id.with("add_menu_sub_area")).order(egui::Order::Foreground).fixed_pos(rect.min).show(&ctx, |ui| {
+            ui.set_clip_rect(ctx.content_rect());
+            ui.painter().add(egui::epaint::Shadow { offset: [0, 4], blur: 12, spread: 0, color: Color32::from_black_alpha(70) }.as_shape(rect, 8));
+            ui.painter().rect(rect, 8, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.allocate_rect(rect, Sense::hover());
+            let items: Vec<(&str, char, bool, bool)> = match i {
+                0 => vec![("Create Blank Page", '\u{e0c9}', true, false), ("Use Template", '\u{e207}', true, false), ("Generate with Designer", '\u{e357}', false, false), ("Import from Figma", '\0', false, true)],
+                1 => vec![("Create Blank Component", '\u{e915}', true, false), ("Use Template", '\u{e207}', true, false), ("Generate with Designer", '\u{e357}', false, false), ("Import from Figma", '\0', false, true)],
+                _ => vec![("Add Function", '\u{e92f}', true, false), ("Add Action", '\u{e425}', true, false), ("Add Widget", '\u{e29c}', true, false), ("Add Code File", '\u{e0cc}', false, false)],
+            };
+            for (j, (label, glyph, enabled, crown)) in items.into_iter().enumerate() {
+                let row = egui::Rect::from_min_size(egui::pos2(rect.left() + 1.0, rect.top() + 32.0 * j as f32 + 0.5), vec2(rect.width() - 2.0, 32.0));
+                let response = ui.interact(row, button.id.with(("add_menu_sub_row", i, j)), if enabled { Sense::click() } else { Sense::hover() });
+                if response.hovered() && enabled { ui.painter().rect_filled(row.shrink2(vec2(3.0, 1.0)), 6, hover); }
+                let family = if i == 1 && j == 0 || (i == 2 && j == 0) { "flutterflow-icons" } else { "lucide-light" };
+                if glyph == '\0' { figma_glyph(ui.painter(), egui::pos2(rect.left() + 18.0, row.center().y), MUTED); }
+                else { ui.painter().text(egui::pos2(rect.left() + 18.0, row.center().y), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(15.0, egui::FontFamily::Name(family.into())), MUTED); }
+                ui.painter().text(egui::pos2(rect.left() + 37.0, row.center().y), Align2::LEFT_CENTER, label, font.clone(), text);
+                if crown { ui.painter().text(egui::pos2(rect.right() - 13.0, row.center().y), Align2::CENTER_CENTER, '\u{e1d6}'.to_string(), lucide(14.0), crate::app::ACCENT_HI); }
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+                if !response.clicked() || !enabled { continue; }
+                match (i, j) {
+                    (0 | 1, 0) => app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: i == 1, description: String::new(), templates: false, item: None }),
+                    (0 | 1, _) => {
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::dialogs::GALLERY_TAB), i));
+                        app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: i == 1, description: String::new(), templates: true, item: None });
+                    }
+                    (_, j) => {
+                        let category = ["Functions", "Actions", "Widgets"][j.min(2)];
+                        let file = crate::custom::new_original(&app.project, category);
+                        let path = crate::sources::source_path(&file);
+                        app.project.custom_code.push(file);
+                        app.tree_query.clear();
+                        crate::file_editor::open(app, &path);
+                    }
+                }
+                close = true;
+            }
+        });
+    }
+    // A click outside the menu, its submenu and its button closes it.
+    let clicked_elsewhere = ctx.input(|i| i.pointer.any_pressed()) && ctx.input(|i| i.pointer.interact_pos())
+        .is_some_and(|p| !menu.contains(p) && !anchor.contains(p) && !sub.is_some_and(|i| sub_rect(i).contains(p)));
+    if close || clicked_elsewhere { ctx.data_mut(|d| { d.insert_temp(open_id, false); d.remove::<usize>(sub_id); }); }
+}
+
+/// Figma's mark in outline, 10 × 15: two rounded squares and a drop on the left, a circle on the right.
+fn figma_glyph(p: &egui::Painter, c: egui::Pos2, color: Color32) {
+    let stroke = Stroke::new(1.2, color);
+    let (w, h) = (5.0, 5.0);
+    for (dx, dy) in [(-w / 2.0, -h), (w / 2.0, -h), (-w / 2.0, 0.0), (-w / 2.0, h)] {
+        let r = egui::Rect::from_center_size(egui::pos2(c.x + dx, c.y + dy), vec2(w, h));
+        p.rect_stroke(r, 2.5, stroke, StrokeKind::Middle);
+    }
+    p.circle_stroke(egui::pos2(c.x + w / 2.0, c.y), w / 2.0, stroke);
 }
 
 /// The "+" menu of the File Explorer and the Widget Palette: Add Page ›, Add Component ›,
@@ -1239,7 +873,7 @@ fn file_explorer(app: &mut FlowApp, ui: &mut Ui, card: egui::Rect) {
     ui.painter().text(plus.center(), Align2::CENTER_CENTER, LUCIDE_PLUS.to_string(), lucide(17.0), if add.hovered() { ROW_SELECTED_TEXT } else { PLUS_GLYPH });
     add.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Add Page, Component, Custom Code, or Flow"));
     tip_at(ui, &add, "Add Page, Component, Custom Code, or Flow", egui::pos2(plus.center().x, plus.bottom() + 13.0), Align2::CENTER_TOP, 365.0);
-    egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
+    add_menu(app, &add, plus);
     // View All Pages (View All Components on the Components scope) outside All (captures 12-14).
     if scope != 0 {
         let grid = egui::Rect::from_min_size(egui::pos2(card.right() - 81.0, card.top() + 14.0), vec2(32.0, 32.0));
@@ -2036,12 +1670,16 @@ fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Optio
         }
     }
     widgets(app, root, 1, query, None, &mut rows);
+    if bar_last { bar(&mut rows); }
+    // After the AppBar (66-fab/01-ajout, 67-drawer/01-ajout): the FAB with its Icon, the Drawer, the EndDrawer.
     if let Some(page) = page {
-        for (on, label) in [(page.drawer, "Drawer"), (page.end_drawer, "End Drawer"), (page.fab.is_some(), "FloatingActionButton")] {
-            if on && element(label) { rows.push((1, TreeRow::Element(label))); }
+        for (on, label) in [(page.fab.is_some(), "FloatingActionButton"), (page.drawer, "Drawer"), (page.end_drawer, "End Drawer")] {
+            let icon = label == "FloatingActionButton" && page.fab_options.child.is_some() && element("Icon");
+            if on && (element(crate::page_elements::label(label)) || icon) { rows.push((1, TreeRow::Element(label))); }
+            let folded = ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_fab_folded", page.id)))).unwrap_or(false);
+            if on && icon && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("FabIcon"))); }
         }
     }
-    if bar_last { bar(&mut rows); }
     rows
 }
 
@@ -2112,6 +1750,7 @@ fn tree_root_row(app: &mut FlowApp, ui: &mut Ui, root: &Node, page: Option<&Page
 /// A Scaffold part's row (AppBar and its title, Drawer, End Drawer, FloatingActionButton): selecting it shows its
 /// properties.
 fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool], query: &str) {
+    if label == "FabIcon" || label == "FloatingActionButton" || label == "Drawer" || label == "End Drawer" { return tree_page_element_row(app, ui, page, label, depth, lines, query); }
     let owner = if label == "Text" { "AppBar" } else { label };
     // The AppBar's title is a Text widget (crate::app_bar_title): its row selects it, its panel is a Text's.
     let selected = if label == "Text" { app.title_selected() }
@@ -2140,6 +1779,47 @@ fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static
             app.selected = None;
             crate::right::select_page_element(ui.ctx(), page.id, Some(owner));
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), false));
+        }
+    }
+}
+
+/// The FAB (its chevron folding its Icon), its Icon, the Drawer and the EndDrawer (66-fab/01-ajout, 67-drawer/01-ajout):
+/// « Add a child to this widget » on the FAB and the drawers; the Icon's row picks the Icon, its panel an Icon's.
+fn tree_page_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool], query: &str) {
+    let icon_node = page.fab_options.child.as_ref();
+    let selected = if label == "FabIcon" { icon_node.is_some_and(|n| app.selected == Some(n.id)) }
+        else { app.selected.is_none() && crate::right::page_element(ui.ctx(), page.id).as_deref() == Some(label) };
+    let shown: String = if label == "FabIcon" { icon_node.map(|n| n.display_name().to_string()).unwrap_or_else(|| "Icon".into()) } else { crate::page_elements::label(label).to_string() };
+    let shown = shown.as_str();
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, shown));
+    let glyph = if label == "FabIcon" { Kind::Icon.icon() } else { crate::widget_icons::page_element(label).unwrap_or(crate::widget_icons::PAGE) };
+    let found = !query.is_empty() && shown.to_lowercase().contains(query);
+    let painter = tree_row_paint(ui, rect, depth, lines, glyph, shown, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
+    let fab = label == "FloatingActionButton";
+    let folded_id = egui::Id::new(("tree_fab_folded", page.id));
+    let folded = ui.ctx().data_mut(|d| d.get_temp::<bool>(folded_id).unwrap_or(false));
+    let chevron = egui::pos2(rect.right() - 2.0, rect.center().y);
+    let has_child = fab && icon_node.is_some();
+    if has_child { paint_chevron(&painter, chevron, !folded); }
+    if label != "FabIcon" {
+        // « Add a child to this widget »: the drawers take one; the FAB holds its Icon already.
+        let mut end = RowEnd::new(rect, true);
+        let add = egui::Rect::from_center_size(egui::pos2(end.next(), rect.center().y), vec2(20.0, 20.0));
+        let hit = ui.interact(add, ui.id().with(("tree_element_add", label)), Sense::click());
+        TREE_ADD_ICON.paint(&painter, add.center(), 16.0, if hit.hovered() { ROW_SELECTED_TEXT } else { ROW_TEXT });
+        let tip = if has_child { "This widget can only have one child" } else { "Add a child to this widget" };
+        tip_at(ui, &hit, tip, egui::pos2(add.center().x, rect.center().y + TREE_ROW / 2.0 + 6.0), Align2::CENTER_TOP, 365.0);
+    }
+    if response.clicked() {
+        if has_child && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0) {
+            ui.ctx().data_mut(|d| d.insert_temp(folded_id, !folded));
+        } else if label == "FabIcon" {
+            app.selected = icon_node.map(|n| n.id);
+            app.right = RightTab::Properties;
+            crate::right::select_page_element(ui.ctx(), page.id, None);
+        } else {
+            crate::page_elements::select(app, ui.ctx(), label);
         }
     }
 }
@@ -2215,8 +1895,9 @@ pub fn tree_add_popover(app: &mut FlowApp, ctx: &egui::Context) {
         let left = app.left;
         app.left = LeftTab::Palette;
         inner.ctx().data_mut(|d| d.insert_temp(egui::Id::new("palette_add_target"), target));
-        palette(app, &mut inner);
-        inner.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("palette_add_target")));
+        let _ = &mut inner;
+        crate::palette::body(app, ui, rect, rect.top(), crate::palette::Place::Popover);
+        ui.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("palette_add_target")));
         app.left = left;
         if ui.input(|i| i.pointer.any_pressed()) && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| !rect.contains(p) && !card.contains(p)) { close = true; }
     });

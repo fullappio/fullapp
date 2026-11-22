@@ -870,6 +870,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
 
+    // The FAB and the drawers (crate::page_elements).
+    crate::page_elements::canvas(app, ui, &painter, screen_rect, out.fab, s);
+
     // Outlines: tree hover, canvas hover, selection
     let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
     let body_clip = painter.with_clip_rect(out.body.expand(2.0));

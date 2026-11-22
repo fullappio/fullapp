@@ -296,13 +296,18 @@ pub fn palette_score(label: &str, query: &str) -> Option<f64> {
 /// CheckboxGroup; "list" CheckboxGroup; "imag" StaticMap; "but" Counter Button). With them the
 /// scorer gives the original's three top results on 14 of the 16 searches; "dr" and "live" differ
 /// only in how ties are ordered. Inferred: the original's own list of these names wasn't found.
+///
+/// FlutterFlow Studio 7.2.44 (widgets/01-palette/89-recherche-button): « Button » finds ToggleIcon after IconButton,
+/// and Checkbox, Switch, CheckboxListTile, SwitchListTile after RadioButton and Counter Button (which no longer ranks
+/// with Button itself): button names that only contain the word, longer than the widgets' own.
 pub const PALETTE_ALIASES: &[(&str, &[&str])] = &[
-    ("Checkbox", &["switch", "toggle"]),
-    ("Switch", &["toggle", "checkbox"]),
-    ("ToggleIcon", &["toggle", "switch"]),
+    ("Checkbox", &["switch", "toggle", "check box button"]),
+    ("Switch", &["toggle", "checkbox", "switch toggle button"]),
+    ("CheckboxListTile", &["checkbox list tile button"]),
+    ("SwitchListTile", &["switch list tile toggle button"]),
+    ("ToggleIcon", &["toggle", "switch", "toggle icon button"]),
     ("Signature", &["draw"]),
     ("MuxBroadcast", &["mux"]),
-    ("Counter Button", &["button"]),
     ("StaticMap", &["image"]),
     ("CheckboxGroup", &["list", "multi select"]),
     ("ChoiceChips", &["multi select"]),
@@ -317,7 +322,8 @@ pub fn palette_widget_count(query: &str) -> usize {
 pub fn page_element_matches(label: &str, query: &str) -> bool {
     // The tiles read FAB and EndDrawer (panels/01-palette/39-search-fab); they are what's scored.
     let tile = match label { "FloatingActionButton" => "FAB", "End Drawer" => "EndDrawer", other => other };
-    palette_score(tile, query).is_some()
+    // The FAB is found by its whole name too (01-palette/89-recherche-button: « Button » lists FAB under PAGE ELEMENTS).
+    palette_score(tile, query).is_some() || (label == "FloatingActionButton" && palette_score(label, query).is_some())
 }
 
 pub fn palette_summary(query: &str) -> String {
@@ -2549,6 +2555,13 @@ pub struct Page {
     pub drawer: bool,
     #[serde(default)]
     pub end_drawer: bool,
+    /// The FloatingActionButton's, the Drawer's and the EndDrawer's settings (crate::page_elements).
+    #[serde(default, skip_serializing_if = "crate::page_elements::FabOptions::is_default")]
+    pub fab_options: crate::page_elements::FabOptions,
+    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
+    pub drawer_options: crate::page_elements::DrawerOptions,
+    #[serde(default, skip_serializing_if = "crate::page_elements::DrawerOptions::is_default")]
+    pub end_drawer_options: crate::page_elements::DrawerOptions,
     /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bindings: crate::bindings::Bindings,
@@ -2601,6 +2614,9 @@ impl Page {
             state: vec![],
             drawer: false,
             end_drawer: false,
+            fab_options: Default::default(),
+            drawer_options: Default::default(),
+            end_drawer_options: Default::default(),
             bindings: Default::default(),
             imports: vec![],
             extra_properties: String::new(),

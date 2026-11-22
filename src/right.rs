@@ -19,29 +19,17 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     // original (right/live/*: the head is the same on every scrolled capture).
     // The page's AppBar has the panel of a widget (crate::app_bar).
     let app_bar = crate::app_bar::selected(app, ui.ctx());
-    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, app_bar);
+    // The FAB, the Drawer and the EndDrawer have a widget's panel too (crate::page_elements).
+    let element_panel = crate::page_elements::selected(app, ui.ctx());
+    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, (app_bar, element_panel));
     {
         let page_id = match app.editing { Editing::Page(id) => Some(id), _ => None };
         if let Some(id) = page_id.filter(|_| app.selected.is_some()) { select_page_element(ui.ctx(), id, None); }
         let element = page_id.and_then(|id| page_element(ui.ctx(), id)).filter(|e| app.page().is_some_and(|pg| match e.as_str() {
             "AppBar" => pg.app_bar.is_some(), "Drawer" => pg.drawer, "End Drawer" => pg.end_drawer,
             "FloatingActionButton" => pg.fab.is_some(), _ => false }));
-        if let Some(element) = element.filter(|e| e != "AppBar") {
-            egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                if let Some(icon) = crate::widget_icons::page_element(&element) {
-                    let mut title = icon.text(&element, 14.0, TEXT);
-                    if let Some(label) = title.sections.last_mut() { label.format.font_id.family = egui::FontFamily::Name("bold".into()); }
-                    ui.label(title);
-                } else {
-                    ui.label(RichText::new(&element).strong().size(14.0).color(TEXT));
-                }
-                ui.add_space(8.0);
-                egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]).show(ui, |ui| page_element_props(app, ui, &element));
-            });
-            return;
-        }
-        if page_id.is_some() && app.selected.is_none() && !app_bar {
+        let _ = element;
+        if page_id.is_some() && app.selected.is_none() && !app_bar && element_panel.is_none() {
             crate::page_panel::header_cards(app, ui);
         }
         egui::Frame::new().fill(crate::left::CARD_FILL).stroke(Stroke::new(1.0, crate::left::CARD_EDGE)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
@@ -58,7 +46,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             }
             title_block(app, ui);
             // A widget's head (03-column/01-panneau-haut): name field 82–114, tabs 125–157, search 165–197.
-            let widget_head = app_bar || app.selected.is_some();
+            let widget_head = app_bar || element_panel.is_some() || app.selected.is_some();
             let gap = |ui: &mut Ui, g: f32| ui.add_space(g - ui.spacing().item_spacing.y);
             if widget_head { gap(ui, 11.0); } else { ui.add_space(5.0); }
             tabs(app, ui);
@@ -80,6 +68,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 RightTab::Properties => {
                     if app_bar {
                         crate::app_bar::properties(app, ui);
+                    } else if let Some(element) = element_panel {
+                        crate::page_elements::properties(app, ui, element);
                     } else if app.selected.is_some() {
                         widget_props(app, ui);
                     } else if matches!(app.editing, Editing::Page(_)) {
@@ -88,6 +78,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                         component_props(app, ui);
                     }
                 }
+                tab if element_panel.is_some() => crate::page_elements::other_tab(app, ui, tab),
                 RightTab::Actions if app_bar => crate::app_bar::actions(app, ui),
                 RightTab::Animations if app_bar => crate::app_bar::animations(ui),
                 RightTab::Actions => actions(app, ui),
@@ -258,6 +249,7 @@ fn default_name(project: &Project, n: &Node) -> String {
 
 fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     let app_bar = crate::app_bar::selected(app, ui.ctx());
+    if let Some(element) = crate::page_elements::selected(app, ui.ctx()) { element_head(app, ui, element); return; }
     // The page's head (its Scaffold): crate::page_panel.
     if !app_bar && app.selected.is_none() && matches!(app.editing, Editing::Page(_)) { crate::page_panel::head(app, ui); return; }
     let (glyph, kind) = match app.selected_node() {
@@ -374,11 +366,29 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
+/// The head of the FAB's or a drawer's panel (66-fab/01-ajout): its glyph and name, its name field across the card (no
+/// ◇ nor layout button).
+fn element_head(app: &mut FlowApp, ui: &mut Ui, element: &str) {
+    let glyph = crate::widget_icons::page_element(element).unwrap_or(crate::widget_icons::PAGE);
+    let id_text = app.page().map(|p| format!("{}_{}", crate::page_elements::label(element), crate::project_yaml::key(p.id)));
+    head_title(ui, glyph, crate::page_elements::label(element), id_text.as_deref());
+    ui.add_space(7.0 - ui.spacing().item_spacing.y);
+    crate::settings_ui::row(ui, 32.0, |ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let mut name = app.page().map(|p| crate::page_elements::name(p, element)).unwrap_or_default();
+        let w = ui.available_width();
+        let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
+        if r.changed() { crate::page_elements::rename(app, element, &name); }
+    });
+    ui.add_space(2.0);
+}
+
 const TAB_BAR_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
 const TAB_BAR_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
 
 fn tabs(app: &mut FlowApp, ui: &mut Ui) {
-    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() } else { crate::inspector::tabs(app) };
+    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() }
+        else if crate::page_elements::selected(app, ui.ctx()).is_some() { crate::page_elements::tabs() } else { crate::inspector::tabs(app) };
     if app.right != RightTab::Code && !items.iter().any(|(tab, _, _)| *tab == app.right) {
         app.right = RightTab::Properties;
     }
