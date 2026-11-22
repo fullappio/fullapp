@@ -80,27 +80,36 @@ impl Visibility {
     }
 }
 
+/// A device button's tooltip, as the original words it (03-column/52…55-hover-responsive-*).
+pub fn tip(i: usize, b: Breakpoints) -> String {
+    match i {
+        0 => format!("Visibility on phone [screen width smaller than {:.1}px]", b.small),
+        1 => format!("Visibility on tablet [screen width between {:.1} and {:.1}px]", b.small, b.medium),
+        2 => format!("Visible on tablet (landscape) [screen width between {:.1} and {:.1}px]", b.medium, b.large),
+        _ => format!("Visible on large screens (desktop/laptop) [screen width greater than {:.1}px]", b.large),
+    }
+}
+
 pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Breakpoints, width: f32) -> Vec<egui::Rect> {
     let active = breakpoints.category(width);
     let mut rects = vec![];
-    // "Responsive" on the left, four 32×32 outlined device buttons on the right (live capture).
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Responsive").size(12.5).color(crate::app::MUTED)).on_hover_text("Responsive Visibility");
-        ui.add_space((ui.available_width() - 4.0 * 32.0 - 3.0 * 8.0).max(0.0));
-        ui.spacing_mut().item_spacing.x = 8.0;
-        for (i, value) in [&mut visibility.mobile, &mut visibility.tablet, &mut visibility.tablet_landscape, &mut visibility.desktop].into_iter().enumerate() {
-            let (rect, response) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::click());
-            rects.push(response.rect);
-            if response.clicked() { *value = !*value; }
-            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *value, LABELS[i]));
-            let color = if *value { crate::app::TEXT } else { crate::app::MUTED };
-            let (fill, edge) = if *value { (egui::Color32::from_rgb(0x26, 0x2E, 0x35), egui::Color32::from_rgb(0x31, 0x38, 0x40)) } else { (egui::Color32::TRANSPARENT, crate::settings_ui::FIELD_BORDER) };
-            ui.painter().rect(rect, 8, fill, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-            let glyph = ['\u{e163}', '\u{e17e}', '\u{e50a}', '\u{e11d}'][i];
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), color);
-            response.on_hover_text(format!("{} · {}\n{}{}", LABELS[i], breakpoints.range(i), if *value { "Visible" } else { "Hidden" }, if i == active { " · current canvas size" } else { "" }));
-        }
-    });
+    // "Responsive" on the left, four 32×32 device buttons 8 apart ending 5 before the content's edge; on: #23282E edged
+    // #2A2E35, off: the bare grey glyph (03-column/01-panneau-haut, 70-responsive-1-off).
+    let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
+    ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::right::ROW_LABEL), crate::app::MUTED);
+    for (i, value) in [&mut visibility.mobile, &mut visibility.tablet, &mut visibility.tablet_landscape, &mut visibility.desktop].into_iter().enumerate() {
+        let rect = egui::Rect::from_min_size(egui::pos2(row.right() - 5.0 - 32.0 * (4 - i) as f32 - 8.0 * (3 - i) as f32, row.top()), egui::vec2(32.0, 32.0));
+        let response = ui.interact(rect, ui.id().with(("responsive", i)), egui::Sense::click());
+        rects.push(response.rect);
+        if response.clicked() { *value = !*value; }
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *value, LABELS[i]));
+        let color = if *value { crate::app::TEXT } else { crate::app::MUTED };
+        if *value { ui.painter().rect(rect, 6, egui::Color32::from_rgb(0x23, 0x28, 0x2E), egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2A, 0x2E, 0x35)), egui::StrokeKind::Inside); }
+        let glyph = ['\u{e163}', '\u{e17e}', '\u{e50a}', '\u{e11d}'][i];
+        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), color);
+        crate::right::panel_tip(ui, &response, &tip(i, breakpoints));
+    }
+    let _ = active;
     if !visibility.values().into_iter().any(|v| v) {
         ui.label(RichText::new("Hidden at every screen size. Select it in the Widget Tree to edit.").color(crate::app::MUTED).size(11.0));
     }

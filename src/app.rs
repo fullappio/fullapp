@@ -15,9 +15,9 @@ pub use fullapp_kit::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL
 pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
 pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
 pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
-/// The properties panel on the right: its cards 300 wide from 1290 to 1590 in a 1600 window (FlutterFlow 7.2.44,
+/// The properties panel on the right: its cards 302 wide from 1288 to 1590 in a 1600 window (FlutterFlow 7.2.44,
 /// evidence/parite/proprietes/flutterflow/*/01-panneau-haut), inside the panel's margins (6 left, 10 right).
-pub const RIGHT_PANEL_WIDTH: f32 = 316.0;
+pub const RIGHT_PANEL_WIDTH: f32 = 318.0;
 
 // The original toolbar uses line icons (reference 001). Resolve their names
 // through the map for the exact bundled font instead of platform emoji.
@@ -897,12 +897,31 @@ impl FlowApp {
 
     pub fn selected_node(&self) -> Option<&Node> {
         let id = self.selected?;
-        self.root()?.find(id)
+        self.find_widget(id)
     }
 
     pub fn selected_node_mut(&mut self) -> Option<&mut Node> {
         let id = self.selected?;
-        self.root_mut()?.find_mut(id)
+        self.find_widget_mut(id)
+    }
+
+    /// A widget of what is being edited: under its root, or the page's app bar title (crate::app_bar_title).
+    pub fn find_widget(&self, id: u64) -> Option<&Node> {
+        self.root()?.find(id).or_else(|| self.page().and_then(|p| crate::app_bar_title::find(p, id)))
+            .or_else(|| self.page().and_then(|p| crate::app_bar::find_background(p, id)))
+    }
+
+    pub fn find_widget_mut(&mut self, id: u64) -> Option<&mut Node> {
+        if self.root()?.find(id).is_some() { return self.root_mut()?.find_mut(id); }
+        if self.page().is_some_and(|p| crate::app_bar::find_background(p, id).is_some()) {
+            return crate::app_bar::find_background_mut(self.page_mut()?, id);
+        }
+        crate::app_bar_title::find_mut(self.page_mut()?, id)
+    }
+
+    /// Whether the widget selected is the page's app bar title (crate::app_bar_title).
+    pub fn title_selected(&self) -> bool {
+        self.selected.is_some_and(|id| self.page().is_some_and(|p| crate::app_bar_title::find(p, id).is_some()))
     }
 
     /// Reveal a canvas selection in the same tree used for editing its hierarchy.

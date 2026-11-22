@@ -495,7 +495,12 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
 /// of that kind on every page).
 pub fn prepare_pages(project: &mut crate::model::Project, spec: &serde_json::Map<String, Value>) -> Result<(), String> {
     if let Some(title) = spec.get("page_title").and_then(Value::as_str) {
-        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.title = title.to_string(); } }
+        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { crate::app_bar_title::set_text(bar, title); } }
+    }
+    // `"page_title_color": "Primary Text"`: the titles' colour, a theme colour by name (mytesta's App Bar › Text Color
+    // after the Settings exploration, which every page made since has: 05-text).
+    if let Some(color) = spec.get("page_title_color").and_then(Value::as_str) {
+        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.text_color = crate::model::ColorRef::theme(color); } }
     }
     if let Some(folders) = spec.get("folders").and_then(Value::as_array) {
         let mut config = crate::file_editor::configuration(project);
@@ -869,5 +874,137 @@ mod explorer_tests {
         assert!(!player.app.page_overview.open);
         let (player, shown) = play(r#"[{"click_at": [165, 75]}, {"click_at": [307, 75]}]"#);
         assert!(player.app.page_overview.components && shown.contains(":No components yet\n"));
+    }
+}
+
+#[cfg(test)]
+mod glyph_sheet {
+    /// `GLYPHS=family:e900:ea00 OUT=sheet.png cargo test glyph_sheet -- --ignored`: a sheet of a font's glyphs with their
+    /// code points, to find the original's icon among them.
+    #[test]
+    #[ignore]
+    fn glyph_sheet() {
+        let spec = std::env::var("GLYPHS").unwrap_or_else(|_| "flutterflow-icons:e900:ea00".into());
+        let out = std::env::var("OUT").unwrap_or_else(|_| "/tmp/glyphs.png".into());
+        let parts: Vec<&str> = spec.split(':').collect();
+        let (family, from, to) = (parts[0].to_string(), u32::from_str_radix(parts[1], 16).unwrap(), u32::from_str_radix(parts[2], 16).unwrap());
+        let ctx = egui::Context::default();
+        let _app = crate::app::FlowApp::new_with_context(&ctx, None, false);
+        let cols = 16u32;
+        let rows = (to - from).div_ceil(cols);
+        let size = [cols as f32 * 70.0, rows as f32 * 56.0];
+        let mut textures = std::collections::HashMap::new();
+        let mut last = None;
+        for _ in 0..3 {
+            let out = ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0], size[1]))), ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(egui::Color32::from_rgb(0x16, 0x18, 0x1B))).show(ctx, |ui| {
+                    for (i, c) in (from..to).enumerate() {
+                        let (x, y) = ((i as u32 % cols) as f32 * 70.0, (i as u32 / cols) as f32 * 56.0);
+                        let Some(ch) = char::from_u32(c) else { continue };
+                        ui.painter().text(egui::pos2(x + 35.0, y + 20.0), egui::Align2::CENTER_CENTER, ch, egui::FontId::new(24.0, egui::FontFamily::Name(family.clone().into())), egui::Color32::WHITE);
+                        ui.painter().text(egui::pos2(x + 35.0, y + 46.0), egui::Align2::CENTER_CENTER, format!("{c:x}"), egui::FontId::proportional(11.0), egui::Color32::GRAY);
+                    }
+                });
+            });
+            for (id, delta) in &out.textures_delta.set {
+                let egui::ImageData::Color(src) = &delta.image;
+                if let Some([x, y]) = delta.pos {
+                    let dst: &mut egui::ColorImage = textures.get_mut(id).unwrap();
+                    for row in 0..src.size[1] { let start = (y + row) * dst.size[0] + x; dst.pixels[start..start + src.size[0]].copy_from_slice(&src.pixels[row * src.size[0]..(row + 1) * src.size[0]]); }
+                } else { textures.insert(*id, (**src).clone()); }
+            }
+            last = Some(out);
+        }
+        let out_frame = last.unwrap();
+        let jobs = ctx.tessellate(out_frame.shapes, out_frame.pixels_per_point);
+        crate::audit::rasterize(&jobs, &textures, size[0] as u32, size[1] as u32).unwrap().save(&out).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod app_bar_panel_tests {
+    //! The AppBar's panel (section « Propriétés des widgets », 04-appbar), driven as its parity states drive it.
+    use super::*;
+
+    const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage"}"#;
+
+    fn play(tab: &str, steps: &str) -> (Player<'static>, Vec<String>) {
+        let json = format!(r#"{{"capture": "x/app-bar-test", "panel": "explorer", "select": "AppBar", "tab": "{tab}", "project": {PROJECT}, "steps": {steps}}}"#);
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(&json).unwrap()).unwrap()));
+        let dir = std::env::temp_dir().join("fullapp-app-bar-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        let shown = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x > 1280.0).map(|(_, t)| t).collect();
+        (player, shown)
+    }
+
+    fn bar(player: &Player) -> crate::model::AppBar { player.app.project.pages[1].app_bar.clone().unwrap() }
+
+    #[test]
+    fn the_app_bar_has_the_panel_of_a_widget_with_its_sections() {
+        let (player, shown) = play("Properties", "[]");
+        for text in ["AppBar", "Search properties...", "Visibility", "Conditional", "Background Color", "Primary", "Elevation", "2.0",
+            "Show Default Button", "AppBar Behavior", "Collapsible (SliverAppBar)", "Layout Properties", "AppBar Height", "Toolbar Height",
+            "Add Bottom Section", "Title Properties", "Center Title", "Use Flexible Space"] {
+            assert!(shown.iter().any(|t| t == text), "missing {text:?} in {shown:?}");
+        }
+        // Title and Text Color are the title Text's (its own panel), not the bar's; Visibility has no Opacity.
+        for text in ["Title", "Text Color", "Opacity", "Responsive", "Default Button Color", "Pinned", "Bottom Height"] {
+            assert!(!shown.iter().any(|t| t == text), "{text:?} shown: {shown:?}");
+        }
+        assert!(crate::app_bar::selected(&player.app, &player.ctx));
+        assert_eq!(crate::app_bar::tabs().iter().map(|t| t.2).collect::<Vec<_>>(), ["Properties", "Actions", "Animations"]);
+    }
+
+    #[test]
+    fn switches_reveal_their_fields_and_are_saved() {
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Show Default Button", "dx": 197}]"#);
+        assert!(bar(&player).back_button);
+        assert!(shown.iter().any(|t| t == "Default Button Color") && shown.iter().any(|t| t == "Unset"), "{shown:?}");
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Collapsible (SliverAppBar)", "dx": 181}]"#);
+        assert!(bar(&player).options.collapsible);
+        for text in ["Pinned", "Floating", "Expanded Height", "Collapsed Height", "Toolbar Height"] { assert!(shown.iter().any(|t| t == text), "{text}: {shown:?}"); }
+        assert!(!shown.iter().any(|t| t == "AppBar Height"));
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Add Bottom Section", "dx": 199}]"#);
+        assert_eq!(bar(&player).options.bottom_height, Some(crate::app_bar::BOTTOM_HEIGHT));
+        assert!(shown.iter().any(|t| t == "Bottom Height") && shown.iter().any(|t| t == "70.0"), "{shown:?}");
+        let (player, _) = play("Properties", r#"[{"click": "x>1280:Center Title", "dx": 224}]"#);
+        assert!(bar(&player).center_title);
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Use Flexible Space", "dx": 202}]"#);
+        assert!(bar(&player).options.flexible_space);
+        assert!(shown.iter().any(|t| t == "Title\nPadding" || t == "Title Padding" || t == "Title"), "{shown:?}");
+        let (player, _) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:AppBar Height", "dx": 219}]"#);
+        assert!(crate::app_bar::in_percent(&bar(&player), "appbar"));
+    }
+
+    #[test]
+    fn add_background_widget_adds_the_background_and_its_image_and_stays_on() {
+        let (player, shown) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:Add Background Widget", "dx": 186}]"#);
+        let background = bar(&player).options.background.expect("added");
+        assert_eq!(background.name, "AppBar Background");
+        assert_eq!(background.children[0].kind, crate::model::Kind::Image);
+        assert!(shown.iter().any(|t| t == "Edit in UI Builder"), "{shown:?}");
+        let tree: Vec<String> = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x < 380.0 && r.center().y > 600.0).map(|(_, t)| t).collect();
+        assert!(tree.iter().any(|t| t == "AppBar Background") && tree.iter().any(|t| t == "Image"), "{tree:?}");
+        // The switch stays on: a second click leaves the background.
+        let (player, _) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:Add Background Widget", "dx": 186}, {"click": "x>1280:Add Background Widget", "dx": 186}]"#);
+        assert!(bar(&player).options.background.is_some());
+    }
+
+    #[test]
+    fn the_tabs_show_action_blocks_and_no_animations() {
+        let (_, shown) = play("Actions", "[]");
+        assert!(shown.iter().any(|t| t == "Action Blocks") && shown.iter().any(|t| t == "No Action Blocks"), "{shown:?}");
+        assert!(!shown.iter().any(|t| t == "On Tap" || t == "On Page Load"), "{shown:?}");
+        let (_, shown) = play("Animations", "[]");
+        assert!(shown.iter().any(|t| t == "Animations not allowed for AppBar"), "{shown:?}");
+    }
+
+    #[test]
+    fn the_name_field_renames_the_bar_in_the_tree() {
+        let (player, _) = play("Properties", r#"[{"click": "x>1280,y>80,y<120:AppBar", "dx": 60}, {"key": "Cmd+A"}, {"type": "TopBar"}, {"key": "Enter"}]"#);
+        assert_eq!(crate::app_bar::name(&bar(&player)), "TopBar");
+        assert!(texts(player.shapes()).iter().any(|(r, t)| r.center().x < 380.0 && t == "TopBar"));
     }
 }

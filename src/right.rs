@@ -15,14 +15,16 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let target_id = app.selected.or_else(|| app.root().map(|node| node.id));
     // The head (name, tabs, search) stays put and only the properties scroll under it, as the
     // original (right/live/*: the head is the same on every scrolled capture).
-    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8);
+    // The page's AppBar has the panel of a widget (crate::app_bar).
+    let app_bar = crate::app_bar::selected(app, ui.ctx());
+    let scroll_id = ("object_inspector_scroll", target_id, app.right as u8, app_bar);
     {
         let page_id = match app.editing { Editing::Page(id) => Some(id), _ => None };
         if let Some(id) = page_id.filter(|_| app.selected.is_some()) { select_page_element(ui.ctx(), id, None); }
         let element = page_id.and_then(|id| page_element(ui.ctx(), id)).filter(|e| app.page().is_some_and(|pg| match e.as_str() {
             "AppBar" => pg.app_bar.is_some(), "Drawer" => pg.drawer, "End Drawer" => pg.end_drawer,
             "FloatingActionButton" => pg.fab.is_some(), _ => false }));
-        if let Some(element) = element {
+        if let Some(element) = element.filter(|e| e != "AppBar") {
             egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if let Some(icon) = crate::widget_icons::page_element(&element) {
@@ -37,10 +39,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             });
             return;
         }
-        if page_id.is_some() && app.selected.is_none() {
-            page_header(app, ui);
+        if page_id.is_some() && app.selected.is_none() && !app_bar {
+            crate::page_panel::header_cards(app, ui);
         }
-        egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+        egui::Frame::new().fill(crate::left::CARD_FILL).stroke(Stroke::new(1.0, crate::left::CARD_EDGE)).corner_radius(12).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Fields in this panel: its own colour with a thin edge (i-0.png).
             let v = ui.visuals_mut();
@@ -49,31 +51,40 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             v.widgets.inactive.corner_radius = CornerRadius::same(8);
             v.widgets.hovered.corner_radius = CornerRadius::same(8);
             v.widgets.active.corner_radius = CornerRadius::same(8);
-            if app.selected.and_then(|id| app.root().and_then(|r| r.find(id))).is_none() {
+            if app.selected_node().is_none() {
                 app.selected = None;
             }
             title_block(app, ui);
-            ui.add_space(5.0);
+            // A widget's head (03-column/01-panneau-haut): name field 82–114, tabs 125–157, search 165–197.
+            let widget_head = app_bar || app.selected.is_some();
+            let gap = |ui: &mut Ui, g: f32| ui.add_space(g - ui.spacing().item_spacing.y);
+            if widget_head { gap(ui, 11.0); } else { ui.add_space(5.0); }
             tabs(app, ui);
             if app.right == RightTab::Properties {
-                ui.add_space(2.0);
-                crate::left::search_box(ui, &mut app.prop_query, "Search properties...");
+                if widget_head { gap(ui, 8.0); } else { ui.add_space(2.0); }
+                prop_search(ui, &mut app.prop_query);
             }
-            ui.add_space(6.0);
+            ui.add_space(if widget_head { 3.0 } else { 6.0 });
             let mut scroll = egui::ScrollArea::vertical().id_salt(scroll_id).auto_shrink([false, false]);
             // Audit states scrolled like the original's captures (orig/07-properties).
             if let Some(offset) = ui.data(|d| d.get_temp::<f32>(egui::Id::new("audit_right_scroll"))) { scroll = scroll.vertical_scroll_offset(offset); }
             scroll.show(ui, |ui| {
+            // The first section's head 15 under the search (its 14 above the head are the section's).
+            if widget_head { ui.add_space(-8.0); }
             match app.right {
                 RightTab::Properties => {
-                    if app.selected.is_some() {
+                    if app_bar {
+                        crate::app_bar::properties(app, ui);
+                    } else if app.selected.is_some() {
                         widget_props(app, ui);
                     } else if matches!(app.editing, Editing::Page(_)) {
-                        page_props(app, ui);
+                        crate::page_panel::props(app, ui);
                     } else {
                         component_props(app, ui);
                     }
                 }
+                RightTab::Actions if app_bar => crate::app_bar::actions(app, ui),
+                RightTab::Animations if app_bar => crate::app_bar::animations(ui),
                 RightTab::Actions => actions(app, ui),
                 RightTab::BackendQuery => crate::inspector::backend_panel(app, ui),
                 RightTab::DynamicChildren => crate::inspector::dynamic_panel(app, ui),
@@ -82,7 +93,12 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                 RightTab::Documentation => crate::inspector::documentation_panel(app, ui),
                 RightTab::Code => code_snippet(app, ui),
             }
+            // A widget's properties scroll on until 269 lie empty under the last section (03-column/04-panneau-bas:
+            // Additional Flutter Properties' line at 674, the list's foot at 953).
+            if widget_head && app.right == RightTab::Properties { ui.add_space(269.0); }
             });
+            // The app bar's title Text edited: the bar's older title fields follow it (crate::app_bar_title).
+            if app.title_selected() { if let Some(bar) = app.page_mut().and_then(|p| p.app_bar.as_mut()) { crate::app_bar_title::sync(bar); } }
         });
     }
 }
@@ -179,25 +195,107 @@ fn document_draft(ui: &mut Ui, id: egui::Id, current: &str, width: f32, framed: 
     (draft, response.lost_focus() || enter)
 }
 
-/// The bordered 32-high name field of the panel's head (fill #111215, edge #262C32).
-fn name_field<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui, f32) -> R) -> R {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
-    ui.painter().rect(rect, 8, Color32::from_rgb(0x11, 0x12, 0x15), Stroke::new(1.0, Color32::from_rgb(0x26, 0x2C, 0x32)), StrokeKind::Inside);
-    let inner = rect.shrink2(vec2(10.0, 0.0));
+/// The head's fields: #121415 edged #2E333A, 8 round (03-column/01-panneau-haut).
+pub(crate) const HEAD_FIELD_FILL: Color32 = Color32::from_rgb(0x12, 0x14, 0x15);
+pub(crate) const HEAD_FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
+/// A head button's hover, a tooltip's edge (03-column/42-hover-style-theme, 40-hover-titre-type).
+const HEAD_HOVER: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+const TIP_EDGE: Color32 = Color32::from_rgb(0x28, 0x2C, 0x32);
+
+/// The panel's title: the kind's icon and its name in SemiBold 13 on a 17-high row, the name 21 in; hovered, the
+/// widget's ID under it with a copy button (03-column/40-hover-titre-type: « ID: Column_s09a3sa0 », centred under the
+/// title 7 below it).
+pub(crate) fn head_title(ui: &mut Ui, glyph: crate::widget_icons::WidgetIcon, kind: &str, id: Option<&str>) {
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 17.0), Sense::hover());
+    let painter = ui.painter();
+    glyph.paint(painter, egui::pos2(row.left() + 7.0, row.center().y), 14.0, TEXT);
+    let text = painter.text(egui::pos2(row.left() + 21.0, row.center().y), Align2::LEFT_CENTER, kind, crate::setup_kit::semibold(13.0), TEXT);
+    let title = egui::Rect::from_min_max(row.min, egui::pos2(text.right(), row.bottom()));
+    let Some(id) = id else { return };
+    let tip_id = egui::Id::new("panel_head_id_tip");
+    let label = format!("ID: {id}");
+    let galley = ui.painter().layout_no_wrap(label.clone(), FontId::proportional(13.0), TEXT);
+    let size = vec2(galley.size().x + 8.0 + 30.0, 26.0);
+    let tip = egui::Rect::from_min_size(egui::pos2((title.center().x - size.x / 2.0).round(), title.bottom() + 7.0), size);
+    let pointer = ui.ctx().pointer_hover_pos();
+    let over = pointer.is_some_and(|p| title.contains(p) || (tip.expand(2.0).contains(p) || egui::Rect::from_min_max(title.left_bottom(), tip.right_top()).contains(p)));
+    let shown = ui.ctx().data(|d| d.get_temp::<bool>(tip_id)).unwrap_or(false);
+    let now = ui.input(|i| i.time);
+    let since = ui.ctx().data_mut(|d| *d.get_temp_mut_or_insert_with(tip_id.with("since"), || now));
+    if !over { ui.ctx().data_mut(|d| { d.remove::<bool>(tip_id); d.remove::<f64>(tip_id.with("since")); }); return; }
+    if !shown && pointer.is_some_and(|p| title.contains(p)) && now - since >= 0.5 { ui.ctx().data_mut(|d| d.insert_temp(tip_id, true)); }
+    if !(shown || ui.ctx().data(|d| d.get_temp::<bool>(tip_id)).unwrap_or(false)) { ui.ctx().request_repaint(); return; }
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, tip_id));
+    painter.rect(tip, 6, crate::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 7.0, tip.center().y - galley.size().y / 2.0), galley, TEXT);
+    let copy = egui::Rect::from_center_size(egui::pos2(tip.right() - 15.0, tip.center().y), vec2(22.0, 22.0));
+    let response = ui.interact(copy, tip_id.with("copy"), Sense::click());
+    painter.text(copy.center(), Align2::CENTER_CENTER, LUCIDE_COPY.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), TEXT);
+    if response.clicked() { ui.ctx().copy_text(id.to_string()); }
+}
+
+/// « Search properties... »: 32 high, #121415 edged #2E333A, Lucide's magnifier 21 in, the text 35 in, 14
+/// (03-column/01-panneau-haut). Its filtering is the panel's (`prop_query`).
+pub(crate) fn prop_search(ui: &mut Ui, query: &mut String) -> egui::Response {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    ui.painter().rect(rect, 8, HEAD_FIELD_FILL, Stroke::new(1.0, HEAD_FIELD_EDGE), StrokeKind::Inside);
+    ui.painter().text(egui::pos2(rect.left() + 21.0, rect.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::SEARCH.to_string(),
+        FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    let inner = egui::Rect::from_min_max(egui::pos2(rect.left() + 35.0, rect.top()), egui::pos2(rect.right() - 10.0, rect.bottom()));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.visuals_mut().override_text_color = Some(TEXT);
+    child.style_mut().override_font_id = Some(FontId::proportional(14.0));
+    let response = child.add(egui::TextEdit::singleline(query).id(egui::Id::new("prop_search")).frame(false).margin(egui::Margin::ZERO).desired_width(inner.width())
+        .hint_text(RichText::new("Search properties...").color(MUTED)));
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("search_box_rect", "Search properties...")), rect));
+    // Escape keeps the search and its focus (01-page/97-recherche-echap).
+    if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) { response.request_focus(); }
+    // Focused, the accent edge (93-recherche-focus).
+    if response.has_focus() { ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, crate::page_panel::FOCUS_EDGE), StrokeKind::Inside); }
+    response
+}
+
+/// The bordered 32-high name field of the panel's head, its text 10 in (03-column/01-panneau-haut: « Column » at 1311).
+pub(crate) fn name_field<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui, f32) -> R) -> R {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
+    ui.painter().rect(rect, 8, HEAD_FIELD_FILL, Stroke::new(1.0, HEAD_FIELD_EDGE), StrokeKind::Inside);
+    // The text edit's own 4-point margin makes the 10.
+    let inner = rect.shrink2(vec2(6.0, 0.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.visuals_mut().override_text_color = Some(TEXT);
+    child.style_mut().override_font_id = Some(FontId::proportional(13.0));
     add(&mut child, inner.width())
 }
 
-/// A 38-wide head button with a Lucide glyph and its tooltip (title, then the longer hint).
-fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(if hint.is_empty() { 34.0 } else { 38.0 }, 32.0), Sense::click());
+/// A head button, 38 wide, its glyph 4 right of its centre (◇ at 1523 after a field ending at 1500), a 30 × 31 hover
+/// behind it, and its tooltip under it: the hint, else the title; none when both are empty (the layout button).
+pub(crate) fn head_button(ui: &mut Ui, glyph: char, title: &str, hint: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(if hint.is_empty() && !title.is_empty() { 34.0 } else { 38.0 }, 32.0), Sense::click());
     let on = response.hovered() && ui.is_enabled();
-    ui.painter().text(rect.center() + vec2(if hint.is_empty() { 4.0 } else { 6.0 }, 0.0), Align2::CENTER_CENTER, glyph.to_string(),
-        FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), if !ui.is_enabled() { MUTED.gamma_multiply(0.5) } else if on { TEXT } else { MUTED });
-    response.on_hover_ui(|ui| {
-        ui.label(RichText::new(title).strong());
-        if !hint.is_empty() { ui.label(RichText::new(hint).size(12.0).color(MUTED)); }
-    })
+    let center = rect.center() + vec2(if hint.is_empty() && !title.is_empty() { 4.0 } else { 4.0 }, 0.0);
+    if on { ui.painter().rect_filled(egui::Rect::from_center_size(center, vec2(30.0, 31.0)), 6, HEAD_HOVER); }
+    // The original's ◇ is its own gem (FlutterFlow icons e915).
+    let (glyph, family, size) = if glyph == '\u{e242}' { ('\u{e915}', "flutterflow-icons", 17.0) } else { (glyph, "lucide-light", 16.0) };
+    ui.painter().text(center, Align2::CENTER_CENTER, glyph.to_string(),
+        FontId::new(size, egui::FontFamily::Name(family.into())), if !ui.is_enabled() { MUTED.gamma_multiply(0.5) } else if on { TEXT } else { MUTED });
+    let tip = if hint.is_empty() { title } else { hint };
+    panel_tip(ui, &response, tip);
+    response
+}
+
+/// A tooltip of the panel: under its target 6 below, centred, kept 11 inside the window's right edge, 13 white text
+/// (03-column/42-hover-style-theme, 44…49-hover-onglet-*).
+pub(crate) fn panel_tip(ui: &Ui, response: &egui::Response, text: &str) {
+    if text.is_empty() || !response.hovered() { return; }
+    if ui.input(|i| i.pointer.time_since_last_movement()) < 0.5 { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); return; }
+    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(13.0), TEXT);
+    let size = vec2(galley.size().x + 16.0, 24.0);
+    let screen = ui.ctx().content_rect();
+    let x = (response.rect.center().x - size.x / 2.0).clamp(screen.left() + 4.0, screen.right() - 11.0 - size.x);
+    let tip = egui::Rect::from_min_size(egui::pos2(x.round(), (response.rect.bottom() + 6.0).round()), size);
+    let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, response.id.with("panel_tip")));
+    painter.rect(tip, 6, crate::left::CARD_FILL, Stroke::new(1.0, TIP_EDGE), StrokeKind::Inside);
+    painter.galley(egui::pos2(tip.left() + 8.0, tip.center().y - galley.size().y / 2.0), galley, TEXT);
 }
 
 /// The name an instance goes by while it has none of its own: its component's (CardMediaList), its custom widget's
@@ -211,7 +309,11 @@ fn default_name(project: &Project, n: &Node) -> String {
 }
 
 fn title_block(app: &mut FlowApp, ui: &mut Ui) {
+    let app_bar = crate::app_bar::selected(app, ui.ctx());
+    // The page's head (its Scaffold): crate::page_panel.
+    if !app_bar && app.selected.is_none() && matches!(app.editing, Editing::Page(_)) { crate::page_panel::head(app, ui); return; }
     let (glyph, kind) = match app.selected_node() {
+        _ if app_bar => (crate::widget_icons::page_element("AppBar").unwrap_or(crate::widget_icons::PAGE), "AppBar".to_string()),
         Some(n) if matches!(n.kind, Kind::ComponentRef | Kind::CustomWidget) => (n.kind.icon(), default_name(&app.project, n)),
         Some(n) => (n.kind.icon(), n.kind.label().to_string()),
         None => match app.editing {
@@ -219,16 +321,33 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
             Editing::Component(_) => (crate::widget_icons::COMPONENT, "Component".to_string()),
         },
     };
-    let mut title = glyph.text(&kind, 14.0, TEXT);
-    if let Some(label) = title.sections.last_mut() {
-        label.format.font_id.family = egui::FontFamily::Name("bold".into());
-    }
-    ui.label(title);
-    ui.add_space(1.0);
+    // The original's ID tooltip on the title (03-column/40-hover-titre-type: « ID: Column_s09a3sa0 »).
+    let id_text = match app.selected_node() {
+        _ if app_bar => app.page().map(crate::app_bar::id_text),
+        Some(n) => Some(format!("{}_{}", crate::project_yaml::type_name(n), crate::project_yaml::key(n.id))),
+        None => match app.editing { Editing::Page(id) => Some(format!("Scaffold_{}", crate::project_yaml::key(id))), Editing::Component(_) => None },
+    };
+    head_title(ui, glyph, &kind, id_text.as_deref());
+    // The name field 24 under the title's top on a widget (field 82–114 under a title row from 58).
+    let widget_head = app_bar || app.selected.is_some();
+    if widget_head { ui.add_space(7.0 - ui.spacing().item_spacing.y); } else { ui.add_space(1.0); }
     let mut name_error = None;
     crate::settings_ui::row(ui, 32.0, |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        if app.selected.is_some() {
+        if app_bar {
+            // The AppBar's head as a widget's: its name, ◇ and the layout button (04…06-hover-*).
+            let w = (ui.available_width() - 2.0 * 38.0).max(80.0);
+            let mut name = crate::app_bar::current_name(app);
+            let r = name_field(ui, w, |ui, w| ui.add(egui::TextEdit::singleline(&mut name).frame(false).desired_width(w)));
+            if r.changed() { crate::app_bar::rename(app, &name); }
+            if head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
+                crate::app_bar::convert_to_component(app);
+            }
+            // The AppBar's layout button has its tooltip (06-hover-icone-mise-en-page), the Column's none.
+            if head_button(ui, '\u{e207}', "", "Save this widget block as a template that you can reuse across projects.").clicked() {
+                crate::app_bar::save_as_template(app);
+            }
+        } else if app.selected.is_some() {
             // [name] gem · layout-template · swatch-book, 38 apart (i-0.png); two buttons on widgets
             // without theme widgets, none on Divider, Spacer, VerticalDivider (head_buttons.json).
             let kind = app.selected_node().map(|n| n.kind);
@@ -245,10 +364,10 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
                     n.name = if name == n.kind.label() || name == default { String::new() } else { name };
                 }
             }
-            if !bare && head_button(ui, '\u{e242}', "Convert to Component", "Convert to reusable custom component.").clicked() {
+            if !bare && head_button(ui, '\u{e242}', "", "Convert to reusable custom component.").clicked() {
                 app.convert_to_component();
             }
-            if !bare && head_button(ui, '\u{e207}', "Save as Template", "Save this widget block as a template that you can reuse across projects.").clicked() {
+            if !bare && head_button(ui, '\u{e207}', "", "").clicked() {
                 if let Some(node) = app.selected_node().cloned() {
                     match crate::marketplace::save(&app.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
                         Ok(name) => app.toast(format!("Saved template {name}")),
@@ -257,7 +376,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             if themed && !bare
-                && head_button(ui, '\u{e59f}', "Save As Theme Widget", "Save this widget as a theme widget that you can reuse across projects.").clicked() {
+                && head_button(ui, '\u{e59f}', "", "").clicked() {
                 app.save_selected_as_theme_widget();
             }
         } else {
@@ -293,7 +412,7 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
         }
     });
     if let Some(error) = name_error { ui.colored_label(RED, error); }
-    if app.selected.is_none() {
+    if app.selected.is_none() && !app_bar {
         if let Some(pg) = app.page_mut() {
             ui.add_space(4.0);
             ui.add(egui::TextEdit::singleline(&mut pg.description).hint_text("Describe your page here...").desired_width(f32::INFINITY).min_size(vec2(0.0, 32.0)).vertical_align(egui::Align::Center));
@@ -307,24 +426,28 @@ fn title_block(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
+const TAB_BAR_FILL: Color32 = Color32::from_rgb(0x1B, 0x1E, 0x22);
+const TAB_BAR_EDGE: Color32 = Color32::from_rgb(0x23, 0x27, 0x2D);
+
 fn tabs(app: &mut FlowApp, ui: &mut Ui) {
-    let items = crate::inspector::tabs(app);
+    let items = if crate::app_bar::selected(app, ui.ctx()) { crate::app_bar::tabs() } else { crate::inspector::tabs(app) };
     if app.right != RightTab::Code && !items.iter().any(|(tab, _, _)| *tab == app.right) {
         app.right = RightTab::Properties;
     }
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 32.0), Sense::hover());
-    ui.painter().rect(r, CornerRadius::same(8), Color32::from_rgb(0x1C, 0x20, 0x26), Stroke::new(1.0, Color32::from_rgb(0x26, 0x2C, 0x32)), StrokeKind::Inside);
+    // The bar: #1B1E22 edged #23272D; the open tab in the card's colour, without an edge (03-column/01-panneau-haut).
+    ui.painter().rect(r, CornerRadius::same(8), TAB_BAR_FILL, Stroke::new(1.0, TAB_BAR_EDGE), StrokeKind::Inside);
     let tw = w / items.len() as f32;
     for (i, (tab, g, tip)) in items.iter().enumerate() {
         let tr = egui::Rect::from_min_size(r.min + vec2(tw * i as f32, 0.0), vec2(tw, r.height())).shrink(3.0);
         let resp = ui.interact(tr, ui.id().with(("rtab", i)), Sense::click());
         let on = app.right == *tab;
         if on {
-            ui.painter().rect(tr, CornerRadius::same(6), Color32::from_rgb(0x11, 0x12, 0x15), Stroke::new(1.0, Color32::from_rgb(0x22, 0x27, 0x2D)), StrokeKind::Inside);
+            ui.painter().rect_filled(tr, CornerRadius::same(6), crate::left::CARD_FILL);
         }
-        let family = match tab { RightTab::Animations => "lucide-light", RightTab::DynamicChildren => "material", _ => "flutterflow-icons" };
-        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { Color32::WHITE } else { MUTED });
+        let family = match tab { RightTab::Animations => "lucide-light", _ => "flutterflow-icons" };
+        ui.painter().text(tr.center(), Align2::CENTER_CENTER, *g, FontId::new(if *tab == RightTab::Animations { 16.0 } else { 18.0 }, egui::FontFamily::Name(family.into())), if on { TEXT } else { MUTED });
         resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, *tip));
         if resp.on_hover_text(*tip).clicked() {
             app.right = *tab;
@@ -340,6 +463,7 @@ pub(crate) fn matches_query(q: &str, title: &str) -> bool {
 
 /// The description a section title shows in its ⓘ (App strings; right/hover/i-*). Kind-specific first.
 pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
+    if kind == "AppBar" { return crate::app_bar::section_info(title); }
     Some(match (kind, title) {
         (_, "Padding") => "Sets the padding of this Widget.\nYou can set the (Left, Top, Right, Bottom) values\nindependently, or at the same time.",
         (_, "Alignment") => "Where to position this widget within its parent.",
@@ -402,7 +526,7 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
     // The chart's axis sections start folded (right/strips/chart).
     // ... and so do the chips' label styles (right/strips/choicechips).
     let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(!matches!(title, "X Axis Properties" | "Y Axis Properties" | "Child When Dragging" | "Feedback" | "Selected Text Style" | "Unselected Text Style"));
-    let (resp, r, title_width) = fullapp_kit::ui::section_head(ui, title, open);
+    let (resp, r, title_width) = section_head(ui, title, open);
     // Where the title ends, for a ⚙ beside it (spec_ui's head_var rows).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("sub_section_head"), (r, title_width)));
     let kind: String = ui.data(|d| d.get_temp(egui::Id::new("right_panel_kind"))).unwrap_or_default();
@@ -410,6 +534,32 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
     if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     open || !q.is_empty()
 }
+
+/// A section's head: its title in Inter Bold 13 and the chevron (down open, right folded) at the content's right, on
+/// a 24-high row (03-column/01-panneau-haut: « Visibility », « Padding »…).
+pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Response, egui::Rect, f32) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+    let galley = ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+    let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
+    ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, open, title));
+    (response, rect, galley.width())
+}
+/// « Unset » in red (03-column/67-conditional-on).
+pub(crate) const UNSET_RED: Color32 = Color32::from_rgb(0xCB, 0x4D, 0x3B);
+
+/// A label on the left and the switch at the content's right, on a 24-high row (Visibility › Conditional).
+pub(crate) fn toggle_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
+    let (row, label_response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+    ui.painter().text(row.left_center(), Align2::LEFT_CENTER, label, FontId::proportional(ROW_LABEL), MUTED);
+    let mut response = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::right_to_left(egui::Align::Center))).scope(|ui| toggle(ui, on)).inner;
+    if label_response.clicked() { *on = !*on; response.mark_changed(); }
+    response
+}
+
+/// A section title's size; a row label's (« Conditional », « Opacity »).
+pub(crate) const SECTION_TITLE: f32 = 13.0;
+pub(crate) const ROW_LABEL: f32 = 13.0;
 
 pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl FnOnce(&mut Ui)) {
     if let Some(name) = title.strip_prefix('\0') {
@@ -428,9 +578,14 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     if !matches_query(q, title) && !matches_query(q, labels) {
         return;
     }
-    // Bold title with the chevron on the right; the body is not indented
-    // (builder tour videos, evidence/original-capture20261112).
-    ui.add_space(6.0);
+    // The section's frame (03-column/01-panneau-haut): its head 14 under the previous rule (24 high, the title's
+    // cap 21 under the rule), the body, then a rule across the card; folded, the rule 15 under the head. Nothing after
+    // the last section, Additional Flutter Properties (05-text/05-panneau-bas). A body that sets the item spacing to
+    // 0 places its rows itself, its own margin under it included (crate::common_props); another gets 6 between its
+    // rows, 6 above them and 11 under them. The item spacing is the caller's again after the section.
+    let saved = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(14.0);
     let id = ui.make_persistent_id(("sec", title));
     // Canvas Settings › Keep Common Properties Collapsed (0x1e70fac): Visibility, Padding and
     // Alignment start folded.
@@ -440,7 +595,7 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     // "Platform" too (right/live/switchlisttile-0: folded under Opacity).
     let folded = (matches!(title, "Additional Flutter Properties" | "Value Key" | "Empty List Widget" | "Platform") || labels == "prefix icon") && q.is_empty();
     let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(!folded && !(keep_collapsed && matches!(title, "Visibility" | "Padding" | "Alignment"))));
-    let (resp, r, title_width) = fullapp_kit::ui::section_head(ui, title, open);
+    let (resp, r, title_width) = section_head(ui, title, open);
     // The body puts the options' ⚙ beside this title (options_from_variable), or another ⚙
     // (title_variable_button).
     if title == "Define Options" { ui.data_mut(|d| d.insert_temp(egui::Id::new("define_options_head"), (r, title_width))); }
@@ -452,12 +607,30 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     }
     if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(id, open)); }
     if open || !q.is_empty() {
+        let top = ui.cursor().top();
+        ui.add_space(6.0);
         ui.spacing_mut().item_spacing.y = 6.0;
         add(ui);
+        if ui.spacing().item_spacing.y == 0.0 {
+            // A body placing its rows itself: no 6 above it (it was only added for the others).
+            let _ = top;
+        } else {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add_space(5.0);
+        }
+    } else {
+        ui.add_space(15.0);
     }
-    ui.add_space(2.0);
-    ui.separator();
+    if title != "Additional Flutter Properties" { section_rule(ui); }
+    ui.spacing_mut().item_spacing.y = saved;
 }
+
+/// The rule between two sections: 1 high, #21252A, across the whole card (12 beyond the content on each side).
+pub(crate) fn section_rule(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().hline((rect.left() - 12.0)..=(rect.right() + 12.0), rect.center().y, Stroke::new(1.0, SECTION_RULE));
+}
+pub(crate) const SECTION_RULE: Color32 = Color32::from_rgb(0x21, 0x25, 0x2A);
 
 pub(crate) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.vertical(|ui| {
@@ -1738,14 +1911,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
 
     // The Text's priority field, above Visibility (right/text/t-top.png).
     if k == Kind::Text && matches_query(&q, "Text Properties text") {
-        property_row!(ui, "Text", |ui| {
-            if crate::custom::decode(p.text()).is_none() {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).vertical_align(egui::Align::Center));
-            }
-        });
-        let var_names: Vec<_> = vars.iter().map(|(n, _)| n.clone()).collect();
-        if let Some(idx) = crate::custom::function_value_ui(ui, p.text_mut(), &sources, &var_names) { open_custom = Some(idx); }
-        ui.separator();
+        // « Text ⚙ » and its field, as FlutterFlow (crate::text_panel).
+        crate::text_panel::text_row(ui, id, p, &mut bindings, &binding_choices);
+        if crate::custom::decode(p.text()).is_some() {
+            let var_names: Vec<_> = vars.iter().map(|(n, _)| n.clone()).collect();
+            if let Some(idx) = crate::custom::function_value_ui(ui, p.text_mut(), &sources, &var_names) { open_custom = Some(idx); }
+        }
     }
 
     // "Active Page [Page 1]" above Visibility (crate::widgets::page_view, shared with SwipeableStack).
@@ -1754,47 +1925,40 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     let p = &mut n.props;
     section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
-        // Conditional ⟶ Responsive ⟶ Opacity, as the live capture.
+        // Conditional ⟶ Responsive ⟶ Opacity (03-column/01-panneau-haut): rows 8 under the head, 8 apart.
+        ui.spacing_mut().item_spacing.y = 0.0;
         let cond_id = ui.make_persistent_id(("conditional-visibility", id));
         let mut conditional = ui.data(|d| d.get_temp::<bool>(cond_id)).unwrap_or(!p.visible_if.is_empty() || bindings.contains_key("visible"));
-        ui.horizontal(|ui| {
-            let label = ui.add(egui::Label::new(RichText::new("Conditional").color(MUTED).size(12.5)).sense(Sense::click()));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let changed = toggle(ui, &mut conditional).changed();
-                if label.clicked() { conditional = !conditional; }
-                if (changed || label.clicked()) && !conditional { p.visible_if.clear(); bindings.remove("visible"); }
-            });
-        });
+        if toggle_row(ui, "Conditional", &mut conditional).changed() && !conditional { p.visible_if.clear(); bindings.remove("visible"); }
         ui.data_mut(|d| d.insert_temp(cond_id, conditional));
-        // Measured on right/live/*-0: "Conditional" to "Responsive" 37 px, "Responsive" to
-        // "Opacity" 32 px.
-        ui.add_space(7.0);
-        if let Some(condition) = bindings.get("visible").cloned().filter(|_| conditional) {
-            // The condition as FlutterFlow's chip (07-…-switch: « type == 'home' »), then Show in UI Builder.
-            let chip = crate::bindings::chip(ui, ("visible", id), crate::bindings::type_glyph(VarType::Boolean, false), &crate::bindings::describe(&condition), false);
-            if chip.removed { bindings.remove("visible"); }
-            ui.add_space(2.0);
-            square_check(ui, &mut p.show_in_builder, "Show in UI Builder", TEXT);
-            ui.add_space(4.0);
-        } else if conditional {
-            property_row!(ui, "Show only if", |ui| {
-                let shown = if p.visible_if.is_empty() { "Always".to_string() } else { p.visible_if.clone() };
-                egui::ComboBox::from_id_salt(("vis", id)).selected_text(shown).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut p.visible_if, String::new(), "Always");
-                    for (v, t) in &vars {
-                        if *t == VarType::Boolean {
-                            ui.selectable_value(&mut p.visible_if, v.clone(), v);
-                        }
-                    }
-                });
+        if conditional {
+            // On: the condition's box (« Unset » in red; a click opens Set from Variable, Type: Boolean) and « Show in
+            // UI Builder », checked (03-column/67-conditional-on).
+            ui.add_space(8.0);
+            if let Some(condition) = bindings.get("visible").cloned() {
+                let chip = crate::bindings::chip(ui, ("visible", id), crate::bindings::type_glyph(VarType::Boolean, false), &crate::bindings::describe(&condition), false);
+                if chip.removed { bindings.remove("visible"); }
+            } else {
+                let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+                ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, Color32::from_rgb(0x22, 0x26, 0x2B)), StrokeKind::Inside);
+                ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "Unset", FontId::proportional(13.0), UNSET_RED);
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Set from Variable: Conditional"));
+                crate::page_panel::variable_popup(ui, &response, rect.left_center(), ui.make_persistent_id(("visible_variable", id)), VarType::Boolean, "visible", &mut bindings, &binding_choices);
+            }
+            ui.add_space(7.0);
+            let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+            ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
+                square_check(ui, &mut p.show_in_builder, "Show in UI Builder", MUTED);
             });
-            if !p.visible_if.is_empty() { ui.checkbox(&mut p.show_in_builder, "Show in UI Builder"); }
+            ui.add_space(1.0);
         }
         // Projects saved with a hidden widget keep a way back.
         if !p.visible { property_row!(ui, "Visible", |ui| { ui.checkbox(&mut p.visible, "Visible"); }); }
+        ui.add_space(9.0);
         crate::responsive::visibility_ui(ui, &mut p.responsive_visibility, breakpoints, viewport_width);
         // Spacer has no Opacity (right/strips/spacer).
-        if k != Kind::Spacer { crate::opacity::ui(ui, &mut p.opacity, &binding_choices); }
+        if k != Kind::Spacer { ui.add_space(10.0); crate::opacity::ui(ui, &mut p.opacity, &binding_choices); }
+        ui.add_space(9.0);
     });
     // round13/platform: "Platform › Platform Type" (Adaptive or Android) of the adaptive widgets.
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
@@ -1848,26 +2012,28 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     if !bare_layout {
     section(ui, &q, "Padding", "padding spacing", |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
         // A Button's padding around it is spec "outer_padding" (its `padding` is Button Padding, inside it).
         if k == Kind::Button {
             let before = outer_padding(p);
             let mut outer = before;
-            padding_editor(ui, &mut outer, &spacing_tokens);
+            crate::common_props::padding(ui, id, &mut outer, &spacing_tokens);
             if outer != before {
                 if outer == [0.0; 4] { p.spec.remove("outer_padding"); } else { p.spec.insert("outer_padding".into(), outer.map(|v| v.to_string()).join(",")); }
             }
         } else {
-            padding_editor(ui, &mut p.padding, &spacing_tokens);
+            crate::common_props::padding(ui, id, &mut p.padding, &spacing_tokens);
         }
-        ui.add_space(4.0);
-        animated_placeholder(ui, "Add Animated Padding");
     });
     section(ui, &q, "Alignment", "alignment position padding & alignment", |ui| {
-        align_self_grid(ui, p);
-        animated_placeholder(ui, "Add Animated Alignment");
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let mut value = crate::common_props::align_self(p);
+        crate::common_props::alignment(ui, id, &mut value);
+        crate::common_props::set_align_self(p, value);
     });
     section(ui, &q, "Value Key", "testing key identifier", |ui| {
-        ui.add(egui::TextEdit::singleline(&mut n.inspector.testing_key).desired_width(f32::INFINITY));
+        ui.spacing_mut().item_spacing.y = 0.0;
+        crate::common_props::value_key(ui, id, &mut n.inspector.testing_key);
     });
     }
     // List tiles: "Slidable Properties" follows Value Key (right/strips/listtile).
@@ -2187,11 +2353,14 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     };
     let popup_id = ui.make_persistent_id(("color_chip", &id));
     // The chip fills its half column (orig/07-properties/03: 159 wide), the name cut with "…".
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(160.0), 30.0), Sense::click());
+    // A wide chip when asked (a Text gradient's colours: 05-text/36), else at most 160.
+    let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_wide"))).unwrap_or(false);
+    let (r, resp) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { ui.available_width().min(160.0) }, 30.0), Sense::click());
     ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
     let sw = egui::Rect::from_center_size(r.left_center() + vec2(17.0, 0.0), vec2(15.0, 15.0));
     ui.painter().rect(sw, CornerRadius::same(4), swatch, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-    let room = r.width() - 33.0 - 26.0;
+    // Without its × the name takes the room up to the edge (05-text/03: « Primary Text » whole in 132).
+    let room = r.width() - 33.0 - if unset || inherited { 8.0 } else { 26.0 };
     let mut label = shown.clone();
     let font = FontId::proportional(13.0);
     while label.chars().count() > 1 && ui.painter().layout_no_wrap(format!("{label}…"), font.clone(), TEXT).size().x > room { label.pop(); }
@@ -2645,29 +2814,30 @@ fn flow_card(ui: &mut Ui, title: &str, list: &[Action], project: &Project) -> bo
 }
 
 /// round19/action-blocks-tab.png: "Scope" (App Level), the blocks, or the empty state.
-fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
+pub(crate) fn action_blocks_view(app: &mut FlowApp, ui: &mut Ui) {
     use crate::actions::{FlowEditor, FlowTarget};
     let dialog_id = egui::Id::new("new_action_block_dialog");
     // Scope: App Level ✓ / Page Level (orig/04-actions/09-scope-menu).
     let scope_id = egui::Id::new("action_block_scope_page");
     let mut page_level = ui.data(|d| d.get_temp::<bool>(scope_id)).unwrap_or(false);
-    ui.label(RichText::new("Scope").color(MUTED).size(12.5));
-    dropdown(ui, if page_level { "Page Level" } else { "App Level" }, |ui| {
-        for (label, page) in [("App Level", false), ("Page Level", true)] {
-            if ui.selectable_label(page_level == page, label).clicked() { page_level = page; ui.close(); }
-        }
-    });
+    // 02-onglets-page/05 and 07: « Scope » over its box, its list App Level / Page Level.
+    ui.label(RichText::new("Scope").color(MUTED).size(13.0));
+    ui.add_space(6.0);
+    let (scope_box, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    let list_id = egui::Id::new("action_block_scope_list");
+    crate::text_panel::select(ui, scope_box, list_id, crate::text_panel::DARK, if page_level { "Page Level" } else { "App Level" });
+    if let Some(i) = crate::text_panel::list(ui, list_id, scope_box, scope_box.width(), &["App Level".to_string(), "Page Level".to_string()], Some(usize::from(page_level)), 2) { page_level = i == 1; }
     ui.data_mut(|d| d.insert_temp(scope_id, page_level));
     // Page Level: the blocks of the page or component being edited (an imported component keeps its own).
     let page = if page_level { Some(match app.editing { Editing::Page(id) | Editing::Component(id) => id }) } else { None };
-    ui.add_space(8.0);
-    ui.label(RichText::new("Action Blocks").color(MUTED).size(12.5));
+    ui.add_space(11.0);
+    ui.label(RichText::new("Action Blocks").color(MUTED).size(13.0));
     ui.add_space(6.0);
     let mut open = None;
     let blocks: Vec<&crate::model::ActionBlock> = app.project.action_blocks.iter().filter(|b| b.page == page).collect();
     if blocks.is_empty() {
         // The original's picture: a block with a cart, joined to a list of steps.
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 150.0), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 166.0), Sense::hover());
         let p = ui.painter();
         let top = egui::Rect::from_min_size(egui::pos2(rect.center().x - 85.0, rect.top() + 4.0), vec2(170.0, 36.0));
         p.rect(top, 6, Color32::from_rgb(0x20, 0x1C, 0x4A), Stroke::new(1.5, ACCENT), StrokeKind::Inside);
@@ -2756,9 +2926,11 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
     // round19/action-blocks-tab.png: "Actions | Action Blocks" at the top of the tab.
     let switch_id = egui::Id::new("actions_tab_blocks");
     let blocks = ui.data(|d| d.get_temp::<bool>(switch_id)).unwrap_or(false);
-    let blocks = seg_two(ui, [(Some(('\u{e906}', "flutterflow-icons")), "Actions"), (Some(('\u{e914}', "flutterflow-icons")), "Action Blocks")], usize::from(blocks)) == 1;
+    // FlutterFlow 7.2.44's spacing (02-onglets-page/01): the bar 31 high, the card 18 under it, the button 13 under it.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let blocks = crate::page_tabs::seg(ui, "actions-blocks", [(Some(('\u{e906}', "flutterflow-icons")), "Actions"), (Some(('\u{e914}', "flutterflow-icons")), "Action Blocks")], usize::from(blocks)) == 1;
     ui.data_mut(|d| d.insert_temp(switch_id, blocks));
-    ui.add_space(8.0);
+    ui.add_space(18.0);
     if blocks {
         action_blocks_view(app, ui);
         return;

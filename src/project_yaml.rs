@@ -139,7 +139,7 @@ pub(crate) fn style_name(style: &str) -> String {
     style.trim().to_uppercase().replace(' ', "_")
 }
 
-fn type_name(n: &Node) -> String {
+pub(crate) fn type_name(n: &Node) -> String {
     // A component instance is written as its component's root (a Container) pointing at it.
     if n.kind == crate::model::Kind::ComponentRef { return "Container".into(); }
     kind_name(n.kind)
