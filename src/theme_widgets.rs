@@ -127,20 +127,17 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     if !supports(node.kind) && !matches!(node.kind, Kind::ComponentRef | Kind::CustomWidget) { return; }
     let name = themes.iter().find(|s| s.id == node.props.widget_theme).map(|s| s.name.as_str()).unwrap_or("Theme Style Unset");
     let mut chosen = node.props.widget_theme;
-    // "Widget Styling" over a full-width outlined button (live captures).
+    // "Widget Styling" over a full-width outlined button (live captures; 05-text/01: its ink 17 under the search box,
+    // the button 38 under it).
+    ui.add_space(8.0);
     ui.label(RichText::new("Widget Styling").font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
     ui.add_space(8.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
     ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { egui::Color32::TRANSPARENT },
         egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, egui::FontId::new(13.0, crate::render::bold_family()), TEXT);
-    egui::Popup::menu(&response).show(|ui| {
-        ui.set_min_width(rect.width() - 12.0);
-        ui.selectable_value(&mut chosen, 0, "Unset");
-        let mut any = false;
-        for style in themes.iter().filter(|s| s.kind == node.kind) { any = true; ui.selectable_value(&mut chosen, style.id, &style.name); }
-        if !any { ui.label(RichText::new("Add theme widgets in the Theme panel.").size(11.5).color(MUTED)); }
-    });
+    let styles: Vec<(u64, String)> = themes.iter().filter(|s| s.kind == node.kind).map(|s| (s.id, s.name.clone())).collect();
+    if let Some(picked) = styles_popup(ui, &response, rect, &styles, chosen) { chosen = picked; }
     ui.add_space(2.0);
     ui.separator();
     if chosen != node.props.widget_theme {
@@ -328,3 +325,88 @@ mod tests {
         }
     }
 }
+
+/// The list under « Theme Style Unset » (05-text/18-theme-style-clic): « Search widget styles... » focused, the widget
+/// styles of the kind (Unset first), or « No Widget Styling » with its picture, its note and « + Create Widget Style »
+/// (it opens the Theme panel's widgets). The style picked.
+fn styles_popup(ui: &mut Ui, button: &egui::Response, anchor: egui::Rect, styles: &[(u64, String)], chosen: u64) -> Option<u64> {
+    use egui::{pos2, vec2, Align2, Color32, FontId, Id, Rect, Sense, Stroke, StrokeKind};
+    let id = Id::new("widget-styles-popup");
+    let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    if button.clicked() { open = !open; ui.data_mut(|d| d.remove::<String>(id.with("q"))); }
+    if !open { ui.data_mut(|d| d.insert_temp(id, false)); return None; }
+    let mut query: String = ui.data(|d| d.get_temp(id.with("q"))).unwrap_or_default();
+    let q = query.trim().to_lowercase();
+    let shown: Vec<&(u64, String)> = styles.iter().filter(|(_, n)| n.to_lowercase().contains(&q)).collect();
+    let rect = Rect::from_min_size(pos2(anchor.left(), anchor.bottom() + 6.0), vec2(anchor.width(), 385.0));
+    let mut picked = None;
+    let mut create = false;
+    let area = egui::Area::new(id.with("area")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
+        ui.allocate_rect(rect, Sense::click());
+        let p = ui.painter();
+        p.rect(rect, 8, Color32::from_rgb(0x16, 0x18, 0x1B), Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
+        let field = Rect::from_min_size(pos2(rect.left() + 14.0, rect.top() + 9.0), vec2(rect.width() - 28.0, 32.0));
+        crate::text_panel::frame(ui, field, Color32::TRANSPARENT, true);
+        ui.painter().text(pos2(field.left() + 16.0, field.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::SEARCH.to_string(), crate::setup_kit::lucide(14.0), MUTED);
+        let edit = ui.put(Rect::from_min_max(pos2(field.left() + 31.0, field.top() + 1.0), pos2(field.right() - 8.0, field.bottom() - 1.0)),
+            egui::TextEdit::singleline(&mut query).id(id.with("search")).frame(false).font(FontId::proportional(14.0)).text_color(TEXT).margin(egui::Margin::ZERO)
+                .vertical_align(egui::Align::Center).hint_text(RichText::new("Search widget styles...").size(14.0).color(MUTED)));
+        if !ui.data(|d| d.get_temp::<bool>(id.with("focused"))).unwrap_or(false) { edit.request_focus(); ui.data_mut(|d| d.insert_temp(id.with("focused"), true)); }
+        if shown.is_empty() {
+            // The picture: four keys, a purple pill on a panel with a switch, a signature card.
+            let c = rect.center().x;
+            let p = ui.painter();
+            let top = rect.top() + 93.0;
+            for i in 0..4 {
+                let k = Rect::from_min_size(pos2(c - 72.0 + i as f32 * 37.5, top), vec2(31.0, 31.0));
+                p.rect(k, 6, Color32::from_rgb(0x2B, 0x2F, 0x35), Stroke::new(1.0, Color32::from_rgb(0x36, 0x3A, 0x41)), StrokeKind::Inside);
+                p.rect_filled(Rect::from_center_size(k.center(), vec2(11.0, 11.0)), 2, Color32::from_rgb(0x4A, 0x4F, 0x56));
+            }
+            let panel = Rect::from_min_size(pos2(c - 82.0, top + 37.0), vec2(129.0, 56.0));
+            p.rect(panel, 4, Color32::from_rgb(0x24, 0x27, 0x2C), Stroke::new(1.0, Color32::from_rgb(0x30, 0x34, 0x3A)), StrokeKind::Inside);
+            p.rect_filled(Rect::from_min_size(pos2(panel.left() + 10.0, panel.bottom() - 22.0), vec2(54.0, 13.0)), 6, Color32::from_rgb(0x3A, 0x3E, 0x45));
+            p.rect_filled(Rect::from_min_size(pos2(panel.right() - 35.0, panel.bottom() - 22.0), vec2(27.0, 13.0)), 6, crate::app::ACCENT);
+            let pill = Rect::from_min_size(pos2(c - 97.0, top + 28.0), vec2(73.0, 31.0));
+            p.rect_filled(pill, 5, crate::app::ACCENT);
+            p.rect_filled(Rect::from_center_size(pill.center(), vec2(45.0, 10.0)), 5, Color32::WHITE);
+            let card = Rect::from_min_size(pos2(c + 26.0, top + 21.0), vec2(75.0, 56.0));
+            p.rect(card, 3, Color32::from_rgb(0x1F, 0x22, 0x27), Stroke::new(1.0, Color32::from_rgb(0x33, 0x37, 0x3D)), StrokeKind::Inside);
+            let sig: Vec<egui::Pos2> = [(-20.0, 6.0), (-14.0, -12.0), (-10.0, 10.0), (-4.0, -4.0), (2.0, 4.0), (8.0, -8.0), (12.0, 6.0), (20.0, 2.0)].iter().map(|(x, y)| card.center() + vec2(*x, *y)).collect();
+            p.add(egui::Shape::line(sig, Stroke::new(1.3, Color32::WHITE)));
+            p.hline((card.center().x - 22.0)..=(card.center().x + 24.0), card.center().y + 12.0, Stroke::new(1.0, Color32::WHITE));
+            p.text(pos2(c, rect.top() + 212.0), Align2::CENTER_CENTER, "No Widget Styling", FontId::new(22.0, crate::render::bold_family()), TEXT);
+            p.text(pos2(c, rect.top() + 238.0), Align2::CENTER_CENTER, "Create widget styles to keep a consistent design", FontId::proportional(11.5), MUTED);
+            p.text(pos2(c, rect.top() + 251.0), Align2::CENTER_CENTER, "language throughout your application.", FontId::proportional(11.5), MUTED);
+            let b = Rect::from_min_size(pos2(c - 100.0, rect.top() + 305.0), vec2(200.0, 32.0));
+            let br = ui.interact(b, id.with("create"), Sense::click());
+            ui.painter().rect(b, 8, if br.hovered() { Color32::from_rgb(0x1E, 0x22, 0x27) } else { Color32::TRANSPARENT }, Stroke::new(1.0, Color32::from_rgb(0x2E, 0x33, 0x3A)), StrokeKind::Inside);
+            ui.painter().text(pos2(b.left() + 36.0, b.center().y), Align2::CENTER_CENTER, crate::setup_kit::icon::PLUS.to_string(), crate::setup_kit::lucide(14.0), TEXT);
+            ui.painter().text(pos2(b.left() + 49.0, b.center().y), Align2::LEFT_CENTER, "Create Widget Style", FontId::proportional(14.0), TEXT);
+            if br.clicked() { create = true; }
+        } else {
+            let list = Rect::from_min_max(pos2(rect.left() + 6.0, rect.top() + 49.0), pos2(rect.right() - 6.0, rect.bottom() - 6.0));
+            let rows: Vec<(u64, &str)> = std::iter::once((0u64, "Unset")).chain(shown.iter().map(|(i, n)| (*i, n.as_str()))).collect();
+            for (k, (sid, name)) in rows.iter().enumerate() {
+                let r = Rect::from_min_size(pos2(list.left(), list.top() + k as f32 * 30.0), vec2(list.width(), 30.0));
+                if r.bottom() > list.bottom() { break; }
+                let resp = ui.interact(r, id.with(("row", k)), Sense::click());
+                if resp.hovered() || *sid == chosen { ui.painter().rect_filled(r, 6, Color32::from_rgb(0x24, 0x28, 0x2D)); }
+                ui.painter().text(pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, *name, FontId::proportional(13.0), TEXT);
+                if resp.clicked() { picked = Some(*sid); }
+            }
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(id.with("q"), query));
+    if create { ui.data_mut(|d| d.insert_temp(Id::new(OPEN_THEME_WIDGETS), true)); }
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    let outside = ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !area.response.rect.contains(p) && !anchor.contains(p));
+    if picked.is_some() || create || outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        open = false;
+        ui.data_mut(|d| d.remove::<bool>(id.with("focused")));
+    }
+    ui.data_mut(|d| d.insert_temp(id, open));
+    picked
+}
+
+/// « + Create Widget Style »: the panel on the right asks for the Theme panel (crate::right::panel).
+pub const OPEN_THEME_WIDGETS: &str = "theme-widgets-create";

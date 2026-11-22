@@ -648,7 +648,7 @@ fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, op
     let menu_id = egui::Popup::default_response_id(&hit);
     if open { egui::Popup::open_id(ui.ctx(), menu_id); }
     let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1F, 0x23, 0x29)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(6);
-    egui::Popup::menu(&hit).width(row.width()).gap(6.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+    egui::Popup::menu(&hit).width(row.width()).gap(8.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| { let picked = query_menu(ui, items, selected); if picked.is_some() { ui.close(); } picked }).and_then(|r| r.inner)
 }
 
@@ -724,7 +724,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
                 }
             }
             // The buttons sit at the window's foot (orig/05-backend/03): a line, then Cancel and Confirm.
-            let rest = (599.0 - 14.0 - 57.0 - (ui.cursor().min.y - top)).max(0.0);
+            let rest = (599.0 - 14.0 - 59.0 - (ui.cursor().min.y - top)).max(0.0);
             ui.add_space(rest);
             let y = ui.cursor().min.y;
             ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
@@ -1226,8 +1226,9 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.painter().text(rect.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
                     let popup_id = egui::Popup::default_response_id(&response);
                     if type_menu == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
-                    egui::Popup::menu(&response).width(rect.width()).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                        egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
+                    egui::Popup::menu(&response).width(rect.width()).gap(7.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                        // Ten rows, Integer to Document, the others under them (02-onglets-page/11-field-type-liste).
+                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                             // One row every 32 px (orig/02-page-tabs/11-type-menu).
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (ty, glyph) in VarType::STATE_TYPES {
@@ -1331,8 +1332,10 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
         let mut confirm = false; let mut cancel = false;
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                confirm = ui.add(egui::Button::new(RichText::new("Confirm").color(egui::Color32::WHITE)).fill(crate::app::ACCENT).min_size(egui::vec2(80.0, 34.0))).clicked();
-                cancel = ui.add(egui::Button::new("Cancel").min_size(egui::vec2(76.0, 34.0)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER))).clicked();
+                // Drawn as the original's (02-onglets-page/10): no focus ring once clicked.
+                confirm = crate::page_tabs::button(ui, "state-confirm", "Confirm", true, 81.0).clicked();
+                ui.add_space(8.0);
+                cancel = crate::page_tabs::button(ui, "state-cancel", "Cancel", false, 76.0).clicked();
             });
         });
         let valid = draft.fields.iter().all(|f| f.typed && valid_identifier(&f.var.name))

@@ -115,7 +115,9 @@ pub fn span_in(cx: &BuildCx, p: &WidgetProps, style: &str, text: String, inherit
         shadows: b
             .text_shadows
             .iter()
-            .map(|s| TextShadow { color: 0x4000_0000, dx: s[0] as f64, dy: s[1] as f64, blur_radius: s[2] as f64 })
+            .enumerate()
+            // Each shadow's own colour (the Text's Shadows › Color), else black at 25 %.
+            .map(|(i, s)| TextShadow { color: b.text_shadow_colors.get(i).filter(|c| **c != ColorRef::None).map(|c| cx.color(c)).unwrap_or(0x4000_0000), dx: s[0] as f64, dy: s[1] as f64, blur_radius: s[2] as f64 })
             .collect(),
     }
 }
