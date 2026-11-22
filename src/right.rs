@@ -423,7 +423,6 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
         (_, "Page (Scaffold) Properties") => "Basic properties for the default scaffold of the page.",
         (_, "Nav Bar Item Properties") => "Properties of the Nav Bar item for this page.",
         (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
-        (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
         ("Text", "Text Properties") => "Appearance properties for this text.",
         (_, "Value Key") => "A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.",
         ("ListTile" | "SlidableListTile", "Slidable Properties") => "Toggle whether this ListTile is slidable and add slidable actions.",

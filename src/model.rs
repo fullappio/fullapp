@@ -2579,9 +2579,8 @@ impl Page {
             exclude_background_dismiss_from_accessibility: false,
             disable_android_back_button: false,
             disable_resize_to_avoid_bottom_inset: false,
-            // A new page's Column centres its children across (FlutterFlow 7.2.44: Cross Axis Alignment shows Center,
-            // captures 03-column), unlike a Column dropped from the palette.
-            root: Node::new(Kind::Column).with(new_page_root).with(|p| *p.cross_axis_mut() = CrossAxis::Center),
+            // A blank page's Column centres across (its template below); a page made in code keeps a Column's own default.
+            root: Node::new(Kind::Column).with(new_page_root),
             on_load: vec![],
             on_dispose: vec![],
             params: vec![],

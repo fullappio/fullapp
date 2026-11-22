@@ -522,7 +522,8 @@ mod tests {
     #[test]
     fn a_blank_page_column_is_centred_across() {
         assert_eq!(crate::model::page_from_template("Blank", "SecondPage").root.props.cross_axis(), CrossAxis::Center);
-        assert_eq!(crate::model::Page::new("Other").root.props.cross_axis(), CrossAxis::Center);
+        // A page made in code (Page::new: MCP, Dart, imports) keeps a Column's own default.
+        assert_eq!(crate::model::Page::new("Other").root.props.cross_axis(), CrossAxis::Start);
         // A Column from the palette keeps its start.
         assert_eq!(Node::new(Kind::Column).props.cross_axis(), CrossAxis::Start);
     }
