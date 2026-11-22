@@ -85,7 +85,7 @@ pub enum LeftTab {
     TestPilot,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RightTab {
     Properties,
     Actions,

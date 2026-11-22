@@ -2000,15 +2000,19 @@ fn tree_matches(n: &Node, query: &str) -> bool {
 /// The Widget Tree's rows in order, each with its depth: the page (or component), its AppBar first (last for an app bar
 /// made from one of FlutterFlow's templates, as SettingsUser's in capture 13), the body's widgets with a Conditional
 /// Builder's branches as If, Else If, Else, then the Drawer, End Drawer and FloatingActionButton.
-fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Option<&Page>, query: &str) -> Vec<(usize, TreeRow<'a>)> {
+fn tree_rows<'a>(app: &FlowApp, ctx: &egui::Context, root: &'a Node, page: Option<&'a Page>, query: &str) -> Vec<(usize, TreeRow<'a>)> {
     let mut rows = vec![(0, TreeRow::Root)];
     if query.is_empty() && ctx.data_mut(|d| d.get_temp::<bool>(tree_folded_id(app)).unwrap_or(false)) { return rows; }
     let element = |label: &str| query.is_empty() || label.to_lowercase().contains(query);
     let bar = |rows: &mut Vec<(usize, TreeRow<'a>)>| if let Some(bar) = page.and_then(|p| p.app_bar.as_ref()) {
-        let title = !bar.title.is_empty() && element("Text");
+        let title = crate::app_bar_title::has_title(bar) && element("Text");
         if element("AppBar") || title { rows.push((1, TreeRow::Element("AppBar"))); }
         let folded = ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_folded", page.map(|p| p.id))))).unwrap_or(false);
         if title && !(folded && query.is_empty()) { rows.push((2, TreeRow::Element("Text"))); }
+        // Background Properties › Add Background Widget: « AppBar Background » and its Image (crate::app_bar).
+        if let Some(background) = bar.options.background.as_deref().filter(|_| !(folded && query.is_empty())) {
+            widgets(app, background, 2, query, None, rows);
+        }
     };
     let bar_last = page.and_then(|p| p.app_bar.as_ref()).is_some_and(|b| !b.template.is_empty() || b.after_body);
     if !bar_last { bar(&mut rows); }
@@ -2109,17 +2113,18 @@ fn tree_root_row(app: &mut FlowApp, ui: &mut Ui, root: &Node, page: Option<&Page
 /// properties.
 fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static str, depth: usize, lines: &[bool], query: &str) {
     let owner = if label == "Text" { "AppBar" } else { label };
-    // The AppBar's title is picked on its own row; the panel on the right shows the bar's properties for both.
-    let picked_title = ui.ctx().data_mut(|d| d.get_temp::<bool>(egui::Id::new(("tree_app_bar_title", page.id)))).unwrap_or(false);
-    let selected = app.selected.is_none() && crate::right::page_element(ui.ctx(), page.id).as_deref() == Some(owner)
-        && (owner != "AppBar" || picked_title == (label == "Text"));
+    // The AppBar's title is a Text widget (crate::app_bar_title): its row selects it, its panel is a Text's.
+    let selected = if label == "Text" { app.title_selected() }
+        else { app.selected.is_none() && crate::right::page_element(ui.ctx(), page.id).as_deref() == Some(owner) };
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label));
     let icon = if label == "Text" { Kind::Text.icon() } else { crate::widget_icons::page_element(label).unwrap_or(crate::widget_icons::PAGE) };
     let found = !query.is_empty() && label.to_lowercase().contains(query);
-    let painter = tree_row_paint(ui, rect, depth, lines, icon, label, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
+    // The AppBar goes by its own name (crate::app_bar::name).
+    let shown = match page.app_bar.as_ref().filter(|_| label == "AppBar") { Some(bar) => crate::app_bar::name(bar), None => label };
+    let painter = tree_row_paint(ui, rect, depth, lines, icon, shown, if found { ROW_SELECTED_TEXT } else { ROW_TEXT }, found, selected, response.hovered(), false);
     // The AppBar folds over its title.
-    let titled = label == "AppBar" && page.app_bar.as_ref().is_some_and(|b| !b.title.is_empty());
+    let titled = label == "AppBar" && page.app_bar.as_ref().is_some_and(|b| crate::app_bar_title::has_title(b) || b.options.background.is_some());
     let folded_id = egui::Id::new(("tree_app_bar_folded", Some(page.id)));
     let folded = ui.ctx().data_mut(|d| d.get_temp::<bool>(folded_id).unwrap_or(false));
     let chevron = egui::pos2(rect.right() - 2.0, rect.center().y);
@@ -2127,10 +2132,14 @@ fn tree_element_row(app: &mut FlowApp, ui: &mut Ui, page: &Page, label: &'static
     if response.clicked() {
         if titled && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| (p.x - chevron.x).abs() < 12.0) {
             ui.ctx().data_mut(|d| d.insert_temp(folded_id, !folded));
+        } else if label == "Text" {
+            app.selected = crate::app_bar_title::ensure(&mut app.project, page.id);
+            crate::right::select_page_element(ui.ctx(), page.id, None);
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), true));
         } else {
             app.selected = None;
             crate::right::select_page_element(ui.ctx(), page.id, Some(owner));
-            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), label == "Text"));
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("tree_app_bar_title", page.id)), false));
         }
     }
 }
@@ -2300,6 +2309,10 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
     if let Some(shown) = eye {
         crate::widget_icons::WidgetIcon::new("material", if shown { '\u{e6bd}' } else { '\u{e6be}' })
             .paint(&painter, egui::pos2(end.next(), r.center().y), 16.0, if shown { ROW_SELECTED_TEXT } else { ROW_TEXT });
+    }
+    // A widget hidden at some screen size: the devices icon (proprietes 03-column/70-responsive-1-off).
+    if !n.props.responsive_visibility.values().into_iter().all(|v| v) {
+        crate::widget_icons::WidgetIcon::new("material", '\u{e1cb}').paint(&painter, egui::pos2(end.next(), r.center().y), 16.0, ROW_TEXT);
     }
     if n.flows.iter().any(|f| !f.actions.is_empty()) {
         TREE_ACTIONS_ICON.paint(&painter, egui::pos2(end.next(), r.center().y), 16.0, TREE_ACTIONS);

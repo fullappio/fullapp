@@ -1021,3 +1021,123 @@ pub(crate) fn play_json(json: &str) -> (FlowApp, Vec<(egui::Rect, String)>) {
     let shown = texts(player.shapes());
     (player.app, shown)
 }
+
+#[cfg(test)]
+mod common_props_tests {
+    //! The panel on the right of a widget (section « Propriétés des widgets »): the head, the tabs and the sections every
+    //! widget shares (Visibility, Padding, Alignment, Value Key), driven as the parity states drive them.
+    use super::*;
+    use crate::model::Kind;
+
+    const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage"}"#;
+
+    fn play(select: &str, steps: &str) -> (Player<'static>, Vec<(egui::Rect, String)>) {
+        let json = format!(r#"{{"capture": "x/common-props-test", "panel": "explorer", "select": "{select}", "project": {PROJECT}, "steps": {steps}}}"#);
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(&json).unwrap()).unwrap()));
+        let dir = std::env::temp_dir().join("fullapp-common-props-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        let shown = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x > 1240.0).collect();
+        (player, shown)
+    }
+    fn column(player: &Player) -> crate::model::Node {
+        let page = player.app.project.pages.iter().find(|p| p.name == "SecondPage").unwrap();
+        let mut found = None;
+        page.root.walk(&mut |n| if found.is_none() && n.kind == Kind::Column { found = Some(n.clone()) });
+        found.unwrap()
+    }
+    fn has(shown: &[(egui::Rect, String)], text: &str) -> bool { shown.iter().any(|(_, t)| t == text) }
+
+    #[test]
+    fn select_and_tab_need_the_editor_and_name_a_known_tab() {
+        let s = parse_state(&serde_json::json!({"capture": "x/y", "panel": "explorer", "select": "Column", "tab": "Documentation & Accessibility"})).unwrap();
+        assert_eq!(s.select.as_deref(), Some("Column"));
+        assert_eq!(right_tab(s.tab.as_deref().unwrap()), Some(crate::app::RightTab::Documentation));
+        assert_eq!(right_tab("Generate Dynamic Children"), Some(crate::app::RightTab::DynamicChildren));
+        assert!(right_tab("Nope").is_none());
+        // Every proprietes state names a tab the panel has.
+        for state in load(&states_folder()).unwrap().iter().filter(|s| s.file.starts_with("proprietes-")) {
+            if let Some(tab) = &state.tab { assert!(right_tab(tab).is_some(), "{}", state.capture); }
+            assert!(state.panel.is_some(), "{}", state.capture);
+        }
+    }
+
+    #[test]
+    fn a_widget_head_shows_its_kind_name_tabs_and_search() {
+        let (player, shown) = play("Column", "[]");
+        assert!(player.app.selected.is_some());
+        for text in ["Column", "Search properties...", "Visibility", "Conditional", "Responsive", "Opacity", "Padding", "Alignment", "Value Key"] {
+            assert!(has(&shown, text), "{text}: {shown:?}");
+        }
+        // The tab bar: Properties, Actions, Backend Query, Generate Dynamic Children, Animations, Documentation & Accessibility.
+        let tabs: Vec<_> = crate::inspector::tabs(&player.app).into_iter().map(|(_, _, tip)| tip).collect();
+        assert_eq!(tabs, ["Properties", "Actions", "Backend Query", "Generate Dynamic Children", "Animations", "Documentation & Accessibility"]);
+    }
+
+    #[test]
+    fn the_title_tooltip_gives_the_widgets_id() {
+        let (player, shown) = play("Column", r#"[{"hover": "x>1290,y<80:Column"}]"#);
+        let id = format!("ID: Column_{}", crate::project_yaml::key(column(&player).id));
+        assert!(has(&shown, &id), "{id}: {shown:?}");
+    }
+
+    #[test]
+    fn conditional_on_keeps_an_unset_condition_and_the_tree_eye_off_clears_it() {
+        let (mut player, shown) = play("Column", r#"[{"click": "x>1290:Conditional"}]"#);
+        assert!(has(&shown, "Unset") && has(&shown, "Show in UI Builder"), "{shown:?}");
+        let n = column(&player);
+        assert!(n.props.spec.contains_key("conditional_visibility") && n.props.show_in_builder);
+        player.play(&parse_step(&serde_json::json!({"click": "x>1290:Conditional"})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert!(!column(&player).props.spec.contains_key("conditional_visibility"));
+    }
+
+    #[test]
+    fn responsive_buttons_switch_a_size_off_and_their_tooltips_say_the_range() {
+        let (player, _) = play("Column", r#"[{"click_at": [1437, 291]}]"#);
+        let v = column(&player).props.responsive_visibility;
+        assert!(!v.mobile && v.tablet && v.tablet_landscape && v.desktop, "{v:?}");
+        let b = crate::responsive::Breakpoints::default();
+        assert_eq!(crate::responsive::tip(0, b), "Visibility on phone [screen width smaller than 479.0px]");
+        assert_eq!(crate::responsive::tip(3, b), "Visible on large screens (desktop/laptop) [screen width greater than 991.0px]");
+    }
+
+    #[test]
+    fn uniform_padding_sets_every_side_and_reset_clears_them() {
+        let (mut player, shown) = play("Column", r#"[{"click_at": [1361, 480]}, {"click_at": [1520, 512]}, {"type": "16"}, {"key": "Enter"}]"#);
+        assert_eq!(column(&player).props.padding, [16.0; 4], "{shown:?}");
+        // Back to Independent: the four sides show the value.
+        player.play(&parse_step(&serde_json::json!({"click_at": [1321, 480]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        let shown: Vec<_> = texts(player.shapes()).into_iter().filter(|(r, t)| r.center().x > 1290.0 && t == "16.0").collect();
+        assert_eq!(shown.len(), 4, "{shown:?}");
+        player.play(&parse_step(&serde_json::json!({"click_at": [1561, 480]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(column(&player).props.padding, [0.0; 4]);
+    }
+
+    #[test]
+    fn an_alignment_point_sets_x_and_y_and_reset_unsets_them() {
+        let (mut player, _) = play("Column", r#"[{"click_at": [1500, 764]}]"#);
+        assert_eq!(crate::common_props::align_self(&column(&player).props), Some((-1.0, -1.0)));
+        assert_eq!(crate::render::align_self(&column(&player)), Some((-1.0, -1.0)));
+        player.play(&parse_step(&serde_json::json!({"click_at": [1565, 734]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(crate::common_props::align_self(&column(&player).props), None);
+        // The centre point is a set alignment of its own (0, 0), not an unset one.
+        let mut p = column(&player).props;
+        crate::common_props::set_align_self(&mut p, Some((0.0, 0.0)));
+        assert_eq!(crate::common_props::align_self(&p), Some((0.0, 0.0)));
+    }
+
+    #[test]
+    fn the_value_key_is_kept_with_the_widget() {
+        let (mut player, shown) = play("Column", r#"[{"click": "x>1290:Value Key"}]"#);
+        assert!(has(&shown, "Unset"), "{shown:?}");
+        player.play(&parse_step(&serde_json::json!({"click": "x>1290:Unset"})).unwrap()).unwrap();
+        player.play(&parse_step(&serde_json::json!({"type": "myKey"})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(column(&player).inspector.testing_key, "myKey");
+    }
+}

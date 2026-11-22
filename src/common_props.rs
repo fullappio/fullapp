@@ -67,7 +67,10 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
         let on = uniform == value;
         if on { ui.painter().rect_filled(cell, 5, crate::left::CARD_FILL); }
         ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyph, ff(15.0), if on || response.hovered() { TEXT } else { MUTED });
-        crate::right::panel_tip(ui, &response, tip);
+        // Its tooltip above it, once the pointer has rested 1.5 s (03-column/56, 57: none yet; 74: after the click).
+        if response.hovered() && ui.input(|i| i.pointer.time_since_last_movement()) >= 1.5 {
+            crate::right::panel_tip_wrapped(ui, response.id, cell, true, tip, 270.0, true);
+        } else if response.hovered() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(100)); }
         if response.clicked() { uniform = value; }
     }
     if icon_button(ui, pos2(row.right() - 16.0, row.center().y), '\u{e148}', lucide(14.0), id.with("reset"), "Reset Padding").clicked() {
@@ -123,7 +126,7 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
             let response = ui.new_child(egui::UiBuilder::new().max_rect(cell)).scope(|ui| {
                 ui.visuals_mut().override_text_color = Some(TEXT);
                 ui.add_sized(cell.size(), egui::TextEdit::singleline(&mut text).id(edit_id).frame(false).margin(egui::Margin::ZERO).horizontal_align(egui::Align::Center).vertical_align(egui::Align::Center)
-                    .font(FontId::new(13.0, crate::render::bold_family())).hint_text(egui::RichText::new(hint).color(Color32::from_rgb(0x8A, 0x94, 0x9C))))
+                    .font(FontId::proportional(13.0)).hint_text(egui::RichText::new(hint).font(FontId::new(13.0, crate::render::bold_family())).color(Color32::from_rgb(0x8A, 0x94, 0x9C))))
             }).inner;
             if response.changed() { *value = text.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 999.0)).unwrap_or(0.0); }
             if response.has_focus() { ui.data_mut(|d| d.insert_temp(cell_id, text)); } else { ui.data_mut(|d| d.remove::<String>(cell_id)); }
@@ -147,9 +150,9 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
     let grid = Rect::from_min_size(pos2(area.right() - 95.0, top + 27.0), vec2(95.0, 95.0));
     // X / Y rows: the label (13) and its ⚙, then the field.
     for (i, axis) in ["X", "Y"].into_iter().enumerate() {
-        let label_y = top + 16.0 + 63.0 * i as f32;
+        let label_y = top + 13.0 + 63.0 * i as f32;
         let text = ui.painter().text(pos2(left, label_y), Align2::LEFT_CENTER, axis, FontId::proportional(crate::right::ROW_LABEL), MUTED);
-        ui.painter().text(pos2(text.right() + 12.0, label_y), Align2::CENTER_CENTER, '\u{e986}', ff(13.0), VARIABLE);
+        ui.painter().text(pos2(text.right() + 9.0, label_y), Align2::CENTER_CENTER, '\u{e986}', ff(13.0), VARIABLE);
         let field = Rect::from_min_size(pos2(left, top + 27.0 + 63.0 * i as f32), vec2(field_w, 32.0));
         let shown = value.map(|(x, y)| format!("{:.1}", if i == 0 { x } else { y })).unwrap_or_default();
         if let (_, Some(text)) = value_field(ui, field, id.with(axis), &shown, "", false) {
@@ -175,8 +178,16 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
             let hit = Rect::from_center_size(c, vec2(26.0, 26.0));
             let response = ui.interact(hit, id.with(("point", dx, dy)), Sense::click());
             let on = *value == Some((dx as f32, dy as f32));
-            if on || response.hovered() { ui.painter().rect_filled(hit.shrink(1.0), 5, crate::left::CARD_FILL); }
-            ui.painter().circle_filled(c, if on || response.hovered() { 2.0 } else { 1.5 }, if on || response.hovered() { TEXT } else { MUTED.gamma_multiply(0.6) });
+            // The chosen point: an accent bar 12 × 4 (79-alignement-haut-gauche); hovered: a dark square and a white
+            // point (64-hover-alignment-grille).
+            if on {
+                ui.painter().rect_filled(Rect::from_center_size(c, vec2(12.0, 4.0)), 2, ACCENT);
+            } else if response.hovered() {
+                ui.painter().rect_filled(hit.shrink(1.0), 5, crate::left::CARD_FILL);
+                ui.painter().circle_filled(c, 2.0, TEXT);
+            } else {
+                ui.painter().circle_filled(c, 1.5, MUTED.gamma_multiply(0.6));
+            }
             if response.clicked() { *value = Some((dx as f32, dy as f32)); }
         }
     }

@@ -96,7 +96,8 @@ pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Brea
     // "Responsive" on the left, four 32×32 device buttons 8 apart ending 5 before the content's edge; on: #23282E edged
     // #2A2E35, off: the bare grey glyph (03-column/01-panneau-haut, 70-responsive-1-off).
     let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
-    ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::right::ROW_LABEL), crate::app::MUTED);
+    let label = ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Responsive", egui::FontId::proportional(crate::right::ROW_LABEL), crate::app::MUTED);
+    crate::right::panel_tip_wrapped(ui, ui.id().with("responsive-label"), label, ui.rect_contains_pointer(label), "Control whether this node is visible on different screen sizes.", 270.0, true);
     for (i, value) in [&mut visibility.mobile, &mut visibility.tablet, &mut visibility.tablet_landscape, &mut visibility.desktop].into_iter().enumerate() {
         let rect = egui::Rect::from_min_size(egui::pos2(row.right() - 5.0 - 32.0 * (4 - i) as f32 - 8.0 * (3 - i) as f32, row.top()), egui::vec2(32.0, 32.0));
         let response = ui.interact(rect, ui.id().with(("responsive", i)), egui::Sense::click());
@@ -107,7 +108,7 @@ pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Brea
         if *value { ui.painter().rect(rect, 6, egui::Color32::from_rgb(0x23, 0x28, 0x2E), egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2A, 0x2E, 0x35)), egui::StrokeKind::Inside); }
         let glyph = ['\u{e163}', '\u{e17e}', '\u{e50a}', '\u{e11d}'][i];
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), color);
-        crate::right::panel_tip(ui, &response, &tip(i, breakpoints));
+        crate::right::panel_tip_wrapped(ui, response.id, rect, response.hovered(), &tip(i, breakpoints), 206.0, false);
     }
     let _ = active;
     if !visibility.values().into_iter().any(|v| v) {
