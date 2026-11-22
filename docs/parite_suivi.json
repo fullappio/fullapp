@@ -35,10 +35,10 @@
   {"id": "en-ligne", "zone": "Services de FlutterFlow", "nom": "Compte, communauté, marketplace, partage, commentaires, IA de génération", "modules": ["auth_v2", "community", "marketplace_page", "share", "restricted_feature_widgets", "firestore_content_manager", "annotations", "comments", "component_generator", "genie", "page_generator", "marketplace"], "en_ligne": true}
  ],
  "verifications": [
-  {"quoi": "cargo test", "resultat": "1 537 réussis, 0 échec", "ok": true, "version": "7fd52b7"},
-  {"quoi": "Compilation release (Mac, mabzawork)", "resultat": "réussie", "ok": true, "version": "bc5d112"},
-  {"quoi": "Rendu des états Settings", "resultat": "1 450 / 1 450", "ok": true, "version": "bc5d112"},
-  {"quoi": "Export Flutter (porte T5)", "resultat": "0 erreur nouvelle", "ok": true, "version": "49f062d"}
+  {"quoi": "cargo test", "resultat": "1 606 réussis, 0 échec (mabzawork) ; panneaux 110 / 110 (Mac)", "ok": true, "version": "0c72771"},
+  {"quoi": "Compilation release (mabzawork)", "resultat": "réussie", "ok": true, "version": "0c72771"},
+  {"quoi": "Rendu des états (Settings, explorer, proprietes)", "resultat": "1 860 / 1 860", "ok": true, "version": "0c72771"},
+  {"quoi": "Export Flutter (porte T5, Mac)", "resultat": "identique à la référence, aucun compte d'analyse en hausse", "ok": true, "version": "0c72771"}
  ],
  "reste": [
   {"titre": "Settings › colonne : 16 états de vérification (captures 40-55)", "statut": "fait", "section": "settings"},
