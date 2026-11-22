@@ -74,7 +74,8 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             if let Some(offset) = ui.data(|d| d.get_temp::<f32>(egui::Id::new("audit_right_scroll"))) { scroll = scroll.vertical_scroll_offset(offset); }
             scroll.show(ui, |ui| {
             // The first section's head 15 under the search (its 14 above the head are the section's).
-            if widget_head && app.right == RightTab::Properties { ui.add_space(-8.0); }
+            // (The page's head leaves 3 more under its search: 01-page/01-panneau-haut, Visibility's cap at 384.)
+            if app.right == RightTab::Properties { ui.add_space(if widget_head { -8.0 } else { -11.0 }); }
             match app.right {
                 RightTab::Properties => {
                     if app_bar {
@@ -2767,6 +2768,8 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
     let blocks = ui.data(|d| d.get_temp::<bool>(switch_id)).unwrap_or(false);
     // FlutterFlow 7.2.44's spacing (02-onglets-page/01): the bar 31 high, the card 18 under it, the button 13 under it.
     ui.spacing_mut().item_spacing.y = 0.0;
+    // A widget's tab starts 4 lower than the page's (05-text/41: the bar at 169, 13 under the tabs).
+    if app.selected.is_some() { ui.add_space(4.0); }
     let blocks = crate::page_tabs::seg(ui, "actions-blocks", [(Some(('\u{e906}', "flutterflow-icons")), "Actions"), (Some(('\u{e914}', "flutterflow-icons")), "Action Blocks")], usize::from(blocks)) == 1;
     ui.data_mut(|d| d.insert_temp(switch_id, blocks));
     ui.add_space(18.0);

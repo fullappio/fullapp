@@ -758,6 +758,8 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
     if !has_query {
         // Only "Add Query" until there is one (right/tabs/tab-backend-0.png); it opens the
         // "Backend Query" window to choose the type and source (orig/05-backend).
+        // A widget's tab starts 4 lower than the page's (05-text/42: Add Query at 169).
+        if app.selected.is_some() { ui.add_space(4.0); }
         let add = crate::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), "Add Query");
         // The window opens with its type box closed (02-onglets-page/08-add-query, FlutterFlow 7.2.44).
         if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }

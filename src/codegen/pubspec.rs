@@ -154,6 +154,8 @@ pub(super) fn usage(project: &Project) -> (std::collections::HashSet<Kind>, std:
     };
     for p in &project.pages {
         p.root.walk(&mut |n| visit_node(n, &mut kinds, &mut acts));
+        // The app bar's title Text and its actions (crate::app_bar_title).
+        if let Some(title) = p.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()) { title.walk(&mut |n| visit_node(n, &mut kinds, &mut acts)); }
         crate::actions::walk(&p.on_load, &mut |a| {
             if let Action::Do(c) = a {
                 acts.insert(c.kind.clone());
