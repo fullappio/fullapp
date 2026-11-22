@@ -1554,7 +1554,9 @@ pub fn additional_supported(kind: Kind) -> bool {
         | Kind::AspectRatio | Kind::Badge | Kind::Barcode | Kind::Blur | Kind::Carousel | Kind::Checkbox | Kind::ConditionalBuilder
         | Kind::Draggable | Kind::Expandable | Kind::Flex | Kind::FlippableCard | Kind::IconButton | Kind::LottieAnimation | Kind::Markdown
         | Kind::MouseRegion | Kind::ProgressBar | Kind::RatingBar | Kind::RichText | Kind::RiveAnimation | Kind::Signature | Kind::Slider
-        | Kind::StaggeredView | Kind::StickyHeader | Kind::Switch | Kind::TextField | Kind::ToggleIcon | Kind::Transform | Kind::SlidableListTile | Kind::ListTile | Kind::PageView | Kind::PinCode | Kind::TabBar | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::Tooltip)
+        | Kind::StaggeredView | Kind::Form | Kind::StickyHeader | Kind::Switch | Kind::TextField | Kind::ToggleIcon | Kind::Transform | Kind::SlidableListTile | Kind::ListTile | Kind::PageView | Kind::PinCode | Kind::TabBar | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::Tooltip
+        // widgets/flutterflow/44-shaderwrapper, 45-shaderfill.
+        | Kind::ShaderWrapper | Kind::ShaderFill)
 }
 pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
     let mut errors = vec![]; let mut names = vec![];

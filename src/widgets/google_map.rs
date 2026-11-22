@@ -10,7 +10,7 @@
 //!
 //! The ⚙ of the marker sources, of the centre, of the zoom and of Show Compass are exported; Update Page On Map Move
 //! rebuilds the page when the camera stops. Document markers, as the original (round16/googlemap-single.png: Marker
-//! Document is a box, "Unset" in red, no text field): Marker Document(s) is a variable only (`document_row`), Firestore
+//! Document is a box, "Unset" in red, no text field): Marker Document(s) is a variable only (`document_box`), Firestore
 //! documents (a Firestore Backend Query of the map or a parent, an item of children generated from one, a Document
 //! variable), read through their collection's first LatLng field; unset or unreadable, an error of the widget (`rules`)
 //! and no marker. Firestore's packages and initialisation come with them (`uses_firestore`).
@@ -41,28 +41,30 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
-/// The Google Map rows (right/strips/googlemap), drawn by right::spec_ui.
+/// The Google Map rows (39-googlemap), drawn by crate::widgets::ff_rows: the lists in the original's order, Allow Zooming
+/// under Allow Interacting, Show Zoom Buttons and Map Takes Gesture Preference under Allow Zooming.
 pub(crate) static ROWS: &[R] = &[
     r("Num Markers", "markers", F::Choice(&["Multiple", "Single", "None"], "None")),
     r("Marker Type", "marker_type", F::Choice(&["Document", "LatLng", "Data Type"], "Document")).when("markers!=None"),
-    r("Marker Document", "marker_document", F::Text("")).when("markers=Single&marker_type=Document"),
+    r("Marker Document", "marker_document", F::Long("")).when("markers=Single&marker_type=Document"),
     r("Marker LatLng", "marker_latlng", F::Text("")).when("markers=Single&marker_type=LatLng"),
     r("Marker Data Type", "marker_data", F::Text("")).when("markers=Single&marker_type=Data Type"),
     r("Marker Documents", "marker_documents", F::Long("")).when("markers=Multiple&marker_type=Document"),
     r("Marker LatLngs", "marker_latlngs", F::Long("")).when("markers=Multiple&marker_type=LatLng"),
     r("Marker Data Types", "marker_datas", F::Long("")).when("markers=Multiple&marker_type=Data Type"),
-    r("Marker Icon", "marker_icon", F::Choice(&["Default", "Asset"], "Default")),
-    // No capture of the original for it: an asset picker (`marker_image`), shown with Asset only.
-    r("Marker Image", "marker_image", F::Text("")).when("marker_icon=Asset"),
-    r("Marker Color", "marker_color", F::Choice(&["Violet", "Red", "Orange", "Yellow", "Green", "Cyan", "Azure", "Blue", "Magenta", "Rose"], "Violet")),
-    r("Map Type", "map_type", F::Choice(&["Roadmap", "Satellite", "Terrain", "Hybrid"], "Roadmap")),
-    r("Map Style", "map_style", F::Choice(&["Standard", "Silver", "Retro", "Dark", "Night", "Aubergine"], "Standard")),
+    // « Image » (39-googlemap/19; « Asset » in an older project): an asset picker (`marker_image`) under it.
+    r("Marker Icon", "marker_icon", F::Choice(&["Default", "Image"], "Default")),
+    r("Marker Image", "marker_image", F::Text("")).when("marker_icon!=Default"),
+    r("Marker Color", "marker_color", F::Choice(&["Red", "Orange", "Yellow", "Green", "Cyan", "Azure", "Blue", "Violet", "Magenta", "Rose"], "Violet")),
+    r("Map Type", "map_type", F::Choice(&["Roadmap", "Terrain", "Hybrid", "Satellite"], "Roadmap")),
+    r("Map Style", "map_style", F::Choice(&["Standard", "Dark", "Night", "Silver", "Aubergine", "Retro"], "Standard")),
     h("Initial Map Center (Lat, Lng)", "lat", F::Dec("13.106061")), h(" ", "lng", F::Dec("-59.613158")),
-    r("Initial Map Zoom", "zoom", F::Num(14.0)),
+    // Half wide (39-googlemap/04).
+    h("Initial Map Zoom", "zoom", F::Num(14.0)),
     r("Allow Interacting with the Map", "interact", F::Switch(true)),
-    r("Allow Zooming the Map", "zooming", F::Switch(true)),
-    r("Show Zoom Buttons on the Map", "zoom_buttons", F::Switch(true)),
-    r("Map Takes Gesture Preference", "gestures", F::Switch(false)),
+    r("Allow Zooming the Map", "zooming", F::Switch(true)).when("interact"),
+    r("Show Zoom Buttons on the Map", "zoom_buttons", F::Switch(true)).when("interact&zooming"),
+    r("Map Takes Gesture Preference", "gestures", F::Switch(false)).when("interact&zooming"),
     r("Show User Location", "user_location", F::Switch(false)),
     r("Show Compass", "compass", F::Switch(false)),
     r("Show Map Toolbar", "toolbar", F::Switch(false)),
@@ -74,11 +76,11 @@ pub(crate) static ROWS: &[R] = &[
 /// Num Markers, Marker Type, Marker Icon, Marker Color, Map Type and Map Style (label, the agent's name).
 const NUM_MARKERS: &[(&str, &str)] = &[("Multiple", "multiple"), ("Single", "single"), ("None", "none")];
 const MARKER_TYPES: &[(&str, &str)] = &[("Document", "document"), ("LatLng", "latLng"), ("Data Type", "dataType")];
-const MARKER_ICONS: &[(&str, &str)] = &[("Default", "default"), ("Asset", "asset")];
-const HUES: &[(&str, &str)] = &[("Violet", "violet"), ("Red", "red"), ("Orange", "orange"), ("Yellow", "yellow"), ("Green", "green"), ("Cyan", "cyan"), ("Azure", "azure"),
-    ("Blue", "blue"), ("Magenta", "magenta"), ("Rose", "rose")];
-const MAP_TYPES: &[(&str, &str)] = &[("Roadmap", "normal"), ("Satellite", "satellite"), ("Terrain", "terrain"), ("Hybrid", "hybrid")];
-const MAP_STYLES: &[(&str, &str)] = &[("Standard", "standard"), ("Silver", "silver"), ("Retro", "retro"), ("Dark", "dark"), ("Night", "night"), ("Aubergine", "aubergine")];
+const MARKER_ICONS: &[(&str, &str)] = &[("Default", "default"), ("Image", "asset")];
+const HUES: &[(&str, &str)] = &[("Red", "red"), ("Orange", "orange"), ("Yellow", "yellow"), ("Green", "green"), ("Cyan", "cyan"), ("Azure", "azure"),
+    ("Blue", "blue"), ("Violet", "violet"), ("Magenta", "magenta"), ("Rose", "rose")];
+const MAP_TYPES: &[(&str, &str)] = &[("Roadmap", "normal"), ("Terrain", "terrain"), ("Hybrid", "hybrid"), ("Satellite", "satellite")];
+const MAP_STYLES: &[(&str, &str)] = &[("Standard", "standard"), ("Dark", "dark"), ("Night", "night"), ("Silver", "silver"), ("Aubergine", "aubergine"), ("Retro", "retro")];
 
 static PROPS: [PropSpec; 26] = [
     spec_prop!("numMarkers", "Num Markers", PropType::Choice(&["multiple", "single", "none"]), SpecValue::Choice(NUM_MARKERS), "markers", None,
@@ -119,11 +121,11 @@ static PROPS: [PropSpec; 26] = [
         "zoom gestures (while interactive); null: on (the panel has no ⚙ for it; the export reads one)"),
     spec_prop!("zoomButtons", "Show Zoom Buttons on the Map", PropType::Bool, SpecValue::Bool, "zoom_buttons", None,
         "null: on (the panel has no ⚙ for it; the export reads one)"),
-    spec_prop!("gesturePreference", "Map Takes Gesture Preference", PropType::Bool, SpecValue::Bool, "gestures", None,
-        "the map takes the gestures before a scrolling parent; null: off (the panel has no ⚙ for it; the export reads one)"),
+    spec_prop!("gesturePreference", "Map Takes Gesture Preference", PropType::Bool, SpecValue::Bool, "gestures", Some("gestures"),
+        "the map takes the gestures before a scrolling parent; null: off"),
     spec_prop!("myLocation", "Show User Location", PropType::Bool, SpecValue::Bool, "user_location", Some("user_location"), "null: off"),
     spec_prop!("compass", "Show Compass", PropType::Bool, SpecValue::Bool, "compass", Some("compass"), "null: off"),
-    spec_prop!("toolbar", "Show Map Toolbar", PropType::Bool, SpecValue::Bool, "toolbar", None, "null: off (the panel has no ⚙ for it; the export reads one)"),
+    spec_prop!("toolbar", "Show Map Toolbar", PropType::Bool, SpecValue::Bool, "toolbar", Some("toolbar"), "null: off"),
     spec_prop!("traffic", "Show Traffic on Map", PropType::Bool, SpecValue::Bool, "traffic", Some("traffic"), "null: off"),
     spec_prop!("centerOnMarkerTap", "Center Map on Marker Tap", PropType::Bool, SpecValue::Bool, "center_tap", Some("center_tap"), "null: on"),
     spec_prop!("updatePageOnMapMove", "Update Page On Map Move", PropType::Bool, SpecValue::Bool, "update_move", None, "the page is rebuilt when the camera stops (onCameraIdle); null: off"),
@@ -132,24 +134,24 @@ static PROPS: [PropSpec; 26] = [
 /// The Google Map section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(rows))];
 
-/// The spec rows, with Marker Image drawn as an asset picker (the project's image assets) and Marker Document(s) as a
-/// variable box (`document_row`) where their rows are.
+/// The rows at the original's measures (crate::widgets::ff_rows), with Marker Image drawn as an asset picker (the
+/// project's image assets) and Marker Document(s) as a variable box (`document_box`) where their rows are.
 fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let draw = |ui: &mut Ui, ctx: &mut PanelCtx, range: std::ops::Range<usize>| {
-        crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, range);
-    };
+    use super::ff_rows as ff;
+    let mut f = ff::Form::begin(ui);
     let mut from = 0;
     for (at, row) in ROWS.iter().enumerate() {
-        let custom: fn(&mut Ui, &mut PanelCtx, &R) = match row.key {
-            "marker_image" => |ui, ctx, _| marker_image(ui, ctx),
-            "marker_document" | "marker_documents" => document_row,
-            _ => continue,
-        };
-        draw(ui, ctx, from..at);
-        if crate::widget_specs::visible(ctx.props, ctx.kind, row) { custom(ui, ctx, row); }
+        if !matches!(row.key, "marker_image" | "marker_document" | "marker_documents") { continue; }
+        ff::rows_in(ui, ctx, &mut f, &ROWS[from..at]);
         from = at + 1;
+        if !crate::widget_specs::visible(ctx.props, ctx.kind, row) { continue; }
+        let cap = f.line();
+        ff::label(ui, f.x, cap, row.label, ff::MUTED);
+        let cell = f.full(cap + 19.0);
+        if row.key == "marker_image" { marker_image(ui, ctx, cell); } else { document_box(ui, ctx, row, cell); }
     }
-    draw(ui, ctx, from..usize::MAX);
+    ff::rows_in(ui, ctx, &mut f, &ROWS[from..]);
+    f.finish(ui);
 }
 
 /// Whether a variable can be Marker Document (`list` false) or Marker Documents: a Backend Query's result (a list for
@@ -164,16 +166,15 @@ fn document_choice(c: &crate::bindings::Choice, list: bool) -> bool {
     }
 }
 
-/// Marker Document(s) (round16/googlemap-single.png): its label, then a box showing its variable, or "Unset" in red
-/// while it has none (no text field, as the original's); a click lists the documents it can show.
-fn document_row(ui: &mut Ui, ctx: &mut PanelCtx, row: &R) {
+/// Marker Document(s) (39-googlemap/18, round16/googlemap-single.png): a box in `rect` showing its variable, or « Unset »
+/// in red while it has none (no text field, as the original's); a click lists the documents it can show.
+fn document_box(ui: &mut Ui, ctx: &mut PanelCtx, row: &R, rect: egui::Rect) {
     use egui::{vec2, Align2, Color32, FontId, Sense, Stroke, StrokeKind};
     let key = row.key;
     let list = key == "marker_documents";
-    ui.label(RichText::new(row.label).color(crate::app::MUTED).size(12.5));
     let bound = ctx.bindings.get(key).cloned();
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
-    let edge = if response.hovered() { Color32::from_rgb(0x45, 0x4D, 0x55) } else { crate::app::BORDER };
+    let response = ui.interact(rect, egui::Id::new(("marker-document", ctx.id, key)), Sense::click());
+    let edge = if response.hovered() { Color32::from_rgb(0x45, 0x4D, 0x55) } else { super::ff_rows::VARIABLE_EDGE };
     ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, edge), StrokeKind::Inside);
     let (text, color) = match &bound {
         Some(b) => {
@@ -181,9 +182,9 @@ fn document_row(ui: &mut Ui, ctx: &mut PanelCtx, row: &R) {
                 .map(|c| c.label.clone()).unwrap_or_else(|| b.name.clone());
             (format!("{} · {name}", b.source.label()), crate::app::ACCENT_HI)
         }
-        None => ("Unset".to_string(), Color32::from_rgb(0xFF, 0x59, 0x63)),
+        None => ("Unset".to_string(), super::ff_rows::UNSET_RED),
     };
-    ui.painter().text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, &text, FontId::proportional(13.0), color);
+    ui.painter().text(rect.left_center() + vec2(11.0, -1.0), Align2::LEFT_CENTER, &text, FontId::proportional(13.0), color);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{}: {text}", row.label)));
     if bound.is_some() {
         let x = egui::Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(20.0, 20.0));
@@ -208,29 +209,25 @@ fn document_row(ui: &mut Ui, ctx: &mut PanelCtx, row: &R) {
     });
 }
 
-/// Marker Image: its label, then None or one of the project's image assets (as an Image's Asset Image).
-fn marker_image(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let assets = ctx.assets;
+/// Marker Image: None or one of the project's image assets (as an Image's Asset Image), in a list in `rect`.
+fn marker_image(ui: &mut Ui, ctx: &mut PanelCtx, rect: egui::Rect) {
+    let images: Vec<String> = ctx.assets.iter().filter(|a| crate::media::asset_kind(a) == crate::media::AssetKind::Image).cloned().collect();
     let p = &mut *ctx.props;
     let current = crate::widget_specs::text(p, Kind::GoogleMap, "marker_image");
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        ui.label(RichText::new("Marker Image").color(crate::app::MUTED).size(12.5));
-    });
-    let shown = if current.is_empty() { "None".to_string() } else { crate::media::name(&current) };
-    crate::right::dropdown(ui, &shown, |ui| {
-        if ui.selectable_label(current.is_empty(), "None").clicked() { p.spec.remove("marker_image"); ui.close(); }
-        for a in assets.iter().filter(|a| crate::media::asset_kind(a) == crate::media::AssetKind::Image) {
-            if ui.selectable_label(*a == current, crate::media::name(a)).clicked() { p.spec.insert("marker_image".into(), a.clone()); ui.close(); }
-        }
-    });
+    let mut names = vec!["None".to_string()];
+    names.extend(images.iter().map(|a| crate::media::name(a)));
+    let options: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+    let at = images.iter().position(|a| *a == current).map_or(0, |i| i + 1);
+    if let Some(i) = super::ff_rows::dropdown(ui, egui::Id::new(("marker-image", ctx.id)), rect, &options, at) {
+        if i == 0 { p.spec.remove("marker_image"); } else { p.spec.insert("marker_image".into(), images[i - 1].clone()); }
+    }
 }
 
 /// The markers' picture with Marker Icon "Asset" (none while it has no image): a project asset.
 pub fn marker_image_source(p: &WidgetProps) -> Option<String> {
     use crate::widget_specs::text;
     let image = text(p, Kind::GoogleMap, "marker_image").trim().to_string();
-    (text(p, Kind::GoogleMap, "marker_icon") == "Asset" && !image.is_empty()).then_some(image)
+    (matches!(text(p, Kind::GoogleMap, "marker_icon").as_str(), "Image" | "Asset") && !image.is_empty()).then_some(image)
 }
 
 /// The LatLng markers typed in the marker source (widget_specs.rs before the registry) ("lat, lng" a line, in range), by Num Markers and Marker Type: the
@@ -312,9 +309,18 @@ pub fn uses_firestore(project: &Project) -> bool {
     crate::inspector_export::nodes(project).iter().any(|n| n.kind == Kind::GoogleMap && matches!(document_markers(project, &n.props), Some(Ok(_))))
 }
 
-/// A Google Map's errors: Document markers unset or that can't be read (the original shows "Unset" in red).
+/// A Google Map's errors: the Google Maps API keys of Android and iOS left empty (Settings › Google Maps: the map
+/// can't load there; 39-googlemap: « 2 Errors » as soon as the map is placed), and Document markers unset or that
+/// can't be read (the original shows "Unset" in red: « 3 Errors »).
 fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
-    match document_markers(project, &n.props) { Some(Err(why)) => vec![(2, why)], _ => vec![] }
+    let mut v = vec![];
+    for (key, platform) in [("maps.android", "Android"), ("maps.ios", "iOS")] {
+        if crate::settings::get(project, key, "").trim().is_empty() {
+            v.push((2, format!("Google Map requires a Google Maps API key for {platform}. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project.")));
+        }
+    }
+    if let Some(Err(why)) = document_markers(project, &n.props) { v.push((2, why)); }
+    v
 }
 
 /// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, an app state data type
@@ -431,7 +437,7 @@ mod tests {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::GoogleMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
-        assert_eq!((&props["mapType"]["choices"], &props["markerLatLngs"]["bindable"]), (&json!(["normal", "satellite", "terrain", "hybrid"]), &json!("marker_latlngs")));
+        assert_eq!((&props["mapType"]["choices"], &props["markerLatLngs"]["bindable"]), (&json!(["normal", "terrain", "hybrid", "satellite"]), &json!("marker_latlngs")));
         assert_eq!(props["lat"]["type"], json!("number"));
     }
 

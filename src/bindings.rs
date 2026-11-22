@@ -436,12 +436,18 @@ pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: 
         egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
     let response = response.on_hover_text("Set from variable");
+    variable_popup(ui, &response, id, key, expected, bindings, choices);
+}
+
+/// The « Set Variable » dialog of a ⚙, opened by a click on `response` (a box standing for the ⚙: Marker Documents).
+#[allow(clippy::too_many_arguments)]
+pub fn variable_popup(ui: &mut egui::Ui, response: &egui::Response, id: u64, key: &'static str, expected: VarType, bindings: &mut Bindings, choices: &[Choice]) {
     let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
     // Beside the panel, to its left (orig/06-animations/18).
     let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
     // Its top 67 above the button (orig/06-animations/18: title at 459 for a button at 507).
     let anchor = response.rect.translate(egui::vec2(0.0, -67.0));
-    egui::Popup::menu(&response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    egui::Popup::menu(response).anchor(egui::PopupAnchor::ParentRect(anchor)).frame(popup_frame).align(egui::RectAlign::LEFT_START).gap(gap).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         if response.clicked() { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true)); }
         variable_dialog_body(ui, id, key, popup_frame.total_margin(), |ui| {
             crate::variable_sources::picker(ui, expected, key, bindings, choices, VARIABLE_DIALOG_TITLE);

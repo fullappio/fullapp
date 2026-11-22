@@ -5,9 +5,10 @@
 //! (cached_network_image, crate::widgets::image::uses_cached_images). Its rows are spec rows (`ROWS`); Width and Height
 //! are the widget's own stored `width` / `height` (the size pair), common stored fields: the picture's size, and the
 //! URL's in pixels (a share of the screen, the screen for ∞, or a variable, worked out at run time). Without an API
-//! key (nor its ⚙) the project lists a warning (`rules`), as the canvas shows one.
+//! key the canvas says « Please enter a valid API Key » and the project lists no issue, as the original (38-staticmap).
+//! The panel is drawn at the original's measures (crate::widgets::ff_rows), the picture's rows in Static Map Image.
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, Row, Section};
 use super::video_player::{FITS, FIT_NAMES};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
@@ -27,37 +28,39 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
-/// The Static Map rows (right/strips/staticmap), drawn by right::spec_ui.
+/// A cell of a row of three (Map Zoom | Map Tilt | Map Rotation: 60-wide fields after their labels).
+const fn t(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 3, when: "" } }
+
+/// The Static Map rows (38-staticmap), drawn by crate::widgets::ff_rows: the key's and the marker URL's hints in their
+/// fields, Map Zoom | Map Tilt | Map Rotation in a row of three, the picture's own section.
 pub(crate) static ROWS: &[R] = &[
     r("Mapbox API Key", "key", F::Text("")),
-    r("Get it from mapbox.com", "", F::Note),
     h("Location (Lat, Lng)", "lat", F::Dec("9.341465")), h(" ", "lng", F::Dec("-79.891704")),
-    r("Map Style", "style", F::Choice(&["Light", "Dark", "Streets", "Outdoors", "Satellite"], "Light")),
-    h("Map Zoom", "zoom", F::Int(12)), h("Map Tilt", "tilt", F::Num(0.0)),
-    h("Map Rotation", "rotation", F::Num(0.0)),
-    h("Map Marker Color", "marker_color", F::Color("")),
+    r("Map Style", "style", F::Choice(&["Light", "Dark", "Outdoors", "Streets", "Satellite", "Detailed Satellite"], "Light")),
+    t("Map Zoom", "zoom", F::Int(12)), t("Map Tilt", "tilt", F::Dec("0")), t("Map Rotation", "rotation", F::Dec("0")),
+    r("Map Marker Color", "marker_color", F::Color("")),
     r("Map Marker URL", "marker_url", F::Text("")),
-    r("Marker will not be resized from URL", "", F::Note),
     head("Static Map Image"),
     r("", "", F::Size),
-    r("Border Radius", "radius", F::Num(0.0)),
+    r("Border Radius", "radius", F::Opt),
     r("Cached", "cached", F::Switch(false)),
     r("Box Fit", "fit", F::Fit("Cover")),
 ];
 
 /// Map Style (label, the agent's name).
-const STYLES: &[(&str, &str)] = &[("Light", "light"), ("Dark", "dark"), ("Streets", "streets"), ("Outdoors", "outdoors"), ("Satellite", "satellite")];
+const STYLES: &[(&str, &str)] = &[("Light", "light"), ("Dark", "dark"), ("Outdoors", "outdoors"), ("Streets", "streets"), ("Satellite", "satellite"),
+    ("Detailed Satellite", "detailedSatellite")];
 
 static PROPS: [PropSpec; 12] = [
     spec_prop!("apiKey", "Mapbox API Key", PropType::Text, SpecValue::Text, "key", Some("key"), "the access token (trimmed); null: none; without one (nor its ⚙) the project lists a warning"),
     spec_prop!("lat", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"), "the latitude, kept as written; null: 9.341465; \"\": 9.341465"),
     spec_prop!("lng", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"), "the longitude, kept as written; null: -79.891704; \"\": -79.891704"),
     // Not `style`: the stored one is a text style.
-    spec_prop!("mapStyle", "Map Style", PropType::Choice(&["light", "dark", "streets", "outdoors", "satellite"]), SpecValue::Choice(STYLES), "style", None,
+    spec_prop!("mapStyle", "Map Style", PropType::Choice(&["light", "dark", "outdoors", "streets", "satellite", "detailedSatellite"]), SpecValue::Choice(STYLES), "style", None,
         "the Mapbox style; null: light"),
     spec_prop!("zoom", "Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 12; its variable is interpolated in the URL"),
     spec_prop!("tilt", "Map Tilt", PropType::Number, SpecValue::Number, "tilt", Some("tilt"), "the pitch in degrees; null: 0; its variable is interpolated in the URL"),
@@ -72,8 +75,24 @@ static PROPS: [PropSpec; 12] = [
     spec_prop!("fit", "Box Fit", PropType::Choice(FIT_NAMES), SpecValue::Choice(FITS), "fit", None, "the picture's BoxFit; null: cover"),
 ];
 
-/// The Static Map section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The Static Map section and Static Map Image (crate::widgets::ff_rows).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static IMAGE: [Row; 1] = [Row::Editor(Editor::Custom(image_panel))];
+pub(crate) static SECTIONS: [Section; 1] = [Section::Titled("Static Map Image", "width height border radius cached box fit", &IMAGE)];
+
+fn panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 0); }
+
+/// Static Map Image: Width | Height, Border Radius (each corner, a ⚙ in each), Cached, Box Fit.
+fn image_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows as ff;
+    let mut f = ff::Form::begin(ui);
+    ff::stored_size(ui, ctx, &mut f, true);
+    ff::border_radius(ui, ctx, &mut f, "radius", false, false);
+    let rows = crate::widget_specs::rows(ctx.kind);
+    let tail: Vec<R> = rows.iter().filter(|r| matches!(r.key, "cached" | "fit")).copied().collect();
+    ff::rows_in(ui, ctx, &mut f, &tail);
+    f.finish(ui);
+}
 
 /// A URL component, percent-encoded (Mapbox marker URLs).
 fn percent_encode(s: &str) -> String {
@@ -89,7 +108,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // The URL's text, a value set from a variable (its ⚙) interpolated in it: `${…}` (`{{…}}` until written, as dart_str
     // reads the text typed).
     let var = |key: &str| crate::bindings::dart_value(g.project, p, key).map(|v| format!("\u{0}{v}\u{1}"));
-    let style_id = match ws::text(p, k, "style").as_str() { "Dark" => "dark-v11", "Streets" => "streets-v12", "Outdoors" => "outdoors-v12", "Satellite" => "satellite-v9", _ => "light-v11" };
+    let style_id = match ws::text(p, k, "style").as_str() { "Dark" => "dark-v11", "Streets" => "streets-v12", "Outdoors" => "outdoors-v12", "Satellite" => "satellite-v9",
+        "Detailed Satellite" => "satellite-streets-v12", _ => "light-v11" };
     // A coordinate emptied is the row's default.
     let coordinate = |key: &str| var(key).unwrap_or_else(|| Some(ws::text(p, k, key).trim().to_string()).filter(|s| !s.is_empty())
         .unwrap_or_else(|| ws::raw(&crate::model::WidgetProps::default(), k, key)));
@@ -136,16 +156,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("width", width.unwrap_or_else(|| format!("{:.1}", p.width)))
         .arg("height", height.unwrap_or_else(|| format!("{:.1}", p.height)))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
-    Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
+    let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
+    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(p, k, "radius", &all)).arg_call("child", image)
 }
 
-/// A static map without a Mapbox API Key (nor a variable for it) shows no map: the canvas says so, and the project's
-/// issues too.
-fn rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
-    let p = &n.props;
-    if crate::widget_specs::text(p, n.kind, "key").trim().is_empty() && !p.bindings.contains_key("key") {
-        return vec![(1, "Static Map has no Mapbox API Key: please enter a valid API Key.".into())];
-    }
+/// A static map without a Mapbox API Key shows no map: the canvas says so (« Please enter a valid API Key »), the
+/// project's issues don't (38-staticmap: « No issues » with the key left empty).
+fn rules(_: &crate::model::Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
@@ -214,7 +231,7 @@ mod tests {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::StaticMap).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
-        assert_eq!((&props["mapStyle"]["choices"], &props["apiKey"]["bindable"]), (&json!(["light", "dark", "streets", "outdoors", "satellite"]), &json!("key")));
+        assert_eq!((&props["mapStyle"]["choices"], &props["apiKey"]["bindable"]), (&json!(["light", "dark", "outdoors", "streets", "satellite", "detailedSatellite"]), &json!("key")));
     }
 
     /// The agent's key, location, style, numbers and marker reach the Mapbox URL; null gives the rows' defaults back.
@@ -244,7 +261,7 @@ mod tests {
     }
 
     /// Variables on the key, location, zoom, rotation, tilt, marker colour and URL are interpolated in the URL; a size in %,
-    /// ∞ or from a variable gives the URL's pixels at run time; an emptied latitude is the default one; no key: a warning.
+    /// ∞ or from a variable gives the URL's pixels at run time; an emptied latitude is the default one; no key: no issue (the canvas says it).
     #[test]
     fn variables_sizes_and_key_reach_the_url() {
         use crate::model::{SizeMode, VarType, Variable};
@@ -270,6 +287,6 @@ mod tests {
         assert!(code.contains("static/-79.891704,9.341465,12,0,0/${MediaQuery.sizeOf(context).width.clamp(1, 1280).toInt()}x300@2x?access_token=', width: double.infinity, height: 300.0,"), "{code}");
         assert!(code.contains("static/url-${Uri.encodeComponent((token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
         let issues: Vec<_> = p.pages[0].root.children.iter().map(|n| super::rules(&p, n).len()).collect();
-        assert_eq!(issues, [0, 1, 0]);
+        assert_eq!(issues, [0, 0, 0]);
     }
 }

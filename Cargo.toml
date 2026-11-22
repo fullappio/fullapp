@@ -47,6 +47,9 @@ skia-safe = { version = "=0.91.0", features = ["textlayout"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 # Line breaking of Unicode (UAX #14), as Flutter's ICU breaks a long key (Google Maps); the version Cargo.lock already had.
 unicode-linebreak = "0.1.5"
+# The PdfViewer's first page on the canvas (49-pdfviewer: the original shows the file's page): hayro rasterises it on
+# the CPU, in pure Rust.
+hayro = "0.9.0"
 
 # Yoga for the layout of Rive files, compiled by build.rs (third_party/rive_yoga); the cc Cargo.lock already had.
 [build-dependencies]

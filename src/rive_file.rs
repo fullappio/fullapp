@@ -244,6 +244,13 @@ pub fn contents(ctx: &egui::Context, source: &str) -> State {
     if source.is_empty() { return State::Error("Set the path of a Rive file.".into()); }
     let mut entries = cache().lock().unwrap();
     if let Some(state) = entries.get(source) { return state.clone(); }
+    // FULLAPP_SYNC_MEDIA: read before drawing, as a one-pass capture needs (crate::media::load).
+    if std::env::var_os("FULLAPP_SYNC_MEDIA").is_some() {
+        drop(entries);
+        let state = load(source);
+        cache().lock().unwrap().insert(source.into(), state.clone());
+        return state;
+    }
     entries.insert(source.into(), State::Loading);
     let (source, ctx) = (source.to_owned(), ctx.clone());
     std::thread::spawn(move || {

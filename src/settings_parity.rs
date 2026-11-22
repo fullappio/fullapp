@@ -274,6 +274,8 @@ struct Player<'a> {
 impl Player<'_> {
     fn run(&mut self, events: Vec<Event>) -> Result<(), String> {
         self.ctx.data_mut(|d| d.insert_temp(egui::Id::new("title_bar_inset"), TITLE_BAR_INSET));
+        // Rendered without a GPU: the canvas draws a shader's stand-in instead of its GL callback (crate::shader_canvas).
+        self.ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::shader_canvas::SOFTWARE_RASTER), true));
         let app = &mut self.app;
         let out = self.ctx.run(egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size[0], self.size[1]))),
@@ -618,6 +620,9 @@ pub fn states_folder() -> PathBuf {
 pub fn run(dir: &Path, only: Option<&str>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     RENDERING.store(true, std::sync::atomic::Ordering::Relaxed);
+    // A web picture, a Lottie or a Rive file is downloaded before the frame is drawn (one pass per state), as the
+    // original's capture shows it once loaded (widgets: 41-lottieanimation, 47-mediadisplay, 48-riveanimation).
+    if std::env::var_os("FULLAPP_SYNC_MEDIA").is_none() { std::env::set_var("FULLAPP_SYNC_MEDIA", "1"); }
     let states = load(&states_folder())?;
     // The motif matches the capture's name or the states file's (`--only explorer-` : every state of that section).
     let chosen: Vec<&State> = states.iter().filter(|s| only.is_none_or(|o| s.capture.contains(o) || s.file.contains(o))).collect();

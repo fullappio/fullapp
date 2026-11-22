@@ -44,27 +44,27 @@ pub static AD_BANNER: WidgetSpec = WidgetSpec {
     kind: Kind::AdBanner,
     code: |g, n, _| super::Code::Call(ad_code(g, n)),
     rows: &[],
-    title: None,
+    title: Some("Ad Properties"),
     packages: &[],
     stored: &[],
     description: "An AdMob banner ad (AdBanner), exported as the original's «ad_banner» (google_mobile_ads) of the widget's width and height (50 high when new): Google's test banner while Settings › AdMob › Show Test Ads is on, else this widget's iOS / Android ad unit; the AdMob app keys are in Settings › AdMob. Ads show on Android and iOS only.",
     props: &AD_PROPS,
     rules: ad_rules,
     panel: &AD_PANEL,
-    sections: &[],
+    sections: &AD_SECTIONS,
     build: Some(build_ad),
 };
 
 /// The original's AdBanner panel rows (FFAdBanner iOSAdUnitID / androidAdUnitID).
 static AD_PROPS: [PropSpec; 2] = [
-    spec_prop!("iOSAdUnitID", "iOS Ad Unit ID", PropType::Text, SpecValue::Text, "ios_ad_unit", None, "the AdMob banner ad unit shown on iOS while test ads are off (Settings › AdMob › Show Test Ads); null or \"\": none"),
-    spec_prop!("androidAdUnitID", "Android Ad Unit ID", PropType::Text, SpecValue::Text, "android_ad_unit", None, "the AdMob banner ad unit shown on Android while test ads are off; null or \"\": none"),
+    spec_prop!("iOSAdUnitID", "iOS Ad Unit ID", PropType::Text, SpecValue::Text, "ios_ad_unit", Some("ios_ad_unit"), "the AdMob banner ad unit shown on iOS while test ads are off (Settings › AdMob › Show Test Ads); null or \"\": none"),
+    spec_prop!("androidAdUnitID", "Android Ad Unit ID", PropType::Text, SpecValue::Text, "android_ad_unit", Some("android_ad_unit"), "the AdMob banner ad unit shown on Android while test ads are off; null or \"\": none"),
 ];
+static AD_DIMENSIONS: [Row; 1] = [Row::Editor(Editor::Custom(ad_dimensions))];
+static AD_SECTIONS: [super::panel::Section; 1] = [super::panel::Section::Titled("Ad Banner Dimensions", "width height size", &AD_DIMENSIONS)];
 
-/// The MuxBroadcast Properties section: a note.
-static MUX_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(mux_panel))];
-
-/// The AdBanner Properties section: the original's note, iOS Ad Unit ID, Android Ad Unit ID.
+/// Ad Properties (40-adbanner): iOS Ad Unit ID ⚙ and Android Ad Unit ID ⚙; Ad Banner Dimensions: Width (in % of the
+/// screen when new, no ⚙ nor ∞) | Height ⚙ (∞).
 static AD_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(ad_panel))];
 
 fn mux_panel(ui: &mut Ui, _: &mut PanelCtx) {
@@ -73,16 +73,46 @@ fn mux_panel(ui: &mut Ui, _: &mut PanelCtx) {
 
 /// The original's note (its "Properties for this ad banner." help, shortened) and the two ad unit IDs.
 fn ad_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.label(RichText::new("An ad banner needs the AdMob app keys (Settings › AdMob) and an ad unit ID for each platform. Run with test ads until your AdMob app passes review: the ad unit IDs may then stay empty.").color(MUTED).size(12.0));
+    use super::ff_rows as ff;
+    use crate::model::VarType;
+    let mut f = ff::Form::begin(ui);
     for (label, key) in [("iOS Ad Unit ID", "ios_ad_unit"), ("Android Ad Unit ID", "android_ad_unit")] {
-        ui.label(RichText::new(label).color(MUTED).size(12.5));
+        let cap = f.line();
+        ff::label_var(ui, f.x, cap, label, Some((key, VarType::String)), ctx.id, ctx.bindings, ctx.choices);
+        let cell = f.full(cap + 19.0);
+        if ff::bound_chip(ui, cell, key, VarType::String, ctx.bindings) { continue; }
         let mut value = ctx.props.spec.get(key).cloned().unwrap_or_default();
-        if ui.add(egui::TextEdit::singleline(&mut value).hint_text("ca-app-pub-…/…")).changed() {
-            if value.is_empty() {
-                ctx.props.spec.remove(key);
-            } else {
-                ctx.props.spec.insert(key.into(), value);
-            }
+        if ff::text_field(ui, cell, egui::Id::new(("ad-unit", ctx.id, key)), &mut value, "", 0.0).changed() {
+            if value.is_empty() { ctx.props.spec.remove(key); } else { ctx.props.spec.insert(key.into(), value); }
+        }
+    }
+    f.finish(ui);
+}
+
+fn ad_dimensions(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::ff_rows as ff;
+    use crate::model::{SizeMode, VarType};
+    use egui::{pos2, vec2, Id, Rect};
+    let mut f = ff::Form::begin(ui);
+    let cap = f.line_of(20.0, ff::FIELD);
+    for (c, (label, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
+        let x = if c == 0 { f.x } else { f.right_x() };
+        let bind = (c == 1).then_some(("height", VarType::Double));
+        ff::label_var(ui, x, cap, label, bind, ctx.id, ctx.bindings, ctx.choices);
+        let unit_key = format!("{key}_unit");
+        let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
+        if ff::units(ui, Id::new(("ad-units", ctx.id, key)), x + ff::HALF, cap, &mut percent) {
+            if percent { ctx.props.spec.insert(unit_key.clone(), "%".into()); } else { ctx.props.spec.remove(&unit_key); }
+        }
+        let cell = Rect::from_min_size(pos2(x, cap + 20.0), vec2(ff::HALF, ff::FIELD));
+    f.finish(ui);
+        if bind.is_some() && ff::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) { continue; }
+        let p = &mut *ctx.props;
+        let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
+        let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
+        if let Some(new) = ff::size_field(ui, cell, Id::new(("ad-size", ctx.id, key)), value, c == 1, "Set to infinity (fill the available height)") {
+            let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
+            if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
         }
     }
 }
@@ -104,12 +134,12 @@ fn ad_rules(p: &Project, n: &Node) -> Vec<(u8, String)> {
     let key = |k: &str| crate::settings::get(p, "admob.enabled", "false") == "true" && !crate::settings::get(p, k, "").trim().is_empty();
     let (android, ios) = (key("admob.android_app"), key("admob.ios_app"));
     if !android && !ios {
-        return vec![(2, "AdMob banner requires either an iOS or Android AdMob app key. Please navigate to the AdMob settings in App Settings to configure your app keys, or remove the AdBanner widget from your project.".into())];
+        return vec![(2, "AdMob Config: AdMob banner requires either an iOS or Android AdMob app key. Please navigate to the AdMob settings in App Settings to configure your app keys, or remove the AdBanner widget from your project.".into())];
     }
     let mut v = vec![];
     if !test_ads(p) {
         for (has_key, platform, unit) in [(ios, "iOS", "ios_ad_unit"), (android, "Android", "android_ad_unit")] {
-            if has_key && ad_unit(n, unit).is_none() {
+            if has_key && ad_unit(n, unit).is_none() && !n.props.bindings.contains_key(unit) {
                 v.push((2, format!("AdBanner needs an {platform} Ad Unit ID while Show Test Ads is off (Settings › AdMob).")));
             }
         }
@@ -175,7 +205,10 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
         .arg("height", size("height", p.height_mode, p.height))
         .arg("showsTestAd", test_ads(g.project).to_string());
     for (name, key) in [("iOSAdUnitID", "ios_ad_unit"), ("androidAdUnitID", "android_ad_unit")] {
-        if let Some(id) = ad_unit(n, key) {
+        // The ID's ⚙: the variable's value.
+        if let Some(value) = crate::bindings::dart_value(g.project, p, key) {
+            c = c.arg(name, value);
+        } else if let Some(id) = ad_unit(n, key) {
             c = c.arg(name, crate::localization::dart_string(id));
         }
     }
@@ -297,9 +330,10 @@ mod tests {
         unset.props.height_mode = SizeMode::Auto;
         p.pages[0].root.children.extend([fill, unset, Node::new(Kind::AdBanner)]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullEmbed(kind: 'Live broadcast', url: '', height: double.infinity),"), "{code}");
-        assert!(code.contains("AspectRatio(aspectRatio: 16 / 9, child: FullEmbed(kind: 'Live broadcast', url: '', height: null)),"), "{code}");
-        assert!(code.contains("FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),"), "{code}");
+        assert!(code.contains("FullMuxBroadcast(height: double.infinity, startColor: context.appColors.primary),"), "{code}");
+        assert!(code.contains("FullMuxBroadcast(startColor: context.appColors.primary),"), "{code}");
+        // 100 % of the screen's width when new (40-adbanner).
+        assert!(code.contains("FullAdBanner(width: MediaQuery.sizeOf(context).width * 1.00, height: 50.0, showsTestAd: true),"), "{code}");
     }
 
     /// A project with AdMob set up and a banner with its Android unit (bug « AdBanner » of PLAN_MIGRATION.md: the
@@ -323,7 +357,7 @@ mod tests {
     fn ad_banner_exports_a_google_mobile_ads_banner() {
         let (mut p, _) = admob_project();
         let page = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(page.contains("FullAdBanner(width: double.infinity, height: 50.0, showsTestAd: true, androidAdUnitID: 'ca-app-pub-9/10'),") && !page.contains("FullEmbed"), "{page}");
+        assert!(page.contains("FullAdBanner(width: MediaQuery.sizeOf(context).width * 1.00, height: 50.0, showsTestAd: true, androidAdUnitID: 'ca-app-pub-9/10'),") && !page.contains("FullEmbed"), "{page}");
         let widgets = crate::codegen::widgets_file(&p).text;
         assert!(widgets.contains("import 'package:google_mobile_ads/google_mobile_ads.dart';\n") && widgets.contains("class FullAdBanner extends StatefulWidget"), "{widgets}");
         assert!(widgets.contains("'ca-app-pub-3940256099942544/6300978111'") && widgets.contains("void adMobInitialize("), "{widgets}");
@@ -355,7 +389,7 @@ mod tests {
         p.settings.insert("admob.android_app".into(), " ".into());
         let got = rules(&p);
         assert_eq!(got.len(), 1);
-        assert!(got[0].1.starts_with("AdMob banner requires either an iOS or Android AdMob app key."), "{got:?}");
+        assert!(got[0].1.starts_with("AdMob Config: AdMob banner requires either an iOS or Android AdMob app key."), "{got:?}");
     }
 
     /// The export writes the app keys into AndroidManifest.xml and Info.plist (once, again on a second export) and

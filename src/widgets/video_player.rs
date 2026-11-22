@@ -14,7 +14,7 @@ use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, WidgetProps};
-use crate::widget_specs::{head, r, F, R, SOURCE};
+use crate::widget_specs::{h, head, r, F, R, SOURCE};
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -43,9 +43,9 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     description: "A media path shown as a picture (Image.network in a ClipRRect: radius and box fit) or, for a video file (.mp4, .mov, .webm, .m3u8), in «video_player» \
         with the video options. Width and Height are the widget's stored width / height; with no path, a sample photo (the stored image_seed).",
     props: &MEDIA_PROPS,
-    rules: super::no_rules,
-    panel: &PANEL,
-    sections: &[],
+    rules: media_rules,
+    panel: &MEDIA_PANEL,
+    sections: &MEDIA_SECTIONS,
     build: Some(build_media),
 };
 
@@ -64,16 +64,18 @@ pub(crate) static ROWS: &[R] = &[
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
 ];
 
-/// The Media Display rows (right/strips/mediadisplay), drawn by right::spec_ui.
+/// The Media Display rows (47-mediadisplay), drawn by crate::widgets::ff_rows: Media Path (a variable, « Unset » in
+/// red until set) and UI Builder View; Image Properties; Video Player Properties (the video's own Width | Height).
 pub(crate) static MEDIA_ROWS: &[R] = &[
     r("Media Path", "path", F::Text("")),
-    r("UI Builder View", "view", F::Choice(&["Image", "Video"], "Image")),
+    r("UI Builder View", "view", F::Choice(&["Image", "Video Player"], "Image")),
     head("Image Properties"),
     r("", "", F::Size),
     r("Border Radius", "radius", F::Num(8.0)),
     r("Box Fit", "fit", F::Fit("Cover")),
     r("Cached", "cached", F::Switch(false)),
     head("Video Player Properties"),
+    h("Width", "video_w", F::Num(300.0)), h("Height", "video_h", F::Opt),
     r("Aspect Ratio", "aspect", F::Opt),
     r("Auto Play", "autoplay", F::Switch(false)),
     r("Loop Video", "loop", F::Switch(true)),
@@ -83,12 +85,68 @@ pub(crate) static MEDIA_ROWS: &[R] = &[
     r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
 ];
 
+/// The Media Display section (Media Path, UI Builder View), Image Properties and Video Player Properties.
+static MEDIA_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(media_panel))];
+static MEDIA_IMAGE: [Row; 1] = [Row::Editor(Editor::Custom(media_image))];
+static MEDIA_VIDEO: [Row; 1] = [Row::Editor(Editor::Custom(media_video))];
+static MEDIA_SECTIONS: [super::panel::Section; 2] = [
+    super::panel::Section::Titled("Image Properties", "width height border radius box fit cached", &MEDIA_IMAGE),
+    super::panel::Section::Titled("Video Player Properties", "width height aspect ratio auto play loop controls full screen speed pause", &MEDIA_VIDEO),
+];
+
+/// Media Path: its ⚙ only (47-mediadisplay/03: a box « Unset » in red, a click sets it from a variable; a path typed by
+/// the agent or an older project shows in it); UI Builder View.
+fn media_panel(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows as ff;
+    use crate::model::VarType;
+    let mut f = ff::Form::begin(ui);
+    let cap = f.line();
+    ff::label_var(ui, f.x, cap, "Media Path", Some(("path", VarType::String)), ctx.id, ctx.bindings, ctx.choices);
+    let cell = f.full(cap + 19.0);
+    if !ff::bound_chip(ui, cell, "path", VarType::String, ctx.bindings) {
+        let path = crate::widget_specs::text(ctx.props, ctx.kind, "path");
+        if path.trim().is_empty() {
+            ff::unset_box(ui, cell);
+        } else {
+            ff::frame(ui, cell, egui::Color32::TRANSPARENT, false);
+            ui.painter().with_clip_rect(cell.shrink(2.0)).text(egui::pos2(cell.left() + 11.0, cell.center().y), egui::Align2::LEFT_CENTER, path, ff::font(13.0), ff::TEXT);
+        }
+        let response = ui.interact(cell, egui::Id::new(("media-path-box", ctx.id)), egui::Sense::click());
+        crate::bindings::variable_popup(ui, &response, ctx.id, "path", VarType::String, ctx.bindings, ctx.choices);
+    }
+    let rows: Vec<R> = MEDIA_ROWS.iter().filter(|r| r.key == "view").copied().collect();
+    ff::rows_in(ui, ctx, &mut f, &rows);
+    f.finish(ui);
+}
+
+/// Image Properties: Width | Height, Border Radius (all corners, its slider and value, Copy), Box Fit, Cached.
+fn media_image(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    use super::ff_rows as ff;
+    let mut f = ff::Form::begin(ui);
+    ff::stored_size(ui, ctx, &mut f, true);
+    ff::border_radius(ui, ctx, &mut f, "radius", true, true);
+    let rows: Vec<R> = MEDIA_ROWS.iter().filter(|r| matches!(r.key, "fit" | "cached")).copied().collect();
+    ff::rows_in(ui, ctx, &mut f, &rows);
+    f.finish(ui);
+}
+
+fn media_video(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::ff_rows::group(ui, ctx, 2); }
+
+/// A Media Display's Media Path left unset (no path, no variable): an error, as the original's (« 1 Error »).
+fn media_rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
+    let p = &n.props;
+    if crate::widget_specs::text(p, n.kind, "path").trim().is_empty() && !p.bindings.contains_key("path") {
+        return vec![(2, "MediaDisplay's Media Path is unset: set it from a variable.".into())];
+    }
+    vec![]
+}
+
 /// Box Fit (label, BoxFit's name), in the panel's order (widget_specs::FIT_ICONS).
 pub(super) const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
     ("Scale Down", "scaleDown")];
 pub(super) const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
 /// UI Builder View (label, the agent's name).
-const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video", "video")];
+const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video Player", "video")];
 
 /// A source row (Video Type, Audio Type, PDF Source: spec "source", "Network" or "Asset") as the helper class's
 /// `isAsset`; its label and help are the widget's.
@@ -179,8 +237,12 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-    let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
+    // A Media Display's video: the Video Player Properties' own Width | Height.
+    let (w, h) = if k == Kind::MediaDisplay {
+        (ws::bound_dim(g.project, p, k, "video_w").unwrap_or_else(|| "null".into()), ws::bound_dim(g.project, p, k, "video_h").unwrap_or_else(|| "null".into()))
+    } else {
+        (g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()), g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
+    };
     let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
     // A MediaDisplay's video: an asset for a path of the app's assets (it was always a network one).
     let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else if media_asset(&ws::text(p, k, "path")) { "Asset".into() } else { "Network".into() };
@@ -250,7 +312,8 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
         .arg("width", g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()))
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
-    Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
+    let all = format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius")));
+    Call::new("ClipRRect").one_line().arg("borderRadius", super::ff_rows::radius_dart(p, k, "radius", &all)).arg_call("child", image)
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FullVideoPlayer` = `SizedBox(width:,

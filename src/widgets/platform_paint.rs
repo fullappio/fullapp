@@ -97,7 +97,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let radius = ws::num(p, k, "radius");
             let path = if p.spec.contains_key("path") { ws::text(p, k, "path") } else { p.label().clone() };
             let seed = if p.spec.contains_key("path") { path.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) } else { p.image_seed() };
-            let video = if p.spec.contains_key("view") { ws::text(p, k, "view") == "Video" } else { path.ends_with(".mp4") };
+            let video = if p.spec.contains_key("view") { matches!(ws::text(p, k, "view").as_str(), "Video" | "Video Player") } else { path.ends_with(".mp4") };
             let hue = (seed.wrapping_mul(2654435761) >> 8) % 360;
             if video {
                 painter.rect_filled(rect, rr(r, radius), Color32::from_rgb(0x12, 0x14, 0x18));
@@ -273,8 +273,11 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
         // The original renders the document; the editor has no PDF engine: the page (A4, fitted to
         // the height as the capture shows it), blank rather than with lines of its own.
         Kind::PdfViewer if !r.preview => {
-            let page = Rect::from_center_size(rect.center(), vec2(rect.height() / 1.414, rect.height()));
-            painter.rect_filled(page.intersect(rect), CornerRadius::ZERO, Color32::WHITE);
+            let source = crate::widget_specs::text(p, Kind::PdfViewer, "path");
+            if !crate::pdf_page::paint(&painter, rect, r.rt.resolve(&source).trim()) {
+                let page = Rect::from_center_size(rect.center(), vec2(rect.height() / 1.414, rect.height()));
+                painter.rect_filled(page.intersect(rect), CornerRadius::ZERO, Color32::WHITE);
+            }
         }
         Kind::PdfViewer => {
             painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_gray(0x52));
@@ -305,6 +308,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             painter.galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, Color32::from_gray(0x14));
         }
         Kind::GoogleMap | Kind::StaticMap => {
+        // The file's first page as tall as the viewer, centred (49-pdfviewer/01); a blank page while it loads.
             use crate::widget_specs as ws;
             let k = n.kind;
             let google = k == Kind::GoogleMap;

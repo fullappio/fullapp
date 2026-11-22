@@ -52,6 +52,12 @@ pub mod drop_down;
 pub mod embed;
 pub mod expandable;
 pub mod flex;
+pub mod fine;
+#[cfg(test)]
+mod divers_tests;
+pub mod form_b;
+pub mod genui_chat;
+pub mod ff_rows;
 pub mod flippable_card;
 pub mod form;
 pub mod google_map;
@@ -115,6 +121,8 @@ mod prop_roundtrip_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
+mod media_tests;
+#[cfg(test)]
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PropType {
@@ -223,7 +231,9 @@ pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egu
         Kind::PinCode => pin_code::paint(r, n, part, rect),
         Kind::Signature => signature::paint(r, n, part, rect),
         Kind::CustomWidget | Kind::ComponentRef | Kind::ChildSlot | Kind::ConditionalBuilder | Kind::LottieAnimation | Kind::MediaDisplay
-        | Kind::ShaderFill | Kind::YoutubePlayer | Kind::VideoPlayer | Kind::WebView | Kind::PdfViewer | Kind::GoogleMap | Kind::StaticMap => {
+        | Kind::ShaderFill | Kind::YoutubePlayer | Kind::VideoPlayer | Kind::WebView | Kind::PdfViewer | Kind::GoogleMap | Kind::StaticMap
+        // The Rive artboard (crate::rive_paint), drawn there too (widgets/flutterflow/48-riveanimation/01: it had no part).
+        | Kind::RiveAnimation => {
             platform_paint::paint(r, n, part, rect)
         }
         _ => {}

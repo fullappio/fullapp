@@ -142,6 +142,10 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     if let Some(picked) = styles_popup(ui, &response, rect, &styles, chosen) { chosen = picked; }
     ui.add_space(2.0);
     ui.separator();
+    // A section right under it (Visibility: 50-progressbar, 46-transform/01) has its head 21 under the rule, as under
+    // any section's rule: the separator's own spacing taken back.
+    // So does every widget's (34-calendar, 28-button, 35-toggleicon/01) but Text's, whose Text field follows.
+    if node.kind != Kind::Text { ui.add_space(-10.0); }
     if chosen != node.props.widget_theme {
         if let Some(style) = themes.iter().find(|s| s.id == chosen) { apply(style, node); }
         else { node.props.widget_theme = 0; }

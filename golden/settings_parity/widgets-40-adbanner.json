@@ -1,0 +1,6 @@
+[
+{"capture": "40-adbanner/01-ajout", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "AdBanner"}},
+{"capture": "40-adbanner/02-panneau-defile", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "AdBanner"}, "steps": [{"scroll": -400, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "40-adbanner/03-panneau-bas", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "AdBanner"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"hover_at": [1100, 500]}]},
+{"capture": "40-adbanner/04-erreurs-ouvertes", "panel": "explorer", "project": {"pages": ["SecondPage"], "page_title": "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage", "add": "AdBanner"}, "steps": [{"scroll": -3000, "at": [1440, 600]}, {"click": "y>960:1 Error"}]}
+]

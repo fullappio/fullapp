@@ -1364,7 +1364,22 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
     let Some(root) = app.root() else { return };
     if root.id == id { return; }
     let Some(node) = root.find(id) else { return };
-    let fixed = [node.props.width_mode == SizeMode::Fixed, node.props.height_mode == SizeMode::Fixed];
+    // A divider's height is its space, not a size the handles drag (widgets/flutterflow/11-verticaldivider: none); a
+    // TextField's width is set in its panel only (69-textfield/01: none).
+    // Nor do PageView, Expandable, FlippableCard and SwipeableStack (13-pageview, 15-expandable, 19-flippablecard,
+    // 20-swipeablestack/01-ajout: none).
+    if matches!(node.kind, Kind::Divider | Kind::VerticalDivider | Kind::TextField | Kind::PageView | Kind::Expandable | Kind::FlippableCard | Kind::SwipeableStack
+        // Nor a map, a shader fill, a media display or a progress bar (widgets/flutterflow/38, 39, 45, 47, 50: none).
+        | Kind::StaticMap | Kind::GoogleMap | Kind::ShaderFill | Kind::MediaDisplay | Kind::ProgressBar
+        // Nor a CountController (80-counter-button/01: its box's size is set in Container Properties only).
+        | Kind::CountController) { return; }
+    // An IconButton's size is its width (one handle at its right), a CircleImage's diameter has none
+    // (widgets/flutterflow/29-iconbutton, 26-circleimage/01-ajout).
+    let fixed = match node.kind {
+        Kind::IconButton => [true, false],
+        Kind::CircleImage => [false, false],
+        _ => [node.props.width_mode == SizeMode::Fixed, node.props.height_mode == SizeMode::Fixed],
+    };
     let parent_rect = root.parent_of(id).and_then(|(pid, _)| placed.iter().find(|p| p.id == pid)).map(|p| p.rect);
     let centred = [parent_rect.is_some_and(|r| (r.center().x - sel.rect.center().x).abs() < 1.0), parent_rect.is_some_and(|r| (r.center().y - sel.rect.center().y).abs() < 1.0)];
     let rect = sel.rect;

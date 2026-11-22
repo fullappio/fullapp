@@ -136,9 +136,10 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.max_mut() = 0.0;
         }
         Kind::Blur => {
-            *p.value_mut() = 4.0;
-            *p.fill_mut() = ColorRef::Custom([255, 255, 255, 60]);
-            *p.radius_mut() = 12.0;
+            *p.value_mut() = 2.0;
+            *p.fill_mut() = ColorRef::None;
+            *p.radius_mut() = 0.0;
+        // 42-blur: Sigma X | Sigma Y 2.0, no tint, the backdrop's Border Radius unset.
         }
         Kind::Form => {
             fill_w(p);
@@ -345,9 +346,11 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.value_mut() = 12.0;
             *p.color_mut() = ColorRef::theme("Error");
         }
-        // WidgetsTest capture: across the page, 50 high.
+        // 40-adbanner: Width 100.0 in % of the screen (across the page), 50 high.
         Kind::AdBanner => {
-            fill_w(p);
+            p.width_mode = SizeMode::Fixed;
+            p.width = 100.0;
+            p.spec.insert("width_unit".into(), "%".into());
             fixed_h(p, 50.0);
         }
         Kind::ChatPage | Kind::GenUIChat => {

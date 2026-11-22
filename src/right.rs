@@ -446,7 +446,6 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
         ("Image", "Image") => "Image source and layout properties for this image.",
         ("CircleImage", "Image") => "Path and layout properties for this image.",
         ("VideoPlayer", "Video Player") => "Video source and layout properties for this video player.",
-        ("StaticMap", "Static Map") => "Layout and Metadata properties for this Static Map image",
         ("Button", "Button Default Style") => "Style and dimension properties for this button.",
         ("Form", _) if title.starts_with("Form") => "Validation properties for this form.",
         ("SlidableActionWidget", _) => "Appearance properties for this Slidable Action Widget.",
@@ -493,7 +492,16 @@ pub(crate) fn sub_section(ui: &mut Ui, q: &str, title: &str) -> bool {
 /// a 24-high row (03-column/01-panneau-haut: « Visibility », « Padding »…).
 pub(crate) fn section_head(ui: &mut Ui, title: &str, open: bool) -> (egui::Response, egui::Rect, f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-    let galley = ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+    // The icon sections' titles are FlutterFlow's grey, semibold (27-icon/03, 28-button/06: « Icon Properties »).
+    let galley = if title.ends_with("Icon Properties") {
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, crate::setup_kit::semibold(SECTION_TITLE), MUTED)
+    } else {
+        ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, title, FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT)
+    };
+    // Expandable Properties doesn't fold (widgets/flutterflow/15-expandable/03: no chevron).
+    // Nor do the Divider's, the VerticalDivider's and the Spacer's (widgets/flutterflow/09-spacer, 10-divider, 11-…).
+    // Nor do Blur Properties and Transform Properties (widgets/flutterflow/42-blur, 46-transform).
+    if matches!(title, "Expandable Properties" | "Divider Properties" | "VerticalDivider Properties" | "Spacer Properties" | "Blur Properties" | "Transform Properties") { return (response, rect, galley.width()); }
     let chevron = if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT };
     // The chevron lights up while the head is hovered (03-column/66-hover-value-key).
     ui.painter().text(rect.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, chevron.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), if response.hovered() { TEXT } else { MUTED });
@@ -2105,7 +2113,10 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // settings sit in their own sections.
     // Nor do Image, CircleImage, GridView and Stack (right/strips).
     if !matches!(k, Kind::Row | Kind::Column | Kind::Flex | Kind::ListView | Kind::Text | Kind::Image | Kind::CircleImage | Kind::GridView | Kind::Stack) && matches_query(&q,"Additional Properties keyboard input scroll axis overflow") {crate::inspector::advanced_ui(ui,&q,n,&binding_choices);}
-    if matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
+    // StaticMap, GoogleMap, AdBanner, MediaDisplay and PdfViewer have none (38-staticmap, 39-googlemap, 40-adbanner,
+    // 47-mediadisplay, 49-pdfviewer: their last section ends the panel).
+    let no_flutter_properties = matches!(n.kind, Kind::StaticMap | Kind::GoogleMap | Kind::AdBanner | Kind::MediaDisplay | Kind::PdfViewer | Kind::Button | Kind::IconButton | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::WebView | Kind::AudioPlayer);
+    if !no_flutter_properties && matches_query(&q, "Additional Flutter Properties") { crate::inspector::additional_ui(ui, &q, n); }
     if let Some(source) = imported_image { if !app.project.assets.contains(&source) { app.project.assets.push(source); } }
     if let Some(error) = image_error { app.toast(error); }
     if layout_undone { app.toast("Change undone\nThat change would have crashed the layout, so it was undone."); }
@@ -2212,6 +2223,10 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     let x = egui::Rect::from_center_size(r.right_center() - vec2(15.0, 0.0), vec2(20.0, 20.0));
     if !unset && !inherited { ui.painter().text(x.center(), Align2::CENTER_CENTER, LUCIDE_X.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED); }
     let resp = resp.on_hover_text(&shown);
+        // Not opaque: its alpha first (widgets/flutterflow/02-container/14-box-shadow-on: « #33000000 »).
+        ColorRef::Custom([r, g, b, a]) if *a != 255 => format!("#{a:02X}{r:02X}{g:02X}{b:02X}"),
+        // In lower case where the original writes it so (a shader's colours: 44-shaderwrapper, 45-shaderfill).
+        ColorRef::Custom(v) if ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_lower"))).unwrap_or(false) => format!("#{:02x}{:02x}{:02x}", v[0], v[1], v[2]),
     let on_x = !unset && !inherited && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| x.contains(p));
     if resp.clicked() && on_x {
         *c = default;

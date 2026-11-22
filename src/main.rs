@@ -9,6 +9,7 @@ mod code_check;
 mod project_yaml_read;
 mod light_editor;
 mod shader_canvas;
+mod pdf_page;
 mod audit;
 mod panel_parity;
 mod settings_parity;

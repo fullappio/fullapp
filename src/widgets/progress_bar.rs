@@ -12,12 +12,10 @@
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, VarType};
-use crate::right::{color_chip, dropdown, number_box, optional_box, size_cell, size_mode, sub_section, text_block, text_with_translate, toggle};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -90,54 +88,193 @@ fn set_diameter(p: &mut crate::model::WidgetProps, v: Value) -> Result<(), Strin
 /// The Progress Bar Properties section.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// right/progressbar: Progress Value, Progress Bar Shape, Width (linear), Diameter | Thickness, Start Angle, Animate
-/// Progress, Progress Color | Background Color, then the Text block. Progress Value, Diameter, Thickness, Start Angle
-/// and Animate Progress carry ⚙; the Text is a sub-section with Text ⚙ 文A (right/strips/progressbar).
+/// Progress Bar Properties (50-progressbar): Progress Value ⚙ (half), Progress Bar Shape (Circular, Linear), Diameter ⚙
+/// (PX | %) | Thickness and Start Angle (degree) ⚙ for a circle, Width ⚙ (PX | %) | Thickness and End Radius ⚙ for a
+/// line, Animate Progress ⚙, Progress Color ⚙ | Background Color ⚙; « Text » (⌄): Text ⚙, Theme Text Style, Font Family,
+/// Font Weight | Styling, Font Size ⚙ | Text Color ⚙, Line Height ⚙ | Letter Spacing ⚙, Text Align, Shadows and Add
+/// Shadow, Text Overflow Replacement (the Text panel's own rows, crate::text_panel).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, theme, ch) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
-    let bindings = &mut *ctx.bindings;
-    let p = &mut *ctx.props;
-    let mut value = p.value();
-    ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Progress Value", id, "value", VarType::Double, bindings, ch, |ui| { number_box(ui, ("pb-value", id), &mut value); }); });
-    if value != p.value() { *p.value_mut() = value; }
-    ui.label(RichText::new("Progress Bar Shape").color(MUTED).size(12.5));
-    dropdown(ui, if p.circular() { "Circular" } else { "Linear" }, |ui| {
-        if ui.selectable_label(p.circular(), "Circular").clicked() { *p.circular_mut() = true; ui.close(); }
-        if ui.selectable_label(!p.circular(), "Linear").clicked() { *p.circular_mut() = false; ui.close(); }
-    });
-    // The form group edited as a copy next to the common size and spec, written back when changed.
-    let mut form_v = p.form().clone();
-    let f = &mut form_v;
-    if !p.circular() {
-        crate::bindings::row(ui, "Width", k, id, bindings, ch, |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
+    use super::ff_rows as ff;
+    use crate::text_panel as tp;
+    use egui::{pos2, vec2, Id, Rect};
+    let (id, theme) = (ctx.id, ctx.theme);
+    let mut f = ff::Form::begin(ui);
+    let cap = f.line();
+    ff::label_var(ui, f.x, cap, "Progress Value", Some(("value", VarType::Double)), id, ctx.bindings, ctx.choices);
+    let cell = f.left(cap + 19.0);
+    if !ff::bound_chip(ui, cell, "value", VarType::Double, ctx.bindings) {
+        if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-value", id)), &ff::decimal(ctx.props.value() as f64), 0.0) { if let Ok(v) = t.parse() { *ctx.props.value_mut() = v; } }
     }
-    let (circular, spec, thickness) = (p.circular(), &mut p.spec, &mut p.height);
-    ui.columns(2, |cols| {
-        if circular {
-            // "Diameter ⚙" with PX | % (right/strips/progressbar).
-            let mut v = (f.diameter > 0.0).then_some(f.diameter);
-            let mut pct = spec.get("diameter_unit").is_some_and(|u| u == "%");
-            if size_cell(&mut cols[0], ("pb-diameter", id), "Diameter", &mut v, &mut pct, |ui| crate::bindings::variable_button(ui, "Diameter", id, "diameter", VarType::Double, bindings, ch)) {
-                f.diameter = v.filter(|x| x.is_finite()).unwrap_or(0.0);
-                if pct { spec.insert("diameter_unit".into(), "%".into()); } else { spec.remove("diameter_unit"); }
+    let cap = f.line();
+    ff::label(ui, f.x, cap, "Progress Bar Shape", ff::MUTED);
+    let shapes = ["Circular", "Linear"];
+    if let Some(i) = ff::dropdown(ui, Id::new(("pb-shape", id)), f.full(cap + 19.0), &shapes, usize::from(!ctx.props.circular())) { *ctx.props.circular_mut() = i == 0; }
+    let circular = ctx.props.circular();
+    // Diameter (a circle) or Width (a line) ⚙ with PX | %, no ∞; Thickness.
+    let cap = f.line_of(20.0, ff::FIELD);
+    let size_label = if circular { "Diameter" } else { "Width" };
+    ff::label_var(ui, f.x, cap, size_label, Some(("diameter", VarType::Double)), id, ctx.bindings, ctx.choices);
+    let mut pct = ctx.props.spec.get("diameter_unit").is_some_and(|u| u == "%");
+    // PX | % 9 closer to the label than at the column's end (50-progressbar/02, 08).
+    if ff::units(ui, Id::new(("pb-units", id)), f.x + ff::HALF - 9.0, cap, &mut pct) {
+        if pct { ctx.props.spec.insert("diameter_unit".into(), "%".into()); } else { ctx.props.spec.remove("diameter_unit"); }
+    }
+    let cell = Rect::from_min_size(pos2(f.x, cap + 20.0), vec2(ff::HALF, ff::FIELD));
+    if !ff::bound_chip(ui, cell, "diameter", VarType::Double, ctx.bindings) {
+        let d = ctx.props.form().diameter;
+        if let Some(v) = ff::size_field(ui, cell, Id::new(("pb-diameter", id)), (d > 0.0).then_some(d), false, "") { ctx.props.form_mut().diameter = v.filter(|x| x.is_finite()).unwrap_or(0.0); }
+    }
+    ff::label(ui, f.right_x(), cap, "Thickness", ff::MUTED);
+    let cell = Rect::from_min_size(pos2(f.right_x(), cap + 20.0), vec2(ff::HALF, ff::FIELD));
+    if !ff::bound_chip(ui, cell, "height", VarType::Double, ctx.bindings) {
+        if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-thickness", id)), &ff::decimal(ctx.props.height as f64), 0.0) { if let Ok(v) = t.parse() { ctx.props.height = v; } }
+    }
+    // Start Angle (degree) ⚙ for a circle, End Radius ⚙ for a line (half wide, empty until set).
+    let cap = f.line();
+    let cell = f.left(cap + 19.0);
+    if circular {
+        ff::label_var(ui, f.x, cap, "Start Angle (degree)", Some(("start_angle", VarType::Double)), id, ctx.bindings, ctx.choices);
+        if !ff::bound_chip(ui, cell, "start_angle", VarType::Double, ctx.bindings) {
+            let shown = ctx.props.form().start_angle.map(|a| ff::decimal(a as f64)).unwrap_or_default();
+            if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-angle", id)), &shown, 0.0) { ctx.props.form_mut().start_angle = t.parse().ok(); }
+        }
+    } else {
+        ff::label_var(ui, f.x, cap, "End Radius", Some(("end_radius", VarType::Double)), id, ctx.bindings, ctx.choices);
+        if !ff::bound_chip(ui, cell, "end_radius", VarType::Double, ctx.bindings) {
+            let shown = ctx.props.spec.get("end_radius").cloned().unwrap_or_default();
+            if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-end-radius", id)), &shown, 0.0) {
+                if t.is_empty() { ctx.props.spec.remove("end_radius"); } else { ctx.props.spec.insert("end_radius".into(), t); }
             }
         }
-        crate::bindings::row_keyed(&mut cols[1], "Thickness", id, "height", VarType::Double, bindings, ch, |ui| { number_box(ui, ("pb-thickness", id), thickness); });
-    });
-    if circular {
-        let angle = &mut f.start_angle;
-        ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Start Angle (degree)", id, "start_angle", VarType::Double, bindings, ch, |ui| optional_box(ui, ("pb-angle", id), angle)); });
     }
-    crate::bindings::row_inline(ui, "Animate Progress", id, "animate", VarType::Boolean, bindings, ch, |ui| { toggle(ui, &mut f.animate); });
-    if form_v != *p.form() { *p.form_mut() = form_v; }
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Progress Color", k, id, bindings, ch, |ui| color_chip(ui, ("pc", id), p.color_mut(), theme, ColorRef::None));
-        crate::bindings::row(&mut cols[1], "Background Color", k, id, bindings, ch, |ui| color_chip(ui, ("pt", id), p.fill_mut(), theme, ColorRef::None));
-    });
-    if sub_section(ui, "", "Text") {
-        text_with_translate(ui, id, "text", bindings, ch, p.text_mut());
-        text_block(ui, k, id, p, theme, bindings, ch, None);
+    let cap = f.switch();
+    ff::switch_label(ui, f.x, cap, "Animate Progress", Some(("animate", VarType::Boolean)), id, ctx.bindings, ctx.choices);
+    if !ctx.bindings.contains_key("animate") {
+        let mut on = ctx.props.form().animate;
+        if ff::switch(ui, Id::new(("pb-animate", id)), f.x + f.w, cap + 4.5, &mut on).changed() { ctx.props.form_mut().animate = on; }
     }
+    let cap = f.line();
+    ff::label_var(ui, f.x, cap, "Progress Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);
+    ff::label_var(ui, f.right_x(), cap, "Background Color", Some(("fill", VarType::Color)), id, ctx.bindings, ctx.choices);
+    if !ff::bound_chip(ui, f.left(cap + 19.0), "color", VarType::Color, ctx.bindings) {
+        if let Some(c) = ff::color_cell(ui, f.left(cap + 19.0), ("pc", id), &ctx.props.color().clone(), theme, ColorRef::None, false) { *ctx.props.color_mut() = c; }
+    }
+    if !ff::bound_chip(ui, f.right(cap + 19.0), "fill", VarType::Color, ctx.bindings) {
+        if let Some(c) = ff::color_cell(ui, f.right(cap + 19.0), ("pt", id), &ctx.props.fill().clone(), theme, ColorRef::None, false) { *ctx.props.fill_mut() = c; }
+    }
+    // « Text » and its rows.
+    let (open, title) = ff::sub_title(ui, &mut f, id, "Text", 18.0, true);
+    if open {
+        f.end = title + 18.0;
+        let cap = f.line();
+        ff::label_var(ui, f.x, cap, "Text", Some(("text", VarType::String)), id, ctx.bindings, ctx.choices);
+        let cell = f.full(cap + 19.0);
+        if !ff::bound_chip(ui, cell, "text", VarType::String, ctx.bindings) {
+            let mut text = ctx.props.text().clone();
+            if ff::text_field(ui, cell, Id::new(("pb-text", id)), &mut text, "", 0.0).changed() { *ctx.props.text_mut() = text; }
+        }
+        // The Text panel's rows from the Theme Text Style's field (`t`), at their places (crate::text_panel).
+        let t = f.end + 12.0 + 19.0;
+        let (x, w) = (f.x, f.w);
+        let right = x + ff::HALF + ff::GAP;
+        let p = &mut *ctx.props;
+        if p.style().is_empty() { *p.style_mut() = "Headline Small".into(); }
+        tp::label(ui, x, t - 22.0, "Theme Text Style");
+        tp::theme_style(ui, Rect::from_min_size(pos2(x, t), vec2(w, ff::FIELD)), id, p, theme);
+        let r = t + 63.0;
+        tp::label(ui, x, r - 22.0, "Font Family");
+        let family_rect = Rect::from_min_size(pos2(x, r), vec2(w, ff::FIELD));
+        tp::font_family(ui, family_rect, id, p, theme);
+        // The family's name in its own font (« Primary Family » in the theme's heading font: 50-progressbar/03).
+        let family = if p.button().font_family.is_empty() { theme.heading_font.clone() } else { p.button().font_family.clone() };
+        let shown = if p.button().font_family.is_empty() || p.button().font_family == theme.heading_font { "Primary Family".to_string() }
+            else if p.button().font_family == theme.body_font { "Secondary Family".to_string() } else { p.button().font_family.clone() };
+        if let Some(font) = ff::family_font(ui.ctx(), &family, 13.0) {
+            let inner = Rect::from_min_max(pos2(family_rect.left() + 2.0, family_rect.top() + 2.0), pos2(family_rect.right() - 30.0, family_rect.bottom() - 2.0));
+            ui.painter().rect_filled(inner, 6, ff::PANEL);
+            ui.painter().text(pos2(family_rect.left() + 11.0, family_rect.center().y), egui::Align2::LEFT_CENTER, shown, font, ff::TEXT);
+        }
+        let r = t + 127.0;
+        tp::label(ui, x, r - 22.0, "Font Weight");
+        tp::label(ui, x + 168.0, r - 21.0, "Styling");
+        tp::font_weight(ui, Rect::from_min_size(pos2(x, r), vec2(154.0, ff::FIELD)), id, p, theme);
+        tp::styling(ui, Rect::from_min_size(pos2(x + 168.0, r), vec2(w - 168.0, ff::FIELD)), id, p);
+        let r = t + 191.0;
+        let l = tp::label(ui, x, r - 22.0, "Font Size");
+        tp::variable(ui, l, "Font Size", id, "font_size", VarType::Double, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, right, r - 22.0, "Text Color");
+        tp::variable(ui, l, "Text Color", id, "text_color", VarType::Color, ctx.bindings, ctx.choices);
+        let size_r = Rect::from_min_size(pos2(x, r), vec2(ff::HALF, ff::FIELD));
+        if !ff::bound_chip(ui, size_r, "font_size", VarType::Double, ctx.bindings) {
+            let style_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
+            let shown = if p.font_size() > 0.0 { p.font_size() } else { style_size };
+            if let Some(t) = ff::number_field(ui, size_r, Id::new(("pb-font-size", id)), &ff::decimal(shown as f64), 0.0) {
+                let v: f32 = t.parse().unwrap_or(0.0);
+                *p.font_size_mut() = if v > 0.0 && v != style_size { v } else { 0.0 };
+            }
+        }
+        let color_r = Rect::from_min_size(pos2(right, r), vec2(ff::HALF, ff::FIELD));
+        if !ff::bound_chip(ui, color_r, "text_color", VarType::Color, ctx.bindings) {
+            let c = crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or(""));
+            let shown = if c == ColorRef::None { ColorRef::theme("Primary Text") } else { c };
+            ui.data_mut(|d| d.insert_temp(Id::new("color_chip_inherit"), true));
+            if let Some(c) = ff::color_cell(ui, color_r, ("pb-text-color", id), &shown, theme, ColorRef::theme("Primary Text"), false) {
+                p.spec.insert("text_color".into(), crate::widget_specs::encode_color(&c));
+            }
+            ui.data_mut(|d| d.remove::<bool>(Id::new("color_chip_inherit")));
+        }
+        let r = t + 258.0;
+        let l = tp::label(ui, x, r - 22.0, "Line Height");
+        tp::variable(ui, l, "Line Height", id, "line_height", VarType::Double, ctx.bindings, ctx.choices);
+        let l = tp::label(ui, right, r - 22.0, "Letter Spacing");
+        tp::variable(ui, l, "Letter Spacing", id, "letter_spacing", VarType::Double, ctx.bindings, ctx.choices);
+        for (c, key) in ["line_height", "letter_spacing"].into_iter().enumerate() {
+            let cell = Rect::from_min_size(pos2(if c == 0 { x } else { right }, r), vec2(ff::HALF, ff::FIELD));
+            if ff::bound_chip(ui, cell, key, VarType::Double, ctx.bindings) { continue; }
+            let v = if c == 0 { p.button().line_height } else { p.button().letter_spacing };
+            let shown = if v != 0.0 { ff::decimal(v as f64) } else { String::new() };
+            if let Some(t) = ff::number_field(ui, cell, Id::new(("pb-text-spacing", id, key)), &shown, 0.0) {
+                let v: f32 = t.parse().unwrap_or(0.0);
+                if c == 0 { p.button_mut().line_height = v.max(0.0); } else { p.button_mut().letter_spacing = v; }
+            }
+        }
+        let r = t + 321.0;
+        tp::label(ui, x, r - 22.0, "Text Align");
+        tp::text_align(ui, Rect::from_min_size(pos2(x, r), vec2(ff::HALF, ff::FIELD)), id, p);
+        // Shadows: one card each, then Add Shadow.
+        let shadows_top = t + 397.0;
+        ui.painter().text(pos2(x, shadows_top - 28.0), egui::Align2::LEFT_TOP, "Shadows", crate::setup_kit::semibold(13.0), ff::TEXT);
+        let mut remove = None;
+        for i in 0..p.button().text_shadows.len() {
+            let card = Rect::from_min_size(pos2(x, shadows_top + i as f32 * (tp::shadow_card_height() + 9.0)), vec2(w, tp::shadow_card_height()));
+            if tp::shadow_card(ui, card, id, i, p, theme) { remove = Some(i); }
+        }
+        if let Some(i) = remove {
+            p.button_mut().text_shadows.remove(i);
+            let colors = &mut p.button_mut().text_shadow_colors;
+            if i < colors.len() { colors.remove(i); }
+        }
+        let add_top = shadows_top + p.button().text_shadows.len() as f32 * (tp::shadow_card_height() + 9.0);
+        if tp::outlined(ui, Rect::from_min_size(pos2(x, add_top), vec2(ff::HALF + 1.0, ff::FIELD)), Id::new(("pb-add-shadow", id)), "Add Shadow").clicked() {
+            let b = p.button_mut();
+            let n = b.text_shadows.len();
+            b.text_shadow_colors.resize(n, ColorRef::None);
+            b.text_shadows.push([2.0, 2.0, 2.0]);
+            b.text_shadow_colors.push(ColorRef::theme("Secondary Text"));
+        }
+        // Text Overflow Replacement.
+        f.end = add_top + ff::FIELD;
+        let cap = f.line();
+        tp::label(ui, x, cap - 3.0, "Text Overflow Replacement");
+        let or = f.full(cap + 19.0);
+        let shown = p.text_overflow().map(|m| if m == crate::model::TextOverflowMode::Ellipsis { "Ellipsis (...)" } else { m.label() }).unwrap_or("Unspecified");
+        let oid = Id::new(("pb-text-overflow", id));
+        tp::select(ui, or, oid, tp::DARK, shown);
+        let rows: Vec<String> = ["Unspecified", "Clip", "Ellipsis (...)", "Fade", "Visible"].iter().map(|s| s.to_string()).collect();
+        let current = p.text_overflow().map(|m| 1 + crate::model::TextOverflowMode::ALL.iter().position(|x| *x == m).unwrap_or(0)).unwrap_or(0);
+        if let Some(i) = tp::list(ui, oid, or, w, &rows, Some(current), 5) { *p.text_overflow_mut() = if i == 0 { None } else { Some(crate::model::TextOverflowMode::ALL[i - 1]) }; }
+    }
+    f.finish(ui);
 }
 
 /// `CircularPercentIndicator(…)` or `LinearPercentIndicator(…)` on one line: the percent, the diameter (its radius:
@@ -171,8 +308,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             .arg_if(from_last, "animateFromLastPercent", || "true".into())
             .arg_if(angle.is_some(), "startAngle", || angle.clone().unwrap_or_default())
     } else {
+        // Width (the Diameter's field, PX | % or its variable: 50-progressbar/08).
+        let width = if let Some(d) = crate::bindings::dart_value(g.project, p, "diameter") { format!("({d}).toDouble()") }
+            else if p.spec.get("diameter_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).width * {:.4}", f.diameter / 100.0) } else { format!("{:.1}", f.diameter) };
         Call::new("LinearPercentIndicator").one_line()
             .arg("percent", format!("{:.2}", g.number(p, "value", p.value())))
+            .arg("width", width)
             .arg("lineHeight", format!("{:.1}", g.number(p, "height", p.height)))
             .arg("animation", animate)
             .arg_if(from_last, "animateFromLastPercent", || "true".into())
@@ -180,8 +321,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let c = c.arg_if(center.is_some(), "center", || center.clone().unwrap_or_default())
         .arg("progressColor", g.bound_color(p, "color", p.color()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()));
-    // A linear bar's rounded ends: half the thickness, or of its variable.
-    let radius = crate::bindings::dart_value(g.project, p, "height").map_or_else(|| format!("{:.1}", p.height / 2.0), |v| format!("({v}).toDouble() / 2"));
+    // A linear bar's rounded ends: its End Radius (or its variable), else half the thickness, or of its variable.
+    let end = crate::bindings::dart_value(g.project, p, "end_radius").map(|v| format!("({v}).toDouble()"))
+        .or_else(|| p.spec.get("end_radius").and_then(|v| v.trim().parse::<f32>().ok()).map(|v| format!("{v:.1}")));
+    let radius = end.unwrap_or_else(|| crate::bindings::dart_value(g.project, p, "height").map_or_else(|| format!("{:.1}", p.height / 2.0), |v| format!("({v}).toDouble() / 2")));
     if p.circular() { c } else { c.arg("barRadius", format!("Radius.circular({radius})")).arg("padding", "EdgeInsets.zero") }
 }
 
@@ -247,9 +390,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         };
         compose::flex(&mut cx.tree, spec, &[square])
     } else {
-        let bar_radius = p.height as f64 / 2.0;
+        let bar_radius = p.spec.get("end_radius").and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(p.height as f64 / 2.0);
+        // The line's Width (the Diameter's field), a share of the screen in %.
+        let width = if p.spec.get("diameter_unit").is_some_and(|u| u == "%") { cx.media.size.w * f.diameter as f64 / 100.0 } else { f.diameter as f64 };
         let child = center.unwrap_or_else(|| compose::sized_box_shrink(&mut cx.tree, None));
-        let line = compose::sized_box(&mut cx.tree, Some(f64::INFINITY), Some(p.height as f64), Some(child));
+        let line = compose::sized_box(&mut cx.tree, Some(width), Some(p.height as f64), Some(child));
         let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
             let radius = [bar_radius.min(rect.h / 2.0).min(rect.w / 2.0); 4];
             let mut back = Path::new();
@@ -266,7 +411,6 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             ops
         });
         cx.special.insert(line, Special::Sketch(painter));
-        let line = compose::expanded(&mut cx.tree, 1, line);
         let spec = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() };
         compose::flex(&mut cx.tree, spec, &[line])
     };
@@ -307,7 +451,7 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "circular": false, "text": "", "animation": true })).unwrap();
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("LinearPercentIndicator(percent: 0.25, lineHeight: 8.0, animation: true, animateFromLastPercent: true, progressColor: Color(0xFF123456), backgroundColor: context.appColors.secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),\n"), "{code}");
+        assert!(code.contains("LinearPercentIndicator(percent: 0.25, width: MediaQuery.sizeOf(context).width * 0.4000, lineHeight: 8.0, animation: true, animateFromLastPercent: true, progressColor: Color(0xFF123456), backgroundColor: context.appColors.secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),\n"), "{code}");
         let e = set(&mut p, json!({ "diameter": "big%" })).unwrap_err();
         assert!(e.contains("\"diameter\" can't be \"big%\""), "{e}");
     }

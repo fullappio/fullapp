@@ -689,6 +689,9 @@ pub const SOURCES: &[(&str, Option<&str>)] = &[
     ("SQLite Configuration", Some("SQLite")),
     ("Algolia Config", Some("Algolia")),
     ("Mux Broadcast Config", Some("Mux Livestream")),
+    // A GenUI Chat without Firebase (crate::widgets::genui_chat, 64-genui-chat/14).
+    ("GenUI Chat Configuration", Some("Firebase")),
+    ("AdMob Config", Some("AdMob")),
     ("One Signal Config", Some("OneSignal")),
     ("Payments", None),
 ];
