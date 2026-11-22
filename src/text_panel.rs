@@ -171,13 +171,15 @@ fn summary(theme: &Theme, name: &str) -> String {
 
 /// The square of a style's colour (Label styles: Secondary Text).
 fn swatch(theme: &Theme, name: &str) -> Color32 {
-    let c = theme.color(if name.starts_with("Label") || name.starts_with("Body") { "Secondary Text" } else { "Primary Text" }, false);
+    // widgets/flutterflow/23-text/03: Body Medium's square is Primary Text (#14181B) as the titles'.
+    let c = theme.color(if name.starts_with("Label") { "Secondary Text" } else { "Primary Text" }, false);
     crate::render::c32(c)
 }
 
 fn style_square(ui: &Ui, center: Pos2, color: Color32) {
-    let r = Rect::from_center_size(center, vec2(11.0, 11.0));
-    ui.painter().rect(r, 2, color, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x45)), StrokeKind::Inside);
+    // 12 wide, its edge #2E333A (23-text/03: x 1312 to 1323).
+    let r = Rect::from_min_size(pos2((center.x - 6.0).round(), (center.y - 6.0).round()), vec2(12.0, 12.0));
+    ui.painter().rect(r, 2, color, Stroke::new(1.0, EDGE), StrokeKind::Inside);
 }
 
 /// Theme Text Style: the style's square, its name in bold, its weight and size; its list over the box, wider (19).
@@ -518,15 +520,22 @@ fn outlined(ui: &mut Ui, r: Rect, id: Id, name: &str) -> egui::Response {
 /// Google | Custom pop-up to the panel's left (20).
 fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &Theme) {
     let family = p.button().font_family.clone();
-    let shown = if family.is_empty() || family == theme.heading_font { "Primary Family".to_string() } else if family == theme.body_font { "Secondary Family".to_string() } else { family.clone() };
+    // Unset, the theme style's own family (23-text/02: Body Medium → « Secondary Family »).
+    let heading = theme.styles.iter().find(|s| s.name == *p.style()).is_none_or(|s| s.heading_font);
+    let shown = if family.is_empty() { if heading { "Primary Family" } else { "Secondary Family" }.to_string() }
+        else if family == theme.heading_font { "Primary Family".to_string() } else if family == theme.body_font { "Secondary Family".to_string() } else { family.clone() };
     let lid = Id::new(("text-font-family", id));
     let resp = ui.interact(r, lid, Sense::click());
     frame(ui, r, Color32::TRANSPARENT, false);
     ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, &shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
-    let value = if family.is_empty() { "Primary Family".to_string() } else { family };
+    let value = if family.is_empty() { shown.clone() } else { family };
     if let Some(picked) = crate::nav_bar_settings::font_popup(ui, lid, r, resp.clicked(), &value, theme, true) {
-        p.button_mut().font_family = match picked.as_str() { "Primary Family" => String::new(), "Secondary Family" => theme.body_font.clone(), f => f.to_string() };
+        p.button_mut().font_family = match picked.as_str() {
+            "Primary Family" => if heading { String::new() } else { theme.heading_font.clone() },
+            "Secondary Family" => if heading { theme.body_font.clone() } else { String::new() },
+            f => f.to_string(),
+        };
     }
 }
 

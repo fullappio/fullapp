@@ -1941,41 +1941,46 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     let bare_layout = matches!(k, Kind::Divider | Kind::VerticalDivider | Kind::Spacer);
     if !bare_layout && matches!(parent_kind, Some(Kind::Row) | Some(Kind::Column) | Some(Kind::Flex)) && k != Kind::Spacer && matches_query(&q, "Expansion flex expanded flexible") {
-        // "Expansion ⓘ  [Flex]  [fold | unfold | move]" (right/hover/exp-*, i-exp).
+        // "Expansion ⓘ  [Flex]  [fold | unfold | move]" (right/hover/exp-*, i-exp). widgets/flutterflow/23-text/01-ajout:
+        // a row 32 high 10 under the previous rule and 10 above its own; the bar of 94 (#23282E, its cells 28 × 26
+        // three in, the chosen one #16181B) at the content's end, the Flex box 56 wide 9 before it.
         let vertical = parent_kind != Some(Kind::Row);
         let axis = if vertical { "vertical" } else { "horizontal" };
-        ui.add_space(4.0);
-        let row = ui.horizontal(|ui| {
-            let title = ui.label(RichText::new("Expansion").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    let mode = if p.flex == 0 { 0 } else if p.flexible { 1 } else { 2 };
-                    // Lucide fold / unfold / move, vertical in a Column and horizontal in a Row.
-                    let glyphs = if vertical { ['\u{e43c}', '\u{e43e}', '\u{e1c7}'] } else { ['\u{e43b}', '\u{e43d}', '\u{e1c6}'] };
-                    let tips = [format!("Default: don't fill the {axis} axis"), format!("Flexible: take up to the available {axis} space"), format!("Expanded: fill the {axis} space")];
-                    for i in (0..3).rev() {
-                        let (r, resp) = ui.allocate_exact_size(vec2(28.0, 26.0), Sense::click());
-                        if mode == i { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i { TEXT } else { MUTED });
-                        if resp.on_hover_text(&tips[i]).clicked() {
-                            match i { 0 => { p.flex = 0; p.flexible = false; } 1 => { p.flex = p.flex.max(1); p.flexible = true; } _ => { p.flex = p.flex.max(1); p.flexible = false; } }
-                        }
-                    }
-                });
-                // "Flex" stays a hint while the widget doesn't flex.
-                let key = ui.make_persistent_id(("expansion-flex", id));
-                let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if p.flex > 1 { p.flex.to_string() } else { String::new() });
-                let response = ui.add_enabled(p.flex > 0, egui::TextEdit::singleline(&mut text).hint_text("Flex").desired_width(40.0).vertical_align(egui::Align::Center).min_size(vec2(54.0, 30.0)));
-                let response = if p.flex > 0 { response } else { response.on_disabled_hover_text("Disabled.\nOnly applicable when Expansion is set to Flexible or Expanded.") };
-                if response.changed() { if let Ok(v) = text.trim().parse::<u32>() { if (1..=99).contains(&v) { p.flex = v as _; } } }
-                if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-            });
-            title
-        });
-        let title = row.inner;
-        title_info(ui, row.response.rect, ui.rect_contains_pointer(row.response.rect), title.rect.width(), "If multiple widgets inside a Row/Column are Expanded, the \"Flex\" dictates the amount of space each widget takes up.\nFor example, if widget A has Flex = 1 and widget B has Flex = 2, then A will be given 1/3 of the available space, and B will be given 2/3 of it.");
-        ui.separator();
+        let saved_spacing = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(11.0);
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+        let title = ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, "Expansion", FontId::new(SECTION_TITLE, crate::render::bold_family()), TEXT);
+        let bar = egui::Rect::from_min_size(egui::pos2(row.right() - 94.0, row.top()), vec2(94.0, 32.0));
+        ui.painter().rect_filled(bar, 8, Color32::from_rgb(0x23, 0x28, 0x2E));
+        let mode = if p.flex == 0 { 0 } else if p.flexible { 1 } else { 2 };
+        // Lucide fold / unfold / move, vertical in a Column and horizontal in a Row.
+        let glyphs = if vertical { ['\u{e43c}', '\u{e43e}', '\u{e1c7}'] } else { ['\u{e43b}', '\u{e43d}', '\u{e1c6}'] };
+        let tips = [format!("Default: don't fill the {axis} axis"), format!("Flexible: take up to the available {axis} space"), format!("Expanded: fill the {axis} space")];
+        for i in 0..3 {
+            let cell = egui::Rect::from_min_size(egui::pos2(bar.left() + 3.0 + 29.0 * i as f32, bar.top() + 3.0), vec2(28.0, 26.0));
+            let resp = ui.interact(cell, ui.make_persistent_id(("expansion-mode", id, i)), Sense::click());
+            if mode == i { ui.painter().rect_filled(cell, 6, Color32::from_rgb(0x16, 0x18, 0x1B)); }
+            ui.painter().text(cell.center(), Align2::CENTER_CENTER, glyphs[i].to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if mode == i || resp.hovered() { TEXT } else { MUTED });
+            if resp.on_hover_text(&tips[i]).clicked() {
+                match i { 0 => { p.flex = 0; p.flexible = false; } 1 => { p.flex = p.flex.max(1); p.flexible = true; } _ => { p.flex = p.flex.max(1); p.flexible = false; } }
+            }
+        }
+        // "Flex" stays a hint while the widget doesn't flex (its box dimmer, inert).
+        let flex_box = egui::Rect::from_min_size(egui::pos2(bar.left() - 64.0, row.top()), vec2(56.0, 32.0));
+        ui.painter().rect_stroke(flex_box, 8, Stroke::new(1.0, if p.flex > 0 { Color32::from_rgb(0x2E, 0x33, 0x3A) } else { Color32::from_rgb(0x1E, 0x22, 0x26) }), StrokeKind::Inside);
+        let key = ui.make_persistent_id(("expansion-flex", id));
+        let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if p.flex > 1 { p.flex.to_string() } else { String::new() });
+        let inner = egui::Rect::from_min_max(egui::pos2(flex_box.left() + 10.0, flex_box.top() + 1.0), egui::pos2(flex_box.right() - 4.0, flex_box.bottom() - 1.0));
+        let response = ui.put(inner, egui::TextEdit::singleline(&mut text).frame(false).interactive(p.flex > 0).font(FontId::proportional(13.0)).text_color(TEXT).margin(egui::Margin::ZERO)
+            .vertical_align(egui::Align::Center).hint_text(RichText::new("Flex").size(13.0).color(MUTED)));
+        let response = if p.flex > 0 { response } else { response.on_hover_text("Disabled.\nOnly applicable when Expansion is set to Flexible or Expanded.") };
+        if response.changed() { if let Ok(v) = text.trim().parse::<u32>() { if (1..=99).contains(&v) { p.flex = v as _; } } }
+        if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
+        title_info(ui, row, ui.rect_contains_pointer(row), title.width(), "If multiple widgets inside a Row/Column are Expanded, the \"Flex\" dictates the amount of space each widget takes up.\nFor example, if widget A has Flex = 1 and widget B has Flex = 2, then A will be given 1/3 of the available space, and B will be given 2/3 of it.");
+        ui.add_space(10.0);
+        section_rule(ui);
+        ui.spacing_mut().item_spacing.y = saved_spacing;
     }
     if !bare_layout {
     section(ui, &q, "Padding", "padding spacing", |ui| {

@@ -129,12 +129,14 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     let mut chosen = node.props.widget_theme;
     // "Widget Styling" over a full-width outlined button (live captures; 05-text/01: its ink 17 under the search box,
     // the button 38 under it).
-    ui.add_space(8.0);
-    ui.label(RichText::new("Widget Styling").font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
+    // widgets/flutterflow/23-text/01-ajout: the title's ink 25 under the search box, semibold; the button's edge #21252A,
+    // the rule 11 under it.
+    ui.add_space(12.0);
+    ui.label(RichText::new("Widget Styling").font(crate::setup_kit::semibold(13.5)).color(TEXT));
     ui.add_space(8.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
     ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { egui::Color32::TRANSPARENT },
-        egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(0x21, 0x25, 0x2A)), egui::StrokeKind::Inside);
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, egui::FontId::new(13.0, crate::render::bold_family()), TEXT);
     let styles: Vec<(u64, String)> = themes.iter().filter(|s| s.kind == node.kind).map(|s| (s.id, s.name.clone())).collect();
     if let Some(picked) = styles_popup(ui, &response, rect, &styles, chosen) { chosen = picked; }

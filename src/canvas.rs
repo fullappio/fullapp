@@ -888,15 +888,21 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     });
     if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
         // round13/canvas-settings.png, image-selected.png: a 1 px outline and a tag in SELECTION_TEAL.
-        body_clip.rect_stroke(sel.rect, CornerRadius::same(2), Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside);
+        // widgets/flutterflow/23-text, 28-button/01-ajout: a square 1 px outline (#3C877E) and the name on a tag 17.5
+        // high sitting on the outline's top left corner, above the widget (over the app bar for the body's first
+        // widget), its top corners rounded, the name in white semibold 12, 7 in.
+        body_clip.rect_stroke(sel.rect, CornerRadius::ZERO, Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside);
         let node = app.root().and_then(|r| r.find(app.selected.unwrap_or(sel.id)));
         if let Some(node) = node {
             let label = node.display_name();
-            let g = painter.layout_no_wrap(label, FontId::proportional(11.0), Color32::WHITE);
-            let tag = Rect::from_min_size(pos2(sel.rect.left(), sel.rect.top() - g.size().y - 6.0), g.size() + vec2(10.0, 4.0));
-            let tag = if tag.top() < out.body.top() { tag.translate(vec2(0.0, sel.rect.height() + g.size().y + 8.0).min(vec2(0.0, 30.0))) } else { tag };
-            body_clip.rect_filled(tag, CornerRadius::same(3), SELECTION_TEAL);
-            body_clip.galley(tag.min + vec2(5.0, 2.0), g, Color32::WHITE);
+            let g = painter.layout_no_wrap(label, FontId::new(12.0, crate::render::bold_family()), Color32::WHITE);
+            let tag_h = 17.5;
+            let mut tag = Rect::from_min_size(pos2(sel.rect.left() - 1.0, sel.rect.top() - 1.0 - tag_h), vec2(g.size().x + 14.0, tag_h));
+            // No room above the screen's top: inside the widget's corner.
+            if tag.top() < screen_rect.top() { tag = tag.translate(vec2(0.0, tag_h + 1.0)); }
+            let tag_clip = painter.with_clip_rect(screen_rect.intersect(painter.clip_rect()));
+            tag_clip.rect_filled(tag, CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, SELECTION_TEAL);
+            tag_clip.galley(pos2(tag.left() + 7.0, tag.center().y - g.size().y / 2.0), g, Color32::WHITE);
         }
     }
     let _ = outline;
@@ -1169,7 +1175,7 @@ pub const OVERFLOW_LABEL_SIZE: f32 = 7.5;
 
 /// The canvas selection's outline and name tag (measured on the live captures, converted from the
 /// display profile to sRGB: #239689, the theme's Success #249689).
-pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x24, 0x96, 0x89);
+pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x3C, 0x87, 0x7E);
 
 /// Snap grid width and height: ↳ Width / ↳ Height 1.0 on round13/snapping-on.png.
 pub const SNAP_DEFAULT: f32 = 1.0;
