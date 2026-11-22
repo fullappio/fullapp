@@ -71,10 +71,14 @@ pub(crate) fn type_and_value(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx:
     let current = crate::widget_specs::text(ctx.props, ctx.kind, "type");
     if let Some(i) = fine::type_select(ui, r, Id::new(("drag-type", ctx.id)), &current) { ctx.props.spec.insert("type".into(), fine::DATA_TYPES[i].0.into()); }
     lay.next(fine::ROW);
-    if let Some(row) = value { fine::spec_rows(ui, lay, ctx, std::slice::from_ref(row)); }
+    // The section's rule 17 under Value's box (62-draggable/02).
+    if let Some(row) = value { fine::spec_rows(ui, lay, ctx, std::slice::from_ref(row)); lay.y += 10.0; }
 }
 
-fn child_when_dragging(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::fine::spec(ui, ctx, &ROWS[2..3]); }
+/// Enable, the section 7 longer than it (62-draggable/04: Feedback 65 under Enable).
+fn child_when_dragging(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) {
+    super::fine::body(ui, |ui, lay| { super::fine::spec_rows(ui, lay, ctx, &ROWS[2..3]); lay.space(7.0); });
+}
 fn feedback(ui: &mut egui::Ui, ctx: &mut super::panel::PanelCtx) { super::fine::spec(ui, ctx, &ROWS[3..4]); }
 
 /// `Draggable<T>(data: …,` then `feedback:` (the custom feedback or the child, in a transparent Material),

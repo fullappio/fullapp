@@ -117,6 +117,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         let ty = crate::widget_specs::text(ctx.props, Kind::Tooltip, "type");
         if let Some(i) = fine::select(ui, r, Id::new(("tooltip-type", id)), &ty, &["Text", "Component"]) { ctx.props.spec.insert("type".into(), ["Text", "Component"][i].into()); }
         lay.next(ROW);
+        // Message 42 under Tooltip Type's box text (58-tooltip/03).
+        lay.y += 2.0;
         if fine::sub_head(ui, lay, Id::new(("tooltip-message", id)), "Message", fine::TEXT, true) {
             fine::label(ui, ctx, lay.x, lay.y, "Text", Some(("text", VarType::String)));
             let field = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
@@ -126,15 +128,19 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             lay.next(ROW);
             fine::text_block(ui, lay, ctx, fine::TextBlock { styling: true, color: "Primary Text" });
             // Message closes with a rule across the card, Trigger Mode 20 under it (58-tooltip/09).
-            ui.painter().hline(lay.x - 12.0..=lay.x + lay.w + 12.0, lay.y + 0.5, egui::Stroke::new(1.0, crate::right::SECTION_RULE));
-            lay.y += 20.0;
+            // The rule 32 under Text Overflow Replacement's text, Trigger Mode's capitals 15 under it (58-tooltip/07).
+            ui.painter().hline(lay.x - 12.0..=lay.x + lay.w + 12.0, lay.y + 2.5, egui::Stroke::new(1.0, crate::right::SECTION_RULE));
+            lay.y += 14.0;
         }
         crate::text_panel::label(ui, lay.x, lay.y, "Trigger Mode");
         let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
         let trigger = if ctx.props.form().tooltip_trigger == "Long Press" { "Long Press" } else { "Tap" };
         if let Some(i) = fine::select(ui, r, Id::new(("tooltip-trigger", id)), trigger, &["Tap", "Long Press"]) { ctx.props.form_mut().tooltip_trigger = ["Tap", "Long Press"][i].into(); }
         lay.next(ROW);
+        // Show Tooltip on Focus 72 under Trigger Mode's label, Preferred Direction 35 under it (58-tooltip/05, 07).
+        lay.y += 1.0;
         fine::spec_rows(ui, lay, ctx, &ROWS[..1]);
+        lay.y += 3.0;
         crate::text_panel::label(ui, lay.x, lay.y, "Preferred Direction");
         let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER), vec2(lay.w, FIELD));
         let directions = ["Below", "Above", "Left", "Right"];
@@ -143,11 +149,16 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             ctx.props.form_mut().prefer_above = i == 1;
         }
         lay.next(ROW);
-        fine::spec_rows(ui, lay, ctx, &ROWS[1..7]);
+        // The bubble's rows 65 apart, Padding 67 under Border Radius (58-tooltip/05, 06).
+        lay.y += 2.0;
+        for pair in [1..3, 3..5, 5..7] { fine::spec_rows(ui, lay, ctx, &ROWS[pair]); lay.y += 2.0; }
+        lay.y -= 3.0;
         let mut padding = crate::widget_specs::pad(ctx.props, Kind::Tooltip, "padding");
         let before = padding;
         fine::padding_row(ui, lay, ctx, "Padding", "tooltip", &mut padding, true);
         if padding != before { ctx.props.spec.insert("padding".into(), padding.map(|v| v.to_string()).join(",")); }
+        // Wait | Show Duration 68 under Padding (58-tooltip/06).
+        lay.y += 2.0;
         fine::spec_rows(ui, lay, ctx, &ROWS[8..10]);
     });
 }

@@ -339,7 +339,9 @@ fn icon_select(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key:
     // Its box 4 lower than a field's (64-genui-chat/08, 11).
     let r = Rect::from_min_size(pos2(lay.x, lay.y + UNDER + 4.0), vec2(lay.w, FIELD));
     let labels: Vec<&str> = icons.iter().map(|(l, _)| *l).collect();
-    if let Some(i) = super::fine::plain_select(ui, r, Id::new(("genui-icon", ctx.id, key)), &ws::text(ctx.props, K, key), &labels) { ctx.props.spec.insert(key.into(), labels[i].into()); }
+    // The default in grey while it stands (64-genui-chat/09, 11).
+    let color = if ctx.props.spec.contains_key(key) { super::fine::TEXT } else { super::fine::MUTED };
+    if let Some(i) = super::fine::plain_select_in(ui, r, Id::new(("genui-icon", ctx.id, key)), &ws::text(ctx.props, K, key), &labels, color) { ctx.props.spec.insert(key.into(), labels[i].into()); }
     lay.next(ROW + 4.0);
 }
 
@@ -430,9 +432,10 @@ fn avatars(ui: &mut Ui, ctx: &mut PanelCtx) {
         if !ws::on(ctx.props, K, "avatars") { return; }
         fine::spec_rows(ui, lay, ctx, &rows(&["avatar_size"]));
         for (title, kind_key, path_key) in [("User Avatar", "user_avatar_type", "user_avatar"), ("AI Avatar", "ai_avatar_type", "ai_avatar")] {
-            lay.space(11.0);
-            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, crate::setup_kit::semibold(13.0), fine::MUTED);
-            lay.y += 36.0;
+            // The title 49 under the field above, regular, Image Type 31 under it (64-genui-chat/11).
+            lay.space(17.0);
+            ui.painter().text(pos2(lay.x, lay.y), Align2::LEFT_TOP, title, crate::setup_kit::regular(13.0), fine::MUTED);
+            lay.y += 31.0;
             let r = row(kind_key);
             let current = ws::text(ctx.props, K, kind_key);
             crate::text_panel::label(ui, lay.x, lay.y, r.label);

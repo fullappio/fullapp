@@ -85,6 +85,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             });
         }
         lay.next(fine::UNDER + 104.0);
+        // Selectable's label 179 under Data's (61-markdown/02).
+        lay.y += 3.0;
         let mut on = ctx.props.form().selectable;
         if fine::switch_row(ui, lay, ctx, "Selectable", Some(("selectable", VarType::Boolean)), &mut on, true) { ctx.props.form_mut().selectable = on; }
     });

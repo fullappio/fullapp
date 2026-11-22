@@ -87,7 +87,7 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     let child_names: Vec<String> = ctx.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { c.children.first().map(|g| g.display_name()).unwrap_or_default() } else { c.display_name() }).collect();
     let p = &mut *ctx.props;
     let red = Color32::from_rgb(0xFF, 0x59, 0x63);
-    let line = Color32::from_rgb(0x3A, 0x3F, 0x45);
+    let line = Color32::from_rgb(0x1E, 0x22, 0x26);
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let mut conditions = conditions(p);
     let shown_branch: usize = p.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -128,13 +128,14 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
     let mut last_check = y;
     for (i, condition) in conditions.iter_mut().enumerate() {
         // « First Condition », or « Otherwise » with its 🗑 for an Else If.
-        let label = ui.painter().text(pos2(x, y), Align2::LEFT_TOP, if i == 0 { "First Condition" } else { "Otherwise" }, crate::setup_kit::regular(12.0), MUTED);
+        let label = ui.painter().text(pos2(x, y - 1.0), Align2::LEFT_TOP, if i == 0 { "First Condition" } else { "Otherwise" }, crate::setup_kit::regular(12.0), MUTED);
         if i > 0 {
             let trash = Rect::from_center_size(pos2(x + w - 41.0, label.center().y), vec2(20.0, 20.0));
             ui.painter().text(trash.center(), Align2::CENTER_CENTER, '\u{e18d}'.to_string(), lucide(14.0), red);
             if ui.interact(trash, Id::new(("cb-delete", id, i)), Sense::click()).on_hover_text("Delete condition").clicked() { remove = Some(i); }
         }
-        let top = y + 16.0;
+        // IF 32 under the label's capitals, THEN 38 under IF (59-conditionalbuilder/02).
+        let top = y + 22.0;
         let c = chip(ui, top, if i == 0 { "IF" } else { "ELSE IF" }, Color32::from_rgb(0x9A, 0xA0, 0xA6), Color32::from_rgb(0x23, 0x27, 0x2E));
         // The condition: a Boolean variable, « Unset » in red.
         let field = Rect::from_min_max(pos2(field_x, top), pos2(x + w - 33.0, top + FIELD));
@@ -156,31 +157,36 @@ fn panel_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx) {
             if ui.button("Clear condition").clicked() { condition.clear(); ui.close(); }
             if i > 0 && ui.button("Delete condition").clicked() { remove = Some(i); ui.close(); }
         });
-        let then = chip(ui, top + 40.0, "THEN", Color32::from_rgb(0x5B, 0x4D, 0xF5), Color32::from_rgb(0x1F, 0x22, 0x3A));
-        branch(ui, top + 40.0, x + w - 33.0, i);
+        let then = chip(ui, top + 38.0, "THEN", Color32::from_rgb(0x4B, 0x39, 0xEF), Color32::from_rgb(0x23, 0x27, 0x2E));
+        branch(ui, top + 38.0, x + w - 33.0, i);
         ui.painter().vline(c.center().x, c.bottom()..=then.top(), Stroke::new(1.0, line));
-        last_check = top + 88.0;
+        last_check = top + 86.0;
         check(ui, last_check, i, &mut show);
         // The line goes on down to ⊕.
-        ui.painter().vline(c.center().x, then.bottom()..=last_check + 41.0 - 9.0, Stroke::new(1.0, line));
-        y = last_check + 37.0 - 4.0;
+        ui.painter().vline(c.center().x, then.bottom()..=last_check + 42.0, Stroke::new(1.0, line));
+        y = last_check + 31.0;
     }
     // ⊕ on its rule (Add Condition).
-    let plus_y = last_check + 41.0;
+    let plus_y = last_check + 42.0;
     ui.painter().hline(x..=x + w, plus_y, Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2E, 0x34)));
-    let plus = Rect::from_center_size(pos2(x + 24.0, plus_y), vec2(18.0, 18.0));
-    ui.painter().circle_filled(plus.center(), 9.0, crate::app_details::PANEL);
-    ui.painter().text(plus.center(), Align2::CENTER_CENTER, '\u{e13d}'.to_string(), lucide(16.0), TEXT);
+    // ⊕: a ring 27 across over the line and the rule, its « + » 12 wide (59-conditionalbuilder/03).
+    let plus = Rect::from_center_size(pos2(x + 23.5, plus_y), vec2(27.0, 27.0));
+    ui.painter().vline(plus.center().x, plus_y..=plus_y + 26.0, Stroke::new(1.0, line));
+    ui.painter().circle(plus.center(), 13.5, crate::app_details::PANEL, Stroke::new(1.0, Color32::from_rgb(0x23, 0x26, 0x2C)));
+    let pc = plus.center();
+    ui.painter().line_segment([pc - vec2(6.0, 0.0), pc + vec2(6.0, 0.0)], Stroke::new(2.0, TEXT));
+    ui.painter().line_segment([pc - vec2(0.0, 6.0), pc + vec2(0.0, 6.0)], Stroke::new(2.0, TEXT));
     let add = ui.interact(plus, Id::new(("cb-add", id)), Sense::click()).on_hover_text("Add Condition").clicked();
-    let else_top = plus_y + 27.0;
+    let else_top = plus_y + 26.0;
     let else_index = else_branch(conditions.len(), child_names.len());
     chip(ui, else_top, "ELSE", Color32::from_rgb(0x9A, 0xA0, 0xA6), Color32::from_rgb(0x23, 0x27, 0x2E));
     branch(ui, else_top, x + w, else_index);
     check(ui, else_top + 48.0, else_index, &mut show);
-    lay.y = else_top + 48.0 + 12.0 + super::fine::AFTER;
+    lay.y = else_top + 48.0 + 15.0 + super::fine::AFTER;
     lay.first = false;
     if let Some(i) = remove { conditions.remove(i); p.spec.insert("cb_remove".into(), i.to_string()); if show >= i && show > 0 { show -= 1; } }
-    if add { conditions.push(String::new()); p.spec.insert("cb_add".into(), "1".into()); }
+    // A new Else If is the branch the builder shows (59-conditionalbuilder/06).
+    if add { conditions.push(String::new()); p.spec.insert("cb_add".into(), "1".into()); show = conditions.len() - 1; }
     *p.label_mut() = conditions.first().cloned().unwrap_or_default();
     let extra: Vec<String> = conditions.iter().skip(1).cloned().collect();
     if extra.is_empty() { p.spec.remove("else_if"); } else { p.spec.insert("else_if".into(), extra.join("\n")); }

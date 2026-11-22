@@ -106,10 +106,11 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         lay.next(ROW);
         // Position (Start or End): the two corners (52-badge/08).
         crate::text_panel::label(ui, lay.x, lay.y, "Position (Start or End)");
-        let bar = Rect::from_min_size(pos2(lay.x, lay.y + UNDER - 3.0), vec2(lay.w, FIELD));
+        // The bar 24 under the label's capitals, Padding 73 under them (52-badge/05).
+        let bar = Rect::from_min_size(pos2(lay.x, lay.y + UNDER + 5.0), vec2(lay.w, FIELD));
         let at = if ctx.props.form().badge_start { 0 } else { 1 };
         if let Some(i) = fine::icon_bar(ui, bar, Id::new(("badge-pos", ctx.id)), &[('\u{e274}', "Start"), ('\u{e273}', "End")], at) { ctx.props.form_mut().badge_start = i == 0; }
-        lay.next(ROW - 3.0);
+        lay.next(ROW + 3.0);
         let mut padding = ctx.props.form().badge_padding;
         fine::padding_row(ui, lay, ctx, "Padding", "badge", &mut padding, false);
         if padding != ctx.props.form().badge_padding { ctx.props.form_mut().badge_padding = padding; }

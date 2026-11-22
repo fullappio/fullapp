@@ -126,13 +126,14 @@ pub static SECTIONS: [Section; 9] = [
 fn broadcast(ui: &mut Ui, ctx: &mut PanelCtx) {
     use super::fine;
     fine::body(ui, |ui, lay| {
-        // The switch 37 under the title (54-muxbroadcast/03).
-        lay.y += 4.0;
+        // The switch 37 under the title (54-muxbroadcast/03: fine::switch_row).
         fine::spec_rows(ui, lay, ctx, &rows(&["show_streaming", "latency", "audio"]));
         fine::size_pair(ui, lay, ctx, true);
         let value = ws::opt(ctx.props, K, "radius");
         let right = lay.x + lay.w;
         if let Some(v) = fine::radius_row(ui, lay, ctx, "radius", value, right) { set_number(ctx, "radius", v); }
+        // Start Button Style's title 81 under the field (54-muxbroadcast/03).
+        lay.space(2.0);
     });
 }
 
@@ -176,12 +177,13 @@ fn start_text(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// An icon's chip (its ⚙ on the head above it) then Icon Size ⚙ | Icon Color ⚙ (54-muxbroadcast/05).
 fn icon_rows(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &'static str, more: &[&str]) {
     use super::fine;
-    let top = lay.y - 3.0;
+    // The chip 41 under the head's title, Icon Size 28 under the chip's text (54-muxbroadcast/05).
+    let top = lay.y - 1.0;
     let bound = crate::text_panel::bound_chip(ui, egui::Rect::from_min_size(egui::pos2(lay.x, top), egui::vec2(fine::HALF, fine::FIELD)), (ctx.id, key), ctx.bindings, key);
     if !bound {
         if let Some(v) = fine::icon_chip(ui, ctx, lay.x, top, key, &ws::text(ctx.props, K, key)) { ctx.props.spec.insert(key.into(), v); }
     }
-    lay.y = top + fine::FIELD + fine::AFTER + 1.0;
+    lay.y = top + fine::FIELD + fine::AFTER - 1.0;
     lay.first = false;
     fine::spec_rows(ui, lay, ctx, &rows(more));
 }
@@ -203,7 +205,7 @@ fn icon_head(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, key: &
     ui.painter().text(chevron, Align2::CENTER_CENTER, if open { crate::setup_kit::icon::CHEVRON_DOWN } else { crate::setup_kit::icon::CHEVRON_RIGHT }.to_string(), crate::setup_kit::lucide(13.0), super::fine::MUTED);
     if ui.interact(Rect::from_center_size(chevron, vec2(24.0, 24.0)), id, Sense::click()).clicked() { open = !open; ui.data_mut(|d| d.insert_temp(open_id, open)); }
     // The chip 28 under the label's top (54-muxbroadcast/07).
-    lay.y = top + 31.0;
+    lay.y = top + 30.0;
     lay.first = false;
     open
 }
