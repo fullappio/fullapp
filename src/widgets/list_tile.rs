@@ -461,11 +461,15 @@ pub(super) fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node, call: &crate
         };
         Some(f::text(cx, span, align, None, true, overflow))
     };
-    let title = match text(cx, "title", p.text(), BODY_LARGE) {
+    // The canvas's Material 2 lines are as high as their font (72-checkboxlisttile/01, 74-switchlisttile/01).
+    let m2 = f::canvas_m2(cx);
+    let line = |i: crate::layout::style::Inherited| if m2 { crate::layout::style::Inherited { height: None, leading_distribution: None, ..i } } else { i };
+    let (body_large, body_medium) = (line(BODY_LARGE), line(BODY_MEDIUM));
+    let title = match text(cx, "title", p.text(), body_large) {
         Some(b) => b,
         None => crate::layout::compose::sized_box_shrink(&mut cx.tree, None),
     };
-    let subtitle = text(cx, "subtitle", p.label(), BODY_MEDIUM);
+    let subtitle = text(cx, "subtitle", p.label(), body_medium);
     // An Icon is `SizedBox(size, size)` (24 from the IconTheme when not set).
     let icon = |cx: &mut crate::layout::BuildCx, arg: &str, part: u8| {
         let i = Dart::parse(d.get(arg)?)?;
