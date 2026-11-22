@@ -305,6 +305,11 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     let r = egui::Rect::from_min_size(egui::pos2(f.x, cap + 21.0), vec2(132.0, FIELD));
     let mut c = ui.new_child(egui::UiBuilder::new().max_rect(r));
     crate::icon_picker::button_clearable(&mut c, ("lt-icon", id), ctx.props.icon_mut(), ctx.custom_icons);
+    if ctx.props.icon().is_empty() && !ctx.bindings.contains_key("trailing_icon") {
+        f.finish(ui);
+        crate::right::section_rule(ui);
+        return;
+    }
     let cap = f.custom(14.0, 19.0 + FIELD, 10.0);
     fr::label_var(ui, f.x, cap, "Icon Size", Some(("icon_size", VarType::Double)), id, ctx.bindings, ctx.choices);
     fr::label_var(ui, f.right_x(), cap, "Icon Color", Some(("color", VarType::Color)), id, ctx.bindings, ctx.choices);

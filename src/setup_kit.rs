@@ -642,7 +642,13 @@ pub mod flow {
             return ui.fonts_mut(|f| f.layout_job(job));
         }
         let index_of = |byte: usize| chars.partition_point(|(b, _)| *b < byte);
-        let breaks: Vec<usize> = unicode_linebreak::linebreaks(text).map(|(b, _)| index_of(b)).filter(|&i| i > 0 && i < n).collect();
+        let mut breaks: Vec<usize> = unicode_linebreak::linebreaks(text).map(|(b, _)| index_of(b)).filter(|&i| i > 0 && i < n).collect();
+        // ICU's LB25 keeps « / » to a digit only inside a number (« 529/529 »); « videos/529 » breaks after the « / »
+        // (32-videoplayer/03: « https://assets.mixkit.co/videos/ » on the first line).
+        for i in 2..n {
+            if chars[i - 1].1 == '/' && chars[i].1.is_ascii_digit() && !chars[i - 2].1.is_ascii_digit() && !breaks.contains(&i) { breaks.push(i); }
+        }
+        breaks.sort_unstable();
         // Whether the characters start..end fit (a line's trailing spaces don't count).
         let fits = |start: usize, end: usize| {
             let mut e = end;

@@ -98,9 +98,9 @@ fn toggle_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         if !open { y += 40.0; continue; }
         let icap = y + 30.0;
         fr::label(u, x, icap, "Icon", fr::MUTED);
-        let r = egui::Rect::from_min_size(egui::pos2(x, icap + 20.0), vec2(HALF, FIELD));
+        let r = egui::Rect::from_min_size(egui::pos2(x, icap + 23.0), vec2(HALF, FIELD));
         let mut c = u.new_child(egui::UiBuilder::new().max_rect(r));
-        let scap = r.bottom() + 13.0;
+        let scap = r.bottom() + 12.0;
         let (size_key, color_key) = if n == 0 { ("icon_size", "color") } else { ("off_icon_size", "off_icon_color") };
         fr::label_var(u, x, scap, "Icon Size", Some((size_key, VarType::Double)), id, ctx.bindings, ctx.choices);
         fr::label_var(u, x + w - HALF, scap, "Icon Color", Some((color_key, VarType::Color)), id, ctx.bindings, ctx.choices);
@@ -131,9 +131,10 @@ fn toggle_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
                 if super::fine::color(u, cr, egui::Id::new(("toggle-off-color", id)), &mut col, ctx.theme, ColorRef::None, true) { f.off_icon_color = col; }
             }
         }
-        y = sr.bottom() + 23.0;
+        y = sr.bottom() + 20.0;
     }
-    let bottom = y - 23.0 + 4.0;
+    // The rule 10 under the last field (35-toggleicon/04: at 622).
+    let bottom = y - 20.0 + 5.0;
     ui.allocate_exact_size(vec2(w, bottom - top), Sense::hover());
 }
 

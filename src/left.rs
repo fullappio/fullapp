@@ -1732,7 +1732,9 @@ fn tree_root_row(app: &mut FlowApp, ui: &mut Ui, root: &Node, page: Option<&Page
     // Lit while no widget nor page part is selected: the panel on the right then shows the page (FlutterFlow 7.2.44,
     // mytesta: 02-arbre/01, 17).
     let picked = egui::Id::new("tree_root_picked");
-    let selected = app.selected.is_none() && element.is_none();
+    // While a palette opened by Add a child is up, the row it adds to is lit instead (31-slidablelisttile/00).
+    let target = ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new(TREE_ADD_POPOVER)));
+    let selected = (app.selected.is_none() && element.is_none() && target.is_none()) || target == Some(root.id);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW), Sense::click());
     let icon = if page.is_some() { crate::widget_icons::SCAFFOLD } else { crate::widget_icons::COMPONENT };
     let painter = tree_row_paint(ui, rect, 0, lines, icon, &title, ROW_TEXT, false, selected, response.hovered(), false);
@@ -1905,7 +1907,8 @@ fn tree_add_button(app: &mut FlowApp, ui: &mut Ui, painter: &egui::Painter, n: &
     if !open || !response.clicked() { return; }
     // The widget palette opens beside the tree, its search focused, the widget selected (capture 32); a widget
     // chosen there becomes this one's last child.
-    if salt.0 != "tree_add_page" { app.selected = Some(n.id); }
+    // The panel stays on what it showed; the row is lit while its palette is open (31-slidablelisttile/00,
+    // explorer 02-arbre/32: Scaffold's panel, the Column's row lit).
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(TREE_ADD_POPOVER), n.id));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("search_autofocus", "Search widget...")), true));
 }
@@ -1922,6 +1925,8 @@ pub fn tree_add_popover(app: &mut FlowApp, ctx: &egui::Context) {
     let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     egui::Area::new(egui::Id::new("tree_add_popover_area")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
         ui.set_clip_rect(rect.expand2(vec2(20.0, 0.0)));
+        // The area covers the card: the wheel over its list finds it (31-slidablelisttile/00-palette-surgissante).
+        ui.expand_to_include_rect(rect);
         let tip = egui::pos2(rect.left() - 19.0, rect.top() + 160.0);
         ui.painter().add(egui::Shape::convex_polygon(vec![tip, egui::pos2(rect.left() + 1.0, tip.y - 10.0), egui::pos2(rect.left() + 1.0, tip.y + 10.0)], CARD_FILL, Stroke::NONE));
         ui.painter().rect(rect, 10, CARD_FILL, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside);
@@ -1945,7 +1950,7 @@ pub fn tree_add_popover(app: &mut FlowApp, ctx: &egui::Context) {
 /// Generate Dynamic Children mark. It drags to move the widget; widgets dragged onto it go before, inside or after it.
 #[allow(clippy::too_many_arguments)]
 fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bool], branch: Option<(&'static str, bool)>, query: &str, drop: &mut Option<(u64, u64, usize)>) {
-    let on = app.selected == Some(n.id);
+    let on = app.selected == Some(n.id) || ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new(TREE_ADD_POPOVER))) == Some(n.id);
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TREE_ROW),
         if query.is_empty() { Sense::click_and_drag() } else { Sense::click() });
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, n.display_name()));
@@ -1988,7 +1993,9 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, lines: &[bo
     // A widget the search found: its name in white semibold (captures 28, 30).
     let found = !query.is_empty() && format!("{} {} {} {}", n.kind.label(), n.name, n.props.text(), n.props.label()).to_lowercase().contains(query);
     let color = if found { ROW_SELECTED_TEXT } else { color };
-    let painter = tree_row_paint(ui, r, depth, lines, n.kind.icon(), &label, color, instance || found, on, resp.hovered() || app.hovered_tree == Some(n.id), in_selection_group(ui, n.id));
+    // A SlidableListTile's row is a ListTile's (31-slidablelisttile/01-ajout).
+    let icon = if n.kind == Kind::SlidableListTile { Kind::ListTile.icon() } else { n.kind.icon() };
+    let painter = tree_row_paint(ui, r, depth, lines, icon, &label, color, instance || found, on, resp.hovered() || app.hovered_tree == Some(n.id), in_selection_group(ui, n.id));
     if hover_drop {
         if insert_inside {
             painter.rect_stroke(r, CornerRadius::same(6), Stroke::new(1.5, Color32::from_rgb(221, 151, 109)), StrokeKind::Inside);

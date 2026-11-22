@@ -537,7 +537,9 @@ pub fn stored_size(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, labels: bool) 
         let (mode, v) = if c == 0 { (p.width_mode, p.width) } else { (p.height_mode, p.height) };
         let value = match mode { SizeMode::Auto => None, SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY) };
         let tip = if c == 0 { "Set to infinity (fill the available width)" } else { "Set to infinity (fill the available height)" };
-        if let Some(new) = size_field(ui, cell, Id::new(("ff-stored-size", ctx.id, key)), value, true, tip) {
+        // A WebView's sizes have no ∞ (37-webview/03-panneau-bas).
+        let infinity = ctx.kind != crate::model::Kind::WebView;
+        if let Some(new) = size_field(ui, cell, Id::new(("ff-stored-size", ctx.id, key)), value, infinity, tip) {
             let (m, val) = match new { None => (SizeMode::Auto, v), Some(x) if x.is_infinite() => (SizeMode::Fill, v), Some(x) => (SizeMode::Fixed, x) };
             if c == 0 { p.width_mode = m; p.width = val; } else { p.height_mode = m; p.height = val; }
         }
@@ -766,8 +768,10 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     let mut locked = ui.data(|d| d.get_temp::<bool>(lock_id)).unwrap_or(locked_default);
     let cap = if locked { f.custom(14.0, 53.0, 10.0) } else { f.custom(14.0, 94.0, 10.0) };
     label(ui, f.x, cap, "Border Radius", MUTED);
+    // A Button's row stops 12 short of the panel's edge (28-button/04-panneau-defile: the box ends at 335).
+    let narrow = if ctx.kind == crate::model::Kind::Button { 12.0 } else { 0.0 };
     // The pair, the icons from the end.
-    let right = f.x + f.w;
+    let right = f.x + f.w - narrow;
     let icons: Vec<(char, &str)> = if copy { vec![(icon::COPY, "Copy"), ('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] }
         else { vec![('\u{e0f3}', "Set from radius design token"), ('\u{e148}', "Reset Border Radius")] };
     let n = icons.len();
@@ -778,7 +782,7 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
         ui.painter().text(c, Align2::CENTER_CENTER, glyph.to_string(), crate::setup_kit::lucide(14.0), if response.hovered() { TEXT } else { MUTED });
         if *tip == "Reset Border Radius" && response.clicked() { reset = true; }
     }
-    let well = if copy { Rect::from_min_size(pos2(f.x + 111.0, cap - 6.0), vec2(78.0, 23.0)) } else { Rect::from_min_size(pos2(f.x + 132.0, cap - 6.0), vec2(80.0, 23.0)) };
+    let well = if copy { Rect::from_min_size(pos2(f.x + 111.0 - narrow, cap - 6.0), vec2(78.0, 23.0)) } else { Rect::from_min_size(pos2(f.x + 132.0, cap - 6.0), vec2(80.0, 23.0)) };
     ui.painter().rect_filled(well, 7, Color32::from_rgb(0x1B, 0x1E, 0x22));
     for (i, (glyph, value, tip)) in [(icon::LOCK_OPEN, false, "Each corner"), (icon::LOCK, true, "All corners")].into_iter().enumerate() {
         let cell = Rect::from_min_size(pos2(well.left() + 1.0 + (well.width() - 2.0) / 2.0 * i as f32, well.top() + 1.0), vec2((well.width() - 2.0) / 2.0, well.height() - 2.0));
@@ -794,11 +798,11 @@ pub fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, key: &'stati
     let mut values = corners(ctx.props, k, key);
     if locked {
         let all = values.iter().flatten().copied().fold(None, |m: Option<f32>, v| Some(m.map_or(v, |m| m.max(v))));
-        if let Some(v) = slider(ui, Id::new(("ff-radius-slider", node, key)), f.x + 9.0, 152.0, cap + 37.0, all.unwrap_or(0.0), 0.0..=24.0) {
+        if let Some(v) = slider(ui, Id::new(("ff-radius-slider", node, key)), f.x + 9.0, 152.0 - if narrow > 0.0 { 11.0 } else { 0.0 }, cap + 37.0, all.unwrap_or(0.0), 0.0..=24.0) {
             ctx.props.spec.insert(key.into(), decimal(v.round() as f64));
             ctx.props.spec.remove("radii");
         }
-        let cell = Rect::from_min_size(pos2(f.x + f.w - 95.0, cap + 22.0), vec2(95.0, 31.0));
+        let cell = Rect::from_min_size(pos2(f.x + f.w - 95.0 - narrow, cap + 22.0), vec2(95.0, 31.0));
         if !bound_chip(ui, cell, key, VarType::Double, ctx.bindings) {
             let shown = all.map(|v| decimal(v as f64)).unwrap_or_default();
             if let Some(t) = number_field(ui, cell, Id::new(("ff-radius-all", node, key)), &shown, 24.0) {

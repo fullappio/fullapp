@@ -173,6 +173,7 @@ fn format_7_defaults(kind: &str) -> Option<Value> {
         "PinCode" => json!({ "style": "Body Medium", "spec": { "cursor_color": "" } }),
         "PlacePicker" => json!({ "width_mode": "Fixed", "width": 200.0, "height_mode": "Fixed", "height": 40.0 }),
         "Signature" | "Slider" => json!({ "width_mode": "Fill" }),
+        "SlidableListTile" => json!({ "radius": 0.0 }),
         "StaticMap" => json!({ "spec": { "radius": "0" } }),
         "Tooltip" => json!({ "spec": { "show": "", "wait": "" } }),
         "Wrap" => json!({ "spacing": 8.0 }),
@@ -182,7 +183,8 @@ fn format_7_defaults(kind: &str) -> Option<Value> {
 
 /// The choices the parity renamed to the original's labels (kind, spec key, format 7's label, format 8's).
 const RENAMED_CHOICES: &[(&str, &str, &str, &str)] = &[("Calendar", "style", "Classic", "Material"), ("GoogleMap", "marker_icon", "Asset", "Image"),
-    ("MediaDisplay", "view", "Video", "Video Player"), ("RiveAnimation", "type", "Loop", "Continuous")];
+    ("MediaDisplay", "view", "Video", "Video Player"), ("RiveAnimation", "type", "Loop", "Continuous"),
+    ("AudioPlayer", "background", "Disabled", "Disabled, pause")];
 
 /// Format 7 → 8 (crate::model::upgrade), on a widget as saved: what it left out keeps format 7's value
 /// (`format_7_defaults`) — the template's fields only in a compact file (format 2 and later wrote them all), the rows'

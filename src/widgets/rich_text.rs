@@ -39,7 +39,8 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // The span panel's Font Family, Font Weight, Styling, Line Height and Letter Spacing (24-richtext/08).
+    stored: &["button"],
     description: "One span of a RichText (only as its child): a text with its theme text style, colour, size, bold, italic and underline; On Tap actions make it tappable.",
     props: &SPAN_PROPS,
     rules: super::no_rules,
@@ -97,8 +98,8 @@ fn rich_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bottom = tr::draw(&mut child, x, w, t, ctx.id, 0, &mut q, ctx.theme, ctx.bindings, ctx.choices, rows);
     if unset && q.style() == "Body Medium" { q.style_mut().clear(); }
     if q != *ctx.props { *ctx.props = q; }
-    // The rule 11 under Text Align (the section's own spacing and separator after it).
-    ui.allocate_exact_size(vec2(w, bottom - 9.0 - top), egui::Sense::hover());
+    // The rule 11 under Text Align (the section's own spacing and rule after it: right::section).
+    ui.allocate_exact_size(vec2(w, bottom - 1.0 - top), egui::Sense::hover());
 }
 
 /// The span's panel is drawn whole by `span_panel` (24-richtext/08-clic-style-span-selectionne).
@@ -262,6 +263,9 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
             let mut text = n.props.text().clone();
             if tp::line(ui, field, edit_id, &mut text, "Type something...").changed() { *n.props.text_mut() = text; }
         }
+        // The rule 11 under the field (24-richtext/08: at 315), wherever the field left the cursor.
+        let gap = field.bottom() + 11.0 - ui.cursor().top();
+        ui.add_space(gap);
         crate::right::section_rule(ui);
     }
     // Text Style: the rows 25 under the section's body top; the span's Bold is Font Weight 700.
@@ -279,7 +283,8 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
         ui.allocate_exact_size(vec2(w, bottom + 11.0 - top), egui::Sense::hover());
     });
     let weight = sp.button().font_weight;
-    let (bold, weight) = if weight == 700 { (true, 0) } else { (false, weight) };
+    // A bold span keeps its stored weight: only showing the panel changes nothing (24-richtext/08).
+    let (bold, weight) = if weight == 700 { (true, if n.props.bold() { n.props.button().font_weight } else { 0 }) } else { (false, weight) };
     *sp.bold_mut() = bold;
     sp.button_mut().font_weight = weight;
     if n.props.style().is_empty() && sp.style() == "Body Medium" { sp.style_mut().clear(); }

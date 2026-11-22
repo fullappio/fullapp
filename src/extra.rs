@@ -250,6 +250,8 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.icon_mut() = String::new();
             *p.fill_mut() = ColorRef::theme("Secondary Background");
             *p.color_mut() = ColorRef::None;
+            // Border Radius 8.0 (31-slidablelisttile/03-panneau-defile; 0 until format 8).
+            *p.radius_mut() = 8.0;
         }
         // FFChildSlotClass.defaultProto (0xee2a90): "Preview Dimensions" width and height
         // (defaultChildSlotPlaceholderDimensions 0x5560dc, boxed Doubles: estimated).
