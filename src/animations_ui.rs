@@ -367,7 +367,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let Some(node) = app.selected_node_mut() else { return };
     let tab_id = egui::Id::new(("animation_trigger", node_id));
     let tab = ui.ctx().data(|d| d.get_temp::<usize>(tab_id)).unwrap_or(0).min(1);
-    let tab = crate::right::seg_two(ui, [(None, "On Page Load"), (None, "On Action Trigger")], tab);
+    // The triggers 3 under the tabs, the rest 13 under them (03-column/92).
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(3.0);
+    let tab = crate::column_tabs::trigger_bar(ui, tab_id.with("bar"), ["On Page Load", "On Action Trigger"], tab);
     ui.ctx().data_mut(|d| d.insert_temp(tab_id, tab));
     let trigger = if tab == 0 { AnimTrigger::OnPageLoad } else { AnimTrigger::OnActionTrigger };
     let clip_id = egui::Id::new("animation_clipboard");
@@ -377,28 +380,17 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     let mut request = None;
     let mut preview = false;
     let indices: Vec<usize> = node.animations.iter().enumerate().filter(|(_, a)| a.trigger == trigger).map(|(i, _)| i).collect();
-    // The switch is 34 high here, 29 on the original: the gap below makes up for it.
-    ui.add_space(5.0);
-    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add_space(12.0);
     if indices.is_empty() {
         // The empty trigger: the paste buttons after a copy, "+ Add Animation", then the effect menu
         // or the empty card (orig/06-animations/03, 278, 298).
         paste_buttons(ui, &clipboard, false, &mut request, node_id);
-        if crate::right::accent_wide(ui, Some(('\u{e13d}', LUCIDE)), "Add Animation").clicked() { menu_open = !menu_open; ui.data_mut(|d| d.insert_temp(menu_id.with("focus"), true)); }
-        ui.add_space(13.0);
+        if crate::column_tabs::accent_button(ui, menu_id.with("add"), '\u{e13d}', "Add Animation", menu_open).clicked() { menu_open = !menu_open; ui.data_mut(|d| d.insert_temp(menu_id.with("focus"), true)); }
+        ui.add_space(12.0);
         if menu_open {
             if let Some(effect) = effect_menu(ui, menu_id) { request = Some(Request::Add(effect)); }
         } else {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, CARD_BORDER)).corner_radius(10).inner_margin(egui::Margin { left: 16, right: 16, top: 30, bottom: 30 }).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("\u{e13c}").family(egui::FontFamily::Name(LUCIDE.into())).size(21.0).color(TEXT));
-                    ui.add_space(10.0);
-                    ui.label(RichText::new("No animations defined").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-                    ui.add_space(6.0);
-                    ui.add(egui::Label::new(RichText::new("Click Add Animation above to animate this element on the selected trigger.").color(MUTED).size(12.5)).wrap());
-                });
-            });
+            crate::column_tabs::no_animations(ui);
         }
     } else {
         // Preview and Preview All side by side (orig/06-animations/12).

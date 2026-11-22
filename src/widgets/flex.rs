@@ -178,14 +178,8 @@ static ROW_PANEL: [Row; 8] = [
 ];
 
 /// The Column Properties section: as Row's, Primary while scrollable, Use Intrinsic Width.
-static COLUMN_PANEL: [Row; 8] = [
-    Row::Editor(Editor::Custom(main_axis_size)),
-    Row::Editor(Editor::Custom(main_axis_alignment)),
-    Row::Editor(Editor::Custom(cross_axis_alignment)),
-    Row::Editor(Editor::Custom(scrolling)),
-    ITEMS_SPACING, APPLY_TO_ENDS, ENDS,
-    Row::Switch("intrinsicWidth", "Use Intrinsic Width", "Wraps the column in an IntrinsicWidth widget, making all children match the width of the widest child. This can be expensive performance-wise."),
-];
+/// Drawn at the original's pixels by crate::column_props (FlutterFlow 7.2.44, captures 03-column).
+static COLUMN_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(crate::column_props::panel))];
 
 /// The Flex Properties section (right/strips/flex): Is Horizontal ⚙, then Row's without an intrinsic size.
 static FLEX_PANEL: [Row; 8] = [
