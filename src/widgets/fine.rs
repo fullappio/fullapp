@@ -138,7 +138,7 @@ pub fn select_marked(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&str]
     tp::frame(ui, r, tp::DARK, open);
     let square = Rect::from_center_size(pos2(r.left() + 16.5, r.center().y), vec2(11.0, 11.0));
     ui.painter().rect(square, 2, Color32::TRANSPARENT, Stroke::new(1.0, Color32::from_rgb(0x3A, 0x3F, 0x45)), StrokeKind::Inside);
-    ui.painter().text(pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 30.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id.with("open"), !open)); }
     let rows: Vec<String> = options.iter().map(|s| s.to_string()).collect();
@@ -516,7 +516,7 @@ pub fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, theme: &T
     let lid = Id::new(("text-font-family", id));
     let resp = ui.interact(r, lid, Sense::click());
     tp::frame(ui, r, Color32::TRANSPARENT, false);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, &shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, &shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if let Some(picked) = crate::nav_bar_settings::font_popup(ui, lid, r, resp.clicked(), &shown, theme, true) {
         p.button_mut().font_family = match picked.as_str() { "Primary Family" => theme.heading_font.clone(), "Secondary Family" => theme.body_font.clone(), f => f.to_string() };
@@ -722,7 +722,7 @@ pub fn type_select(ui: &mut Ui, r: Rect, id: Id, current: &str) -> Option<usize>
     let resp = ui.interact(r, id, Sense::click());
     tp::frame(ui, r, tp::DARK, open);
     ui.painter().text(pos2(r.left() + 17.0, r.center().y), Align2::CENTER_CENTER, glyph(current).to_string(), lucide14.clone(), TEXT);
-    ui.painter().text(pos2(r.left() + 32.0, r.center().y), Align2::LEFT_CENTER, current, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 32.0, r.center().y - 1.0), Align2::LEFT_CENTER, current, font(), TEXT);
     if open {
         let w = crate::setup_kit::width(ui, current, font());
         ui.painter().vline(r.left() + 32.5 + w, (r.center().y - 8.0)..=(r.center().y + 8.0), Stroke::new(1.0, TEXT));
@@ -840,7 +840,7 @@ pub fn plain_select_in(ui: &mut Ui, r: Rect, id: Id, shown: &str, options: &[&st
     let open = ui.data(|d| d.get_temp::<bool>(id.with("open"))).unwrap_or(false);
     let resp = ui.interact(r, id, Sense::click());
     tp::frame(ui, r, Color32::TRANSPARENT, open);
-    ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, shown, font(), color);
+    ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), color);
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(id.with("open"), !open)); }
     let rows: Vec<String> = options.iter().map(|s| s.to_string()).collect();

@@ -54,7 +54,8 @@ pub static ROWS: [R; 35] = [
     h("Font Size", "start_text_size", F::Num(16.0)), h("Text Color", "start_text_color", F::Color("#ffffffff")),
     r("Font Weight", "start_text_weight", F::Choice(&WEIGHTS, "600 - Semi Bold")),
     // Start Button Icon ⚙.
-    r("Icon", "start_icon", F::Icon("play_arrow")),
+    // 54-muxbroadcast/05: « Play Arro… » (Play Arrow Rounded, as the stop button's Stop Rounded).
+    r("Icon", "start_icon", F::Icon("play_arrow_rounded")),
     h("Icon Size", "start_icon_size", F::Num(24.0)), h("Icon Color", "start_icon_color", F::Color("#ffffffff")),
     // Stop Button.
     r("Icon", "stop_icon", F::Icon("stop_rounded")),
@@ -89,7 +90,7 @@ pub static PROPS: [PropSpec; 10] = [
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the broadcast's corners; null: none"),
     spec_prop!("startButtonColor", "Start Button Fill Color", PropType::Color, SpecValue::Color, "start_fill", Some("start_fill"), "the start button's colour; null: Primary"),
     spec_prop!("startButtonText", "Start Button Text", PropType::Text, SpecValue::Text, "start_text", Some("start_text"), "the start button's text; null: Start Stream"),
-    spec_prop!("startButtonIcon", "Start Button Icon", PropType::Text, SpecValue::Text, "start_icon", Some("start_icon"), "the start button's Material icon; null: play_arrow; \"\": none"),
+    spec_prop!("startButtonIcon", "Start Button Icon", PropType::Text, SpecValue::Text, "start_icon", Some("start_icon"), "the start button's Material icon; null: play_arrow_rounded; \"\": none"),
     spec_prop!("stopButtonIcon", "Stop Button Icon", PropType::Text, SpecValue::Text, "stop_icon", Some("stop_icon"), "the stop button's Material icon; null: stop_rounded"),
     spec_prop!("stopButtonColor", "Stop Button Background Color", PropType::Color, SpecValue::Color, "stop_bg", Some("stop_bg"), "the stop button's colour; null: #E15334"),
     spec_prop!("liveTextColor", "Live Text Color", PropType::Color, SpecValue::Color, "live_text_color", Some("live_text_color"), "« Live »'s colour; null: #E15334"),
@@ -361,14 +362,21 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::tree::{Border, BoxShadow, BoxShape, Decoration, Paint, Positioned};
     use crate::layout::{compose, reserved, style};
     let p = &n.props;
-    // The camera: three bands of gradient in a column.
-    let mut bands = vec![];
-    for (top, bottom, share) in CAMERA {
-        let fill = compose::sized_box_expand(&mut cx.tree, None);
-        let band = compose::decorated_box(&mut cx.tree, Decoration { gradient: Some(vec![top, bottom]), ..Decoration::default() }, Some(fill));
-        bands.push(compose::expanded(&mut cx.tree, (share * 100.0) as u32, band));
-    }
-    let camera = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &bands);
+    // The camera's place: in the builder the original's sample photo (54-muxbroadcast/01, 08); in the preview the
+    // export's three bands of gradient of its colours (the running app shows the camera there).
+    let camera = if cx.preview() {
+        let mut bands = vec![];
+        for (top, bottom, share) in CAMERA {
+            let fill = compose::sized_box_expand(&mut cx.tree, None);
+            let band = compose::decorated_box(&mut cx.tree, Decoration { gradient: Some(vec![top, bottom]), ..Decoration::default() }, Some(fill));
+            bands.push(compose::expanded(&mut cx.tree, (share * 100.0) as u32, band));
+        }
+        compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &bands)
+    } else {
+        let photo = compose::leaf(&mut cx.tree, crate::layout::prim::LeafRule::Biggest);
+        cx.special.insert(photo, crate::layout::build::Special::Image { source: crate::media::MUX_CAMERA.into(), fit: crate::model::ImageFit::Cover, radius: 0.0 });
+        photo
+    };
     let mut layers = vec![compose::positioned(&mut cx.tree, Positioned::FILL, camera)];
     let weight_of = |key: &str| weight(p, key);
     let text = |cx: &mut crate::layout::BuildCx, s: String, prefix: &str| {
@@ -469,8 +477,8 @@ mod tests {
         assert_eq!(ws::color(p, Kind::MuxBroadcast, "start_fill"), crate::model::ColorRef::theme("Primary"));
         assert_eq!(super::super::fine::color_name(&ws::color(p, Kind::MuxBroadcast, "stop_bg")), "Red");
         assert_eq!(super::super::fine::color_name(&ws::color(p, Kind::MuxBroadcast, "start_border")), "Transparent");
-        assert_eq!((ws::text(p, Kind::MuxBroadcast, "start_icon"), ws::text(p, Kind::MuxBroadcast, "stop_icon")), ("play_arrow".to_string(), "stop_rounded".to_string()));
-        assert_eq!(crate::icon_picker::label("play_arrow"), "Play Arrow");
+        assert_eq!((ws::text(p, Kind::MuxBroadcast, "start_icon"), ws::text(p, Kind::MuxBroadcast, "stop_icon")), ("play_arrow_rounded".to_string(), "stop_rounded".to_string()));
+        assert_eq!(crate::icon_picker::label("play_arrow_rounded"), "Play Arrow Rounded");
         crate::widgets::palette_defaults(&mut n);
         assert_eq!((n.props.flex, n.props.flexible), (1, false));
     }
@@ -552,7 +560,7 @@ class «mux_broadcast» extends StatefulWidget {
     this.startRadius = 40,
     this.startText = 'Start Stream',
     this.startTextStyle,
-    this.startIcon = Icons.play_arrow,
+    this.startIcon = Icons.play_arrow_rounded,
     this.startIconSize = 24,
     this.startIconColor = Colors.white,
     this.stopIcon = Icons.stop_rounded,

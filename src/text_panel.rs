@@ -77,13 +77,14 @@ pub(crate) fn select(ui: &mut Ui, r: Rect, id: Id, fill: Color32, shown: &str) -
     let resp = ui.interact(r, id, Sense::click());
     frame(ui, r, fill, open);
     if open {
-        ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+        // A list's text 1 above the box's middle (05-text/03: « 600 - Semi Bold »).
+        ui.painter().text(pos2(r.left() + 10.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
         // The caret at the end of the text, then × (35-overflow-liste: « Unspecified| ×»).
         let w = ui.painter().layout_no_wrap(shown.to_string(), font(), TEXT).size().x;
-        ui.painter().vline(r.left() + 10.5 + w, (r.center().y - 8.0)..=(r.center().y + 8.0), Stroke::new(1.0, TEXT));
+        ui.painter().vline(r.left() + 10.5 + w, (r.center().y - 9.0)..=(r.center().y + 7.0), Stroke::new(1.0, TEXT));
         ui.painter().text(pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, icon::X.to_string(), lucide(13.0), MUTED);
     } else {
-        ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, shown, font(), TEXT);
+        ui.painter().with_clip_rect(r.shrink2(vec2(10.0, 0.0))).text(pos2(r.left() + 10.0, r.center().y - 1.0), Align2::LEFT_CENTER, shown, font(), TEXT);
         ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     }
     if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
@@ -97,18 +98,20 @@ pub(crate) fn list(ui: &mut Ui, id: Id, anchor: Rect, width: f32, rows: &[String
     let open_id = id.with("open");
     if !ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false) { return None; }
     let shown = rows.len().min(visible) as f32;
-    let h = shown * 30.0 + 8.0 + if rows.len() > visible { 5.0 } else { 0.0 };
+    // Longer than `visible`: half a row more shows (56-mouseregion/05: 8 rows and a half).
+    let h = shown * 30.0 + 8.0 + if rows.len() > visible { 10.0 } else { 0.0 };
     let screen = ui.ctx().content_rect();
     // The room asked under the box (the form widgets' lists: 300, crate::form_kit::select), else the list's own.
     let room = ui.data(|d| d.get_temp::<f32>(Id::new("list_room_under"))).unwrap_or(h);
     let below = anchor.bottom() + 4.0 + room < screen.bottom() - 30.0;
-    let top = if below { anchor.bottom() + 5.0 } else { anchor.top() - 5.0 - h };
+    // 4 under the box (55-timer/07, 58-tooltip/08), its rows where they were.
+    let top = if below { anchor.bottom() + 4.0 } else { anchor.top() - 5.0 - h };
     let rect = Rect::from_min_size(pos2(anchor.left(), top), vec2(width, h));
     let mut picked = None;
     egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ui.ctx(), |ui| {
         ui.allocate_rect(rect, Sense::click());
         ui.painter().rect(rect, 8, POPUP, Stroke::new(1.0, POPUP_EDGE), StrokeKind::Inside);
-        let inner = rect.shrink2(vec2(1.0, 4.0));
+        let inner = Rect::from_min_max(rect.min + vec2(1.0, if below { 5.0 } else { 4.0 }), rect.max - vec2(1.0, if below { 3.0 } else { 4.0 }));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(inner);
         egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(inner.height()).auto_shrink([false, false]).show(&mut child, |ui| {
@@ -195,8 +198,8 @@ pub(crate) fn theme_style(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, th
     // The name in the style's own weight (widgets/flutterflow/23-text/03: « Body Medium » regular, « Title Small »
     // semibold).
     let heavy = theme.styles.iter().find(|s| s.name == name).is_none_or(|s| s.bold);
-    ui.painter().text(pos2(r.left() + 30.0, r.center().y), Align2::LEFT_CENTER, &name, if heavy { semibold(13.0) } else { regular(13.0) }, TEXT);
-    ui.painter().text(pos2(r.right() - 30.0, r.center().y), Align2::RIGHT_CENTER, summary(theme, &name), regular(12.0), MUTED);
+    ui.painter().text(pos2(r.left() + 30.0, r.center().y - 1.0), Align2::LEFT_CENTER, &name, if heavy { semibold(13.0) } else { regular(13.0) }, TEXT);
+    ui.painter().text(pos2(r.right() - 30.0, r.center().y - 1.0), Align2::RIGHT_CENTER, summary(theme, &name), regular(12.0), MUTED);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     if resp.clicked() { ui.data_mut(|d| d.insert_temp(lid.with("open"), !open)); }
     if !(open || resp.clicked()) { return; }
@@ -532,7 +535,7 @@ pub(crate) fn font_family(ui: &mut Ui, r: Rect, id: u64, p: &mut WidgetProps, th
     let lid = Id::new(("text-font-family", id));
     let resp = ui.interact(r, lid, Sense::click());
     frame(ui, r, Color32::TRANSPARENT, false);
-    ui.painter().text(pos2(r.left() + 11.0, r.center().y), Align2::LEFT_CENTER, &shown, font(), TEXT);
+    ui.painter().text(pos2(r.left() + 11.0, r.center().y - 1.0), Align2::LEFT_CENTER, &shown, font(), TEXT);
     ui.painter().text(pos2(r.right() - 16.0, r.center().y + 0.5), Align2::CENTER_CENTER, icon::CHEVRON_DOWN.to_string(), lucide(13.0), MUTED);
     let value = if family.is_empty() { shown.clone() } else { family };
     if let Some(picked) = crate::nav_bar_settings::font_popup(ui, lid, r, resp.clicked(), &value, theme, true) {
