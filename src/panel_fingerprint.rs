@@ -335,7 +335,8 @@ mod tests {
     /// variable (the failure of `a_bound_span_shows_its_variables` under load).
     #[test]
     fn fixture_ids_never_meet_new_ids() {
-        assert!(crate::model::new_id() > 1 << 32);
+        // The counter starts at 1 << 32 (model::NEXT_ID under test): the first id given may be that one.
+        assert!(crate::model::new_id() >= 1 << 32);
         let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
         let mut ids = vec![];
         node.walk(&mut |n| ids.push(n.id));

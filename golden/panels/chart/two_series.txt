@@ -10,282 +10,289 @@ rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1334 14.5 b4b4b4ff "\u{e093}"
-rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
-rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
-text 1149 58 e6e7eaff "\u{e97a}  Chart"
-rect 1149 82 252 32 fill 111215ff stroke 1 262c32ff
-text 1163 90 e6e7eaff "Chart"
-text 1418 90 969aa1ff "\u{e242}"
-text 1456 90 969aa1ff "\u{e207}"
-rect 1149 125 328 32 fill 1c2026ff stroke 1 262c32ff
-rect 1152 128 59.6 26 fill 111215ff stroke 1 22272dff
-text 1172.8 132 ffffffff "\u{e924}"
-text 1238.4 132 969aa1ff "\u{e906}"
-text 1304 132 969aa1ff "\u{e902}"
-text 1370.6 133 969aa1ff "\u{e13c}"
-text 1435.2 132 969aa1ff "\u{e961}"
-rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
-text 1160 174 e6e7eaff "\u{f34b}"
-text 1188 174 8a8b8c99 "Search properties..."
-text 1188 174 e6e7eaff ""
-text 1149 221 e6e7eaff "Visibility"
-text 1461.5 221.5 969aa1ff "\u{e06d}"
-text 1149 251.5 b4b4b4ff "Conditional"
-rect 1443 249 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 259 7 ffffffff
-text 1149 288.5 e6e7eaff "Responsive"
-rect 1325 284 32 32 fill 262e35ff stroke 1 313840ff
-text 1333 292 e6e7eaff "\u{e163}"
-rect 1365 284 32 32 fill 262e35ff stroke 1 313840ff
-text 1373 292 e6e7eaff "\u{e17e}"
-rect 1405 284 32 32 fill 262e35ff stroke 1 313840ff
-text 1413 292 e6e7eaff "\u{e50a}"
-rect 1445 284 32 32 fill 262e35ff stroke 1 313840ff
-text 1453 292 e6e7eaff "\u{e11d}"
-text 1149 322.5 e6e7eaff "Opacity"
-rect 1200 322 13 16 fill 00000000 stroke 0 00000000
-text 1200 323.5 b4b4b4ff "\u{e986}"
-rect 1157 354 197 4 fill 333b44ff stroke 0 00000000
-rect 1157 354 197 4 fill 4b39efff stroke 0 00000000
-circle 1354 356 7 ffffffff
-rect 1372 344 95 30 fill 16191dff stroke 1 333c43ff
-text 1376 351 e6e7eaff "1.0"
-rect 1149 380 180.3 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 388.5 969aa1ff "\u{e13d}"
-text 1179 387 969aa1ff "Add Animated Opacity"
-line 1149 421 1477 421 1 2a2c31ff
-text 1149 438 e6e7eaff "Expansion"
-rect 1385 434 92 30 fill 1e2024ff stroke 0 00000000
-text 1454 442 969aa1ff "\u{e1c7}"
-text 1424 442 969aa1ff "\u{e43e}"
-rect 1387 436 28 26 fill 141518ff stroke 0 00000000
-text 1394 442 e6e7eaff "\u{e43c}"
-rect 1323 434 54 30 fill 0b0d0f80 stroke 1 1a1e2280
-text 1327 441 4546464d "Flex"
-text 1327 441 73747580 ""
-line 1149 473 1477 473 1 2a2c31ff
-text 1149 492 e6e7eaff "Padding"
-text 1461.5 492.5 969aa1ff "\u{e06d}"
-rect 1149 518 78 28 fill 1e2024ff stroke 0 00000000
-rect 1151 520 36 24 fill 141518ff stroke 0 00000000
-text 1162.5 525.5 e6e7eaff "\u{e257}"
-text 1200.5 525.5 969aa1ff "\u{e167}"
-rect 1464 520 13 24 fill 00000000 stroke 0 00000000
-text 1464 525.5 b4b4b4ff "\u{e148}"
-rect 1443 520 13 24 fill 00000000 stroke 0 00000000
-text 1443 525.5 b4b4b4ff "\u{e0f3}"
-rect 1149 552 328 127 fill 00000000 stroke 1 252a30ff
-line 1307 558 1319 558 2 969aa1ff
-line 1307 673 1319 673 2 969aa1ff
-line 1155 609.5 1155 621.5 2 969aa1ff
-line 1471 609.5 1471 621.5 2 969aa1ff
-text 1308.8 572 8a8b8c99 "T"
-text 1313 572 e6e7eaff ""
-text 1181.3 605.5 8a8b8c99 "L"
-text 1185 605.5 e6e7eaff ""
-text 1436.8 605.5 8a8b8c99 "R"
-text 1441 605.5 e6e7eaff ""
-text 1308.8 639 8a8b8c99 "B"
-text 1313 639 e6e7eaff ""
-rect 1149 689 182.9 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 697.5 969aa1ff "\u{e13d}"
-text 1179 696 969aa1ff "Add Animated Padding"
-line 1149 730 1477 730 1 2a2c31ff
-text 1149 749 e6e7eaff "Alignment"
-text 1461.5 749.5 969aa1ff "\u{e06d}"
-text 1149 775.5 e6e7eaff "X"
-text 1165 777 e6e7eaff "\u{e986}"
-rect 1149 797 221 30 fill 16191dff stroke 1 333c43ff
-text 1153 804 e6e7eaff ""
-text 1149 836.5 e6e7eaff "Y"
-text 1165.3 838 e6e7eaff "\u{e986}"
-rect 1149 858 221 30 fill 16191dff stroke 1 333c43ff
-text 1153 865 e6e7eaff ""
-text 1460.5 776.5 969aa1ff "\u{e148}"
-rect 1378 797 95 95 fill 1e2024ff stroke 0 00000000
-circle 1396.5 815.5 2 969aa1ff
-circle 1425.5 815.5 2 969aa1ff
-circle 1454.5 815.5 2 969aa1ff
-circle 1396.5 844.5 2 969aa1ff
-circle 1425.5 844.5 2 969aa1ff
-circle 1454.5 844.5 2 969aa1ff
-circle 1396.5 873.5 2 969aa1ff
-circle 1425.5 873.5 2 969aa1ff
-circle 1454.5 873.5 2 969aa1ff
-rect 1149 903 193.7 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 911.5 969aa1ff "\u{e13d}"
-text 1179 910 969aa1ff "Add Animated Alignment"
-line 1149 944 1477 944 1 2a2c31ff
-text 1149 963 e6e7eaff "Value Key"
-text 1461.5 963.5 969aa1ff "\u{e06f}"
-line 1149 994 1477 994 1 2a2c31ff
-text 1149 1013.5 e6e7eaff "Chart Type"
-rect 1149 1039 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1047 e6e7eaff "Line"
-text 1454 1048 969aa1ff "\u{e06d}"
-line 1149 1082 1477 1082 1 2a2c31ff
-text 1149 1099 e6e7eaff "Chart Data"
-text 1461.5 1099.5 969aa1ff "\u{e06d}"
-rect 1149 1125 328 555 fill 00000000 stroke 1 2a2c31ff
-text 1158 1138 b4b4b4ff "[Line] Chart Data 1"
-rect 1454 1134 14 24 fill 00000000 stroke 0 00000000
-text 1454 1139 b4b4b4ff "\u{e06d}"
-rect 1432 1134 14 24 fill 00000000 stroke 0 00000000
-text 1432 1139 b4b4b4ff "\u{e0b7}"
-text 1158 1164 e6e7eaff "Data Source"
-rect 1158 1185 310 32 fill 00000000 stroke 1 333c43ff
-text 1168 1193 e6e7eaff "Values"
-text 1445 1194 969aa1ff "\u{e06d}"
-rect 1158 1223 310 30 fill 16191dff stroke 1 333c43ff
-text 1162 1230 e6e7eaff "1, 2, 3"
-text 1158 1263.5 e6e7eaff "Legend Name"
-text 1246.3 1263.5 dd976dff "\u{e986}"
-rect 1158 1289 310 30 fill 16191dff stroke 1 333c43ff
-text 1162 1296 e6e7eaff "A"
-text 1158 1329.5 b4b4b4ff "Line Properties"
-rect 1454 1325 14 24 fill 00000000 stroke 0 00000000
-text 1454 1330 b4b4b4ff "\u{e06d}"
-text 1158 1359.5 e6e7eaff "Line Color"
-text 1223.7 1359.5 dd976dff "\u{e986}"
-rect 1158 1385 151 30 fill 00000000 stroke 1 252a30ff
-rect 1167.5 1392.5 15 15 fill 4b39efff stroke 1 2a2c31ff
-text 1191 1392 e6e7eaff "Primary"
-text 1287.5 1393.5 969aa1ff "\u{e1b2}"
-text 1317 1359.5 e6e7eaff "Line Thickness"
-text 1410.5 1359.5 dd976dff "\u{e986}"
-rect 1317 1385 151 30 fill 16191dff stroke 1 333c43ff
-text 1321 1392 e6e7eaff "2.0"
-text 1158 1430.5 e6e7eaff "Curved Lines"
-rect 1434 1428 34 20 fill 4b39efff stroke 0 00000000
-circle 1458 1438 7 ffffffff
-text 1158 1465.5 e6e7eaff "Prevent overshooting"
-text 1296.6 1465.5 dd976dff "\u{e986}"
-rect 1434 1463 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 1473 7 ffffffff
-text 1158 1500.5 e6e7eaff "Dashed Line"
-rect 1434 1498 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 1508 7 ffffffff
-text 1158 1540.5 e6e7eaff "Show Dots"
-rect 1434 1538 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 1548 7 ffffffff
-text 1158 1580.5 e6e7eaff "Fill Below Line"
-rect 1434 1578 34 20 fill 4b39efff stroke 0 00000000
-circle 1458 1588 7 ffffffff
-text 1158 1615.5 e6e7eaff "Fill Color"
-text 1214.7 1615.5 dd976dff "\u{e986}"
-rect 1158 1641 151 30 fill 00000000 stroke 1 252a30ff
-rect 1167.5 1648.5 15 15 fill 1611474c stroke 1 2a2c31ff
-text 1191 1648 e6e7eaff "Accent 1"
-text 1287.5 1649.5 969aa1ff "\u{e1b2}"
-rect 1149 1692 328 459 fill 00000000 stroke 1 2a2c31ff
-text 1158 1705 b4b4b4ff "[Line] Chart Data 2"
-rect 1454 1701 14 24 fill 00000000 stroke 0 00000000
-text 1454 1706 b4b4b4ff "\u{e06d}"
-rect 1432 1701 14 24 fill 00000000 stroke 0 00000000
-text 1432 1706 b4b4b4ff "\u{e0b7}"
-text 1158 1731 e6e7eaff "Data Source"
-rect 1158 1752 310 32 fill 00000000 stroke 1 333c43ff
-text 1168 1760 e6e7eaff "Values"
-text 1445 1761 969aa1ff "\u{e06d}"
-rect 1158 1790 310 30 fill 16191dff stroke 1 333c43ff
-text 1162 1797 e6e7eaff "3, 2, 1"
-text 1158 1830.5 e6e7eaff "Legend Name"
-text 1246.3 1830.5 dd976dff "\u{e986}"
-rect 1158 1856 310 30 fill 16191dff stroke 1 333c43ff
-text 1162 1863 e6e7eaff "B"
-text 1158 1896.5 b4b4b4ff "Line Properties"
-rect 1454 1892 14 24 fill 00000000 stroke 0 00000000
-text 1454 1897 b4b4b4ff "\u{e06d}"
-text 1158 1926.5 e6e7eaff "Line Color"
-text 1223.7 1926.5 dd976dff "\u{e986}"
-rect 1158 1952 151 30 fill 00000000 stroke 1 252a30ff
-rect 1167.5 1959.5 15 15 fill 39d2c0ff stroke 1 2a2c31ff
-text 1191 1959 e6e7eaff "Secondary"
-text 1287.5 1960.5 969aa1ff "\u{e1b2}"
-text 1317 1926.5 e6e7eaff "Line Thickness"
-text 1410.5 1926.5 dd976dff "\u{e986}"
-rect 1317 1952 151 30 fill 16191dff stroke 1 333c43ff
-text 1321 1959 e6e7eaff "2.0"
-text 1158 1997.5 e6e7eaff "Curved Lines"
-rect 1434 1995 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 2005 7 ffffffff
-text 1158 2037.5 e6e7eaff "Dashed Line"
-rect 1434 2035 34 20 fill 4b39efff stroke 0 00000000
-circle 1458 2045 7 ffffffff
-text 1158 2077.5 e6e7eaff "Show Dots"
-rect 1434 2075 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 2085 7 ffffffff
-text 1158 2117.5 e6e7eaff "Fill Below Line"
-rect 1434 2115 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1444 2125 7 ffffffff
-text 1149 2163 b4b4b4ff "Add Data"
-line 1149 2190 1477 2190 1 2a2c31ff
-text 1149 2207 e6e7eaff "Chart Properties"
-text 1461.5 2207.5 969aa1ff "\u{e06d}"
-text 1149 2237.5 e6e7eaff "Width"
-text 1195.4 2237.5 dd976dff "\u{e986}"
-rect 1257 2233 52 21 fill 1e2024ff stroke 0 00000000
-rect 1259 2235 24 17 fill 2c2e34ff stroke 0 00000000
-text 1264.3 2237 e6e7eaff "PX"
-text 1290.5 2237 969aa1ff "%"
-rect 1149 2263 160 32 fill 00000000 stroke 1 2a2c31ff
-text 1162 2271 e6e7eaff "370.0"
-rect 1286 2267 14 24 fill 00000000 stroke 0 00000000
-text 1286 2270 b4b4b4ff "∞"
-text 1317 2237.5 e6e7eaff "Height"
-text 1367.5 2237.5 dd976dff "\u{e986}"
-rect 1425 2233 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 2235 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 2237 e6e7eaff "PX"
-text 1458.5 2237 969aa1ff "%"
-rect 1317 2263 160 32 fill 00000000 stroke 1 2a2c31ff
-text 1330 2271 e6e7eaff "230.0"
-rect 1454 2267 14 24 fill 00000000 stroke 0 00000000
-text 1454 2270 b4b4b4ff "∞"
-text 1149 2310.5 e6e7eaff "Show Legend"
-rect 1443 2308 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2318 7 ffffffff
-line 1149 2346 1477 2346 1 2a2c31ff
-text 1149 2363 e6e7eaff "Chart Styling Properties"
-text 1461.5 2363.5 969aa1ff "\u{e06d}"
-text 1149 2393.5 e6e7eaff "Background Color"
-text 1260.7 2393.5 dd976dff "\u{e986}"
-rect 1149 2419 160 30 fill 00000000 stroke 1 252a30ff
-rect 1158.5 2426.5 15 15 fill ffffffff stroke 1 2a2c31ff
-text 1182 2426 e6e7eaff "Secondary Ba…"
-text 1287.5 2427.5 969aa1ff "\u{e1b2}"
-text 1149 2459.5 e6e7eaff "Show Grid"
-text 1221.8 2459.5 dd976dff "\u{e986}"
-rect 1443 2457 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2467 7 ffffffff
-text 1149 2494.5 e6e7eaff "Show Border"
-rect 1443 2492 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2502 7 ffffffff
-text 1149 2534.5 e6e7eaff "Enable Tooltip"
-rect 1443 2532 34 20 fill 3a3c42ff stroke 0 00000000
-circle 1453 2542 7 ffffffff
-text 1149 2565 e6e7eaff "Axis Bounds"
-text 1149 2589.5 e6e7eaff "Min X"
-rect 1149 2615 76 30 fill 16191dff stroke 1 333c43ff
-text 1153 2622 e6e7eaff ""
-text 1233 2589.5 e6e7eaff "Min Y"
-rect 1233 2615 76 30 fill 16191dff stroke 1 333c43ff
-text 1237 2622 e6e7eaff ""
-text 1317 2589.5 e6e7eaff "Max X"
-rect 1317 2615 76 30 fill 16191dff stroke 1 333c43ff
-text 1321 2622 e6e7eaff ""
-text 1401 2589.5 e6e7eaff "Max Y"
-rect 1401 2615 76 30 fill 16191dff stroke 1 333c43ff
-text 1405 2622 e6e7eaff ""
-line 1149 2656 1477 2656 1 2a2c31ff
-text 1149 2673 e6e7eaff "X Axis Properties"
-text 1461.5 2673.5 969aa1ff "\u{e06f}"
-line 1149 2704 1477 2704 1 2a2c31ff
-text 1149 2721 e6e7eaff "Y Axis Properties"
-text 1461.5 2721.5 969aa1ff "\u{e06f}"
-line 1149 2752 1477 2752 1 2a2c31ff
-line 1130 45 1130 8972 0 00000000
-circle 1112 3847.7 15 17181cff
-text 1103.5 3839.2 969aa1ff "\u{e6de}"
-circle 1112 5179.3 15 17181cff
-text 1103.5 5170.8 969aa1ff "\u{e12e}"
+rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
+rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
+text 1201 59.5 e6e7eaff "\u{e97a}"
+text 1222 58.5 e6e7eaff "Chart"
+rect 1201 82 200 32 fill 121415ff stroke 1 2e333aff
+text 1211 90 e6e7eaff "Chart"
+text 1415.5 89.5 969aa1ff "\u{e915}"
+text 1454 90 969aa1ff "\u{e207}"
+rect 1201 125 276 32 fill 1b1e22ff stroke 1 23272dff
+rect 1204 128 49.2 26 fill 16181bff stroke 0 00000000
+text 1219.6 132 e6e7eaff "\u{e924}"
+text 1274.8 132 969aa1ff "\u{e906}"
+text 1330 132 969aa1ff "\u{e902}"
+text 1386.2 133 969aa1ff "\u{e13c}"
+text 1440.4 132 969aa1ff "\u{e99f}"
+rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
+text 1215 174 969aa1ff "\u{e151}"
+text 1236 172.5 8a8b8c99 "Search properties..."
+text 1236 172.5 e6e7eaff ""
+rect 1201 198 276 2826 fill 00000000 stroke 0 00000000
+text 1201 216 e6e7eaff "Visibility"
+text 1461.5 216.5 969aa1ff "\u{e06d}"
+text 1201 246 969aa1ff "Conditional"
+rect 1443 244 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 254 7 ffffffff
+text 1201 283 969aa1ff "Responsive"
+rect 1320 275 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1328 283 e6e7eaff "\u{e163}"
+rect 1360 275 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1368 283 e6e7eaff "\u{e17e}"
+rect 1400 275 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1408 283 e6e7eaff "\u{e50a}"
+rect 1440 275 32 32 fill 23282eff stroke 1 2a2e35ff
+text 1448 283 e6e7eaff "\u{e11d}"
+text 1201 317 b4b4b4ff "Opacity"
+rect 1254.3 317 13 16 fill 00000000 stroke 0 00000000
+text 1254.3 318.5 b4b4b4ff "\u{e986}"
+rect 1211 353 156 4 fill 333b44ff stroke 0 00000000
+rect 1211 353 156 4 fill 4b39efff stroke 0 00000000
+circle 1367 355 7 ffffffff
+rect 1380 339 96 32 fill 00000000 stroke 1 2e333aff
+text 1391 347 e6e7eaff "1.0"
+rect 1201 379 198 32 fill 00000000 stroke 1 212529ff
+text 1218.5 388.5 7b7d80ff "\u{e13d}"
+text 1240 387 7b7d80ff "Add Animated Opacity"
+line 1189 420.5 1489 420.5 1 21252aff
+text 1201 429 e6e7eaff "Expansion"
+rect 1385 425 92 30 fill 1e2024ff stroke 0 00000000
+text 1454 433 969aa1ff "\u{e1c7}"
+text 1424 433 969aa1ff "\u{e43e}"
+rect 1387 427 28 26 fill 141518ff stroke 0 00000000
+text 1394 433 e6e7eaff "\u{e43c}"
+rect 1323 425 54 30 fill 0b0d0f80 stroke 1 1a1e2280
+text 1327 432 4546464d "Flex"
+text 1327 432 73747580 ""
+line 1201 464 1477 464 1 2a2c31ff
+text 1201 491 e6e7eaff "Padding"
+text 1461.5 491.5 969aa1ff "\u{e06d}"
+rect 1201 520 80 24 fill 1b1e22ff stroke 0 00000000
+rect 1203 522 36 20 fill 16181bff stroke 0 00000000
+text 1213.5 524.5 e6e7eaff "\u{e9df}"
+text 1253.5 524.5 969aa1ff "\u{e9dd}"
+text 1454 525 969aa1ff "\u{e148}"
+text 1424 525 969aa1ff "\u{e0f3}"
+rect 1201 548 276 130 fill 00000000 stroke 1 2e333aff
+line 1333 553.5 1345 553.5 1 9099a3ff
+line 1333 556.5 1345 556.5 1 565c6299
+line 1333 669.5 1345 669.5 1 9099a3ff
+line 1333 672.5 1345 672.5 1 565c6299
+line 1206.5 607 1206.5 619 1 9099a3ff
+line 1209.5 607 1209.5 619 1 565c6299
+line 1468.5 607 1468.5 619 1 9099a3ff
+line 1471.5 607 1471.5 619 1 565c6299
+text 1334.7 573 8a8b8c99 "T"
+text 1339 573 e6e7eaff ""
+text 1238.3 605 8a8b8c99 "L"
+text 1242 605 e6e7eaff ""
+text 1431.7 605 8a8b8c99 "R"
+text 1436 605 e6e7eaff ""
+text 1334.7 638 8a8b8c99 "B"
+text 1339 638 e6e7eaff ""
+rect 1201 686 201 32 fill 00000000 stroke 1 212529ff
+text 1218.5 695.5 7b7d80ff "\u{e13d}"
+text 1240 694 7b7d80ff "Add Animated Padding"
+line 1189 727.5 1489 727.5 1 21252aff
+text 1201 746 e6e7eaff "Alignment"
+text 1461.5 746.5 969aa1ff "\u{e06d}"
+text 1201 776 969aa1ff "X"
+text 1211.8 777.5 f09a6aff "\u{e986}"
+rect 1201 798 169 32 fill 00000000 stroke 1 2e333aff
+text 1212 806 e6e7eaff ""
+text 1201 839 969aa1ff "Y"
+text 1212.2 840.5 f09a6aff "\u{e986}"
+rect 1201 861 169 32 fill 00000000 stroke 1 2e333aff
+text 1212 869 e6e7eaff ""
+text 1458 780 969aa1ff "\u{e148}"
+rect 1382 798 95 95 fill 22272cff stroke 0 00000000
+circle 1400.5 816.5 1.5 5a5c6199
+circle 1429.5 816.5 1.5 5a5c6199
+circle 1458.5 816.5 1.5 5a5c6199
+circle 1400.5 845.5 1.5 5a5c6199
+circle 1429.5 845.5 1.5 5a5c6199
+circle 1458.5 845.5 1.5 5a5c6199
+circle 1400.5 874.5 1.5 5a5c6199
+circle 1429.5 874.5 1.5 5a5c6199
+circle 1458.5 874.5 1.5 5a5c6199
+rect 1201 901 212 32 fill 00000000 stroke 1 212529ff
+text 1218.5 910.5 7b7d80ff "\u{e13d}"
+text 1240 909 7b7d80ff "Add Animated Alignment"
+line 1189 942.5 1489 942.5 1 21252aff
+text 1201 961 e6e7eaff "Value Key"
+text 1461.5 961.5 969aa1ff "\u{e06f}"
+line 1189 996.5 1489 996.5 1 21252aff
+text 1201 1007.5 e6e7eaff "Chart Type"
+rect 1201 1033 276 32 fill 00000000 stroke 1 333c43ff
+text 1211 1041 e6e7eaff "Line"
+text 1454 1042 969aa1ff "\u{e06d}"
+line 1201 1076 1477 1076 1 2a2c31ff
+text 1201 1093 e6e7eaff "Chart Data"
+text 1461.5 1093.5 969aa1ff "\u{e06d}"
+rect 1201 1119 276 555 fill 00000000 stroke 1 2a2c31ff
+text 1210 1132 b4b4b4ff "[Line] Chart Data 1"
+rect 1454 1128 14 24 fill 00000000 stroke 0 00000000
+text 1454 1133 b4b4b4ff "\u{e06d}"
+rect 1432 1128 14 24 fill 00000000 stroke 0 00000000
+text 1432 1133 b4b4b4ff "\u{e0b7}"
+text 1210 1158 e6e7eaff "Data Source"
+rect 1210 1179 258 32 fill 00000000 stroke 1 333c43ff
+text 1220 1187 e6e7eaff "Values"
+text 1445 1188 969aa1ff "\u{e06d}"
+rect 1210 1217 258 30 fill 16191dff stroke 1 333c43ff
+text 1214 1224 e6e7eaff "1, 2, 3"
+text 1210 1257.5 e6e7eaff "Legend Name"
+text 1298.3 1257.5 dd976dff "\u{e986}"
+rect 1210 1283 258 30 fill 16191dff stroke 1 333c43ff
+text 1214 1290 e6e7eaff "A"
+text 1210 1323.5 b4b4b4ff "Line Properties"
+rect 1454 1319 14 24 fill 00000000 stroke 0 00000000
+text 1454 1324 b4b4b4ff "\u{e06d}"
+text 1210 1353.5 e6e7eaff "Line Color"
+text 1275.7 1353.5 dd976dff "\u{e986}"
+rect 1210 1379 125 30 fill 00000000 stroke 1 252a30ff
+rect 1219.5 1386.5 15 15 fill 4b39efff stroke 1 2a2c31ff
+text 1243 1386 e6e7eaff "Primary"
+text 1313.5 1387.5 969aa1ff "\u{e1b2}"
+text 1343 1353.5 e6e7eaff "Line Thickness"
+text 1436.5 1353.5 dd976dff "\u{e986}"
+rect 1343 1379 125 30 fill 16191dff stroke 1 333c43ff
+text 1347 1386 e6e7eaff "2.0"
+text 1210 1424.5 e6e7eaff "Curved Lines"
+rect 1434 1422 34 20 fill 4b39efff stroke 0 00000000
+circle 1458 1432 7 ffffffff
+text 1210 1459.5 e6e7eaff "Prevent overshooting"
+text 1348.6 1459.5 dd976dff "\u{e986}"
+rect 1434 1457 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 1467 7 ffffffff
+text 1210 1494.5 e6e7eaff "Dashed Line"
+rect 1434 1492 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 1502 7 ffffffff
+text 1210 1534.5 e6e7eaff "Show Dots"
+rect 1434 1532 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 1542 7 ffffffff
+text 1210 1574.5 e6e7eaff "Fill Below Line"
+rect 1434 1572 34 20 fill 4b39efff stroke 0 00000000
+circle 1458 1582 7 ffffffff
+text 1210 1609.5 e6e7eaff "Fill Color"
+text 1266.7 1609.5 dd976dff "\u{e986}"
+rect 1210 1635 125 30 fill 00000000 stroke 1 252a30ff
+rect 1219.5 1642.5 15 15 fill 1611474c stroke 1 2a2c31ff
+text 1243 1642 e6e7eaff "Accent 1"
+text 1313.5 1643.5 969aa1ff "\u{e1b2}"
+rect 1201 1686 276 459 fill 00000000 stroke 1 2a2c31ff
+text 1210 1699 b4b4b4ff "[Line] Chart Data 2"
+rect 1454 1695 14 24 fill 00000000 stroke 0 00000000
+text 1454 1700 b4b4b4ff "\u{e06d}"
+rect 1432 1695 14 24 fill 00000000 stroke 0 00000000
+text 1432 1700 b4b4b4ff "\u{e0b7}"
+text 1210 1725 e6e7eaff "Data Source"
+rect 1210 1746 258 32 fill 00000000 stroke 1 333c43ff
+text 1220 1754 e6e7eaff "Values"
+text 1445 1755 969aa1ff "\u{e06d}"
+rect 1210 1784 258 30 fill 16191dff stroke 1 333c43ff
+text 1214 1791 e6e7eaff "3, 2, 1"
+text 1210 1824.5 e6e7eaff "Legend Name"
+text 1298.3 1824.5 dd976dff "\u{e986}"
+rect 1210 1850 258 30 fill 16191dff stroke 1 333c43ff
+text 1214 1857 e6e7eaff "B"
+text 1210 1890.5 b4b4b4ff "Line Properties"
+rect 1454 1886 14 24 fill 00000000 stroke 0 00000000
+text 1454 1891 b4b4b4ff "\u{e06d}"
+text 1210 1920.5 e6e7eaff "Line Color"
+text 1275.7 1920.5 dd976dff "\u{e986}"
+rect 1210 1946 125 30 fill 00000000 stroke 1 252a30ff
+rect 1219.5 1953.5 15 15 fill 39d2c0ff stroke 1 2a2c31ff
+text 1243 1953 e6e7eaff "Seconda…"
+text 1313.5 1954.5 969aa1ff "\u{e1b2}"
+text 1343 1920.5 e6e7eaff "Line Thickness"
+text 1436.5 1920.5 dd976dff "\u{e986}"
+rect 1343 1946 125 30 fill 16191dff stroke 1 333c43ff
+text 1347 1953 e6e7eaff "2.0"
+text 1210 1991.5 e6e7eaff "Curved Lines"
+rect 1434 1989 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 1999 7 ffffffff
+text 1210 2031.5 e6e7eaff "Dashed Line"
+rect 1434 2029 34 20 fill 4b39efff stroke 0 00000000
+circle 1458 2039 7 ffffffff
+text 1210 2071.5 e6e7eaff "Show Dots"
+rect 1434 2069 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 2079 7 ffffffff
+text 1210 2111.5 e6e7eaff "Fill Below Line"
+rect 1434 2109 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1444 2119 7 ffffffff
+text 1201 2157 b4b4b4ff "Add Data"
+line 1201 2184 1477 2184 1 2a2c31ff
+text 1201 2201 e6e7eaff "Chart Properties"
+text 1461.5 2201.5 969aa1ff "\u{e06d}"
+text 1201 2231.5 e6e7eaff "Width"
+text 1247.4 2231.5 dd976dff "\u{e986}"
+rect 1283 2227 52 21 fill 1e2024ff stroke 0 00000000
+rect 1285 2229 24 17 fill 2c2e34ff stroke 0 00000000
+text 1290.3 2231 e6e7eaff "PX"
+text 1316.5 2231 969aa1ff "%"
+rect 1201 2257 134 32 fill 00000000 stroke 1 2a2c31ff
+text 1214 2265 e6e7eaff "370.0"
+rect 1312 2261 14 24 fill 00000000 stroke 0 00000000
+text 1312 2264 b4b4b4ff "∞"
+text 1343 2231.5 e6e7eaff "Height"
+text 1393.5 2231.5 dd976dff "\u{e986}"
+rect 1425 2227 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 2229 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 2231 e6e7eaff "PX"
+text 1458.5 2231 969aa1ff "%"
+rect 1343 2257 134 32 fill 00000000 stroke 1 2a2c31ff
+text 1356 2265 e6e7eaff "230.0"
+rect 1454 2261 14 24 fill 00000000 stroke 0 00000000
+text 1454 2264 b4b4b4ff "∞"
+text 1201 2304.5 e6e7eaff "Show Legend"
+rect 1443 2302 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2312 7 ffffffff
+line 1201 2340 1477 2340 1 2a2c31ff
+text 1201 2357 e6e7eaff "Chart Styling Properties"
+text 1461.5 2357.5 969aa1ff "\u{e06d}"
+text 1201 2387.5 e6e7eaff "Background Color"
+text 1312.7 2387.5 dd976dff "\u{e986}"
+rect 1201 2413 134 30 fill 00000000 stroke 1 252a30ff
+rect 1210.5 2420.5 15 15 fill ffffffff stroke 1 2a2c31ff
+text 1234 2420 e6e7eaff "Secondar…"
+text 1313.5 2421.5 969aa1ff "\u{e1b2}"
+text 1201 2453.5 e6e7eaff "Show Grid"
+text 1273.8 2453.5 dd976dff "\u{e986}"
+rect 1443 2451 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2461 7 ffffffff
+text 1201 2488.5 e6e7eaff "Show Border"
+rect 1443 2486 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2496 7 ffffffff
+text 1201 2528.5 e6e7eaff "Enable Tooltip"
+rect 1443 2526 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 2536 7 ffffffff
+text 1201 2559 e6e7eaff "Axis Bounds"
+text 1201 2583.5 e6e7eaff "Min X"
+rect 1201 2609 63 30 fill 16191dff stroke 1 333c43ff
+text 1205 2616 e6e7eaff ""
+text 1272 2583.5 e6e7eaff "Min Y"
+rect 1272 2609 63 30 fill 16191dff stroke 1 333c43ff
+text 1276 2616 e6e7eaff ""
+text 1343 2583.5 e6e7eaff "Max X"
+rect 1343 2609 63 30 fill 16191dff stroke 1 333c43ff
+text 1347 2616 e6e7eaff ""
+text 1414 2583.5 e6e7eaff "Max Y"
+rect 1414 2609 63 30 fill 16191dff stroke 1 333c43ff
+text 1418 2616 e6e7eaff ""
+line 1201 2650 1477 2650 1 2a2c31ff
+text 1201 2667 e6e7eaff "X Axis Properties"
+text 1461.5 2667.5 969aa1ff "\u{e06f}"
+line 1201 2698 1477 2698 1 2a2c31ff
+text 1201 2715 e6e7eaff "Y Axis Properties"
+text 1461.5 2715.5 969aa1ff "\u{e06f}"
+line 1201 2746 1477 2746 1 2a2c31ff
+line 1182 45 1182 8972 0 00000000
+rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
+circle 1151 67 18 17181cff
+text 1142.5 58.5 e6e7eaff "\u{e29a}"
+circle 1164 3795.1 15 17181cff
+text 1155.5 3786.6 969aa1ff "\u{e6de}"
+circle 1164 5231.9 15 17181cff
+text 1155.5 5223.4 969aa1ff "\u{e12e}"

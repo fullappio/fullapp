@@ -64,6 +64,9 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             // The first section's head 15 under the search (its 14 above the head are the section's).
             // (The page's head leaves 3 more under its search: 01-page/01-panneau-haut, Visibility's cap at 384.)
             if app.right == RightTab::Properties { ui.add_space(if widget_head { -8.0 } else { -11.0 }); }
+            // The page's other tabs sit 2 further in (02-onglets-page/01-onglet-actions: their content at 1303).
+            let page_tab = !widget_head && app.right != RightTab::Properties && matches!(app.editing, Editing::Page(_));
+            egui::Frame::new().inner_margin(egui::Margin { left: if page_tab { 2 } else { 0 }, ..Default::default() }).show(ui, |ui| {
             match app.right {
                 RightTab::Properties => {
                     if app_bar {
@@ -92,6 +95,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
             // A widget's properties scroll on until 269 lie empty under the last section (03-column/04-panneau-bas:
             // Additional Flutter Properties' line at 674, the list's foot at 953).
             if widget_head && app.right == RightTab::Properties { ui.add_space(269.0); }
+            });
             });
             // The app bar's title Text edited: the bar's older title fields follow it (crate::app_bar_title).
             if app.title_selected() { if let Some(bar) = app.page_mut().and_then(|p| p.app_bar.as_mut()) { crate::app_bar_title::sync(bar); } }
@@ -433,7 +437,6 @@ pub(crate) fn section_info(kind: &str, title: &str) -> Option<&'static str> {
         // The page's (01-page/42-, 43-, 04-hover-info-*).
         (_, "Page (Scaffold) Properties") => "Basic properties for the default scaffold of the page.",
         (_, "Nav Bar Item Properties") => "Properties of the Nav Bar item for this page.",
-        (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
         (_, "Additional Flutter Properties") => crate::page_panel::TIP_FLUTTER,
         ("Text", "Text Properties") => "Appearance properties for this text.",
         (_, "Value Key") => "A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.",
@@ -2244,13 +2247,16 @@ pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef
     // A wide chip when asked (a Text gradient's colours: 05-text/36), else at most 160.
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("color_chip_wide"))).unwrap_or(false);
     let (r, resp) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { ui.available_width().min(160.0) }, 30.0), Sense::click());
-    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    // Hovered: the accent edge and the colour's hex under it (04-appbar/11-hover-couleur: « #4B39EF »).
+    ui.painter().rect(r, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(1.0, if resp.hovered() { ACCENT } else { crate::settings_ui::FIELD_BORDER }), StrokeKind::Inside);
+    if !unset { panel_tip(ui, &resp, &format!("#{:02X}{:02X}{:02X}", swatch.r(), swatch.g(), swatch.b())); }
     let sw = egui::Rect::from_center_size(r.left_center() + vec2(17.0, 0.0), vec2(15.0, 15.0));
     ui.painter().rect(sw, CornerRadius::same(4), swatch, Stroke::new(1.0, BORDER), StrokeKind::Inside);
     // Without its × the name takes the room up to the edge (05-text/03: « Primary Text » whole in 132).
     let room = r.width() - 33.0 - if unset || inherited { 8.0 } else { 26.0 };
     let mut label = shown.clone();
-    let font = FontId::proportional(13.0);
+    // The name in SemiBold (04-appbar/11-hover-couleur: « Primary »).
+    let font = crate::setup_kit::semibold(13.0);
     while label.chars().count() > 1 && ui.painter().layout_no_wrap(format!("{label}…"), font.clone(), TEXT).size().x > room { label.pop(); }
     if label != shown { label = format!("{}…", label.trim_end()); }
     ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, &label, font, if unset { MUTED } else { TEXT });

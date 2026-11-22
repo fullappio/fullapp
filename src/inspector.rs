@@ -2087,12 +2087,12 @@ mod tests {
         let mut second=Node::new(Kind::ListView);second.name="SecondList".into();
         let second_id=second.id;app.project.pages[0].root.children.push(second);
         app.selected=Some(second_id);
-        click(&ctx,&mut app,"+ Generate Dynamic Children");
-        assert!(app.selected_node().unwrap().inspector.dynamic.is_some());
+        // The tab opens the form on a draft (crate::column_tabs, proprietes 03-column/91): nothing is written before
+        // Save, and the other widget keeps its own generator.
+        assert!(visible(&frame(&ctx,&mut app,vec![]),"Generating Children from Variable"));
+        assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         assert_eq!(app.root().unwrap().find(configured).unwrap().inspector.dynamic,
             original.pages[0].root.children[1].inspector.dynamic);
-        click(&ctx,&mut app,"Remove");
-        assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         app.selected=Some(configured);
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().variable,"category");
         app.right=RightTab::DynamicChildren;
@@ -2117,7 +2117,7 @@ mod tests {
             app.right=RightTab::DynamicChildren;
             let output=frame(&ctx,&mut app,vec![]);
             let has_controls=output.shapes.iter().any(|shape|
-                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="+ Generate Dynamic Children"));
+                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generating Children from Variable"));
             // The data table's own sections come first, so its button sits below the frame's fold.
             if kind != Kind::PaginatedDataTable { assert_eq!(has_controls,supported,"{}",kind.label()); }
             assert_eq!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::DynamicChildren),supported);
@@ -2125,7 +2125,7 @@ mod tests {
                 egui::CentralPanel::default().show(ctx,|ui|dynamic_panel(&mut app,ui));
             });
             assert_eq!(output.shapes.iter().any(|shape|
-                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generate Dynamic Children")),supported);
+                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generating Children from Variable")),supported);
         }
         app.selected=None;
         let output=ctx.run(Default::default(),|ctx|{
@@ -2164,6 +2164,8 @@ mod tests {
             egui::Event::PointerButton{pos:position,button:egui::PointerButton::Primary,pressed,modifiers:Default::default()}]);}
         // Separate events matter: a transient minus sign must survive its frame.
         for value in ["-","7"] {let _=frame(&ctx,&mut app,vec![egui::Event::Text(value.into())]);}
+        // The form edits a draft that Save writes (crate::column_tabs).
+        click(&ctx,&mut app,"Save");
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().max_items,-7);
         let runtime=crate::render::Runtime::from_project(&app.project);
         for (text,limit,count) in [("",0,3),("not a number",0,3),("-7",-7,3),("0",0,3),
@@ -2194,7 +2196,8 @@ mod tests {
         // Add Query opens the "Backend Query" window (orig/05-backend): a type, a source, Confirm.
         if !app.project.api_calls.iter().any(|c|c.name=="getItems") { app.project.api_calls.push(crate::schema::ApiCall { name: "getItems".into(), ..Default::default() }); }
         click(&ctx,&mut app,"Add Query");assert!(app.selected_node().unwrap().inspector.backend.is_none());
-        click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");
+        // The type list opens from its empty field (02-onglets-page/09-query-type-liste).
+        click(&ctx,&mut app,"\u{e06d}");click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");
         assert!(app.selected_node().unwrap().inspector.backend.is_some());
         click(&ctx,&mut app,"Copy Query");click(&ctx,&mut app,"Remove Query");
         assert!(app.selected_node().unwrap().inspector.backend.is_none());

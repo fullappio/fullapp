@@ -1382,7 +1382,7 @@ pub(crate) mod ui_test {
         for _ in 0..2 {
             app.editing = Editing::Page(original);
             app.selected = None;
-            click(&ctx, &mut app, [1600.0, 1000.0], "\u{e09e}");
+            click(&ctx, &mut app, [1600.0, 1000.0], &crate::page_panel::COPY_PLUS.to_string());
         }
         assert_eq!(app.project.pages.len(), count + 2);
         let paths: std::collections::HashSet<_> = app.project.pages.iter()

@@ -435,7 +435,7 @@ pub fn variable_button_at(ui: &mut egui::Ui, rect: egui::Rect, label: &str, id: 
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}",
         egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
-    let response = response.on_hover_text("Set from variable");
+    // No tooltip on ⚙: the original shows none (04-appbar/10-hover-variable-couleur).
     variable_popup(ui, &response, id, key, expected, bindings, choices);
 }
 
@@ -478,7 +478,8 @@ pub fn row_keyed(ui: &mut egui::Ui, label: &str, id: u64, key: &'static str, exp
                 ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "\u{e986}",
                     egui::FontId::new(15.0, egui::FontFamily::Name("flutterflow-icons".into())), orange);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Set from Variable: {label}")));
-                let response = response.on_hover_text("Set from variable");
+                // No tooltip on ⚙: the original shows none (04-appbar/10-hover-variable-couleur).
+    let response = response;
                 let popup_frame = egui::Frame::popup(ui.style()).inner_margin(12).corner_radius(12);
                 let gap = (response.rect.left() - ui.clip_rect().left() + 6.0).max(4.0);
                 let anchor = response.rect.translate(egui::vec2(0.0, -67.0));

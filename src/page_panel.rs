@@ -36,7 +36,7 @@ const TRASH: char = '\u{e18e}';
 const CHEVRON_DOWN: char = '\u{e06d}';
 const CHEVRON_UP: char = '\u{e070}';
 const COPY: char = '\u{e09e}';
-const COPY_PLUS: char = '\u{e3fd}';
+pub(crate) const COPY_PLUS: char = '\u{e3fd}';
 const X: char = '\u{e1b2}';
 const MAXIMIZE: char = '\u{e113}';
 const CHECK: char = '\u{e06c}';
@@ -1210,10 +1210,10 @@ mod tests {
 
     #[test]
     fn imports_are_checked_then_saved_into_the_code() {
-        let (app, shown) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"type": "package:foo"}, {"click": "Save"}]"#);
+        let (app, shown) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "package:foo"}, {"click": "Save"}]"#);
         assert!(shown.iter().any(|t| t == "Invalid Dart import syntax"), "{shown:?}");
         assert!(page(&app).imports.is_empty());
-        let (app, _) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"type": "import 'package:collection/collection.dart';"}, {"click": "Save"}]"#);
+        let (app, _) = play(r#"[{"click_at": [1564, 147]}, {"click": "Add Import"}, {"click": "Add Import", "dy": -43}, {"type": "import 'package:collection/collection.dart';"}, {"click": "Save"}]"#);
         assert_eq!(page(&app).imports, vec!["import 'package:collection/collection.dart';".to_string()]);
         assert!(crate::codegen::page_file(&app.project, page(&app)).text.contains("import 'package:collection/collection.dart';"));
     }

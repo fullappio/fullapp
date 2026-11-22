@@ -1378,10 +1378,15 @@ mod tests {
             });
             labels = out.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.job.text.clone()) } else { None }).collect();
         }
-        for source in [Source::Responsive, Source::PageParameter, Source::DesignToken, Source::Global, Source::WidgetState, Source::WidgetFocus,
-            Source::Conditional, Source::InlineFunction, Source::CustomFunction, Source::RevenueCat, Source::Internationalization,
+        for source in [Source::Responsive, Source::PageParameter, Source::DesignToken, Source::Global,
+            Source::Conditional, Source::InlineFunction, Source::CustomFunction,
             Source::Random, Source::Sample, Source::RemoteConfig, Source::Constant, Source::CustomExpression] {
             assert!(labels.iter().any(|l| l == source.label()), "Missing {} in {labels:?}", source.label());
+        }
+        // The sources that don't apply here stay out of the list, as in the original (proprietes 01-page/77…91): no
+        // widget state without a selected widget, no Revenue Cat nor language code in a project without them.
+        for source in [Source::WidgetState, Source::RevenueCat, Source::Internationalization] {
+            assert!(!labels.iter().any(|l| l == source.label()), "{} shown in {labels:?}", source.label());
         }
         assert!(choices.iter().filter(|c| c.binding.source == Source::RevenueCat).all(|c| !c.available));
     }
