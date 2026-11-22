@@ -13,7 +13,7 @@ const FIELD_EDGE: Color32 = Color32::from_rgb(0x2E, 0x33, 0x3A);
 const RED: Color32 = Color32::from_rgb(0xCB, 0x4C, 0x3A);
 const ACCENT: Color32 = Color32::from_rgb(0x41, 0x36, 0xE6);
 /// Where the title's ink starts under the tab's top.
-const TITLE: f32 = 7.0;
+const TITLE: f32 = 8.0;
 
 fn bold(size: f32) -> FontId { FontId::new(size, crate::render::bold_family()) }
 
@@ -56,7 +56,7 @@ pub fn dynamic_children(ui: &mut Ui, node: &mut Node, choices: &[Choice]) {
     let width = ui.available_width();
     let top = ui.cursor().top();
     let t = top + TITLE;
-    ui.painter().text(pos2(x, t - 3.0), Align2::LEFT_TOP, "Generating Children from Variable", bold(12.5), ORANGE);
+    ui.painter().text(pos2(x, t - 2.0), Align2::LEFT_TOP, "Generating Children from Variable", bold(12.5), ORANGE);
 
     label_at(ui, x, t + 28.0, "Variable Name", MUTED);
     let name_rect = Rect::from_min_size(pos2(x, t + 46.0), vec2(width, 30.0));
@@ -168,7 +168,7 @@ fn docs_label(ui: &mut Ui, x: f32, width: f32, ink: f32, text: &str, info: Optio
         crate::column_props::tip(ui, hover.id, icon, icon, info, 279.0, true);
         cx += 24.0;
     } else {
-        cx = r.right() + 11.0;
+        cx = r.right() + 16.0;
     }
     crate::bindings::variable_button_at(ui, Rect::from_center_size(pos2(cx, ink + 5.5), vec2(20.0, 21.0)), text, owner, key, ty, bindings, choices);
     if !trash { return false; }
@@ -183,7 +183,7 @@ fn docs_field(ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str) -
     line_field(ui, rect, id, value, hint)
 }
 
-const DOC_INK: f32 = 13.0;
+const DOC_INK: f32 = 14.0;
 const FOCUS_ORDER_TIP: &str = "The order in which widgets are focused when the user navigates using the keyboard. This is used to determine the order of focus traversal for accessibility.\n\nWidgets with lower order values receive focus earlier, and focus moves in ascending order.";
 const WARNINGS_TIP: &str = "If true, this will add a project warning whenever any widget that has an onTap or onLongPress action does not have a description (for accessibility). This prevents you from forgetting to add descriptions for any widgets that have actions.";
 
@@ -200,7 +200,7 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
     let top = ui.cursor().top();
     let mut ink = top + DOC_INK;
     title(ui, x, ink, Some('\u{e0cc}'), "Documentation");
-    note(ui, x, ink + 26.0, width, "This will appear as a comment in your code.");
+    note(ui, x, ink + 27.0, width, "This will appear as a comment in your code.");
     let page_selected = app.selected.is_none() && matches!(app.editing, crate::app::Editing::Page(_));
     let owner_id = app.selected.unwrap_or_default();
     let area = Rect::from_min_size(pos2(x, ink + 47.0), vec2(width, 92.0));
@@ -216,7 +216,7 @@ pub fn documentation(app: &mut crate::app::FlowApp, ui: &mut Ui, choices: &[Choi
         ui.painter().rect(area, CornerRadius::same(8), Color32::TRANSPARENT, Stroke::new(if focused { 1.5 } else { 1.0 }, if focused { Color32::from_rgb(0x41, 0x36, 0xE6) } else { FIELD_EDGE }), StrokeKind::Inside);
         let text: Option<&mut String> = if page_selected { app.page_mut().map(|p| &mut p.description) } else { crate::inspector::target_node(app).map(|n| &mut n.inspector.documentation) };
         if let Some(text) = text {
-            let inner = Rect::from_min_max(pos2(area.left() + 10.0, area.top() + 12.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
+            let inner = Rect::from_min_max(pos2(area.left() + 10.0, area.top() + 10.0), pos2(area.right() - 10.0, area.bottom() - 6.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
             child.add_sized(inner.size(), egui::TextEdit::multiline(text).id(edit_id).frame(false).font(FontId::proportional(13.0)).text_color(TEXT)
                 .hint_text(egui::RichText::new("Add a description here...").color(MUTED).size(13.0)).margin(vec2(0.0, 0.0)));

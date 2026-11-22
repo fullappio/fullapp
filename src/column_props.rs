@@ -32,9 +32,9 @@ const HALF: f32 = 132.0;
 /// Where a 13-point label's galley starts above the top of its capitals' ink.
 const INK: f32 = 3.0;
 /// From the section's head to the first label's ink (the original: 30 under the title's ink).
-const FIRST: f32 = 6.0;
+const FIRST: f32 = 7.0;
 /// From Use Intrinsic Width's ink to the end of the section (the separator 31 under it on the original).
-const LAST: f32 = 31.0;
+const LAST: f32 = 30.0;
 
 /// The tooltips of the bars: one per segment, in the bars' order.
 pub const MAIN_AXIS_SIZE_TIPS: [&str; 2] = ["Use minimum amount of size on the main axis.", "Use maximum amount of size on the main axis. Expands to fill available space."];
