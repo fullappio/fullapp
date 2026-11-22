@@ -2054,7 +2054,7 @@ pub const PAGE_LOAD: Trigger = Trigger::OnTap;
 fn load(app: &FlowApp, ed: &FlowEditor) -> Option<Vec<Action>> {
     match ed.target {
         FlowTarget::Widget(id) => {
-            let n = app.root()?.find(id)?;
+            let n = app.find_widget(id)?;
             Some(n.flows.iter().find(|f| f.trigger == ed.trigger).map(|f| f.actions.clone()).unwrap_or_default())
         }
         FlowTarget::PageLoad(pid) if ed.trigger == PAGE_DISPOSE => Some(app.project.page(pid)?.on_dispose.clone()),
@@ -2069,7 +2069,7 @@ fn store(app: &mut FlowApp, ed: &FlowEditor, list: Vec<Action>) {
     match ed.target {
         FlowTarget::Widget(id) => {
             let trig = ed.trigger;
-            if let Some(n) = app.root_mut().and_then(|r| r.find_mut(id)) {
+            if let Some(n) = app.find_widget_mut(id) {
                 match n.flows.iter().position(|f| f.trigger == trig) {
                     Some(i) if list.is_empty() => {
                         n.flows.remove(i);
@@ -2988,17 +2988,12 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
     let count = list.len() + usize::from(st.pending && list.is_empty());
     let mut open_editor = None;
     // "Open Action Flow Editor" and what it holds.
-    let card = egui::Frame::new().stroke(Stroke::new(1.0, crate::app::BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new("Open Action Flow Editor").font(egui::FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-        let sub = if count == 0 { "Multiple actions, conditions, and loops".to_string() } else if count == 1 { "1 action configured".into() } else { format!("{count} actions configured") };
-        ui.label(RichText::new(sub).color(MUTED).size(12.0));
-    }).response;
-    ui.painter().text(card.rect.right_top() + egui::vec2(-14.0, 16.0), egui::Align2::CENTER_CENTER, '\u{e04d}'.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-    if ui.interact(card.rect, ui.id().with(("open-action-flow", format!("{target:?}"))), Sense::click()).on_hover_text("Open Action Flow Editor").clicked() { open_editor = Some(trigger); }
-    ui.add_space(8.0);
+    // As FlutterFlow 7.2.44 draws it (crate::page_tabs, 02-onglets-page/01: the card 56 high, the button 13 under it).
+    let sub = if count == 0 { "Multiple actions, conditions, and loops".to_string() } else if count == 1 { "1 action configured".into() } else { format!("{count} actions configured") };
+    if crate::page_tabs::flow_card(ui, ("open-action-flow", format!("{target:?}")), "Open Action Flow Editor", &sub).clicked() { open_editor = Some(trigger); }
+    ui.add_space(13.0);
     if count == 0 {
-        if crate::right::accent_wide(ui, Some(('\u{e13d}', "lucide-light")), "Add Action").clicked() { st.pending = true; st.picker = true; st.query.clear(); }
+        if crate::page_tabs::accent(ui, ("add-action", format!("{target:?}")), Some(('\u{e13d}', "lucide-light")), "Add Action").clicked() { st.pending = true; st.picker = true; st.query.clear(); }
         ui.data_mut(|d| d.insert_temp(state_id, st));
         return open_editor;
     }
@@ -3297,7 +3292,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
     }
     // The trigger's action inputs (ActionInputsFrontendModule.hierarchyItems 0x11ef2a0).
     let inputs: Vec<(String, String, String)> = match ed.target {
-        FlowTarget::Widget(id) => app.root().and_then(|r| r.find(id)).map(|n| action_inputs(n, ed.trigger).into_iter().map(|(g, l, v)| (g.to_string(), l.to_string(), v.to_string())).collect()).unwrap_or_default(),
+        FlowTarget::Widget(id) => app.find_widget(id).map(|n| action_inputs(n, ed.trigger).into_iter().map(|(g, l, v)| (g.to_string(), l.to_string(), v.to_string())).collect()).unwrap_or_default(),
         FlowTarget::PageLoad(_) | FlowTarget::Block(_) => vec![],
     };
     let info = Info {
@@ -3315,14 +3310,14 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
         languages: crate::localization::codes(&app.project),
     };
     let target_name = match ed.target {
-        FlowTarget::Widget(id) => app.root().and_then(|r| r.find(id)).map(|n| n.display_name()).unwrap_or_default(),
+        FlowTarget::Widget(id) => app.find_widget(id).map(|n| n.display_name()).unwrap_or_default(),
         FlowTarget::PageLoad(p) => app.project.page(p).map(|p| p.name.clone()).unwrap_or_default(),
         FlowTarget::Block(id) => app.project.action_blocks.iter().find(|b| b.id == id).map(|b| b.name.clone()).unwrap_or_default(),
     };
     let counts: Vec<(Trigger, usize)> = match ed.target {
-        FlowTarget::Widget(id) => app.root().and_then(|r| r.find(id)).map(crate::inspector::triggers).unwrap_or_default()
+        FlowTarget::Widget(id) => app.find_widget(id).map(crate::inspector::triggers).unwrap_or_default()
             .into_iter()
-            .map(|t| (t, app.root().and_then(|r| r.find(id)).and_then(|n| n.flows.iter().find(|f| f.trigger == t)).map(|f| f.actions.len()).unwrap_or(0)))
+            .map(|t| (t, app.find_widget(id).and_then(|n| n.flows.iter().find(|f| f.trigger == t)).map(|f| f.actions.len()).unwrap_or(0)))
             .collect(),
         FlowTarget::PageLoad(_) | FlowTarget::Block(_) => vec![],
     };

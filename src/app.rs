@@ -15,6 +15,9 @@ pub use fullapp_kit::chrome::{ACCENT, ACCENT_HI, BG, BORDER, MUTED, PANEL, PANEL
 pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
 pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
 pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
+/// The properties panel on the right: its cards 302 wide from 1288 to 1590 in a 1600 window (FlutterFlow 7.2.44,
+/// evidence/parite/proprietes/flutterflow/*/01-panneau-haut), inside the panel's margins (6 left, 10 right).
+pub const RIGHT_PANEL_WIDTH: f32 = 318.0;
 
 // The original toolbar uses line icons (reference 001). Resolve their names
 // through the map for the exact bundled font instead of platform emoji.
@@ -82,7 +85,7 @@ pub enum LeftTab {
     TestPilot,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RightTab {
     Properties,
     Actions,
@@ -894,12 +897,31 @@ impl FlowApp {
 
     pub fn selected_node(&self) -> Option<&Node> {
         let id = self.selected?;
-        self.root()?.find(id)
+        self.find_widget(id)
     }
 
     pub fn selected_node_mut(&mut self) -> Option<&mut Node> {
         let id = self.selected?;
-        self.root_mut()?.find_mut(id)
+        self.find_widget_mut(id)
+    }
+
+    /// A widget of what is being edited: under its root, or the page's app bar title (crate::app_bar_title).
+    pub fn find_widget(&self, id: u64) -> Option<&Node> {
+        self.root()?.find(id).or_else(|| self.page().and_then(|p| crate::app_bar_title::find(p, id)))
+            .or_else(|| self.page().and_then(|p| crate::app_bar::find_background(p, id)))
+    }
+
+    pub fn find_widget_mut(&mut self, id: u64) -> Option<&mut Node> {
+        if self.root()?.find(id).is_some() { return self.root_mut()?.find_mut(id); }
+        if self.page().is_some_and(|p| crate::app_bar::find_background(p, id).is_some()) {
+            return crate::app_bar::find_background_mut(self.page_mut()?, id);
+        }
+        crate::app_bar_title::find_mut(self.page_mut()?, id)
+    }
+
+    /// Whether the widget selected is the page's app bar title (crate::app_bar_title).
+    pub fn title_selected(&self) -> bool {
+        self.selected.is_some_and(|id| self.page().is_some_and(|p| crate::app_bar_title::find(p, id).is_some()))
     }
 
     /// Reveal a canvas selection in the same tree used for editing its hierarchy.
@@ -2720,7 +2742,7 @@ impl FlowApp {
             if crate::file_editor::active(self) {
                 egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
             } else {
-            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(370.0)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
+            egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(RIGHT_PANEL_WIDTH)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
                 let bounds = ui.available_rect_before_wrap();
                 let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
                 content.set_clip_rect(bounds);

@@ -48,6 +48,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     let body_start = g.out.len();
     g.node(&page.root, 4);
     let body = g.out.split_off(body_start);
+    // The app bar's title as the Text widget it is (crate::app_bar_title), written by the same Gen: its imports
+    // (GradientText, AutoSizeText) count with the body's.
+    let title_code = page.app_bar.as_ref().and_then(|b| b.title_widget.as_deref()).map(|node| {
+        let start = g.out.len();
+        g.node(node, 5);
+        g.out.split_off(start).trim().trim_end_matches(',').to_string()
+    });
     let mut t = String::new();
     t.push_str(&n.support_imports());
     t.push_str("import '/app_state.dart';\n");
@@ -74,7 +81,10 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     t.push_str(&before);
     t.push_str("import 'package:flutter/material.dart';\n");
     t.push_str(&after);
-    t.push_str("import 'package:flutter/scheduler.dart';\nimport 'package:flutter/semantics.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\n\n");
+    t.push_str("import 'package:flutter/scheduler.dart';\nimport 'package:flutter/semantics.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\n");
+    // Page Imports › Add Import: the page's own, after the others (crate::page_panel).
+    for import in &page.imports { if !t.contains(import.as_str()) { t.push_str(&format!("{import}\n")); } }
+    t.push('\n');
     if !page.description.is_empty() {
         t.push_str(&format!("/// {}\n", page.description));
     }
@@ -130,11 +140,14 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         t.push_str("      child: Scaffold(\n");
     }
     t.push_str("        key: scaffoldKey,\n");
+    // Additional Flutter Properties: the Scaffold's own arguments, as written (crate::page_panel::extra_arguments).
+    for argument in crate::page_panel::extra_arguments(&page.extra_properties) { t.push_str(&format!("        {argument}\n")); }
     if page.disable_resize_to_avoid_bottom_inset {
         t.push_str("        resizeToAvoidBottomInset: false,\n");
     }
     let background = page.bindings.get("background").map(|b| b.dart(project)).unwrap_or_else(|| color(&page.background));
     t.push_str(&format!("        backgroundColor: {background},\n"));
+    let mut sliver_bar = None;
     if let Some(ab) = &page.app_bar {
         let back = crate::settings::get(project, "appbar.back", "Arrow");
         // App Bar › ICON: Default Icon and Icon Size (crate::nav_bar_settings).
@@ -153,18 +166,13 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
         let leading_lines = if has_back {
             format!("          leading: {leading},\n          iconTheme: IconThemeData(color: {icon_color}),\n")
         } else { String::new() };
-        let height = ab.toolbar_height.or_else(|| project.settings.contains_key("appbar.height").then(|| crate::settings_visual::number(project, "appbar.height", 56.0, 40.0, 120.0)));
-        let height_line = height.map(|h| format!("          toolbarHeight: {h:.1},\n")).unwrap_or_default();
+        let settings_toolbar = project.settings.contains_key("appbar.height").then(|| crate::settings_visual::number(project, "appbar.height", 56.0, 40.0, 120.0));
         // A walkthrough step on the App Bar's title (crate::walkthroughs::app_bar_title_id): its key.
         let title_id = crate::walkthroughs::app_bar_title_id(page);
         let (title_key_open, title_key_close) = if crate::action_exports::is_walkthrough_target(project, title_id) {
             (format!("KeyedSubtree(key: {}('{title_id}'), child: ", Names::STANDARD.walkthrough_key), ")".to_string())
         } else { (String::new(), String::new()) };
-        t.push_str(&format!(
-            "        appBar: AppBar(\n          backgroundColor: {},\n          automaticallyImplyLeading: {},\n{leading_lines}          title: {title_key_open}Text({}, style: {}){title_key_close},\n          actions: [],\n          centerTitle: {},\n          elevation: {:.1},\n{height_line}        ),\n",
-            color(&ab.fill),
-            has_back,
-            crate::localization::expression(project, &ab.title),
+        let title_style = {
             // The title's own theme style (imported bars), else Headline Medium at the App Bar size.
             if ab.title_style.is_empty() {
                 // App Bar › TEXT: the theme style chosen (Headline Medium), its family, size and colour.
@@ -179,17 +187,17 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
                 format!("{}.override(color: {}{size}{family})", style(&base), color(&ab.text_color))
             } else {
                 format!("{}.override(color: {})", style(&ab.title_style), color(&ab.text_color))
-            },
-            ab.center_title,
-            ab.elevation,
-        ));
-        // AppBar Height: the bar inside a PreferredSize of that height.
-        if let Some(height) = ab.appbar_height {
-            let start = t.rfind("        appBar: AppBar(").unwrap();
-            t.replace_range(start..start + "        appBar: AppBar(".len(), &format!("        appBar: PreferredSize(preferredSize: Size.fromHeight({height:.1}), child: AppBar("));
-            let end = t.rfind("        ),\n").unwrap();
-            t.replace_range(end..end + "        ),\n".len(), "        )),\n");
-        }
+            }
+        };
+        let title = match &title_code {
+            Some(code) => format!("{title_key_open}{code}{title_key_close}"),
+            None => format!("{title_key_open}Text({}, style: {title_style}){title_key_close}", crate::localization::expression(project, &ab.title)),
+        };
+        // The bar's code, and a collapsible bar's sliver for the body (crate::app_bar).
+        let parts = crate::app_bar::Parts { title: &title, leading_lines: &leading_lines, has_back, settings_toolbar };
+        let (code, sliver) = crate::app_bar::scaffold_code(project, page, ab, &parts);
+        t.push_str(&code);
+        sliver_bar = sliver;
     }
     for (on, field) in [(page.drawer, "drawer"), (page.end_drawer, "endDrawer")] {
         if on {
@@ -211,15 +219,23 @@ fn page_file_written(project: &Project, page: &Page, rules: bool) -> CodeFile {
     // takes precedence over the uniform flag, including an all-false mask.
     // Without a safe area the body is the page's root itself (a Container around it was `avoid_unnecessary_containers`).
     let wrapped = page.safe_area_edges.is_some() || page.safe_area;
+    let mut content = String::new();
     if let Some(edges) = page.safe_area_edges {
-        t.push_str(&format!("        body: SafeArea(\n          left: {},\n          top: {},\n          right: {},\n          bottom: {},\n          child:\n", edges.left, edges.top, edges.right, edges.bottom));
+        content.push_str(&format!("SafeArea(\n          left: {},\n          top: {},\n          right: {},\n          bottom: {},\n          child:\n", edges.left, edges.top, edges.right, edges.bottom));
     } else if wrapped {
-        t.push_str("        body: SafeArea(\n          top: true,\n          child:\n");
-    } else {
-        t.push_str("        body:\n");
+        content.push_str("SafeArea(\n          top: true,\n          child:\n");
     }
-    t.push_str(&body);
-    t.push_str(if wrapped { "        ),\n      ),\n" } else { "      ),\n" });
+    content.push_str(&body);
+    if wrapped { content.push_str("        ),\n"); }
+    match (&sliver_bar, page.app_bar.as_ref()) {
+        // A collapsible bar: the body under it in a NestedScrollView, as FlutterFlow writes a SliverAppBar.
+        (Some(sliver), Some(ab)) => t.push_str(&format!(
+            "        body: NestedScrollView(\n          floatHeaderSlivers: {},\n          headerSliverBuilder: (context, _) => [\n{sliver}          ],\n          body: Builder(\n            builder: (context) {{\n              return {};\n            }},\n          ),\n        ),\n",
+            crate::app_bar::floats(ab), content.trim().trim_end_matches(','))),
+        _ if wrapped => t.push_str(&format!("        body: {content}")),
+        _ => t.push_str(&format!("        body:\n{content}")),
+    }
+    t.push_str("      ),\n");
     if page.disable_android_back_button { t.push_str("      ),\n"); }
     t.push_str("    )");
     if opacity.is_some() { t.push_str(",\n    )"); }

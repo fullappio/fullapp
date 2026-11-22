@@ -135,14 +135,18 @@ pub fn outlined(ui: &mut Ui, glyph: Option<char>, label: &str, height: f32) -> e
 
 /// "+ Add Animated …" under a value: outlined, regular weight, muted until it can be used.
 pub fn add_animated(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
-    let colour = if enabled { TEXT } else { MUTED };
+    // « + Add Animated Opacity » (03-column/01-panneau-haut): 32 high, edged #212529, the plus centred 24 in, the label
+    // 39 in, 21 after it; #7B7D80 while it can't be used.
+    let colour = if enabled { TEXT } else { ADD_DISABLED };
     let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(13.0), colour);
-    let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 18.0 + 24.0, 30.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
-    ui.painter().rect(rect, 8, if enabled && response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, CARD_BORDER), egui::StrokeKind::Inside);
-    ui.painter().text(rect.left_center() + vec2(18.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e13d}'.to_string(), lucide(13.0), colour);
-    ui.painter().galley(rect.left_center() + vec2(30.0, -galley.size().y / 2.0), galley, colour);
+    let (rect, response) = ui.allocate_exact_size(vec2((galley.size().x + 39.0 + 21.0).round(), 32.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
+    ui.painter().rect(rect, 8, if enabled && response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, ADD_EDGE), egui::StrokeKind::Inside);
+    ui.painter().text(rect.left_center() + vec2(24.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e13d}'.to_string(), lucide(13.0), colour);
+    ui.painter().galley(rect.left_center() + vec2(39.0, -galley.size().y / 2.0), galley, colour);
     response
 }
+const ADD_DISABLED: Color32 = Color32::from_rgb(0x7B, 0x7D, 0x80);
+const ADD_EDGE: Color32 = Color32::from_rgb(0x21, 0x25, 0x29);
 
 /// A filled accent button ("Add Library", "Deploy to App Store").
 pub fn primary(ui: &mut Ui, glyph: Option<char>, label: &str) -> egui::Response {

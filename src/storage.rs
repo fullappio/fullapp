@@ -194,8 +194,22 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
         }
         for item in items.as_array_mut().into_iter().flatten() {
             let name = item.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
-            if let Some(root) = item.get_mut("root") {
-                out.push((name, root));
+            // A page's app bar title is a widget too (model::AppBar::title_widget).
+            for (key, value) in item.as_object_mut().into_iter().flatten() {
+                if key == "root" {
+                    out.push((name.clone(), value));
+                } else if key == "app_bar" {
+                    // … and its background (crate::app_bar::Options::background).
+                    for (part, widget) in value.as_object_mut().into_iter().flatten() {
+                        if part == "title_widget" && widget.is_object() {
+                            out.push((format!("{name} > AppBar"), widget));
+                        } else if part == "options" {
+                            if let Some(background) = widget.get_mut("background").filter(|b| b.is_object()) {
+                                out.push((format!("{name} > AppBar Background"), background));
+                            }
+                        }
+                    }
+                }
             }
         }
     }

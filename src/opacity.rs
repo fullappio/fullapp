@@ -53,32 +53,36 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
             // A text-high row: the bind glyph mustn't make it button-high (right/live/*-0).
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.label(egui::RichText::new("Opacity").color(crate::app::MUTED).size(12.5));
+            let label = ui.add(egui::Label::new(egui::RichText::new("Opacity").color(crate::app::MUTED).size(crate::right::ROW_LABEL)).sense(egui::Sense::click()));
             // The bind glyph (NewFFIcons e986) opens the variables, as "Set from Variable".
             let bind = egui::RichText::new('\u{e986}'.to_string()).font(egui::FontId::new(13.0, egui::FontFamily::Name("flutterflow-icons".into())))
                 .color(egui::Color32::from_rgb(0xF0, 0x9A, 0x6A));
-            let glyph = ui.add(egui::Button::new(bind).frame(false)).on_hover_text("Set from Variable");
-            egui::Popup::menu(&glyph).show(|ui| {
-                ui.label(egui::RichText::new("Set from Variable").strong());
-                for choice in choices.iter().filter(|c| c.available && !c.is_list && matches!(c.ty, VarType::Integer | VarType::Double)) {
-                    if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() {
-                        opacity.value.variable = Some(Box::new(choice.binding.clone()));
-                        ui.close();
-                    }
-                }
-            });
+            let glyph = ui.add(egui::Button::new(bind).frame(false));
+            // « Set from Variable » (Type: Double) beside the panel, from the label or the glyph (crate::page_panel).
+            crate::page_panel::opacity_variable(ui, &label.union(glyph.clone()), glyph.rect.center(), opacity, choices);
         });
         let mut value = opacity.value.value.parse::<f64>().unwrap_or(1.0);
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            let field_w = 95.0;
-            ui.spacing_mut().slider_width = (ui.available_width() - field_w - 20.0).max(60.0);
-            let slider = slider(ui, &mut value);
-            let mut text = format!("{value:.1}");
-            let field = ui.add_sized([field_w, 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
-            if field.changed() { if let Ok(v) = text.trim().parse::<f64>() { value = v.clamp(0.0, 1.0); } }
-            if slider.changed() || field.changed() { opacity.value.value = value.to_string(); }
-        });
+        // 6 under the label row: the rail from 10 in to 13 before the field, the field 96 × 32 ending 1 before the content's
+        // edge, edged #2E333A, its text 11 in (03-column/01-panneau-haut: rail 1310–1468, field 1481–1576).
+        ui.add_space(6.0 - ui.spacing().item_spacing.y);
+        let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
+        let field_rect = egui::Rect::from_min_max(egui::pos2(row.right() - 97.0, row.top()), egui::pos2(row.right() - 1.0, row.bottom()));
+        let rail = egui::Rect::from_min_max(egui::pos2(row.left() + 2.0, row.center().y - 10.0), egui::pos2(field_rect.left() - 5.0, row.center().y + 10.0));
+        let slider = ui.new_child(egui::UiBuilder::new().max_rect(rail)).scope(|ui| { ui.spacing_mut().slider_width = rail.width(); slider(ui, &mut value) }).inner;
+        ui.painter().rect_stroke(field_rect, 8, egui::Stroke::new(1.0, crate::right::HEAD_FIELD_EDGE), egui::StrokeKind::Inside);
+        // The text typed is kept while the field has the focus (« 0. » on the way to « 0.5 »), the value shown otherwise;
+        // Enter keeps the focus (01-page/76-opacite-saisie).
+        let draft_id = egui::Id::new(("opacity-field-draft", ui.id()));
+        let focused = ui.memory(|m| m.focused()).is_some_and(|f| ui.data(|d| d.get_temp::<egui::Id>(draft_id.with("edit"))) == Some(f));
+        let mut text = if focused { ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| format!("{value:.1}")) } else { format!("{value:.1}") };
+        let field = ui.new_child(egui::UiBuilder::new().max_rect(field_rect.shrink2(egui::vec2(11.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
+            ui.visuals_mut().override_text_color = Some(crate::app::TEXT);
+            ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").return_key(None).frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(13.0)).desired_width(field_rect.width() - 22.0))
+        }).inner;
+        ui.data_mut(|d| d.insert_temp(draft_id.with("edit"), field.id));
+        if field.has_focus() { ui.data_mut(|d| d.insert_temp(draft_id, text.clone())); } else { ui.data_mut(|d| d.remove::<String>(draft_id)); }
+        if field.changed() { if let Ok(v) = text.trim().parse::<f64>() { value = v.clamp(0.0, 1.0); } }
+        if slider.changed() || field.changed() { opacity.value.value = value.to_string(); }
     }
     if let Some(animation) = opacity.animation.as_mut() {
         crate::inspector::input_ui(ui, "Duration (ms)", &mut animation.duration, choices);
@@ -89,9 +93,10 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
     } else {
         // Original tooltip at PP+0x1aa1c0 restricts this control to variables.
         let bound = opacity.value.variable.is_some();
+        ui.add_space(8.0 - ui.spacing().item_spacing.y);
         let response = crate::settings_ui::add_animated(ui, "Add Animated Opacity", bound);
         if response.clicked() { opacity.set_animated(true); }
-        if !bound { response.on_hover_text("Only opacity values set from variables can be animated"); }
+        if !bound { crate::right::panel_tip_wrapped(ui, response.id, response.rect, response.hovered(), "Only opacity values set from variables can be animated", 400.0, false); }
     }
 }
 
@@ -105,6 +110,9 @@ pub(crate) fn value_slider(ui: &mut egui::Ui, value: &mut f32, max: f32, name: &
     response.widget_info(|| egui::WidgetInfo::slider(true, *value as f64, name));
     response
 }
+
+/// The Opacity's rail for another 0…1 value (the uniform padding: crate::common_props).
+pub(crate) fn rail(ui: &mut egui::Ui, value: &mut f64) -> egui::Response { slider(ui, value) }
 
 /// The capture's slider: a 4-high rail, accent up to the value, a white 7-radius knob.
 fn slider(ui: &mut egui::Ui, value: &mut f64) -> egui::Response {

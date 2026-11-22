@@ -2,6 +2,7 @@
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
 mod brand;
+mod common_props;
 mod status_rules;
 mod code_expr;
 mod code_check;
@@ -12,6 +13,10 @@ mod audit;
 mod panel_parity;
 mod settings_parity;
 mod app_details;
+mod app_bar_title;
+mod text_panel;
+mod page_tabs;
+mod app_bar;
 mod setup_kit;
 mod payments;
 mod payments_page;
@@ -101,6 +106,7 @@ mod render;
 mod responsive;
 mod media;
 mod right;
+mod page_panel;
 mod inspector;
 mod animations_ui;
 mod custom_editor;
@@ -132,6 +138,8 @@ mod workspace;
 mod native_window;
 mod sound;
 mod color_sampler;
+mod column_props;
+mod column_tabs;
 #[cfg(target_os = "macos")]
 mod clipboard;
 mod values;

@@ -962,24 +962,41 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
     let id = Id::new("appbar-font-family");
     let value = get(&app.project, "appbar.font_family", default);
     let resp = ui.interact(r, id, Sense::click());
-    let open_id = id.with("open");
-    let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+    let open = ui.data(|d| d.get_temp::<bool>(id.with("open")).unwrap_or(false));
     frame(ui, r, false, resp.hovered() || open);
     text(ui, pos2(r.left() + 12.0, r.center().y), Align2::LEFT_CENTER, if value.is_empty() { "Unset" } else { &value }, regular(BODY), if value.is_empty() { MUTED } else { BRIGHT });
     glyph(ui, pos2(r.right() - 16.0, r.center().y), CHEVRON_DOWN, 13.0, MUTED);
-    if resp.clicked() { open = !open; ui.data_mut(|d| { d.remove::<String>(id.with("q")); d.remove::<bool>(id.with("focused")); }); }
+    let custom = custom_fonts(&app.project);
+    if let Some(f) = font_popup_with(ui, id, r, resp.clicked(), &value, &app.project.theme, &custom, false) { app.project.settings.insert("appbar.font_family".into(), f); }
+    let dialog_id = Id::new("add-custom-font");
+    if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) && !custom_font_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog_id)); }
+}
+
+/// The Google | Custom fonts pop-up of a Font Family box `r` (the App Bar's, a Text's: 05-text/20), opened and closed
+/// by a click on the box (`clicked`): beside the box, to its right, or to the panel's left (`left`); the font picked
+/// (« Primary Family », « Secondary Family » or a family). Add custom font opens Add Custom Font (`custom_font_dialog`).
+pub fn font_popup(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, theme: &crate::model::Theme, left: bool) -> Option<String> {
+    font_popup_with(ui, id, r, clicked, value, theme, &[], left)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn font_popup_with(ui: &mut Ui, id: Id, r: Rect, clicked: bool, value: &str, theme: &crate::model::Theme, custom: &[String], left: bool) -> Option<String> {
+    let open_id = id.with("open");
+    let mut open = ui.data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+    if clicked { open = !open; ui.data_mut(|d| { d.remove::<String>(id.with("q")); d.remove::<bool>(id.with("focused")); }); }
+    let mut picked: Option<String> = None;
     let dialog_id = Id::new("add-custom-font");
     if open {
         let tab_id = id.with("tab");
         let mut tab = ui.data(|d| d.get_temp::<usize>(tab_id).unwrap_or(0));
         let mut query = ui.data(|d| d.get_temp::<String>(id.with("q")).unwrap_or_default());
-        let (primary, secondary) = (app.project.theme.heading_font.clone(), app.project.theme.body_font.clone());
+        let (primary, secondary) = (theme.heading_font.clone(), theme.body_font.clone());
         let mut fonts: Vec<String> = vec![];
         if tab == 0 {
             fonts.extend(POPULAR_FONTS.iter().map(|s| s.to_string()));
             for f in crate::text_engine::fonts::families() { if !POPULAR_FONTS.contains(&f.family) && f.family != primary && f.family != secondary { fonts.push(f.family.to_string()); } }
         } else {
-            fonts.extend(custom_fonts(&app.project));
+            fonts.extend(custom.iter().cloned());
         }
         let q = query.to_lowercase();
         let mut shown: Vec<String> = fonts.iter().filter(|f| f.to_lowercase().contains(&q)).cloned().collect();
@@ -992,8 +1009,8 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
             .into_iter().filter(|(f, _, _)| f.to_lowercase().contains(&q)).collect();
         let screen = ui.ctx().content_rect();
         let h = if tab == 0 { 421.0 } else { 214.0 };
-        let pos = pos2(r.right() + 7.0, (screen.bottom() - 10.0 - h).min(r.top()));
-        let mut picked: Option<String> = None;
+        // To the panel's left the pop-up runs 5 lower, past the window's foot (05-text/20: top at 564).
+        let pos = pos2(if left { r.left() - 20.0 - 300.0 } else { r.right() + 7.0 }, (screen.bottom() - 10.0 - h + if left { 5.0 } else { 0.0 }).min(r.top()));
         let mut close = false;
         let area = egui::Area::new(id.with("pop")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
             let (pr, _) = ui.allocate_exact_size(vec2(300.0, h), Sense::hover());
@@ -1047,10 +1064,9 @@ fn font_field(app: &mut FlowApp, ui: &mut Ui, r: Rect, default: &str) {
         // Behind the Add Custom Font dialog the pop-up stays (the original's).
         let dialog = ui.data(|data| data.get_temp::<bool>(dialog_id).unwrap_or(false));
         if picked.is_some() || close || (!dialog && (ui.input(|i| i.key_pressed(egui::Key::Escape)) || (ui.input(|i| i.pointer.any_pressed()) && pointer.is_some_and(|p| !r.contains(p) && !area.response.rect.contains(p))))) { open = false; }
-        if let Some(f) = picked { app.project.settings.insert("appbar.font_family".into(), f); }
     }
     ui.data_mut(|d| d.insert_temp(open_id, open));
-    if ui.data(|d| d.get_temp::<bool>(dialog_id).unwrap_or(false)) && !custom_font_dialog(app, ui) { ui.data_mut(|d| d.remove::<bool>(dialog_id)); }
+    picked
 }
 
 /// A dimmed modal of the original's (Add Custom Font, Add Custom Icons): `w` × `h` centred, its title, its close

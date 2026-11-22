@@ -91,6 +91,17 @@ pub fn fa_icons() -> &'static [(String, bool, u32)] {
     })
 }
 
+/// Every Font Awesome icon (solid, regular, brands) by name, as the picker lists them.
+fn fa_sorted() -> &'static [String] {
+    static ROWS: OnceLock<Vec<String>> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        let mut rows: Vec<(String, String)> = fa_icons().iter().map(|row| (row.0.trim_start_matches("solid").to_lowercase(), format!("fa:{}", row.0)))
+            .chain(fa_brands().iter().map(|(name, code)| (name.to_lowercase(), format!("fab:{name}:{code:x}")))).collect();
+        rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        rows.into_iter().map(|(_, v)| v).collect()
+    })
+}
+
 /// Font Awesome's brand icons (Google, Apple…) of the exported package, font_awesome_flutter 11.0.0: Dart name and code
 /// point (assets/fa-brands.json), drawn with its brands font.
 pub fn fa_brands() -> &'static [(String, u32)] {
@@ -398,16 +409,23 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_wide"))).unwrap_or(false);
     let (rect, response) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { 132.0_f32.min(ui.available_width()) }, 30.0), Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, if response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    // No hover fill while its picker is open (01-page/52-selecteur-icone).
+    painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
     if value.is_empty() {
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         painter.text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, if none { "None" } else { "Select icon" }, FontId::proportional(13.0), MUTED);
     } else {
         painter.text(rect.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, glyph(value), font(value, 16.0), TEXT);
-        let name = label(value);
-        let galley = painter.layout_no_wrap(name, FontId::proportional(13.0), TEXT);
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         let clip = Rect::from_min_max(rect.min, rect.max - vec2(if none { 28.0 } else { 8.0 }, 0.0));
+        // A name too long for the button ends in « ... » (01-page/45-show-nav-bar-on-bas: « Home Outli... »).
+        let mut name = label(value);
+        let room = clip.right() - rect.left() - 35.0;
+        if painter.layout_no_wrap(name.clone(), FontId::proportional(13.0), TEXT).size().x > room {
+            while name.chars().count() > 1 && painter.layout_no_wrap(format!("{name}..."), FontId::proportional(13.0), TEXT).size().x > room { name.pop(); }
+            name = format!("{}...", name.trim_end());
+        }
+        let galley = painter.layout_no_wrap(name, FontId::proportional(13.0), TEXT);
         ui.painter().with_clip_rect(clip).galley(egui::pos2(rect.left() + 35.0, rect.center().y - galley.size().y / 2.0), galley, TEXT);
     }
     let response = response.on_hover_text("Choose an icon");
@@ -446,7 +464,8 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                 for (i, (tab, name)) in [(Tab::Material, "Material"), (Tab::FontAwesome, "Font Awesome"), (Tab::Custom, "Custom")].into_iter().enumerate() {
                     let r = Rect::from_min_size(bar.min + vec2(3.0 + i as f32 * tab_w, 3.0), vec2(tab_w, 26.0));
                     let resp = ui.interact(r, key.with(("tab", i)), Sense::click());
-                    if resp.clicked() { state.tab = tab; }
+                    // The search keeps the focus (01-page/53-…: its accent edge after a tab is chosen).
+                    if resp.clicked() { state.tab = tab; state.just_opened = true; }
                     let on = state.tab == tab;
                     if on { ui.painter().rect(r, 6, DARK, Stroke::new(1.0, EDGE), StrokeKind::Inside); }
                     let font = if on { FontId::new(13.0, crate::render::bold_family()) } else { FontId::proportional(13.0) };
@@ -457,11 +476,15 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                     Tab::Material if query.is_empty() => material_names().to_vec(),
                     Tab::Material => {
                         let mut seen = std::collections::HashSet::new();
-                        material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect()
+                        let mut found: Vec<String> = material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect();
+                        // The name itself first, then the names it starts, then the rest (01-page/55-…-recherche-star).
+                        found.sort_by_key(|n| if *n == query { 0 } else if n.starts_with(&query) { 1 } else { 2 });
+                        found
                     }
                     // Solid and Regular, then the brands (« google », « apple »…).
-                    Tab::FontAwesome => fa_icons().iter().map(|row| format!("fa:{}", row.0)).chain(fa_brands().iter().map(|(name, code)| format!("fab:{name}:{code:x}")))
-                        .filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).collect(),
+                    // One alphabetical list, the brands among the others (01-page/53-selecteur-icone-font-awesome).
+                    Tab::FontAwesome => fa_sorted().iter()
+                        .filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).cloned().collect(),
                     Tab::Custom => custom.iter().filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).cloned().collect(),
                 };
                 if cells.is_empty() {

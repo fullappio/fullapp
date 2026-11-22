@@ -394,6 +394,20 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
     let draft_id = ui.make_persistent_id("variable_draft");
     let mut draft = ui.data(|d| d.get_temp::<Draft>(draft_id));
     let mut clear_draft = false;
+    // A Custom Code Expression has its own editor (01-page/91-variable-code-expression).
+    if let Some(d) = draft.as_mut().filter(|d| d.choice.binding.source == Source::CustomExpression && d.choice.binding.name != "__comparison") {
+        match expression_editor(ui, d, title, expected) {
+            Some(true) => {
+                d.error = validate(&d.choice.binding).unwrap_or_default();
+                if d.error.is_empty() { bindings.insert(key.into(), d.choice.binding.clone()); clear_draft = true; ui.close(); }
+            }
+            Some(false) => { clear_draft = true; }
+            None => {}
+        }
+        if clear_draft { draft = None; }
+        ui.data_mut(|data| { if let Some(draft) = draft { data.insert_temp(draft_id, draft); } else { data.remove::<Draft>(draft_id); } });
+        return;
+    }
     ui.horizontal(|ui| {
         if draft.is_some() && ui.small_button("‹").on_hover_text("Back to sources").clicked() { draft = None; }
         ui.label(RichText::new(title).family(egui::FontFamily::Name("storyboard-bold".into())).size(13.0));
@@ -468,6 +482,7 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
         ui.add_space(10.0);
         ui.separator();
         ui.label(RichText::new("SOURCE").family(egui::FontFamily::Name("storyboard-bold".into())).color(MUTED).size(11.0));
+        ui.add_space(6.0);
         // The original stores the typed term without trimming (0x164c078),
         // then filters the hierarchy with fastSearch + literal matches.
         let query = search; let mut found = 0;
@@ -476,11 +491,36 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
         let height = (ui.available_height() - footer).max(24.0);
         let mut rows=vec![];
         let mut cursor_rect=None;
+        // A thin bar over the list, shown while it scrolls (01-page/78-variable-liste-bas).
+        ui.spacing_mut().scroll = egui::style::ScrollStyle { bar_width: 4.0, floating_width: 3.0, dormant_handle_opacity: 0.0, dormant_background_opacity: 0.0,
+            active_background_opacity: 0.0, interact_background_opacity: 0.0, ..egui::style::ScrollStyle::floating() };
         let scroll = egui::ScrollArea::vertical().id_salt("variable_sources").max_height(height).auto_shrink([false, true]).show(ui, |ui| {
+            // « Conditions » heads the list of a Boolean (03-column/68-conditional-unset-clic): a comparison.
+            if expected == VarType::Boolean && (query.is_empty() || crate::palette_search::variable_matches("Conditions", &query)) {
+                found += 1;
+                let response = ui.push_id("Conditions", |ui| plain_row(ui, "Conditions", '\u{e1c4}', Trail::Chevron(false))).inner;
+                if response.clicked() { draft = Some(Draft { choice: conditions_choice(), error: String::new() }); }
+            }
             for source in Source::ALL {
-                if matches!(source, Source::ComponentParameter | Source::ComponentState | Source::PageState | Source::AppState | Source::Environment | Source::BackendQuery | Source::DynamicItem)
+                if matches!(source, Source::ComponentParameter | Source::ComponentState | Source::PageState | Source::AppState | Source::Environment | Source::BackendQuery | Source::DynamicItem
+                    | Source::WidgetState | Source::WidgetFocus)
                     && !choices.iter().any(|c| c.binding.source == source) { continue; }
                 if source == Source::CombineText && expected != VarType::String { continue; }
+                // Revenue Cat only once it is set up, the language code only for a String (01-page/77-…: not for a Double).
+                if source == Source::RevenueCat && !choices.iter().any(|c| c.binding.source == source && c.available) { continue; }
+                if source == Source::Internationalization && expected != VarType::String { continue; }
+                // Custom Enum and Custom Class Static Fields/Methods come before Constants (01-page/78-variable-liste-bas).
+                if source == Source::Constant {
+                    for (name, glyph) in [("Custom Enum", '\u{e093}'), ("Custom Class Static Fields/Methods", '\u{e093}')] {
+                        if !query.is_empty() && !crate::palette_search::variable_matches(name, &query) { continue; }
+                        found += 1;
+                        let gid = ui.make_persistent_id(("variable_group", name));
+                        let mut open = ui.data(|d| d.get_temp::<bool>(gid).unwrap_or(false));
+                        let response = ui.push_id(name, |ui| plain_row(ui, name, glyph, Trail::Chevron(open))).inner;
+                        if response.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(gid, open)); }
+                        if open { empty_row(ui, "No options available"); }
+                    }
+                }
                 let group_match = crate::palette_search::variable_matches(source.label(), &query);
                 let matching: Vec<_> = choices.iter().filter(|c| c.binding.source == source
                     && (group_match || crate::palette_search::variable_matches(&c.label, &query))).collect();
@@ -527,13 +567,32 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                         });
                     }
                     if open {
-                        let body = ui.indent(id, |ui| {
-                            if matching.is_empty() { ui.label(RichText::new(empty_message(source)).size(11.5).color(MUTED)); }
+                        let body = ui.vertical(|ui| {
+                            match source {
+                                // « + Create New … » where the original offers to make one (81-, 84-variable-*).
+                                Source::PageParameter if matching.is_empty() => if create_row(ui, "Create New Page Parameter").clicked() {
+                                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_create_page_parameter"), true)); clear_draft = true; ui.close();
+                                },
+                                Source::CustomFunction if matching.is_empty() => if create_row(ui, "Create New Function").clicked() {
+                                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("variable_create_function"), true)); clear_draft = true; ui.close();
+                                },
+                                // The original's built-in constant (90-variable-constants).
+                                Source::Constant => {
+                                    let enabled = expected == VarType::String;
+                                    if child_row(ui, "Empty String", VarType::String, false, enabled, false).clicked() && enabled {
+                                        let mut b = Binding::new(Source::CustomExpression, CODE); b.ty = Some(VarType::String);
+                                        b.args.insert("expression".into(), Input::literal(VarType::String, "''"));
+                                        bindings.insert(key.into(), b); ui.close();
+                                    }
+                                }
+                                _ if matching.is_empty() => empty_row(ui, if matches!(source, Source::PageParameter | Source::CustomFunction | Source::Constant) { empty_message(source) } else { "No options available" }),
+                                _ => {}
+                            }
                             for c in matching {
                                 let row=PickerRow{source,name:Some(c.binding.name.clone())};rows.push(row.clone());
                                 let selected=navigation.cursor.as_ref()==Some(&row);
                                 let enabled = usable(c, expected);
-                                let response = ui.add_enabled(enabled, egui::Button::new(RichText::new(&c.label).size(12.0)).frame(false).selected(selected).wrap());
+                                let response = child_row(ui, &c.label, c.ty, c.is_list, enabled, selected);
                                 let response = response.on_hover_text(if c.hint.is_empty() { format!("{}{}", c.ty.label(), if c.is_list { " · List" } else { "" }) } else { c.hint.clone() });
                                 if selected {cursor_rect=Some(response.rect);}
                                 if reveal && selected {response.scroll_to_me(None);}
@@ -546,7 +605,8 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                                 }
                             }
                         });
-                        if toggled || forced==Some(true) {
+                        // A click opens a source in place (01-page/85-variable-random-data); the keys bring it into view.
+                        if activate.as_ref()==Some(&row) || forced==Some(true) {
                             // 0x1615a14 reveals descendants at the end and keeps
                             // their parent visible at the start. When the subtree
                             // exceeds the viewport, anchor its parent at the top.
@@ -565,6 +625,10 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
             }
         });
         ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_scroll_rect"), scroll.inner_rect));
+        // The search keeps the focus while the sources are opened and closed (85-, 89-variable-*).
+        if ui.input(|i| i.pointer.any_click()) && scroll.inner_rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true));
+        }
         ui.ctx().data_mut(|data| {
             data.insert_temp(egui::Id::new("variable_scroll_offset"),scroll.state.offset.y);
             data.insert_temp(egui::Id::new("variable_cursor_rect"),cursor_rect);
@@ -599,6 +663,16 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER,
         source.label(), egui::FontId::proportional(13.0), crate::app::TEXT);
     let direct = matches!(source, Source::Responsive | Source::Conditional | Source::InlineFunction | Source::CustomExpression | Source::CombineText);
+    // The ⓘ's text under it (01-page/79-, 80-hover-info-*).
+    let info = match source {
+        Source::Responsive => "Define a variable which depends on the screen width and the break points (under the hood it is still a conditional value and the conditions are customizable)",
+        Source::Conditional => "Define a variable which depends on one or more conditions (e.g. if A is true, return B, otherwise return C).",
+        _ => "",
+    };
+    let info_rect = egui::Rect::from_center_size(rect.right_center() - egui::vec2(9.0, 0.0), egui::vec2(18.0, 18.0));
+    if !info.is_empty() && ui.rect_contains_pointer(info_rect) && ui.input(|i| i.pointer.time_since_last_movement()) >= 0.35 {
+        crate::setup_kit::tooltip_rich(ui.ctx(), egui::pos2(info_rect.center().x, info_rect.bottom() + 3.0), egui::Align2::CENTER_TOP, ("variable_info", source.label()), &[(info, crate::app::TEXT)], 430.0);
+    }
     // Supplied picture 2 has no trailing information icon on Inline Function.
     if source != Source::InlineFunction {
         ui.painter().text(rect.right_center() - egui::vec2(9.0, 0.0), egui::Align2::CENTER_CENTER,
@@ -607,6 +681,148 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     }
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, source.label()));
     response
+}
+
+/// The editor of a Custom Code Expression: the variable's name, the expression (« Expected an identifier. » while
+/// empty), its Default Variable Value and UI Builder Display Value, the bin, Cancel and Confirm. Some(confirmed) once
+/// a button is pressed (the bin and Cancel: false).
+fn expression_editor(ui: &mut Ui, d: &mut Draft, title: &str, expected: VarType) -> Option<bool> {
+    use crate::app::{MUTED, TEXT};
+    use egui::{pos2, vec2, Align2, Color32, FontId, Rect, Sense, Stroke, StrokeKind};
+    let lucide = |size| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+    let bold = |size| FontId::new(size, crate::render::bold_family());
+    let rule = Color32::from_rgb(0x23, 0x27, 0x2C);
+    let edge = Color32::from_rgb(0x2E, 0x34, 0x3B);
+    let red = Color32::from_rgb(0xE0, 0x4F, 0x3F);
+    let full = ui.max_rect();
+    let (left, right) = (full.left(), full.right());
+    let w = right - left;
+    let mut y = ui.cursor().top();
+    let p = ui.painter().clone();
+    let hline = |y: f32| p.hline((left - 11.0)..=(right + 11.0), y, Stroke::new(1.0, rule));
+    p.text(pos2(left, y + 9.0), Align2::LEFT_CENTER, title, FontId::proportional(12.5), Color32::from_rgb(0xC9, 0xCE, 0xD4));
+    p.text(pos2(left, y + 30.0), Align2::LEFT_CENTER, format!("Type: {}", expected.label()), bold(13.0), TEXT);
+    y += 52.0; hline(y);
+    p.text(pos2(left, y + 23.0), Align2::LEFT_CENTER, "Variable", FontId::proportional(12.5), Color32::from_rgb(0xC9, 0xCE, 0xD4));
+    p.text(pos2(left, y + 47.0), Align2::LEFT_CENTER, "Custom Code Expression", bold(13.0), TEXT);
+    p.text(pos2(right - 37.0, y + 32.0), Align2::CENTER_CENTER, '\u{e1f9}', lucide(14.0), MUTED);
+    p.text(pos2(right - 9.0, y + 32.0), Align2::CENTER_CENTER, '\u{e0b7}', lucide(14.0), MUTED);
+    y += 70.0; hline(y);
+    p.text(pos2(left, y + 20.0), Align2::LEFT_CENTER, "Use (^ + Space) for suggestions", FontId::proportional(11.0), Color32::from_rgb(0xC9, 0xCE, 0xD4));
+    p.text(pos2(right - 7.0, y + 19.0), Align2::CENTER_CENTER, '\u{e47e}', lucide(14.0), MUTED);
+    let expression = d.choice.binding.args.entry("expression".into()).or_insert_with(|| Input::literal(VarType::String, ""));
+    let code_rect = Rect::from_min_size(pos2(left, y + 30.0), vec2(w, 26.0));
+    let focus_id = ui.make_persistent_id("custom_code_expression");
+    let focused = ui.memory(|m| m.has_focus(focus_id));
+    p.rect(code_rect, 6, Color32::TRANSPARENT, Stroke::new(1.0, if focused { Color32::from_rgb(0x5F, 0x54, 0xF0) } else { edge }), StrokeKind::Inside);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(code_rect.shrink2(vec2(8.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.add(egui::TextEdit::singleline(&mut expression.value).id(focus_id).frame(false).font(FontId::monospace(12.0)).text_color(TEXT)
+        .margin(egui::Margin::ZERO).desired_width(code_rect.width() - 16.0));
+    let error = expression_error(&expression.value);
+    if let Some(e) = error { p.text(pos2(left, y + 72.0), Align2::LEFT_CENTER, e, FontId::proportional(12.5), red); }
+    y += 100.0; hline(y);
+    let mut answer = None;
+    for (i, (label, key)) in [("Default Variable Value", "default_value"), ("UI Builder Display Value", "display_value")].into_iter().enumerate() {
+        let top = y + 22.0 + 75.0 * i as f32;
+        p.text(pos2(left, top), Align2::LEFT_CENTER, label, bold(13.0), Color32::from_rgb(0xC9, 0xCE, 0xD4));
+        let field = Rect::from_min_size(pos2(left, top + 17.0), vec2(w, 32.0));
+        p.rect(field, 6, Color32::TRANSPARENT, Stroke::new(1.0, edge), StrokeKind::Inside);
+        let value = d.choice.binding.args.entry(key.into()).or_insert_with(|| Input::literal(expected, ""));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(field.min + vec2(10.0, 1.0), field.max - vec2(30.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        child.add(egui::TextEdit::singleline(&mut value.value).id(ui.make_persistent_id(("custom_code_value", key))).frame(false).text_color(TEXT)
+            .margin(egui::Margin::ZERO).desired_width(field.width() - 40.0));
+        let x = Rect::from_center_size(pos2(field.right() - 17.0, field.center().y), vec2(18.0, 18.0));
+        let xr = ui.interact(x, ui.make_persistent_id(("custom_code_clear", key)), Sense::click());
+        p.text(x.center(), Align2::CENTER_CENTER, '\u{e1b2}', lucide(14.0), if xr.hovered() { TEXT } else { MUTED });
+        if xr.clicked() { value.value.clear(); }
+    }
+    let bottom = full.bottom().min(ui.ctx().content_rect().bottom()) - 2.0;
+    let trash = Rect::from_center_size(pos2(left + 4.0, bottom - 16.0), vec2(22.0, 22.0));
+    let tr = ui.interact(trash, ui.make_persistent_id("custom_code_trash"), Sense::click());
+    p.text(trash.center(), Align2::CENTER_CENTER, '\u{e18e}', lucide(13.0), if tr.hovered() { red } else { MUTED });
+    let confirm = Rect::from_min_size(pos2(right - 80.0, bottom - 32.0), vec2(80.0, 32.0));
+    let cancel = Rect::from_min_size(pos2(confirm.left() - 84.0, bottom - 32.0), vec2(75.0, 32.0));
+    let cr = ui.interact(cancel, ui.make_persistent_id("custom_code_cancel"), Sense::click());
+    let ok = ui.interact(confirm, ui.make_persistent_id("custom_code_confirm"), Sense::click());
+    p.rect(cancel, 6, if cr.hovered() { Color32::from_rgb(0x1E, 0x22, 0x27) } else { Color32::TRANSPARENT }, Stroke::new(1.0, edge), StrokeKind::Inside);
+    p.text(cancel.center(), Align2::CENTER_CENTER, "Cancel", FontId::proportional(13.0), TEXT);
+    p.rect_filled(confirm, 6, if ok.hovered() { Color32::from_rgb(0x5C, 0x52, 0xE9) } else { Color32::from_rgb(0x4B, 0x39, 0xEF) });
+    p.text(confirm.center(), Align2::CENTER_CENTER, "Confirm", FontId::proportional(13.0), Color32::WHITE);
+    if tr.clicked() || cr.clicked() { answer = Some(false); }
+    if ok.clicked() && error.is_none() { answer = Some(true); }
+    if !d.error.is_empty() && error.is_none() { d.error.clear(); }
+    answer
+}
+
+/// What the expression editor says of an expression (empty: « Expected an identifier. »; unbalanced brackets).
+pub fn expression_error(expression: &str) -> Option<&'static str> {
+    let e = expression.trim();
+    if e.is_empty() { return Some("Expected an identifier."); }
+    if !balanced(e) { return Some("Expected to find ')'."); }
+    None
+}
+
+/// Where a picker row's label ends: an ⓘ, a chevron (open or not), nothing.
+#[derive(Clone, Copy)]
+enum Trail { Chevron(bool) }
+
+/// A source row that is not one of `Source` (« Conditions », « Custom Enum »…), drawn as `source_row`.
+fn plain_row(ui: &mut Ui, label: &str, glyph: char, trail: Trail) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
+    if response.hovered() { ui.painter().rect_filled(rect, 4, crate::app::BORDER); }
+    let lucide = |size| egui::FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+    ui.painter().text(rect.left_center() + egui::vec2(8.0, 0.0), egui::Align2::CENTER_CENTER, glyph, lucide(14.0), crate::app::MUTED);
+    ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), crate::app::TEXT);
+    let Trail::Chevron(open) = trail;
+    ui.painter().text(rect.right_center() - egui::vec2(9.0, 0.0), egui::Align2::CENTER_CENTER, if open { '\u{e06d}' } else { '\u{e06f}' }, lucide(12.0), crate::app::MUTED);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response
+}
+
+/// A value of an open source: its type's icon, its label (muted when it does not fit the property), a list's type at the
+/// right (« List < String > »), 32 high (83-variable-global-properties).
+fn child_row(ui: &mut Ui, label: &str, ty: VarType, list: bool, enabled: bool, selected: bool) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
+    if enabled && (response.hovered() || selected) { ui.painter().rect_filled(rect, 4, crate::app::BORDER); }
+    let color = if enabled { crate::app::TEXT } else { egui::Color32::from_rgb(0x7D, 0x85, 0x8E) };
+    ui.painter().text(rect.left_center() + egui::vec2(34.0, 0.0), egui::Align2::CENTER_CENTER, crate::bindings::type_glyph(ty, false),
+        egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), color);
+    ui.painter().text(rect.left_center() + egui::vec2(51.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), color);
+    if list {
+        ui.painter().text(rect.right_center() - egui::vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, format!("List < {} >", ty.label()), egui::FontId::proportional(12.0), crate::app::MUTED);
+    }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    response
+}
+
+/// « + Create New … » under an empty source.
+fn create_row(ui: &mut Ui, label: &str) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 32.0), egui::Sense::click());
+    if response.hovered() { ui.painter().rect_filled(rect, 4, crate::app::BORDER); }
+    ui.painter().text(rect.left_center() + egui::vec2(34.0, 0.0), egui::Align2::CENTER_CENTER, '\u{e13d}', egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), crate::app::TEXT);
+    ui.painter().text(rect.left_center() + egui::vec2(51.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), crate::app::TEXT);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response
+}
+
+/// The muted line of an empty source (« No options available »).
+fn empty_row(ui: &mut Ui, label: &str) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
+    ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), crate::app::MUTED);
+}
+
+/// « Conditions »: a comparison of two values (a Boolean's first source).
+fn conditions_choice() -> Choice {
+    let mut c = Choice::new(Source::InlineFunction, "Conditions", VarType::Boolean);
+    let mut b = Binding::new(Source::InlineFunction, "__comparison"); b.ty = Some(VarType::Boolean);
+    b.args.insert("left".into(), Input::literal(VarType::String, "")); b.args.insert("right".into(), Input::literal(VarType::String, ""));
+    b.args.insert("operator".into(), Input::literal(VarType::String, "=="));
+    c.binding = b;
+    c.parameters = vec![arg("left", "First Value", VarType::String, ""), options("operator", "Operator", &["==", "!=", ">", ">=", "<", "<="]), arg("right", "Second Value", VarType::String, "")];
+    c
 }
 
 fn empty_message(source: Source) -> &'static str {
@@ -1162,10 +1378,15 @@ mod tests {
             });
             labels = out.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.job.text.clone()) } else { None }).collect();
         }
-        for source in [Source::Responsive, Source::PageParameter, Source::DesignToken, Source::Global, Source::WidgetState, Source::WidgetFocus,
-            Source::Conditional, Source::InlineFunction, Source::CustomFunction, Source::RevenueCat, Source::Internationalization,
+        for source in [Source::Responsive, Source::PageParameter, Source::DesignToken, Source::Global,
+            Source::Conditional, Source::InlineFunction, Source::CustomFunction,
             Source::Random, Source::Sample, Source::RemoteConfig, Source::Constant, Source::CustomExpression] {
             assert!(labels.iter().any(|l| l == source.label()), "Missing {} in {labels:?}", source.label());
+        }
+        // The sources that don't apply here stay out of the list, as in the original (proprietes 01-page/77…91): no
+        // widget state without a selected widget, no Revenue Cat nor language code in a project without them.
+        for source in [Source::WidgetState, Source::RevenueCat, Source::Internationalization] {
+            assert!(!labels.iter().any(|l| l == source.label()), "{} shown in {labels:?}", source.label());
         }
         assert!(choices.iter().filter(|c| c.binding.source == Source::RevenueCat).all(|c| !c.available));
     }

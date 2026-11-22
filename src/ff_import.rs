@@ -1949,6 +1949,8 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                     app_bar.title = title.props.text().clone();
                     app_bar.title_style = title.props.style().clone();
                     if *title.props.color() != ColorRef::None { app_bar.text_color = title.props.color().clone(); }
+                    // The title is that Text itself, with all its settings (crate::app_bar_title).
+                    app_bar.title_widget = Some(Box::new(title));
                 }
                 reader.report.widgets += 1;
                 Some(app_bar)

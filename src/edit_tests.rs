@@ -188,8 +188,12 @@ fn page_add_duplicate_delete_undo_redo() {
             app.new_page = Some(crate::app::NewPageDialog { name: "Extra".into(), template: 0, component: false, description: String::new(), templates: false, item: None });
             crate::audit::ui_test::click(ctx, app, SIZE, "Create Page");
         }),
-        ("duplicate", |ctx, app| crate::audit::ui_test::click(ctx, app, SIZE, &crate::app::LUCIDE_COPY.to_string())),
-        ("delete", |ctx, app| crate::audit::ui_test::click(ctx, app, SIZE, &crate::app::LUCIDE_TRASH.to_string())),
+        ("duplicate", |ctx, app| crate::audit::ui_test::click(ctx, app, SIZE, &crate::page_panel::COPY_PLUS.to_string())),
+        // The bin asks first (« Delete SecondPage? » No / Yes, proprietes 01-page/120).
+        ("delete", |ctx, app| {
+            crate::audit::ui_test::click(ctx, app, SIZE, &crate::app::LUCIDE_TRASH.to_string());
+            crate::audit::ui_test::click(ctx, app, SIZE, "Yes");
+        }),
     ];
     for (what, step) in steps {
         app.open_project(p.clone(), None);

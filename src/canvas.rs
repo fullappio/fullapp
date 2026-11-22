@@ -844,6 +844,29 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         if resp.clicked() {
             app.selected = None;
             app.right = RightTab::Properties;
+            if let Some(page) = app.page().map(|p| p.id) { crate::right::select_page_element(ui.ctx(), page, Some("AppBar")); }
+        }
+        // The AppBar selected: its outline and its tag in SELECTION_TEAL, the tag inside its top left corner
+        // (04-appbar/01-panneau-haut).
+        if crate::app_bar::selected(app, ui.ctx()) {
+            let name = app.page().and_then(|p| p.app_bar.as_ref()).map(|b| crate::app_bar::name(b).to_string()).unwrap_or_default();
+            crate::app_bar::paint_selection(&painter, app_bar, &name);
+        }
+        // The title is a Text widget (crate::app_bar_title): a click selects it, its outline and tag when selected
+        // (05-text/01-panneau-haut).
+        if let Some(page) = app.page().map(|p| p.id) {
+            let title = ui.ctx().data(|d| d.get_temp::<Rect>(egui::Id::new(("app_bar_title_rect", page)))).filter(|r| r.is_positive());
+            if let Some(title) = title {
+                if ui.interact(title, ui.id().with("app_bar_title"), Sense::click()).clicked() {
+                    app.selected = crate::app_bar_title::ensure(&mut app.project, page);
+                    app.right = RightTab::Properties;
+                    crate::right::select_page_element(ui.ctx(), page, None);
+                }
+                if app.title_selected() {
+                    let name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
+                    crate::app_bar::paint_selection(&painter, title.expand(1.0), &name);
+                }
+            }
         }
     }
 

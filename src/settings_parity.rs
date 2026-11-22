@@ -24,6 +24,10 @@
 //! page. The project is then prepared as the original's: `"project": {"pages": ["SecondPage"], "page_title":
 //! "Page Title", "folders": [{"name": "pages", "pages": ["HomePage"], "open": false}], "open": "SecondPage",
 //! "children": {"Column": ["Text"]}}` (see OUTIL-EXPLORER.md next to the section's evidence).
+//! With it, `"select"` picks what the panel on the right shows, as a click on its Widget Tree row does: `"page"` (the
+//! open page, its Scaffold) or a row's label (`"Column"`, `"AppBar"`, `"Text"`; `"Text#1"` for the second row of that
+//! label); `"tab"` opens a tab of that panel by its tooltip (`"Actions"`, `"Backend Query"`, `"Generate Dynamic
+//! Children"`, `"Animations"`, `"State Management"`, `"Documentation & Accessibility"`).
 use crate::app::{FlowApp, LeftTab, View};
 use egui::{pos2, ColorImage, Context, Event, Modifiers, Pos2, TextureId};
 use serde_json::Value;
@@ -51,6 +55,10 @@ pub struct State {
     pub project: serde_json::Map<String, Value>,
     pub steps: Vec<Step>,
     pub size: [u32; 2],
+    /// What the editor's panel on the right shows (`"panel": "explorer"`): `"page"` or a Widget Tree row's label.
+    pub select: Option<String>,
+    /// The tab of that panel, by its tooltip (`"Actions"`…); none: Properties.
+    pub tab: Option<String>,
     /// Other local projects (files under the states folder, `"projects": ["projects/x.json"]`), listed as the
     /// dashboard lists this computer's projects (the library projects of Project Dependencies).
     pub projects: Vec<String>,
@@ -149,6 +157,8 @@ pub fn parse_state(v: &Value) -> Result<State, String> {
     Ok(State {
         section: o.get("section").and_then(Value::as_str).unwrap_or("App Details").to_string(),
         panel: o.get("panel").and_then(Value::as_str).map(String::from),
+        select: o.get("select").and_then(Value::as_str).map(String::from),
+        tab: o.get("tab").and_then(Value::as_str).map(String::from),
         file: String::new(),
         project: o.get("project").and_then(Value::as_object).cloned().unwrap_or_default(),
         projects: o.get("projects").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
@@ -172,10 +182,31 @@ pub fn load(folder: &Path) -> Result<Vec<State>, String> {
             if let Some(panel) = &state.panel {
                 if panel != "explorer" { return Err(format!("{}: {}: unknown panel {panel:?}", file.display(), state.capture)); }
             }
+            if let Some(tab) = &state.tab {
+                if right_tab(tab).is_none() { return Err(format!("{}: {}: unknown tab {tab:?}", file.display(), state.capture)); }
+            }
+            if (state.select.is_some() || state.tab.is_some()) && state.panel.is_none() {
+                return Err(format!("{}: {}: \"select\" and \"tab\" need \"panel\"", file.display(), state.capture));
+            }
             out.push(state);
         }
     }
     Ok(out)
+}
+
+/// A tab of the panel on the right by its tooltip.
+pub fn right_tab(name: &str) -> Option<crate::app::RightTab> {
+    use crate::app::RightTab::*;
+    Some(match name {
+        "Properties" => Properties,
+        "Actions" => Actions,
+        "Backend Query" => BackendQuery,
+        "Generate Dynamic Children" => DynamicChildren,
+        "Animations" => Animations,
+        "State Management" => LocalState,
+        "Documentation & Accessibility" | "Documentation" => Documentation,
+        _ => return None,
+    })
 }
 
 /// The settings section a state names: "App Details", or "GROUP > Name" when two share a name.
@@ -441,6 +472,20 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
     let size = [state.size[0] as f32, state.size[1] as f32];
     let mut player = Player { ctx, app, size, frame: 0, textures: HashMap::new(), last: None, pointer: None, capture: &state.capture, opened: vec![], modifiers: Modifiers::NONE, screenshot: None };
     player.idle(30)?;
+    if let Some(select) = &state.select {
+        // A click on the Widget Tree row (left of 380, under the tree's head), then the pointer leaves the window as the
+        // original's did before each capture.
+        let (label, nth) = match select.rsplit_once('#') { Some((l, n)) => (l, n.parse().unwrap_or(0)), None => (select.as_str(), 0) };
+        let label = if label == "page" { player.app.page().map(|p| p.name.clone()).unwrap_or_default() } else { label.to_string() };
+        player.play(&Step::Click { target: Target::Text { text: format!("x<380,y>600:{label}"), dx: 0.0, dy: 0.0, nth }, count: 1, secondary: false })?;
+        player.pointer = None;
+        player.run(vec![Event::PointerGone])?;
+        player.idle(10)?;
+    }
+    if let Some(tab) = &state.tab {
+        player.app.right = right_tab(tab).ok_or_else(|| format!("{}: unknown tab {tab:?}", state.capture))?;
+        player.idle(20)?;
+    }
     Ok(player)
 }
 
@@ -450,7 +495,12 @@ fn start<'a>(state: &'a State, dir: &Path) -> Result<Player<'a>, String> {
 /// of that kind on every page).
 pub fn prepare_pages(project: &mut crate::model::Project, spec: &serde_json::Map<String, Value>) -> Result<(), String> {
     if let Some(title) = spec.get("page_title").and_then(Value::as_str) {
-        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.title = title.to_string(); } }
+        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { crate::app_bar_title::set_text(bar, title); } }
+    }
+    // `"page_title_color": "Primary Text"`: the titles' colour, a theme colour by name (mytesta's App Bar › Text Color
+    // after the Settings exploration, which every page made since has: 05-text).
+    if let Some(color) = spec.get("page_title_color").and_then(Value::as_str) {
+        for page in &mut project.pages { if let Some(bar) = page.app_bar.as_mut() { bar.text_color = crate::model::ColorRef::theme(color); } }
     }
     if let Some(folders) = spec.get("folders").and_then(Value::as_array) {
         let mut config = crate::file_editor::configuration(project);
@@ -824,5 +874,270 @@ mod explorer_tests {
         assert!(!player.app.page_overview.open);
         let (player, shown) = play(r#"[{"click_at": [165, 75]}, {"click_at": [307, 75]}]"#);
         assert!(player.app.page_overview.components && shown.contains(":No components yet\n"));
+    }
+}
+
+#[cfg(test)]
+mod glyph_sheet {
+    /// `GLYPHS=family:e900:ea00 OUT=sheet.png cargo test glyph_sheet -- --ignored`: a sheet of a font's glyphs with their
+    /// code points, to find the original's icon among them.
+    #[test]
+    #[ignore]
+    fn glyph_sheet() {
+        let spec = std::env::var("GLYPHS").unwrap_or_else(|_| "flutterflow-icons:e900:ea00".into());
+        let out = std::env::var("OUT").unwrap_or_else(|_| "/tmp/glyphs.png".into());
+        let parts: Vec<&str> = spec.split(':').collect();
+        let (family, from, to) = (parts[0].to_string(), u32::from_str_radix(parts[1], 16).unwrap(), u32::from_str_radix(parts[2], 16).unwrap());
+        let ctx = egui::Context::default();
+        let _app = crate::app::FlowApp::new_with_context(&ctx, None, false);
+        let cols = 16u32;
+        let rows = (to - from).div_ceil(cols);
+        let size = [cols as f32 * 70.0, rows as f32 * 56.0];
+        let mut textures = std::collections::HashMap::new();
+        let mut last = None;
+        for _ in 0..3 {
+            let out = ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0], size[1]))), ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().frame(egui::Frame::new().fill(egui::Color32::from_rgb(0x16, 0x18, 0x1B))).show(ctx, |ui| {
+                    for (i, c) in (from..to).enumerate() {
+                        let (x, y) = ((i as u32 % cols) as f32 * 70.0, (i as u32 / cols) as f32 * 56.0);
+                        let Some(ch) = char::from_u32(c) else { continue };
+                        ui.painter().text(egui::pos2(x + 35.0, y + 20.0), egui::Align2::CENTER_CENTER, ch, egui::FontId::new(24.0, egui::FontFamily::Name(family.clone().into())), egui::Color32::WHITE);
+                        ui.painter().text(egui::pos2(x + 35.0, y + 46.0), egui::Align2::CENTER_CENTER, format!("{c:x}"), egui::FontId::proportional(11.0), egui::Color32::GRAY);
+                    }
+                });
+            });
+            for (id, delta) in &out.textures_delta.set {
+                let egui::ImageData::Color(src) = &delta.image;
+                if let Some([x, y]) = delta.pos {
+                    let dst: &mut egui::ColorImage = textures.get_mut(id).unwrap();
+                    for row in 0..src.size[1] { let start = (y + row) * dst.size[0] + x; dst.pixels[start..start + src.size[0]].copy_from_slice(&src.pixels[row * src.size[0]..(row + 1) * src.size[0]]); }
+                } else { textures.insert(*id, (**src).clone()); }
+            }
+            last = Some(out);
+        }
+        let out_frame = last.unwrap();
+        let jobs = ctx.tessellate(out_frame.shapes, out_frame.pixels_per_point);
+        crate::audit::rasterize(&jobs, &textures, size[0] as u32, size[1] as u32).unwrap().save(&out).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod app_bar_panel_tests {
+    //! The AppBar's panel (section « Propriétés des widgets », 04-appbar), driven as its parity states drive it.
+    use super::*;
+
+    const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage"}"#;
+
+    fn play(tab: &str, steps: &str) -> (Player<'static>, Vec<String>) {
+        let json = format!(r#"{{"capture": "x/app-bar-test", "panel": "explorer", "select": "AppBar", "tab": "{tab}", "project": {PROJECT}, "steps": {steps}}}"#);
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(&json).unwrap()).unwrap()));
+        let dir = std::env::temp_dir().join("fullapp-app-bar-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        let shown = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x > 1280.0).map(|(_, t)| t).collect();
+        (player, shown)
+    }
+
+    fn bar(player: &Player) -> crate::model::AppBar { player.app.project.pages[1].app_bar.clone().unwrap() }
+
+    #[test]
+    fn the_app_bar_has_the_panel_of_a_widget_with_its_sections() {
+        let (player, shown) = play("Properties", "[]");
+        for text in ["AppBar", "Search properties...", "Visibility", "Conditional", "Background Color", "Primary", "Elevation", "2.0",
+            "Show Default Button", "AppBar Behavior", "Collapsible (SliverAppBar)", "Layout Properties", "AppBar Height", "Toolbar Height",
+            "Add Bottom Section", "Title Properties", "Center Title", "Use Flexible Space"] {
+            assert!(shown.iter().any(|t| t == text), "missing {text:?} in {shown:?}");
+        }
+        // Title and Text Color are the title Text's (its own panel), not the bar's; Visibility has no Opacity.
+        for text in ["Title", "Text Color", "Opacity", "Responsive", "Default Button Color", "Pinned", "Bottom Height"] {
+            assert!(!shown.iter().any(|t| t == text), "{text:?} shown: {shown:?}");
+        }
+        assert!(crate::app_bar::selected(&player.app, &player.ctx));
+        assert_eq!(crate::app_bar::tabs().iter().map(|t| t.2).collect::<Vec<_>>(), ["Properties", "Actions", "Animations"]);
+    }
+
+    #[test]
+    fn switches_reveal_their_fields_and_are_saved() {
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Show Default Button", "dx": 197}]"#);
+        assert!(bar(&player).back_button);
+        assert!(shown.iter().any(|t| t == "Default Button Color") && shown.iter().any(|t| t == "Unset"), "{shown:?}");
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Collapsible (SliverAppBar)", "dx": 181}]"#);
+        assert!(bar(&player).options.collapsible);
+        for text in ["Pinned", "Floating", "Expanded Height", "Collapsed Height", "Toolbar Height"] { assert!(shown.iter().any(|t| t == text), "{text}: {shown:?}"); }
+        assert!(!shown.iter().any(|t| t == "AppBar Height"));
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Add Bottom Section", "dx": 199}]"#);
+        assert_eq!(bar(&player).options.bottom_height, Some(crate::app_bar::BOTTOM_HEIGHT));
+        assert!(shown.iter().any(|t| t == "Bottom Height") && shown.iter().any(|t| t == "70.0"), "{shown:?}");
+        let (player, _) = play("Properties", r#"[{"click": "x>1280:Center Title", "dx": 224}]"#);
+        assert!(bar(&player).center_title);
+        let (player, shown) = play("Properties", r#"[{"click": "x>1280:Use Flexible Space", "dx": 202}]"#);
+        assert!(bar(&player).options.flexible_space);
+        assert!(shown.iter().any(|t| t == "Title\nPadding" || t == "Title Padding" || t == "Title"), "{shown:?}");
+        let (player, _) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:AppBar Height", "dx": 219}]"#);
+        assert!(crate::app_bar::in_percent(&bar(&player), "appbar"));
+    }
+
+    #[test]
+    fn add_background_widget_adds_the_background_and_its_image_and_stays_on() {
+        let (player, shown) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:Add Background Widget", "dx": 186}]"#);
+        let background = bar(&player).options.background.expect("added");
+        assert_eq!(background.name, "AppBar Background");
+        assert_eq!(background.children[0].kind, crate::model::Kind::Image);
+        assert!(shown.iter().any(|t| t == "Edit in UI Builder"), "{shown:?}");
+        let tree: Vec<String> = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x < 380.0 && r.center().y > 600.0).map(|(_, t)| t).collect();
+        assert!(tree.iter().any(|t| t == "AppBar Background") && tree.iter().any(|t| t == "Image"), "{tree:?}");
+        // The switch stays on: a second click leaves the background.
+        let (player, _) = play("Properties", r#"[{"scroll": -2000, "at": [1440, 600]}, {"click": "x>1280:Add Background Widget", "dx": 186}, {"click": "x>1280:Add Background Widget", "dx": 186}]"#);
+        assert!(bar(&player).options.background.is_some());
+    }
+
+    #[test]
+    fn the_tabs_show_action_blocks_and_no_animations() {
+        let (_, shown) = play("Actions", "[]");
+        assert!(shown.iter().any(|t| t == "Action Blocks") && shown.iter().any(|t| t == "No Action Blocks"), "{shown:?}");
+        assert!(!shown.iter().any(|t| t == "On Tap" || t == "On Page Load"), "{shown:?}");
+        let (_, shown) = play("Animations", "[]");
+        assert!(shown.iter().any(|t| t == "Animations not allowed for AppBar"), "{shown:?}");
+    }
+
+    #[test]
+    fn the_name_field_renames_the_bar_in_the_tree() {
+        let (player, _) = play("Properties", r#"[{"click": "x>1280,y>80,y<120:AppBar", "dx": 60}, {"key": "Cmd+A"}, {"type": "TopBar"}, {"key": "Enter"}]"#);
+        assert_eq!(crate::app_bar::name(&bar(&player)), "TopBar");
+        assert!(texts(player.shapes()).iter().any(|(r, t)| r.center().x < 380.0 && t == "TopBar"));
+    }
+}
+
+/// Plays the state `json` (its gestures included) for the tests of other modules: the app as it is left, the texts
+/// drawn.
+#[cfg(test)]
+pub(crate) fn play_json(json: &str) -> (FlowApp, Vec<(egui::Rect, String)>) {
+    let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(json).unwrap()).unwrap()));
+    let dir = std::env::temp_dir().join("fullapp-play-json");
+    let mut player = start(state, &dir).unwrap();
+    for step in &state.steps { player.play(step).unwrap(); }
+    player.idle(4).unwrap();
+    let shown = texts(player.shapes());
+    (player.app, shown)
+}
+
+#[cfg(test)]
+mod common_props_tests {
+    //! The panel on the right of a widget (section « Propriétés des widgets »): the head, the tabs and the sections every
+    //! widget shares (Visibility, Padding, Alignment, Value Key), driven as the parity states drive them.
+    use super::*;
+    use crate::model::Kind;
+
+    const PROJECT: &str = r#"{"pages":["SecondPage"],"page_title":"Page Title","folders":[{"name":"pages","pages":["HomePage"],"open":false}],"open":"SecondPage"}"#;
+
+    fn play(select: &str, steps: &str) -> (Player<'static>, Vec<(egui::Rect, String)>) {
+        let json = format!(r#"{{"capture": "x/common-props-test", "panel": "explorer", "select": "{select}", "project": {PROJECT}, "steps": {steps}}}"#);
+        let state: &'static State = Box::leak(Box::new(parse_state(&serde_json::from_str(&json).unwrap()).unwrap()));
+        let dir = std::env::temp_dir().join("fullapp-common-props-tests");
+        let mut player = start(state, &dir).unwrap();
+        for step in &state.steps { player.play(step).unwrap(); }
+        player.idle(4).unwrap();
+        let shown = texts(player.shapes()).into_iter().filter(|(r, _)| r.center().x > 1240.0).collect();
+        (player, shown)
+    }
+    fn column(player: &Player) -> crate::model::Node {
+        let page = player.app.project.pages.iter().find(|p| p.name == "SecondPage").unwrap();
+        let mut found = None;
+        page.root.walk(&mut |n| if found.is_none() && n.kind == Kind::Column { found = Some(n.clone()) });
+        found.unwrap()
+    }
+    fn has(shown: &[(egui::Rect, String)], text: &str) -> bool { shown.iter().any(|(_, t)| t == text) }
+
+    #[test]
+    fn select_and_tab_need_the_editor_and_name_a_known_tab() {
+        let s = parse_state(&serde_json::json!({"capture": "x/y", "panel": "explorer", "select": "Column", "tab": "Documentation & Accessibility"})).unwrap();
+        assert_eq!(s.select.as_deref(), Some("Column"));
+        assert_eq!(right_tab(s.tab.as_deref().unwrap()), Some(crate::app::RightTab::Documentation));
+        assert_eq!(right_tab("Generate Dynamic Children"), Some(crate::app::RightTab::DynamicChildren));
+        assert!(right_tab("Nope").is_none());
+        // Every proprietes state names a tab the panel has.
+        for state in load(&states_folder()).unwrap().iter().filter(|s| s.file.starts_with("proprietes-")) {
+            if let Some(tab) = &state.tab { assert!(right_tab(tab).is_some(), "{}", state.capture); }
+            assert!(state.panel.is_some(), "{}", state.capture);
+        }
+    }
+
+    #[test]
+    fn a_widget_head_shows_its_kind_name_tabs_and_search() {
+        let (player, shown) = play("Column", "[]");
+        assert!(player.app.selected.is_some());
+        for text in ["Column", "Search properties...", "Visibility", "Conditional", "Responsive", "Opacity", "Padding", "Alignment", "Value Key"] {
+            assert!(has(&shown, text), "{text}: {shown:?}");
+        }
+        // The tab bar: Properties, Actions, Backend Query, Generate Dynamic Children, Animations, Documentation & Accessibility.
+        let tabs: Vec<_> = crate::inspector::tabs(&player.app).into_iter().map(|(_, _, tip)| tip).collect();
+        assert_eq!(tabs, ["Properties", "Actions", "Backend Query", "Generate Dynamic Children", "Animations", "Documentation & Accessibility"]);
+    }
+
+    #[test]
+    fn the_title_tooltip_gives_the_widgets_id() {
+        let (player, shown) = play("Column", r#"[{"hover": "x>1290,y<80:Column"}]"#);
+        let id = format!("ID: Column_{}", crate::project_yaml::key(column(&player).id));
+        assert!(has(&shown, &id), "{id}: {shown:?}");
+    }
+
+    #[test]
+    fn conditional_on_keeps_an_unset_condition_and_the_tree_eye_off_clears_it() {
+        let (mut player, shown) = play("Column", r#"[{"click": "x>1290:Conditional"}]"#);
+        assert!(has(&shown, "Unset") && has(&shown, "Show in UI Builder"), "{shown:?}");
+        let n = column(&player);
+        assert!(n.props.spec.contains_key("conditional_visibility") && n.props.show_in_builder);
+        player.play(&parse_step(&serde_json::json!({"click": "x>1290:Conditional"})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert!(!column(&player).props.spec.contains_key("conditional_visibility"));
+    }
+
+    #[test]
+    fn responsive_buttons_switch_a_size_off_and_their_tooltips_say_the_range() {
+        let (player, _) = play("Column", r#"[{"click_at": [1437, 291]}]"#);
+        let v = column(&player).props.responsive_visibility;
+        assert!(!v.mobile && v.tablet && v.tablet_landscape && v.desktop, "{v:?}");
+        let b = crate::responsive::Breakpoints::default();
+        assert_eq!(crate::responsive::tip(0, b), "Visibility on phone\n\n[screen width smaller than 479.0px]");
+        assert_eq!(crate::responsive::tip(3, b), "Visible on large screens (desktop/laptop)\n\n[screen width greater than 991.0px]");
+    }
+
+    #[test]
+    fn uniform_padding_sets_every_side_and_reset_clears_them() {
+        let (mut player, shown) = play("Column", r#"[{"click_at": [1361, 480]}, {"click_at": [1520, 512]}, {"type": "16"}, {"key": "Enter"}]"#);
+        assert_eq!(column(&player).props.padding, [16.0; 4], "{shown:?}");
+        // Back to Independent: the four sides show the value.
+        player.play(&parse_step(&serde_json::json!({"click_at": [1321, 480]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        let shown: Vec<_> = texts(player.shapes()).into_iter().filter(|(r, t)| r.center().x > 1290.0 && t == "16.0").collect();
+        assert_eq!(shown.len(), 4, "{shown:?}");
+        player.play(&parse_step(&serde_json::json!({"click_at": [1561, 480]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(column(&player).props.padding, [0.0; 4]);
+    }
+
+    #[test]
+    fn an_alignment_point_sets_x_and_y_and_reset_unsets_them() {
+        let (mut player, _) = play("Column", r#"[{"click_at": [1500, 764]}]"#);
+        assert_eq!(crate::common_props::align_self(&column(&player).props), Some((-1.0, -1.0)));
+        assert_eq!(crate::render::align_self(&column(&player)), Some((-1.0, -1.0)));
+        player.play(&parse_step(&serde_json::json!({"click_at": [1565, 734]})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(crate::common_props::align_self(&column(&player).props), None);
+        // The centre point is a set alignment of its own (0, 0), not an unset one.
+        let mut p = column(&player).props;
+        crate::common_props::set_align_self(&mut p, Some((0.0, 0.0)));
+        assert_eq!(crate::common_props::align_self(&p), Some((0.0, 0.0)));
+    }
+
+    #[test]
+    fn the_value_key_is_kept_with_the_widget() {
+        let (mut player, shown) = play("Column", r#"[{"click": "x>1290:Value Key"}]"#);
+        assert!(has(&shown, "Unset"), "{shown:?}");
+        player.play(&parse_step(&serde_json::json!({"click": "x>1290:Unset"})).unwrap()).unwrap();
+        player.play(&parse_step(&serde_json::json!({"type": "myKey"})).unwrap()).unwrap();
+        player.idle(4).unwrap();
+        assert_eq!(column(&player).inspector.testing_key, "myKey");
     }
 }

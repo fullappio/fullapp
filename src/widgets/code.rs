@@ -55,7 +55,9 @@ pub fn uses_text(root: &Node, test: impl Fn(&WidgetProps) -> bool) -> bool {
 
 /// Whether any page or component has a Text with one of these settings.
 pub fn project_uses_text(project: &Project, test: impl Fn(&WidgetProps) -> bool) -> bool {
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| uses_text(root, &test))
+    // The app bars' titles are Texts too (crate::app_bar_title).
+    let titles = project.pages.iter().filter_map(|p| p.app_bar.as_ref()?.title_widget.as_deref());
+    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).chain(titles).any(|root| uses_text(root, &test))
 }
 
 impl Gen<'_> {

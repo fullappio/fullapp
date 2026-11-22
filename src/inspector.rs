@@ -333,11 +333,11 @@ pub fn tabs(app: &FlowApp) -> Vec<(RightTab, &'static str, &'static str)> {
         (RightTab::Actions, "\u{e906}", "Actions"),
         (RightTab::BackendQuery, "\u{e902}", "Backend Query")];
     if app.selected_node().is_some_and(dynamic_configurable) {
-        tabs.push((RightTab::DynamicChildren, "\u{f492}", "Generate Dynamic Children"));
+        tabs.push((RightTab::DynamicChildren, "\u{e90d}", "Generate Dynamic Children"));
     }
     tabs.push((RightTab::Animations, "\u{e13c}", "Animations"));
     if app.selected.is_none() { tabs.push((RightTab::LocalState, "\u{e938}", "State Management")); }
-    else { tabs.push((RightTab::Documentation, "\u{e961}", "Documentation")); }
+    else { tabs.push((RightTab::Documentation, "\u{e99f}", "Documentation & Accessibility")); }
     tabs
 }
 
@@ -577,7 +577,9 @@ pub fn query_window_audit(ctx: &egui::Context, kind: Option<usize>) {
 fn window_kinds(project: &Project) -> Vec<(&'static str, Option<QueryKind>)> {
     let mut v = vec![("Query Collection", Some(QueryKind::Collection)), ("Document from Reference", Some(QueryKind::Document)), ("API Call", Some(QueryKind::Api))];
     if !query_sources(project, QueryKind::Supabase).is_empty() { v.push(("Supabase Query", Some(QueryKind::Supabase))); }
-    v.extend([("SQLite Query", Some(QueryKind::Sqlite)), ("Algolia Search", Some(QueryKind::Algolia)), ("Custom Class Query", None)]);
+    // SQLite only once the project has its queries, as Supabase (02-onglets-page/09: FlutterFlow 7.2.44 lists five).
+    if !query_sources(project, QueryKind::Sqlite).is_empty() { v.push(("SQLite Query", Some(QueryKind::Sqlite))); }
+    v.extend([("Algolia Search", Some(QueryKind::Algolia)), ("Custom Class Query", None)]);
     v
 }
 
@@ -636,13 +638,17 @@ fn query_menu(ui: &mut Ui, items: &[&str], selected: Option<usize>) -> Option<us
 /// One of the window's 31-pixel dropdown fields; the menu hangs below it, as wide.
 fn query_dropdown(ui: &mut Ui, shown: &str, placeholder: bool, focused: bool, open: bool, items: &[&str], selected: Option<usize>) -> Option<usize> {
     let (row, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 31.0), egui::Sense::click());
-    ui.painter().rect(row, 6, egui::Color32::TRANSPARENT, egui::Stroke::new(1.0, if focused { crate::app::ACCENT } else { crate::settings_ui::FIELD_BORDER }), egui::StrokeKind::Inside);
-    ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(13.0), if placeholder { MUTED } else { TEXT });
+    // Lit, with the caret after its text, while its menu is open (02-onglets-page/09-query-type-liste).
+    let menu_open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&hit)) || open;
+    let focused = focused || menu_open;
+    crate::text_panel::frame(ui, row, egui::Color32::TRANSPARENT, focused);
+    let g = ui.painter().text(row.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, shown, egui::FontId::proportional(13.0), if placeholder { MUTED } else { TEXT });
+    if menu_open { ui.painter().vline(g.right() + 0.5, (row.center().y - 8.0)..=(row.center().y + 8.0), egui::Stroke::new(1.0, TEXT)); }
     ui.painter().text(row.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
     let menu_id = egui::Popup::default_response_id(&hit);
     if open { egui::Popup::open_id(ui.ctx(), menu_id); }
     let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1F, 0x23, 0x29)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(6);
-    egui::Popup::menu(&hit).width(row.width()).gap(6.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+    egui::Popup::menu(&hit).width(row.width()).gap(8.0).frame(frame).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| { let picked = query_menu(ui, items, selected); if picked.is_some() { ui.close(); } picked }).and_then(|r| r.inner)
 }
 
@@ -659,7 +665,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
     let menu_open = std::mem::take(&mut w.menu);
     egui::Area::new(egui::Id::new("backend_query_area")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
         let frame = egui::Frame::new().fill(egui::Color32::from_rgb(0x1A, 0x1D, 0x22)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER))
-            .corner_radius(10).shadow(ui.style().visuals.popup_shadow).inner_margin(egui::Margin { left: 17, right: 11, top: 18, bottom: 13 });
+            .corner_radius(10).shadow(ui.style().visuals.popup_shadow).inner_margin(egui::Margin { left: 17, right: 11, top: 14, bottom: 13 });
         frame.show(ui, |ui| {
             ui.set_width(281.0);
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -673,17 +679,17 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
                     if ui.add(egui::Button::new(RichText::new("\u{e1b2}").family(egui::FontFamily::Name("lucide-light".into())).size(14.0).color(MUTED)).frame(false)).clicked() { w.open = false; }
                 });
             });
-            ui.add_space(15.0);
-            // The type: empty until chosen, its menu open at first.
+            ui.add_space(10.0);
+            // The type: empty until chosen.
             let labels: Vec<&str> = kinds.iter().map(|k| k.0).collect();
             let shown = w.kind.and_then(|i| kinds.get(i)).map(|k| k.0).unwrap_or("");
-            if let Some(i) = query_dropdown(ui, shown, false, w.kind.is_none(), menu_open, &labels, w.kind) { w.kind = Some(i); w.source.clear(); }
+            if let Some(i) = query_dropdown(ui, shown, false, false, menu_open, &labels, w.kind) { w.kind = Some(i); w.source.clear(); }
             let mut ready = false;
+            // A line across the window under the type, chosen or not (02-onglets-page/08-add-query).
+            ui.add_space(12.0);
+            let y = ui.cursor().min.y;
+            ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
             if let Some((_, kind)) = w.kind.and_then(|i| kinds.get(i)).copied() {
-                // A line across the window under the type (orig/05-backend/04).
-                ui.add_space(12.0);
-                let y = ui.cursor().min.y;
-                ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
                 let sources = kind.map(|k| query_sources(&app.project, k)).unwrap_or_default();
                 if sources.is_empty() {
                     ui.add_space(38.0);
@@ -718,7 +724,7 @@ fn query_window(app: &mut FlowApp, ui: &mut Ui, anchor: egui::Rect) -> Option<Ba
                 }
             }
             // The buttons sit at the window's foot (orig/05-backend/03): a line, then Cancel and Confirm.
-            let rest = (599.0 - 18.0 - 57.0 - (ui.cursor().min.y - top)).max(0.0);
+            let rest = (599.0 - 14.0 - 59.0 - (ui.cursor().min.y - top)).max(0.0);
             ui.add_space(rest);
             let y = ui.cursor().min.y;
             ui.painter().hline(left..=right, y, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER));
@@ -752,9 +758,11 @@ pub fn backend_panel(app: &mut FlowApp, ui: &mut Ui) {
     if !has_query {
         // Only "Add Query" until there is one (right/tabs/tab-backend-0.png); it opens the
         // "Backend Query" window to choose the type and source (orig/05-backend).
-        let add = crate::right::accent_wide(ui, Some(('\u{e902}', "flutterflow-icons")), "Add Query").on_hover_text("Add a backend query to this widget.");
-        // The type menu opens with the window, as the original's (orig/05-backend/03).
-        if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: true, ..Default::default() })); }
+        // A widget's tab starts 4 lower than the page's (05-text/42: Add Query at 169).
+        if app.selected.is_some() { ui.add_space(4.0); }
+        let add = crate::page_tabs::accent(ui, "add-query", Some(('\u{e0ad}', "lucide-light")), "Add Query");
+        // The window opens with its type box closed (02-onglets-page/08-add-query, FlutterFlow 7.2.44).
+        if add.clicked() { ui.data_mut(|d| d.insert_temp(egui::Id::new("backend_query_window"), QueryWindow { open: true, menu: false, ..Default::default() })); }
         if let Some(query) = query_window(app, ui, add.rect) {
             if let Some(node) = target_mut(app) { node.inspector.backend = Some(query); }
         }
@@ -1081,72 +1089,7 @@ fn dynamic_settings(app: &mut FlowApp, ui: &mut Ui) {
     let choices = scoped_choices(app);
     let Some(node) = app.selected_node_mut() else { return };
     if !dynamic_configurable(node) { return; }
-    if node.inspector.dynamic.is_none() {
-        heading(ui, "Generate Dynamic Children", "Repeat the first child for each item in a list variable.");
-        if ui.add_sized([ui.available_width(), 34.0], egui::Button::new("+ Generate Dynamic Children").fill(ACCENT)).clicked() {
-            node.inspector.dynamic = Some(DynamicChildren::default());
-        }
-        if node.children.is_empty() { ui.colored_label(YELLOW, "Add a child widget to use as the template."); }
-        ui.hyperlink_to("Generate Dynamic Children documentation", "https://docs.flutterflow.io/resources/ui/widgets/composing-widgets/generate-dynamic-children/");
-        return;
-    }
-    // FlutterFlow's tab once set (03b-…-generate-dynamic-children.png): the orange title, Variable Name, Max Items, the
-    // list as its chip (its description, a pencil), an orange Remove.
-    ui.label(RichText::new("Generating Children from Variable").font(egui::FontId::new(13.5, crate::render::bold_family())).color(crate::bindings::CHIP_ORANGE));
-    ui.add_space(8.0);
-    let max_id = egui::Id::new(("dynamic_max_items", node.id));
-    let name_id = egui::Id::new(("dynamic_variable_name", node.id));
-    let template_missing = node.children.is_empty();
-    let dynamic = node.inspector.dynamic.as_mut().unwrap();
-    let label = |ui: &mut Ui, text: &str| { ui.label(RichText::new(text).color(MUTED).size(12.5)); };
-    label(ui, "Variable Name");
-    if ui.add(egui::TextEdit::singleline(&mut dynamic.variable).id(name_id).desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center)).changed() {
-        // Original generator build 0x1f93640: allow [a-zA-Z0-9_].
-        dynamic.variable.retain(|c| c.is_ascii_alphanumeric() || c == '_');
-    }
-    if let Some(error) = dynamic_name_error(&dynamic.variable) { ui.colored_label(YELLOW, error); }
-    ui.add_space(6.0);
-    label(ui, "Max Items");
-    // Keep incomplete signed input (e.g. "-") while editing; normalize
-    // only after focus leaves. The buffer belongs to this selected node.
-    let (stored, mut value) = ui.ctx().data_mut(|data| data.get_temp::<(i64, String)>(max_id))
-        .unwrap_or_else(|| (dynamic.max_items, dynamic.max_items_text()));
-    if stored != dynamic.max_items { value = dynamic.max_items_text(); }
-    let response = ui.add(egui::TextEdit::singleline(&mut value).id(max_id).hint_text("Leave empty for no limit...")
-        .desired_width(f32::INFINITY).min_size(egui::vec2(0.0, 30.0)).vertical_align(egui::Align::Center));
-    if response.changed() { dynamic.set_max_items_text(&value); }
-    if response.lost_focus() { value = dynamic.max_items_text(); }
-    ui.ctx().data_mut(|data| data.insert_temp(max_id, (dynamic.max_items, value)));
-    ui.add_space(6.0);
-    label(ui, "Value");
-    let lists: Vec<&Choice> = choices.iter().filter(|c| c.is_list && c.available).collect();
-    let pick = |ui: &mut Ui, value: &mut Option<Binding>| {
-        if lists.is_empty() { ui.label(RichText::new("Create a List field in App State, Local State or Page Parameters, or add a list backend query.").color(MUTED)); }
-        for choice in &lists {
-            if ui.button(format!("{} · {}", choice.binding.source.label(), choice.label)).clicked() { *value = Some(choice.binding.clone()); ui.close(); }
-        }
-    };
-    match dynamic.value.clone() {
-        Some(binding) => {
-            let chip = crate::bindings::chip(ui, "dynamic_value", crate::bindings::type_glyph(VarType::Json, true), &crate::bindings::describe(&binding), true);
-            let response = ui.interact(chip.rect, ui.id().with("dynamic_value_menu"), egui::Sense::click());
-            egui::Popup::menu(&response).show(|ui| pick(ui, &mut dynamic.value));
-        }
-        None => {
-            let response = ui.add_sized([ui.available_width(), 32.0], egui::Button::new(RichText::new("Set from Variable").color(crate::bindings::CHIP_ORANGE)));
-            egui::Popup::menu(&response).show(|ui| pick(ui, &mut dynamic.value));
-        }
-    }
-    if let Some(binding) = dynamic.value.as_mut() {
-        if binding.source == Source::BackendQuery {
-            input_ui(ui, "JSON Path", binding.args.entry("path".into()).or_insert_with(|| Input::literal(VarType::String, "$")), &[]);
-        }
-    }
-    if template_missing { ui.colored_label(YELLOW, "Add a child widget to use as the template."); }
-    ui.add_space(22.0);
-    let remove = ui.add(egui::Button::new(RichText::new("Remove").color(RED).size(13.0)).fill(egui::Color32::TRANSPARENT)
-        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(58, 44, 40))).corner_radius(6.0).min_size(egui::vec2(88.0, 32.0)));
-    if remove.clicked() { node.inspector.dynamic = None; }
+    crate::column_tabs::dynamic_children(ui, node, &choices);
 }
 
 pub fn valid_identifier(name: &str) -> bool {
@@ -1211,8 +1154,11 @@ fn glyph_button(ui: &mut Ui, glyph: char, tip: &str) -> egui::Response {
 /// Nullable, Initial Field Value), "+ Add Field", and Cancel / Confirm while it differs.
 pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
     let component = matches!(app.editing, Editing::Component(_));
+    // 02-onglets-page/04: the title 4 under the tabs' foot, the note 33 under it on 18-high lines, Add Field 8 under it.
+    ui.add_space(5.0);
     ui.label(RichText::new(if component { "Local Component State Variables" } else { "Local Page State Variables" }).font(crate::settings_ui::bold(13.5)).color(TEXT));
     ui.add_space(4.0);
+    crate::setup_kit::toasts(ui.ctx());
     let mut types = crate::values::type_names(&app.project);
     types.extend(crate::custom_classes::classes(&app.project).into_iter().filter(|c| !c.is_enum).map(|c| format!("class:{}", c.name)));
     let owner = if component { app.root_mut().map(|r| r.id).unwrap_or(0) } else { app.page_mut().map(|p| p.id).unwrap_or(0) };
@@ -1221,8 +1167,9 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
     let mut draft: StateDraft = ui.data(|d| d.get_temp(state_draft_id())).filter(|d: &StateDraft| d.owner == owner).unwrap_or(StateDraft { owner, fields: committed.clone(), type_menu: None, focus: None });
     let dirty = draft.fields.iter().map(|f| (&f.var, f.typed)).ne(committed.iter().map(|f| (&f.var, f.typed)));
     if draft.fields.is_empty() {
-        ui.label(RichText::new(if component { "No state variables yet. Add a field to store values in this component." } else { "No state variables yet. Add a field to store values on this page." }).size(12.5).color(MUTED));
-        ui.add_space(8.0);
+        ui.add_space(7.0);
+        ui.add(egui::Label::new(RichText::new(if component { "No state variables yet. Add a field to store values in this component." } else { "No state variables yet. Add a field to store values on this page." }).size(12.5).color(MUTED).line_height(Some(18.0))).wrap());
+        ui.add_space(4.0);
     }
     let names: Vec<String> = draft.fields.iter().map(|f| f.var.name.clone()).collect();
     let mut remove = None;
@@ -1281,8 +1228,9 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.painter().text(rect.right_center() - egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, "\u{e06d}", egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
                     let popup_id = egui::Popup::default_response_id(&response);
                     if type_menu == Some(i) { egui::Popup::open_id(ui.ctx(), popup_id); }
-                    egui::Popup::menu(&response).width(rect.width()).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                        egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
+                    egui::Popup::menu(&response).width(rect.width()).gap(7.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                        // Ten rows, Integer to Document, the others under them (02-onglets-page/11-field-type-liste).
+                        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                             // One row every 32 px (orig/02-page-tabs/11-type-menu).
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (ty, glyph) in VarType::STATE_TYPES {
@@ -1377,7 +1325,7 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
         });
     }
     if let Some(i) = remove { draft.fields.remove(i); }
-    if crate::settings_ui::primary_wide(ui, Some('\u{e13d}'), "Add Field").clicked() {
+    if crate::page_tabs::accent(ui, "add-state-field", Some(('\u{e13d}', "lucide-light")), "Add Field").clicked() {
         draft.fields.push(DraftField { var: Variable::new("", VarType::String, ""), typed: false, open: true, list_open: false });
         draft.focus = Some(draft.fields.len() - 1);
     }
@@ -1386,13 +1334,16 @@ pub fn local_state_panel(app: &mut FlowApp, ui: &mut Ui) {
         let mut confirm = false; let mut cancel = false;
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                confirm = ui.add(egui::Button::new(RichText::new("Confirm").color(egui::Color32::WHITE)).fill(crate::app::ACCENT).min_size(egui::vec2(80.0, 34.0))).clicked();
-                cancel = ui.add(egui::Button::new("Cancel").min_size(egui::vec2(76.0, 34.0)).stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER))).clicked();
+                // Drawn as the original's (02-onglets-page/10): no focus ring once clicked.
+                confirm = crate::page_tabs::button(ui, "state-confirm", "Confirm", true, 81.0).clicked();
+                ui.add_space(8.0);
+                cancel = crate::page_tabs::button(ui, "state-cancel", "Cancel", false, 76.0).clicked();
             });
         });
         let valid = draft.fields.iter().all(|f| f.typed && valid_identifier(&f.var.name))
             && draft.fields.iter().all(|f| draft.fields.iter().filter(|g| g.var.name == f.var.name).count() == 1);
-        if confirm && !valid { ui.colored_label(YELLOW, "Give every field a valid, unique name and a type."); }
+        // The original's toast (02-onglets-page/12-confirm-vide).
+        if confirm && !valid { crate::setup_kit::show_toast_kind(ui.ctx(), "Current state variable fields not properly set.", true); }
         if confirm && valid {
             *state = draft.fields.iter().map(|f| f.var.clone()).collect();
             for f in &mut draft.fields { f.open = false; }
@@ -1471,7 +1422,7 @@ pub(crate) const SEMANTIC_PROPERTIES: &[(&str, u8)] = &[
     ("Current Value Length", 2), ("Identifier", 1), ("On Tap Hint ", 1), ("On Long Press Hint ", 1),
 ];
 /// The semantic roles (orig/10-documentation/07-09).
-const SEMANTIC_ROLES: &[&str] = &["None", "Main", "Navigation", "Region", "Complementary", "Content Info", "Form", "Dialog", "Alert Dialog", "Alert", "Status", "List", "Tab Panel", "Loading Spinner"];
+pub(crate) const SEMANTIC_ROLES: &[&str] = &["None", "Main", "Navigation", "Region", "Complementary", "Content Info", "Form", "Dialog", "Alert Dialog", "Alert", "Status", "List", "Tab Panel", "Loading Spinner"];
 
 /// A bold title for the docs tab's blocks, with its optional Lucide glyph.
 fn docs_title(ui: &mut Ui, glyph: Option<char>, title: &str) -> egui::Rect {
@@ -1505,130 +1456,15 @@ fn docs_field(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> egui::
 pub(crate) fn semantic_key(name: &str) -> String { format!("sem_{}", name.trim().to_lowercase().replace(' ', "_")) }
 
 pub fn documentation_panel(app: &mut FlowApp, ui: &mut Ui) {
-    // orig/10-documentation/01: "Documentation" with its comment box, a line, "Semantic Label" with
-    // its field and the folded advanced properties, a line, "Focus Configuration", "Project Settings".
     let choices = scoped_choices(app);
-    let line = |ui: &mut Ui| {
-        ui.add_space(14.0);
-        let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
-        ui.painter().hline((r.left() - 12.0)..=(r.right() + 12.0), r.center().y, egui::Stroke::new(1.0, crate::app::BORDER));
-        ui.add_space(14.0);
-    };
-    let help = |ui: &mut Ui, text: &str| { ui.add(egui::Label::new(RichText::new(text).color(MUTED).size(12.5)).wrap()); };
+    crate::column_tabs::documentation(app, ui, &choices);
+}
+
+/// The focus border's rows under Focus Traversal Order, for a widget whose border can show (0x13f6d94): Exclude
+/// Focus, Show Border on Focus and, while on, its width, colour, radius, style, dashes and padding.
+pub(crate) fn focus_border_rows(ui: &mut Ui, node: &mut Node, theme: &Theme, choices: &[Choice]) {
+    let id = node.id;
     ui.spacing_mut().item_spacing.y = 0.0;
-    docs_title(ui, Some('\u{e0cc}'), "Documentation");
-    help(ui, "This will appear as a comment in your code.");
-    ui.add_space(8.0);
-    let page_selected = app.selected.is_none() && matches!(app.editing, Editing::Page(_));
-    let description = |ui: &mut Ui, text: &mut String| {
-        ui.add_sized([ui.available_width(), 90.0], egui::TextEdit::multiline(text).hint_text("Add a description here...").desired_rows(4).margin(egui::Margin::symmetric(10, 9)));
-    };
-    if page_selected {
-        let page = app.page_mut().unwrap();
-        description(ui, &mut page.description);
-    } else if let Some(node) = target_mut(app) {
-        description(ui, &mut node.inspector.documentation);
-    }
-    line(ui);
-    let theme = app.project.theme.clone();
-    if let Some(node) = target_mut(app) {
-        let owner = node.id;
-        docs_title(ui, Some('\u{e060}'), "Semantic Label");
-        ui.add_space(2.0);
-        help(ui, "Add a semantic description for this widget for accessibility and SEO purposes.");
-        ui.add_space(8.0);
-        let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
-        docs_label(ui, row, "Semantic Label", Some("Add your semantic label here..."), owner, "semantic_label", VarType::String, &mut node.props.bindings, &choices);
-        // A set label can be cleared with the trash at the right (orig/10-documentation/02).
-        if !node.inspector.semantic_label.is_empty() {
-            let r = egui::Rect::from_center_size(egui::pos2(row.right() - 10.0, row.center().y), egui::vec2(20.0, 20.0));
-            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, crate::app::LUCIDE_TRASH.to_string(), egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-            if ui.interact(r, ui.id().with("semantic-clear"), egui::Sense::click()).clicked() { node.inspector.semantic_label.clear(); }
-        }
-        ui.add_space(8.0);
-        docs_field(ui, &mut node.inspector.semantic_label, "Unset", ui.available_width());
-        ui.add_space(14.0);
-        // "Advanced Semantic Properties", folded at first (orig/10-documentation/01, 04).
-        let fold_id = egui::Id::new(("semantics_open", owner));
-        let mut open = ui.data(|d| d.get_temp::<bool>(fold_id)).unwrap_or(false);
-        let head = docs_title(ui, None, "Advanced Semantic Properties");
-        ui.painter().text(egui::pos2(head.right() - 8.0, head.center().y), egui::Align2::CENTER_CENTER, if open { crate::app::LUCIDE_CHEVRON_DOWN } else { crate::app::LUCIDE_CHEVRON_RIGHT }.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-        if ui.interact(head, ui.id().with("semantics-fold"), egui::Sense::click()).clicked() { open = !open; }
-        ui.data_mut(|d| d.insert_temp(fold_id, open));
-        if open {
-            ui.add_space(6.0);
-            let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), egui::Sense::hover());
-            ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, "Role", egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
-            ui.add_space(6.0);
-            let role = node.inspector.widget_fields.entry("sem_role".into()).or_insert_with(|| Input::literal(VarType::String, "None"));
-            let shown = role.value.clone();
-            let (field, hit) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 31.0), egui::Sense::click());
-            ui.painter().rect_stroke(field, 6, egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), egui::StrokeKind::Inside);
-            ui.painter().text(field.left_center() + egui::vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, &shown, egui::FontId::proportional(13.0), crate::app::TEXT);
-            ui.painter().text(egui::pos2(field.right() - 15.0, field.center().y), egui::Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), egui::FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-            egui::Popup::menu(&hit).width(field.width()).show(|ui| {
-                egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
-                    for r in SEMANTIC_ROLES { if ui.selectable_label(shown == *r, *r).clicked() { role.value = r.to_string(); ui.close(); } }
-                });
-            });
-            ui.add_space(6.0);
-            for (name, kind) in SEMANTIC_PROPERTIES {
-                let key: &'static str = Box::leak(semantic_key(name).into_boxed_str());
-                if *kind == 0 {
-                    let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::hover());
-                    docs_label(ui, row, name.trim(), None, owner, key, VarType::Boolean, &mut node.props.bindings, &choices);
-                    let mut on = if *name == "Exclude Semantics" { node.inspector.exclude_semantics }
-                        else { node.inspector.widget_fields.get(key).is_some_and(|i| i.value == "true") };
-                    let before = on;
-                    let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
-                    crate::right::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut on);
-                    if on != before {
-                        if *name == "Exclude Semantics" { node.inspector.exclude_semantics = on; }
-                        else { node.inspector.widget_fields.insert(key.into(), Input::literal(VarType::Boolean, &on.to_string())); }
-                    }
-                } else {
-                    ui.add_space(4.0);
-                    let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::hover());
-                    docs_label(ui, row, name.trim(), None, owner, key, if *kind == 2 { VarType::Integer } else { VarType::String }, &mut node.props.bindings, &choices);
-                    ui.add_space(6.0);
-                    let mut value = node.inspector.widget_fields.get(key).map(|i| i.value.clone()).unwrap_or_default();
-                    let width = if *kind == 2 { 159.0_f32.min(ui.available_width()) } else { ui.available_width() };
-                    if docs_field(ui, &mut value, "", width).changed() { node.inspector.widget_fields.insert(key.into(), Input::literal(if *kind == 2 { VarType::Integer } else { VarType::String }, &value)); }
-                    ui.add_space(6.0);
-                }
-            }
-            ui.add_space(4.0);
-            let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 22.0), egui::Sense::hover());
-            ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, "Action Callbacks", egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
-            ui.add_space(6.0);
-            let configured = node.flows.iter().map(|f| f.actions.len()).sum::<usize>();
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(10).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new("Open Action Flow Editor").font(egui::FontId::new(13.0, crate::render::bold_family())).color(crate::app::TEXT));
-                ui.label(RichText::new(format!("{configured} action{} configured", if configured == 1 { "" } else { "s" })).size(12.0).color(MUTED));
-            });
-        }
-        line(ui);
-        // AnnotationsPanelWidget.build (0x2781498): "Focus Configuration"; the focus border rows only
-        // where a border can show (0x13f6d94), as for the original's Container with an action.
-        {
-            let id = node.id;
-            let focusable = allow_focus_border(node);
-            docs_title(ui, None, "Focus Configuration");
-            ui.add_space(4.0);
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::hover());
-                ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Wrap in Focus Traversal Group", egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
-                let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
-                crate::right::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut node.inspector.focus_traversal_group);
-                let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), egui::Sense::hover());
-                docs_label(ui, row, "Focus Traversal Order", Some("The order in which widgets are focused when the user navigates using the keyboard. This is used to determine the order of focus traversal for accessibility.\n\nWidgets with lower order values receive focus earlier, and focus moves in ascending order."), id, "focus_order", VarType::Double, &mut node.props.bindings, &choices);
-                ui.add_space(6.0);
-                let mut order = node.inspector.focus_order.map(|o| crate::shaders::dart_double(o as f64)).unwrap_or_default();
-                if docs_field(ui, &mut order, "", ui.available_width()).changed() { node.inspector.focus_order = order.trim().parse::<f32>().ok(); }
-                ui.add_space(6.0);
-                if focusable {
                 let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::hover());
                 docs_label(ui, row, "Exclude Focus", None, id, "exclude_focus", VarType::Boolean, &mut node.props.bindings, &choices);
                 let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
@@ -1692,28 +1528,9 @@ pub fn documentation_panel(app: &mut FlowApp, ui: &mut Ui) {
                     }
                     ui.horizontal(|ui| { ui.label("Padding"); ui.add(egui::DragValue::new(&mut focus.padding).range(0.0..=200.0)); });
                 }
-                }
-            });
-        }
-    }
-    // "Project Settings" (0x2782b98): an app-wide switch, shown with a widget's annotations, under a
-    // line (orig/10-documentation/01).
-    if app.selected.is_some() {
-        let mut on = app.project.settings.get(SEMANTIC_WARNINGS).map(|v| v == "true").unwrap_or(false);
-        ui.add_space(14.0);
-        let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
-        ui.painter().hline((r.left() - 12.0)..=(r.right() + 12.0), r.center().y, egui::Stroke::new(1.0, crate::app::BORDER));
-        ui.add_space(14.0);
-        docs_title(ui, None, "Project Settings");
-        ui.add_space(4.0);
-        let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::hover());
-        ui.painter().text(row.left_center(), egui::Align2::LEFT_CENTER, "Add Warnings for Semantic Widgets", egui::FontId::proportional(13.0), egui::Color32::from_rgb(0xC4, 0xC6, 0xCB));
-        let switch = egui::Rect::from_center_size(egui::pos2(row.right() - 17.0, row.center().y), egui::vec2(34.0, 20.0));
-        if crate::right::toggle(&mut ui.new_child(egui::UiBuilder::new().max_rect(switch)), &mut on).on_hover_text("If true, this will add a project warning whenever any widget that has an onTap or onLongPress action does not have a description (for accessibility). This prevents you from forgetting to add descriptions for any widgets that have actions.").changed() {
-            app.project.settings.insert(SEMANTIC_WARNINGS.into(), on.to_string());
-        }
-    }
 }
+
+pub(crate) fn target_node(app: &mut FlowApp) -> Option<&mut Node> { target_mut(app) }
 
 /// Project setting behind "Add Warnings for Semantic Widgets".
 pub const SEMANTIC_WARNINGS: &str = "a11y.semantic_warnings";
@@ -2120,16 +1937,7 @@ pub fn animations_panel(app: &mut FlowApp, ui: &mut Ui) {
     if app.selected.is_none() {
         // The original's page tab: a full-width warning, nothing to configure (orig/06-animations/01).
         let text = if matches!(app.editing, Editing::Component(_)) { "Animations not allowed for Component" } else { "Animations not allowed for Scaffold" };
-        let orange = egui::Color32::from_rgb(0xE8, 0x9B, 0x3A);
-        egui::Frame::new().fill(orange.gamma_multiply(0.08)).stroke(egui::Stroke::new(1.0, orange.gamma_multiply(0.35))).corner_radius(8)
-            .inner_margin(egui::Margin { left: 14, right: 14, top: 11, bottom: 11 }).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 9.0;
-                    ui.label(RichText::new(crate::app::LUCIDE_TRIANGLE_ALERT.to_string()).family(egui::FontFamily::Name("lucide-light".into())).size(15.0).color(orange));
-                    ui.label(RichText::new(text).size(13.0).color(TEXT));
-                });
-            });
+        crate::page_tabs::banner(ui, text);
         return;
     }
     crate::animations_ui::panel(app, ui);
@@ -2272,12 +2080,12 @@ mod tests {
         let mut second=Node::new(Kind::ListView);second.name="SecondList".into();
         let second_id=second.id;app.project.pages[0].root.children.push(second);
         app.selected=Some(second_id);
-        click(&ctx,&mut app,"+ Generate Dynamic Children");
-        assert!(app.selected_node().unwrap().inspector.dynamic.is_some());
+        // The tab opens the form on a draft (crate::column_tabs, proprietes 03-column/91): nothing is written before
+        // Save, and the other widget keeps its own generator.
+        assert!(visible(&frame(&ctx,&mut app,vec![]),"Generating Children from Variable"));
+        assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         assert_eq!(app.root().unwrap().find(configured).unwrap().inspector.dynamic,
             original.pages[0].root.children[1].inspector.dynamic);
-        click(&ctx,&mut app,"Remove");
-        assert!(app.selected_node().unwrap().inspector.dynamic.is_none());
         app.selected=Some(configured);
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().variable,"category");
         app.right=RightTab::DynamicChildren;
@@ -2302,7 +2110,7 @@ mod tests {
             app.right=RightTab::DynamicChildren;
             let output=frame(&ctx,&mut app,vec![]);
             let has_controls=output.shapes.iter().any(|shape|
-                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="+ Generate Dynamic Children"));
+                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generating Children from Variable"));
             // The data table's own sections come first, so its button sits below the frame's fold.
             if kind != Kind::PaginatedDataTable { assert_eq!(has_controls,supported,"{}",kind.label()); }
             assert_eq!(tabs(&app).iter().any(|(tab,_,_)|*tab==RightTab::DynamicChildren),supported);
@@ -2310,7 +2118,7 @@ mod tests {
                 egui::CentralPanel::default().show(ctx,|ui|dynamic_panel(&mut app,ui));
             });
             assert_eq!(output.shapes.iter().any(|shape|
-                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generate Dynamic Children")),supported);
+                matches!(&shape.shape,egui::Shape::Text(text) if text.galley.job.text=="Generating Children from Variable")),supported);
         }
         app.selected=None;
         let output=ctx.run(Default::default(),|ctx|{
@@ -2349,6 +2157,8 @@ mod tests {
             egui::Event::PointerButton{pos:position,button:egui::PointerButton::Primary,pressed,modifiers:Default::default()}]);}
         // Separate events matter: a transient minus sign must survive its frame.
         for value in ["-","7"] {let _=frame(&ctx,&mut app,vec![egui::Event::Text(value.into())]);}
+        // The form edits a draft that Save writes (crate::column_tabs).
+        click(&ctx,&mut app,"Save");
         assert_eq!(app.selected_node().unwrap().inspector.dynamic.as_ref().unwrap().max_items,-7);
         let runtime=crate::render::Runtime::from_project(&app.project);
         for (text,limit,count) in [("",0,3),("not a number",0,3),("-7",-7,3),("0",0,3),
@@ -2379,7 +2189,8 @@ mod tests {
         // Add Query opens the "Backend Query" window (orig/05-backend): a type, a source, Confirm.
         if !app.project.api_calls.iter().any(|c|c.name=="getItems") { app.project.api_calls.push(crate::schema::ApiCall { name: "getItems".into(), ..Default::default() }); }
         click(&ctx,&mut app,"Add Query");assert!(app.selected_node().unwrap().inspector.backend.is_none());
-        click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");
+        // The type list opens from its empty field (02-onglets-page/09-query-type-liste).
+        click(&ctx,&mut app,"\u{e06d}");click(&ctx,&mut app,"API Call");click(&ctx,&mut app,"Select…");click(&ctx,&mut app,"getItems");click(&ctx,&mut app,"Confirm");
         assert!(app.selected_node().unwrap().inspector.backend.is_some());
         click(&ctx,&mut app,"Copy Query");click(&ctx,&mut app,"Remove Query");
         assert!(app.selected_node().unwrap().inspector.backend.is_none());
