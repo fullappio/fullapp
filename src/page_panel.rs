@@ -581,7 +581,7 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
             }
         }
     }
-    ui.add_space(13.0);
+    ui.add_space(16.0);
     cards.imports = (!imports.is_empty()).then_some(imports);
 }
 
