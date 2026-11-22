@@ -70,11 +70,17 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         let rail = egui::Rect::from_min_max(egui::pos2(row.left() + 2.0, row.center().y - 10.0), egui::pos2(field_rect.left() - 5.0, row.center().y + 10.0));
         let slider = ui.new_child(egui::UiBuilder::new().max_rect(rail)).scope(|ui| { ui.spacing_mut().slider_width = rail.width(); slider(ui, &mut value) }).inner;
         ui.painter().rect_stroke(field_rect, 8, egui::Stroke::new(1.0, crate::right::HEAD_FIELD_EDGE), egui::StrokeKind::Inside);
-        let mut text = format!("{value:.1}");
+        // The text typed is kept while the field has the focus (« 0. » on the way to « 0.5 »), the value shown otherwise;
+        // Enter keeps the focus (01-page/76-opacite-saisie).
+        let draft_id = egui::Id::new(("opacity-field-draft", ui.id()));
+        let focused = ui.memory(|m| m.focused()).is_some_and(|f| ui.data(|d| d.get_temp::<egui::Id>(draft_id.with("edit"))) == Some(f));
+        let mut text = if focused { ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| format!("{value:.1}")) } else { format!("{value:.1}") };
         let field = ui.new_child(egui::UiBuilder::new().max_rect(field_rect.shrink2(egui::vec2(11.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center))).scope(|ui| {
             ui.visuals_mut().override_text_color = Some(crate::app::TEXT);
-            ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(13.0)).desired_width(field_rect.width() - 22.0))
+            ui.add(egui::TextEdit::singleline(&mut text).id_salt("opacity-field").return_key(None).frame(false).margin(egui::Margin::ZERO).font(egui::FontId::proportional(13.0)).desired_width(field_rect.width() - 22.0))
         }).inner;
+        ui.data_mut(|d| d.insert_temp(draft_id.with("edit"), field.id));
+        if field.has_focus() { ui.data_mut(|d| d.insert_temp(draft_id, text.clone())); } else { ui.data_mut(|d| d.remove::<String>(draft_id)); }
         if field.changed() { if let Ok(v) = text.trim().parse::<f64>() { value = v.clamp(0.0, 1.0); } }
         if slider.changed() || field.changed() { opacity.value.value = value.to_string(); }
     }
@@ -90,7 +96,7 @@ pub fn ui(ui: &mut Ui, opacity: &mut Opacity, choices: &[Choice]) {
         ui.add_space(8.0 - ui.spacing().item_spacing.y);
         let response = crate::settings_ui::add_animated(ui, "Add Animated Opacity", bound);
         if response.clicked() { opacity.set_animated(true); }
-        if !bound { response.on_hover_text("Only opacity values set from variables can be animated"); }
+        if !bound { crate::right::panel_tip_wrapped(ui, response.id, response.rect, response.hovered(), "Only opacity values set from variables can be animated", 400.0, false); }
     }
 }
 

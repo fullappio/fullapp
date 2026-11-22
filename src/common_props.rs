@@ -133,7 +133,9 @@ pub fn padding(ui: &mut Ui, salt: impl std::hash::Hash, p: &mut [f32; 4], tokens
         }
     }
     ui.add_space(8.0);
-    crate::settings_ui::add_animated(ui, "Add Animated Padding", false).on_hover_text("Only values set from variables can be animated");
+    // Its tooltip centred under it (03-column/62-hover-animated-padding).
+    let button = crate::settings_ui::add_animated(ui, "Add Animated Padding", false);
+    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only padding values set from variables can be animated", 400.0, false);
     ui.add_space(9.0);
 }
 
@@ -192,7 +194,9 @@ pub fn alignment(ui: &mut Ui, salt: impl std::hash::Hash, value: &mut Option<(f3
         }
     }
     ui.add_space(8.0);
-    crate::settings_ui::add_animated(ui, "Add Animated Alignment", false).on_hover_text("Only values set from variables can be animated");
+    // Its tooltip centred under it (03-column/62-hover-animated-padding).
+    let button = crate::settings_ui::add_animated(ui, "Add Animated Alignment", false);
+    crate::right::panel_tip_wrapped(ui, button.id, button.rect, button.hovered(), "Only alignment values set from variables can be animated", 400.0, false);
     ui.add_space(9.0);
 }
 

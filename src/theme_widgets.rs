@@ -129,7 +129,7 @@ pub fn selector(ui: &mut Ui, themes: &[WidgetTheme], node: &mut Node) {
     let mut chosen = node.props.widget_theme;
     // "Widget Styling" over a full-width outlined button (live captures; 05-text/01: its ink 17 under the search box,
     // the button 38 under it).
-    ui.add_space(8.0);
+    ui.add_space(12.0);
     ui.label(RichText::new("Widget Styling").font(egui::FontId::new(13.5, crate::render::bold_family())).color(TEXT));
     ui.add_space(8.0);
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());

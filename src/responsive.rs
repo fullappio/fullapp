@@ -83,10 +83,10 @@ impl Visibility {
 /// A device button's tooltip, as the original words it (03-column/52…55-hover-responsive-*).
 pub fn tip(i: usize, b: Breakpoints) -> String {
     match i {
-        0 => format!("Visibility on phone [screen width smaller than {:.1}px]", b.small),
-        1 => format!("Visibility on tablet [screen width between {:.1} and {:.1}px]", b.small, b.medium),
-        2 => format!("Visible on tablet (landscape) [screen width between {:.1} and {:.1}px]", b.medium, b.large),
-        _ => format!("Visible on large screens (desktop/laptop) [screen width greater than {:.1}px]", b.large),
+        0 => format!("Visibility on phone\n\n[screen width smaller than {:.1}px]", b.small),
+        1 => format!("Visibility on tablet\n\n[screen width between {:.1} and {:.1}px]", b.small, b.medium),
+        2 => format!("Visible on tablet (landscape)\n\n[screen width between {:.1} and {:.1}px]", b.medium, b.large),
+        _ => format!("Visible on large screens (desktop/laptop)\n\n[screen width greater than {:.1}px]", b.large),
     }
 }
 
@@ -108,7 +108,7 @@ pub fn visibility_ui(ui: &mut Ui, visibility: &mut Visibility, breakpoints: Brea
         if *value { ui.painter().rect(rect, 6, egui::Color32::from_rgb(0x23, 0x28, 0x2E), egui::Stroke::new(1.0, egui::Color32::from_rgb(0x2A, 0x2E, 0x35)), egui::StrokeKind::Inside); }
         let glyph = ['\u{e163}', '\u{e17e}', '\u{e50a}', '\u{e11d}'][i];
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, glyph.to_string(), egui::FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), color);
-        crate::right::panel_tip_wrapped(ui, response.id, rect, response.hovered(), &tip(i, breakpoints), 206.0, false);
+        crate::right::panel_tip_wrapped(ui, response.id, rect, response.hovered(), &tip(i, breakpoints), 230.0, false);
     }
     let _ = active;
     if !visibility.values().into_iter().any(|v| v) {

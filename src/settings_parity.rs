@@ -1099,8 +1099,8 @@ mod common_props_tests {
         let v = column(&player).props.responsive_visibility;
         assert!(!v.mobile && v.tablet && v.tablet_landscape && v.desktop, "{v:?}");
         let b = crate::responsive::Breakpoints::default();
-        assert_eq!(crate::responsive::tip(0, b), "Visibility on phone [screen width smaller than 479.0px]");
-        assert_eq!(crate::responsive::tip(3, b), "Visible on large screens (desktop/laptop) [screen width greater than 991.0px]");
+        assert_eq!(crate::responsive::tip(0, b), "Visibility on phone\n\n[screen width smaller than 479.0px]");
+        assert_eq!(crate::responsive::tip(3, b), "Visible on large screens (desktop/laptop)\n\n[screen width greater than 991.0px]");
     }
 
     #[test]
