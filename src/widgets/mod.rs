@@ -51,6 +51,7 @@ pub mod draggable;
 pub mod drop_down;
 pub mod embed;
 pub mod expandable;
+pub mod form_b;
 pub mod flex;
 pub mod fine;
 #[cfg(test)]

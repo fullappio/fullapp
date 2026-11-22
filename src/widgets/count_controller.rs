@@ -6,15 +6,13 @@
 //! Older projects kept the limits in the stored `min` / `max` behind `limit`: they are exported while Minimum and
 //! Maximum are unset, and the panel moves them there when edited. An icon from a String variable keeps the icon set.
 
-use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, icon::ICON_HELP, value, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, TextAlignment, VarType};
-use crate::right::{color_chip, number_box, optional_box, sub_section, switch_line};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -28,7 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -103,97 +101,143 @@ static PROPS: [PropSpec; 30] = [
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
 ];
 
-/// right/counterbutton (right/strips/counterbutton): Initial Count ⚙ | Step Size, Minimum ⚙ | Maximum ⚙; the Style
-/// Properties (each icon ⚙ with its Icon Size ⚙ | Icon Color ⚙, Disabled Icon Color ⚙), the Count Text Style (the text
-/// block) with Content Padding, the Container Properties, each a sub-section of its own.
-static PANEL: [Row; 4] = [
-    Row::Editor(Editor::Custom(count_limits)),
-    Row::Editor(Editor::Custom(style_properties)),
-    Row::Editor(Editor::Custom(|ui, ctx| {
-        crate::right::text_block(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, Some("Count Text Style"));
-        crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut ctx.props.form_mut().content_padding, ctx.spacing_tokens);
-    })),
-    Row::Editor(Editor::Custom(container)),
+/// The Count Controller Properties (80-counter-button/02, 03): Initial Count ⚙ | Step Size, Minimum ⚙ | Maximum ⚙;
+/// then the Style Properties, the Count Text Style with Content Padding, the Container Properties and Gradient.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(count_limits))];
+static SECTIONS: [Section; 4] = [
+    Section::Titled("Style Properties", "decrement increment icon size color disabled", &[Row::Editor(Editor::Custom(style_properties))]),
+    Section::Titled("Count Text Style", "text style font content padding", &[Row::Editor(Editor::Custom(count_text))]),
+    Section::Titled("Container Properties", "width height fill border radius elevation", &[Row::Editor(Editor::Custom(container))]),
+    Section::Untitled("gradient", &[Row::Editor(Editor::Custom(gradient))]),
 ];
 
-/// The Container Properties' rows: Width | Height ⚙, Fill Color ⚙ | Border Color ⚙, the corners, Elevation ⚙ | Border
-/// Width, and Gradient (off, unavailable).
-static CONTAINER_ROWS: [Row; 5] = [
-    Row::Editor(Editor::Size),
-    Row::Columns([Cell::property("Fill Color", Editor::Color("fillColor", "cc-fill", "")), Cell::property("Border Color", Editor::Color("borderColor", "cc-border", ""))]),
-    Row::Editor(Editor::Custom(|ui, ctx| {
-        let p = &mut *ctx.props;
-        let mut radius = Some([p.radius(); 4]);
-        crate::right::corner_radius_editor(ui, ("cc-radius", ctx.id), &mut radius);
-        *p.radius_mut() = radius.map(|r| r[0]).unwrap_or(0.0);
-    })),
-    Row::Columns([Cell::property("Elevation", Editor::Value("elevation", "cc-elev")), Cell::property("Border Width", Editor::Value("borderWidth", "cc-bw"))]),
-    Row::Editor(Editor::Custom(|ui, _| {
-        ui.add_enabled_ui(false, |ui| { let mut g = false; switch_line(ui, "Gradient", false, &mut g); }).response.on_disabled_hover_text("Gradients aren't part of this version.");
-    })),
-];
-
-/// Initial Count ⚙ | Step Size (whole numbers, as the original shows them: right/live/counterbutton-0), then Minimum ⚙
-/// | Maximum ⚙ (empty while unset); the older projects' limits show there and move to them when edited.
+/// Initial Count ⚙ | Step Size (whole numbers), then Minimum ⚙ | Maximum ⚙ (empty while unset); the older projects'
+/// limits show there and move to them when edited.
 fn count_limits(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
-    // Edited as copies (several of the kind's values at once), written back when changed.
-    let (mut form_v, mut value_v, mut step_v) = (p.form().clone(), p.value(), p.step());
-    let (f, value, step) = (&mut form_v, &mut value_v, &mut step_v);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Initial Count", id, "value", VarType::Integer, b, ch, |ui| { int_box(ui, ("cc-count", id), value); });
-        cols[1].label(RichText::new("Step Size").color(MUTED).size(12.5));
-        int_box(&mut cols[1], ("cc-step", id), step);
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        let r = b::right(lay);
+        let (value, step) = (ctx.props.value(), ctx.props.step());
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Initial Count", Some(("value", VarType::Integer)), Some(value), true) { *ctx.props.value_mut() = v; }
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Step Size", None, Some(step), true) { *ctx.props.step_mut() = v; }
+        lay.next(ROW);
+        let p = &*ctx.props;
+        let legacy = p.limit() && p.form().count_min.is_none() && p.form().count_max.is_none();
+        let (min, max) = if legacy { (Some(p.min()), Some(p.max())) } else { (p.form().count_min, p.form().count_max) };
+        let new_min = b::number(ui, lay, ctx, lay.x, HALF, "Minimum", Some(("count_min", VarType::Integer)), min, true);
+        let new_max = b::number(ui, lay, ctx, r, HALF, "Maximum", Some(("count_max", VarType::Integer)), max, true);
+        if new_min.is_some() || new_max.is_some() {
+            let f = ctx.props.form_mut();
+            f.count_min = new_min.unwrap_or(min);
+            f.count_max = new_max.unwrap_or(max);
+            *ctx.props.limit_mut() = false;
+        }
+        lay.next(ROW);
+        lay.space(-2.0);
     });
-    let legacy = p.limit() && f.count_min.is_none() && f.count_max.is_none();
-    let (mut min, mut max) = if legacy { (Some(p.min()), Some(p.max())) } else { (f.count_min, f.count_max) };
-    let before = (min, max);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Minimum", id, "count_min", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-min", id), &mut min));
-        crate::bindings::row_keyed(&mut cols[1], "Maximum", id, "count_max", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-max", id), &mut max));
-    });
-    if (min, max) != before { f.count_min = min; f.count_max = max; *p.limit_mut() = false; }
-    if form_v != *p.form() { *p.form_mut() = form_v; }
-    if value_v != p.value() { *p.value_mut() = value_v; }
-    if step_v != p.step() { *p.step_mut() = step_v; }
 }
 
-/// "Style Properties": each icon ⚙ (clearable) with Icon Size ⚙ | Icon Color ⚙, then Disabled Icon Color ⚙.
+/// Style Properties (80-counter-button/03, 04): « Decrement Icon ⚙ » and « Increment Icon ⚙ » folding their icon, Icon
+/// Size ⚙ | Icon Color ⚙; Disabled Icon Color ⚙.
 fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
-    if !sub_section(ui, ctx.query, "Style Properties") { return; }
-    let (id, theme, custom_icons) = (ctx.id, ctx.theme, ctx.custom_icons);
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let f = ctx.props.form_mut();
-    for (title, icon, color, salt, icon_key, color_key) in [("Decrement Icon", &mut f.decrement_icon, &mut f.decrement_color, "dec", "decrement_icon", "decrement_color"), ("Increment Icon", &mut f.increment_icon, &mut f.increment_color, "inc", "increment_icon", "increment_color")] {
-        crate::bindings::row_keyed(ui, title, id, icon_key, VarType::String, b, ch, |ui| { crate::icon_picker::button_clearable(ui, ("cc-icon", salt, id), icon, custom_icons); });
-        let size = &mut f.control_icon_size;
-        ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, "control_icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("cc-icon-size", salt, id), size); });
-            crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, color_key, VarType::Color, b, ch, |ui| color_chip(ui, ("cc-icon-color", salt, id), color, theme, ColorRef::None));
-        });
-    }
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Disabled Icon Color", id, "disabled_icon_color", VarType::Color, b, ch, |ui| color_chip(ui, ("cc-disabled", id), &mut f.disabled_icon_color, theme, ColorRef::None));
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        // 80-counter-button/03: the first sub-head 36 under the section's title.
+        lay.y += 6.0;
+        for decrement in [true, false] {
+          // Each icon's rows in a scope of their own: the two « Icon Size » fields keep their ids apart.
+          ui.push_id(decrement, |ui| {
+            let (title, icon_key, color_key) = if decrement { ("Decrement Icon", "decrement_icon", "decrement_color") } else { ("Increment Icon", "increment_icon", "increment_color") };
+            if b::sub_head(ui, lay, ctx, title, Some((icon_key, VarType::String))) {
+                lay.y -= 4.0;
+                let r = b::field(lay, lay.x, HALF).translate(egui::vec2(0.0, -22.0));
+                let f = ctx.props.form_mut();
+                let icon = if decrement { &mut f.decrement_icon } else { &mut f.increment_icon };
+                b::icon(ui, r, ("cc-icon", title, ctx.id), icon, ctx.custom_icons, false);
+                lay.next(32.0 - 9.0 + 6.0);
+                // Each icon its own size (80-counter-button/03): the increment's kept under « inc_icon_size » once it
+                // differs.
+                let (key, size) = if decrement { ("control_icon_size", ctx.props.form().control_icon_size) } else { ("inc_icon_size", increment_size(ctx.props)) };
+                if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Size", Some((key, VarType::Double)), Some(size), false) {
+                    if decrement { ctx.props.form_mut().control_icon_size = v; } else { ctx.props.spec.insert("inc_icon_size".into(), v.to_string()); }
+                }
+                let mut c = if decrement { ctx.props.form().decrement_color.clone() } else { ctx.props.form().increment_color.clone() };
+                let x = b::right(lay);
+                if b::color(ui, lay, ctx, x, "Icon Color", Some((color_key, VarType::Color)), &mut c) {
+                    if decrement { ctx.props.form_mut().decrement_color = c; } else { ctx.props.form_mut().increment_color = c; }
+                }
+                lay.next(ROW);
+                // 80-counter-button/03: the next sub-head 69 under « Icon Size ».
+                if decrement { lay.space(6.0); }
+            }
+          });
+        }
+        let mut c = ctx.props.form().disabled_icon_color.clone();
+        if b::color(ui, lay, ctx, lay.x, "Disabled Icon Color", Some(("disabled_icon_color", VarType::Color)), &mut c) { ctx.props.form_mut().disabled_icon_color = c; }
+        lay.next(ROW);
+        // 80-counter-button/03: Count Text Style 40 under Disabled Icon Color's value.
+        lay.space(-14.0);
     });
 }
 
-fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
-    if sub_section(ui, ctx.query, "Container Properties") {
-        super::panel::draw(ui, &CONTAINER_ROWS, ctx);
-    }
+/// Count Text Style (80-counter-button/03…05): the text block without Styling, then Content Padding.
+fn count_text(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::fine::body(ui, |ui, lay| {
+        super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: false, color: "Primary Text" });
+        let mut pad = ctx.props.form().content_padding;
+        if super::form_b::padding_at(ui, lay, ctx, &["Content", "Padding"], "cc-content-padding", &mut pad, 59.0) { ctx.props.form_mut().content_padding = pad; }
+    });
 }
 
-/// A whole number kept in a float field, shown without decimals.
-fn int_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
-    let key = ui.make_persistent_id(("int-box", id));
-    let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| format!("{}", value.round() as i64));
-    let response = ui.add_sized([ui.available_width().min(160.0), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
-    let mut changed = false;
-    if response.changed() { if let Ok(v) = text.trim().parse::<i64>() { *value = v as f32; changed = true; } }
-    if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-    changed
+/// Container Properties (05…07): the shape (rectangle | circle), Width ⚙ | Height ⚙ (PX | %, ∞), Fill Color ⚙,
+/// Border Color ⚙, Border Radius, Border Width ⚙ | Elevation ⚙.
+fn container(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        let shape = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y - 2.0), egui::vec2(80.0, 32.0));
+        let circle = ctx.props.circular();
+        if let Some(i) = crate::layout_props::bar(ui, egui::Id::new(("cc-shape", ctx.id)), shape, &[crate::app::LUCIDE_SQUARE, '\u{e076}'], &["Rectangular Shape", "Circular Shape"], usize::from(circle)) {
+            *ctx.props.circular_mut() = i == 1;
+        }
+        lay.next(31.0);
+        b::size_pair(ui, lay, ctx);
+        for (label, key) in [("Fill Color", "fill"), ("Border Color", "border_color")] {
+            let mut c = if key == "fill" { ctx.props.fill().clone() } else { ctx.props.border_color().clone() };
+            if b::color(ui, lay, ctx, lay.x, label, Some((key, VarType::Color)), &mut c) {
+                if key == "fill" { *ctx.props.fill_mut() = c; } else { *ctx.props.border_color_mut() = c; }
+            }
+            lay.next(ROW);
+        }
+        if !ctx.props.circular() { b::radius(ui, lay, ctx); }
+        let r = b::right(lay);
+        let bw = (ctx.props.border_width() > 0.0).then_some(ctx.props.border_width());
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Border Width", Some(("border_width", VarType::Double)), bw, false) { *ctx.props.border_width_mut() = v.unwrap_or(0.0).max(0.0); }
+        let el = (ctx.props.elevation() > 0.0).then_some(ctx.props.elevation());
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Elevation", Some(("elevation", VarType::Double)), el, false) { *ctx.props.elevation_mut() = v.unwrap_or(0.0).max(0.0); }
+        lay.next(ROW);
+        lay.space(-2.0);
+    });
+}
+
+/// Gradient (08): the Container's own section (crate::layout_props::container_gradient), its head a switch.
+fn gradient(ui: &mut Ui, ctx: &mut PanelCtx) {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let x = ui.max_rect().left();
+    let w = ui.available_width();
+    let top = ui.cursor().top() - 1.0;
+    let colors = crate::layout_props::gradient_colors(ctx.props).len() as f32;
+    let h = if ctx.props.gradient() { 371.0 + 68.0 * (colors - 2.0) } else { 53.0 };
+    let at = crate::layout_props::At { x, w, node: ctx.id };
+    crate::layout_props::container_gradient(ui, at, top, ctx.props, ctx.theme, ctx.bindings, ctx.choices);
+    ui.allocate_exact_size(egui::vec2(w, (top + h - ui.cursor().top()).max(0.0)), egui::Sense::hover());
+}
+
+/// The increment icon's size: its own once set, else the decrement icon's.
+fn increment_size(p: &crate::model::WidgetProps) -> f32 {
+    p.spec.get("inc_icon_size").and_then(|v| v.parse().ok()).unwrap_or(p.form().control_icon_size)
 }
 
 /// The counter in its box (right/counterbutton): `Container(…, child:`, then FlutterFlowCountController on one line
@@ -219,6 +263,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("decrementIcon", g.bound_icon(p, "decrement_icon", &f.decrement_icon))
         .arg("incrementIcon", g.bound_icon(p, "increment_icon", &f.increment_icon))
         .arg("iconSize", format!("{:.1}", g.number(p, "control_icon_size", f.control_icon_size)))
+        .arg_if(p.spec.contains_key("inc_icon_size") || p.bindings.contains_key("inc_icon_size"), "incrementIconSize", || format!("{:.1}", g.number(p, "inc_icon_size", increment_size(p))))
         .arg("decrementColor", g.bound_color(p, "decrement_color", &f.decrement_color))
         .arg("incrementColor", g.bound_color(p, "increment_color", &f.increment_color))
         .arg("disabledColor", g.bound_color(p, "disabled_icon_color", &f.disabled_icon_color))
@@ -238,10 +283,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         }
         None => (p.elevation() > 0.0).then(|| format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation() * 2.0, p.elevation())),
     };
+    // The shape (80-counter-button/05: rectangle | circle) and the Gradient section (08).
     let decoration = Call::new("BoxDecoration")
         .arg("color", fill)
-        .arg("borderRadius", format!("BorderRadius.circular({:.1})", p.radius()))
-        .arg("border", format!("Border.all(color: {border}, width: {:.1})", p.border_width()))
+        .arg_if(p.gradient(), "gradient", || crate::widgets::container::gradient_code(g.names, p))
+        .arg_if(!p.circular(), "borderRadius", || format!("BorderRadius.circular({:.1})", g.number(p, "radius", p.radius())))
+        .arg_if(p.circular(), "shape", || "BoxShape.circle".into())
+        .arg("border", format!("Border.all(color: {border}, width: {:.1})", g.number(p, "border_width", p.border_width())))
         .arg_if(shadow.is_some(), "boxShadow", || shadow.clone().unwrap_or_default());
     Call::new("Container")
         .inline(format!("width: {}", g.dimension(p, "width", p.width_mode, p.width).unwrap_or("120.0".into())))
@@ -284,7 +332,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.step(), n.props.form().count_min, n.props.radius()), (2.0, Some(1.0), 12.0));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: context.appColors.primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FullCountController(count: (_values['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _values['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: context.appColors.secondary, disabledColor: Colors.transparent, textStyle: context.appTextStyles.titleMedium.override(color: context.appColors.primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
+        let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: context.appColors.primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FullCountController(count: (_values['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _values['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: context.appColors.secondary, disabledColor: Colors.transparent, textStyle: context.appTextStyles.titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "minimum": "one" }) }).is_err());
     }
@@ -305,7 +353,7 @@ mod tests {
             counter.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         let (code, _) = bug_code(vec![counter]);
-        assert!(code.contains("border: Border.all(color: tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (value).toDouble()))]"), "{code}");
+        assert!(code.contains("border: Border.all(color: tint, width: 0.0), boxShadow: [BoxShadow(blurRadius: (value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (value).toDouble()))]"), "{code}");
     }
 
     /// Text Align and Text Overflow Replacement of Count Text Style are exported (bug: shown and saved, never
@@ -331,16 +379,20 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let counter = d.child().unwrap_or_default();
     let count = f::rt_val(cx, n).and_then(|v| v.num).unwrap_or(n.props.value()) as i64;
     let icon = counter.num("iconSize").unwrap_or(24.0);
-    let size = f::icon_button_size(cx, icon);
-    let minus = f::painted_leaf(cx, n, size, 0, "IconButton");
+    // 80-counter-button/01: the icons as they are (no button's padding), the count in its Content Padding, spread
+    // evenly across the box (« − 0 + », the icons' centres 23 in from its sides).
+    let size = crate::layout::geom::Size::new(icon, icon);
+    let minus = f::painted_leaf(cx, n, size, 0, "Icon");
     let label = f::dart_text(cx, counter.get("textStyle").unwrap_or(""), &count.to_string(), crate::layout::style::BODY_MEDIUM);
-    let plus = f::painted_leaf(cx, n, size, 1, "IconButton");
+    let padding = counter.get("contentPadding").and_then(f::dart_edges).unwrap_or(crate::layout::geom::Edges::ltrb(12.0, 0.0, 12.0, 0.0));
+    let label = compose::padding(&mut cx.tree, padding, Some(label));
+    let inc = counter.num("incrementIconSize").unwrap_or(icon);
+    let plus = f::painted_leaf(cx, n, crate::layout::geom::Size::new(inc, inc), 1, "Icon");
     // The buttons a tap presses in the preview: decrement, increment.
     cx.part(n.id, minus);
     cx.part(n.id, plus);
-    let row = f::row_min(cx, &[minus, label, plus]);
-    let padding = counter.get("contentPadding").and_then(f::dart_edges).unwrap_or(crate::layout::geom::Edges::ltrb(12.0, 0.0, 12.0, 0.0));
-    let inner = compose::padding(&mut cx.tree, padding, Some(row));
+    let spec = crate::layout::prim::FlexSpec { main_axis_alignment: crate::layout::prim::MainAxisAlignment::SpaceEvenly, ..Default::default() };
+    let inner = compose::flex(&mut cx.tree, spec, &[minus, label, plus]);
     let spec = ContainerSpec {
         width: d.get("width").and_then(|v| f::dart_len(cx, v)),
         height: d.get("height").and_then(|v| f::dart_len(cx, v)),
@@ -355,7 +407,36 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
     let f = n.props.form();
     let (name, color) = if part == 0 { (&f.decrement_icon, &f.decrement_color) } else { (&f.increment_icon, &f.increment_color) };
-    let size = f.control_icon_size.max(1.0) * r.s;
+    let size = if part == 0 { f.control_icon_size } else { increment_size(&n.props) }.max(1.0) * r.s;
     let at = egui::Rect::from_center_size(rect.center(), egui::vec2(size, size));
     super::list_tile::paint_icon(r, name, at, r.color(color));
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use crate::model::{Kind, Node, Project, SizeMode};
+
+    fn page_code(n: Node) -> String {
+        let mut p = Project::blank("Counter");
+        p.pages[0].root.children = vec![n];
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
+    }
+
+    /// 80-counter-button: a new counter's box is 120 × 40 without border, its count in Primary Text; each icon has
+    /// its own size (incrementIconSize once it differs); the circle shape and the gradient are written.
+    #[test]
+    fn each_icon_has_its_size() {
+        let mut n = Node::new(Kind::CountController);
+        assert_eq!((n.props.width_mode, n.props.width, n.props.height_mode, n.props.height), (SizeMode::Fixed, 120.0, SizeMode::Fixed, 40.0));
+        assert_eq!(*n.props.color(), crate::model::ColorRef::None);
+        let code = page_code(n.clone());
+        assert!(code.contains("width: 120.0") && code.contains("height: 40.0") && !code.contains("incrementIconSize"), "{code}");
+        n.props.spec.insert("inc_icon_size".into(), "30".into());
+        *n.props.circular_mut() = true;
+        *n.props.gradient_mut() = true;
+        let code = page_code(n);
+        for expected in ["iconSize: 24.0, incrementIconSize: 30.0", "shape: BoxShape.circle", "gradient: "] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
 }

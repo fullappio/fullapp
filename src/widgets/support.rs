@@ -631,13 +631,16 @@ class «checkbox_group» extends StatefulWidget {
 class _«checkbox_group»State extends State<«checkbox_group»> {
   late final selected = <String>{...widget.initiallySelected};
 
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (FlutterFlow's checkbox group: rows of 32).
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
           Padding(
             padding: widget.itemPadding,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: selected.contains(o),
                 activeColor: widget.activeColor,
                 checkColor: widget.checkColor,
@@ -653,7 +656,7 @@ class _«checkbox_group»State extends State<«checkbox_group»> {
               Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
             ]),
           ),
-      ]);
+      ]));
 }
 
 class «credit_card_form» extends StatelessWidget {
@@ -1070,7 +1073,7 @@ class _«choice_chips»State extends State<«choice_chips»> {
 }
 
 class «count_controller» extends StatefulWidget {
-  const «count_controller»({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const «count_controller»({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.incrementIconSize, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -1079,6 +1082,7 @@ class «count_controller» extends StatefulWidget {
   final IconData decrementIcon;
   final IconData incrementIcon;
   final double iconSize;
+  final double? incrementIconSize;
   final Color? decrementColor;
   final Color? incrementColor;
   final Color? disabledColor;
@@ -1102,15 +1106,13 @@ class _«count_controller»State extends State<«count_controller»> {
     widget.updateCount(v);
   }
 
+  // The icons as they are, the count in its padding, spread evenly across the box (FlutterFlow's count controller).
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: widget.contentPadding,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
-          IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
-        ]),
-      );
+  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        InkWell(onTap: canDecrement ? () => _set(count - widget.stepSize) : null, child: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor)),
+        Padding(padding: widget.contentPadding, child: Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)),
+        InkWell(onTap: canIncrement ? () => _set(count + widget.stepSize) : null, child: Icon(widget.incrementIcon, size: widget.incrementIconSize ?? widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor)),
+      ]);
 }
 
 class «timer» extends StatefulWidget {

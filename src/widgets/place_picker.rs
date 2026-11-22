@@ -5,7 +5,7 @@
 //! the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): FFPlacePicker (widgets::dart_helpers::
 //! PLACE_PICKER_HELPER, with http) takes the project's Google Maps API keys (`maps.*`), the button's text, icon and
 //! options; a tap searches Google's Places API (New) from the app, the place chosen (an Place) is kept in `_values`
-//! (the widget's value, a GooglePlace) and its name becomes the button's text. Without a key, a warning (`rules`) and,
+//! (the widget's value, a GooglePlace) and its name becomes the button's text. Without a key, no issue (`rules`, as the original) and,
 //! in the app, a message on a tap. Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
 //! (`spec_size_prop!`, an emptied one is the row's default), not the stored `width` / `height` of a new picker (200 × 40,
 //! no row, never exported).
@@ -14,7 +14,7 @@
 //! agent nor exported; a project that has them keeps them stored. An icon from a String variable keeps the icon set (it
 //! was written as it is, `Icon(name, …)`, which Dart refuses).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{color, edge, Gen};
@@ -35,7 +35,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -85,8 +85,111 @@ static PROPS: [PropSpec; 24] = [
     spec_prop!("iconPadding", "Icon Padding", PropType::Object, SpecValue::Padding, "btn_pad", None, "[start, top, end, bottom] around the icon; null: none"),
 ];
 
-/// The Button Default Style section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+/// The Button Default Style section (82-placepicker/02, 03), then Button Text (03…05) and Icon ⚙ (05, 06).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 2] = [
+    Section::Titled("Button Text", "text style font max lines", &[Row::Editor(Editor::Custom(button_text))]),
+    Section::Titled("Icon", "icon size color padding", &[Row::TitleBinding("Icon", "icon", VarType::String), Row::Editor(Editor::Custom(icon_section))]),
+];
+
+/// Width ⚙ | Height ⚙ (PX | %, ∞), Fill Color ⚙ | Elevation ⚙, Border Color ⚙ | Border Width ⚙, Border Radius.
+fn panel(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    use crate::widget_specs as ws;
+    let k = Kind::PlacePicker;
+    fine::body(ui, |ui, lay| {
+        let r = b::right(lay);
+        for (x, label, key) in [(lay.x, "Width", "w"), (r, "Height", "h")] {
+            let raw = ws::raw(ctx.props, k, key);
+            let mut value = if raw.trim() == "inf" { Some(f32::INFINITY) } else { raw.trim().trim_end_matches('%').parse::<f32>().ok() };
+            let unit_key = format!("{key}_unit");
+            let mut percent = ctx.props.spec.get(&unit_key).is_some_and(|u| u == "%");
+            if fine::size_cell(ui, ctx, x, HALF, lay.y, label, Some((key, VarType::Double)), &mut value, &mut percent, true) {
+                ctx.props.spec.insert(key.into(), match value { Some(v) if v.is_infinite() => "inf".into(), Some(v) => v.to_string(), None => String::new() });
+                if percent { ctx.props.spec.insert(unit_key, "%".into()); } else { ctx.props.spec.remove(&unit_key); }
+            }
+        }
+        lay.next(ROW);
+        color_cell(ui, lay, ctx, lay.x, "Fill Color", "fill");
+        number_cell(ui, lay, ctx, r, "Elevation", "elevation");
+        lay.next(ROW);
+        color_cell(ui, lay, ctx, lay.x, "Border Color", "border");
+        number_cell(ui, lay, ctx, r, "Border Width", "border_w");
+        lay.next(ROW);
+        // 82-placepicker/03: the Button's Border Radius, its row ending 12 before the content's end.
+        lay.space(-1.0);
+        let v = ws::opt(ctx.props, k, "radius");
+        let right = lay.x + lay.w - 12.0;
+        if let Some(v) = fine::radius_row(ui, lay, ctx, "radius", v, right) { ctx.props.spec.insert("radius".into(), v.map(|v| v.to_string()).unwrap_or_default()); }
+        // Button Text's title 60 under the value's field.
+        lay.space(9.0);
+    });
+}
+
+/// Text (no ⚙), then the text block with Max Lines ⚙ beside Text Align (82-placepicker/03…05).
+fn button_text(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW, UNDER};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        crate::text_panel::label(ui, lay.x, lay.y, "Text");
+        let r = b::field(lay, lay.x, lay.w);
+        if !crate::text_panel::bound_chip(ui, r, (ctx.id, "text"), ctx.bindings, "text") {
+            let current = ctx.props.text().clone();
+            if let Some(t) = fine::text_field(ui, r, egui::Id::new(("place-picker-text", ctx.id)), &current, "") { *ctx.props.text_mut() = t; }
+        }
+        lay.next(ROW);
+        let top = lay.y;
+        fine::text_block(ui, lay, ctx, fine::TextBlock { styling: false, color: "Info" });
+        // Max Lines ⚙ beside Text Align (the block's Text Align field is 321 under its first field).
+        let mut at = fine::Lay::new(ui);
+        at.x = lay.x;
+        at.w = lay.w;
+        at.y = top + UNDER + 321.0 - UNDER;
+        let v = crate::widget_specs::opt(ctx.props, Kind::PlacePicker, "max_lines");
+        let x = b::right(&at);
+        if let Some(v) = b::number(ui, &at, ctx, x, HALF, "Max Lines", Some(("max_lines", VarType::Integer)), v, true) {
+            ctx.props.spec.insert("max_lines".into(), v.map(|v| (v as i64).to_string()).unwrap_or_default());
+        }
+    });
+}
+
+/// Icon ⚙ (82-placepicker/05, 06): the icon (Place ×), Icon Size ⚙ | Icon Color ⚙, Icon Padding.
+fn icon_section(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    use crate::widget_specs as ws;
+    let k = Kind::PlacePicker;
+    fine::body(ui, |ui, lay| {
+        lay.y -= 27.0;
+        let mut glyph = ws::text(ctx.props, k, "icon");
+        if b::icon(ui, b::field(lay, lay.x, HALF), ("place-picker-icon", ctx.id), &mut glyph, ctx.custom_icons, true) { ctx.props.spec.insert("icon".into(), glyph); }
+        lay.next(ROW + 3.0);
+        let r = b::right(lay);
+        number_cell(ui, lay, ctx, lay.x, "Icon Size", "icon_size");
+        color_cell(ui, lay, ctx, r, "Icon Color", "icon_color");
+        lay.next(ROW);
+        lay.space(2.0);
+        let mut pad = ws::pad(ctx.props, k, "btn_pad");
+        if b::padding(ui, lay, ctx, &["Icon", "Padding"], "place-picker-icon-padding", &mut pad) {
+            ctx.props.spec.insert("btn_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
+        }
+    });
+}
+
+/// A half colour cell of a spec key at `x`.
+fn color_cell(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
+    let mut c = crate::widget_specs::color(ctx.props, Kind::PlacePicker, key);
+    if super::form_b::color(ui, lay, ctx, x, label, Some((key, VarType::Color)), &mut c) { ctx.props.spec.insert(key.into(), crate::widget_specs::encode_color(&c)); }
+}
+
+/// A half number cell of a spec key at `x`.
+fn number_cell(ui: &mut egui::Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, x: f32, label: &str, key: &'static str) {
+    let value = crate::widget_specs::opt(ctx.props, Kind::PlacePicker, key);
+    if let Some(v) = super::form_b::number(ui, lay, ctx, x, super::fine::HALF, label, Some((key, VarType::Double)), value, false) {
+        ctx.props.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default());
+    }
+}
 
 /// A size row of a widget's spec (Width "w", Height "h"…) as Dart: its variable (⚙) as a double, the row's default once
 /// emptied, else `widget_specs::dim` (a number, a share of the screen, double.infinity).
@@ -157,12 +260,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_call("buttonOptions", options)
 }
 
-/// A Place Picker can't search places without a Google Maps API key (Settings › Google Maps): a warning of the
-/// project (the app's button then says so on a tap).
-fn rules(project: &Project, _: &Node) -> Vec<(u8, String)> {
-    if ["maps.android", "maps.ios", "maps.web"].iter().all(|k| crate::settings::get(project, k, "").trim().is_empty()) {
-        return vec![(1, "Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places.".into())];
-    }
+/// No issue of the project for a Place Picker without a Google Maps API key, as the original (82-placepicker/01: « No
+/// issues »): the app's button says so on a tap (FullPlacePicker's message).
+fn rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
@@ -281,7 +381,7 @@ mod tests {
 
     /// As the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): the button picks a place. FullPlacePicker
     /// takes the project's Google Maps API keys, keeps the place chosen as the widget's value (Widget State, a
-    /// GooglePlace) and shows its name; it searches Google's Places API (New) over http. Without a key: a warning.
+    /// GooglePlace) and shows its name; it searches Google's Places API (New) over http. Without a key: no issue.
     #[test]
     fn the_button_picks_a_place_with_the_projects_keys() {
         use crate::bindings::{Binding, Source};
@@ -294,7 +394,8 @@ mod tests {
         text.props.bindings.insert("text".into(), value);
         p.pages[0].root.children = vec![picker, text];
         let rules = |p: &Project| super::rules(p, &p.pages[0].root.children[0]);
-        assert_eq!(rules(&p), vec![(1, "Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places.".to_string())]);
+        // No issue without a key, as the original (82-placepicker/01: « No issues »).
+        assert!(rules(&p).is_empty());
         for (key, value) in [("maps.ios", "ios-key"), ("maps.android", " android-key "), ("maps.web", "web-'key")] { p.settings.insert(key.into(), value.into()); }
         assert!(rules(&p).is_empty());
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;

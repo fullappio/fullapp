@@ -7,13 +7,11 @@
 use super::list_tile::{look_value, set_look};
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{choice_from, choice_value, color_from, color_value, from, options, spec_lines, set_spec_lines, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::{color, dart_str, edge, icon, Gen};
 use super::code::text_look_style;
 use crate::dart::Call;
 use crate::model::{ChipLook, ColorRef, Kind, Node, VarType};
-use crate::right::{color_chip, corner_radius_editor, dropdown, number_box, optional_box, padding_editor_labeled, sub_section, switch_line, text_look_block, toggle, value_box};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -104,120 +102,186 @@ pub(crate) fn chip_keys(selected: bool) -> [&'static str; 6] {
     else { ["chip_unselected", "chip_unsel_icon", "chip_unsel_icon_size", "chip_unsel_elevation", "chip_unsel_border", "chip_unsel_border_width"] }
 }
 
-/// The Define Options section of a ChoiceChips (right/strips/choicechips).
+/// The Define Options section of a ChoiceChips (81-choicechips/02, 03).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// After it: Layout, Disable (untitled), the Selected and Unselected Chip Styles (right/strips/choicechips).
-static SECTIONS: [Section; 4] = [
+/// After it (81-choicechips/03…07): Initial Option and the switches (untitled), Layout, Disable, the Selected and
+/// Unselected Chip Styles, each with its text style folded in a section of its own.
+static SECTIONS: [Section; 7] = [
+    Section::Untitled("initial option multiselect require selection", &[Row::Editor(Editor::Custom(selection))]),
     Section::Titled("Layout", "layout type chip spacing row spacing alignment", &[Row::Editor(Editor::Custom(layout))]),
     Section::Untitled("Disable", &[Row::Editor(Editor::Custom(disable))]),
     Section::Titled("Selected Chip Style", "color icon size elevation border radius label padding", &[Row::Editor(Editor::Custom(|ui, ctx| chip_style(ui, ctx, true)))]),
+    Section::Titled("Selected Text Style", "folded selected text style font", &[Row::Editor(Editor::Custom(|ui, ctx| chip_text(ui, ctx, true)))]),
     Section::Titled("Unselected Chip Style", "color icon size elevation border radius label padding", &[Row::Editor(Editor::Custom(|ui, ctx| chip_style(ui, ctx, false)))]),
+    Section::Titled("Unselected Text Style", "folded unselected text style font", &[Row::Editor(Editor::Custom(|ui, ctx| chip_text(ui, ctx, false)))]),
 ];
 
-/// Each option as "Option N ⚙ 文A" over its field with ×, then its icon ("None"); Add Option; Initial Option ⚙ 文A;
-/// Allow Multiselect; Require Selection ⚙.
+/// Each option as « Option N ⚙ » over its field with ×, its icon (« None ») under it; Add Option.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    if options::options_from_variable(ui, ctx) { return; }
     let id = ctx.id;
     let mut icons: Vec<String> = ctx.props.spec.get("option_icons").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
     let before = icons.clone();
-    if !options::options_from_variable(ui, ctx) {
+    super::fine::body(ui, |ui, lay| {
         let mut remove = None;
         for i in 0..ctx.props.options().len() {
-            if options::option_field(ui, ctx, i) { remove = Some(i); }
+            if super::form_b::option_row(ui, lay, ctx, i) { remove = Some(i); }
             while icons.len() <= i { icons.push(String::new()); }
-            ui.add_space(4.0);
-            crate::icon_picker::button_clearable_wide(ui, ("chip-option-icon", id, i), &mut icons[i], ctx.custom_icons);
-            ui.add_space(4.0);
+            let r = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y - 9.0), egui::vec2(lay.w, 32.0));
+            super::form_b::icon(ui, r, ("chip-option-icon", id, i), &mut icons[i], ctx.custom_icons, true);
+            lay.next(29.0);
         }
-        let p = &mut *ctx.props;
-        if let Some(i) = remove { p.options_mut().remove(i); if i < icons.len() { icons.remove(i); } }
-        if options::add_option_clicked(ui) { options::add_option(p); }
-    }
+        if let Some(i) = remove { ctx.props.options_mut().remove(i); if i < icons.len() { icons.remove(i); } }
+        if super::form_b::link(ui, lay.x + 8.0, lay.y + 2.0, egui::Id::new(("chip-add-option", id)), "Add Option") { options::add_option(ctx.props); }
+        lay.next(16.0);
+    });
     let p = &mut *ctx.props;
     icons.truncate(p.options().len());
     // The fields padded with empty icons are no edit: drawing the panel of new chips must not write "\n\n".
     let set = |v: &[String]| v[..v.iter().rposition(|s| !s.is_empty()).map_or(0, |i| i + 1)].to_vec();
     if set(&icons) != set(&before) { p.spec.insert("option_icons".into(), icons.join("\n")); }
-    ui.separator();
-    let c = p.chips_mut();
-    options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);
-    switch_line(ui, "Allow Multiselect", false, &mut c.multiselect);
-    // Require Selection carries ⚙ (right/strips/choicechips).
-    crate::bindings::row_inline(ui, "Require Selection", id, "require_selection", VarType::Boolean, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut c.require_selection); });
 }
 
-/// Layout Type (Wrap, the only one), Chip Spacing ⚙ | Row Spacing ⚙, Alignment.
-fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
+/// Initial Option ⚙ (Initially Selected ⚙ and Add Selected while multiselect), Allow Multiselect, Require Selection ⚙
+/// (hidden while multiselect): 81-choicechips/03, 08, 09.
+fn selection(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::ROW;
+    use super::form_b as b;
     let id = ctx.id;
-    let p = &mut *ctx.props;
-    ui.label(RichText::new("Layout Type").color(MUTED).size(12.5));
-    dropdown(ui, "Wrap", |ui| { if ui.selectable_label(true, "Wrap").clicked() { ui.close(); } });
-    // Both with ⚙ (right/strips/choicechips).
-    // Edited as copies (two of the kind's values at once), written back when changed.
-    let (mut spacing_v, mut row_spacing_v) = (p.spacing(), p.chips().row_spacing);
-    let (spacing, row_spacing) = (&mut spacing_v, &mut row_spacing_v);
-    let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Chip Spacing", id, "spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("chip-spacing", id), spacing); });
-        crate::bindings::row_keyed(&mut cols[1], "Row Spacing", id, "row_spacing", VarType::Double, bindings, choices, |ui| { optional_box(ui, ("row-spacing", id), row_spacing); });
-    });
-    if spacing_v != p.spacing() { *p.spacing_mut() = spacing_v; }
-    if row_spacing_v != p.chips().row_spacing { p.chips_mut().row_spacing = row_spacing_v; }
-    ui.label(RichText::new("Alignment").color(MUTED).size(12.5));
-    let current = p.chips().alignment.clone();
-    dropdown(ui, &current, |ui| {
-        for a in ["Start", "Center", "End", "Space Between", "Space Around", "Space Evenly"] {
-            if ui.selectable_label(current == a, a).clicked() { p.chips_mut().alignment = a.into(); ui.close(); }
+    b::untitled(ui, |ui, lay| {
+        let multiselect = ctx.props.chips().multiselect;
+        if multiselect {
+            // 81-choicechips/08: the head 51 under Add Option, Add Selected 34 under it, Allow Multiselect 41 under that.
+            lay.y += 6.0;
+            b::bold_head(ui, lay, ctx, "Initially Selected", Some(("initial_option", VarType::String)));
+            lay.next(25.0);
+            let mut picked: Vec<String> = ctx.props.spec.get("initial").map(|s| s.split('\n').filter(|s| !s.is_empty()).map(String::from).collect()).unwrap_or_default();
+            let before = picked.clone();
+            let options = ctx.props.options().clone();
+            let mut drop = None;
+            for (i, value) in picked.iter_mut().enumerate() {
+                let r = egui::Rect::from_min_size(egui::pos2(lay.x, lay.y), egui::vec2(lay.w - 30.0, 32.0));
+                let labels: Vec<&str> = options.iter().map(String::as_str).collect();
+                let at = labels.iter().position(|o| *o == value.as_str()).unwrap_or(0);
+                if let Some(k) = b::list(ui, egui::Id::new(("chip-initial", id, i)), r, &labels, at) { *value = labels[k].to_string(); }
+                if b::x_button(ui, egui::pos2(lay.x + lay.w - 12.0, r.center().y), egui::Id::new(("chip-initial-x", id, i))) { drop = Some(i); }
+                lay.next(32.0);
+            }
+            if let Some(i) = drop { picked.remove(i); }
+            if b::link(ui, lay.x + 8.0, lay.y, egui::Id::new(("chip-add-selected", id)), "Add Selected") {
+                if let Some(first) = options.iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
+            }
+            if picked != before { ctx.props.spec.insert("initial".into(), picked.join("\n")); }
+            lay.next(24.0);
+        } else {
+            super::fine::label(ui, ctx, lay.x, lay.y, "Initial Option", Some(("initial_option", VarType::String)));
+            let r = b::field(lay, lay.x, lay.w);
+            if !crate::text_panel::bound_chip(ui, r, (id, "initial_option"), ctx.bindings, "initial_option") {
+                let current = ctx.props.chips().initial_option.clone();
+                if let Some(t) = super::fine::text_field(ui, r, egui::Id::new(("chip-initial-option", id)), &current, "") { ctx.props.chips_mut().initial_option = t; }
+            }
+            lay.next(ROW);
+        }
+        let mut on = ctx.props.chips().multiselect;
+        if b::switch(ui, lay, ctx, "Allow Multiselect", None, &mut on) { ctx.props.chips_mut().multiselect = on; }
+        lay.space(2.0);
+        if !multiselect {
+            let mut on = ctx.props.chips().require_selection;
+            if b::switch(ui, lay, ctx, "Require Selection", Some(("require_selection", VarType::Boolean)), &mut on) { ctx.props.chips_mut().require_selection = on; }
+        } else {
+            // Layout 52 under Allow Multiselect.
+            lay.space(10.0);
         }
     });
 }
 
-/// "Disable" in bold between two lines.
-fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.add_space(6.0);
-    switch_line(ui, "Disable", true, &mut ctx.props.chips_mut().disabled);
-    ui.add_space(6.0);
-    ui.separator();
+/// Layout Type (Wrap, Row), Chip Spacing ⚙ | Row Spacing ⚙, Alignment (81-choicechips/04, 11).
+fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{HALF, ROW};
+    use super::form_b as b;
+    super::fine::body(ui, |ui, lay| {
+        let row = ctx.props.spec.get("layout_type").is_some_and(|t| t == "Row");
+        if let Some(i) = b::list_row(ui, lay, ctx, "Layout Type", None, &["Wrap", "Row"], usize::from(row)) {
+            if i == 1 { ctx.props.spec.insert("layout_type".into(), "Row".into()); } else { ctx.props.spec.remove("layout_type"); }
+        }
+        let r = b::right(lay);
+        let spacing = ctx.props.spacing();
+        if let Some(Some(v)) = b::number(ui, lay, ctx, lay.x, HALF, "Chip Spacing", Some(("spacing", VarType::Double)), Some(spacing), false) { *ctx.props.spacing_mut() = v; }
+        let rs = ctx.props.chips().row_spacing;
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Row Spacing", Some(("row_spacing", VarType::Double)), rs, false) { ctx.props.chips_mut().row_spacing = v; }
+        lay.next(ROW);
+        let current = ctx.props.chips().alignment.clone();
+        let labels: Vec<&str> = ALIGNMENTS.iter().map(|(l, _)| *l).collect();
+        let at = labels.iter().position(|l| *l == current).unwrap_or(0);
+        if let Some(i) = b::list_row(ui, lay, ctx, "Alignment", None, &labels, at) { ctx.props.chips_mut().alignment = labels[i].into(); }
+    });
 }
 
-/// A chip style: every row with ⚙ (the keys of `chip_keys`, read by the export) and the radius editor, Label
-/// Padding, then its label's text look, a sub-section of its own, folded at first.
+/// Disable (81-choicechips/10): the switch; on, its condition and Disabled Color ⚙.
+fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let mut on = ctx.props.chips().disabled;
+    super::form_b::switch_section(ui, ctx, "Disable", "disabled", &mut on, |ui, ctx, top| {
+        let mut lay = super::fine::Lay::new(ui);
+        lay.y = top + 2.0;
+        let mut c = crate::layout_props::spec_color(ctx.props, "disabled_color", ColorRef::None);
+        if super::form_b::color(ui, &lay, ctx, lay.x, "Disabled Color", Some(("disabled_color", VarType::Color)), &mut c) { crate::layout_props::set_spec_color(ctx.props, "disabled_color", &c); }
+        lay.next(super::fine::ROW);
+        lay.y - top + 1.0
+    });
+    if on != ctx.props.chips().disabled { ctx.props.chips_mut().disabled = on; }
+}
+
+/// A chip style (81-choicechips/05…07): Color ⚙ | Icon Color ⚙, Icon Size ⚙ | Elevation ⚙, Border Color ⚙ | Border
+/// Width ⚙ (the keys of `chip_keys`, read by the export), Border Radius, Label Padding.
 fn chip_style(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
-    let (id, theme) = (ctx.id, ctx.theme);
-    let p = &mut *ctx.props;
-    // Edited as copies (the fill and the chips' group at once), written back when changed.
-    let (mut fill_v, mut chips_v) = (p.fill().clone(), p.chips().clone());
-    let fill = &mut fill_v;
-    let look = if selected { &mut chips_v.selected } else { &mut chips_v.unselected };
+    use super::fine::{HALF, ROW};
+    use super::form_b as b;
     let [kc, ki, ks, ke, kb, kw] = chip_keys(selected);
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Color", id, kc, VarType::Color, b, ch, |ui| {
-            if selected { color_chip(ui, ("chip-sel", id), fill, theme, ColorRef::None); }
-            else { color_chip(ui, ("chip-unsel", id), &mut look.color, theme, ColorRef::None); }
-        });
-        crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, ki, VarType::Color, b, ch, |ui| color_chip(ui, ("chip-icon", id, selected), &mut look.icon_color, theme, ColorRef::None));
+    // Each style in a scope of its own: their fields keep their ids apart.
+    ui.push_id(("chip-style", selected), |ui| super::fine::body(ui, |ui, lay| {
+        let r = b::right(lay);
+        let mut chips = ctx.props.chips().clone();
+        let mut fill = ctx.props.fill().clone();
+        let look = if selected { &mut chips.selected } else { &mut chips.unselected };
+        if selected { b::color(ui, lay, ctx, lay.x, "Color", Some((kc, VarType::Color)), &mut fill); }
+        else { b::color(ui, lay, ctx, lay.x, "Color", Some((kc, VarType::Color)), &mut look.color); }
+        b::color(ui, lay, ctx, r, "Icon Color", Some((ki, VarType::Color)), &mut look.icon_color);
+        lay.next(ROW);
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Icon Size", Some((ks, VarType::Double)), look.icon_size, false) { look.icon_size = v; }
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Elevation", Some((ke, VarType::Double)), Some(look.elevation), false) { look.elevation = v.unwrap_or(0.0); }
+        lay.next(ROW);
+        b::color(ui, lay, ctx, lay.x, "Border Color", Some((kb, VarType::Color)), &mut look.border_color);
+        if let Some(v) = b::number(ui, lay, ctx, r, HALF, "Border Width", Some((kw, VarType::Double)), look.border_width, false) { look.border_width = v; }
+        lay.next(ROW);
+        // Border Radius: its own props (radius and « radii » of a copy), the chip's radius written back.
+        let mut tmp = crate::model::WidgetProps::default();
+        *tmp.radius_mut() = look.radius;
+        let mut none = Default::default();
+        b::apart(ui, ctx, if selected { 5 } else { 6 }, &mut tmp, &mut none, |ui, ctx| b::radius(ui, lay, ctx));
+        look.radius = tmp.radius();
+        let mut pad = look.padding;
+        if b::padding(ui, lay, ctx, &["Label", "Padding"], if selected { "chip-pad-sel" } else { "chip-pad-unsel" }, &mut pad) { look.padding = pad; }
+        // 81-choicechips/05: the next title 92 under the frame's R.
+        lay.space(-10.0);
+        if selected && fill != *ctx.props.fill() { *ctx.props.fill_mut() = fill; }
+        if chips != *ctx.props.chips() { *ctx.props.chips_mut() = chips; }
+    }));
+}
+
+/// Selected / Unselected Text Style (folded): the chip's label look as the text block.
+fn chip_text(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
+    let mut chips = ctx.props.chips().clone();
+    let look = if selected { &mut chips.selected.text } else { &mut chips.unselected.text };
+    let mut tmp = super::text_rows::look_props(look);
+    let default = if selected { "Info" } else { "Secondary Text" };
+    // A chip's label look takes no variable: its ⚙ bind nothing of the widget.
+    let mut bindings = Default::default();
+    super::form_b::apart(ui, ctx, if selected { 3 } else { 4 }, &mut tmp, &mut bindings, |ui, ctx| {
+        super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: true, color: default }));
     });
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, ks, VarType::Double, b, ch, |ui| optional_box(ui, ("chip-icon-size", id, selected), &mut look.icon_size));
-        crate::bindings::row_keyed(&mut cols[1], "Elevation", id, ke, VarType::Double, b, ch, |ui| { value_box(ui, ("chip-elevation", id, selected), &mut look.elevation); });
-    });
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Border Color", id, kb, VarType::Color, b, ch, |ui| color_chip(ui, ("chip-border", id, selected), &mut look.border_color, theme, ColorRef::None));
-        crate::bindings::row_keyed(&mut cols[1], "Border Width", id, kw, VarType::Double, b, ch, |ui| optional_box(ui, ("chip-border-width", id, selected), &mut look.border_width));
-    });
-    let mut radius = Some([look.radius; 4]);
-    corner_radius_editor(ui, (if selected { "chip-radius-sel" } else { "chip-radius-unsel" }, id), &mut radius);
-    if let Some(r) = radius { look.radius = r[0]; }
-    padding_editor_labeled(ui, Some("Label\nPadding"), &mut look.padding, ctx.spacing_tokens);
-    // Its label's text style, a section of its own (right/strips/choicechips).
-    if sub_section(ui, "", if selected { "Selected Text Style" } else { "Unselected Text Style" }) {
-        text_look_block(ui, ("chip-text", id, if selected { "sel" } else { "unsel" }), &mut look.text, theme);
-    }
-    let p = &mut *ctx.props;
-    if fill_v != *p.fill() { *p.fill_mut() = fill_v; }
-    if chips_v != *p.chips() { *p.chips_mut() = chips_v; }
+    super::text_rows::set_look(look, &tmp);
+    if chips != *ctx.props.chips() { *ctx.props.chips_mut() = chips; }
 }
 
 /// FlutterFlowChoiceChips on one line (right/strips/choicechips): the chips (each option's text or its variable and
@@ -242,39 +306,56 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
         if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
         parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
-        parts.push(format!("labelPadding: {}", edge(&l.padding)));
+        // Label Padding left empty: Flutter's own (81-choicechips/05).
+        if l.padding.iter().any(|v| *v != 0.0) { parts.push(format!("labelPadding: {}", edge(&l.padding))); }
         // The label's text look (Selected / Unselected Text Style).
         parts.push(format!("textStyle: {}", text_look_style(&l.text)));
         format!("{}({})", g.names.chip_style, parts.join(", "))
     };
-    let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
+    // Disable's condition (a Boolean variable; none set, always disabled) and its Disabled Color on both styles.
+    let condition = if c.disabled { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
+    let disabled_color = (c.disabled && (p.spec.get("disabled_color").is_some_and(|v| !v.is_empty()) || p.bindings.contains_key("disabled_color")))
+        .then(|| g.bound_color(p, "disabled_color", &crate::layout_props::spec_color(p, "disabled_color", ColorRef::None)));
+    let tint = |bg: String| match (&disabled_color, &condition) { (Some(d), Some(cond)) => format!("({cond}) ? {d} : {bg}"), (Some(d), None) => d.clone(), _ => bg };
+    let selected = look(&c.selected, tint(g.bound_color(p, "fill", p.fill())), true);
     let unselected_color = if c.unselected.color == ColorRef::None { crate::codegen::theme_color("secondaryBackground") } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
-    let unselected = look(&c.unselected, unselected_color, false);
+    let unselected = look(&c.unselected, tint(unselected_color), false);
     let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
+    // Allow Multiselect: the options Initially Selected (81-choicechips/08), else the Initial Option.
+    let several: Vec<String> = p.spec.get("initial").map(|s| s.split('\n').filter(|s| !s.is_empty()).map(dart_str).collect()).unwrap_or_default();
     let initial = match crate::bindings::dart_value(g.project, p, "initial_option") {
+        Some(v) if c.multiselect => v,
         Some(v) => format!("[{v}]"),
+        None if c.multiselect && !several.is_empty() => format!("[{}]", several.join(", ")),
         None if c.initial_option.trim().is_empty() => "null".to_string(),
         None => format!("[{}]", dart_str(c.initial_option.trim())),
     };
     // Options from a list variable become chips of its values.
     let chip_options = crate::bindings::dart_value(g.project, p, "options").map(|v| format!("{v}.map((label) => {}(label)).toList()", g.names.chip_data)).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
     let call = Call::new(g.names.choice_chips).one_line().arg("options", chip_options);
-    let call = if c.disabled {
+    let call = if c.disabled && condition.is_none() {
         call.arg("onChanged", "null")
     } else {
         let (head, body) = options::on_changed(g, n);
+        let head = match &condition { Some(cond) => format!("({cond}) ? null : {head}"), None => head };
         call.arg_callback("onChanged", head, body)
     };
     // Row Spacing, or its variable; unset, Chip Spacing's (its variable included).
     let row_spacing = if c.row_spacing.is_some() || p.bindings.contains_key("row_spacing") { g.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing())) } else { g.number(p, "spacing", p.spacing()) };
-    call.arg("chipSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing())))
+    let call = call.arg("chipSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing())))
         .arg("rowSpacing", format!("{row_spacing:.1}"))
         .arg("multiselect", c.multiselect.to_string())
-        .arg("requireSelection", crate::bindings::dart_value(g.project, p, "require_selection").unwrap_or_else(|| c.require_selection.to_string()))
+        .arg("requireSelection", if c.multiselect { "false".to_string() } else { crate::bindings::dart_value(g.project, p, "require_selection").unwrap_or_else(|| c.require_selection.to_string()) })
         .arg("initiallySelected", initial)
         .arg("alignment", format!("WrapAlignment.{alignment}"))
         .arg("selectedChipStyle", selected)
-        .arg("unselectedChipStyle", unselected)
+        .arg("unselectedChipStyle", unselected);
+    // Layout Type › Row (81-choicechips/11): the chips on one line that scrolls sideways.
+    if p.spec.get("layout_type").is_some_and(|t| t == "Row") {
+        Call::new("SingleChildScrollView").one_line().arg("scrollDirection", "Axis.horizontal").child_inline(call)
+    } else {
+        call
+    }
 }
 
 #[cfg(test)]
@@ -287,10 +368,10 @@ mod tests {
         let schema = crate::widgets::schema(&crate::codegen::Names::STANDARD, Kind::ChoiceChips).unwrap();
         let props = schema["props"].as_object().unwrap();
         assert_eq!(props.len(), super::SPEC.props.len());
-        assert_eq!(props["initialOption"]["default"], json!("Option 1"));
+        assert_eq!(props["initialOption"]["default"], json!(""));
         assert_eq!(props["rowSpacing"]["default"], json!(8.0));
         assert_eq!(props["selectedChipColor"]["default"], json!("Primary"));
-        assert_eq!(props["unselectedChipStyle"]["default"]["borderWidth"], json!(1.0));
+        assert_eq!(props["unselectedChipStyle"]["default"]["borderWidth"], json!(null));
         assert_eq!(props["unselectedChipStyle"]["default"]["textStyle"]["color"], json!("Secondary Text"));
         assert_eq!(props["alignment"]["default"], json!("start"));
     }
@@ -308,7 +389,7 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.chips().alignment.as_str(), n.props.chips().row_spacing, n.props.spec.get("option_icons").map(String::as_str)), ("Space Between", None, Some("today\n")));
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        let expected = format!("            FullChoiceChips(options: [FullChipData('Day', Icons.today), FullChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: FullChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, elevation: 0.0, borderColor: context.appColors.alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),\n");
+        let expected = format!("            FullChoiceChips(options: [FullChipData('Day', Icons.today), FullChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _values['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: FullChipStyle(backgroundColor: Color(0xFFFF5722), iconColor: context.appColors.info, iconSize: 16.0, elevation: 2.0, borderRadius: BorderRadius.circular(16.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.info, fontWeight: FontWeight.w600)), unselectedChipStyle: FullChipStyle(backgroundColor: context.appColors.secondaryBackground, iconColor: context.appColors.secondaryText, iconSize: 16.0, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.secondaryText))),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["alignment"], &view["props"]["optionIcons"], &view["props"]["rowSpacing"]), (&json!("spaceBetween"), &json!(["today", ""]), &json!(null)));
@@ -340,7 +421,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Constraints, Edges};
     use crate::layout::prim::{forms::ChipSpec, Prim, TextOverflow};
     use crate::layout::tree::{Border, BorderSide, Decoration, DecorationPosition, Paint};
-    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let whole = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    // Layout Type › Row: the chips' call inside its SingleChildScrollView.
+    let d = whole.find(Gen::new(cx.project).names.choice_chips).unwrap_or(whole);
     let options = d.get("options").and_then(|v| f::dart_texts(cx, v)).unwrap_or_else(|| n.props.options().clone());
     let rt = f::rt_val(cx, n);
     let picked: Vec<usize> = match rt {
@@ -348,12 +431,14 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         Some(v) if !v.multi.is_empty() => v.multi.clone(),
         _ => {
             let initial = d.get("initiallySelected").and_then(|v| f::dart_texts(cx, v)).unwrap_or_default();
-            options.iter().enumerate().filter(|(_, o)| initial.contains(o)).map(|(i, _)| i).collect()
+            // 81-choicechips/01: the editor shows the first chip chosen while none is initially.
+            if initial.is_empty() && !cx.preview() { vec![0] } else { options.iter().enumerate().filter(|(_, o)| initial.contains(o)).map(|(i, _)| i).collect() }
         }
     };
     let selected_style = d.call("selectedChipStyle").unwrap_or_default();
     let unselected_style = d.call("unselectedChipStyle").unwrap_or_default();
-    let min = if f::tap_target_padded(cx) { 48.0 } else { 0.0 };
+    // 81-choicechips/01: compact chips, 24 high, without the tap target's padding.
+    let min = 0.0;
     let mut chips = Vec::new();
     for (i, o) in options.iter().enumerate() {
         let on = picked.contains(&i);
@@ -361,7 +446,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let span = crate::layout::style::dart_span(cx, style.get("textStyle").unwrap_or(""), o.clone(), crate::layout::style::LABEL_LARGE);
         let label = f::text(cx, span, crate::layout::text::TextAlign::Start, Some(1), false, TextOverflow::Fade);
         let label_padding = style.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ltrb(8.0, 0.0, 8.0, 0.0));
-        let chip = compose::single(&mut cx.tree, Prim::Chip(ChipSpec { padding: Edges::all(8.0), label_padding, density_dy: 0.0 }), Some(label), "ChoiceChip");
+        let chip = compose::single(&mut cx.tree, Prim::Chip(ChipSpec { padding: Edges::ltrb(4.0, 2.0, 4.0, 2.0), label_padding, density_dy: 0.0 }), Some(label), "ChoiceChip");
         let side = style.get("borderColor").and_then(|c| crate::layout::style::dart_color(cx, c)).map(|c| BorderSide::solid(style.num("borderWidth").unwrap_or(1.0), c));
         let fill = if on { selected_style.get("backgroundColor") } else { unselected_style.get("backgroundColor") };
         let decoration = Decoration {
@@ -381,4 +466,49 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         chips.push(chip);
     }
     f::wrap(cx, false, d.get("alignment").unwrap_or(""), d.num("chipSpacing").unwrap_or(8.0), d.num("rowSpacing").unwrap_or(8.0), &chips)
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use crate::model::{ColorRef, Kind, Node, Project};
+
+    fn page_code(n: Node) -> String {
+        let mut p = Project::blank("Chips");
+        p.pages[0].root.children = vec![n];
+        crate::codegen::widgets_page_file(&p, &p.pages[0]).text
+    }
+
+    /// 81-choicechips/03…07: a new ChoiceChips has no initial option, Icon Color Info / Secondary Text and Icon Size
+    /// 16, no border on the unselected chips and no Label Padding (not written).
+    #[test]
+    fn a_new_choice_chips_has_the_originals_defaults() {
+        let n = Node::new(Kind::ChoiceChips);
+        let c = n.props.chips();
+        assert_eq!((c.initial_option.as_str(), &c.selected.icon_color, c.selected.icon_size, &c.unselected.border_color, c.unselected.border_width), ("", &ColorRef::theme("Info"), Some(16.0), &ColorRef::None, None));
+        let code = page_code(n);
+        assert!(!code.contains("labelPadding") && code.contains("initiallySelected: null"), "{code}");
+    }
+
+    /// 81-choicechips/08: Allow Multiselect writes the options Initially Selected, Require Selection off.
+    #[test]
+    fn multiselect_writes_the_options_initially_selected() {
+        let mut n = Node::new(Kind::ChoiceChips);
+        n.props.chips_mut().multiselect = true;
+        n.props.chips_mut().require_selection = true;
+        n.props.spec.insert("initial".into(), "Option 2\nOption 3".into());
+        let code = page_code(n);
+        assert!(code.contains("multiselect: true, requireSelection: false, initiallySelected: ['Option 2', 'Option 3']"), "{code}");
+    }
+
+    /// 81-choicechips/11: Layout Type › Row puts the chips on one line that scrolls sideways; 10: Disable's colour.
+    #[test]
+    fn a_row_scrolls_sideways() {
+        let mut n = Node::new(Kind::ChoiceChips);
+        n.props.spec.insert("layout_type".into(), "Row".into());
+        n.props.chips_mut().disabled = true;
+        crate::layout_props::set_spec_color(&mut n.props, "disabled_color", &ColorRef::theme("Alternate"));
+        let code = page_code(n);
+        assert!(code.contains("SingleChildScrollView(scrollDirection: Axis.horizontal, child: FullChoiceChips("), "{code}");
+        assert!(code.contains("onChanged: null") && code.contains("backgroundColor: context.appColors.alternate"), "{code}");
+    }
 }

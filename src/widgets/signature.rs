@@ -8,10 +8,9 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
-use crate::codegen::{color, Gen};
+use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node};
-use crate::right::{color_chip, size_pair, value_box};
+use crate::model::{Kind, Node, VarType};
 use egui::Ui;
 use serde_json::json;
 
@@ -24,11 +23,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     stored: &[],
     description: "A box to draw a signature in (Signature), its controller kept by the page for the Clear Signatures and Upload Signature actions. Its colours are fixed once it has started.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules,
     panel: &PANEL,
     sections: &[],
     build: Some(build),
 };
+
+/// A Signature adds a suggestion of the project (84-signature/01: the bar shows one more): what is drawn is kept only
+/// once an Upload Signature action saves it.
+fn rules(_: &crate::model::Project, _: &Node) -> Vec<(u8, String)> {
+    vec![(0, "Signature: what is drawn is lost unless an Upload Signature action saves it (Actions › Upload Signature).".into())]
+}
 
 const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
 
@@ -36,38 +41,49 @@ static PROPS: [PropSpec; 4] = [
     // Not `color` nor `fill`: Flutter's names (SignatureController's penColor, Signature's backgroundColor).
     PropSpec { name: "penColor", label: "Pen Color", ty: PropType::Color, optional: true, help: "SignatureController's; null: transparent", binding: Some("color"), fields: &["color"],
         get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("penColor", v)?; Ok(()) } },
-    PropSpec { name: "penStrokeWidth", label: "Pen Stroke Width", ty: PropType::Number, optional: false, help: "SignatureController's; 0 or less draws and exports 2", binding: None,
+    PropSpec { name: "penStrokeWidth", label: "Pen Stroke Width", ty: PropType::Number, optional: false, help: "SignatureController's; 0 or less draws and exports 2", binding: Some("pen_stroke_width"),
         fields: &["pen_stroke_width"], get: |p| json!(p.pen_stroke_width()), set: |p, v| { *p.pen_stroke_width_mut() = from("penStrokeWidth", v)?; Ok(()) } },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "null: transparent", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
     PropSpec { name: "exportBackgroundColor", label: "Export Background Color", ty: PropType::Color, optional: true,
-        help: "SignatureController's: the background of the PNG Upload Signature saves; null: transparent", binding: None, fields: &["export_background"],
+        help: "SignatureController's: the background of the PNG Upload Signature saves; null: transparent", binding: Some("export_background"), fields: &["export_background"],
         get: |p| color_value(p.export_background()), set: |p, v| { *p.export_background_mut() = color_from("exportBackgroundColor", v)?; Ok(()) } },
 ];
 
 /// The Signature section (FFSignatureClass.internalPropertyEditors 0xe17f88: labels and help texts).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
-/// right/strips/signature: the Width | Height pair, Pen Color | Pen Stroke Width, Background Color, Export Background
-/// Color (chips as the other colours); the help texts show on hover, as in the original (nothing printed under the
-/// rows).
+/// 84-signature/02, 03: Width ⚙ | Height ⚙ (PX | %, ∞), Pen Color ⚙ | Pen Stroke Width ⚙, Background Color ⚙, Export
+/// Background Color ⚙; the help texts show on hover, as in the original (nothing printed under the rows).
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id) = (Kind::Signature, ctx.id);
-    let (theme, bindings, choices) = (ctx.theme, &mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
-    size_pair(ui, k, id, p, bindings, choices);
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Pen Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sg", id), p.color_mut(), theme, ColorRef::None)).response.on_hover_text(STATIC); });
-        crate::bindings::row(&mut cols[1], "Pen Stroke Width", k, id, bindings, choices, |ui| { value_box(ui, ("sg-w", id), p.pen_stroke_width_mut()); });
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        b::size_pair(ui, lay, ctx);
+        let mut pen = ctx.props.color().clone();
+        if b::color(ui, lay, ctx, lay.x, "Pen Color", Some(("color", VarType::Color)), &mut pen) { *ctx.props.color_mut() = pen; }
+        let w = ctx.props.pen_stroke_width();
+        let r = b::right(lay);
+        if let Some(Some(v)) = b::number(ui, lay, ctx, r, HALF, "Pen Stroke Width", Some(("pen_stroke_width", VarType::Double)), Some(w), false) { *ctx.props.pen_stroke_width_mut() = v; }
+        tip(ui, lay, STATIC);
+        lay.next(ROW);
+        let mut fill = ctx.props.fill().clone();
+        if b::color(ui, lay, ctx, lay.x, "Background Color", Some(("fill", VarType::Color)), &mut fill) { *ctx.props.fill_mut() = fill; }
+        tip(ui, lay, STATIC);
+        lay.next(ROW);
+        let mut export = ctx.props.export_background().clone();
+        if b::color(ui, lay, ctx, lay.x, "Export Background Color", Some(("export_background", VarType::Color)), &mut export) { *ctx.props.export_background_mut() = export; }
+        tip(ui, lay, EXPORT_TIP);
+        lay.next(ROW);
     });
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Background Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sgb", id), p.fill_mut(), theme, ColorRef::None)).response.on_hover_text(STATIC); });
-    });
-    ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Export Background Color", k, id, bindings, choices, |ui| {
-            ui.scope(|ui| color_chip(ui, ("sge", id), p.export_background_mut(), theme, ColorRef::None)).response.on_hover_text("Change the color of the signature PNG that is saved.  ".to_string() + STATIC);
-        });
-    });
+}
+
+const EXPORT_TIP: &str = "Change the color of the signature PNG that is saved.  Colors in the signature widget are static. This means they will not change once the widget has initialized.";
+
+/// The row's help on its left field while hovered.
+fn tip(ui: &mut Ui, lay: &super::fine::Lay, text: &str) {
+    let r = super::form_b::field(lay, lay.x, super::fine::HALF);
+    if ui.rect_contains_pointer(r) { crate::text_panel::tip_under(ui, r, text); }
 }
 
 /// ClipRect(child: Signature(controller: <controller> ??= SignatureController(penStrokeWidth, penColor,
@@ -76,9 +92,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let controller = Call::new("SignatureController").one_line().trailing_comma()
-        .arg("penStrokeWidth", format!("{:.1}", crate::model::signature_pen_width(p)))
+        .arg("penStrokeWidth", format!("{:.1}", g.number(p, "pen_stroke_width", crate::model::signature_pen_width(p))))
         .arg("penColor", g.bound_color(p, "color", p.color()))
-        .arg("exportBackgroundColor", color(p.export_background()));
+        .arg("exportBackgroundColor", g.bound_color(p, "export_background", p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
         .arg("controller", format!("_signatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
@@ -184,5 +200,25 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
                 painter.add(Shape::line(pts, Stroke::new(crate::model::signature_pen_width(p) * s, col)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use crate::model::{Kind, Node, Project, SizeMode};
+
+    /// 84-signature: a new Signature's width is unset; Pen Stroke Width and Export Background Color take a variable;
+    /// the widget adds a suggestion to the project.
+    #[test]
+    fn a_signature_takes_its_variables_and_suggests() {
+        let mut p = Project::blank("Signature");
+        p.app_state.push(crate::model::Variable::new("stroke", crate::model::VarType::Double, "3"));
+        let mut n = Node::new(Kind::Signature);
+        assert_eq!(n.props.width_mode, SizeMode::Auto);
+        n.props.bindings.insert("pen_stroke_width".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "stroke", "ty": "Double" })).unwrap());
+        assert_eq!(super::rules(&p, &n).len(), 1);
+        p.pages[0].root.children = vec![n];
+        let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("penStrokeWidth: (") || code.contains("penStrokeWidth: FFAppState().stroke") || code.contains("stroke"), "{code}");
     }
 }

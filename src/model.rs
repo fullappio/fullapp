@@ -2150,12 +2150,12 @@ impl Node {
                 *p.color_mut() = ColorRef::theme("Primary");
                 *p.checked_mut() = true;
             }
+            // 77-slider/02: Width empty (the slider takes its parent's width).
             Kind::Slider => {
                 *p.min_mut() = 0.0;
                 *p.max_mut() = 10.0;
                 *p.value_mut() = 5.0;
                 *p.color_mut() = ColorRef::theme("Primary");
-                p.width_mode = SizeMode::Fill;
             }
             Kind::DropDown => {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
@@ -2175,13 +2175,22 @@ impl Node {
                 p.form_mut().initial_option = "Option 1".into();
                 *p.color_mut() = ColorRef::theme("Primary");
             }
+            // 81-choicechips/03…07: Initial Option empty (the canvas shows the first chip chosen), Icon Color Info and
+            // Secondary Text, Icon Size 16, no border on the unselected chips, Label Padding empty.
             Kind::ChoiceChips => {
                 *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-                // WidgetsTest capture: a new one shows Option 1 chosen.
-                p.chips_mut().initial_option = "Option 1".into();
                 *p.fill_mut() = ColorRef::theme("Primary");
                 *p.color_mut() = ColorRef::theme("Primary Text");
                 *p.spacing_mut() = 8.0;
+                let c = p.chips_mut();
+                c.selected.icon_color = ColorRef::theme("Info");
+                c.selected.icon_size = Some(16.0);
+                c.selected.padding = [0.0; 4];
+                c.unselected.icon_color = ColorRef::theme("Secondary Text");
+                c.unselected.icon_size = Some(16.0);
+                c.unselected.border_color = ColorRef::None;
+                c.unselected.border_width = None;
+                c.unselected.padding = [0.0; 4];
             }
             Kind::RatingBar => {
                 // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
@@ -2198,15 +2207,19 @@ impl Node {
                 *p.step_mut() = 1.0;
                 *p.min_mut() = 0.0;
                 *p.max_mut() = 10.0;
+                // 80-counter-button/04…07: the count in Primary Text, the box 120 × 40, Border Color, Border Width and
+                // Elevation empty.
                 *p.fill_mut() = ColorRef::theme("Secondary Background");
-                *p.color_mut() = ColorRef::theme("Primary");
                 *p.radius_mut() = 8.0;
-                *p.border_color_mut() = ColorRef::theme("Alternate");
-                *p.border_width_mut() = 2.0;
+                p.width_mode = SizeMode::Fixed;
+                p.width = 120.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 40.0;
             }
             Kind::PinCode => {
-                // right/pincode: Pin Length 6.
+                // right/pincode: Pin Length 6; 76-pincode/06: the Pin Code Text Style in Body Large.
                 *p.columns_mut() = 6;
+                *p.style_mut() = "Body Large".into();
                 *p.border_color_mut() = ColorRef::theme("Alternate");
                 *p.color_mut() = ColorRef::theme("Primary Text");
                 *p.border_width_mut() = 2.0;

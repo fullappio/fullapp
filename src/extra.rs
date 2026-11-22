@@ -260,15 +260,15 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.color_mut() = ColorRef::theme("Error");
             *p.icon_mut() = "delete_outline_rounded".into();
         }
+        // 83-checkboxgroup/05: the Checked Label Text Style's colour unset (Primary Text).
         Kind::CheckboxGroup => {
             *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-            *p.color_mut() = ColorRef::theme("Primary");
         }
         // FFSignatureClass.defaultProto 0xeead3c: background SECONDARY_BACKGROUND,
         // pen PRIMARY_TEXT, export background white; Height 120 and Pen Stroke Width 2 as a new
         // Signature shows them (round14/signature).
+        // 84-signature/02: its Width empty (the Signature takes its parent's width).
         Kind::Signature => {
-            fill_w(p);
             fixed_h(p, 120.0);
             *p.color_mut() = ColorRef::theme("Primary Text");
             *p.fill_mut() = ColorRef::theme("Secondary Background");
@@ -291,10 +291,9 @@ fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
             *p.fill_mut() = ColorRef::theme("Secondary Background");
         }
         // WidgetsTest capture: 200 x 40.
+        // Its size is its rows' (Width « w », Height « h »: 200 × 40), not the stored one: no handles on the canvas
+        // (82-placepicker/01).
         Kind::PlacePicker => {
-            p.width_mode = SizeMode::Fixed;
-            p.width = 200.0;
-            fixed_h(p, 40.0);
             *p.text_mut() = PLACE_PICKER_TEXT.into();
             *p.fill_mut() = ColorRef::theme("Primary");
             // right/strips/placepicker, round19/code/PlacePicker.dart: Title Small in Info; size and

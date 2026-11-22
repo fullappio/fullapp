@@ -7,13 +7,12 @@
 //! exported (a text field has no overflow; kept inert, decided 17/11, its help says so); the stored `fill` and `gradient_to` (Card
 //! color, Gradient To of a new form) have no row and are never exported.
 
-use super::panel::{Editor, PanelCtx, Row};
+use super::panel::{Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, TextAlignment};
-use crate::right::spec_ui;
+use crate::model::{Kind, Node, TextAlignment, VarType};
 use crate::widget_specs::{h, head, r, F, R};
 use egui::Ui;
 
@@ -28,7 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
-    sections: &[],
+    sections: &SECTIONS,
     build: Some(build),
 };
 
@@ -42,8 +41,9 @@ pub(crate) static ROWS: &[R] = &[
     r("Input Border Type", "border_type", F::Choice(&["Outline", "Underline", "None"], "Outline")),
     r("Filled", "filled", F::Switch(true)),
     h("Border Color", "border", F::Color("")), h("Fill Color", "fill", F::Color("Secondary Background")),
-    h("Border Width", "border_w", F::Num(1.0)), h("Border Radius", "radius", F::Num(8.0)),
-    r("Content Padding", "content_pad", F::Pad(12.0, 12.0, 12.0, 12.0)),
+    // 79-creditcardform/05: Border Width and Content Padding empty on a new form.
+    h("Border Width", "border_w", F::Opt), h("Border Radius", "radius", F::Num(8.0)),
+    r("Content Padding", "content_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
     r("Dense", "dense", F::Switch(false)),
 ];
 
@@ -51,7 +51,7 @@ const BORDER_TYPES: &[(&str, &str)] = &[("Outline", "outline"), ("Underline", "u
 
 static PROPS: [PropSpec; 25] = [
     spec_prop!("obscureNumber", "Obscure Card Number", PropType::Bool, SpecValue::Bool, "obscure_number", Some("obscure_number"), "null: on"),
-    spec_prop!("obscureCvv", "Obscure CVV", PropType::Bool, SpecValue::Bool, "obscure_cvv", None, "null: off"),
+    spec_prop!("obscureCvv", "Obscure CVV", PropType::Bool, SpecValue::Bool, "obscure_cvv", Some("obscure_cvv"), "null: off"),
     // Not `spacing`: the stored `spacing` is another field.
     spec_prop!("lineSpacing", "Line Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "«credit_card_form»'s spacing between the fields; null: 12"),
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
@@ -73,18 +73,84 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("filled", "Filled", PropType::Bool, SpecValue::Bool, "filled", None, "the fields filled with fillColor; null: on"),
     spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null or \"\": the theme's"),
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "null: Secondary Background; \"\": the theme's"),
-    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 1"),
+    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null or \"\": 1 (not written)"),
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "null: 8"),
-    spec_prop!("contentPadding", "Content Padding", PropType::Object, SpecValue::Padding, "content_pad", None, "[start, top, end, bottom] inside each field; null: [12, 12, 12, 12]"),
+    spec_prop!("contentPadding", "Content Padding", PropType::Object, SpecValue::Padding, "content_pad", None, "[start, top, end, bottom] inside each field; null: none (the theme's)"),
     spec_prop!("dense", "Dense", PropType::Bool, SpecValue::Bool, "dense", None, "null: off"),
 ];
 
-/// The Credit Card Form section (right/strips/creditcardform).
+/// The form's rows without a title after Value Key (79-creditcardform/02, 03), then its Text Style and Input
+/// Decoration Properties.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+static SECTIONS: [Section; 2] = [
+    Section::Titled("Text Style", "text style font", &[Row::Editor(Editor::Custom(text_style))]),
+    Section::Titled("Input Decoration Properties", "input border type filled border color fill color width radius content padding dense", &[Row::Editor(Editor::Custom(decoration))]),
+];
 
-/// The rows, the Text Style and the Input Decoration Properties.
+/// Obscure Card Number ⚙, Obscure CVV ⚙, Line Spacing ⚙.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    spec_ui(ui, Kind::CreditCardForm, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    fine::body(ui, |ui, lay| {
+        // 79-creditcardform/02, 03: the first switch 53 under Value Key's rule, 42 then 35 between the rows.
+        lay.y += 5.0;
+        switch(ui, lay, ctx, "Obscure Card Number", "obscure_number", true);
+        lay.space(2.0);
+        switch(ui, lay, ctx, "Obscure CVV", "obscure_cvv", true);
+        lay.space(3.0);
+        let v = crate::widget_specs::opt(ctx.props, Kind::CreditCardForm, "spacing");
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Line Spacing", Some(("spacing", VarType::Double)), v, false) {
+            ctx.props.spec.insert("spacing".into(), v.map(|v| v.to_string()).unwrap_or_default());
+        }
+        lay.next(ROW);
+        lay.space(-10.0);
+    });
+}
+
+/// Text Style (79-creditcardform/03, 04): the text block without Styling.
+fn text_style(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::fine::body(ui, |ui, lay| super::fine::text_block(ui, lay, ctx, super::fine::TextBlock { styling: false, color: "Primary Text" }));
+}
+
+/// Input Decoration Properties (05, 06, 09…11): Input Border Type, Filled, Border Color ⚙ | Fill Color (while filled),
+/// Border Width ⚙, Border Radius, Content Padding, Dense.
+fn decoration(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use super::fine::{self, HALF, ROW};
+    use super::form_b as b;
+    use crate::widget_specs as ws;
+    let k = Kind::CreditCardForm;
+    fine::body(ui, |ui, lay| {
+        let types = ["Underline", "Outline", "None"];
+        let current = ws::text(ctx.props, k, "border_type");
+        let at = types.iter().position(|t| *t == current).unwrap_or(1);
+        if let Some(i) = b::list_row(ui, lay, ctx, "Input Border Type", None, &types, at) { ctx.props.spec.insert("border_type".into(), types[i].into()); }
+        switch(ui, lay, ctx, "Filled", "filled", false);
+        let mut border = ws::color(ctx.props, k, "border");
+        if b::color(ui, lay, ctx, lay.x, "Border Color", Some(("border", VarType::Color)), &mut border) { ctx.props.spec.insert("border".into(), ws::encode_color(&border)); }
+        if ws::on(ctx.props, k, "filled") {
+            let mut fill = ws::color(ctx.props, k, "fill");
+            let r = b::right(lay);
+            if b::color(ui, lay, ctx, r, "Fill Color", None, &mut fill) { ctx.props.spec.insert("fill".into(), ws::encode_color(&fill)); }
+        }
+        lay.next(ROW);
+        let w = ws::opt(ctx.props, k, "border_w");
+        if let Some(v) = b::number(ui, lay, ctx, lay.x, HALF, "Border Width", Some(("border_w", VarType::Double)), w, false) {
+            ctx.props.spec.insert("border_w".into(), v.map(|v| v.to_string()).unwrap_or_default());
+        }
+        lay.next(ROW);
+        b::radius_spec(ui, lay, ctx, "radius");
+        let mut pad = ws::pad(ctx.props, k, "content_pad");
+        if b::padding(ui, lay, ctx, &["Content", "Padding"], "card-content-padding", &mut pad) {
+            ctx.props.spec.insert("content_pad".into(), pad.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
+        }
+        switch(ui, lay, ctx, "Dense", "dense", false);
+    });
+}
+
+/// A switch row of a spec key, with its ⚙ when `var`.
+fn switch(ui: &mut Ui, lay: &mut super::fine::Lay, ctx: &mut PanelCtx, label: &str, key: &'static str, var: bool) {
+    let mut on = crate::widget_specs::on(ctx.props, Kind::CreditCardForm, key);
+    if super::form_b::switch(ui, lay, ctx, label, var.then_some((key, VarType::Boolean)), &mut on) { ctx.props.spec.insert(key.into(), on.to_string()); }
 }
 
 /// FullCreditCardForm on one line: obscuring, spacing, the text style, the decoration (border type, filled, colours,
@@ -106,9 +172,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("filled", g.spec_on(p, k, "filled"))
         .arg_if(border.is_some(), "borderColor", || border.clone().unwrap_or_default())
         .arg_if(fill.is_some(), "fillColor", || fill.clone().unwrap_or_default())
-        .arg("borderWidth", format!("{:.1}", g.number(p, "border_w", ws::num(p, k, "border_w"))))
+        .arg_if(p.bindings.contains_key("border_w") || ws::opt(p, k, "border_w").is_some(), "borderWidth", || format!("{:.1}", g.number(p, "border_w", ws::num(p, k, "border_w"))))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius"))))
-        .arg("contentPadding", edge(&ws::pad(p, k, "content_pad")))
+        .arg_if(ws::pad(p, k, "content_pad").iter().any(|v| *v != 0.0), "contentPadding", || edge(&ws::pad(p, k, "content_pad")))
         .arg("dense", g.spec_on(p, k, "dense"))
 }
 
@@ -184,13 +250,20 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let spacing = d.num("spacing").unwrap_or(12.0);
     let style = d.get("textStyle").map(str::to_string).unwrap_or_else(|| crate::codegen::style("bodyMedium"));
     let align = d.get("textAlign").unwrap_or("TextAlign.start").to_string();
-    let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0xFF9E9E9E)"), d.get("borderWidth").unwrap_or("1.0"));
+    // 79-creditcardform/01: no border drawn while Border Color is unset.
+    let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0x00000000)"), d.get("borderWidth").unwrap_or("1.0"));
+    // The editor draws the original's look: without a border colour, a filled field with its label inside (an
+    // underline border nobody sees), 79-creditcardform/01.
+    let unbordered = !cx.preview() && d.get("borderColor").is_none();
     let border = match d.get("borderType").and_then(f::dart_string).as_deref() {
+        _ if unbordered => format!("UnderlineInputBorder(borderSide: {side})"),
         Some("None") => "InputBorder.none".to_string(),
         Some("Underline") => format!("UnderlineInputBorder(borderSide: {side})"),
         _ => format!("OutlineInputBorder(borderSide: {side}, borderRadius: BorderRadius.circular({}))", d.get("borderRadius").unwrap_or("8.0")),
     };
-    let field = |cx: &mut crate::layout::BuildCx, label: &str, obscure: bool| {
+    // The editor shows the original's sample card (79-creditcardform/01: « Card number », « Exp. Date » 12/34, « CVV » 123).
+    let editor = !cx.preview();
+    let field = |cx: &mut crate::layout::BuildCx, label: &str, obscure: bool, sample: &str| {
         let decoration = format!(
             "InputDecoration(labelText: '{label}', filled: {}, fillColor: {}, border: {border}, enabledBorder: {border}, contentPadding: {}, isDense: {})",
             d.get("filled").unwrap_or("true"),
@@ -199,14 +272,22 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             d.get("dense").unwrap_or("false"),
         );
         let tff = Dart::parse(&format!("TextFormField(obscureText: {obscure}, style: {style}, textAlign: {align}, decoration: {decoration})")).unwrap_or_default();
-        f::text_form_field(cx, &tff, "", None, None)
+        let field = f::text_form_field(cx, &tff, if editor { sample } else { "" }, None, None);
+        if !editor { return field; }
+        // The floating label the decorator lays out but doesn't draw: drawn over the field, 12 in, 8 down, in 12.
+        let mut span = crate::layout::style::dart_span(cx, &style, label.to_string(), crate::layout::style::BODY_MEDIUM);
+        span.font_size = 12.0;
+        span.letter_spacing = None;
+        let text = f::text(cx, span, crate::layout::text::TextAlign::Start, Some(1), false, crate::layout::prim::TextOverflow::Clip);
+        let text = compose::positioned(&mut cx.tree, crate::layout::tree::Positioned { left: Some(12.0), top: Some(8.0), ..Default::default() }, text);
+        compose::stack(&mut cx.tree, crate::layout::prim::StackSpec { alignment: crate::layout::Alignment::new(-1.0, -1.0), fit: crate::layout::prim::StackFit::Loose, clip: false }, &[field, text])
     };
-    let number = field(cx, "Card number", d.flag("obscureNumber").unwrap_or(true));
+    let number = field(cx, "Card number", d.flag("obscureNumber").unwrap_or(true), "4242424242424242");
     let gap = compose::sized_box(&mut cx.tree, None, Some(spacing), None);
-    let expiry = field(cx, "MM/YY", false);
+    let expiry = field(cx, if editor { "Exp. Date" } else { "MM/YY" }, false, "12/34");
     let expiry = compose::expanded(&mut cx.tree, 1, expiry);
     let between = compose::sized_box(&mut cx.tree, Some(spacing), None, None);
-    let cvv = field(cx, "CVV", d.flag("obscureCvv").unwrap_or(false));
+    let cvv = field(cx, "CVV", d.flag("obscureCvv").unwrap_or(false), "123");
     let cvv = compose::expanded(&mut cx.tree, 1, cvv);
     let row = compose::flex(&mut cx.tree, crate::layout::prim::FlexSpec::default(), &[expiry, between, cvv]);
     f::column_min(cx, &[number, gap, row])
