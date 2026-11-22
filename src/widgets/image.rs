@@ -22,7 +22,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &["image_seed"],
+    // Its panel's Image Type, Image Format, Cache Fade Duration, BlurHash, Image Alignment and Hero Tag (spec).
+    stored: &["image_seed", "spec.image_type", "spec.image_format", "spec.cache_fade", "spec.blur_hash_string", "spec.image_align", "spec.hero_tag"],
     description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
     props: &PROPS,
     rules: image_rules,
@@ -37,7 +38,8 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &["image_seed"],
+    // Its panel's Image Type and Cache Fade Duration (spec).
+    stored: &["image_seed", "spec.image_type", "spec.cache_fade"],
     description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
     props: &CIRCLE_PROPS,
     rules: circle_rules,

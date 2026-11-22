@@ -2734,7 +2734,8 @@ mod tests {
     /// The GoogleMap panel before it moved to the registry: new; each Num Markers / Marker Type pair (a single LatLng,
     /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
     /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
-    /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables); an asset icon with
+    /// the marker's variable menu open (Marker LatLngs is a variable box, « Unset » in red, without ⚙: a click on the
+    /// box lists the variables; the harness gives this widget LatLng variables); an asset icon with
     /// its Marker Image chosen (decided 17/11); Marker Document from a variable (17/11: Marker Document(s) is a variable
     /// box, "Unset" in red while it has none, as the original's).
     fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
@@ -2757,7 +2758,7 @@ mod tests {
                     bind(&mut n.props, key, ty);
                 }
             }), &[]),
-            ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
+            ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Unset"]),
             ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Image"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
             // Marker Document from a variable (17/11: a variable box, as the original's).
             ("document_bound", paged(Kind::GoogleMap, |n| {

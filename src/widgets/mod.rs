@@ -964,7 +964,8 @@ mod tests {
     }
 
     /// A Wrap holding a Text and a Stack (a Text and a Switch whose action body the generator writes at the margin),
-    /// then a Wrap of generated children: the code the generator wrote before Wrap and Stack moved to the registry.
+    /// then a Wrap of generated children: the code the generator wrote before Wrap and Stack moved to the registry
+    /// (a new Wrap's Spacing is 0 since, as the original's: 16-wrap/03).
     #[test]
     fn wrap_and_stack_with_children_export_as_before() {
         use crate::model::{ActionFlow, Align9, Trigger, VarType};
@@ -1008,7 +1009,7 @@ mod tests {
         let start = code.find("Wrap(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
+        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_values['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _values['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeThumbColor: Theme.of(context).platform == TargetPlatform.iOS || Theme.of(context).platform == TargetPlatform.macOS ? null : context.appColors.primary, activeTrackColor: context.appColors.primary, inactiveTrackColor: context.appColors.alternate, inactiveThumbColor: context.appColors.secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 0.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  // ignore: unused_local_variable\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
         assert_eq!(got, expected, "\n{got}");
         // The import of the AutoSizeText in the Stack reaches the page.
         assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
@@ -1017,7 +1018,7 @@ mod tests {
     /// Containers in their main states: a child with padding, alignment, % width and limits; a circle with a gradient,
     /// animated; a border on some sides with its own corners and variables; a shadow, a background image and the
     /// safe area on some edges around another Container; the safe area on every edge. The code the generator wrote
-    /// before Container moved to the registry.
+    /// before Container moved to the registry (the Box Shadow's own values since: blur 4, offset 0 × 2, 14-box-shadow-on).
     #[test]
     fn containers_export_as_before() {
         use crate::model::{Align9, ColorRef, SizeMode};
@@ -1082,7 +1083,7 @@ mod tests {
         let start = code.find("Container(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
         let end = start + code[start..].find("\n          ],").unwrap();
         let got = &code[start..end];
-        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [context.appColors.secondaryBackground, value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: value),\n              decoration: BoxDecoration(\n                color: context.appColors.secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: context.appColors.primary, width: (value).toDouble()), bottom: BorderSide(color: context.appColors.primary, width: (value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: context.appColors.secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: context.appColors.secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
+        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [context.appColors.secondaryBackground, value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            Container(\n              width: (value).toDouble(),\n              height: 100.0,\n              constraints: BoxConstraints(maxHeight: value),\n              decoration: BoxDecoration(\n                color: context.appColors.secondaryBackground,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular((value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                border: Border(top: BorderSide(color: context.appColors.primary, width: (value).toDouble()), bottom: BorderSide(color: context.appColors.primary, width: (value).toDouble())),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: context.appColors.secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 4.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: context.appColors.secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
         assert_eq!(got, expected, "\n{got}");
     }
 
@@ -3375,12 +3376,12 @@ mod tests {
             bind_var(&mut expandable_bound.props, key, name, ty);
         }
 
-        // StickyHeader: new (a header and three tiles).
+        // StickyHeader: new (its « StickyHeader Header » and « StickyHeader Content » slots, 60-stickyheader/01).
         let sticky = numbered(Kind::StickyHeader, 7301);
-        // Header Overlap, a hidden child, Additional Flutter Properties.
+        // Header Overlap, a hidden child (the Column of the content slot), Additional Flutter Properties.
         let mut overlap = numbered(Kind::StickyHeader, 7302);
         overlap.props.spec.insert("overlap".into(), "true".into());
-        overlap.children[2].props.visible_if = "flag".into();
+        overlap.children[1].children[0].props.visible_if = "flag".into();
         overlap.inspector.additional_properties = "reverse: true,".into();
         // No child; only a header; Allow Header Overlap from a variable.
         let mut no_child = numbered(Kind::StickyHeader, 7303);
@@ -3736,6 +3737,7 @@ mod tests {
             "2 Focus border width is not set Some(8703)",
             "2 Focus border color is not set Some(8703)",
             "1 TooltipOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8703)",
+            "2 Widget Configuration: Tooltip must have a single child. Some(8703)",
             "1 Visibility uses an unknown variable \"missing\" Some(8704)",
             "2 Focus border width is not set Some(8704)",
             "2 Focus border color is not set Some(8704)",
@@ -3963,11 +3965,12 @@ mod tests {
         "2 Focus border width is not set Some(9901)",
         "2 Focus border color is not set Some(9901)",
         "1 FormOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
-        "0 Button on HomePage has no action Some(99012)",
         "1 Visibility uses an unknown variable \"missing\" Some(9902)",
         "2 Focus border width is not set Some(9902)",
         "2 Focus border color is not set Some(9902)",
         "1 ConditionalBuilderOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Widget Configuration: ConditionalBuilder condition is not set. Some(9902)",
+        "2 Widget Configuration: ConditionalBuilder branch widget is empty. Some(9902)",
         "1 Visibility uses an unknown variable \"missing\" Some(9903)",
         "2 Focus border width is not set Some(9903)",
         "2 Focus border color is not set Some(9903)",
@@ -3976,10 +3979,12 @@ mod tests {
         "2 Focus border width is not set Some(9904)",
         "2 Focus border color is not set Some(9904)",
         "1 DraggableOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Widget Configuration: Draggable must have a child. Some(9904)",
         "1 Visibility uses an unknown variable \"missing\" Some(9905)",
         "2 Focus border width is not set Some(9905)",
         "2 Focus border color is not set Some(9905)",
         "1 DragTargetOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        "2 Widget Configuration: DragTarget must have a child. Some(9905)",
         "1 Visibility uses an unknown variable \"missing\" Some(9906)",
         "2 Focus border width is not set Some(9906)",
         "2 Focus border color is not set Some(9906)",
@@ -4490,6 +4495,7 @@ mod tests {
         "2 Focus border width is not set Some(9904)",
         "2 Focus border color is not set Some(9904)",
         "1 MediaDisplayOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 MediaDisplay's Media Path is unset: set it from a variable. Some(9904)",
         "1 Visibility uses an unknown variable \"missing\" Some(9905)",
         "2 Focus border width is not set Some(9905)",
         "2 Focus border color is not set Some(9905)",
@@ -4746,8 +4752,9 @@ mod tests {
     }
 
     /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
-    /// the five moved to the registry (a StaticMap without an API key has a warning of its own since; since 17/11, Document
-    /// markers unset an error, a PlacePicker without a Google Maps API key a warning): the checks around them (an unknown
+    /// the five moved to the registry (since, the original's errors: a GoogleMap without the Google Maps API keys, Document
+    /// markers unset, a LanguageSelector with one language; a Calendar without action a suggestion; a StaticMap or a
+    /// PlacePicker without an API key no issue): the checks around them (an unknown
     /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
     /// colour) on each kind, and the project above (its data types and marker sources).
     #[test]
@@ -4759,21 +4766,30 @@ mod tests {
         app.open_project(full, None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        // Document markers unset (17/11: a variable only, "Unset" in red as the original's): an error each
-        // (crate::widgets::google_map's rule).
         let mut expected: Vec<String> = vec![
             // FlutterFlow's message, naming the widget (7.2.41: shots/chasse-bugs/ff/C6-5).
             "2 Navigate action for Calendar set to page that doesn't exist. Some(9307)".into(),
             // Allow Interacting set from a variable does nothing (no ⚙, the code reads the switch): a warning at the map.
             format!("1 {} Some(9232)", super::binding_problem(Kind::GoogleMap, "interact").unwrap()),
-            "2 Google Map's Marker Document is unset: set it from a Firestore document (a Backend Query, a Document variable). Some(9205)".into(),
-            "2 Google Map's Marker Documents is unset: set it from a list of Firestore documents (a Backend Query, a Document variable). Some(9206)".into(),
         ];
-        // A static map without a Mapbox API Key (nor its ⚙): a warning each (crate::widgets::static_map's rule).
-        expected.extend([9241, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251, 9252, 9253, 9254].iter()
-            .map(|id| format!("1 Static Map has no Mapbox API Key: please enter a valid API Key. Some({id})")));
-        // A place picker without a Google Maps API Key (17/11): a warning each (crate::widgets::place_picker's rule).
-        expected.extend((9261..=9269).map(|id| format!("1 Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places. Some({id})")));
+        // Each map without the Google Maps API keys of Android and iOS (the project sets none): two errors (39-googlemap,
+        // crate::widgets::google_map's rule); Document markers unset (17/11: a variable only, "Unset" in red as the
+        // original's): an error each.
+        for id in 9201..=9232u64 {
+            for platform in ["Android", "iOS"] {
+                expected.push(format!("2 Google Map requires a Google Maps API key for {platform}. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project. Some({id})"));
+            }
+            match id {
+                9205 => expected.push("2 Google Map's Marker Document is unset: set it from a Firestore document (a Backend Query, a Document variable). Some(9205)".into()),
+                9206 => expected.push("2 Google Map's Marker Documents is unset: set it from a list of Firestore documents (a Backend Query, a Document variable). Some(9206)".into()),
+                _ => {}
+            }
+        }
+        // A static map without a Mapbox API Key has no issue (38-staticmap: « No issues »), nor a place picker without a
+        // Google Maps API key. The project has one language: an error each LanguageSelector (51-languageselector/02).
+        expected.extend((9281..=9289).map(|id| format!("2 Widget Configuration: LanguageSelector needs at least two languages in the project's Languages settings. Some({id})")));
+        // A Calendar without any action: a suggestion each (crate::widgets::rules::missing_action).
+        expected.extend((9301..=9306).map(|id| format!("0 Calendar on HomePage has no action Some({id})")));
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
@@ -4804,20 +4820,21 @@ mod tests {
         "2 Focus border width is not set Some(9901)",
         "2 Focus border color is not set Some(9901)",
         "1 GoogleMapOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Google Map requires a Google Maps API key for Android. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project. Some(9901)",
+        "2 Google Map requires a Google Maps API key for iOS. Please add it in Settings › Google Maps, or remove the GoogleMap widget from your project. Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9902)",
         "2 Focus border width is not set Some(9902)",
         "2 Focus border color is not set Some(9902)",
         "1 StaticMapOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
-        "1 Static Map has no Mapbox API Key: please enter a valid API Key. Some(9902)",
         "1 Visibility uses an unknown variable \"missing\" Some(9903)",
         "2 Focus border width is not set Some(9903)",
         "2 Focus border color is not set Some(9903)",
         "1 PlacePickerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
-        "1 Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places. Some(9903)",
         "1 Visibility uses an unknown variable \"missing\" Some(9904)",
         "2 Focus border width is not set Some(9904)",
         "2 Focus border color is not set Some(9904)",
         "1 LanguageSelectorOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Widget Configuration: LanguageSelector needs at least two languages in the project's Languages settings. Some(9904)",
         "1 Visibility uses an unknown variable \"missing\" Some(9905)",
         "2 Focus border width is not set Some(9905)",
         "2 Focus border color is not set Some(9905)",
@@ -4975,9 +4992,10 @@ mod tests {
         golden_eq!(pubspec, "chart_pubspec.yaml");
     }
 
-    /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry (it has no rule of its own): the
-    /// checks around it (an unknown Visibility variable, an action without a page, the semantic label warning, a focus
-    /// border without width or colour), and the project above.
+    /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry, but for the original's error of
+    /// a series without a data source (53-chart/02, crate::widgets::chart's rule): the checks around it (an unknown
+    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
+    /// colour), and the project above.
     #[test]
     fn chart_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -4987,7 +5005,11 @@ mod tests {
         app.open_project(full, None);
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        assert_eq!(got, [] as [String; 0], "\n{got:#?}");
+        // The charts with a series left without a data source (no values, no variable): an error each.
+        let unsourced = [9401, 9402, 9403, 9404, 9405, 9406, 9407, 9408, 9412, 9413, 9423, 9424, 9425, 9426, 9431, 9432, 9433, 9434, 9441, 9444, 9451, 9454,
+            9461, 9462, 9463, 9464, 9465, 9466, 9471];
+        let expected: Vec<String> = unsourced.iter().map(|id| format!("2 Widget Configuration: Chart data source is not set. Some({id})")).collect();
+        assert_eq!(got, expected, "\n{got:#?}");
         let mut p = chart_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
         let mut n = numbered(Kind::Chart, 9901);
@@ -5009,6 +5031,7 @@ mod tests {
         "2 Focus border width is not set Some(9901)",
         "2 Focus border color is not set Some(9901)",
         "1 ChartOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Widget Configuration: Chart data source is not set. Some(9901)",
         ];
         assert_eq!(got, expected, "\n{got:#?}");
     }
@@ -5125,9 +5148,9 @@ mod tests {
     }
 
     /// `FlowApp::issues()` for MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews, as they came before the
-    /// five moved to the registry (none of them has a rule of its own): the project above, then the checks around them
-    /// (an unknown Visibility variable, an action without a page, the semantic label warning, a focus border without
-    /// width or colour) on each kind.
+    /// five moved to the registry, but for GenUI Chat's error without Firebase (64-genui-chat/14): the project above,
+    /// then the checks around them (an unknown Visibility variable, an action without a page, the semantic label
+    /// warning, a focus border without width or colour) on each kind.
     #[test]
     fn specialised_g_widget_issues_come_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger};
@@ -5138,7 +5161,9 @@ mod tests {
         // The settings pages' own Issues (Mux's tokens and deployment) are the integrations' tests' (crate::integrations).
         let pages: Vec<String> = crate::integrations::issues(&app.project).into_iter().map(|(_, m)| m).collect();
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ") && !pages.contains(message)).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        assert_eq!(got, [] as [String; 0], "\n{got:#?}");
+        // The GenUI Chats without Firebase set up: the original's error each (64-genui-chat/14).
+        let expected: Vec<String> = [9031, 9032].iter().map(|id| format!("2 GenUI Chat Configuration: Firebase must be configured to use Firebase AI Logic backend Some({id})")).collect();
+        assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_g_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
         let mut kids = vec![];
@@ -5182,6 +5207,7 @@ mod tests {
         "2 Focus border width is not set Some(9904)",
         "2 Focus border color is not set Some(9904)",
         "1 GenUIChatOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 GenUI Chat Configuration: Firebase must be configured to use Firebase AI Logic backend Some(9904)",
         "1 Visibility uses an unknown variable \"missing\" Some(9905)",
         "2 Focus border width is not set Some(9905)",
         "2 Focus border color is not set Some(9905)",
@@ -5657,7 +5683,8 @@ mod tests {
         // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
-        // instance's slot whose parameter is gone, the deleted component.
+        // instance's slot whose parameter is gone, the deleted component; the new ConditionalBuilder's two errors, its
+        // condition unset and its branch empty (59-conditionalbuilder/02).
         let expected = [
         "2 HomePage › Custom Widget #9208: Custom widget 'Gone' has no definition None",
         "2 HomePage › Unnamed #9209: Custom widget has no definition selected: choose one of the project's custom widgets None",
@@ -5666,6 +5693,8 @@ mod tests {
         "1 Custom widget 'Hidden' is excluded from compilation: the export leaves an empty space. Some(9207)",
         "2 Component \"ProductCard\" on HomePage references child widget slot \"gone\" that no longer exists. Some(9313)",
         "2 A component instance points to a deleted component Some(9303)",
+        "2 Widget Configuration: ConditionalBuilder condition is not set. Some(9404)",
+        "2 Widget Configuration: ConditionalBuilder branch widget is empty. Some(9404)",
         ];
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = components_project();

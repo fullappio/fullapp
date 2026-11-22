@@ -39,7 +39,9 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // Its Text Style rows' font family, weight, line height, letter spacing and strikethrough (text_rows, read by
+    // `span_style`).
+    stored: &["button"],
     description: "One span of a RichText (only as its child): a text with its theme text style, colour, size, bold, italic and underline; On Tap actions make it tappable.",
     props: &SPAN_PROPS,
     rules: super::no_rules,
