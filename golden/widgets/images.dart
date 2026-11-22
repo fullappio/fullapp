@@ -7,7 +7,7 @@
               errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),
             )),
             ),
-            ClipRRect(borderRadius: const BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)), child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/b.png', memCacheHeight: 200,
+            ClipRRect(borderRadius: const BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)), child: CachedNetworkImage(fadeInDuration: const Duration(milliseconds: 500), fadeOutDuration: const Duration(milliseconds: 500), imageUrl: 'https://example.com/b.png', memCacheHeight: 200,
               width: 200.0,
               height: 200.0,
               fit: BoxFit.contain,

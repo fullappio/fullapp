@@ -1333,8 +1333,8 @@ mod tests {
         assert!(p.pages[0].root.find(id).unwrap().props.spec.is_empty());
         assert_eq!(chart_code(&p), "Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), \
             backgroundColor: context.appColors.secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const \
-            FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), \
-            FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: \
+            FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 2.00), FlSpot(1, 3.60), FlSpot(2, 0.00), FlSpot(3, 4.10), FlSpot(4, 6.10), \
+            FlSpot(5, 6.60), FlSpot(6, 9.20), FlSpot(7, 10.00), FlSpot(8, 7.10), FlSpot(9, 3.40)], isCurved: true, preventCurveOverShooting: false, color: context.appColors.primary, barWidth: 2.0, dashArray: null, dotData: \
             FlDotData(show: false), belowBarData: BarAreaData(show: true, color: context.appColors.accent1))]))),");
         let e = set(&mut p, json!({ "moreSeries": [{ "color": "Primary" }] })).unwrap_err();
         assert!(e.contains("\"moreSeries\" has no \"color\" (series 2)"), "{e}");

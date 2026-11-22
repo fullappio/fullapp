@@ -186,14 +186,23 @@ const RENAMED_CHOICES: &[(&str, &str, &str, &str)] = &[("Calendar", "style", "Cl
 
 /// Format 7 → 8 (crate::model::upgrade), on a widget as saved: what it left out keeps format 7's value
 /// (`format_7_defaults`) — the template's fields only in a compact file (format 2 and later wrote them all), the rows'
-/// defaults in every file — and a renamed choice takes its new label.
+/// defaults in every file — a renamed choice takes its new label, and a Container's Box Shadow keeps its elevation's.
 pub fn upgrade_to_format_8(node: &mut Value, compact: bool) {
     let Some(kind) = node.get("kind").and_then(Value::as_str).map(str::to_string) else { return };
     let renamed: Vec<_> = RENAMED_CHOICES.iter().filter(|(k, ..)| *k == kind).collect();
     let old = format_7_defaults(&kind);
-    if renamed.is_empty() && old.is_none() { return; }
     let Some(o) = node.as_object_mut() else { return };
     let Some(props) = o.entry("props").or_insert_with(|| serde_json::json!({})).as_object_mut() else { return };
+    // A Container's Box Shadow had its elevation's (blur 3 ×, offset 1 ×; elevation 2 while 0); it has its own values now
+    // (14-box-shadow-on: blur 4, offset 2 when new).
+    if kind == "Container" && props.get("container").and_then(|c| c.get("box_shadow")).and_then(Value::as_bool) == Some(true) {
+        let elevation = props.get("elevation").and_then(Value::as_f64).filter(|e| *e > 0.0).unwrap_or(2.0);
+        if let Some(s) = props.entry("spec").or_insert_with(|| serde_json::json!({})).as_object_mut() {
+            if !s.contains_key("shadow_blur") { s.insert("shadow_blur".into(), Value::from(crate::shaders::dart_double(elevation * 3.0))); }
+            if !s.contains_key("shadow_dy") { s.insert("shadow_dy".into(), Value::from(crate::shaders::dart_double(elevation))); }
+        }
+    }
+    if renamed.is_empty() && old.is_none() { return; }
     let mut old = old.unwrap_or_else(|| serde_json::json!({}));
     let rows = old.as_object_mut().and_then(|o| o.remove("spec"));
     // A field the kind no longer reads (a GenUIChat's fill) takes a new widget's value, as format 5 does.

@@ -158,7 +158,7 @@ static PROPS: [PropSpec; 21] = [
     BORDER_RADIUS,
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the shadow's offset (its blur is 3×); 0 for no shadow", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
-    PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "a shadow even at elevation 0 (as at elevation 2)", binding: None, fields: &["container.box_shadow"],
+    PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "its own shadow, whatever the elevation (blur 4, offset 0 × 2 until set in the panel)", binding: None, fields: &["container.box_shadow"],
         get: |p| json!(p.container().box_shadow), set: |p, v| { p.container_mut().box_shadow = from("boxShadow", v)?; Ok(()) } },
     PropSpec { name: "minWidth", label: "Min W", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("min_width"),
         fields: &["container.min_width", "spec.min_width_unit"],
@@ -513,7 +513,7 @@ mod tests {
               decoration: BoxDecoration(
                 image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/photo.png').image),
                 color: Color(0xFFFF5722),
-                boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, 3.0))],
+                boxShadow: [BoxShadow(blurRadius: 4.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],
                 borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),
                 border: FullStyledBorder(side: BorderSide(color: context.appColors.primary, width: 2.0), style: FullDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
               ),

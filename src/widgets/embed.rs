@@ -248,7 +248,8 @@ mod tests {
         let (mux_id, ad_id) = (mux.id, ad.id);
         p.pages[0].root.children.extend([mux, ad]);
         let set = |p: &mut Project, id: u64, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
-        set(&mut p, mux_id, json!({ "height": 300.0 })).unwrap();
+        // A new broadcast's height is unset (54-muxbroadcast): the agent sets its mode with it.
+        set(&mut p, mux_id, json!({ "height": 300.0, "height_mode": "Fixed" })).unwrap();
         set(&mut p, ad_id, json!({ "height": 90.0, "width": 320.0, "width_mode": "Fixed" })).unwrap();
         // In points, not the % of a new banner (40-adbanner: 100 %).
         p.pages[0].root.find_mut(ad_id).unwrap().props.spec.remove("width_unit");
@@ -271,7 +272,10 @@ mod tests {
         let (mut fill, mut unset) = (Node::new(Kind::MuxBroadcast), Node::new(Kind::MuxBroadcast));
         fill.props.height_mode = SizeMode::Fill;
         unset.props.height_mode = SizeMode::Auto;
-        p.pages[0].root.children.extend([fill, unset, Node::new(Kind::AdBanner)]);
+        // A banner dropped from the palette.
+        let mut ad = Node::new(Kind::AdBanner);
+        crate::widgets::palette_defaults(&mut ad);
+        p.pages[0].root.children.extend([fill, unset, ad]);
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FullMuxBroadcast(height: double.infinity, startColor: context.appColors.primary),"), "{code}");
         assert!(code.contains("FullMuxBroadcast(startColor: context.appColors.primary),"), "{code}");
@@ -287,6 +291,7 @@ mod tests {
             p.settings.insert(key.into(), value.into());
         }
         let mut ad = Node::new(Kind::AdBanner);
+        crate::widgets::palette_defaults(&mut ad);
         ad.props.spec.insert("android_ad_unit".into(), "ca-app-pub-9/10".into());
         let id = ad.id;
         p.pages[0].root.children.push(ad);

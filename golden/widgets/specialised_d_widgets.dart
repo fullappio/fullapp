@@ -262,14 +262,23 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
 
   Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
+  // The drag the Allowed Swipe Direction lets through: an axis (Horizontal, Vertical), one way (Left, Right, Up, Down)
+  // or any (All).
+  Offset _allowed(Offset o) {
+    final dir = widget.direction;
+    var dx = (dir == 'Vertical' || dir == 'Up' || dir == 'Down') ? 0.0 : o.dx;
+    var dy = (dir == 'Horizontal' || dir == 'Left' || dir == 'Right') ? 0.0 : o.dy;
+    if ((dir == 'Left' && dx > 0) || (dir == 'Right' && dx < 0)) dx = 0;
+    if ((dir == 'Up' && dy > 0) || (dir == 'Down' && dy < 0)) dy = 0;
+    return Offset(dx, dy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = widget.children.length;
     if (n == 0 || (!widget.loop && top >= n)) return SizedBox(height: widget.height);
     final remaining = widget.loop ? n : n - top;
     final shown = remaining < widget.displayCount ? remaining : widget.displayCount;
-    final horizontal = widget.direction != 'Vertical';
-    final vertical = widget.direction != 'Horizontal';
     return SizedBox(
       height: widget.height,
       child: Padding(
@@ -285,7 +294,7 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
                         child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
-                        onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
+                        onPanUpdate: (d) => setState(() => drag = _allowed(drag + d.delta)),
                         onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,
@@ -342,13 +351,16 @@ class FullCheckboxGroup extends StatefulWidget {
 class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
   late final selected = <String>{...widget.initiallySelected};
 
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (rows of 32).
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
           Padding(
             padding: widget.itemPadding,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: selected.contains(o),
                 activeColor: widget.activeColor,
                 checkColor: widget.checkColor,
@@ -364,7 +376,7 @@ class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
               Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
             ]),
           ),
-      ]);
+      ]));
 }
 
 class FullCreditCardForm extends StatelessWidget {
@@ -781,7 +793,7 @@ class _FullChoiceChipsState extends State<FullChoiceChips> {
 }
 
 class FullCountController extends StatefulWidget {
-  const FullCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const FullCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.incrementIconSize, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -790,6 +802,7 @@ class FullCountController extends StatefulWidget {
   final IconData decrementIcon;
   final IconData incrementIcon;
   final double iconSize;
+  final double? incrementIconSize;
   final Color? decrementColor;
   final Color? incrementColor;
   final Color? disabledColor;
@@ -813,15 +826,13 @@ class _FullCountControllerState extends State<FullCountController> {
     widget.updateCount(v);
   }
 
+  // The icons as they are, the count in its padding, spread evenly across the box.
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: widget.contentPadding,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
-          IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
-        ]),
-      );
+  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        InkWell(onTap: canDecrement ? () => _set(count - widget.stepSize) : null, child: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor)),
+        Padding(padding: widget.contentPadding, child: Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)),
+        InkWell(onTap: canIncrement ? () => _set(count + widget.stepSize) : null, child: Icon(widget.incrementIcon, size: widget.incrementIconSize ?? widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor)),
+      ]);
 }
 
 class FullTimer extends StatefulWidget {
@@ -891,13 +902,14 @@ class _FullTimerState extends State<FullTimer> {
   String _text() {
     final s = ms ~/ 1000;
     String two(int v) => v.toString().padLeft(2, '0');
-    switch (widget.format) {
+    final hundredths = widget.format.endsWith('.SS') ? '.${two((ms % 1000) ~/ 10)}' : '';
+    switch (widget.format.replaceAll('.SS', '')) {
       case 'HH:mm:ss':
-        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}$hundredths';
       case 'ss':
-        return '$s';
+        return '$s$hundredths';
       default:
-        return '${two(s ~/ 60)}:${two(s % 60)}';
+        return '${two(s ~/ 60)}:${two(s % 60)}$hundredths';
     }
   }
 
@@ -942,7 +954,7 @@ class FullCalendar extends StatefulWidget {
 
 class _FullCalendarState extends State<FullCalendar> {
   static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  static const days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   late DateTime focused = widget.initialDate ?? DateTime.now();
   DateTime? start;
   DateTime? end;
@@ -1024,8 +1036,7 @@ class _FullCalendarState extends State<FullCalendar> {
                   margin: const EdgeInsets.all(2),
                   // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
                   decoration: BoxDecoration(
-                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (widget.classic && today ? (widget.color ?? Colors.blue).withAlpha(115) : null)),
-                    border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (today ? (widget.color ?? Colors.blue).withAlpha(widget.classic ? 115 : 51) : null)),
                     shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
                   ),
@@ -1191,38 +1202,42 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         elevation: widget.elevation,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle, textAlign: widget.titleAlign, overflow: widget.titleOverflow),
-            Row(children: [
-              StreamBuilder<bool>(
-                stream: player.isPlaying,
-                builder: (context, state) {
-                  final playing = state.data ?? false;
-                  return IconButton(
-                    iconSize: 40,
-                    icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: widget.playbackButtonColor),
-                    onPressed: player.playOrPause,
-                  );
-                },
-              ),
-              Expanded(
-                child: StreamBuilder<Duration>(
-                  stream: player.currentPosition,
-                  builder: (context, position) {
-                    final total = player.current.valueOrNull?.audio.duration ?? Duration.zero;
-                    final max = total.inMilliseconds == 0 ? 1.0 : total.inMilliseconds.toDouble();
-                    final value = (position.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
-                    String fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
-                    return Row(children: [
-                      Expanded(child: Slider(value: value, max: max, activeColor: widget.activeTrackColor, inactiveColor: widget.inactiveTrackColor, onChanged: (v) => player.seek(Duration(milliseconds: v.round())))),
-                      Text('${fmt(position.data ?? Duration.zero)} / ${fmt(total)}', style: widget.durationTextStyle),
-                    ]);
-                  },
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: StreamBuilder<Duration>(
+            stream: player.currentPosition,
+            builder: (context, position) {
+              final total = player.current.valueOrNull?.audio.duration ?? Duration.zero;
+              final max = total.inMilliseconds == 0 ? 1.0 : total.inMilliseconds.toDouble();
+              final value = (position.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
+              String fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+              // The title over the time, the play button at the row's end, the track under them.
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle, textAlign: widget.titleAlign, overflow: widget.titleOverflow),
+                      Text('${fmt(position.data ?? Duration.zero)}/${fmt(total)}', style: widget.durationTextStyle),
+                    ]),
+                  ),
+                  StreamBuilder<bool>(
+                    stream: player.isPlaying,
+                    builder: (context, state) {
+                      final playing = state.data ?? false;
+                      return InkWell(
+                        onTap: player.playOrPause,
+                        child: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, size: 34, color: widget.playbackButtonColor),
+                      );
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(value: value / max, minHeight: 4, color: widget.activeTrackColor, backgroundColor: widget.inactiveTrackColor ?? const Color(0xFFE0E3E7)),
                 ),
-              ),
-            ]),
-          ]),
+              ]);
+            },
+          ),
         ),
       );
 }

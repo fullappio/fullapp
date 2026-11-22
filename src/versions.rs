@@ -219,8 +219,15 @@ mod tests {
         let path = dir.join("project.json");
         let mut p = crate::codegen::kitchen_sink();
         // A Barcode of an older file without a value of its own keeps the older default (format 7): each has its own here.
+        // Likewise each row a format-8 file leaves at its default (format 8 changed some): each has its own value here.
         for page in &mut p.pages {
-            page.root.walk_mut(&mut |n| if n.kind == crate::model::Kind::Barcode { n.props.spec.entry("value".into()).or_insert_with(|| "https://fullapp.dev".into()); });
+            page.root.walk_mut(&mut |n| {
+                if n.kind == crate::model::Kind::Barcode { n.props.spec.entry("value".into()).or_insert_with(|| "https://fullapp.dev".into()); }
+                for row in crate::widget_specs::rows(n.kind).iter().filter(|r| !r.key.is_empty() && !matches!(r.f, crate::widget_specs::F::Head)) {
+                    let value = crate::widget_specs::raw(&n.props, n.kind, row.key);
+                    n.props.spec.entry(row.key.into()).or_insert(value);
+                }
+            });
         }
         capture(&path, &p, "Compact", false).unwrap();
         let file = std::fs::read_dir(directory(&path)).unwrap().flatten().next().unwrap().path();

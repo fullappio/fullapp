@@ -465,7 +465,7 @@ mod tests {
             width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: false, toolbar: false, \
             traffic: false, markers: <LatLng>[], markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true),"));
         let e = set(&mut p, json!({ "mapType": "space" })).unwrap_err();
-        assert!(e.contains("\"mapType\" is one of normal, satellite, terrain, hybrid"), "{e}");
+        assert!(e.contains("\"mapType\" is one of normal, terrain, hybrid, satellite"), "{e}");
     }
 
     /// The ⚙ of the centre, the zoom, Show Compass and the marker sources reach FullGoogleMap (not the typed text); a zoom
@@ -571,6 +571,7 @@ mod tests {
         // A Document variable (no query): Firestore comes with the map.
         let mut q = Project::blank("Map");
         q.collections = p.collections.clone();
+        q.settings = p.settings.clone();
         let mut spot = Variable::new("spot", VarType::Document, "");
         spot.data_type = "places".into();
         q.app_state.push(spot);

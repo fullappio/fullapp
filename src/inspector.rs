@@ -2111,7 +2111,9 @@ mod tests {
         for kind in crate::model::PALETTE.iter().flat_map(|category|category.kinds.iter()).copied()
             .chain([Kind::ComponentRef,Kind::CustomWidget,Kind::DataTable]) {
             let supported=matches!(kind,Kind::Column|Kind::Row|Kind::Flex|Kind::Stack|Kind::ListView|Kind::GridView|
-                Kind::PageView|Kind::Wrap|Kind::StaggeredView|Kind::Carousel|Kind::SwipeableStack|Kind::PaginatedDataTable);
+                Kind::PageView|Kind::Wrap|Kind::StaggeredView|Kind::Carousel|Kind::SwipeableStack|Kind::PaginatedDataTable|
+                // Its content (widgets/flutterflow/60-stickyheader/01).
+                Kind::StickyHeader);
             let node=Node::new(kind);let id=node.id;
             app.project.pages[0].root.children=vec![node];app.selected=Some(id);
             app.right=RightTab::DynamicChildren;

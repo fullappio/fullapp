@@ -223,10 +223,10 @@ pub fn switch_row(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, text: &str, va
     if lay.first { lay.y -= 5.0; }
     let top = lay.y + 7.0;
     let r = tp::label(ui, lay.x, top + 1.0, text);
-    // Disabled: no ⚙ (57-barcode/03: a 2D code's Show Text).
-    let var = var.filter(|_| enabled);
-    if let Some((key, ty)) = var { tp::variable(ui, r, text, ctx.id, key, ty, ctx.bindings, ctx.choices); }
+    // Disabled: no ⚙ (57-barcode/03: a 2D code's Show Text); a variable set before still shows, to be removed.
     let bound = var.is_some_and(|(key, _)| ctx.bindings.contains_key(key));
+    let var = var.filter(|_| enabled || bound);
+    if let Some((key, ty)) = var.filter(|_| enabled) { tp::variable(ui, r, text, ctx.id, key, ty, ctx.bindings, ctx.choices); }
     let changed = !bound && switch(ui, ui.id().with(("fine-switch", ctx.id, text)), lay.x + lay.w, top, on, enabled);
     if bound {
         // Bound: its variable's chip in the switch's place.
@@ -563,7 +563,8 @@ pub fn spec_rows(ui: &mut Ui, lay: &mut Lay, ctx: &mut PanelCtx, rows: &[crate::
         match row.f {
             F::Switch(_) => {
                 let mut v = ws::on(ctx.props, k, row.key);
-                let var = ws::bindable(k, row).then_some((row.key, VarType::Boolean));
+                // A row without ⚙ in the original still shows a variable an older project set on it (its chip, to remove it).
+                let var = (ws::bindable(k, row) || ctx.bindings.contains_key(row.key)).then_some((row.key, VarType::Boolean));
                 let enabled = !(k == Kind::Barcode && row.key == "show_text" && ws::text(ctx.props, k, "dims") == "2D Barcode");
                 if switch_row(ui, lay, ctx, row.label, var, &mut v, enabled) { ctx.props.spec.insert(row.key.into(), v.to_string()); }
             }

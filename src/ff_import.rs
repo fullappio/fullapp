@@ -1358,6 +1358,10 @@ impl Reader<'_> {
                 if let Some(blur) = num(&c, "boxDecoration.boxShadow.blurRadiusValue.inputValue").filter(|b| *b > 0.0) {
                     p.container_mut().box_shadow = true;
                     *p.elevation_mut() = p.elevation().max(blur / 3.0);
+                    // The Box Shadow's own values: those of the elevation (blur 3 ×, offset 1 ×).
+                    let e = p.elevation() as f64;
+                    p.spec.insert("shadow_blur".into(), crate::shaders::dart_double(e * 3.0));
+                    p.spec.insert("shadow_dy".into(), crate::shaders::dart_double(e));
                 }
                 if let Some(path) = text_of(&c, "boxDecoration.image.pathValue.inputValue") { p.container_mut().background_image = self.asset(&path); }
                 if let Some(w) = num(&c, "minDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_width = w; }
@@ -1682,7 +1686,9 @@ fn kinds() -> HashMap<&'static str, Kind> {
     for category in PALETTE { for k in category.kinds { map.insert(k.label(), *k); } }
     for k in [Kind::Tab, Kind::TabBar, Kind::Container, Kind::Text, Kind::RichTextSpan, Kind::DataTableHeader, Kind::SlidableActionWidget] { map.insert(k.label(), k); }
     // The original's type names where the rebuild's label differs.
-    for (name, k) in [("Form", Kind::Form), ("RichTextSpan", Kind::RichTextSpan), ("Switch", Kind::Switch), ("ToggleIcon", Kind::ToggleIcon)] { map.insert(name, k); }
+    for (name, k) in [("Form", Kind::Form), ("RichTextSpan", Kind::RichTextSpan), ("Switch", Kind::Switch), ("ToggleIcon", Kind::ToggleIcon),
+        // The archive's own name where the label is the tree's (« GenUIChatWidget »).
+        ("GenUIChat", Kind::GenUIChat)] { map.insert(name, k); }
     map
 }
 

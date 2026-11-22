@@ -58,7 +58,7 @@ class _TableCardState extends State<TableCard> {
                 softWrap: true,
                 child:
                   Text('Edit Header 1',
-                    style: context.appTextStyles.labelLarge,
+                    style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                   ),
               ),
             ),
@@ -67,7 +67,7 @@ class _TableCardState extends State<TableCard> {
                 softWrap: true,
                 child:
                   Text('Edit Header 2',
-                    style: context.appTextStyles.labelLarge,
+                    style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                   ),
               ),
             ),
@@ -76,7 +76,7 @@ class _TableCardState extends State<TableCard> {
                 softWrap: true,
                 child:
                   Text('Edit Header 3',
-                    style: context.appTextStyles.labelLarge,
+                    style: context.appTextStyles.labelLarge.override(color: context.appColors.secondaryText),
                   ),
               ),
             ),

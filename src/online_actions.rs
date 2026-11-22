@@ -1642,10 +1642,10 @@ mod tests {
         assert_eq!(golden.settings, sample.settings);
         assert_eq!(golden.pages[0].root.children.iter().map(|n| n.flows.clone()).collect::<Vec<_>>(), sample.pages[0].root.children.iter().map(|n| n.flows.clone()).collect::<Vec<_>>());
         // What needs the person's Firebase account (its configuration files, the payments' deployed functions, the
-        // Firestore rules) is left,
+        // Firestore rules) or their Google Maps API keys is left,
         // and the settings pages' own Issues (OneSignal's Firebase Authentication…) are the integrations' tests'.
         let pages: Vec<String> = crate::integrations::issues(&golden).into_iter().map(|(_, m)| m).collect();
-        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID") && !m.contains("Firebase config files are not uploaded") && !m.contains("Firebase functions not deployed") && !m.contains("Firestore rules not deployed") && !pages.contains(m)).collect();
+        let problems: Vec<String> = problems_of(&golden).into_iter().filter(|m| !m.contains("Firebase Project ID") && !m.contains("Firebase config files are not uploaded") && !m.contains("Firebase functions not deployed") && !m.contains("Firestore rules not deployed") && !m.contains("requires a Google Maps API key") && !pages.contains(m)).collect();
         assert!(problems.is_empty(), "{problems:?}");
     }
 

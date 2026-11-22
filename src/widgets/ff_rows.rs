@@ -594,8 +594,9 @@ fn one_row(ui: &mut Ui, ctx: &mut PanelCtx, f: &mut Form, row: &R) {
                 let button = Rect::from_center_size(pos2(l.right() + 17.0, cap + 5.5), vec2(20.0, 20.0));
                 crate::bindings::variable_button_at(ui, button, row.label, ctx.id, key, ty, ctx.bindings, ctx.choices);
             }
-            if ctx.bindings.contains_key(row.key) && binding(k, row).is_some() {
-                // A switch set from a variable shows the variable's chip on its line.
+            if ctx.bindings.contains_key(row.key) {
+                // A switch set from a variable shows the variable's chip on its line (without ⚙ in the original, a
+                // variable an older project set: its chip, to remove it).
                 let chip = Rect::from_min_size(pos2(f.x + f.w - HALF, cap - 11.0), vec2(HALF, FIELD));
                 bound_chip(ui, chip, row.key, VarType::Boolean, ctx.bindings);
                 return;

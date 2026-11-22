@@ -5,7 +5,7 @@ rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
 rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
 text 1429.5 14 b4b4b4ff "\u{e0ee}"
 rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
-text 1394 14 b4b4b4ff "\u{e0ba}"
+text 1394 14 5a5a5a80 "\u{e0ba}"
 rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000

@@ -2305,16 +2305,7 @@ impl Node {
     }
 
     pub fn display_name(&self) -> String {
-        if self.name.is_empty() {
-            // The paginated table is « DataTable » in the tree and on the canvas, its panel's head « PaginatedDataTable »
-            // (21-datatable/01-ajout).
-            if self.kind == Kind::PaginatedDataTable { return palette_label(self.kind).to_string(); }
-            // A slidable ListTile is « ListTile » in the tree, on the canvas and in the panel's head (31-slidablelisttile).
-            if self.kind == Kind::SlidableListTile { return "ListTile".into(); }
-            self.kind.label().to_string()
-        } else {
-            self.name.clone()
-        }
+        if self.name.is_empty() { default_name(self.kind).to_string() } else { self.name.clone() }
     }
 
     pub fn walk(&self, f: &mut dyn FnMut(&Node)) {
@@ -2602,6 +2593,18 @@ pub fn default_photo() -> String {
 
 /// What a new page's root has that a new widget of its kind hasn't: the page's whole size. The agent's views compare
 /// a page's root with it (storage::page_root_template).
+/// The name a widget of the kind shows while it has none of its own (`Node::display_name`).
+pub fn default_name(kind: Kind) -> &'static str {
+    match kind {
+        // The paginated table is « DataTable » in the tree and on the canvas, its panel's head « PaginatedDataTable »
+        // (21-datatable/01-ajout).
+        Kind::PaginatedDataTable => palette_label(kind),
+        // A slidable ListTile is « ListTile » in the tree, on the canvas and in the panel's head (31-slidablelisttile).
+        Kind::SlidableListTile => "ListTile",
+        _ => kind.label(),
+    }
+}
+
 pub fn new_page_root(p: &mut WidgetProps) {
     p.width_mode = SizeMode::Fill;
     p.height_mode = SizeMode::Fill;

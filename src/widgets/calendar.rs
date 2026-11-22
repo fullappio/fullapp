@@ -676,10 +676,10 @@ mod tests {
             "showNavigation": null, "bookedDates": null, "titleStyle": null, "selectedDateStyle": null })).unwrap();
         assert!(crate::codegen::widgets_page_file(&p, &p.pages[0]).text.contains(&format!("FullCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, \
             showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], \
-            titleStyle: context.appTextStyles.titleMedium, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, \
-            selectedDateStyle: context.appTextStyles.titleSmall.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, \
+            titleStyle: context.appTextStyles.titleLarge, dayOfWeekStyle: context.appTextStyles.labelMedium, dateStyle: context.appTextStyles.bodyMedium, \
+            selectedDateStyle: context.appTextStyles.bodyLarge.override(color: Colors.white), todayDateStyle: context.appTextStyles.bodyMedium, \
             bookedDateStyle: context.appTextStyles.bodyMedium, inactiveDateStyle: context.appTextStyles.bodyMedium, color: context.appColors.primary, \
-            iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")));
+            iconColor: context.appColors.secondaryText, onChange: (range) => safeSetState(() {{ _values['{id}'] = range; }})),")), "{}", crate::codegen::widgets_page_file(&p, &p.pages[0]).text);
         set(&mut p, json!({ "rangeSelection": "Sometimes" })).unwrap();
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));

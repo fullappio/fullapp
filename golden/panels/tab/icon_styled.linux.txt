@@ -87,9 +87,9 @@ text 1339 749 e6e7eaff ""
 line 1189 800.5 1489 800.5 1 21252aff
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
-text 1406.9 4059.3 9e9e9eff "Example"
-text 1440.3 4094.4 9e9e9eff "\u{e097}"
-text 1411.9 4133.1 9e9e9eff "Column"
+text 1406.9 4056 9e9e9eff "Example"
+text 1440.3 4091.1 9e9e9eff "\u{e097}"
+text 1411.9 4129.7 9e9e9eff "Column"
 circle 1151 67 18 17181cff
 text 1142.5 58.5 e6e7eaff "\u{e29a}"
 circle 1164 3795.1 15 17181cff

@@ -511,7 +511,7 @@ mod tests {
         n.props.height_mode = crate::model::SizeMode::Fixed;
         n.props.height = 300.0;
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullMuxBroadcast(height: 300.0, borderRadius: 12.0, latency: 'low', startWidth: 200.0, startColor: Color(0xFF123456), startRadius: 8.0, startText: 'Go live', liveTextStyle: TextStyle(color: Colors.white), startIcon: Icons.videocam, stopColor: context.appColors.primary),"), "{code}");
+        assert!(code.contains("FullMuxBroadcast(height: 300.0, borderRadius: 12.0, latency: 'low', startWidth: 200.0, startColor: Color(0xFF123456), startRadius: 8.0, startText: 'Go live', liveTextStyle: TextStyle(color: Color(0xFFFFFFFF)), startIcon: Icons.videocam, stopColor: context.appColors.primary),"), "{code}");
     }
 
     /// Mux off in the settings: the original's error; on: none.

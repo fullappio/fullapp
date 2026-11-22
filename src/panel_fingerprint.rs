@@ -272,9 +272,11 @@ mod tests {
         *node.props.bold_mut() = true;
         let id = node.id;
         assert!(fingerprint_selected(node, id, &[]).contains("\"600 - Semi Bold\""));
+        // Unset, its theme style's weight (widgets/flutterflow/28-button).
         let node = Node::new(Kind::Button);
         let id = node.id;
-        assert!(fingerprint_selected(node, id, &[]).contains("\"400 - Normal\""));
+        let weight = if crate::model::Theme::default().style(node.props.style()).bold { "600 - Semi Bold" } else { "400 - Normal" };
+        assert!(fingerprint_selected(node, id, &[]).contains(&format!("\"{weight}\"")));
     }
 
     /// A Button's common Padding section shows the padding around it (spec "outer_padding": 4 / 8 / 4 / 8), not
@@ -987,18 +989,24 @@ mod tests {
             }
         }
         // The switches sit at the right end of their rows.
-        for label in ["Apply to Start & End", "Start at End", "Reorderable", "Shrink Wrap"] {
-            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        let mut click = |app: &mut FlowApp, label: &str| {
+            let output = crate::audit::ui_test::frame(&ctx, app, size, vec![]);
             let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
-            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
-        }
+            crate::audit::ui_test::click_at(&ctx, app, size, egui::pos2(1475.0, y));
+        };
+        for label in ["Apply to Start & End", "Start at End", "Reorderable"] { click(&mut app, label); }
         let n = app.project.pages[0].root.find(id).unwrap();
         let lv = n.props.list_view();
         assert_eq!((lv.apply_to_start_end, lv.start_at_end, lv.reorderable), (true, true, true));
-        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
         // Reorderable shows the drag handle.
         let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         assert!(output.shapes.iter().any(|s| find(&s.shape, "Drag Handle").is_some()));
+        // In the page's Column, Shrink Wrap stays on (off, the list would take an unbounded height: layout_props, the
+        // page selected as in the original, 07-listview/05).
+        click(&mut app, "Shrink Wrap");
+        let n = app.project.pages[0].root.find(id).unwrap();
+        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
+        assert_ne!(app.selected, Some(id));
     }
 
     /// A GridView or StaggeredView with two Text children, changed by `f`.
@@ -1107,6 +1115,8 @@ mod tests {
             app.screenshot = None;
             let mut project = Project::blank("Panels");
             let mut node = grid(kind, |_| {});
+            // As the palette drops it (08-gridview: Shrink Wrap off, Primary on).
+            crate::widgets::palette_defaults(&mut node);
             node.id = crate::model::new_id();
             let id = node.id;
             declare_bound_variables(&mut project, &node);
@@ -1123,8 +1133,9 @@ mod tests {
             }
             let n = app.project.pages[0].root.find(id).unwrap();
             if kind == Kind::GridView {
-                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
-                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("true"));
+                // Each click turns its switch over (08-gridview/05, 06).
+                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("true"));
+                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("false"));
             } else {
                 assert_eq!(n.props.spec.get("shrink_wrap").map(String::as_str), Some("true"));
             }

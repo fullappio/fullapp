@@ -908,13 +908,20 @@ mod tests {
         // A colour of every new theme, which the generator writes itself where a widget leaves it unset (a text
         // field's focused border), taken out of the theme by a file or the agent: said at the widget that writes it.
         let mut q = crate::model::Project::blank("Theme");
-        // Every widget of the palette, new: those whose code writes Primary without naming it are said, at themselves.
+        // Every widget of the palette, new, and each colour of the theme taken out in turn: those whose code writes it
+        // without naming it are said, at themselves.
         q.pages[0].root.children = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter()).map(|k| Node::new(*k)).collect();
-        q.theme.colors.retain(|c| c.name != "Primary");
-        let errors: Vec<String> = of_project(&q).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&q, d)).collect();
-        let at_widgets: Vec<&String> = errors.iter().filter(|e| e.starts_with("HomePage › ") && e.ends_with(": the theme color « Primary » doesn't exist and the code uses it: add it to the theme again")).collect();
-        assert!(!at_widgets.is_empty(), "{errors:?}");
-        assert!(errors.iter().all(|e| !e.contains("Column")), "{errors:?}");
+        let mut at_widgets = vec![];
+        for color in crate::model::Theme::default().colors {
+            let mut r = q.clone();
+            r.theme.colors.retain(|c| c.name != color.name);
+            let errors: Vec<String> = of_project(&r).iter().filter(|d| d.blocks_export && d.message.contains("theme")).map(|d| describe(&r, d)).collect();
+            let suffix = format!(": the theme color « {} » doesn't exist and the code uses it: add it to the theme again", color.name);
+            at_widgets.extend(errors.into_iter().filter(|e| e.starts_with("HomePage › ") && e.ends_with(&suffix)));
+        }
+        assert!(!at_widgets.is_empty());
+        // Not a parent for what its children write.
+        assert!(at_widgets.iter().all(|e| !e.contains("Column")), "{at_widgets:?}");
     }
 
     #[test]

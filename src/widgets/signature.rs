@@ -30,8 +30,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 /// A Signature adds a suggestion of the project (84-signature/01: the bar shows one more): what is drawn is kept only
-/// once an Upload Signature action saves it.
-fn rules(_: &crate::model::Project, _: &Node) -> Vec<(u8, String)> {
+/// once an Upload Signature action saves it, and none does yet.
+fn rules(project: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
+    let saved = crate::action_exports::calls(project).iter()
+        .any(|c| c.kind == "upload_signature" && c.params.get("widget").is_some_and(|w| w.trim() == n.id.to_string()));
+    if saved { return vec![]; }
     vec![(0, "Signature: what is drawn is lost unless an Upload Signature action saves it (Actions › Upload Signature).".into())]
 }
 

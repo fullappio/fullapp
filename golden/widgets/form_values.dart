@@ -121,31 +121,31 @@ allowHalfRating: true,
 safeSetState(() { _values['9513'] = v; });
 context.safePop();
 }, itemBuilder: (context, index) => Icon(Icons.star_rounded, color: tint), direction: Axis.horizontal, initialRating: appValue, unratedColor: tint, itemCount: (appCount).toInt(), itemSize: (appValue).toDouble(), glowColor: tint, itemPadding: EdgeInsets.all(2.0),),
-            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
+            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Colors.transparent, width: 0.0)), child:
               FullCountController(count: (_values['9521'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _values['9521'] = c; });
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Counted'), duration: Duration(milliseconds: 4000)),
 );
-}, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 1, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
             ),
-            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
+            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Colors.transparent, width: 0.0)), child:
               FullCountController(count: (_values['9522'] as int?) ?? 3, updateCount: (c) async {
 safeSetState(() { _values['9522'] = c; });
-}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
             ),
-            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: context.appColors.alternate, width: 2.0)), child:
+            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Colors.transparent, width: 0.0)), child:
               FullCountController(count: (_values['9523'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _values['9523'] = c; });
-}, stepSize: 1, minimum: 2, maximum: 8, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(color: context.appColors.primary, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 1, minimum: 2, maximum: 8, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: 24.0, decrementColor: context.appColors.secondaryText, incrementColor: context.appColors.primary, disabledColor: context.appColors.alternate, textStyle: context.appTextStyles.titleLarge.override(fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
             ),
             Container(width: 160.0, height: 48.0, decoration: BoxDecoration(color: context.appColors.secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: Colors.transparent, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:
               FullCountController(count: (_values['9524'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _values['9524'] = c; });
 }, stepSize: 1, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: context.appColors.secondary, disabledColor: Colors.transparent, textStyle: context.appTextStyles.titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),
             ),
-            Container(width: (appValue).toDouble(), height: (appValue).toDouble(), decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (appValue).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (appValue).toDouble()))]), child:
+            Container(width: (appValue).toDouble(), height: (appValue).toDouble(), decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: tint, width: 0.0), boxShadow: [BoxShadow(blurRadius: (appValue).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (appValue).toDouble()))]), child:
               FullCountController(count: (appCount).toInt(), updateCount: (c) async {
 safeSetState(() { _values['9525'] = c; });
 context.safePop();

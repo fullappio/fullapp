@@ -91,7 +91,7 @@ context.safePop();
               appContext: context,
               focusNode: _focus['9601'],
               length: 6,
-              textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+              textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
               keyboardType: TextInputType.number,
               animationType: AnimationType.slide,
               obscureText: false,
@@ -106,6 +106,7 @@ context.safePop();
               useHapticFeedback: false,
               enableActiveFill: false,
               showCursor: true,
+              cursorColor: context.appColors.primary,
               errorTextSpace: 16.0,
               pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: context.appColors.primaryText, inactiveColor: context.appColors.alternate, selectedColor: context.appColors.primary),
               onChanged: (v) async {
@@ -139,7 +140,8 @@ ScaffoldMessenger.of(context).showSnackBar(
               showCursor: true,
               cursorColor: context.appColors.primary,
               errorTextSpace: 20.0,
-              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFE53935), inactiveColor: context.appColors.secondary, errorBorderColor: context.appColors.error, activeFillColor: context.appColors.accent1, inactiveFillColor: context.appColors.accent1, selectedFillColor: context.appColors.accent1, errorBorderWidth: 3.0),
+              backgroundColor: context.appColors.accent1,
+              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFE53935), inactiveColor: context.appColors.secondary, errorBorderColor: context.appColors.error, errorBorderWidth: 3.0),
               onChanged: (v) async {
 safeSetState(() { _values['9602'] = v; });
 },
@@ -148,7 +150,7 @@ safeSetState(() { _values['9602'] = v; });
               appContext: context,
               focusNode: _focus['9603'],
               length: 6,
-              textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+              textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
               keyboardType: TextInputType.emailAddress,
               animationType: AnimationType.none,
               obscureText: false,
@@ -179,7 +181,7 @@ ScaffoldMessenger.of(context).showSnackBar(
               appContext: context,
               focusNode: _focus['9604'],
               length: (count).toInt(),
-              textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble()),
+              textStyle: context.appTextStyles.bodyLarge.override(color: tint, fontSize: (appValue).toDouble()),
               keyboardType: TextInputType.number,
               animationType: AnimationType.slide,
               animationDuration: Duration(milliseconds: (appValue).toInt()),
@@ -197,7 +199,8 @@ ScaffoldMessenger.of(context).showSnackBar(
               showCursor: true,
               cursorColor: tint,
               errorTextSpace: (appValue).toDouble(),
-              pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: (appValue).toDouble(), fieldWidth: (appValue).toDouble(), borderRadius: BorderRadius.circular((appValue).toDouble()), borderWidth: (appValue).toDouble(), activeColor: tint, inactiveColor: tint, selectedColor: tint, errorBorderColor: tint, activeFillColor: tint, inactiveFillColor: tint, selectedFillColor: tint, errorBorderWidth: (appValue).toDouble()),
+              backgroundColor: tint,
+              pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: (appValue).toDouble(), fieldWidth: (appValue).toDouble(), borderRadius: BorderRadius.circular((appValue).toDouble()), borderWidth: (appValue).toDouble(), activeColor: tint, inactiveColor: tint, selectedColor: tint, errorBorderColor: tint, errorBorderWidth: (appValue).toDouble()),
               onChanged: (v) async {
 safeSetState(() { _values['9604'] = v; });
 },
@@ -212,7 +215,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 appContext: context,
                 focusNode: _focus['9605'],
                 length: 6,
-                textStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText),
+                textStyle: context.appTextStyles.bodyLarge.override(color: context.appColors.primaryText),
                 keyboardType: TextInputType.number,
                 animationType: AnimationType.slide,
                 obscureText: false,
@@ -227,6 +230,7 @@ ScaffoldMessenger.of(context).showSnackBar(
                 useHapticFeedback: false,
                 enableActiveFill: false,
                 showCursor: true,
+                cursorColor: context.appColors.primary,
                 errorTextSpace: 16.0,
                 pinTheme: PinTheme(shape: PinCodeFieldShape.box, fieldHeight: 44.0, fieldWidth: 44.0, borderRadius: BorderRadius.circular(12.0), borderWidth: 2.0, activeColor: context.appColors.primaryText, inactiveColor: context.appColors.alternate, selectedColor: context.appColors.primary),
                 onChanged: (v) async {
@@ -271,9 +275,9 @@ dynamicPressureSupported: true,
               loadingColor: Color(0xFFFFFFFF),
               child: Text('Button', style: context.appTextStyles.titleSmall.override(color: Color(0xFFFFFFFF))),
             )),
-            FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
+            FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderRadius: 8.0, dense: false),
             FullCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: context.appTextStyles.titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, borderType: 'Underline', filled: false, borderColor: Color(0xFFE53935), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),
-            FullCreditCardForm(obscureNumber: flag, obscureCvv: flag, spacing: (appValue).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble(), letterSpacing: (appValue).toDouble(), lineHeight: (appValue).toDouble()), borderType: name, filled: flag, borderColor: tint, fillColor: tint, borderWidth: (appValue).toDouble(), borderRadius: (appValue).toDouble(), contentPadding: EdgeInsets.all(12.0), dense: flag),
+            FullCreditCardForm(obscureNumber: flag, obscureCvv: flag, spacing: (appValue).toDouble(), textStyle: context.appTextStyles.bodyMedium.override(color: tint, fontSize: (appValue).toDouble(), letterSpacing: (appValue).toDouble(), lineHeight: (appValue).toDouble()), borderType: name, filled: flag, borderColor: tint, fillColor: tint, borderWidth: (appValue).toDouble(), borderRadius: (appValue).toDouble(), dense: flag),
             InkWell(
               onTap: () async {
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -282,7 +286,7 @@ dynamicPressureSupported: true,
                 );
               },
               child:
-              FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
+              FullCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: context.appTextStyles.bodyMedium, borderType: 'Outline', filled: true, fillColor: context.appColors.secondaryBackground, borderRadius: 8.0, dense: false),
             ),
           ],
         ),

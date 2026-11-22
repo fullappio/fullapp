@@ -85,8 +85,11 @@ fn the_lists_and_defaults_are_the_originals() {
     assert_eq!(choices(Kind::Transform, "type"), (vec!["Scale", "Skew", "Rotate", "Translate"], "Rotate"));
     let blur = new(Kind::Blur);
     assert_eq!((blur.props.value(), blur.props.fill().clone()), (2.0, crate::model::ColorRef::None));
-    let ad = new(Kind::AdBanner);
-    assert_eq!((ad.props.width, ad.props.spec.get("width_unit").map(String::as_str), ad.props.height), (100.0, Some("%"), 50.0));
+    // Dropped from the palette: Width 100 % of the screen (its template keeps no spec entry).
+    let mut ad = new(Kind::AdBanner);
+    crate::widgets::palette_defaults(&mut ad);
+    assert_eq!((ad.props.width_mode, ad.props.width, ad.props.spec.get("width_unit").map(String::as_str), ad.props.height),
+        (crate::model::SizeMode::Fixed, 100.0, Some("%"), 50.0));
     // The static map's tilt and rotation read « 0 », its zoom « 12 ».
     let map = Node::new(Kind::StaticMap);
     assert_eq!((ws::text(&map.props, Kind::StaticMap, "zoom"), ws::text(&map.props, Kind::StaticMap, "tilt")), ("12".to_string(), "0".to_string()));

@@ -148,7 +148,8 @@ impl Reader<'_> {
         let mut n = Map::new();
         n.insert("id".into(), json!(id_of_key(k).unwrap_or(0)));
         n.insert("kind".into(), serde_json::to_value(kind).unwrap_or_default());
-        if let Some(name) = file.get("name").and_then(Value::as_str).filter(|name| *name != kind.label()) { n.insert("name".into(), json!(name)); }
+        // The name a widget shows while it has none (« DataTable » for a PaginatedDataTable) isn't one of its own.
+        if let Some(name) = file.get("name").and_then(Value::as_str).filter(|name| *name != kind.label() && *name != crate::model::default_name(kind)) { n.insert("name".into(), json!(name)); }
         // Its settings, in its type's section.
         let registry = crate::widgets::agent_names(kind);
         let template = crate::storage::template_value(kind);

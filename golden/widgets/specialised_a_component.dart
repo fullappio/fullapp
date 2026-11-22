@@ -64,7 +64,7 @@ class _SpecialCardState extends State<SpecialCard> {
           child: const SizedBox(),
         ),
         ),
-        ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+        ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
           child:
             const SizedBox(),
         ),

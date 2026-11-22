@@ -386,7 +386,7 @@ const OWN_BINDINGS: &[(Kind, &[&str])] = &[
         "data_row_height", "heading_row_color", "heading_row_height", "hide_default_dividers", "hide_paginator", "horizontal_divider_color",
         "horizontal_divider_thickness", "min_width", "num_rows", "radius", "row_color", "show_first_last", "sort_icon_color", "table_height", "table_width"]),
     (Kind::RadioButton, &["allow_unselected", "initial_option", "selected.size", "selected.color", "selected.line_height", "selected.letter_spacing"]),
-    (Kind::StaticMap, CORNERS), (Kind::Timer, &["initial_time", "update_interval"]),
+    (Kind::StaticMap, CORNERS), (Kind::MediaDisplay, CORNERS), (Kind::Timer, &["initial_time", "update_interval"]),
     (Kind::TextField, &["align_label_with_hint", "dense", "filled"]),
     (Kind::GenUIChat, &["auto_scroll", "avatars", "follow_ups", "header", "header_icon_on", "welcome", "welcome_icon_on"]),
 ];
@@ -5873,7 +5873,7 @@ mod tests {
         n.props.spec.insert("mem_w".into(), "300".into());
         n.props.spec.insert("mem_h".into(), "200".into());
         let got = bug_page(vec![n]);
-        assert!(got.contains("CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/b.png', memCacheWidth: 300, memCacheHeight: 200,\n"), "\n{got}");
+        assert!(got.contains("CachedNetworkImage(fadeInDuration: Duration(milliseconds: 500), fadeOutDuration: Duration(milliseconds: 500), imageUrl: 'https://example.com/b.png', memCacheWidth: 300, memCacheHeight: 200,\n"), "\n{got}");
         assert!(!got.contains(" cacheWidth:") && !got.contains(" cacheHeight:"), "\n{got}");
     }
 

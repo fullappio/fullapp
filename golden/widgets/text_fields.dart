@@ -83,7 +83,7 @@ class _HomePageState extends State<HomePage> {
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             TextFormField(
               initialValue: (_values['9401'] ?? '').toString(),

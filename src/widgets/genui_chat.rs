@@ -990,7 +990,7 @@ mod tests {
         n.props.height_mode = crate::model::SizeMode::Fixed;
         n.props.height = 500.0;
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FullGenUIChat(height: 500.0, model: 'gemini-2.5-pro', thinkingMessage: 'Hmm...', placeholderText: 'Ask', backgroundColor: Colors.white, borderRadius: 0.0, userBubbleColor: context.appColors.primary, showHeader: false, welcomeIcon: Icons.auto_awesome, starterPrompts: ['Hi'], scrollDuration: 150.0),"), "{code}");
+        assert!(code.contains("FullGenUIChat(height: 500.0, model: 'gemini-2.5-pro', thinkingMessage: 'Hmm...', placeholderText: 'Ask', backgroundColor: Color(0xFFFFFFFF), borderRadius: 0.0, userBubbleColor: context.appColors.primary, showHeader: false, welcomeIcon: Icons.auto_awesome, starterPrompts: ['Hi'], scrollDuration: 150.0),"), "{code}");
     }
 
     /// Without Firebase, the original's error; the Issues panel names its source.

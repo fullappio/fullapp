@@ -42,7 +42,12 @@ static PROPS: [PropSpec; 6] = [
     PropSpec { name: "backdrop", label: "Backdrop", ty: PropType::Bool, optional: false, help: "blur what is behind the widget (BackdropFilter) instead of its child", binding: None, fields: &["form.backdrop"],
         get: |p| json!(p.form().backdrop), set: |p, v| { p.form_mut().backdrop = from("backdrop", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the backdrop's ClipRRect (shown with Backdrop and Apply Clip; an older project's stored radius until set)", binding: Some("clip_radius"), fields: &["spec.clip_radius"],
-        get: |p| json!(clip_radius(p)), set: |p, v| { let r: f32 = from("borderRadius", v)?; p.spec.insert("clip_radius".into(), crate::shaders::dart_double(r as f64)); Ok(()) } },
+        get: |p| json!(clip_radius(p)), set: |p, v| {
+            let r: f32 = from("borderRadius", v)?;
+            // The older radius shown again changes nothing (the agent's view reads back the same).
+            if !(p.spec.get("clip_radius").is_none() && r == p.radius()) { p.spec.insert("clip_radius".into(), crate::shaders::dart_double(r as f64)); }
+            Ok(())
+        } },
     // Not `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "a tint over the backdrop (a Container's color; none when new, no row in the panel)", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
@@ -70,7 +75,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     let cap = f.switch();
     ff::switch_label(ui, f.x, cap, "Should Apply Blur", Some(("apply_blur", VarType::Boolean)), id, ctx.bindings, ctx.choices);
-    if !ctx.bindings.contains_key("apply_blur") {
+    // Set from a variable: the variable's chip on its line, as a spec row's switch (ff_rows::rows_in).
+    let chip = egui::Rect::from_min_size(egui::pos2(f.x + f.w - ff::HALF, cap - 11.0), egui::vec2(ff::HALF, ff::FIELD));
+    if !ff::bound_chip(ui, chip, "apply_blur", VarType::Boolean, ctx.bindings) {
         let mut on = ctx.props.form().apply_blur;
         let dim = on && !ctx.props.spec.contains_key("apply_blur_set");
         if ff::switch_look(ui, Id::new(("blur-apply", id)), f.x + f.w, cap + 4.5, &mut on, dim).changed() {

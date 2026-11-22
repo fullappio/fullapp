@@ -14,72 +14,68 @@ rect 1182 45 318 8927 fill 131416ff stroke 0 00000000
 rect 1188 45 302 8921 fill 16181bff stroke 1 2e333aff
 text 1201 59.5 e6e7eaff "\u{e59d}"
 text 1222 58.5 e6e7eaff "RichTextSpan"
-rect 1201 82 200 32 fill 121415ff stroke 1 2e333aff
+rect 1201 82 276 32 fill 121415ff stroke 1 2e333aff
 text 1211 90 e6e7eaff "RichTextSpan"
-text 1415.5 89.5 969aa1ff "\u{e915}"
-text 1454 90 969aa1ff "\u{e207}"
 rect 1201 125 276 32 fill 1b1e22ff stroke 1 23272dff
-rect 1204 128 49.2 26 fill 16181bff stroke 0 00000000
-text 1219.6 132 e6e7eaff "\u{e924}"
-text 1274.8 132 969aa1ff "\u{e906}"
-text 1330 132 969aa1ff "\u{e902}"
-text 1386.2 133 969aa1ff "\u{e13c}"
-text 1440.4 132 969aa1ff "\u{e99f}"
+rect 1204 128 63 26 fill 16181bff stroke 0 00000000
+text 1226.5 132 e6e7eaff "\u{e924}"
+text 1295.5 132 969aa1ff "\u{e906}"
+text 1365.5 133 969aa1ff "\u{e13c}"
+text 1433.5 132 969aa1ff "\u{e99f}"
 rect 1201 165 276 32 fill 121415ff stroke 1 2e333aff
 text 1215 174 969aa1ff "\u{e151}"
 text 1236 172.5 8a8b8c99 "Search properties..."
 text 1236 172.5 e6e7eaff ""
-rect 1201 198 276 902.4 fill 00000000 stroke 0 00000000
-rect 1201 198 16 24 fill 00000000 stroke 0 00000000
-text 1201 202 b4b4b4ff "\u{e092}"
-rect 1225 198 103.7 24 fill 00000000 stroke 0 00000000
-text 1225 202 b4b4b4ff "Back to RichText"
-text 1201 232 e6e7eaff "TextSpan"
-text 1201 258.5 e6e7eaff "Text"
-text 1232 258.5 dd976dff "\u{e986}"
-rect 1201 284 276 35.4 fill 16191dff stroke 1 333c43ff
-text 1205 286 e6e7eaff "Keyed"
-text 1201 349.4 e6e7eaff "Text Style"
-text 1461.5 349.9 969aa1ff "\u{e06d}"
-text 1201 375.4 e6e7eaff "Change the text style for this text span."
-text 1201 396.4 e6e7eaff "Theme Text Style"
-rect 1201 417.4 276 32 fill 00000000 stroke 1 252a30ff
-rect 1211 427.4 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1231 425.4 e6e7eaff "Body Medium"
-text 1365.8 426.4 969aa1ff "Normal, 14.0px"
-text 1456.5 426.9 969aa1ff "\u{e06d}"
-text 1201 459.9 e6e7eaff "Color"
-text 1237.2 459.9 dd976dff "\u{e986}"
-rect 1201 488.4 18 18 fill 00000000 stroke 1 2a2c31ff
-rect 1227 485.4 138 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 494.3 9.8 6.3
-text 1235 489.4 b4b4b4ff "None"
-shape 1374.5 486.9 38.3 21
-rect 1373 485.4 40 24 fill 00000000 stroke 1 1e2024ff
-text 1201 519.9 e6e7eaff "Font Size"
-text 1259.8 519.9 dd976dff "\u{e986}"
-rect 1201 545.4 42 24 fill 1e2024ff stroke 1 333c43ff
-text 1209 549.4 b4b4b4ff "0 px"
-text 1201 545.4 e6e7eaff "0 = style"
-text 1201 575.4 e6e7eaff "Bold"
-rect 1201 596.4 24 24 fill 00000000 stroke 0 00000000
-text 1222 600.4 b4b4b4ff ""
-rect 1204 601.4 14 14 fill 1e2024ff stroke 1 333c43ff
-text 1201 626.4 e6e7eaff "Italic"
-rect 1201 647.4 24 24 fill 00000000 stroke 0 00000000
-text 1222 651.4 b4b4b4ff ""
-rect 1204 652.4 14 14 fill 1e2024ff stroke 1 333c43ff
-text 1201 677.4 e6e7eaff "Underline"
-rect 1201 698.4 24 24 fill 00000000 stroke 0 00000000
-text 1222 702.4 b4b4b4ff ""
-rect 1204 703.4 14 14 fill 1e2024ff stroke 1 333c43ff
-line 1189 733.9 1489 733.9 1 21252aff
-text 1201 752.4 e6e7eaff "Testing"
-text 1461.5 752.9 969aa1ff "\u{e06d}"
-text 1201 778.4 e6e7eaff "Value Key"
-rect 1201 799.4 276 20 fill 16191dff stroke 1 333c43ff
-text 1205 801.4 e6e7eaff "span-key"
-line 1189 830.9 1489 830.9 1 21252aff
+rect 1201 198 276 800 fill 00000000 stroke 0 00000000
+text 1202 210.5 e6e7eaff "\u{e048}"
+text 1225 211 e6e7eaff "Back to RichText"
+line 1189 239.5 1489 239.5 1 21252aff
+text 1201 251 919aa4ff "TextSpan"
+text 1265.1 251.5 dd976dff "\u{e986}"
+rect 1201 273 276 32 fill 00000000 stroke 1 2e333aff
+text 1211 281 f3f5f7ff "Keyed"
+line 1189 304.5 1489 304.5 1 21252aff
+text 1201 323 e6e7eaff "Text Style"
+text 1461.5 323.5 969aa1ff "\u{e06d}"
+text 1201 352 919aa4ff "Theme Text Style"
+rect 1201 374 276 32 fill 00000000 stroke 1 2e333aff
+rect 1212 384 12 12 fill 14181bff stroke 1 2e333aff
+text 1231 382 f3f5f7ff "Body Medium"
+text 1362.5 382.5 919aa4ff "Normal, 14.0px"
+text 1454.5 383.5 919aa4ff "\u{e06d}"
+text 1201 415 919aa4ff "Font Family"
+rect 1201 437 276 32 fill 00000000 stroke 1 2e333aff
+text 1212 445 f3f5f7ff "Secondary Family"
+text 1454.5 446.5 919aa4ff "\u{e06d}"
+text 1201 479 919aa4ff "Font Weight"
+text 1369 480 919aa4ff "Styling"
+rect 1201 501 154 32 fill 121415ff stroke 1 2e333aff
+text 1211 509 f3f5f7ff "400 - Normal"
+text 1332.5 510.5 919aa4ff "\u{e06d}"
+rect 1369 501 108 32 fill 1b1e22ff stroke 0 00000000
+text 1379.5 509.5 919aa4ff "\u{e0fb}"
+text 1415.5 509.5 919aa4ff "\u{e19a}"
+text 1451.5 509.5 919aa4ff "\u{e177}"
+text 1201 543 919aa4ff "Font Size"
+text 1263.1 543.5 dd976dff "\u{e986}"
+text 1345 543 919aa4ff "Text Color"
+text 1414.3 543.5 dd976dff "\u{e986}"
+rect 1201 565 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 573 f3f5f7ff "14.0"
+rect 1345 565 132 32 fill 00000000 stroke 1 2e333aff
+rect 1354.5 573.5 15 15 fill 14181bff stroke 1 3a3f45ff
+text 1378 573 f3f5f7ff "Primary Text"
+text 1201 610 919aa4ff "Line Height"
+text 1276.2 610.5 dd976dff "\u{e986}"
+text 1345 610 919aa4ff "Letter Spacing"
+text 1440.4 610.5 dd976dff "\u{e986}"
+rect 1201 632 132 32 fill 00000000 stroke 1 2e333aff
+text 1211 640 f3f5f7ff ""
+rect 1345 632 132 32 fill 00000000 stroke 1 2e333aff
+text 1355 640 f3f5f7ff ""
+line 1189 675.5 1489 675.5 1 21252aff
+text 1201 694 e6e7eaff "Additional Flutter Properties"
+text 1461.5 694.5 969aa1ff "\u{e06f}"
 line 1182 45 1182 8972 0 00000000
 rect 1138.6 4167.4 6.7 150.5 fill 323232ff stroke 0 00000000
 circle 1151 67 18 17181cff

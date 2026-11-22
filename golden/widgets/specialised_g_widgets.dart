@@ -257,14 +257,23 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
 
   Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
+  // The drag the Allowed Swipe Direction lets through: an axis (Horizontal, Vertical), one way (Left, Right, Up, Down)
+  // or any (All).
+  Offset _allowed(Offset o) {
+    final dir = widget.direction;
+    var dx = (dir == 'Vertical' || dir == 'Up' || dir == 'Down') ? 0.0 : o.dx;
+    var dy = (dir == 'Horizontal' || dir == 'Left' || dir == 'Right') ? 0.0 : o.dy;
+    if ((dir == 'Left' && dx > 0) || (dir == 'Right' && dx < 0)) dx = 0;
+    if ((dir == 'Up' && dy > 0) || (dir == 'Down' && dy < 0)) dy = 0;
+    return Offset(dx, dy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = widget.children.length;
     if (n == 0 || (!widget.loop && top >= n)) return SizedBox(height: widget.height);
     final remaining = widget.loop ? n : n - top;
     final shown = remaining < widget.displayCount ? remaining : widget.displayCount;
-    final horizontal = widget.direction != 'Vertical';
-    final vertical = widget.direction != 'Horizontal';
     return SizedBox(
       height: widget.height,
       child: Padding(
@@ -280,7 +289,7 @@ class _FullSwipeableStackState extends State<FullSwipeableStack> {
                         child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
-                        onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
+                        onPanUpdate: (d) => setState(() => drag = _allowed(drag + d.delta)),
                         onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,
@@ -337,13 +346,16 @@ class FullCheckboxGroup extends StatefulWidget {
 class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
   late final selected = <String>{...widget.initiallySelected};
 
+  // As wide as its parent, a compact shrink-wrapped Checkbox a row (rows of 32).
   @override
-  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) => SizedBox(width: double.infinity, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final o in widget.options)
           Padding(
             padding: widget.itemPadding,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 value: selected.contains(o),
                 activeColor: widget.activeColor,
                 checkColor: widget.checkColor,
@@ -359,7 +371,7 @@ class _FullCheckboxGroupState extends State<FullCheckboxGroup> {
               Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
             ]),
           ),
-      ]);
+      ]));
 }
 
 class FullCreditCardForm extends StatelessWidget {
@@ -776,7 +788,7 @@ class _FullChoiceChipsState extends State<FullChoiceChips> {
 }
 
 class FullCountController extends StatefulWidget {
-  const FullCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const FullCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.incrementIconSize, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -785,6 +797,7 @@ class FullCountController extends StatefulWidget {
   final IconData decrementIcon;
   final IconData incrementIcon;
   final double iconSize;
+  final double? incrementIconSize;
   final Color? decrementColor;
   final Color? incrementColor;
   final Color? disabledColor;
@@ -808,15 +821,13 @@ class _FullCountControllerState extends State<FullCountController> {
     widget.updateCount(v);
   }
 
+  // The icons as they are, the count in its padding, spread evenly across the box.
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: widget.contentPadding,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
-          IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
-        ]),
-      );
+  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        InkWell(onTap: canDecrement ? () => _set(count - widget.stepSize) : null, child: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor)),
+        Padding(padding: widget.contentPadding, child: Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)),
+        InkWell(onTap: canIncrement ? () => _set(count + widget.stepSize) : null, child: Icon(widget.incrementIcon, size: widget.incrementIconSize ?? widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor)),
+      ]);
 }
 
 class FullTimer extends StatefulWidget {
@@ -886,13 +897,14 @@ class _FullTimerState extends State<FullTimer> {
   String _text() {
     final s = ms ~/ 1000;
     String two(int v) => v.toString().padLeft(2, '0');
-    switch (widget.format) {
+    final hundredths = widget.format.endsWith('.SS') ? '.${two((ms % 1000) ~/ 10)}' : '';
+    switch (widget.format.replaceAll('.SS', '')) {
       case 'HH:mm:ss':
-        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}$hundredths';
       case 'ss':
-        return '$s';
+        return '$s$hundredths';
       default:
-        return '${two(s ~/ 60)}:${two(s % 60)}';
+        return '${two(s ~/ 60)}:${two(s % 60)}$hundredths';
     }
   }
 
@@ -937,7 +949,7 @@ class FullCalendar extends StatefulWidget {
 
 class _FullCalendarState extends State<FullCalendar> {
   static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  static const days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   late DateTime focused = widget.initialDate ?? DateTime.now();
   DateTime? start;
   DateTime? end;
@@ -1019,8 +1031,7 @@ class _FullCalendarState extends State<FullCalendar> {
                   margin: const EdgeInsets.all(2),
                   // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
                   decoration: BoxDecoration(
-                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (widget.classic && today ? (widget.color ?? Colors.blue).withAlpha(115) : null)),
-                    border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withAlpha(64) : (today ? (widget.color ?? Colors.blue).withAlpha(widget.classic ? 115 : 51) : null)),
                     shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
                     borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
                   ),
@@ -1140,6 +1151,444 @@ class _FullChatState extends State<FullChat> {
         ),
       ]),
     );
+  }
+}
+
+/// GenUI Chat's look: the header, the welcome message, the starter prompts, the conversation and the input. Its
+/// agent (Firebase AI Logic) isn't exported: a message sent joins the conversation, the Thinking Message answers.
+class FullGenUIChat extends StatefulWidget {
+  const FullGenUIChat({
+    super.key,
+    this.height,
+    this.model = 'gemini-3-flash-preview',
+    this.systemPrompt = '',
+    this.thinkingMessage = 'Thinking...',
+    this.buildingMessage = 'Putting it together...',
+    this.backgroundColor = const Color(0xFFF5F5F5),
+    this.borderRadius = 12,
+    this.padding = const EdgeInsets.all(16),
+    this.maxMessageWidth,
+    this.messageSpacing = 8,
+    this.userBubbleColor,
+    this.userTextColor,
+    this.userBubbleRadius = 16,
+    this.aiBubbleColor,
+    this.aiTextColor,
+    this.aiBubbleRadius = 16,
+    this.sendIconColor,
+    this.sendButtonColor,
+    this.inputColor = Colors.white,
+    this.inputRadius = 24,
+    this.inputPadding = EdgeInsets.zero,
+    this.placeholderText = 'Type a message...',
+    this.showWelcome = true,
+    this.welcomeTitle = 'Start a conversation',
+    this.welcomeSubtitle = 'Type a message below to begin.',
+    this.showWelcomeIcon = true,
+    this.welcomeIcon = Icons.chat_bubble_outline,
+    this.welcomeIconColor,
+    this.starterPrompts = const [],
+    this.suggestFollowUps = false,
+    this.showHeader = true,
+    this.headerTitle = 'Chat Assistant',
+    this.headerColor,
+    this.headerTextColor,
+    this.showHeaderIcon = true,
+    this.headerIcon = Icons.smart_toy,
+    this.showAvatars = true,
+    this.avatarSize = 32,
+    this.userAvatar = '',
+    this.aiAvatar = '',
+    this.autoScroll = true,
+    this.scrollDuration = 300,
+  });
+
+  /// The chat's height; 400 while unset.
+  final double? height;
+  /// AI Model, Custom System Prompt, Building Message, Suggest Follow-ups: the agent's, online.
+  final String model;
+  final String systemPrompt;
+  final String thinkingMessage;
+  final String buildingMessage;
+  final Color? backgroundColor;
+  final double borderRadius;
+  final EdgeInsetsGeometry padding;
+  final double? maxMessageWidth;
+  final double messageSpacing;
+  final Color? userBubbleColor;
+  final Color? userTextColor;
+  final double userBubbleRadius;
+  final Color? aiBubbleColor;
+  final Color? aiTextColor;
+  final double aiBubbleRadius;
+  final Color? sendIconColor;
+  final Color? sendButtonColor;
+  final Color? inputColor;
+  final double inputRadius;
+  final EdgeInsetsGeometry inputPadding;
+  final String placeholderText;
+  final bool showWelcome;
+  final String welcomeTitle;
+  final String welcomeSubtitle;
+  final bool showWelcomeIcon;
+  final IconData welcomeIcon;
+  final Color? welcomeIconColor;
+  final List<String> starterPrompts;
+  final bool suggestFollowUps;
+  final bool showHeader;
+  final String headerTitle;
+  final Color? headerColor;
+  final Color? headerTextColor;
+  final bool showHeaderIcon;
+  final IconData headerIcon;
+  final bool showAvatars;
+  final double avatarSize;
+  final String userAvatar;
+  final String aiAvatar;
+  final bool autoScroll;
+  final double scrollDuration;
+
+  @override
+  State<FullGenUIChat> createState() => _FullGenUIChatState();
+}
+
+class _FullGenUIChatState extends State<FullGenUIChat> {
+  static const accent = Color(0xFF3C88ED);
+  final controller = TextEditingController();
+  final scroll = ScrollController();
+  /// (sent by this user, text).
+  final List<(bool, String)> messages = [];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void send(String text) {
+    text = text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      messages.add((true, text));
+      // The agent isn't exported: its Thinking Message answers.
+      messages.add((false, widget.thinkingMessage));
+      controller.clear();
+    });
+    if (widget.autoScroll) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!scroll.hasClients) return;
+        scroll.animateTo(scroll.position.maxScrollExtent, duration: Duration(milliseconds: widget.scrollDuration.round()), curve: Curves.easeOut);
+      });
+    }
+  }
+
+  Widget avatar(bool mine) {
+    final path = mine ? widget.userAvatar : widget.aiAvatar;
+    final image = path.isEmpty ? null : (path.startsWith('http') ? NetworkImage(path) : AssetImage(path)) as ImageProvider;
+    return CircleAvatar(
+      radius: widget.avatarSize / 2,
+      backgroundColor: mine ? accent : const Color(0xFF9E9E9E),
+      backgroundImage: image,
+      child: image == null ? Icon(mine ? Icons.person : Icons.smart_toy, size: widget.avatarSize * 0.6, color: Colors.white) : null,
+    );
+  }
+
+  Widget bubble(BuildContext context, bool mine, String text) {
+    final maxWidth = widget.maxMessageWidth ?? MediaQuery.sizeOf(context).width * 0.75;
+    final body = Flexible(
+      child: Container(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: mine ? (widget.userBubbleColor ?? accent) : (widget.aiBubbleColor ?? Colors.white),
+          borderRadius: BorderRadius.circular(mine ? widget.userBubbleRadius : widget.aiBubbleRadius),
+        ),
+        child: Text(text, style: TextStyle(color: mine ? (widget.userTextColor ?? Colors.white) : (widget.aiTextColor ?? Colors.black87), fontSize: 14)),
+      ),
+    );
+    return Row(
+      mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (widget.showAvatars && !mine) ...[avatar(false), const SizedBox(width: 8)],
+        body,
+        if (widget.showAvatars && mine) ...[const SizedBox(width: 8), avatar(true)],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final headerInk = widget.headerTextColor ?? accent;
+    return Container(
+      height: widget.height ?? 400,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: widget.backgroundColor, borderRadius: BorderRadius.circular(widget.borderRadius)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.showHeader)
+          Container(
+            height: 56,
+            color: widget.headerColor ?? const Color(0xFFDFE9F4),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              if (widget.showHeaderIcon) ...[Icon(widget.headerIcon, size: 24, color: headerInk), const SizedBox(width: 8)],
+              Flexible(child: Text(widget.headerTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: headerInk, fontSize: 16, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+        Expanded(
+          child: messages.isNotEmpty
+              ? ListView.separated(
+                  controller: scroll,
+                  padding: widget.padding,
+                  itemCount: messages.length,
+                  separatorBuilder: (_, __) => SizedBox(height: widget.messageSpacing),
+                  itemBuilder: (context, i) => bubble(context, messages[i].$1, messages[i].$2),
+                )
+              : !widget.showWelcome
+                  ? const SizedBox.shrink()
+                  : Center(
+                      child: SingleChildScrollView(
+                        padding: widget.padding,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (widget.showWelcomeIcon) ...[Icon(widget.welcomeIcon, size: 64, color: widget.welcomeIconColor ?? accent), const SizedBox(height: 16)],
+                          Text(widget.welcomeTitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF1E1E1E), fontSize: 20, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          Text(widget.welcomeSubtitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF616161), fontSize: 14)),
+                        ]),
+                      ),
+                    ),
+        ),
+        if (messages.isEmpty && widget.starterPrompts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final prompt in widget.starterPrompts) ActionChip(label: Text(prompt), onPressed: () => send(prompt)),
+            ]),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 12, 12),
+          child: Container(
+            height: 50,
+            padding: widget.inputPadding,
+            decoration: BoxDecoration(color: widget.inputColor, borderRadius: BorderRadius.circular(widget.inputRadius)),
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onSubmitted: send,
+                  style: const TextStyle(fontSize: 16),
+                  decoration: InputDecoration.collapsed(hintText: widget.placeholderText, hintStyle: const TextStyle(color: Color(0xFF757575), fontSize: 16)),
+                ),
+              ),
+              InkWell(
+                onTap: () => send(controller.text),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: widget.sendButtonColor ?? const Color(0xFF1F1F1F), shape: BoxShape.circle),
+                  child: Icon(Icons.arrow_upward, size: 18, color: widget.sendIconColor ?? Colors.white),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// MuxBroadcast's look: the camera's place, its start, flip camera and stop buttons, « Live » and the time on
+/// air. Mux's live streaming isn't exported: nothing is sent anywhere.
+class FullMuxBroadcast extends StatefulWidget {
+  const FullMuxBroadcast({
+    super.key,
+    this.height,
+    this.borderRadius = 0,
+    this.latency = 'standard',
+    this.audioChannel = 'stereo',
+    this.startWidth = 160,
+    this.startHeight = 50,
+    required this.startColor,
+    this.startElevation = 0,
+    this.startBorderColor = Colors.transparent,
+    this.startBorderWidth = 1,
+    this.startRadius = 40,
+    this.startText = 'Start Stream',
+    this.startTextStyle,
+    this.startIcon = Icons.play_arrow,
+    this.startIconSize = 24,
+    this.startIconColor = Colors.white,
+    this.stopIcon = Icons.stop_rounded,
+    this.stopIconSize = 30,
+    this.stopIconColor = Colors.white,
+    this.stopColor = const Color(0xFFE15334),
+    this.flipIcon = Icons.flip_camera_android,
+    this.flipIconSize = 24,
+    this.flipIconColor = Colors.white,
+    this.flipColor = Colors.black54,
+    this.liveTextStyle,
+    this.liveColor = Colors.black54,
+    this.liveDotColor = const Color(0xFFE15334),
+    this.durationTextStyle,
+    this.durationColor = Colors.black54,
+  });
+
+  /// The broadcast's height; unset, the camera's place is 9:16 under the top.
+  final double? height;
+  final double borderRadius;
+  /// Broadcast Latency ('standard', 'reduced', 'low') and Broadcast Audio Channel ('mono', 'stereo'): Mux's, online.
+  final String latency;
+  final String audioChannel;
+  final double? startWidth;
+  final double? startHeight;
+  final Color startColor;
+  final double startElevation;
+  final Color startBorderColor;
+  final double startBorderWidth;
+  final double startRadius;
+  final String startText;
+  final TextStyle? startTextStyle;
+  final IconData? startIcon;
+  final double startIconSize;
+  final Color startIconColor;
+  final IconData? stopIcon;
+  final double stopIconSize;
+  final Color stopIconColor;
+  final Color stopColor;
+  final IconData? flipIcon;
+  final double flipIconSize;
+  final Color flipIconColor;
+  final Color flipColor;
+  final TextStyle? liveTextStyle;
+  final Color liveColor;
+  final Color liveDotColor;
+  final TextStyle? durationTextStyle;
+  final Color durationColor;
+
+  @override
+  State<FullMuxBroadcast> createState() => _FullMuxBroadcastState();
+}
+
+class _FullMuxBroadcastState extends State<FullMuxBroadcast> {
+  static const red = Color(0xFFE15334);
+  Timer? timer;
+  int seconds = 0;
+  bool streaming = false;
+  bool front = false;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  void start() {
+    timer?.cancel();
+    setState(() {
+      streaming = true;
+      seconds = 0;
+    });
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => seconds++));
+  }
+
+  void stop() {
+    timer?.cancel();
+    setState(() => streaming = false);
+  }
+
+  /// The time on air, hh:mm:ss.
+  String get onAir {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
+  }
+
+  Widget tag(Color color, Widget child) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+        child: child,
+      );
+
+  Widget round(double size, Color color, IconData? icon, double iconSize, Color iconColor, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          child: icon == null ? null : Icon(icon, size: iconSize, color: iconColor),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    const camera = [Color(0xFF4F7D92), Color(0xFFC8CED1), Color(0xFF1C262B), Color(0xFF1A242A)];
+    final w = widget;
+    final view = Stack(fit: StackFit.expand, children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: front ? Alignment.bottomCenter : Alignment.topCenter,
+            end: front ? Alignment.topCenter : Alignment.bottomCenter,
+            colors: camera,
+            stops: const [0.0, 0.42, 0.6, 1.0],
+          ),
+        ),
+      ),
+      if (streaming) ...[
+        Positioned(
+          left: 16,
+          top: 16,
+          child: tag(w.liveColor, Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: w.liveDotColor, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Text('Live', style: const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.liveTextStyle)),
+          ])),
+        ),
+        Positioned(
+          right: 16,
+          top: 16,
+          child: tag(w.durationColor, Text(onAir, style: const TextStyle(color: red, fontSize: 16, fontWeight: FontWeight.w500).merge(w.durationTextStyle))),
+        ),
+        Positioned(left: 0, right: 0, bottom: 16, child: Center(child: round(64, w.stopColor, w.stopIcon, w.stopIconSize, w.stopIconColor, stop))),
+      ] else ...[
+        Positioned(left: 16, bottom: 16, child: round(48, w.flipColor, w.flipIcon, w.flipIconSize, w.flipIconColor, () => setState(() => front = !front))),
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: SizedBox(
+            width: w.startWidth,
+            height: w.startHeight,
+            child: Material(
+              color: w.startColor,
+              elevation: w.startElevation,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(w.startRadius),
+                side: w.startBorderWidth > 0 ? BorderSide(color: w.startBorderColor, width: w.startBorderWidth) : BorderSide.none,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: start,
+                child: Center(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (w.startIcon != null) ...[Icon(w.startIcon, size: w.startIconSize, color: w.startIconColor), const SizedBox(width: 8)],
+                    Text(w.startText, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600).merge(w.startTextStyle)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
+    final clipped = ClipRRect(borderRadius: BorderRadius.circular(w.borderRadius), child: view);
+    if (w.height != null) {
+      return SizedBox(height: w.height, child: clipped);
+    }
+    return Align(alignment: Alignment.topCenter, child: AspectRatio(aspectRatio: 9 / 16, child: clipped));
   }
 }
 

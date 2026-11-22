@@ -965,7 +965,7 @@ mod tests {
         }
         p.pages[0].root.children = vec![radio, group, field];
         let code = crate::codegen::widgets_page_file(&p, &p.pages[0]).text;
-        for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble(), color: context.appColors.primaryText)",
+        for expected in ["selectedTextStyle: context.appTextStyles.bodyMedium.override(color: context.appColors.primaryText, fontSize: (value).toDouble())",
             "uncheckedTextStyle: context.appTextStyles.bodyMedium.override(fontSize: (value).toDouble())",
             "labelStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
             "hintStyle: context.appTextStyles.labelMedium.override(fontSize: (value).toDouble())",
