@@ -409,7 +409,8 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
     let wide = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_wide"))).unwrap_or(false);
     let (rect, response) = ui.allocate_exact_size(vec2(if wide { ui.available_width() } else { 132.0_f32.min(ui.available_width()) }, 30.0), Sense::click());
     let painter = ui.painter();
-    painter.rect(rect, 8, if response.hovered() { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
+    // No hover fill while its picker is open (01-page/52-selecteur-icone).
+    painter.rect(rect, 8, if response.hovered() && !state.open { PANEL2 } else { Color32::TRANSPARENT }, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
     if value.is_empty() {
         let none = ui.data(|d| d.get_temp::<bool>(egui::Id::new("icon_picker_none"))).unwrap_or(false);
         painter.text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, if none { "None" } else { "Select icon" }, FontId::proportional(13.0), MUTED);
@@ -475,7 +476,10 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                     Tab::Material if query.is_empty() => material_names().to_vec(),
                     Tab::Material => {
                         let mut seen = std::collections::HashSet::new();
-                        material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect()
+                        let mut found: Vec<String> = material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect();
+                        // The name itself first, then the names it starts, then the rest (01-page/55-…-recherche-star).
+                        found.sort_by_key(|n| if *n == query { 0 } else if n.starts_with(&query) { 1 } else { 2 });
+                        found
                     }
                     // Solid and Regular, then the brands (« google », « apple »…).
                     // One alphabetical list, the brands among the others (01-page/53-selecteur-icone-font-awesome).

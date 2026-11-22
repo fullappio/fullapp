@@ -251,7 +251,9 @@ pub fn dropdown(ui: &mut Ui, id: Id, rect: Rect, value: &str, hint: &str, choice
     if response.clicked() { open = !open; }
     let mut picked = None;
     if open {
-        let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(rect.width(), 8.0 + 32.0 * choices.len() as f32));
+        // A list wider than its field when asked (the panel's colour format: 01-page/74-couleur-format-liste).
+        let list_w = ui.data(|d| d.get_temp::<f32>(Id::new("dropdown_list_width"))).unwrap_or(rect.width()).max(rect.width());
+        let list = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 4.0), vec2(list_w, 8.0 + 32.0 * choices.len() as f32));
         let area = egui::Area::new(id.with("list")).order(egui::Order::Foreground).fixed_pos(list.min).show(ui.ctx(), |ui| {
             let (r, _) = ui.allocate_exact_size(list.size(), Sense::hover());
             ui.painter().rect(r, 6.0, POPUP, Stroke::new(1.0, POPUP_BORDER), StrokeKind::Inside);
@@ -514,8 +516,10 @@ pub fn color_field_at(app: &mut FlowApp, ui: &mut Ui, key: &str, rect: Rect, def
     frame(ui, rect, editing || hovered, false);
     if hovered && !editing {
         let hex = color.map(|c| { let [r, g, b, a] = c.to_srgba_unmultiplied(); if a == 255 { format!("#{r:02X}{g:02X}{b:02X}") } else { hex8(c) } }).unwrap_or_default();
-        let r = ui.interact(rect, id.with("panel-hover"), Sense::hover());
-        tip(ui, &r, &hex);
+        // Over the field's own name and buttons: no hover response of its own, the pointer's place is enough.
+        if ui.input(|i| i.pointer.time_since_last_movement()) >= 0.35 && !hex.is_empty() {
+            crate::setup_kit::tooltip_under(ui, rect.translate(vec2(0.0, 3.0)), id.with("panel-hover"), &hex);
+        } else { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)); }
     }
     let sw = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(14.0, 14.0));
     swatch(ui, sw, color.or(Some(Color32::TRANSPARENT)).filter(|_| color.is_some()), 3.0);
@@ -619,12 +623,17 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
     let start = if value.trim().is_empty() { ui.data(|d| d.get_temp::<Color32>(last_id)).unwrap_or(current) } else { current };
     let (mut h, mut s, mut v) = ui.data(|d| d.get_temp::<(f32, f32, f32)>(hsv_id)).unwrap_or_else(|| hsv_of(start));
     let mut alpha = current.a();
-    let size = if tab == 0 { vec2(288.0, 506.0) } else { vec2(288.0, 416.0) };
+    // The panel's Theme list is as high as the colours the search keeps (72-couleur-recherche-sec).
+    let theme_rows = if panel {
+        let q = ui.data(|d| d.get_temp::<String>(id.with("theme_q"))).unwrap_or_default().to_lowercase();
+        project_colors(&app.project).iter().filter(|(n, _)| n.to_lowercase().contains(&q)).count()
+    } else { 16 };
+    let size = if tab == 0 { vec2(288.0, 506.0) } else { vec2(288.0, (95.0 + 32.0 * theme_rows as f32).min(416.0)) };
     // Under the window's bottom bar the pop-up moves up (the original keeps it 58 above the window's edge).
     let screen = ui.ctx().content_rect();
     // Beside its field (a pop-up placed right of it), the original lifts it 55 above the field.
     let beside = popup_right > field.right();
-    let top = if panel { (field.top() - 11.0).min(screen.bottom() - 10.0 - size.y) }
+    let top = if panel { (field.top() - 13.0).min(screen.bottom() - 10.0 - size.y) }
         else if beside { field.top() - 55.0 } else { (field.top() - 12.0).min(screen.bottom() - 58.0 - size.y) };
     let pos = pos2(popup_right - size.x, top);
     let mut keep = true;
@@ -714,7 +723,9 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             let fmt_id = id.with("format");
             let format = ui.data(|d| d.get_temp::<String>(fmt_id)).unwrap_or_else(|| "HEX".into());
             let fr = Rect::from_min_size(r.min + vec2(12.0, 276.0), vec2(72.0, 30.0));
+            if panel { ui.data_mut(|d| d.insert_temp(Id::new("dropdown_list_width"), 119.0_f32)); }
             if let Some(f) = dropdown(ui, id.with("fmt"), fr, &format, "", &["HEX".into(), "RGB".into(), "HSL".into()], None) { ui.data_mut(|d| d.insert_temp(fmt_id, f)); }
+            ui.data_mut(|d| d.remove::<f32>(Id::new("dropdown_list_width")));
             let vr = Rect::from_min_size(r.min + vec2(91.0, 276.0), vec2(125.0, 30.0));
             frame(ui, vr, false, false);
             let [cr, cg, cb, _] = current.to_srgba_unmultiplied();
@@ -767,9 +778,12 @@ fn color_popup(app: &mut FlowApp, ui: &mut Ui, key: &str, id: Id, field: Rect, v
             child.set_clip_rect(list);
             egui::ScrollArea::vertical().id_salt(id.with("theme_list")).max_height(list.height()).auto_shrink([false, true]).show(&mut child, |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                for (name, c) in colors {
+                for (i, (name, c)) in colors.into_iter().enumerate() {
                     let (row, rr) = ui.allocate_exact_size(vec2(list.width() - 8.0, 32.0), Sense::click());
-                    if rr.hovered() || name == value { ui.painter().rect_filled(row, 4.0, HOVER); }
+                    // Searching, the first colour kept is the one Enter picks (72-couleur-recherche-sec).
+                    let first = panel && i == 0 && !query.is_empty();
+                    if rr.hovered() || name == value || first { ui.painter().rect_filled(row, 4.0, HOVER); }
+                    if first && ui.input(|i| i.key_pressed(egui::Key::Enter)) { chosen = Some(name.clone()); }
                     swatch(ui, Rect::from_center_size(pos2(row.left() + 27.0, row.center().y), vec2(14.0, 14.0)), Some(c), 3.0);
                     text(ui, pos2(row.left() + 44.0, row.center().y), Align2::LEFT_CENTER, &name, regular(13.0), BRIGHT);
                     // The theme's own bytes (a translucent colour loses precision through Color32).

@@ -322,7 +322,7 @@ fn parameter_card(ui: &mut Ui, v: &mut Variable, n: usize, folded: &mut bool, fo
     // Painted first so the fields draw over it.
     let bg = ui.painter().add(egui::Shape::Noop);
     let title = if v.name.trim().is_empty() { format!("Parameter {n}") } else { v.name.clone() };
-    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, bold(13.0), BRIGHT);
+    text(ui, pos2(head.left() + 13.0, head.center().y), Align2::LEFT_CENTER, &title, crate::setup_kit::semibold(13.0), BRIGHT);
     let trash = Rect::from_center_size(pos2(head.right() - 46.0, head.center().y), vec2(24.0, 24.0));
     let tr = ui.interact(trash, id.with("trash"), Sense::click());
     if tr.hovered() { ui.painter().rect_filled(trash, 5, Color32::from_rgb(0x3A, 0x1F, 0x22)); }
@@ -351,11 +351,11 @@ fn parameter_card(ui: &mut Ui, v: &mut Variable, n: usize, folded: &mut bool, fo
         let select = Rect::from_min_size(pos2(x, y + 34.0), vec2(w, 31.0));
         type_select(ui, select, v, id.with("type"), types);
         y += 65.0;
-        let (list_clicked, list_right) = checkbox(ui, x, y + 20.0, v.is_list, "Is List", id.with("list"));
+        let (list_clicked, list_right) = checkbox(ui, x, y + 21.0, v.is_list, "Is List", id.with("list"));
         if list_clicked { v.is_list = !v.is_list; }
-        let (req_clicked, _) = checkbox(ui, list_right + 14.0, y + 20.0, v.required, "Required", id.with("required"));
+        let (req_clicked, _) = checkbox(ui, list_right + 14.0, y + 21.0, v.required, "Required", id.with("required"));
         if req_clicked { v.required = !v.required; }
-        bottom = y + 54.0;
+        bottom = y + 57.0;
     }
     let card = Rect::from_min_max(pos2(left, top), pos2(left + width, bottom));
     ui.painter().set(bg, egui::Shape::Rect(egui::epaint::RectShape::new(card, 8, DARK, Stroke::new(1.0, CARD_EDGE), StrokeKind::Inside)));
@@ -441,6 +441,7 @@ fn parameters_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Card
     let id = cards_id(page.id).with("params");
     let mut params = cards.params.clone().unwrap_or_else(|| page.params.clone());
     cards.folded.resize(params.len(), false);
+    if !params.is_empty() { ui.add_space(1.0); }
     let mut remove = None;
     for (i, v) in params.iter_mut().enumerate() {
         let focus = cards.focus_param && i + 1 == cards.folded.len();
@@ -523,12 +524,14 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
     let width = ui.available_width();
     let id = cards_id(page.id).with("imports");
     let lines: Vec<String> = default_imports().into_iter().chain(page.imports.iter().cloned()).collect();
-    let height = 19.0 * lines.len() as f32 + 22.0;
+    // 129–287 for the seven lines, 19 apart from 22 under its top (114-page-imports).
+    ui.add_space(1.0);
+    let height = 19.0 * lines.len() as f32 + 25.0;
     let (bx, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     ui.painter().rect(bx, 8, Color32::from_rgb(0x1B, 0x1F, 0x24), Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2F, 0x36)), StrokeKind::Inside);
     let clip = ui.painter().with_clip_rect(bx.shrink2(vec2(1.0, 1.0)));
     for (i, line) in lines.iter().enumerate() {
-        clip.text(pos2(bx.left() + 12.0, bx.top() + 20.0 + 19.0 * i as f32), Align2::LEFT_CENTER, line, mono(12.0), Color32::from_rgb(0xAE, 0xB4, 0xBA));
+        clip.text(pos2(bx.left() + 12.0, bx.top() + 22.5 + 19.0 * i as f32), Align2::LEFT_CENTER, line, mono(12.0), Color32::from_rgb(0xAE, 0xB4, 0xBA));
     }
     let mut imports = cards.imports.clone().unwrap_or_default();
     let mut remove = None;
@@ -542,7 +545,7 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
         let error = touched.then(|| import_error(line)).flatten();
         any_error |= import_error(line).is_some();
         let response = field(ui, Rect::from_min_max(r.min, r.max), fid, line, "", error.is_some(), regular(LABEL), 10.0);
-        if cards.focus_import && i + 1 == cards.imports.as_ref().map_or(0, Vec::len) { response.request_focus(); }
+        // A new import's field waits for its click (115-ajout-import: no focus).
         if response.changed() { ui.data_mut(|d| d.insert_temp(touched_id, true)); }
         if !line.is_empty() {
             let x = Rect::from_center_size(pos2(r.right() - 17.0, r.center().y), vec2(20.0, 20.0));
@@ -551,8 +554,8 @@ fn imports_body(app: &mut FlowApp, ui: &mut Ui, page: &Page, cards: &mut Cards) 
             if xr.clicked() { remove = Some(i); }
         }
         if let Some(e) = error {
-            let (er, _) = ui.allocate_exact_size(vec2(width, 23.0), Sense::hover());
-            text(ui, pos2(left + 10.0, er.center().y + 4.0), Align2::LEFT_CENTER, e, regular(12.0), RED);
+            let (er, _) = ui.allocate_exact_size(vec2(width, 27.0), Sense::hover());
+            text(ui, pos2(left + 10.0, er.top() + 17.0), Align2::LEFT_CENTER, e, regular(12.0), RED);
         }
     }
     cards.focus_import = false;

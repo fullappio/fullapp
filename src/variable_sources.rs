@@ -491,6 +491,9 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
         let height = (ui.available_height() - footer).max(24.0);
         let mut rows=vec![];
         let mut cursor_rect=None;
+        // A thin bar over the list, shown while it scrolls (01-page/78-variable-liste-bas).
+        ui.spacing_mut().scroll = egui::style::ScrollStyle { bar_width: 4.0, floating_width: 3.0, dormant_handle_opacity: 0.0, dormant_background_opacity: 0.0,
+            active_background_opacity: 0.0, interact_background_opacity: 0.0, ..egui::style::ScrollStyle::floating() };
         let scroll = egui::ScrollArea::vertical().id_salt("variable_sources").max_height(height).auto_shrink([false, true]).show(ui, |ui| {
             // « Conditions » heads the list of a Boolean (03-column/68-conditional-unset-clic): a comparison.
             if expected == VarType::Boolean && (query.is_empty() || crate::palette_search::variable_matches("Conditions", &query)) {
@@ -602,7 +605,8 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
                                 }
                             }
                         });
-                        if toggled || forced==Some(true) {
+                        // A click opens a source in place (01-page/85-variable-random-data); the keys bring it into view.
+                        if activate.as_ref()==Some(&row) || forced==Some(true) {
                             // 0x1615a14 reveals descendants at the end and keeps
                             // their parent visible at the start. When the subtree
                             // exceeds the viewport, anchor its parent at the top.
@@ -621,6 +625,10 @@ pub fn picker(ui: &mut Ui, expected: VarType, key: &str, bindings: &mut Bindings
             }
         });
         ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_scroll_rect"), scroll.inner_rect));
+        // The search keeps the focus while the sources are opened and closed (85-, 89-variable-*).
+        if ui.input(|i| i.pointer.any_click()) && scroll.inner_rect.contains(ui.input(|i| i.pointer.interact_pos().unwrap_or_default())) {
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("variable_search_autofocus"), true));
+        }
         ui.ctx().data_mut(|data| {
             data.insert_temp(egui::Id::new("variable_scroll_offset"),scroll.state.offset.y);
             data.insert_temp(egui::Id::new("variable_cursor_rect"),cursor_rect);
@@ -655,6 +663,16 @@ fn source_row(ui: &mut Ui, source: Source, open: bool, selected: bool) -> egui::
     ui.painter().text(rect.left_center() + egui::vec2(25.0, 0.0), egui::Align2::LEFT_CENTER,
         source.label(), egui::FontId::proportional(13.0), crate::app::TEXT);
     let direct = matches!(source, Source::Responsive | Source::Conditional | Source::InlineFunction | Source::CustomExpression | Source::CombineText);
+    // The ⓘ's text under it (01-page/79-, 80-hover-info-*).
+    let info = match source {
+        Source::Responsive => "Define a variable which depends on the screen width and the break points (under the hood it is still a conditional value and the conditions are customizable)",
+        Source::Conditional => "Define a variable which depends on one or more conditions (e.g. if A is true, return B, otherwise return C).",
+        _ => "",
+    };
+    let info_rect = egui::Rect::from_center_size(rect.right_center() - egui::vec2(9.0, 0.0), egui::vec2(18.0, 18.0));
+    if !info.is_empty() && ui.rect_contains_pointer(info_rect) && ui.input(|i| i.pointer.time_since_last_movement()) >= 0.35 {
+        crate::setup_kit::tooltip_rich(ui.ctx(), egui::pos2(info_rect.center().x, info_rect.bottom() + 3.0), egui::Align2::CENTER_TOP, ("variable_info", source.label()), &[(info, crate::app::TEXT)], 430.0);
+    }
     // Supplied picture 2 has no trailing information icon on Inline Function.
     if source != Source::InlineFunction {
         ui.painter().text(rect.right_center() - egui::vec2(9.0, 0.0), egui::Align2::CENTER_CENTER,
